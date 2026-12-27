@@ -175,14 +175,14 @@ public class ProblemsTabUiTests
         string repairTitle = SiteHealthRepair.ButtonTitle(new[] { new SiteHealthFinding("mediaFolderMissing", "", "", true, Code, 1) })!;
 
         app.Find("newProblemsShow", "Show").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), TimeSpan.FromSeconds(10)).Result, "Show did not select the Problems tab");
+        Assert.True(Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), DrivenApp.LongEnough).Result, "Show did not select the Problems tab");
         Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(1)));
         const string RowId = "problemRow-mediaFolderMissing";
         var row = app.Find(RowId, "the Media folder's row");
         Assert.Contains(SectionProblemsWording.LabelOfKind("mediaFolderMissing"), row.Name);
         Assert.Contains(Word("wholeCourse"), row.Name);
         Assert.False(string.IsNullOrWhiteSpace(row.HelpText), "the row's help text says the whole problem");
-        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains(RowId), TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains(RowId), DrivenApp.LongEnough).Result,
                     $"after Show the keyboard is on the problem's row; it was on {string.Join(" < ", FocusedAndAbove(app))}");
 
         // Names a screen reader says.
@@ -196,20 +196,20 @@ public class ProblemsTabUiTests
             Assert.False(string.IsNullOrWhiteSpace(app.Find("problemsSort-" + column, column + "'s header").Name));
         Assert.Equal("sorted ascending", Status(app.Find("problemsSort-Kind", "Kind's header")));
         app.Find("problemsSort-Page", "Page's header").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted ascending", TimeSpan.FromSeconds(3)).Result);
+        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted ascending", DrivenApp.LongEnough).Result);
         Assert.Equal("", Status(app.Find("problemsSort-Kind", "Kind's header")));
         app.Find("problemsSort-Page", "Page's header").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted descending", TimeSpan.FromSeconds(3)).Result);
+        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted descending", DrivenApp.LongEnough).Result);
 
         // Space on the row flips its box and says so.
         // Focus, not a click: the middle of the row is its Problem cell, whose
         // repair button a click could press.
         app.Find(RowId, "the Media folder's row").Focus();
         Keyboard.Type(VirtualKeyShort.SPACE);
-        Assert.True(Retry.WhileFalse(() => Status(app.Find(RowId, "the row")) == "not ticked", TimeSpan.FromSeconds(3)).Result, "Space unticked the row");
+        Assert.True(Retry.WhileFalse(() => Status(app.Find(RowId, "the row")) == "not ticked", DrivenApp.LongEnough).Result, "Space unticked the row");
         Assert.Equal(ToggleState.Off, app.Find("problemTick-mediaFolderMissing", "the box").AsCheckBox().ToggleState);
         Keyboard.Type(VirtualKeyShort.SPACE);
-        Assert.True(Retry.WhileFalse(() => Status(app.Find(RowId, "the row")) == "ticked", TimeSpan.FromSeconds(3)).Result, "Space ticked it again");
+        Assert.True(Retry.WhileFalse(() => Status(app.Find(RowId, "the row")) == "ticked", DrivenApp.LongEnough).Result, "Space ticked it again");
 
         // Tab from the row reaches its repair button (review item 5): a focus walk.
         string? repairReached = null;
@@ -229,7 +229,7 @@ public class ProblemsTabUiTests
         Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(front) is not null, LongEnough),
                     "the preview was never served" + app.AnsweredSoFar);
         // The sidebar: one mark at a time (#1089), and an open preview's comes before the warning.
-        Assert.True(Retry.WhileFalse(() => ShowsTheGlasses(app, 1), TimeSpan.FromSeconds(30)).Result, "Section 1's row never showed the glasses");
+        Assert.True(Retry.WhileFalse(() => ShowsTheGlasses(app, 1), DrivenApp.LongEnough).Result, "Section 1's row never showed the glasses");
         Assert.False(Showing(app, $"problemsBadge-{Code}-section1"), "one mark at a time");
         Assert.Contains("Preview is open", app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
         app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
@@ -239,7 +239,7 @@ public class ProblemsTabUiTests
         for (int round = 1; round <= 3; round++)
         {
             app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
-            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, TimeSpan.FromSeconds(5)).Result,
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result,
                         "the covered web view left the UI Automation tree");
             for (int press = 0; press < 12; press++)
             {
@@ -248,21 +248,21 @@ public class ProblemsTabUiTests
                 Assert.DoesNotContain("previewWebView", FocusedAndAbove(app));
             }
             app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
-            Assert.NotNull(app.FindOrNull("previewWebView", TimeSpan.FromSeconds(5)));
+            Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
             Assert.Equal(loaded, Status(app.Find("openInBrowserButton", "Open in Browser")));
         }
 
         // The repair in the row: the folder comes back; Preview Again builds clean.
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
         app.Find("problemRepair-mediaFolderMissing", "the row's repair button").AsButton().Invoke();
-        var outcome = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10)).Result
+        var outcome = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough).Result
                       ?? throw new Xunit.Sdk.XunitException("the repair said nothing");
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", Code, "Media")), "the repair put the Media folder back");
         Button(outcome, "PrimaryButton").AsButton().Invoke();   // Preview Again
         Assert.True(app.WaitAnsweringDialogs(() => !Showing(app, "sectionTabWebsite"), LongEnough),
                     "a clean build took the tab bar away" + app.AnsweredSoFar);
         Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(1)));
-        Assert.True(Retry.WhileFalse(() => !Showing(app, $"problemsBadge-{Code}-section1"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => !Showing(app, $"problemsBadge-{Code}-section1"), DrivenApp.LongEnough).Result,
                     "the section's warning went with the clean build");
 
         string trail = TrailOf(app);
@@ -299,26 +299,36 @@ public class ProblemsTabUiTests
         AutomationElement Document() =>
             Retry.WhileNull(() => app.FindOrNull("previewWebView", TimeSpan.FromSeconds(2))?
                                     .FindFirstDescendant(cf => cf.ByControlType(ControlType.Document)),
-                            TimeSpan.FromSeconds(15)).Result
+                            DrivenApp.LongEnough).Result
             ?? throw new Xunit.Sdk.XunitException("the web view hands no document to UI Automation");
         var page = Document();
         Assert.True(page.Patterns.Scroll.IsSupported, "the page's scroll is readable");
         page.Patterns.Scroll.Pattern.SetScrollPercent(-1, 60);
-        Thread.Sleep(800);
-        double before = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        double PercentDown() => Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        // Part-way down AND at rest: two looks in a row that read the same.
+        // A place read while the page still moves is not the place it is left at.
+        double before = -1;
+        DrivenApp.Until(() =>
+        {
+            double now = PercentDown();
+            bool isAtRest = now > 30 && Math.Abs(now - before) < 0.01;
+            before = now;
+            return isAtRest;
+        }, "the page never came to rest part-way down");
         string loaded = Status(app.Find("openInBrowserButton", "Open in Browser"));
         bool back = app.Find("previewBackButton", "Back").IsEnabled;
-        Assert.True(before > 30, $"the page scrolled part-way down (it read {before:0.0} %)");
         for (int round = 1; round <= 3; round++)
         {
             app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
-            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, TimeSpan.FromSeconds(5)).Result);
-            Thread.Sleep(500);
+            Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result);
             app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
-            Thread.Sleep(800);
-            double after = Document().Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+            Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
+            // The page may be put back where it was a moment after it is drawn.
+            double after = -1;
+            Retry.WhileFalse(() => { try { return Math.Abs((after = PercentDown()) - before) < 1; } catch { return false; } }, DrivenApp.LongEnough);
             Measured($"round {round}: the page read {after:0.0} % down after Problems and back (it was {before:0.0} %).");
             Assert.True(Math.Abs(after - before) < 1, $"round {round}: the scroll moved from {before:0.0} % to {after:0.0} %");
+            DrivenApp.StaysSo(() => Math.Abs(PercentDown() - before) < 1, $"round {round}: the scroll moved again after the page was back");
             Assert.Equal(loaded, Status(app.Find("openInBrowserButton", "Open in Browser")));
             Assert.Equal(back, app.Find("previewBackButton", "Back").IsEnabled);
         }
@@ -376,11 +386,11 @@ public class ProblemsTabUiTests
         Assert.Contains(Word("markerHelp"), app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
         Assert.True(Retry.WhileFalse(() => !ShowsTheGlasses(app, 2)
                                            && app.FindOrNull($"buildingThePreviewMark-{Code}-section2", TimeSpan.FromMilliseconds(200)) is null,
-                                     TimeSpan.FromSeconds(30)).Result, "Section 2's preview ended as its page was left");
+                                     DrivenApp.LongEnough).Result, "Section 2's preview ended as its page was left");
         Assert.False(Showing(app, $"problemsBadge-{Code}-section2"), "Section 2's warning: its own build was clean");
         // The page has just been made: its tab is in the tree before it is laid out.
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
-                                     TimeSpan.FromSeconds(10)).Result, "the Problems tab was never laid out");
+                                     DrivenApp.LongEnough).Result, "the Problems tab was never laid out");
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
         var fixedText = app.FindOrNull("problemFixedInTheSource-" + row.Id, TimeSpan.FromSeconds(10))
                         ?? throw new Xunit.Sdk.XunitException("Section 1's row does not read fixed in the source");
@@ -417,9 +427,9 @@ public class ProblemsTabUiTests
         {
             Keyboard.Type(VirtualKeyShort.SPACE);
             presses++;
-            Assert.True(Retry.WhileFalse(() => RowState() == expected, TimeSpan.FromSeconds(3)).Result, $"press {presses}: the row does not read {expected}");
+            Assert.True(Retry.WhileFalse(() => RowState() == expected, DrivenApp.LongEnough).Result, $"press {presses}: the row does not read {expected}");
             Assert.Equal(expected, BoxState());
-            Assert.True(Retry.WhileFalse(() => told.Count >= presses, TimeSpan.FromSeconds(5)).Result, $"press {presses}: UI Automation was told nothing");
+            Assert.True(Retry.WhileFalse(() => told.Count >= presses, DrivenApp.LongEnough).Result, $"press {presses}: UI Automation was told nothing");
             // A second telling would come at once behind the first: give it the chance to be seen.
             Assert.False(Retry.WhileFalse(() => told.Count > presses, TimeSpan.FromSeconds(1)).Result,
                          $"press {presses}: told more than once ({string.Join(", ", told)})");
@@ -501,8 +511,8 @@ public class ProblemsTabUiTests
             kept.Write(workspace);
         });
         app.SelectSection(Code, 2);
-        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabWebsite"), TimeSpan.FromSeconds(10)).Result, "the tab bar shows");
-        Assert.NotNull(app.FindOrNull($"problemsBadge-{Code}-section2", TimeSpan.FromSeconds(5)));
+        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabWebsite"), DrivenApp.LongEnough).Result, "the tab bar shows");
+        Assert.NotNull(app.FindOrNull($"problemsBadge-{Code}-section2", DrivenApp.LongEnough));
         Assert.Null(app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(3)));
         Assert.Null(app.OpenDialog());
 
@@ -511,7 +521,7 @@ public class ProblemsTabUiTests
         Assert.Equal(several, app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(20))?.Name);
         Assert.Null(app.OpenDialog());
         app.Find("newProblemsDismiss", "Dismiss").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => !Showing(app, "newProblemsLine"), TimeSpan.FromSeconds(5)).Result, "Dismiss took the line away");
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "newProblemsLine"), DrivenApp.LongEnough).Result, "Dismiss took the line away");
         Assert.True(IsSelected(app, "sectionTabWebsite"), "Dismiss leaves the Website tab");
 
         // Answered now: away and back shows nothing.
@@ -535,7 +545,7 @@ public class ProblemsTabUiTests
             Measured("Space did not choose it either; Return did " + "(see the next line).");
             Keyboard.Type(VirtualKeyShort.RETURN);
         }
-        Assert.True(Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), DrivenApp.LongEnough).Result,
                     "the keyboard on the bar chose Problems");
         string? reached = null;
         for (int press = 0; press < 6 && reached is null; press++)
@@ -546,11 +556,11 @@ public class ProblemsTabUiTests
         }
         Assert.True(reached is not null, $"Tab never reached a row; it was on {string.Join(" < ", FocusedAndAbove(app))}");
         Keyboard.Type(VirtualKeyShort.SPACE);
-        Assert.True(Retry.WhileFalse(() => Status(app.Find(reached!, "the row")) == "not ticked", TimeSpan.FromSeconds(3)).Result);
+        Assert.True(Retry.WhileFalse(() => Status(app.Find(reached!, "the row")) == "not ticked", DrivenApp.LongEnough).Result);
 
         // Shown as written, whatever a teacher typed.
         string awkward = "Unit 1/Lesson 1 — 50% & <more> | \"quoted\"";
-        Assert.NotNull(app.FindOrNull("problemRow-pageSettingsUnreadable|" + awkward, TimeSpan.FromSeconds(3)));
+        Assert.NotNull(app.FindOrNull("problemRow-pageSettingsUnreadable|" + awkward, DrivenApp.LongEnough));
         Assert.Contains(awkward, DrivenApp.TextsUnder(app.Find("problemsTable", "the table")));
         Assert.Contains(SectionProblemsWording.IntroFor("MPM2D", 1), DrivenApp.TextsUnder(app.Window));
     }
@@ -584,9 +594,9 @@ public class ProblemsTabUiTests
         Assert.Null(app.OpenDialog());
 
         app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
-        Assert.NotNull(app.FindOrNull(row1, TimeSpan.FromSeconds(10)));
+        Assert.NotNull(app.FindOrNull(row1, DrivenApp.LongEnough));
         app.Find("linksChecklistNotNow", "Not Now").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5)).Result);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result);
         Assert.True(Showing(app, "hiddenPagesLine"), "Not Now leaves the line");
         string answered = Path.Combine(app.WorkspacePath, "courses", Course, ".publish_state", "section1.links-checklist-answered.json");
         Assert.False(File.Exists(answered), "Not Now answers nothing");
@@ -594,12 +604,12 @@ public class ProblemsTabUiTests
         Assert.True(IsLitSoon(app, "hiddenPagesDismiss"), "Dismiss never came back once the list had gone");
 
         app.Find("hiddenPagesDismiss", "Dismiss").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(5)).Result, "Dismiss took the line away");
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss took the line away");
         Assert.True(File.Exists(answered));
         Assert.True(Showing(app, "newProblemsLine"), "and only that line");
 
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
-        Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(20)).Result, "Undo Dismiss brings the line back on this page");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Undo Dismiss brings the line back on this page");
         Assert.False(File.Exists(answered));
     }
 
@@ -732,13 +742,13 @@ public class ProblemsTabUiTests
         var clock = Stopwatch.StartNew();
         app.SelectSection(Code, 1);
         Measured($"the section with 300 problems opened in {clock.Elapsed.TotalMilliseconds:0} ms (including the click and the title).");
-        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), TimeSpan.FromSeconds(10)).Result, "the tab bar never showed");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), DrivenApp.LongEnough).Result, "the tab bar never showed");
         Measured($"the tab bar was on screen {clock.Elapsed.TotalMilliseconds:0} ms after the section was clicked.");
         var tab = app.FindOrNull("sectionTabProblems", TimeSpan.FromSeconds(10)) ?? throw new Xunit.Sdk.XunitException("no tab bar; the window holds: "
             + string.Join(", ", app.Window.FindAllDescendants().Select(e => { try { return $"{e.ControlType}:{e.AutomationId}:{e.Name}"; } catch { return "?"; } }).Take(120)));
         clock.Restart();
         app.ClickMiddleOf(tab);
-        var table = Retry.WhileNull(() => app.FindOrNull("problemsTable", TimeSpan.FromMilliseconds(100)), TimeSpan.FromSeconds(10)).Result
+        var table = Retry.WhileNull(() => app.FindOrNull("problemsTable", TimeSpan.FromMilliseconds(100)), DrivenApp.LongEnough).Result
                     ?? throw new Xunit.Sdk.XunitException("the table never showed");
         double shown = clock.Elapsed.TotalMilliseconds;
         string built = Status(table);
@@ -754,7 +764,7 @@ public class ProblemsTabUiTests
         const string LastPlace = "Unit 30/Lesson 10";
         Assert.True(Retry.WhileFalse(() => table.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
                                               .Any(item => item.Name.Contains(LastPlace, StringComparison.Ordinal)),
-                                     TimeSpan.FromSeconds(5)).Result, "the 300th row is there at the bottom");
+                                     DrivenApp.LongEnough).Result, "the 300th row is there at the bottom");
         Assert.True(shown < 2000, $"the tab took {shown:0} ms to show 300 rows");
     }
 }

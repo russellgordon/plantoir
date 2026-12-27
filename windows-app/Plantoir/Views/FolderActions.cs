@@ -275,7 +275,7 @@ public static class FolderActions
         {
             OpenUri(ObsidianUri(vaultPaths[i]));
             if (i == 0) await ObsidianProcesses.WaitUntilRunningAsync(10_000);
-            await Task.Delay(400);
+            await Task.Delay(400);   // timed: paced links: Obsidian never says that it took one
         }
     }
 

@@ -36,8 +36,8 @@ public class ReferenceGroupsUiTests
             "\"kept_for_reference\": true, \"reference_school_year\": 2025}");
     }
 
-    private static bool Becomes(Func<bool> question, int seconds = 15) =>
-        Retry.WhileFalse(question, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+    private static bool Becomes(Func<bool> question, int? seconds = null) =>
+        Retry.WhileFalse(question, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     private static JsonObject Shelf(DrivenApp app)
     {
@@ -53,7 +53,7 @@ public class ReferenceGroupsUiTests
         ?? app.Desktop.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem)).And(cf.ByProcessId(app.ProcessId)));
 
     private static AutomationElement OpenItem(DrivenApp app, string name) =>
-        Retry.WhileNull(() => MenuItemNamed(app, name), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+        Retry.WhileNull(() => MenuItemNamed(app, name), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
         ?? throw new Xunit.Sdk.XunitException($"no menu offered \"{name}\"");
 
     /// <summary>New Group… from the heading's own button, and the name typed.</summary>
@@ -86,7 +86,7 @@ public class ReferenceGroupsUiTests
         var live = new List<string>();
         foreach (string id in ids)
         {
-            AutomationElement? item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            AutomationElement? item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(item is not null, "the Course menu has no " + id);
             if (item!.IsEnabled) live.Add(id);
         }
@@ -345,7 +345,7 @@ public class ReferenceGroupsUiTests
 
         AutomationElement restore = Retry.WhileNull(
             () => app.Window.FindFirstDescendant(cf => cf.ByName("Restore").And(cf.ByControlType(ControlType.Button))),
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
             ?? throw new Xunit.Sdk.XunitException("the group's page has no Restore");
         // A group of one course says it as that course's own page does (ruling 269.2).
         Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName("Delete Archive").And(cf.ByControlType(ControlType.Button))) is not null,

@@ -17,7 +17,9 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class CourseSettingsAutosaveUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
+    /// <summary>How long a request to minimise may go unanswered before it is made again.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(10);
     private const string Code = CourseFixtures.NeverAsked;
 
     private static string ConfigPath(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
@@ -198,7 +200,7 @@ public class CourseSettingsAutosaveUiTests
         for (int request = 1; request <= 2; request++)
         {
             window.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-            bool left = Retry.WhileFalse(HasLeft, Patience).Result;
+            bool left = Retry.WhileFalse(HasLeft, AskAgainAfter).Result;
             seen += $"; after request {request}: {Stands()}";
             if (left) return seen;
         }
@@ -757,7 +759,7 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
                         .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
                                     && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
-                    TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
+                    DrivenApp.LongEnough, ignoreException: true).Result, "File > New Window opened no second window");
         app.BringToFront();
         ShowTheCourse(app);
         TypeInTwoSteps(app, typed.Box, "a", "b");

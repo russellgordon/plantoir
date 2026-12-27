@@ -95,7 +95,7 @@ public static class ToolchainReadiness
     public static readonly TimeSpan LookAgainEvery = TimeSpan.FromMilliseconds(500);
 
     /// <summary>The pause between looks. A seam for tests; the app never changes it.</summary>
-    internal static Action<TimeSpan> Pause { get; set; } = Thread.Sleep;
+    internal static Action<TimeSpan> Pause { get; set; } = Thread.Sleep;   // timed: the pace of looks at a copy another program may be making
 
     /// <summary>
     /// Called with a marker's path while a look at it has it OPEN, so a test
@@ -187,7 +187,7 @@ public static class ToolchainReadiness
         }
         Copier = ToolchainMirror.RefreshToolchain;
         GuidanceWriter = WriteGuidance;
-        Pause = Thread.Sleep;
+        Pause = Thread.Sleep;   // timed: the same pace, put back after a test
         MarkerIsOpen = null;
     }
 

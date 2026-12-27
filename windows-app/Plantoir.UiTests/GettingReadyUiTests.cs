@@ -78,13 +78,13 @@ public class GettingReadyUiTests
         TimeSpan readyAfter = launched.Elapsed;
         Console.WriteLine($"#473 fixture: window after {windowAfter.TotalSeconds:0.0} s, folder ready after {readyAfter.TotalSeconds:0.0} s.");
 
-        Assert.True(Retry.WhileFalse(() => preview.IsEnabled, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => preview.IsEnabled, DrivenApp.LongEnough).Result,
             "Preview stayed disabled after the folder was ready");
-        Assert.True(Retry.WhileFalse(() => deploy.IsEnabled, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => deploy.IsEnabled, DrivenApp.LongEnough).Result,
             "Deploy stayed disabled after the folder was ready");
-        Assert.True(Retry.WhileFalse(() => add.IsEnabled, TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => add.IsEnabled, DrivenApp.LongEnough).Result,
             "New Course stayed disabled after the folder was ready");
-        Assert.True(Retry.WhileFalse(() => !HasText(app, ToolchainReadiness.GettingReadyTitle), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => !HasText(app, ToolchainReadiness.GettingReadyTitle), DrivenApp.LongEnough).Result,
             "the banner stayed after the folder was ready");
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, ".toolchain", "support", "skeletons")),
             "the folder was said to be ready but the skeletons were never copied back");
@@ -139,7 +139,7 @@ public class GettingReadyUiTests
         {
             Assert.False(app.HasExited, "Plantoir quit while the folder's tools were still being copied");
             Assert.True(Retry.WhileFalse(() => app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyTitle),
-                    TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                 "the window stayed up but its banner did not say why");
         }
 

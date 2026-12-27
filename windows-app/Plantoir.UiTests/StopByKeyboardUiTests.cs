@@ -32,7 +32,7 @@ namespace Plantoir.UiTests;
 public class StopByKeyboardUiTests
 {
     private const string Code = "STPKY";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly int PaddingPages =
         int.TryParse(Environment.GetEnvironmentVariable("PLANTOIR_UI_PADDING_PAGES"), out int pages) && pages > 0 ? pages : 600;
 
@@ -67,6 +67,13 @@ public class StopByKeyboardUiTests
         return dialog!;
     }
 
+    private static void TickDontAskAgain(AutomationElement question)
+    {
+        var box = question.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox();
+        box.Toggle();
+        DrivenApp.Until(() => box.IsChecked == true, "Don't ask again did not take its tick");
+    }
+
     private static void AssertGone(DrivenApp app, string after) =>
         Assert.True(Retry.WhileFalse(() => OpenStopQuestion(app) is null, Patience, TimeSpan.FromMilliseconds(200)).Result,
                     $"{after} left the question up");
@@ -74,7 +81,11 @@ public class StopByKeyboardUiTests
     private void AssertStillDeploying(DrivenApp app, string after)
     {
         Thread.Sleep(1500);
-        Assert.True(CancelShows(app) && Phase(app) != "Cancelled", $"{after} stopped the deploy (phase \"{Phase(app)}\")");
+        // Then asked until it is answered: on a busy computer a look may not be, and no answer is not "stopped".
+        string phase = "";
+        bool isAnswered = Retry.WhileFalse(() => (phase = Phase(app)) == "Cancelled" || (phase.Length > 0 && CancelShows(app)),
+                                           DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
+        Assert.True(isAnswered && phase != "Cancelled", $"{after} stopped the deploy (phase \"{phase}\")");
     }
 
     private static void AssertCancelled(DrivenApp app, string after) =>
@@ -205,8 +216,7 @@ public class StopByKeyboardUiTests
         foreach (var key in new[] { VirtualKeyShort.RETURN, VirtualKeyShort.SPACE })
         {
             var dialog = OpenStopQuestion(app) ?? Asked(app, "Escape on a running deploy");
-            dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.Focus();
-            Thread.Sleep(400);
+            DrivenApp.FocusOn(dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!, "the question's Cancel");
             Press(app, key);
             AssertGone(app, $"{key} on the focused Cancel");
             AssertStillDeploying(app, $"{key} on the focused Cancel");
@@ -216,8 +226,7 @@ public class StopByKeyboardUiTests
 
         // Ticked and then Escape (the question's Cancel): nothing remembered.
         var withBox = Asked(app, "Escape");
-        withBox.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox().Toggle();
-        Thread.Sleep(400);
+        TickDontAskAgain(withBox);
         Press(app, VirtualKeyShort.ESCAPE);
         AssertGone(app, "Escape on the question");
         AssertStillDeploying(app, "Escape on the question");
@@ -238,14 +247,13 @@ public class StopByKeyboardUiTests
         StartDeploy(app, 2);
         Press(app, VirtualKeyShort.ESCAPE);
         var ticked = Asked(app, "Escape on deploy 2");
-        ticked.FindFirstDescendant(cf => cf.ByAutomationId("stopQuestionDontAskAgain"))!.AsCheckBox().Toggle();
-        Thread.Sleep(400);
+        TickDontAskAgain(ticked);
         ticked.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         AssertGone(app, "Stop Deploy");
         AssertCancelled(app, "Stop Deploy");
         Assert.False(AskedSetting(app), "Stop Deploy with Don't ask again ticked left the question on");
         string line = StopQuestionWording.TrailLine(StopQuestion.Deploy, false, StopQuestionChangedFrom.DontAskAgain);
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(5)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result,
                     $"the trail has no \"{line}\"");
 
         // ---- Deploy 3: with the question off, Escape stops at once.
@@ -269,7 +277,7 @@ public class StopByKeyboardUiTests
         app.SelectSection(Code, 1);
         app.WillServe(Code, 1);
         app.Find("previewButton", "the Preview button").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => PreviewRuns(app) && CancelShows(app), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => PreviewRuns(app) && CancelShows(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "the preview never started" + app.AnsweredSoFar);
         return app;
     }
@@ -293,7 +301,7 @@ public class StopByKeyboardUiTests
         // only for a stop the teacher asked for (ScriptRunner.CancelByUser).
         Assert.True(Retry.WhileFalse(() => Phase(app) is "Stopped" or "Cancelled"
                                            || MenuBar.Trail(app).Contains("finished preview.ps1 — stopped by the teacher"),
-                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"{after} did not stop the running preview (phase \"{Phase(app)}\", Preview button \"{app.Find("previewButton", "the Preview button").Name}\", the trail's preview lines: {PreviewTrailLines(app)})");
         Assert.False(PreviewRuns(app), $"the preview still runs after {after}");
         Assert.Null(app.OpenDialog());
@@ -303,8 +311,7 @@ public class StopByKeyboardUiTests
     public void EscapeStopsARunningPreviewAtOnce()
     {
         using var app = StartAPreview();
-        app.Find("previewButton", "the Preview button").Focus();
-        Thread.Sleep(400);
+        DrivenApp.FocusOn(app.Find("previewButton", "the Preview button"), "the Preview button");
         Assert.True(PreviewRuns(app) && CancelShows(app), $"the preview ended by itself before Escape (phase \"{Phase(app)}\")");
         Press(app, VirtualKeyShort.ESCAPE);
         AssertStopped(app, "Escape");
@@ -347,7 +354,7 @@ public class StopByKeyboardUiTests
         app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
         var answerBox = app.Find("consoleInputField", "the console's answer box");
         app.ClickMiddleOf(answerBox);
-        Assert.True(Retry.WhileFalse(() => answerBox.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result,
+        Assert.True(Retry.WhileFalse(() => answerBox.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
                     "the console's answer box did not take the focus");
         Assert.True(CancelShows(app), $"the deploy is not shown running before Escape (phase \"{Phase(app)}\")");
         Press(app, VirtualKeyShort.ESCAPE);
@@ -386,7 +393,6 @@ public class StopByKeyboardUiTests
         var stop = app.Find("consoleStopButton", "the console's Stop");
         stop.AsButton().Invoke();
         var asked = Asked(app, "the console's Stop on a running deploy");
-        Thread.Sleep(400);
         AssertStillDeploying(app, "the console's Stop with the question up");
         asked.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         AssertGone(app, "Cancel on the question");
@@ -568,22 +574,22 @@ public class StopByKeyboardUiTests
         NewCourseWizardUiTests.OpenWizard(app);
         NewCourseWizardUiTests.PutCodeIn(app, "STPWZ");
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "Create never became available");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result is not null,
                     "Create was pressed but the wizard never started work");
         app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
         var stop = Retry.WhileNull(() => app.FindOrNull("consoleStopButton", TimeSpan.FromMilliseconds(300)) is { IsOffscreen: false } shown ? shown : null,
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(stop is not null, $"the wizard's console shows no Stop while it works (phase \"{Phase(app)}\")");
         string before = Phase(app);
         Measured($"the wizard's work, phase \"{before}\" before its console's Stop");
         Assert.True(before is not "Done" and not "Cancelled" and not "Something went wrong", $"the wizard's work ended before its Stop was pressed (phase \"{before}\")");
         stop!.AsButton().Invoke();
         Assert.Null(OpenStopQuestion(app));
-        Assert.True(Retry.WhileFalse(() => Phase(app) == "Cancelled", TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => Phase(app) == "Cancelled", DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"the console's Stop did not end the wizard's work as the teacher's stop (phase \"{Phase(app)}\")");
         Assert.Null(OpenStopQuestion(app));
     }
@@ -613,7 +619,7 @@ public class StopByKeyboardUiTests
         var file = app.Find("appMenuBar", "the menu bar").FindFirstDescendant(cf => cf.ByName("File"));
         Assert.True(file is not null, "the menu bar has no File");
         app.ClickMiddleOf(file!);
-        Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "File did not open");
+        Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "File did not open");
         Press(app, VirtualKeyShort.ESCAPE);
         bool menuOpen = AMenuIsOpen(app);
         bool asked = OpenStopQuestion(app) is not null;
@@ -625,7 +631,7 @@ public class StopByKeyboardUiTests
         // A sidebar row's context menu, open.
         var row = app.Find($"sidebar-{Code}-section1", "the section's sidebar row");
         app.RightClickMiddleOf(row);
-        Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the row's menu did not open");
+        Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the row's menu did not open");
         Press(app, VirtualKeyShort.ESCAPE);
         menuOpen = AMenuIsOpen(app);
         asked = OpenStopQuestion(app) is not null;
@@ -644,8 +650,7 @@ public class StopByKeyboardUiTests
         }
         else
         {
-            combo.Focus();
-            Thread.Sleep(400);
+            DrivenApp.FocusOn(combo, "the settings' ComboBox");
             Press(app, VirtualKeyShort.ESCAPE);
             Measured($"Escape with a ComboBox focused (\"{combo.Name}\"): question {(OpenStopQuestion(app) is null ? "not asked" : "opened")}");
             Assert.Null(OpenStopQuestion(app));

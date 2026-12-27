@@ -54,10 +54,10 @@ public class ClubSettingsUiTests
         app.Find("printBlank_class_number", "the third blank's switch").AsToggleButton().Toggle();
         Assert.Contains("Meeting #", DrivenApp.TextsUnder(app.Window));
         string Corner() => app.Find("printCornersSketch_topRight", "the corner sketch's top right").Properties.Name.ValueOrDefault ?? "";
-        Assert.True(Retry.WhileFalse(() => Corner().Contains("Meeting #"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => Corner().Contains("Meeting #"), DrivenApp.LongEnough).Result,
                     "the corner sketch never showed Meeting #: " + Corner());
         const string line = "printing: blanks Name, Date → Name, Date, Meeting #";
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result,
                     "the trail never said: " + line + " | It said: " + MenuBar.Trail(app));
     }
 
@@ -89,10 +89,10 @@ public class ClubSettingsUiTests
         app.Find("renameUnitWordField", "the new word").AsTextBox().Text = "Chapter";
         // Narrator reads the row as its label and its value, in the word typed (ruling 225.1).
         AutomationElement names = app.Find("renameUnitWordRow1", "the row of names");
-        Assert.True(Retry.WhileFalse(() => names.Name.Contains(", “") && names.Name.Contains("“Chapter 1, Day 1”"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => names.Name.Contains(", “") && names.Name.Contains("“Chapter 1, Day 1”"), DrivenApp.LongEnough).Result,
                     $"the row does not follow the box: {names.Name}");
         var rename = app.Find("PrimaryButton", "the sheet's Rename");
-        Assert.True(Retry.WhileFalse(() => rename.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Rename never became available");
+        Assert.True(Retry.WhileFalse(() => rename.IsEnabled, DrivenApp.LongEnough).Result, "Rename never became available");
         rename.AsButton().Invoke();
 
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameUnitWordField", TimeSpan.Zero) is null, TimeSpan.FromSeconds(60)).Result,
@@ -161,7 +161,7 @@ public class ClubSettingsUiTests
                 bool isStill = row.Width > 0 && before == now;
                 before = now;
                 return isStill;
-            }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the first row never stopped moving");
+            }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the first row never stopped moving");
             return now;
         }
 
@@ -172,7 +172,7 @@ public class ClubSettingsUiTests
             bool refused = word.Length == 0;
             string shown = refused ? "Unit" : word;
             Assert.True(Retry.WhileFalse(() => app.Find("renameUnitWordRow1", "the row of names").Name.Contains($"becomes “{shown} 1, Day 1”")
-                                               && (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, TimeSpan.FromSeconds(10)).Result,
+                                               && (app.FindOrNull("renameUnitWordProblem", TimeSpan.Zero) is not null) == refused, DrivenApp.LongEnough).Result,
                         $"the sheet never followed \"{word}\"");
             Assert.Equal(opened, Place());
         }
@@ -191,7 +191,7 @@ public class ClubSettingsUiTests
         TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
         void Reads(string text, string when)
         {
-            if (Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result) return;
+            if (Retry.WhileFalse(() => Box().Text == text, DrivenApp.LongEnough).Result) return;
             Assert.Fail($"{when}: the box reads \"{Box().Text}\"; {WhoHasTheKeyboard(app)}");
         }
         // Real keys go to whatever is in front: another program's window can come up between two steps.
@@ -210,7 +210,7 @@ public class ClubSettingsUiTests
 
         app.BringToFront();
         Box().Focus();
-        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough).Result, "the box never took the keyboard");
         Empty();
         // The last key typed is one that is taken, so each wait is for all the keys before it.
         Type("Robotics Club");
@@ -282,7 +282,7 @@ public class ClubSettingsUiTests
 
         app.BringToFront();
         Box().Focus();
-        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough).Result, "the box never took the keyboard");
         Reads(longer, "opened");
         Keyboard.Type(VirtualKeyShort.END);
         Keyboard.Type(VirtualKeyShort.BACK);

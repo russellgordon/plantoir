@@ -23,7 +23,7 @@ public sealed class RenameFolderCloseUiTests : IDisposable
     private const string Code = "RFQ3U";
     private const string PlanArgument = "--rename-folder-holds-its-plan-for-tests";
     private const string SwapArgument = "--rename-folder-holds-its-swap-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     /// <summary>How long a close with nothing to wait for may take to end the process.</summary>
     private static readonly TimeSpan EndsWithin = TimeSpan.FromSeconds(30);
     /// <summary>How long (b) watches the process NOT end once the window is closed.</summary>

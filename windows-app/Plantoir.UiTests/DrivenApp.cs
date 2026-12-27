@@ -267,7 +267,78 @@ public sealed class DrivenApp : IDisposable
     /// <summary>How long to wait for the interface to catch up. Generous: a
     /// cold first launch loads the Windows App SDK, and a machine under load
     /// is slow rather than broken.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The most a window test waits for a thing it knows is coming (#1126). It
+    /// is reached only when the thing never comes, so it costs a passing test
+    /// nothing; 20 s was too short on a busy VM (2026-12-25), and the tests
+    /// that said so were right about everything but the time.
+    /// </summary>
+    public static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Waits until <paramref name="isSo"/>, and fails with <paramref name="otherwise"/>
+    /// if it never is. A look the tree did not answer is only looked at again.
+    /// </summary>
+    public static void Until(Func<bool> isSo, string otherwise)
+    {
+        string lastError = "";
+        bool came = Retry.WhileFalse(() =>
+        {
+            try { lastError = ""; return isSo(); }
+            catch (Exception error) { lastError = " (the last look failed: " + error.Message + ")"; return false; }
+        }, LongEnough, TimeSpan.FromMilliseconds(100)).Result;
+        if (!came) throw new InvalidOperationException(otherwise + lastError);
+    }
+
+    /// <summary>
+    /// Watches for a second that <paramref name="isSo"/>, already seen to be so,
+    /// stays so: for something that must NOT happen, a box flipped a second time,
+    /// say. Nothing announces what does not happen, so this is a time, and the
+    /// one place it is chosen. A shorter one would prove less, never fail wrongly.
+    /// A look the tree did not answer says nothing either way: the watch goes on
+    /// until one after that second is answered.
+    /// </summary>
+    public static void StaysSo(Func<bool> isSo, string otherwise)
+    {
+        var watched = Stopwatch.StartNew();
+        string lastError = "";
+        bool changed = false;
+        bool isOver = Retry.WhileFalse(() =>
+        {
+            try { changed = !isSo(); lastError = ""; }
+            catch (Exception error) { lastError = " (the last look failed: " + error.Message + ")"; return false; }
+            return changed || watched.Elapsed >= TimeSpan.FromSeconds(1);
+        }, LongEnough, TimeSpan.FromMilliseconds(50)).Result;
+        if (changed || !isOver) throw new InvalidOperationException(otherwise + lastError);
+    }
+
+    /// <summary>
+    /// A size or a place once it is at rest: the first that two looks in a row
+    /// agree on. What is read while a dialog opens or a window is resized is not
+    /// where it ends. Two looks agree BEFORE a move begins too: call it after
+    /// something that says that the move has begun.
+    /// </summary>
+    public static int AtRest(Func<int> read, string describedAs)
+    {
+        int? last = null;
+        Until(() =>
+        {
+            int now = read();
+            bool isAtRest = now > 0 && now == last;
+            last = now;
+            return isAtRest;
+        }, $"{describedAs} never came to rest");
+        return last!.Value;
+    }
+
+    /// <summary>Gives an element the keyboard, and waits until it has it.</summary>
+    public static void FocusOn(AutomationElement element, string describedAs)
+    {
+        element.Focus();
+        Until(() => element.Properties.HasKeyboardFocus.ValueOrDefault, $"{describedAs} never took the keyboard focus");
+    }
 
     /// <summary>How long a launch may take to show a window: past 30 s was seen in a VM beside two others at work (2026-12-24).</summary>
     private static readonly TimeSpan LaunchPatience = TimeSpan.FromSeconds(90);

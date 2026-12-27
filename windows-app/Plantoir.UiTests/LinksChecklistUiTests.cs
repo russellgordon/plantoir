@@ -95,7 +95,7 @@ public class LinksChecklistUiTests
         classRow!.AsCheckBox().Toggle();
 
         Assert.True(Retry.WhileFalse(() => worksheet.ToggleState == FlaUI.Core.Definitions.ToggleState.On,
-                                     TimeSpan.FromSeconds(3)).Result,
+                                     DrivenApp.LongEnough).Result,
                     "a row the ticked class brings is shown ticked");
         Assert.False(worksheet.IsEnabled, "and disabled until the class is unticked");
         Assert.Contains(DrivenApp.TextsUnder(app.Window), t => t.StartsWith("comes with", StringComparison.Ordinal));
@@ -112,7 +112,7 @@ public class LinksChecklistUiTests
     private const string LeftPart = "linksChecklistLeftPartWay";
 
     private static void Until(Func<bool> holds, string otherwise) =>
-        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+        Assert.True(Retry.WhileFalse(holds, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
 
     private static AutomationElement Button(DrivenApp app, string id) =>
         MenuBar.Dialog(app, "the links checklist").FindFirstDescendant(cf => cf.ByAutomationId(id))
@@ -255,7 +255,7 @@ public class LinksChecklistUiTests
             Assert.Contains("publish: false", File.ReadAllText(classPage));
         }
         app.Find("linksChecklistPublish", "Try Again").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => File.ReadAllText(classPage).Contains("publish: true", StringComparison.Ordinal), TimeSpan.FromSeconds(20)).Result,
+        Assert.True(Retry.WhileFalse(() => File.ReadAllText(classPage).Contains("publish: true", StringComparison.Ordinal), DrivenApp.LongEnough).Result,
                     "Try Again did not publish the ticked class");
     }
 }

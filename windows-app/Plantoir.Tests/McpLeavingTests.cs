@@ -32,12 +32,15 @@ public class McpLeavingTests : IDisposable
     public async Task LeavingMidBuildStopsTheLauncherAndThenTheSection()
     {
         if (!OperatingSystem.IsWindows()) return;
+        string preview = Path.Combine(_folder, "preview.ps1");
+        File.WriteAllText(preview, File.ReadAllText(preview).Replace("Start-Sleep", "Write-Output 'Building'\nStart-Sleep"));
         var runner = new LauncherRunner();
-        var clock = Stopwatch.StartNew();
-        var build = runner.Run("preview", new[] { "ICS3U", "1", "--build-only" }, _folder, null, CancellationToken.None);
+        var words = new FirstWords();
+        var build = runner.Run("preview", new[] { "ICS3U", "1", "--build-only" }, _folder, words, CancellationToken.None);
 
-        // Give powershell a moment to be the running launcher.
-        await Task.Delay(1500);
+        // The launcher is running: it has said its first word.
+        await words.Said.WaitAsync(TimeSpan.FromSeconds(60));
+        var clock = Stopwatch.StartNew();
         LauncherRunner.StopEverythingItStarted();
 
         var outcome = await build.WaitAsync(TimeSpan.FromSeconds(30));

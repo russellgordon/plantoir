@@ -97,7 +97,7 @@ public static class AssistantsObsidianPress
     private static async Task<bool> NoDialogIsUp(Window window, TimeSpan ceiling)
     {
         using var noLongerWaiting = new CancellationTokenSource();
-        Task tooLong = Task.Delay(ceiling, noLongerWaiting.Token);
+        Task tooLong = Task.Delay(ceiling, noLongerWaiting.Token);   // timed: only the bound; the dialog's closing ends the wait
         try
         {
             while (!window.IsClosed() && window.DialogIsOpen())

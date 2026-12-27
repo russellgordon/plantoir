@@ -26,7 +26,7 @@ public sealed class OpenMenuGreysForAPreviewUiTests : IDisposable
     private const string Code = "OMP3U";
     private const string HoldArgument = "--preview-holds-its-lease-for-tests";
     private const string AddSection = "Add Section…";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-open-menu-preview-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;

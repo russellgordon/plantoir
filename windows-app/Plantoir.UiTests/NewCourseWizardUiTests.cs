@@ -132,7 +132,7 @@ public class NewCourseWizardUiTests
             var warning = app.FindOrNull("newCourseCodeWarning", TimeSpan.FromMilliseconds(400));
             lastSeen = warning is null ? "<not shown>" : (warning.Name ?? "");
             return lastSeen == expected;
-        }, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250));
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250));
 
         Assert.True(said.Result,
             $"the wizard never explained the duplicate code beside the field. Expected \"{expected}\", saw \"{lastSeen}\".");
@@ -165,7 +165,7 @@ public class NewCourseWizardUiTests
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
         Assert.True(Retry.WhileFalse(() => create.IsEnabled,
-                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {FreshCode}");
         create.AsButton().Invoke();
 
@@ -217,12 +217,12 @@ public class NewCourseWizardUiTests
         // And the course list caught up: closing the wizard reloads the
         // workspace and selects what was just made (SidebarPane.OpenNewCourseWizard).
         Assert.True(Retry.WhileNull(() => app.FindOrNull("sidebar-" + FreshCode, TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result is not null,
                     $"{FreshCode} was made on disk but never appeared in the course list");
         // Opened, with its Section 1 selected (#1165, ruling 211.13).
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("sidebar-" + FreshCode + "-section1", TimeSpan.FromSeconds(1)) is { } row
                                            && !row.IsOffscreen && row.Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Section 1 of {FreshCode} is not selected in the course list");
     }
 
@@ -291,7 +291,7 @@ public class NewCourseWizardUiTests
     /// <summary>Whether a folder's tick in the Marks list can be pressed, once the list has been drawn again.</summary>
     private static void TickIsLive(DrivenApp app, string folder, bool live, string when) =>
         Assert.True(Retry.WhileFalse(() => app.FindOrNull($"member:{GradedFolderRule.ListTitle}:{folder}", TimeSpan.Zero)?.IsEnabled == live,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
                     $"{when}, and the {folder} tick is {(live ? "still greyed" : "not greyed")}");
 
     /// <summary>The info button beside a greyed tick, by the word only that button uses: a folder list's own says "removed".</summary>
@@ -359,16 +359,16 @@ public class NewCourseWizardUiTests
         var pattern = toggle.Patterns.Toggle.Pattern;
         if (pattern.ToggleState.Value == ToggleState.On) pattern.Toggle();
         Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.Off,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{describedAs} never turned off");
     }
 
     private static void TurnOn(DrivenApp app, string automationId, string describedAs)
     {
-        Assert.True(Retry.WhileFalse(() => app.Find(automationId, describedAs).IsEnabled, TimeSpan.FromSeconds(10)).Result, $"{describedAs} stayed greyed");
+        Assert.True(Retry.WhileFalse(() => app.Find(automationId, describedAs).IsEnabled, DrivenApp.LongEnough).Result, $"{describedAs} stayed greyed");
         var pattern = app.Find(automationId, describedAs).Patterns.Toggle.Pattern;
         if (pattern.ToggleState.Value == ToggleState.Off) pattern.Toggle();
-        Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(10)).Result, $"{describedAs} never turned on");
+        Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.On, DrivenApp.LongEnough).Result, $"{describedAs} never turned on");
     }
 
     /// <summary>
@@ -390,13 +390,13 @@ public class NewCourseWizardUiTests
             JsonNode said = rules["cases"]!.AsArray().First(c => c!["typed"]!.ToString() == typed && c["province"]!.ToString() == "ON")!;
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("courseCodeDidYouMean", TimeSpan.Zero)?.Name == said["expectSentence"]!.ToString()
                                                && app.FindOrNull("useTheCodeMeantButton", TimeSpan.Zero)?.Name == said["expectButton"]!.ToString(),
-                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
                         $"{typed} was never offered corrected");
             return app.Find("useTheCodeMeantButton", "the button that uses the code meant");
         }
         void NothingIsOffered(string when) =>
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("useTheCodeMeantButton", TimeSpan.Zero) is null,
-                                         TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, $"{when}, and the offer is still there");
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result, $"{when}, and the offer is still there");
 
         PutCodeIn(app, "MPMID");
         OfferOf("MPMID");
@@ -414,10 +414,10 @@ public class NewCourseWizardUiTests
 
         use.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => Box().Patterns.Value.Pattern.Value.Value == "ICS2O",
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, "the code meant never reached the box");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result, "the code meant never reached the box");
         NothingIsOffered("used");
         Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result, "the code box does not have the keyboard");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result, "the code box does not have the keyboard");
     }
 
     /// <summary>
@@ -434,7 +434,7 @@ public class NewCourseWizardUiTests
         void AllAre(bool live, string when)
         {
             foreach (string id in below)
-                Assert.True(Retry.WhileFalse(() => app.Find(id, id).IsEnabled == live, TimeSpan.FromSeconds(10)).Result,
+                Assert.True(Retry.WhileFalse(() => app.Find(id, id).IsEnabled == live, DrivenApp.LongEnough).Result,
                             $"{when}: {id} is {(live ? "greyed" : "live")}");
             Assert.True(app.Find("newCourseCodeBox", "the course-code picker").IsEnabled, $"{when}: the code box is greyed");
         }
@@ -512,7 +512,7 @@ public class NewCourseWizardUiTests
         {
             shown = DrivenApp.TextsUnder(app.Find("list:" + title, title));
             return present.All(shown.Contains) && !absent.Any(shown.Contains);
-        }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200), ignoreException: true).Result,
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200), ignoreException: true).Result,
         $"{when}: {title} shows {string.Join(", ", shown)}");
     }
 
@@ -533,10 +533,10 @@ public class NewCourseWizardUiTests
 
         const string suggested = "Introduction to Computer Science, Grade 11, U";
         var button = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(suggested))),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(button is not null, "the suggested name's button never came");
         button!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.Find(name, "the name box").AsTextBox().Text == suggested, TimeSpan.FromSeconds(10)).Result, "the suggested name was not filled in");
+        Assert.True(Retry.WhileFalse(() => app.Find(name, "the name box").AsTextBox().Text == suggested, DrivenApp.LongEnough).Result, "the suggested name was not filled in");
 
         PutCodeIn(app, "MFM2P");
         CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, name, "Foundations of Math", "with the code changed to MFM2P");
@@ -544,14 +544,14 @@ public class NewCourseWizardUiTests
         app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("My own name");
         PutCodeIn(app, "CHESS");
         Assert.True(Retry.WhileNull(() => app.FindOrNull("clubToggle", TimeSpan.Zero) is { } box
-                                          && box.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On ? box : null, TimeSpan.FromSeconds(10)).Result is not null,
+                                          && box.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On ? box : null, DrivenApp.LongEnough).Result is not null,
                     "CHESS never ticked the club box");
         Assert.Equal("My own name", app.Find(name, "the name box").AsTextBox().Text);
         app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("");
         CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, name, "CHESS", "with a club's code");
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
         create.AsButton().Invoke();
         WaitForTheWorkToFinish(app);
         var made = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", "CHESS", "course_config.json")))!;
@@ -571,7 +571,7 @@ public class NewCourseWizardUiTests
         CourseSettingsAutosaveUiTests.Reads(app, name, "Chess", "after Ctrl+Z");
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
         create.AsButton().Invoke();
         WaitForTheWorkToFinish(app);
         var made = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", "CHESS", "course_config.json")))!;
@@ -593,7 +593,7 @@ public class NewCourseWizardUiTests
         var box = app.Find("newCourseCodeBox", "the course-code picker");
         var edit = Retry.WhileNull(() => box.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result!;
-        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result,
                     "the wizard did not open with the cursor in Course code");
         Assert.False(CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list was drawn before anything was typed");
@@ -606,16 +606,16 @@ public class NewCourseWizardUiTests
         if (edit.IsOffscreen) app.BringToFront();
         else app.ClickMiddleOf(edit);
         FlaUI.Core.Input.Keyboard.Type("MFM");
-        Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result, "typing a code drew no list");
 
         CopyAPageEscapeUiTests.PressEscape(app);
         Assert.False(CopyAPageEscapeUiTests.ListIsDrawn(app), "the first Escape left the code list drawn");
-        Assert.NotNull(app.FindOrNull("newCourseDialog", TimeSpan.FromSeconds(1)));
+        Assert.NotNull(app.FindOrNull("newCourseDialog", DrivenApp.LongEnough));
 
         CopyAPageEscapeUiTests.PressEscape(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is null,
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Escape with no list drawn did not close the wizard (the code field trapped it)");
     }
 
@@ -661,7 +661,7 @@ public class NewCourseWizardUiTests
         app.Find("addCourseButton", "the button that adds a course").AsButton().Invoke();
 
         var wizard = Retry.WhileNull(() => app.FindOrNull("newCourseDialog", TimeSpan.FromSeconds(1)),
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         Assert.True(wizard is not null, "pressing the add-course button opened no wizard");
         return wizard!;
     }
@@ -685,7 +685,7 @@ public class NewCourseWizardUiTests
     {
         var box = app.Find("newCourseCodeBox", "the course-code picker");
         var edit = Retry.WhileNull(() => box.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(edit is not null, "the course-code picker has no text control inside it");
         edit!.Patterns.Value.Pattern.SetValue(code);
 
@@ -693,7 +693,7 @@ public class NewCourseWizardUiTests
         // later assertion is about something downstream of this, and a race
         // here would fail them saying something untrue about the product.
         Assert.True(Retry.WhileFalse(() => (edit.Patterns.Value.Pattern.Value.Value ?? "") == code,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the course-code picker never took \"{code}\"");
     }
 
@@ -717,7 +717,7 @@ public class NewCourseWizardUiTests
         // about the ending rather than about a click that had not landed.
         // The progress view only exists once BeginProgress has swapped it in.
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromSeconds(1)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         // The ENDING is "the closing button became usable", not "the label says

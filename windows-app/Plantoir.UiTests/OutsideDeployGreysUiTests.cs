@@ -20,7 +20,7 @@ public sealed class OutsideDeployGreysUiTests
 {
     private const string Code = "ODG3U";
     private const string PublishPages = "Publish Pages…";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static DrivenApp Started(bool twoSections = false) => new(courses =>
     {

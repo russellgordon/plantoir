@@ -41,13 +41,13 @@ public class WizardToPreviewUiTests
         NewCourseWizardUiTests.OpenWizard(app);
         NewCourseWizardUiTests.PutCodeIn(app, Code);
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {Code}");
         create.AsButton().Invoke();
         NewCourseWizardUiTests.WaitForTheWorkToFinish(app);
         create.AsButton().Invoke();   // Close
         Assert.NotNull(Retry.WhileNull(() => app.FindOrNull($"sidebar-{Code}-section1", TimeSpan.FromSeconds(1)),
-                                       TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result);
+                                       DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result);
         _output.WriteLine($"created {Code} in {(DateTime.Now - started).TotalSeconds:0} s");
 
         // ---- The teacher writes on the front page.
@@ -148,7 +148,7 @@ public class WizardToPreviewUiTests
         // The button's name is its label's text when it has no name of its own.
         Assert.True(Retry.WhileFalse(() => (app.FindOrNull("PreviewLabel", TimeSpan.FromSeconds(1))?.Name
                                             ?? app.Find("previewButton", "the Preview button").Name) == "Preview",
-                                     TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     "the button never went back to Preview");
     }
 }

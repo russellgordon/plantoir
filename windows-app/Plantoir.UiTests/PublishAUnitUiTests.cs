@@ -43,7 +43,7 @@ public class PublishAUnitUiTests
         app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is not null;
 
     private static void Until(Func<bool> holds, string otherwise) =>
-        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200), ignoreException: true).Result, otherwise);
+        Assert.True(Retry.WhileFalse(holds, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200), ignoreException: true).Result, otherwise);
 
     private static ToggleState StateOf(DrivenApp app, string automationId) =>
         WaitFor(app, automationId).Patterns.Toggle.Pattern.ToggleState.Value;

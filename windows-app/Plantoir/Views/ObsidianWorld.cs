@@ -70,14 +70,14 @@ public sealed class ObsidianWorld : IObsidianWorld
     // seconds, a paced retry, and the minute after Cancel. None stands in for
     // Obsidian closing, which is UntilClosedAsync's.
     public Task BeforeTheWaitingSheetAsync(CancellationToken stop) =>
-        Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBeforeTheSheet), stop);
+        Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBeforeTheSheet), stop);   // timed: the ruled delay before the sheet shows
 
-    public Task AfterCancelAsync(double seconds, CancellationToken stop) => Task.Delay(TimeSpan.FromSeconds(seconds), stop);
+    public Task AfterCancelAsync(double seconds, CancellationToken stop) => Task.Delay(TimeSpan.FromSeconds(seconds), stop);   // timed: how long after Cancel what was closed is still opened again
 
     public Task UntilNoDialogIsUpAsync(CancellationToken stop) =>
         _slotIsFree is null ? Task.CompletedTask : _slotIsFree().WaitAsync(stop);
 
-    public Task BetweenTriesAsync() => Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBetweenTries));
+    public Task BetweenTriesAsync() => Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBetweenTries));   // timed: the ruled pace between tries
 
     public Task ReopenAsync(IReadOnlyList<string> vaultPaths) => FolderActions.ReopenVaults(vaultPaths);
 

@@ -54,9 +54,9 @@ public class CopyAPageEndToEndUiTests
         OpenCopyAPage(app, Source);
         ChoosePage(app, "Ohms");
         var copy = app.Find(CopyAPageDialogIds.Primary, "the Copy button").AsButton();
-        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, TimeSpan.FromSeconds(5)).Result, "Copy was not offered once a page was chosen");
+        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, DrivenApp.LongEnough).Result, "Copy was not offered once a page was chosen");
         copy.Invoke();
-        Assert.NotNull(app.FindOrNull("copyPageRow:Wattage", TimeSpan.FromSeconds(10)));   // the linked page, offered and ticked
+        Assert.NotNull(app.FindOrNull("copyPageRow:Wattage", DrivenApp.LongEnough));   // the linked page, offered and ticked
         copy.Invoke();
 
         string expected = EndToEnd.Say(wording["copiedInto"]!, ("pages", "2"), ("course", Destination), ("folder", "Concepts"));
@@ -121,13 +121,13 @@ public class CopyAPageEndToEndUiTests
         //    The lease is a real one, held by THIS process, exactly as a deploy holds it.
         app.Find("copyPageDestination", "Copy into").AsComboBox().Select(Destination);
         bool CopyIsLive() => app.Find(CopyAPageDialogIds.Primary, "the Copy button").IsEnabled;
-        Assert.True(Retry.WhileFalse(CopyIsLive, TimeSpan.FromSeconds(5)).Result, "Copy was not offered");
+        Assert.True(Retry.WhileFalse(CopyIsLive, DrivenApp.LongEnough).Result, "Copy was not offered");
         using (WorkLease.Take(app.WorkspacePath, Destination, WorkLease.Publishing))
         {
             ExpectSentence(app, EndToEnd.Say(wording["thatCourseIsDeployingRightNow"]!, ("course", Destination)));
             Assert.False(CopyIsLive(), "Copy stayed live while the course it copies into was being deployed");
         }
-        Assert.True(Retry.WhileFalse(CopyIsLive, TimeSpan.FromSeconds(15)).Result, "Copy did not come back when the deploy ended");
+        Assert.True(Retry.WhileFalse(CopyIsLive, DrivenApp.LongEnough).Result, "Copy did not come back when the deploy ended");
         Assert.False(File.Exists(Path.Combine(app.WorkspacePath, "courses", Destination, "Concepts", "Wattage.md")),
                      "the page was copied into a course that was being deployed");
         EndToEnd.CloseCopyAPage(app);
@@ -139,9 +139,9 @@ public class CopyAPageEndToEndUiTests
     {
         // The previous dialog fully gone first: a second ContentDialog cannot
         // open while one is still on screen.
-        Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250));
+        DrivenApp.Until(() => app.OpenDialog() is null, "the dialog before this one never went");
         app.PressRowMenuItem("sidebar-" + course, EndToEnd.CopyPageWording["menuItem"]!.ToString());
-        Assert.NotNull(app.FindOrNull("copyPagePicker", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(app.FindOrNull("copyPagePicker", DrivenApp.LongEnough));
     }
 
     /// <summary>The picker suggests only on TYPING (by design), so this types.</summary>
@@ -161,13 +161,15 @@ public class CopyAPageEndToEndUiTests
                 return picker is not null && !picker.IsOffscreen && picker.TryGetClickablePoint(out _);
             }
             catch { return false; }
-        }, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "the page picker never came on screen");
-        Thread.Sleep(400);
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "the page picker never came on screen");
+        // And where it will stay, not on its way there as the dialog opens.
+        DrivenApp.AtRest(() => picker!.BoundingRectangle.Top, "the page picker");
         // The click and the typing below are REAL input, which goes to whatever
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker!);
+        CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
         Keyboard.Type(typed);
-        Thread.Sleep(600);
+        DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, typed), $"typing in the page picker did not offer {typed}");
         Keyboard.Type(VirtualKeyShort.DOWN);
         Keyboard.Type(VirtualKeyShort.RETURN);
     }
@@ -177,6 +179,6 @@ public class CopyAPageEndToEndUiTests
 
     private static void ExpectSentence(DrivenApp app, string sentence) =>
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is { } d && DrivenApp.TextsUnder(d).Contains(sentence),
-                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result,
                     $"the dialog never said \"{sentence}\"; it said: {DialogText(app)}");
 }

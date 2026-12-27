@@ -27,7 +27,7 @@ namespace Plantoir.UiTests;
 public class QuestionDialogKeysUiTests
 {
     private const string Code = "QKY2O";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static void Press(DrivenApp app, VirtualKeyShort key)
     {
@@ -44,7 +44,7 @@ public class QuestionDialogKeysUiTests
     {
         var close = CloseButtonOf(dialog);
         bool focused = Retry.WhileFalse(() => close.Properties.HasKeyboardFocus.ValueOrDefault,
-                                        TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         string where = "";
         try { where = dialog.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? ""; } catch { }
         Assert.True(focused, $"{question} opened with the focus on \"{where}\", not on its Cancel");
@@ -97,7 +97,7 @@ public class QuestionDialogKeysUiTests
         app.WillServe(Code, 1);
         app.Find("previewButton", "the Preview button").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.Find("previewButton", "the Preview button").Name == "Stop Preview",
-                                     TimeSpan.FromSeconds(20)).Result, "the preview never started");
+                                     DrivenApp.LongEnough).Result, "the preview never started");
 
         var quit = AskToQuit(app);
         AssertTheFocusStartsOnCancel(quit, "the quit question");
@@ -133,15 +133,15 @@ public class QuestionDialogKeysUiTests
         var box = app.Find("newCourseCodeBox", "the course-code picker");
         var edit = Retry.WhileNull(() => box.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)),
                                    Patience, TimeSpan.FromMilliseconds(200)).Result!;
-        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result,
                     "the wizard did not open with the cursor in Course code");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FreshCode);
-        Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result, "typing a code drew no list");
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {FreshCode}");
         var name = app.Find("newCourseNameBox", "the course name box");
         // A known code needs no name typed (Round 43 ruling 84): the box stays empty.
@@ -153,13 +153,13 @@ public class QuestionDialogKeysUiTests
         Thread.Sleep(1500);
         Assert.True(app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(500)) is null,
                     "Enter with the code list drawn created the course");
-        Assert.NotNull(app.FindOrNull("newCourseDialog", TimeSpan.FromSeconds(1)));
+        Assert.NotNull(app.FindOrNull("newCourseDialog", DrivenApp.LongEnough));
 
         // The form is complete and no list is drawn: Enter in the name box is Create Course.
         if (CopyAPageEscapeUiTests.ListIsDrawn(app)) Press(app, VirtualKeyShort.ESCAPE);
         Assert.False(CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list stayed drawn");
         name.Focus();
-        Assert.True(Retry.WhileFalse(() => name.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5),
+        Assert.True(Retry.WhileFalse(() => name.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result, "the name box never took the focus");
         Press(app, VirtualKeyShort.RETURN);
         NewCourseWizardUiTests.WaitForTheWorkToFinish(app);
@@ -174,11 +174,11 @@ public class QuestionDialogKeysUiTests
         NewCourseWizardUiTests.OpenWizard(app);
         NewCourseWizardUiTests.PutCodeIn(app, FreshCode);
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {FreshCode}");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         bool stillMaking = !app.Find("PrimaryButton", "the wizard's closing button").IsEnabled;
@@ -213,11 +213,11 @@ public class QuestionDialogKeysUiTests
         NewCourseWizardUiTests.OpenWizard(app);
         NewCourseWizardUiTests.PutCodeIn(app, FreshCode);
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {FreshCode}");
         create.AsButton().Invoke();
         Assert.True(Retry.WhileNull(() => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300)),
-                                    TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100)).Result is not null,
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result is not null,
                     "Create was pressed but the wizard never started work");
 
         var cancel = app.Find("SecondaryButton", "the wizard's Cancel while the course is being made");

@@ -35,7 +35,7 @@ public sealed class StopSweeps
     public async Task<bool> UntilNoneIsLeftAsync(string courseCode, int sectionNumber, TimeSpan longest)
     {
         using var over = new CancellationTokenSource();
-        Task tooLong = Task.Delay(longest, over.Token);
+        Task tooLong = Task.Delay(longest, over.Token);   // timed: only the bound; the stops' own ends end the wait
         try
         {
             while (true)

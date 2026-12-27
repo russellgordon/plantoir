@@ -171,7 +171,7 @@ public sealed class SettingsAutosave
         _stillWaits = stillWaits ?? (() => { });
         _everythingIsWritten = everythingIsWritten ?? (() => { });
         _putRight = putRight ?? ((_, _) => { });
-        _pause = pause ?? (cancelled => Task.Delay(TimeSpan.FromSeconds(FooterPauseSeconds), cancelled));
+        _pause = pause ?? (cancelled => Task.Delay(TimeSpan.FromSeconds(FooterPauseSeconds), cancelled));   // timed: how long the footer's word stays
     }
 
     // ---- What the form says ----------------------------------------------------------

@@ -18,7 +18,7 @@ namespace Plantoir.UiTests;
 [Collection("drives the real app")]
 public class RemoveAndRestoreAskNothingUiTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private const string Section = "sidebar-ICS3U-section2";
 
     private static void TwoSections(string coursesDir)
@@ -169,7 +169,7 @@ public class RemoveAndRestoreAskNothingUiTests
             if (found.IsEnabled) return found;
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             return null;
-        }), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result;
+        }), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result;
         Assert.True(lit is not null, item + " stayed greyed");
         DrivenApp.PressMenuItem(lit!);
     }
@@ -183,7 +183,7 @@ public class RemoveAndRestoreAskNothingUiTests
         {
             CopyAPageEscapeUiTests.Front(app);
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-            var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+            var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
             Assert.True(second is not null, "File > New Window opened no second window on the folder");
 
             app.SelectSection("ICS3U", 2);

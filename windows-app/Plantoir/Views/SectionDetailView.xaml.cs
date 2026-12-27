@@ -2762,7 +2762,7 @@ public sealed partial class SectionDetailView : UserControl
                         var address = page;
                         answer = await PreviewStartPage.AskAsync(
                             ask => PreviewStartPage.StatusOfAsync(asker, address, ask),
-                            (pause, ask) => Task.Delay(pause, ask),
+                            (pause, ask) => Task.Delay(pause, ask),   // timed: the pace between tries of a page over HTTP, from the contract
                             thisWait.Token);
                     }
                     catch (OperationCanceledException) { return; }   // stopped while asking: nothing opens
@@ -4081,16 +4081,16 @@ public sealed partial class SectionDetailView : UserControl
         try
         {
             await NavigateAsAppAsync(target);
-            if (await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(45))) != loaded.Task) return $"{target} did not finish loading";
+            if (await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(45))) != loaded.Task) return $"{target} did not finish loading";   // timed: only the bound; the page's own loading ends the wait
             if (loaded.Task.Result is { } failed) return failed;
         }
         finally { Preview.NavigationCompleted -= Done; }
-        await Task.Delay(TimeSpan.FromSeconds(4));   // mathematics and diagrams finish drawing
+        await Task.Delay(TimeSpan.FromSeconds(4));   // timed: pictures for the website only; nothing reports that mathematics and diagrams are drawn
         if (anchor is null) return null;
         string id = System.Text.Json.JsonSerializer.Serialize(anchor);
         await Preview.CoreWebView2.ExecuteScriptAsync(
             $"(() => {{ const h = document.getElementById({id}); if (h) {{ h.scrollIntoView({{block: 'start'}}); window.scrollBy(0, -24); }} }})()");
-        await Task.Delay(1500);
+        await Task.Delay(1500);   // timed: pictures for the website only; nothing reports that the scroll is drawn
         string top = await Preview.CoreWebView2.ExecuteScriptAsync(
             $"(() => {{ const h = document.getElementById({id}); if (!h) return -1; const b = h.getBoundingClientRect(); const left = b.left < window.innerWidth * 0.6; const end = Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 2; return ((b.top >= -2 && b.top < window.innerHeight * 0.3 && left) || (end && b.top >= 0 && b.bottom <= window.innerHeight && left)) ? 1 : 0; }})()");
         return top.Trim() == "1" ? null : $"the heading #{anchor} is not at the top of {target}";

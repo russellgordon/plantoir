@@ -26,18 +26,18 @@ public class SettingsUiTests
     internal static void ChooseSection(AutomationElement settings, string itemId)
     {
         var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId(itemId)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                    ?? throw new Xunit.Sdk.XunitException($"the Settings window has no {itemId}");
         if (item.Patterns.SelectionItem.IsSupported) item.Patterns.SelectionItem.Pattern.Select();
         else item.Patterns.Invoke.Pattern.Invoke();
         Assert.True(Retry.WhileFalse(() => item.Patterns.SelectionItem.Pattern.IsSelected.Value,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{itemId} never became the chosen section");
     }
 
     private static AutomationElement Field(AutomationElement settings) =>
         Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("cloudflareAccountField")),
-                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException("the Deploying section has no Account ID field");
 
     private static string SettingsFile(DrivenApp app)
@@ -69,17 +69,17 @@ public class SettingsUiTests
 
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
         Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the box never took the Account ID");
 
         // Moving to another section is leaving the field: the ID is stored, and the line written, then.
         ChooseSection(settings, "settingsAssistant");
         Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "the Account ID typed in Settings never reached this run's settings.json");
         const string line = "Settings ▸ Deploying — the Cloudflare Account ID was changed";
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Split('\n').Any(entry => entry.TrimEnd('\r').EndsWith(line)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{line}\"");
         Assert.DoesNotContain(AnId, MenuBar.Trail(app));
 
@@ -88,7 +88,7 @@ public class SettingsUiTests
         {
             try { return app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("settingsWindow")) is null; }
             catch { return false; }
-        }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result, "the Settings window would not close");
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result, "the Settings window would not close");
 
         app.SelectCourse(Code);
         Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
@@ -108,7 +108,7 @@ public class SettingsUiTests
         DeployPicker.AssertChosen(app, PublishingDestinations.NewCourseDefault);
 
         var create = app.Find("PrimaryButton", "the wizard's Create button");
-        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Create was held back for an Account ID");
         Assert.Equal(PublishingDestinations.CloudflareSizeNote, app.Find("cloudflareSizeNote", "the 25 MB note").Name);
         app.AssertAbsent("cloudflareAccountValue", "an account in the new-course window");
@@ -128,16 +128,16 @@ public class SettingsUiTests
         string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
         app.SelectCourse(CourseFixtures.NeverAsked);
         DeployPicker.Choose(app, "cloudflare_pages");   // no ID on this PC: written all the same
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed: deploy_target"), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed: deploy_target"), DrivenApp.LongEnough).Result,
                     "moving to Cloudflare Pages was not written");
         string written = File.ReadAllText(path);
 
         app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
-        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId, TimeSpan.FromSeconds(10)).Result, "the box never took the Account ID");
+        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId, DrivenApp.LongEnough).Result, "the box never took the Account ID");
         ChooseSection(settings, "settingsAssistant");   // leaving the field is what stores it (#899 Win-33)
-        Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), TimeSpan.FromSeconds(10)).Result, "the ID was never saved");
+        Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), DrivenApp.LongEnough).Result, "the ID was never saved");
         Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
         settings.AsWindow().Close();
         Assert.Equal(written, File.ReadAllText(path));
@@ -155,19 +155,19 @@ public class PlantoirHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement help, string id) =>
-        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
 
     internal static void IsAt(AutomationElement help, string ending)
     {
         string at = "";
         Assert.True(Retry.WhileFalse(() => (at = Part(help, "helpBack").Properties.ItemStatus.ValueOrDefault ?? "").EndsWith(ending, StringComparison.Ordinal),
-                                     TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"Help is at \"{at}\", not at {ending}");
     }
 
     private static void SaysOnTheTrail(DrivenApp app, string line) =>
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{line}\"");
 
     /// <summary>The contents page, a search, Back and Forward; no browser is asked for anything.</summary>

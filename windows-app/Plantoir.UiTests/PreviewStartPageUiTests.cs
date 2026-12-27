@@ -98,7 +98,7 @@ public class PreviewStartPageUiTests
         // the pane, "Lesson Marker is off screen"), so the page is scrolled
         // to the link first, as a teacher would.
         link.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
-        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, TimeSpan.FromSeconds(5)).Result, "the link could not be scrolled into view");
+        Assert.True(Retry.WhileTrue(() => link.IsOffscreen, DrivenApp.LongEnough).Result, "the link could not be scrolled into view");
         app.BringToFront();
         app.ClickMiddleOf(link);
     }
@@ -114,12 +114,12 @@ public class PreviewStartPageUiTests
 
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
-        var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsPreview")), TimeSpan.FromSeconds(10)).Result;
+        var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsPreview")), DrivenApp.LongEnough).Result;
         Assert.NotNull(item);
         Assert.Equal(Contract["wording"]!["paneTitle"]!.ToString(), item!.Name);
         item.Patterns.SelectionItem.Pattern.Select();
 
-        var front = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageFrontPage")), TimeSpan.FromSeconds(10)).Result;
+        var front = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageFrontPage")), DrivenApp.LongEnough).Result;
         var last = settings.FindFirstDescendant(cf => cf.ByAutomationId("previewStartPageLastViewed"));
         Assert.NotNull(front);
         Assert.Equal(Contract["wording"]!["frontPageChoice"]!.ToString(), front!.Name);
@@ -131,13 +131,13 @@ public class PreviewStartPageUiTests
         string settingsJson = Path.Combine(app.StateDirectory, "settings.json");
         Assert.True(Retry.WhileFalse(() => File.ReadAllText(settingsJson).Contains("\"PreviewOpensAt\":\"lastViewed\"")
                                            || File.ReadAllText(settingsJson).Contains("\"PreviewOpensAt\": \"lastViewed\""),
-                                     TimeSpan.FromSeconds(5)).Result, "the choice never reached settings.json");
+                                     DrivenApp.LongEnough).Result, "the choice never reached settings.json");
         string line = Contract["settingChangedTrail"]!.AsArray().Single(c => c!["choice"]!.ToString() == "lastViewed")!["trail"]!.ToString();
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(5)).Result, $"the trail never said \"{line}\"");
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result, $"the trail never said \"{line}\"");
 
         // The button, live, and both Section items.
         string atLast = Contract["wording"]!["previewAtLastViewed"]!.ToString();
-        Assert.True(Retry.WhileFalse(() => ButtonName(app) == atLast, TimeSpan.FromSeconds(5)).Result, $"the button reads {ButtonName(app)}");
+        Assert.True(Retry.WhileFalse(() => ButtonName(app) == atLast, DrivenApp.LongEnough).Result, $"the button reads {ButtonName(app)}");
         settings.AsWindow().Close();
         var section = MenuBar.Open(app, "Section", "sectionPreview");
         Assert.Equal(atLast, section["sectionPreview"].Name);
@@ -154,10 +154,10 @@ public class PreviewStartPageUiTests
         app.BringToFront();
         using (Keyboard.Pressing(VirtualKeyShort.ALT))
         {
-            Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.PreviewAtLastViewed, TimeSpan.FromSeconds(3)).Result,
+            Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.PreviewAtLastViewed, DrivenApp.LongEnough).Result,
                         $"holding Alt left the button reading {ButtonName(app)}");
         }
-        Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.Preview, TimeSpan.FromSeconds(3)).Result,
+        Assert.True(Retry.WhileFalse(() => ButtonName(app) == PreviewStartPage.Preview, DrivenApp.LongEnough).Result,
                     $"letting Alt go left the button reading {ButtonName(app)}");
     }
 
@@ -198,11 +198,11 @@ public class PreviewStartPageUiTests
         Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(marker) is not null && Loaded(app).StartsWith("loaded"), LongEnoughToBuild),
                     "the preview never served its front page" + app.AnsweredSoFar);
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("started preview at the front page because no page had been viewed yet"),
-                                     TimeSpan.FromSeconds(10)).Result, "the trail never said nothing had been viewed yet");
+                                     DrivenApp.LongEnough).Result, "the trail never said nothing had been viewed yet");
         Assert.Null(Remembered(app));   // the app's own first load is not the teacher's
 
         ClickTheLink(app);
-        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, TimeSpan.FromSeconds(15)).Result,
+        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,
                     $"the teacher's click was not remembered; the store holds {Remembered(app) ?? "nothing"}");
 
         // View ▸ Reload Page is the app's own load: what is remembered stays.
@@ -314,7 +314,7 @@ public class PreviewStartPageUiTests
         TheLink(app, "Lesson Marker").Patterns.Invoke.Pattern.Invoke();
         Assert.True(Retry.WhileFalse(() => app.Find("previewBackButton", "Back").IsEnabled, TimeSpan.FromSeconds(5)).Result,
                     "Back stayed grey after a link in the new browser");
-        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, TimeSpan.FromSeconds(15)).Result,
+        Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,
                     $"the click in the new browser was not remembered; the store holds {Remembered(app) ?? "nothing"}");
     }
 

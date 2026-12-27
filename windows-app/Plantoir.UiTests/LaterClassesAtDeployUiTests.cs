@@ -77,6 +77,8 @@ public class LaterClassesAtDeployUiTests
     /// <summary>Press Deploy and wait for the question's rows.</summary>
     private static List<AutomationElement> DeployAndMeetTheQuestion(DrivenApp app)
     {
+        // A change just made from a menu can still have it grey, or its answer still be closing.
+        DrivenApp.Until(() => app.OpenDialog() is null && app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was never live");
         app.Find("deployButton", "the Deploy button").AsButton().Invoke();
         var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClass0")),
                                     TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result
@@ -96,6 +98,27 @@ public class LaterClassesAtDeployUiTests
     {
         var dialog = MenuBar.Dialog(app, "the question about classes dated later");
         dialog.FindFirstDescendant(cf => cf.ByAutomationId(buttonId))!.AsButton().Invoke();
+    }
+
+    /// <summary>
+    /// Presses Cancel and waits until the deploy has taken it: its line on the
+    /// trail, and Deploy offered again. A deploy that went on would start a
+    /// build, then deploy.ps1; the trail names each.
+    /// </summary>
+    private static void CancelAndSeeNothingDeployed(DrivenApp app, Fixture fixture, int flagged)
+    {
+        int BuildsStarted() => MenuBar.Trail(app).Split($"started preview.ps1 {Code} 1 --build-only").Length - 1;
+        int buildsBefore = BuildsStarted();
+        Press(app, "CloseButton");
+        DrivenApp.Until(() => MenuBar.Trail(app).Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — {flagged} flagged, cancelled"),
+                        "the trail never said that Deploy was cancelled");
+        // Gone from the screen, not only answered: until then its rows are still there to be
+        // found, and a second Deploy would be looked at through the first one's question.
+        DrivenApp.Until(() => app.OpenDialog() is null, "the question stayed up after Cancel");
+        DrivenApp.Until(() => app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was not offered again after Cancel");
+        Assert.Equal(buildsBefore, BuildsStarted());
+        Assert.DoesNotContain($"started deploy.ps1 {Code} 1", MenuBar.Trail(app));
+        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
     }
 
     /// <summary>Wait for a deploy to finish well, answering any other dialog (the links checklist) with Close.</summary>
@@ -126,9 +149,7 @@ public class LaterClassesAtDeployUiTests
         Assert.All(rows, row => Assert.True(row.AsCheckBox().IsChecked, $"{row.Name} was not ticked to go out"));
         Assert.Contains("Unit 1, Day 3", rows[0].Name);
         Assert.Contains("Unit 1, Day 4", rows[1].Name);
-        Press(app, "CloseButton");
-        Thread.Sleep(3000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
         Assert.NotNull(EndToEnd.ServedFrontPage(fixture.Front));
         Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, cancelled",
                         MenuBar.Trail(app));
@@ -178,17 +199,14 @@ public class LaterClassesAtDeployUiTests
         Assert.StartsWith("Unit 1, Day 3, ", row.Name);
         Assert.Equal("ticked", row.Properties.ItemStatus.ValueOrDefault);
         row.Patterns.SelectionItem.Pattern.Select();
-        row.Focus();
-        Thread.Sleep(300);
+        DrivenApp.FocusOn(row, "the question's first row");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.SPACE);
-        Thread.Sleep(400);
-        Assert.False(rows[0].AsCheckBox().IsChecked, "Space on the selected row did not untick it (or flipped it twice)");
+        DrivenApp.Until(() => rows[0].AsCheckBox().IsChecked == false, "Space on the selected row did not untick it");
+        DrivenApp.StaysSo(() => rows[0].AsCheckBox().IsChecked == false, "Space on the selected row flipped it twice");
         Assert.True(rows[1].AsCheckBox().IsChecked, "Space unticked a row that was not selected");
         Assert.Equal("not ticked", row.Properties.ItemStatus.ValueOrDefault);
-        Press(app, "CloseButton");
-        Thread.Sleep(2000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
     }
 
     /// <summary>Return, with every class left ticked: all of them go out and are kept, and the next Deploy asks nothing.</summary>
@@ -203,8 +221,7 @@ public class LaterClassesAtDeployUiTests
         var row = app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("laterClassRow0"))
                   ?? throw new Xunit.Sdk.XunitException("the question's first row has no laterClassRow0");
         row.Patterns.SelectionItem.Pattern.Select();
-        row.Focus();
-        Thread.Sleep(300);
+        DrivenApp.FocusOn(row, "the question's first row");
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RETURN);
         WaitForTheDeploy(app, fixture);
@@ -269,9 +286,7 @@ public class LaterClassesAtDeployUiTests
         var rows = DeployAndMeetTheQuestion(app);
         Assert.Equal(3, rows.Count);
         Assert.Contains("Unit 1, Day 5", rows[2].Name);
-        Press(app, "CloseButton");
-        Thread.Sleep(2000);
-        Assert.False(File.Exists(SiteIndex(fixture)), "Cancel deployed the section");
+        CancelAndSeeNothingDeployed(app, fixture, flagged: 3);
     }
 
     // ---- The unticked classes could not be hidden (#1068, rulings 225.10 and 226.1) ----
@@ -489,9 +504,9 @@ public class LaterClassesAtDeployUiTests
     {
         var dialog = MenuBar.Dialog(app, what);
         var button = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                      ?? throw new Xunit.Sdk.XunitException($"{what} has no PrimaryButton");
-        Assert.True(Retry.WhileFalse(() => button.IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"{what}: PrimaryButton never became available");
         button.AsButton().Invoke();
     }

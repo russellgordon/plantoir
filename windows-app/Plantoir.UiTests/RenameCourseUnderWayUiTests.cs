@@ -29,7 +29,7 @@ public sealed class RenameCourseUnderWayUiTests : IDisposable
     private const string NewCode = "RCX3U";
     private const string OtherCode = "RCO3U";
     private const string HoldArgument = "--rename-course-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-course-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;

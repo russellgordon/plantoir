@@ -24,7 +24,7 @@ public class PlanShareUiTests
 
     internal const string Code = "SNC2D";
     private const string Address = "https://plans.invalid/";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     /// <summary>How long Plantoir is watched NOT to end while a putting back is held: that has no event to wait on.</summary>
     private static readonly TimeSpan StaysUpFor = TimeSpan.FromSeconds(5);
     /// <summary>How long it may take to end once nothing holds it.</summary>

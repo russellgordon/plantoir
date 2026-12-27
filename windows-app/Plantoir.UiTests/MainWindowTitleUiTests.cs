@@ -28,7 +28,7 @@ public class MainWindowTitleUiTests
     /// <summary>The title bar follows the selection and a file walk off the interface thread, so it is waited for.</summary>
     private static void AssertTitleBar(DrivenApp app, string expected)
     {
-        Retry.WhileFalse(() => TitleBar(app) == expected, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200));
+        Retry.WhileFalse(() => TitleBar(app) == expected, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200));
         Assert.Equal(expected, TitleBar(app));
     }
 

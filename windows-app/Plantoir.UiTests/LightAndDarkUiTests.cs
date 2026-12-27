@@ -84,7 +84,7 @@ public class LightAndDarkUiTests
             int now = 0, other = 0;
             bool Wears(Color orange, Color not) =>
                 Retry.WhileFalse(() => (now = WindowPicture.Pixels(app.Window, orange)) > 0 & (other = WindowPicture.Pixels(app.Window, not)) == 0,
-                                 TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                                 DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
 
             bool light = Wears(OrangeInLight, OrangeInDark);
             WindowPicture.IfAsked(app.Window, "triangle-in-light");

@@ -82,7 +82,7 @@ public class CopyAPageDialogUiTests
         app.RightClickMiddleOf(row);
         var item = Retry.WhileNull(() => app.Window.Automation.GetDesktop()
                 .FindFirstDescendant(cf => cf.ByName("Copy a Page from This Course…")),
-            TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(item is not null, "the course row's menu offers Copy a Page");
         DrivenApp.PressMenuItem(item!);
 
@@ -90,13 +90,14 @@ public class CopyAPageDialogUiTests
         // The click and the typing below are REAL input, which goes to whatever
         // is under the pointer and in front: see DrivenApp.ClickMiddleOf.
         app.ClickMiddleOf(picker);
+        CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
         Keyboard.Type("Big");
-        Thread.Sleep(500);
+        DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Big"), "typing in the page picker did not offer the page");
         Keyboard.Type(VirtualKeyShort.DOWN);
         Keyboard.Type(VirtualKeyShort.RETURN);
 
         var copy = app.Find(CopyAPageDialogIds.Primary, "the Copy button").AsButton();
-        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, TimeSpan.FromSeconds(5)).Result, "Copy is offered once a page is chosen");
+        Assert.True(Retry.WhileFalse(() => copy.IsEnabled, DrivenApp.LongEnough).Result, "Copy is offered once a page is chosen");
         copy.Invoke();
 
         Assert.True(app.FindOrNull("copyPageRow:Linked 10", TimeSpan.FromSeconds(10)) is not null, "the checklist lists the linked pages");
@@ -163,7 +164,7 @@ public class CopyAPageDialogUiTests
     [UiFact]
     public void ARenameOfTheDestinationGreysCopyWhileTheDialogIsOpen_AndCopyComesBackAfter()
     {
-        TimeSpan patience = TimeSpan.FromSeconds(15);
+        TimeSpan patience = DrivenApp.LongEnough;
         string releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-copy-rename-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(releaseFolder);
         string releaseFile = Path.Combine(releaseFolder, "release");
@@ -177,7 +178,7 @@ public class CopyAPageDialogUiTests
             // Window 2 first: once a sheet is up, its window's keys wait for it.
             app.BringToFront();
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-            var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+            var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
             Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
 
             // Window 2: Copy a Page from the source, a page chosen, Copy enabled.
@@ -191,8 +192,9 @@ public class CopyAPageDialogUiTests
             var picker = Retry.WhileNull(() => FirstIn(second, cf => cf.ByAutomationId("copyPagePicker")), patience).Result;
             Assert.True(picker is not null, "window 2 shows no Copy a Page dialog");
             app.ClickMiddleOf(picker!, second);
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Big");
-            Thread.Sleep(500);
+            DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Big"), "typing in window 2's page picker did not offer the page");
             Keyboard.Type(VirtualKeyShort.DOWN);
             Keyboard.Type(VirtualKeyShort.RETURN);
             AutomationElement? Copy() => FirstIn(second, cf => cf.ByAutomationId(CopyAPageDialogIds.Primary));
@@ -244,7 +246,7 @@ public class CopyAPageDialogUiTests
     [UiFact]
     public void WhileAPageIsCopiedTheDialogStays_AndThenSaysWhatHappened()
     {
-        TimeSpan patience = TimeSpan.FromSeconds(15);
+        TimeSpan patience = DrivenApp.LongEnough;
         string releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-copy-held-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(releaseFolder);
         string releaseFile = Path.Combine(releaseFolder, "release");
@@ -255,9 +257,9 @@ public class CopyAPageDialogUiTests
             app.PressRowMenuItem("sidebar-" + Source, "Copy a Page from This Course…");
             var picker = app.Find("copyPagePicker", "the page picker");
             app.ClickMiddleOf(picker);
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Linked 3");
-            Assert.True(Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app), patience, TimeSpan.FromMilliseconds(200)).Result,
-                        "typing in the page picker drew no list");
+            DrivenApp.Until(() => CopyAPageEscapeUiTests.ListOffersFirst(app, "Linked 3"), "typing in the page picker did not offer the page");
             Keyboard.Type(VirtualKeyShort.DOWN);
             Keyboard.Type(VirtualKeyShort.RETURN);
             AutomationElement? Button(string id) => FirstIn(app.Window, cf => cf.ByAutomationId(id));

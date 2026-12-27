@@ -76,7 +76,7 @@ public sealed class FullCloudflareAccountUiTests : IDisposable
     }
 
     private static void Until(Func<bool> holds, string otherwise) =>
-        Assert.True(Retry.WhileFalse(holds, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
+        Assert.True(Retry.WhileFalse(holds, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(150), ignoreException: true).Result, otherwise);
 
     private static bool Shows(DrivenApp app, string automationId) =>
         app.Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is { IsOffscreen: false };
@@ -97,7 +97,7 @@ public sealed class FullCloudflareAccountUiTests : IDisposable
         app.OpenDialog() is { } dialog && dialog.Name == title ? dialog : null;
 
     private static AutomationElement WaitForDialog(DrivenApp app, string title) =>
-        Retry.WhileNull(() => DialogTitled(app, title), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(150), ignoreException: true).Result
+        Retry.WhileNull(() => DialogTitled(app, title), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(150), ignoreException: true).Result
         ?? throw new Xunit.Sdk.XunitException($"\"{title}\" never opened; the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
 
     private static AutomationElement TheList(DrivenApp app) => WaitForDialog(app, Full["list"]!["title"]!.ToString());

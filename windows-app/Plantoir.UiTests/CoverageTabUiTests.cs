@@ -21,7 +21,7 @@ public class CoverageTabUiTests
 {
     internal const string Code = "MPM2D";
     private const string BuildId = "20261112T190405Z-ab12cd34";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly UTF8Encoding Utf8 = new(false);
 
     /// <summary>Section 1 of a course whose Curriculum folder holds one expectation.</summary>

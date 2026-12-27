@@ -78,7 +78,7 @@ public class AcceleratorUnderDialogUiTests
             int before = Arrivals(app).Count;
             Press(key);
             Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains($"{key} passed"),
-                                         TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                         $"{key}, pressed with no dialog up, never reached its handler — so its absence under a dialog would prove nothing. Recorded: {string.Join(", ", Arrivals(app))}");
             CloseWhatTheKeyOpened(app, key);
         }
@@ -87,13 +87,13 @@ public class AcceleratorUnderDialogUiTests
         app.RightClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
         var backUp = Retry.WhileNull(
             () => desktop.FindFirstDescendant(cf => cf.ByName("Back Up Now").And(cf.ByControlType(ControlType.MenuItem))),
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(backUp);
         DrivenApp.PressMenuItem(backUp!);     // its "saved" note is a ContentDialog
 
         var ok = Retry.WhileNull(
             () => desktop.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName("OK"))),
-            TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
         Assert.NotNull(ok);
 
         int heldFrom = Arrivals(app).Count;
@@ -145,7 +145,7 @@ public class AcceleratorUnderDialogUiTests
             string mainClass = app.Window.Properties.ClassName.Value;
             return app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId).And(cf.ByClassName(mainClass)))
                 .Select(top => top.Properties.NativeWindowHandle.Value).ToList();
-        }), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+        }), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         return found ?? throw new Xunit.Sdk.XunitException("UI Automation never said which windows Plantoir has");
     }
 
@@ -173,10 +173,10 @@ public class AcceleratorUnderDialogUiTests
         switch (key)
         {
             case "F2":
-                var rename = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                var rename = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                              ?? throw new Xunit.Sdk.XunitException("F2 arrived but no rename dialog opened");
                 rename.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-                Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result, "the rename dialog would not close");
+                Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the rename dialog would not close");
                 break;
             case "Ctrl+N":
                 // The window is there for UI Automation before its contents are.
@@ -184,7 +184,7 @@ public class AcceleratorUnderDialogUiTests
                 // stayed open (#770 item 1), so it is closed only once it shows
                 // its courses, as RenameFolderWindowCloseUiTests does.
                 var second = Retry.WhileNull(() => SecondWindowShowingItsCourses(app),
-                                             TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+                                             DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
                              ?? throw new Xunit.Sdk.XunitException("Ctrl+N arrived but no second window came to show its courses. Now: " +
                                  string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(Describe)));
                 string chosen = Describe(second);
@@ -192,7 +192,7 @@ public class AcceleratorUnderDialogUiTests
                 second.AsWindow().Close();
                 // Waited for by its own handle, never by a count, which a tooltip changes (#770).
                 bool gone = Retry.WhileFalse(() => app.HasExited || !OwnWindows(app).Contains(closed),
-                                             TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result;
+                                             DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
                 // First: a Plantoir that has ended has no windows either, and that is not a close.
                 Assert.False(app.HasExited, $"Plantoir ended as its second window was closed: {chosen}");
                 if (!gone)
@@ -205,7 +205,7 @@ public class AcceleratorUnderDialogUiTests
             case "Ctrl+O":
                 var picker = EndToEnd.OpenFolderPicker(app);
                 picker.FindFirstDescendant(cf => cf.ByAutomationId("2").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
-                Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), TimeSpan.FromSeconds(10)).Result, "the folder picker would not close");
+                Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), DrivenApp.LongEnough).Result, "the folder picker would not close");
                 break;
         }
         // The main window's element is not available either once Plantoir has ended: said for what it is.

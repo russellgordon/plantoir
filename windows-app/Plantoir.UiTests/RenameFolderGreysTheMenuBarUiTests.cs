@@ -24,7 +24,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
 
     private const string Code = "RFG3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly string[] SectionItems = { "sectionPublishPagesLinksLeadTo" };
     private static readonly string[] ClassesItems = { "classesGetReady" };
 
@@ -123,7 +123,7 @@ public sealed class RenameFolderGreysTheMenuBarUiTests : IDisposable
 
         app.BringToFront();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-        var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+        var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
         Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
 
         // Before.

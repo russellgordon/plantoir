@@ -40,6 +40,34 @@ public class CopyAPageEscapeUiTests
         catch { return false; }
     }
 
+    /// <summary>Waits until the page picker, in whichever window it is, has the keyboard: keys typed before that go elsewhere.</summary>
+    internal static void PickerHasTheKeyboard(DrivenApp app) =>
+        DrivenApp.Until(() =>
+        {
+            // The focus is on the box inside the picker.
+            AutomationElement? at = app.Window.Automation.FocusedElement();
+            for (int up = 0; at is not null && up < 4; up++, at = at.Parent)
+                if (at.Properties.AutomationId.ValueOrDefault == "copyPagePicker") return true;
+            return false;
+        }, "a click on the page picker did not give it the keyboard");
+
+    /// <summary>
+    /// The list is drawn and its first row is the page meant: what Down then
+    /// chooses. The list is also drawn for the first letter typed, with other
+    /// pages in it.
+    /// </summary>
+    internal static bool ListOffersFirst(DrivenApp app, string page)
+    {
+        try
+        {
+            return app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("SuggestionsList")) is { IsOffscreen: false } list
+                   && list.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)) is { } first
+                   && (first.Name.Contains(page, StringComparison.OrdinalIgnoreCase)
+                       || DrivenApp.TextsUnder(first).Any(text => text.Contains(page, StringComparison.OrdinalIgnoreCase)));
+        }
+        catch { return false; }
+    }
+
     internal static void PressEscape(DrivenApp app)
     {
         Front(app);
@@ -56,15 +84,15 @@ public class CopyAPageEscapeUiTests
         var picker = app.Find("copyPagePicker", "the page picker");
         app.ClickMiddleOf(picker);
         Keyboard.Type("Big");
-        Assert.True(Retry.WhileFalse(() => ListIsDrawn(app), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => ListIsDrawn(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "typing in the page picker drew no list");
 
         PressEscape(app);
-        Assert.False(ListIsDrawn(app), "the first Escape left the list drawn");
+        DrivenApp.Until(() => !ListIsDrawn(app), "the first Escape left the list drawn");
         Assert.True(app.OpenDialog() is not null, "the first Escape closed Copy a Page — it should only have closed the list");
 
         PressEscape(app);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "Escape with no list drawn did not close Copy a Page (the picker trapped it)");
     }
 }

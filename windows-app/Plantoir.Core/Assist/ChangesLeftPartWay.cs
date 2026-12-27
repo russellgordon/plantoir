@@ -107,7 +107,7 @@ public sealed class ChangesLeftPartWay
         {
             while (true)
             {
-                await Task.Delay(KeepsTryingEvery, stopped).ConfigureAwait(false);
+                await Task.Delay(KeepsTryingEvery, stopped).ConfigureAwait(false);   // timed: the pace of tries at a page another program holds
                 if (!IsWaiting(change)) return;
                 if (CanBeSettledNow(change) && await Settle(change, UndoSettleWish.EverythingBack, silently: true).ConfigureAwait(false) is null) return;
             }

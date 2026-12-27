@@ -18,7 +18,7 @@ public class CurriculumConnectionsSettingsUiTests
 {
     private const string Code = "SNC2D", Page = "Testing Conductivity", Expectation = "plan an investigation of circuits";
     private const string Listed = "curriculumConnections-listed", Folded = "curriculumConnections-folded", Line = "curriculumConnectionsWait";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private static void WriteTheCourse(string courses)
     {

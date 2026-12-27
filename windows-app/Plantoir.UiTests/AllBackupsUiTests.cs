@@ -49,7 +49,7 @@ public class AllBackupsUiTests
         // "Delete 0 Backups" (bundle 11, ruling U9); no ellipsis (#899 W9d).
         var none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.True(Retry.WhileNull(() => none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
-                                    TimeSpan.FromSeconds(10)).Result is not null, "All Backups opened no dialog");
+                                    DrivenApp.LongEnough).Result is not null, "All Backups opened no dialog");
         Assert.Equal("Delete Backups", none!.Name);
         Assert.False(none.IsEnabled, "Delete was offered with nothing chosen");
 
@@ -73,7 +73,7 @@ public class AllBackupsUiTests
         // Read in the dialog itself, not a whole-desktop query by name.
         var button = Retry.WhileNull(
             () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { Name: "Delete 2 Backups" } b ? b : null,
-            TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(button is not null, "two backups were not chosen together; the dialog's button reads \"" +
             (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Properties.Name.ValueOrDefault ?? "(no dialog)") + "\"");
         button!.AsButton().Invoke();
@@ -88,20 +88,20 @@ public class AllBackupsUiTests
         // The files first, so a failure below is about the SIDEBAR, not the delete.
         string dir = Path.Combine(app.WorkspacePath, "courses", "_backups", "ICS3U");
         Assert.True(Retry.WhileFalse(() => !File.Exists(Path.Combine(dir, Names[0])) && !File.Exists(Path.Combine(dir, Names[1])),
-                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result,
                     "the two backups were not deleted from disk");
         Assert.True(File.Exists(Path.Combine(dir, Names[2])));
         // All Backups closed with its Delete button; Done only if it is still up.
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
-        Thread.Sleep(1500);
+        DrivenApp.Until(() => app.OpenDialog() is null, "All Backups stayed up");
         var group = app.Find("backupsGroup", "the Backups group");
         if (group.Patterns.ExpandCollapse.IsSupported
             && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
             group.Patterns.ExpandCollapse.Pattern.Expand();
-        Assert.NotNull(app.FindOrNull("backup-" + Names[2], TimeSpan.FromSeconds(8)));
+        Assert.NotNull(app.FindOrNull("backup-" + Names[2], DrivenApp.LongEnough));
         app.AssertAbsent("backup-" + Names[0], "the first deleted backup's sidebar row", TimeSpan.FromSeconds(15));
         app.AssertAbsent("backup-" + Names[1], "the second deleted backup's sidebar row", TimeSpan.FromSeconds(15));
-        Assert.NotNull(app.FindOrNull("backup-" + Names[2], TimeSpan.FromSeconds(3)));
+        Assert.NotNull(app.FindOrNull("backup-" + Names[2], DrivenApp.LongEnough));
     }
 
     /// <summary>The rows' file names, in the order the list shows them.</summary>
@@ -126,14 +126,14 @@ public class AllBackupsUiTests
     {
         using var app = new DrivenApp(WriteCoursesAndBackups);
         app.PressRowMenuItem("backupsGroup", "All Backups…");
-        Assert.True(Retry.WhileFalse(() => RowsInOrder(app).Length == 3, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+        Assert.True(Retry.WhileFalse(() => RowsInOrder(app).Length == 3, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"All Backups shows {RowsInOrder(app).Length} rows, not 3 (a header button carrying a row's id would add one)");
         Assert.Equal(new[] { Names[2], Names[1], Names[0] }, RowsInOrder(app));   // newest first
         Assert.Equal("Sort by Made", app.Find("allBackupsSortMade", "the Made header").Name);
 
         app.Find("allBackupsSortMade", "the Made header").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => RowsInOrder(app).SequenceEqual(new[] { Names[0], Names[1], Names[2] }),
-                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"pressing Made did not flip the order: {string.Join(", ", RowsInOrder(app))}");
 
         app.RightClickMiddleOf(app.Find("allBackups-" + Names[1], "the middle backup's line"));
@@ -141,14 +141,15 @@ public class AllBackupsUiTests
         {
             var restore = app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem)));
             return restore?.Parent?.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem));
-        }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(menuItems);
         Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete Backup" }, menuItems!.Select(item => item.Name).ToArray());
         Assert.True(menuItems[0].IsEnabled, "Restore… was greyed with one backup chosen by the right-click");
         Assert.True(app.Find("allBackups-" + Names[1], "the middle backup's line").AsListBoxItem().IsSelected,
                     "the right-click did not select the row it was on");
         Keyboard.Type(VirtualKeyShort.ESCAPE);   // the menu
-        Thread.Sleep(500);
+        DrivenApp.Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))) is null,
+                        "Escape left the line's menu open");
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
     }
 
@@ -169,12 +170,12 @@ public class AllBackupsUiTests
         {
             app.RightClickMiddleOf(app.Find("backup-" + Names[1], "the backup's sidebar row"));
             var shown = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
-                                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(shown is not null, "the backup's row opened no menu");
             string[] names = shown!.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name).ToArray();
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))) is null,
-                                         TimeSpan.FromSeconds(5)).Result, "Escape did not close the menu");
+                                         DrivenApp.LongEnough).Result, "Escape did not close the menu");
             return names;
         }
 
@@ -195,16 +196,16 @@ public class AllBackupsUiTests
         using (WorkLease.Take(app.WorkspacePath, "ICS3U", WorkLease.Copying))
         {
             app.PressRowMenuItem("backupsGroup", "All Backups…");
-            Assert.True(Retry.WhileFalse(() => RowsInOrder(app).Length == 3, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+            Assert.True(Retry.WhileFalse(() => RowsInOrder(app).Length == 3, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                         $"All Backups shows {RowsInOrder(app).Length} rows, not 3");
             app.RightClickMiddleOf(app.Find("allBackups-" + Names[1], "the middle backup's line"));
             Assert.NotNull(Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
-                                           TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result);
+                                           DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result);
             Assert.True(app.Desktop.FindFirstDescendant(cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.MenuItem))) is null,
                         "Restore… was offered while a copy of the course was being made");
             Keyboard.Type(VirtualKeyShort.ESCAPE);   // the menu
             Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))) is null,
-                                         TimeSpan.FromSeconds(5)).Result, "Escape did not close the menu");
+                                         DrivenApp.LongEnough).Result, "Escape did not close the menu");
         }
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
     }

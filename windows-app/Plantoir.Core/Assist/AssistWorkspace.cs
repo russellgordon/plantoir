@@ -6563,7 +6563,7 @@ public sealed partial class AssistWorkspace
             string file = value;
             UndoSeams = SeamsThatStopPartWay(letGo => _ = Task.Run(async () =>
             {
-                while (!File.Exists(file)) await Task.Delay(50);
+                while (!File.Exists(file)) await Task.Delay(50);   // timed: a Debug build's test hook, let go by a file
                 letGo();
             }), anotherProgramSaves: file + AnotherProgramSavesSuffix);
         }

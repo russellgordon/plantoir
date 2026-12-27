@@ -24,7 +24,7 @@ public sealed class RenameFolderWindowCloseUiTests : IDisposable
 
     private const string Code = "RFW3U";
     private const string HoldArgument = "--rename-folder-holds-its-plan-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-rename-window-close-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;
@@ -141,7 +141,7 @@ public sealed class RenameFolderWindowCloseUiTests : IDisposable
         // Window 2, on the same course: Rename… on a shared folder, then Rename; held while it plans.
         app.BringToFront();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
-        var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+        var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
         Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
         ClickIn(second!, "sidebar-" + Code, "the course's sidebar entry");
         In(second!, "rename:Concepts", "Rename Concepts…").AsButton().Invoke();

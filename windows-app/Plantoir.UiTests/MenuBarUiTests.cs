@@ -22,12 +22,12 @@ internal static class MenuBar
                                         if (item is null && IsShut()) Expand();
                                         return item;
                                     }),
-                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the {menu} menu never showed {anyItemId}");
         Thread.Sleep(300);   // the enablement the flyout's opening re-reads
         // An item whose id could not be read in time (a busy machine) is not
         // an item that is missing: read again until every one has answered.
-        return Retry.WhileNull(() => ItemsBeside(first), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        return Retry.WhileNull(() => ItemsBeside(first), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                ?? throw new Xunit.Sdk.XunitException($"the {menu} menu's items could not all be read");
 
         bool IsShut() => top.Patterns.ExpandCollapse.PatternOrDefault?.ExpandCollapseState.ValueOrDefault == ExpandCollapseState.Collapsed;
@@ -42,7 +42,7 @@ internal static class MenuBar
     /// <summary>One of the menu bar's menus, by its name: a query that was not answered in time is asked again.</summary>
     internal static AutomationElement Menu(DrivenApp app, string menu) =>
         Retry.WhileNull(() => DrivenApp.Once(menu, () => app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))),
-                        TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
 
     /// <summary>The items of the menu <paramref name="one"/> is in, by AutomationId, or null when one of them did not answer.</summary>
@@ -84,7 +84,7 @@ internal static class MenuBar
 
     /// <summary>Wait for the one open ContentDialog, or fail saying what was expected.</summary>
     public static AutomationElement Dialog(DrivenApp app, string what) =>
-        Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result
+        Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
         ?? throw new Xunit.Sdk.XunitException($"{what} never opened a dialog");
 
     /// <summary>Close the open dialog by its Close button and wait for it to go.</summary>
@@ -92,7 +92,7 @@ internal static class MenuBar
     {
         var dialog = app.OpenDialog() ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result, "the dialog would not close");
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the dialog would not close");
     }
 }
 
@@ -211,7 +211,7 @@ public class MenuGreysUnderADialogUiTests
         int before = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
         Assert.True(Retry.WhileFalse(() => Arrivals(app).Skip(before).Contains("Ctrl+Shift+D passed"),
-                                     TimeSpan.FromSeconds(8), TimeSpan.FromMilliseconds(200)).Result,
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
         Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250));   // the saved pages are read first
         string question = MenuBar.Dialog(app, "Ctrl+Shift+D").Name;
@@ -265,7 +265,7 @@ public class OpenRecentUiTests
         var recent = file["fileOpenRecent"];
         recent.Patterns.ExpandCollapse.Pattern.Expand();
         var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("openRecentFolder0")),
-                                    TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result!;
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result!;
         var then = app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("openRecentFolder1"))!;
         Assert.Equal("RecentB", first.Name);
         Assert.Equal(Path.GetFileName(app.WorkspacePath), then.Name);
@@ -280,7 +280,7 @@ public class OpenRecentUiTests
         file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
         file["fileOpenRecent"].Patterns.ExpandCollapse.Pattern.Expand();
         var gone = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("RecentB").And(cf.ByControlType(ControlType.MenuItem))),
-                                   TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result!;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result!;
         DrivenApp.PressMenuItem(gone);
         var wording = EndToEnd.Contract()["openRecent"]!["wording"]!;
         var dialog = MenuBar.Dialog(app, "a gone folder from Open Recent");
@@ -294,10 +294,10 @@ public class OpenRecentUiTests
         file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
         file["fileOpenRecent"].Patterns.ExpandCollapse.Pattern.Expand();
         var clear = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("openRecentClearMenu")),
-                                    TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result!;
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result!;
         DrivenApp.PressMenuItem(clear);
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("recent working folders cleared — 2 folders"),
-                                     TimeSpan.FromSeconds(5)).Result, "Clear Menu wrote no line on the trail");
+                                     DrivenApp.LongEnough).Result, "Clear Menu wrote no line on the trail");
         file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
         file["fileOpenRecent"].Patterns.ExpandCollapse.Pattern.Expand();
         Thread.Sleep(500);
@@ -458,7 +458,7 @@ public class SectionAndClassesUiTests
 
     /// <summary>Whether the menu bar comes to read <paramref name="expected"/>, waited for as every element here is.</summary>
     private static bool MenuBarComesToRead(DrivenApp app, string expected) =>
-        Retry.WhileFalse(() => MenuBarTitles(app) == expected, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+        Retry.WhileFalse(() => MenuBarTitles(app) == expected, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
 
     /// <summary>
     /// Russell's ruling on #990 (2026-11-20 evening): "in a club the menu
@@ -509,10 +509,10 @@ public class SectionAndClassesUiTests
         var dates = MenuBar.Dialog(app, "Meetings > Meeting Dates…");
         string[] Texts() => dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "").ToArray();
         string clubTitle = $"When does {CourseFixtures.Club} Section 1 meet?";
-        Assert.True(Retry.WhileFalse(() => Texts().Contains(clubTitle), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => Texts().Contains(clubTitle), DrivenApp.LongEnough).Result,
                     "the Meeting Dates dialog does not show the club's title: " + string.Join(" | ", Texts()));
         // The first line of the form is drawn, so the form is all there to read.
-        Assert.True(Retry.WhileFalse(() => Texts().Contains("One date per line. A heading row and blank lines are fine."), TimeSpan.FromSeconds(10)).Result,
+        Assert.True(Retry.WhileFalse(() => Texts().Contains("One date per line. A heading row and blank lines are fine."), DrivenApp.LongEnough).Result,
                     "the Meeting Dates dialog does not show its form: " + string.Join(" | ", Texts()));
         Assert.DoesNotContain(Texts(), text => text.Contains("Give Plantoir the", StringComparison.Ordinal)
                                                || text.Contains("kept inside the course folder", StringComparison.Ordinal));

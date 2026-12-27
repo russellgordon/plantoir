@@ -21,7 +21,7 @@ public sealed class ClassDatesPressesUiTests : IDisposable
 
     private const string Code = "UIDATES";
     private const string AnswersFrom = "--class-dates-sheet-answers-from-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private readonly string _answers = Path.Combine(Path.GetTempPath(), "plantoir-ui-class-dates-" + Guid.NewGuid().ToString("N"));
 
     // MARK: - Computed properties
@@ -114,6 +114,46 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Press(app, "PrimaryButton");
         Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
         Assert.Equal(new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) }, TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Dates);
+    }
+
+    /// <summary>
+    /// #1022: with no dates on file, Re-date Classes… asks for them first, and
+    /// its own dialog comes up as Class Dates closes. WinUI refuses a second
+    /// dialog while the first is closing, so it waits its turn. MUST FAIL with
+    /// a dialog that gives up when another still has the place.
+    /// </summary>
+    [UiFact]
+    public void ReDateClassesComesUpAsClassDatesCloses()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            WriteTheCourse(courses);
+            foreach (int day in new[] { 1, 2 })
+                EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", $"Unit 1, Day {day}.md"),
+                                   $"title: Unit 1, Day {day}\npublish: true\ncreated: 2026-09-0{day}T07:00:00.000-0400", "A class.");
+        });
+        app.SelectSection(Code, 1);
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesReDateClasses");
+        Fill(app, "sectionScheduleTypedField", "2026-09-14\r\n2026-09-16");
+        Press(app, "SecondaryButton");
+        Press(app, "PrimaryButton");
+
+        bool isUp = Comes(() => Part(app, "sectionVerbReDateTable") is not null);
+        string[] log = Log(app);
+        string refusals = string.Join(Environment.NewLine, log.Where(line => line.Contains("a dialog keeps its turn", StringComparison.Ordinal)));
+        // More than one for this dialog: the wait belongs on the closing dialog's own Closed (notes/3n-waits.md).
+        Console.WriteLine($"refused before it came up: {(refusals.Length == 0 ? "never" : refusals)}");
+        Assert.True(isUp, "Re-date Classes… never came up once the dates were remembered. startup.log ends:\n" + string.Join("\n", log.TakeLast(20)));
+        Assert.DoesNotContain(log, line => line.Contains("a dialog could not be shown at its turn", StringComparison.Ordinal));
+        MenuBar.CloseDialog(app);
+    }
+
+    private static string[] Log(DrivenApp app)
+    {
+        // Plantoir may be adding a line at this moment: read so that neither shuts the other out.
+        using var open = new FileStream(Path.Combine(app.StateDirectory, "startup.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(open);
+        return reader.ReadToEnd().Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
     }
 
     /// <summary>With dates already remembered, the plan says where the new ones came from, as the box is typed in, and what they replace.</summary>

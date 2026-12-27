@@ -430,7 +430,7 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
             catch (UndoStepRefusedException refused) when (refused is not UndoStepAnotherChangeException
                                                            && MayPassByItself(refused.Refusal, folder) && since.Elapsed < TryFor)
             {
-                Thread.Sleep(Between);
+                Thread.Sleep(Between);   // timed: the pace of tries at a file another program holds
             }
             catch (UndoStepLeftPartWayException partWay)
             {
@@ -438,7 +438,7 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
                     throw (stillToTell is null ? partWay : partWay.About(stillToTell)).AfterItsTries();
                 if (!MayPassByItself(partWay.Refusal, folder) || since.Elapsed >= TryFor)
                     throw new UndoStepRefusedException(partWay.Refusal, partWay.Reason);
-                Thread.Sleep(Between);
+                Thread.Sleep(Between);   // timed: the pace of tries at a file another program holds
             }
         }
     }
@@ -457,7 +457,7 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
         while ((versions = left.Settle(UndoSettleWish.EverythingBack, silently: true)) is null)
         {
             if (since.Elapsed >= TryFor) return false;
-            Thread.Sleep(Between);
+            Thread.Sleep(Between);   // timed: the pace of tries at a file another program holds
         }
         if (versions.Count == 0) return true;
         stillToTell = left.ToTellOf(versions);

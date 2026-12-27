@@ -17,7 +17,7 @@ public sealed class LinksChecklistSavingACopyUiTests : IDisposable
     // MARK: - Stored properties
 
     private const string HoldArgument = "--links-checklist-copy-holds-for-tests";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     private readonly string _releaseFolder = Path.Combine(Path.GetTempPath(), "plantoir-ui-links-copy-" + Guid.NewGuid().ToString("N"));
     private DrivenApp? _app;

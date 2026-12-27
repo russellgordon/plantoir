@@ -62,7 +62,7 @@ public class SpecialFoldersHelpUiTests
             var found = app.FindOrNull("specialFoldersHelpDialog", TimeSpan.FromMilliseconds(500));
             if (found is null) return null;
             return DrivenApp.TextsUnder(found).Contains(title) ? found : null;
-        }, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(250)).Result;
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
         Assert.True(ready is not null, $"the folders-help sheet never opened with anything in it for {code}");
         return ready!;
@@ -248,7 +248,7 @@ public class SpecialFoldersHelpUiTests
                 return !r.IsEmpty && r.Height > 0 && !t.IsOffscreen && viewport.Contains(r);
             }
             return false;
-        }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250));
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250));
 
         Assert.True(settled.Result,
             $"after scrolling to the end, \"{lastName}\"'s explanation is not fully inside the "
@@ -300,7 +300,7 @@ public class SpecialFoldersHelpUiTests
             if (b is null) return null;
             try { b.AsButton().Invoke(); } catch { return null; }
             return app.FindOrNull("specialFoldersHelpDialog", TimeSpan.FromSeconds(3));
-        }, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result;
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result;
 
         Assert.True(dialog is not null, "the sheet never reopened after ticking a marks folder");
 
@@ -362,7 +362,7 @@ public class SpecialFoldersHelpUiTests
 
     private static bool GoneWithin(DrivenApp app) =>
         Retry.WhileTrue(() => app.FindOrNull("specialFoldersHelpDialog", TimeSpan.FromMilliseconds(300)) is not null,
-                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result;
+                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 }
 
 /// <summary>One real application at a time. Its fixture fails the

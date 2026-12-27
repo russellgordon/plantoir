@@ -44,8 +44,8 @@ public class ReferenceNameTakenUiTests
         }
     }
 
-    private static bool Becomes(Func<bool> question, int seconds = 20) =>
-        Retry.WhileFalse(question, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+    private static bool Becomes(Func<bool> question, int? seconds = null) =>
+        Retry.WhileFalse(question, seconds is { } given ? TimeSpan.FromSeconds(given) : DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
 
     private static string CoursesOf(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses");
 
@@ -65,7 +65,7 @@ public class ReferenceNameTakenUiTests
     /// </summary>
     private static void Answer(DrivenApp app, string button, string keepBothAdds)
     {
-        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null), "Keep Both, Stop or Replace was never asked");
         AutomationElement asked = app.OpenDialog()!;
         List<string> said = DrivenApp.TextsUnder(asked);
         string title = ReferenceReplaceWording.Title("ICS3U", SchoolYear.Label(Year));
@@ -78,7 +78,7 @@ public class ReferenceNameTakenUiTests
         Assert.Equal(ReferenceReplaceWording.KeepBothButton, app.Find("SecondaryButton", "Keep Both").Name);
         AutomationElement stop = app.Find("CloseButton", "Stop");
         Assert.Equal(ReferenceReplaceWording.StopButton, stop.Name);
-        Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault, seconds: 30), "the focus is not on Stop");
+        Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault), "the focus is not on Stop");
         app.Find(button, "the answer").AsButton().Invoke();
         Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
     }
@@ -165,7 +165,7 @@ public class ReferenceNameTakenUiTests
         PressCreate(app);
         Answer(app, "CloseButton", "ICS3U 2");
         // Stop: the wizard as it was, nothing made.
-        AutomationElement box = Retry.WhileNull(() => app.FindOrNull("newCourseCodeBox", TimeSpan.FromSeconds(1)), TimeSpan.FromSeconds(10)).Result!;
+        AutomationElement box = Retry.WhileNull(() => app.FindOrNull("newCourseCodeBox", TimeSpan.FromSeconds(1)), DrivenApp.LongEnough).Result!;
         Assert.Equal("ICS3U", box.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))!.Patterns.Value.Pattern.Value.Value);
         Assert.Equal(2, CoursesHere(app));
 
@@ -222,7 +222,7 @@ public class ReferenceNameTakenUiTests
     /// <summary>Once the question is up, the reference course is moved out of the working folder and one like it written at its place; then <paramref name="answer"/>.</summary>
     private static void SwapTheOldOneForAnother(DrivenApp app, Action answer)
     {
-        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null), "Keep Both, Stop or Replace was never asked");
         string place = Path.Combine(CoursesOf(app), Old);
         ReferenceLock.Clear(place);
         Directory.Move(place, Path.Combine(app.WorkspacePath, "moved-away"));
@@ -274,7 +274,7 @@ public class ReferenceNameTakenUiTests
         WindowMinimumUiTests.IsAtItsSmallest(app.Window);
         app.PressRowMenuItem("sidebar-" + LongCode, EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString());
         PressKeepACopy(app);
-        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null), "Keep Both, Stop or Replace was never asked");
         TheWholeTitleIsDrawn(app, ReferenceReplaceWording.Title(LongCode, SchoolYear.Label(Year)));
         AutomationElement stop = app.Find("CloseButton", "Stop");
         var lastFact = app.Find("replaceReferenceCourseRow3", "what Keep Both adds").BoundingRectangle;
@@ -367,7 +367,7 @@ public class ReferenceNameTakenUiTests
     private static void PressImport(DrivenApp app)
     {
         string import = EndToEnd.ImportWording["importButton"]!.ToString();
-        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { IsEnabled: true } button && button.Name == import, seconds: 30), "Import is not offered");
+        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { IsEnabled: true } button && button.Name == import), "Import is not offered");
         Assert.True(app.FindOrNull("importTrouble-ICS3U", TimeSpan.FromMilliseconds(400)) is null, "the row speaks of the taken name before Import is pressed");
         app.Find("PrimaryButton", import).AsButton().Invoke();
     }

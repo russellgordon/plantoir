@@ -18,7 +18,7 @@ public sealed class DialogsAtTheSmallestWindowUiTests
 {
     // MARK: - Stored properties
 
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     // MARK: - Functions
 

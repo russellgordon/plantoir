@@ -383,7 +383,7 @@ public sealed class PlanAddressAskingOverHttps : IPlanAddressAsking
 
     public async Task Pause(double seconds, CancellationToken closed)
     {
-        try { await Task.Delay(TimeSpan.FromSeconds(seconds), closed); }
+        try { await Task.Delay(TimeSpan.FromSeconds(seconds), closed); }   // timed: the pace between looks at a website
         catch (OperationCanceledException) { }
     }
 }

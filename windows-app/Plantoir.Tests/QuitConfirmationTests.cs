@@ -381,7 +381,7 @@ public class QuitConfirmationTests
         string folder = Path.Combine(Path.GetTempPath(), name + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(folder);
         string script = Path.Combine(folder, "preview.ps1");
-        File.WriteAllText(script, "Start-Sleep -Seconds 60");
+        File.WriteAllText(script, "Write-Output 'running'\nStart-Sleep -Seconds 60");
         Process? building = null, stopping = null;
         try
         {
@@ -406,8 +406,11 @@ public class QuitConfirmationTests
         var info = new ProcessStartInfo(FolderContainers.PowerShell) { CreateNoWindow = true, UseShellExecute = false };
         foreach (string a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script }.Concat(arguments))
             info.ArgumentList.Add(a);
+        info.RedirectStandardOutput = true;
         var process = Process.Start(info)!;
-        Thread.Sleep(1500);   // for the process to appear with its command line
+        // The script is running, so Windows lists the process with its command line.
+        Task<string?> firstWord = process.StandardOutput.ReadLineAsync();
+        Assert.True(firstWord.Wait(TimeSpan.FromSeconds(60)) && firstWord.Result == "running", "the launcher never ran");
         return process;
     }
 

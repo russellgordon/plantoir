@@ -163,7 +163,7 @@ internal static class LeaseFiles
     {
         for (int tries = 1; tries <= MoreTries; tries++)
         {
-            await Task.Delay(PauseBeforeEach).ConfigureAwait(false);
+            await Task.Delay(PauseBeforeEach).ConfigureAwait(false);   // timed: the pace of tries at a file another program holds
             if (attempt()) return;
         }
     });
@@ -174,7 +174,7 @@ internal static class LeaseFiles
         {
             for (int attempt = 1; attempt <= MoreTries; attempt++)
             {
-                await Task.Delay(PauseBeforeEach).ConfigureAwait(false);
+                await Task.Delay(PauseBeforeEach).ConfigureAwait(false);   // timed: the pace of tries at a file another program holds
                 bool gone;
                 lock (Gate)
                 {
