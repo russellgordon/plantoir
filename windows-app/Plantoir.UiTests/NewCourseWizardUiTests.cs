@@ -619,6 +619,35 @@ public class NewCourseWizardUiTests
                     "Escape with no list drawn did not close the wizard (the code field trapped it)");
     }
 
+    /// <summary>
+    /// #838, ruling 257.1: the code typed is one already here, so the list
+    /// closes and the sentence that says so can be seen; it opens again when
+    /// the code is changed.
+    /// </summary>
+    [UiFact]
+    public void TheCodeListClosesWhenTheCodeTypedIsAlreadyHere()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        AutomationElement edit = Retry.WhileNull(() => app.Find("newCourseCodeBox", "the course-code picker").FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
+                                                 TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result!;
+        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5),
+                                     TimeSpan.FromMilliseconds(200)).Result, "the wizard did not open with the cursor in Course code");
+        bool TheListBecomes(bool drawn) => Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app) == drawn,
+                                                            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result;
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(CourseFixtures.Renamed[..^1]);
+        Assert.True(TheListBecomes(drawn: true), "typing part of a code drew no list, so this test checks nothing");
+
+        FlaUI.Core.Input.Keyboard.Type(CourseFixtures.Renamed[^1..]);
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("newCourseCodeWarning", TimeSpan.Zero)?.Name == CourseCodeValidator.AlreadyExists(CourseFixtures.Renamed),
+                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100), ignoreException: true).Result, "the code was never refused as one already here");
+        Assert.True(TheListBecomes(drawn: false), "the list lies over the sentence that says why the code is refused");
+
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
+        Assert.True(TheListBecomes(drawn: true), "the list did not open again once the code was changed");
+    }
+
     // ---- Driving the wizard -----------------------------------------------
 
     /// <summary>Press the button in the course list and wait for the wizard.</summary>

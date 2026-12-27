@@ -102,7 +102,7 @@ public sealed class WorkingFolderDriveTests
         Assert.Equal(2, view.Split("WorkingFolderDrive.Looks.Changed -= OnTheFoldersDriveLookedAt;").Length - 1);
         Assert.Contains("ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled && !away;", view);
         Assert.Contains("HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder && !TheFolderIsAway\n", view);
-        Assert.Contains("HiddenPagesDismiss.IsEnabled = !TheFolderIsAway;", view);
+        Assert.Contains("HiddenPagesDismiss.IsEnabled = !TheFolderIsAway && !_reviewIsUp;", view);
         Assert.Contains("if (!TheFolderIsAway) SectionProblems.ReloadTheHiddenPages(folder, _course, _sectionNumber);", view);
         string settings = Source("Views", "CourseSettingsView.xaml.cs");
         Assert.Contains("FollowTheFoldersDrive(true);", settings);

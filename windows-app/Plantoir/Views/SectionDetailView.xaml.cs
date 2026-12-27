@@ -1355,7 +1355,7 @@ public sealed partial class SectionDetailView : UserControl
         // line's Dismiss, else Preview, as when the Problems table empties.
         if (!focusGoes) return;
         if (problems is not null) NewProblemsDismiss.Focus(FocusState.Programmatic);
-        else if (hiddenPages is not null) HiddenPagesDismiss.Focus(FocusState.Programmatic);
+        else if (hiddenPages is not null && HiddenPagesDismiss.IsEnabled) HiddenPagesDismiss.Focus(FocusState.Programmatic);
         else PreviewButton.Focus(FocusState.Programmatic);
     }
 
@@ -1373,13 +1373,37 @@ public sealed partial class SectionDetailView : UserControl
                 AutomationNotificationKind.Other, AutomationNotificationProcessing.All, sentence, "sectionFindings");
     }
 
-    /// <summary>Review… is greyed in every case its menu item is: one rule (<see cref="CourseActivity.TheHiddenPagesListWaits"/>).</summary>
+    /// <summary>
+    /// Review… is greyed in every case its menu item is: one rule (<see cref="CourseActivity.TheHiddenPagesListWaits"/>).
+    /// It and Dismiss are both greyed while a press of either is being answered (#1208).
+    /// </summary>
     private void RefreshReview()
     {
         HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder && !TheFolderIsAway
-                                      && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber);
+                                      && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber)
+                                      && !_reviewIsUp;
         // Its answer is kept in the folder (#1068, ruling 225.5).
-        HiddenPagesDismiss.IsEnabled = !TheFolderIsAway;
+        HiddenPagesDismiss.IsEnabled = !TheFolderIsAway && !_reviewIsUp;
+    }
+
+    /// <summary>
+    /// Review… or Dismiss was pressed, or that press has been answered. The
+    /// list has left the screen a moment before its press has ended, so a
+    /// Dismiss lit then did nothing when it was pressed (#1208).
+    /// </summary>
+    private void TheReviewIsUp(bool isUp, Control pressed)
+    {
+        if (isUp)
+        {
+            // With no tabs, Preview: where the keyboard goes when the line itself does.
+            Control standIn = SectionTabs.Visibility == Visibility.Visible && SectionTabs.SelectedItem is { } chosen ? chosen : PreviewButton;
+            _bandKeyboard.MoveOff(HiddenPagesReview, standIn, comesBack: true);
+            _bandKeyboard.MoveOff(HiddenPagesDismiss, standIn, comesBack: true);
+        }
+        _reviewIsUp = isUp;
+        RefreshReview();
+        // Before the line is read again: one that goes sends the keyboard on itself.
+        if (!isUp) _bandKeyboard.GiveBackTo(pressed);
     }
 
     /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
@@ -1419,7 +1443,7 @@ public sealed partial class SectionDetailView : UserControl
     private async void HiddenPagesDismiss_Click(object sender, RoutedEventArgs e)
     {
         if (_reviewIsUp || _window.Workspace.WorkspacePath is not { } folder || TheFolderIsAway) return;
-        _reviewIsUp = true;   // one press at a time, Review…'s with it
+        TheReviewIsUp(true, HiddenPagesDismiss);   // one press at a time, Review…'s with it
         try
         {
             WhereTheFolderIs asked = await _window.AskForTheFolderAsync();
@@ -1441,7 +1465,7 @@ public sealed partial class SectionDetailView : UserControl
             if (asked == WhereTheFolderIs.Away) return;
         }
         catch (Exception ex) { App.LogDiagnostic($"Dismiss on the hidden pages' line: {ex.Message}"); }
-        finally { _reviewIsUp = false; }
+        finally { TheReviewIsUp(false, HiddenPagesDismiss); }
         ReadTheHiddenPages();
     }
 
@@ -1527,7 +1551,11 @@ public sealed partial class SectionDetailView : UserControl
 
     // ---- The links checklist (#392, #399, #405) ---------------------------
 
+    /// <summary>The list is up, or a press of Review… or Dismiss is being answered; changed only by <see cref="TheReviewIsUp"/>.</summary>
     private bool _reviewIsUp;
+
+    /// <summary>The keyboard, while the band's two buttons are greyed by a press of one of them.</summary>
+    private readonly KeyboardWhileGreyed _bandKeyboard = new();
 
     /// <summary>
     /// Review… in the band: the list of those pages, as the section's menu
@@ -1536,7 +1564,7 @@ public sealed partial class SectionDetailView : UserControl
     private async void HiddenPagesReview_Click(object sender, RoutedEventArgs e)
     {
         if (_reviewIsUp || TheFolderIsAway || _window.Workspace.WorkspacePath is not { } folder) return;
-        _reviewIsUp = true;
+        TheReviewIsUp(true, HiddenPagesReview);
         bool isAway = false;
         try
         {
@@ -1561,7 +1589,7 @@ public sealed partial class SectionDetailView : UserControl
         catch (Exception ex) { App.LogDiagnostic($"Links checklist: {ex.Message}"); }
         finally
         {
-            _reviewIsUp = false;
+            TheReviewIsUp(false, HiddenPagesReview);
             // Publish answered it, or the build since has nothing to list. From a folder that is not there the line would go unanswered.
             if (!isAway)
                 ReadTheHiddenPages();

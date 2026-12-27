@@ -30,6 +30,9 @@ public sealed class CurriculumConnectionsChoice
 
     // ---- Computed properties ---------------------------------------------------------
 
+    /// <summary>A press of one of the buttons is changing the course now.</summary>
+    public bool IsBeingChanged => _beingMade is not null;
+
     /// <summary>The button that is on: the form the course has, or the one pressed while the course is being changed to it.</summary>
     public CurriculumConnectionForm Form => _beingMade ?? _course.Configuration.CurriculumConnections;
 

@@ -71,6 +71,37 @@ public class CurriculumConnectionsSettingsUiTests
     }
 
     /// <summary>
+    /// #1215: the keyboard is never on a greyed button. Another program's
+    /// preview sends it to the information button beside the label; an arrow
+    /// key's own change gives it back to the button it chose.
+    /// </summary>
+    [UiFact]
+    public void TheKeyboardIsNeverOnAGreyedButton()
+    {
+        using var app = new DrivenApp(WriteTheCourse);
+        app.SelectCourse(Code);
+        AutomationElement listed = app.ShowInCourseSettings(Listed, "the first button");
+        bool HasTheKeyboard(string id) => Becomes(() => app.Find(id, id) is { IsEnabled: true } it && it.Properties.HasKeyboardFocus.ValueOrDefault);
+        CopyAPageEscapeUiTests.Front(app);
+        listed.Focus();
+        Assert.True(HasTheKeyboard(Listed), "the first button never had the keyboard");
+        using (WorkLease.Take(app.WorkspacePath, Code, WorkLease.Previewing, 1))
+        {
+            Assert.True(Becomes(() => !app.Find(Listed, "the first button").IsEnabled), "the buttons never greyed");
+            Assert.True(HasTheKeyboard("curriculumConnectionsInformation"), "the keyboard is not on the information button");
+        }
+        Assert.True(Becomes(() => app.Find(Listed, "the first button").IsEnabled), "the buttons never came back");
+
+        CopyAPageEscapeUiTests.Front(app);
+        app.Find(Listed, "the first button").Focus();
+        Assert.True(HasTheKeyboard(Listed), "the first button did not take the keyboard again");
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.RIGHT);
+        Assert.True(Becomes(() => TheSetting(app) == "folded"), "the arrow key did not change the course: the setting is " + TheSetting(app));
+        Assert.True(HasTheKeyboard(Folded), "the keyboard did not come back to the button chosen");
+        Assert.True(IsChosen(app.Find(Folded, "the second button")), "the button with the keyboard is not the one chosen");
+    }
+
+    /// <summary>
     /// A press that a held page stops, with Planning chosen meanwhile: the
     /// dialog is over Planning, and its Try Again changes the whole course.
     /// </summary>

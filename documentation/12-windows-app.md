@@ -1204,7 +1204,19 @@ notification).
   lease of the course on disk. The assistant deploys in `plantoir-mcp`, another
   process, and `AssistWorkspace.Deploy` holds that lease beside its build lease; a
   build alone greys neither. A press that meets a deploy begun since the drawing is
-  answered by `linksChecklist.wording.deployUnderWay`.
+  answered by `linksChecklist.wording.deployUnderWay`. Review… and Dismiss are both
+  greyed while a press of either is being answered (`TheReviewIsUp`, #1208): the list
+  leaves the screen a moment before its press has ended, and a Dismiss lit in that
+  moment dropped the press without a word. The keyboard is moved to the chosen tab, or
+  to Preview when there are no tabs, before they grey, and comes back to the button
+  pressed (`KeyboardWhileGreyed`, "A greyed control never keeps the keyboard", below).
+- **A greyed control never keeps the keyboard** (#1208, #1215). `KeyboardWhileGreyed`
+  moves it to a control nearby BEFORE the greying, since afterwards Windows has
+  already sent it to whatever is next (in Course Settings the language box, where an
+  arrow key changes the course), and gives it back only to a control that greyed by
+  its own press, and only while the teacher has not moved it. `AllowFocusWhenDisabled`
+  is set nowhere in the app (`KeyboardWhileGreyedTests`): it leaves the keyboard on a
+  control with no focus ring that answers no key.
 - **Another program's deploy is followed live** (#1152, `LeaseWatcher`). Whoever
   writes or removes a lease then touches one file in Plantoir's own folder,
   `lease-notice\changed` (`LeaseNotice`, called by `LeaseFiles.Write` and `Remove`,
@@ -10973,7 +10985,10 @@ section-verb dialog, all go through it.
 code field created a course named by the code with the rest of the form
 unread. `DefaultButton` is None from the start; the button wears the accent
 only while it is the default (the #979 review, as #987 did on the mac); the cursor starts in Course code (`Opened` focuses
-it; the suggestion list opens only on typing). **Since #979 it is the default
+it; the suggestion list opens only on typing, and closes when the code typed is one
+already here, so that the sentence under the box and the button that helps can be
+seen, #838, ruling 257.1; a code refused for another reason may be a search by name,
+and keeps its list). **Since #979 it is the default
 once the form is complete and no code list is drawn**, as the mac's has been
 since #987 ("The question dialogs' keys (#979)", below). After the work, its
 Close is the ordinary kind and takes Enter — there is nothing left to type.
@@ -13415,6 +13430,10 @@ nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
 - *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
   never over the form, which is away while Planning shows. A change left part
   way says nothing yet: its title is owed (`connectionForms.owed`).
+- *The keyboard* goes to the information button beside the label before the buttons
+  grey, and back to the chosen one when the change was theirs (`KeyboardWhileGreyed`).
+  WinUI's `RadioButtons` chooses a button from inside `GettingFocus`, when the
+  keyboard cannot be moved again, so the press is queued behind that.
 Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
 and, in the window, `CurriculumConnectionsSettingsUiTests`.
 

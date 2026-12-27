@@ -608,6 +608,8 @@ public class ProblemsTabUiTests
         Assert.True(Showing(app, "hiddenPagesLine"), "Not Now leaves the line");
         string answered = Path.Combine(app.WorkspacePath, "courses", Course, ".publish_state", "section1.links-checklist-answered.json");
         Assert.False(File.Exists(answered), "Not Now answers nothing");
+        // The list leaves the screen a moment before its press has ended, and Dismiss is grey until then (#1208).
+        Assert.True(IsLitSoon(app, "hiddenPagesDismiss"), "Dismiss never came back once the list had gone");
 
         app.Find("hiddenPagesDismiss", "Dismiss").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(5)).Result, "Dismiss took the line away");
@@ -617,6 +619,56 @@ public class ProblemsTabUiTests
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(20)).Result, "Undo Dismiss brings the line back on this page");
         Assert.False(File.Exists(answered));
+    }
+
+    private static bool IsLitSoon(DrivenApp app, string id, bool isLit = true) =>
+        Retry.WhileFalse(() => app.Find(id, id).IsEnabled == isLit, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(50), ignoreException: true).Result;
+
+    /// <summary>
+    /// #1208: while a press of Review… or Dismiss is being answered, both are
+    /// grey, so neither can be pressed and do nothing. The keyboard is on
+    /// neither meanwhile; it comes back to Review… once the list has closed,
+    /// and goes on to Preview once the line has gone. The disk's answer is held,
+    /// so the greyed moment lasts until it has been looked at.
+    /// </summary>
+    [UiFact]
+    public void WhileAPressIsAnsweredReviewAndDismissAreGrey()
+    {
+        string release = Path.Combine(Path.GetTempPath(), $"plantoir-disk-answers-{Guid.NewGuid():N}");
+        try
+        {
+            using var app = new DrivenApp(LinksChecklistUiTests.WriteCourseWithAnOffer, extraArguments: ["--folder-check-holds-for-tests", release]);
+            bool HasTheKeyboard(string id) => Retry.WhileFalse(() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault,
+                                                               TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+            void Press(string id)
+            {
+                Assert.True(IsLitSoon(app, id), $"{id} is grey before it is pressed");
+                CopyAPageEscapeUiTests.Front(app);
+                app.Find(id, id).Focus();
+                Assert.True(HasTheKeyboard(id), $"{id} never had the keyboard");
+                app.Find(id, id).AsButton().Invoke();
+                Assert.True(IsLitSoon(app, "hiddenPagesReview", isLit: false), $"Review… is lit while {id} is being answered");
+                Assert.True(IsLitSoon(app, "hiddenPagesDismiss", isLit: false), $"Dismiss is lit while {id} is being answered");
+                Assert.True(HasTheKeyboard("previewButton"), $"the keyboard did not go to Preview as {id} greyed");
+            }
+            app.SelectSection(LinksChecklistUiTests.Code, 1);
+            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(30)).Result, "the hidden pages' line never showed");
+
+            Press("hiddenPagesReview");
+            Assert.Null(app.OpenDialog());
+            File.WriteAllText(release, "");
+            app.Find("linksChecklistNotNow", "Not Now").AsButton().Invoke();
+            Assert.True(IsLitSoon(app, "hiddenPagesReview") && IsLitSoon(app, "hiddenPagesDismiss"), "the buttons never came back");
+            Assert.True(HasTheKeyboard("hiddenPagesReview"), "the keyboard did not come back to Review…");
+
+            File.Delete(release);
+            Press("hiddenPagesDismiss");
+            Assert.True(Showing(app, "hiddenPagesLine"), "the line went before Dismiss was answered");
+            File.WriteAllText(release, "");
+            Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(10)).Result, "Dismiss did not take the line away");
+            Assert.True(HasTheKeyboard("previewButton"), "the keyboard is not on Preview once the line has gone");
+        }
+        finally { File.Delete(release); }
     }
 
     /// <summary>
