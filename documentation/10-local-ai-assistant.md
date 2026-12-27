@@ -3665,8 +3665,8 @@ Two more that stay per-platform: the plan's own words (the mac's says what has
 to be true of the Mac — awake, lid open, and that on battery it sleeps sooner;
 "plugged in" was dropped by #521 because launchd runs the job on battery — and Windows, which dropped
 it too with #547 because its task runs on battery, says it in its own words about a PC's sleep:
-`ScheduledDeploy.OnBatterySleepsSooner`, "On battery, a PC goes to sleep sooner…", in the same two
-places as the mac, `documentation/07-deployment.md` → "\"Plugged in, if it is a laptop\" removed (#521)"), and cancelling, which on the mac is
+`ScheduledDeploy.OnBatterySleepsSooner`, "On battery, a PC goes to sleep sooner…", in the assistant's
+plan, and the dialog's row says "plugged in" as advice since ruling 222.11 (`documentation/07-deployment.md` → "\"Plugged in, if it is a laptop\" removed (#521)")), and cancelling, which on the mac is
 `launchctl bootout` plus deleting the plist.
 
 **The sidebar filter — the empty state.** The contract says WHAT matches. It
@@ -7578,7 +7578,9 @@ With ▸ since #491 (2026-10-15), with the menu bar's titles; until then
 "Revise with Codex…" and "Revise with Claude…" at the top level — each hidden
 independently (`CodexLauncher.IsAvailable`,
 `Plantoir.Core/Assist/CodexLauncher.cs`). It finds `codex.exe`, `codex.cmd` or
-`codex.bat` on PATH, then `%USERPROFILE%\.local\bin\codex.exe`,
+`codex.bat` on PATH, then (since #903) where OpenAI's own set-up puts it,
+`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe`, then
+`%USERPROFILE%\.local\bin\codex.exe`,
 `%APPDATA%\npm\codex.cmd` and `%USERPROFILE%\.bun\bin\codex.exe`, and passes the
 contract's argv exactly — which needed `plantoir-mcp.exe` to accept
 `--mcp-stdio <folder>` (an alias of `--folder`; Windows' server took only
@@ -9940,6 +9942,86 @@ only), `outside assistant removed` (counts). No path, account or output.
 
 **The local assistant and the MCP surface are unchanged**: no tool, schema,
 description or prompt byte moved, and no tool can set up or sign in.
+
+### On Windows (#903): the engine
+
+`windows-app/Plantoir.Core/Models/SetUp/` is the same engine: `SetUpRunner` (the contract's steps, in order), `SetUpRecord`,
+`AssistantSetUp` (the catalogue and the state rule), `AssistantSetUpWording`
+and `AssistantSetUpCentre` (what a pane shows and presses). Everything outside
+the home folder is behind `ISetUpWorld`, so the tests run no program and touch
+no network. What differs from the mac, all under `onWindows` in the contract:
+
+- **The makers' Windows set-ups** are PowerShell files (`claude.ai/install.ps1`,
+  `chatgpt.com/codex/install.ps1`), saved as they came and run by Windows
+  PowerShell with a console that has no window, an empty input, and an
+  environment built from the account and Windows. `irm … | iex` is not used:
+  Plantoir fetches the file itself, so the redirect rule holds.
+- **One job object holds the set-up and all it starts** (`LauncherTree.Hold`).
+  .NET cannot start a program inside a job, so the command waits for a line on
+  its input, sent once it is held. Stop, the time limit and a quit end the job at
+  once, with no request first: Plantoir takes away what a stopped run made, so
+  the set-up has nothing of its own to tidy.
+- **There are no start-up files.** OpenAI's set-up adds its folder to the
+  account's own search path instead; the record holds that one part, and Remove
+  takes it out and leaves the rest as written (`%NAME%` included).
+- **The identity is the Authenticode signer's organisation**, by the Copilot
+  door's own check: `Anthropic, PBC`, `OpenAI OpCo, LLC` and `GitHub, Inc.`, read from the
+  released x64 programs on 2026-12-25.
+- **The Codex door also looks in `AppData/Local/Programs/OpenAI/Codex/bin`**,
+  where OpenAI's set-up puts it: a Plantoir already open does not see a search
+  path changed after it started.
+- **GitHub Copilot is GitHub's own program and nothing else** (Russell, ruling
+  245.2, 2026-12-25). GitHub has no set-up for Windows, and its WinGet package
+  also puts PowerShell 7 on the PC. So Plantoir downloads the archive from
+  GitHub's newest release, unpacks `copilot.exe` alone in its work folder, checks
+  GitHub's signature there, and only then moves it into `.local/bin` (never over
+  a file already there) and starts it
+  once with `--version`: the first start unpacks the program into
+  `AppData/Local/copilot`, which is then this set-up's, so Remove takes it too.
+  That start's settings folder is Plantoir's work folder, so the teacher's
+  `.copilot` is not made. No search path entry is added, as on the Mac.
+  Tried on the PC first, as an ordinary user with no PowerShell 7: it starts
+  under Windows PowerShell 5.1 and adds nothing to the registry, the search path,
+  Program Files or ProgramData (`agents[copilot].onWindows.measured`). It
+  updates itself in the same two places, and leaves the older program (210 MB)
+  beside the new one as `copilot.exe.old-<number>-<number>`, since Windows does not delete a
+  program that is running. The record cannot name it, so the recipe does
+  (`programs[].updatesLeave`), and Remove takes it with the program; a file of
+  any other name, such as `copilot.exe.old-mine`, stays.
+
+**Measured, 2026-12-26** (a Windows 11 arm64 virtual machine, an ordinary
+account): GitHub Copilot set up by this engine in 14 s, answering `--version`
+(1.0.129). In a second run 1.0.128 was put in its place and told to update, which
+left `copilot.exe.old-10940-1798265914153` (206 MB). Remove took everything. The home folder's listing was then as
+before but for Plantoir's own `set-up\record.json`. No sign-in was made.
+
+**Not measured:** Anthropic's and OpenAI's set-ups have not been run on a PC
+by this engine. The hidden run itself
+is tested with PowerShell lines of the tests' own (`HiddenSetUpRunTests`);
+reading and writing the account's real search path has no test.
+
+### On Windows (#903): the pane and the menu item
+
+File ▸ Settings… ▸ Other Assistants (`Views/OtherAssistantsSettingsPane.cs`)
+draws `AssistantSetUpPane`'s rows, which are the mac's: the state's sentence,
+its buttons in the mac's order, the line under a row that waits. One centre,
+`App.AssistantSetUps`, outlives the Settings window, so a set-up goes on when
+Settings closes and is shown when it opens again.
+
+- **A bar, not a spinner**, while a set-up runs. Microsoft, Progress controls:
+  the indeterminate bar "shows that an operation is underway, does not block user
+  interaction with the app, and its completion time is unknown."
+- **Remove is greyed while it cannot work**; the mac leaves it out. The contract
+  (`oneAtATime`) says only "unavailable".
+- **GitHub Copilot's row comes first**, as on the mac.
+- **Revise With ends with Set Up an Assistant…**, after a divider, in both
+  subject menus and on every live row. A row leaves Revise With out while every
+  assistant this PC has must wait (#1014), as on the mac.
+- **Show Me How** opens the web copy of Help at `set-up-assistant`.
+- **Quitting** names a set-up under way (`setUps`), and `App.QuitTime` ends it;
+  the next launch settles it before the pane offers anything.
+- **The window test** runs the real engine against `PretendSetUps`, a Debug
+  build's stand-in for the network, the programs, the signatures and the search path.
 
 ## "Undo that" is Edit ▸ Undo, "redo that" is Edit ▸ Redo (#899 u7-16)
 

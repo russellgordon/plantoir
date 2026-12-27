@@ -50,13 +50,14 @@ nonisolated final class UndoLock {
 
     // MARK: - Functions
 
-    /// Takes the lock, waiting at most `seconds`.
-    static func take(at url: URL, waitingAtMost seconds: Double) throws -> UndoLock {
+    /// Takes the lock, waiting at most `seconds`. `makingIt` false opens
+    /// only a file that is there.
+    static func take(at url: URL, waitingAtMost seconds: Double, makingIt: Bool = true) throws -> UndoLock {
         let descriptor: Int32 = url.withUnsafeFileSystemRepresentation { path in
             guard let path else {
                 return -1
             }
-            return open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+            return open(path, makingIt ? O_RDWR | O_CREAT | O_CLOEXEC : O_RDWR | O_CLOEXEC, 0o644)
         }
         if descriptor < 0 {
             throw UndoJournalError.couldNotOpenTheLock(errno)
@@ -87,6 +88,16 @@ nonisolated final class UndoLock {
             result = flock(descriptor, LOCK_EX | LOCK_NB)
         }
         return result == 0
+    }
+
+    /// Whether the file locked is still the one at `url`: a lock waited for
+    /// can be granted on a file its last holder has removed.
+    func isStillTheFile(at url: URL) -> Bool {
+        var locked: stat = stat()
+        if fstat(descriptor, &locked) != 0 {
+            return false
+        }
+        return UndoFoldCache.fileNumber(of: url) == UInt64(locked.st_ino)
     }
 
     func release() {

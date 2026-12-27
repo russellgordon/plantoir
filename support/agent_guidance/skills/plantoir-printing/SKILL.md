@@ -136,6 +136,10 @@ key "3. a) 7x - 2y  b) 7a - 11b".
   ticked them on their own computer, each tick drawn in ink - not as the
   page's `[ ]` and `[x]`. A worksheet meant to come back blank should use
   a numbered list or questions, not boxes.
+- Boxes under a success-criteria heading are also counted on the site's
+  **My Progress** page (the `plantoir-page-authoring` skill, section 11),
+  whether or not the page is printable. That page prints with the student's
+  own ticks too, from the browser's Print command.
 - **A blank students write on.** A page has one: a fill-in-the-blank
   question's `` `____` `` inside a ` > [!quiz] ` callout, which prints as
   a line (the `plantoir-quizzes` skill). Never make one by hand - no row of
@@ -178,7 +182,9 @@ later compile. **Before the Print button hands out a file that holds
 answers** (a joined `Name - with Answers.pdf`), say plainly that students
 who press Print will get the answers, and set it only on the teacher's
 yes. An answer key on its own, `Name - Answers.pdf` or
-`Name - Solutions.pdf`, is never what the button offers.
+`Name - Solutions.pdf`, is never what the button offers. A quiz's or test's
+solutions, its `Name - Full Solutions.pdf` included, are never linked from a
+page either.
 
 ## 5. Pictures and diagrams
 
@@ -220,11 +226,22 @@ key, and not when the page is printed with the browser's own Print (⌘P or
 Control-P). It stays on the page on screen. Plantoir leaves off the heading
 and everything under it up to the next heading of the same or a higher level.
 
-- Keep that heading as it is ("Curriculum connection" or "Curriculum
+A course can have it folded into a box instead, and the box is left off the
+same way:
+
+```markdown
+> [!INFO]- Curriculum connection
+>
+> ![[A1.1]]
+```
+
+- Write it in the form the course's other pages use, and keep the heading or
+  the box's title as it is ("Curriculum connection" or "Curriculum
   connections", any capitals), so the expectations stay off paper and on the
   coverage map.
-- Put nothing students need below it - no questions, answers or
-  instructions - unless a new heading of the same level (`##`) comes first.
+- Put nothing students need inside the box, or below the heading - no
+  questions, answers or instructions - unless a new heading of the same level
+  (`##`) comes first.
 
 ## 7. Check it
 

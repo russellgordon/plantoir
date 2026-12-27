@@ -463,8 +463,10 @@ nonisolated enum UndoHeldByZip {
         for op in step.ops {
             var held: [(zip: String, identity: UndoFileIdentity)] = []
             // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
-            // rule; its two main zips are in the held place only for the
-            // assistant window's Restore Section N, which made both (#899 M6).
+            // rule; a main zip is in the held place only when Plantoir made
+            // it for the step: both of the assistant window's Restore Section
+            // N (#899 M6), and the menu's `after` when a page took the
+            // course's form (#1070).
             if let leftOut = op.leftOut {
                 held.append((zip: leftOut.zip, identity: leftOut.identity))
             }

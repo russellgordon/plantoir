@@ -34,6 +34,10 @@ struct ReferenceCourseSummaryView: View {
     /// school year already says where it is.
     let groupName: String?
 
+    /// The folder's drive is not connected (#1068, ruling 225.5): the school
+    /// year cannot be changed meanwhile.
+    let folderIsAway: Bool
+
     // MARK: - Computed properties
 
     var schoolYearText: String {
@@ -86,6 +90,7 @@ struct ReferenceCourseSummaryView: View {
                                 setSchoolYear()
                             }
                             .buttonStyle(.link)
+                            .disabled(folderIsAway)
                             .accessibilityIdentifier("referenceSetSchoolYear")
                         }
                     }
@@ -139,11 +144,13 @@ struct ReferenceCourseSummaryView: View {
         course: Course,
         today: CalendarDay = CalendarDay.today(),
         groupName: String? = nil,
+        folderIsAway: Bool = false,
         setSchoolYear: @escaping () -> Void
     ) {
         self.course = course
         self.today = today
         self.groupName = groupName
+        self.folderIsAway = folderIsAway
         self.setSchoolYear = setSchoolYear
     }
 }

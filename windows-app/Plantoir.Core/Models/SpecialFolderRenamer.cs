@@ -545,6 +545,9 @@ public static class SpecialFolderRenamer
         string? workingFolder = HowITeachSettingsRow.WorkingFolderOf(courseDirectory);
         string course = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory)));
         int attempts = 0;
+        // A change outside Undo of the course (#1070): refused before a page is read; one that begins later meets this rename's claim.
+        if (workingFolder is not null && CourseActivity.CourseIsChangingOutsideUndo(workingFolder, course))
+            throw new RenameException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameFolder(oldName, course, listIsBusy: false)));
         // The record before this run writes anything, read once (#899 W8b-17).
         var record = new RenameRecordClaim(oldName, newName, scope, courseDirectory, changesTheSettings: settings is not null);
         while (true)
@@ -716,7 +719,13 @@ public static class SpecialFolderRenamer
         // Each page judged by the bytes its rewrite came from, never read
         // again: a page edited or removed after this read is a change the
         // door refuses, and the rename is planned again (review 1 M1).
-        foreach (var (place, read, rewritten) in planned) step.WriteBytes(place, rewritten, plannedFrom: read);
+        var asTheyCame = new PagesAsTheyCameInAStep(courseDirectory);
+        foreach (var (place, read, rewritten) in planned)
+        {
+            step.WriteBytes(place, rewritten, plannedFrom: read);
+            asTheyCame.Changed(read, rewritten);
+        }
+        asTheyCame.PlanInto(step);
         return planned.Count;
     }
 
@@ -1024,16 +1033,18 @@ public static class SpecialFolderRenamer
     /// names at the top of the course's primary curriculum folder, or null.
     /// </param>
     /// <param name="created">The <c>created</c> stamp, in the wizard's form; null is now.</param>
+    /// <param name="connections">The form the course's Curriculum connections take (#1070, <see cref="CourseConfiguration.CurriculumConnections"/>).</param>
     public static FolderScaffold.Outcome CreateFoldersOnDisk(string name, FolderScope scope, string courseDirectory,
         IReadOnlyList<int> sectionNumbers, string? template = null, Func<IReadOnlyList<string>?>? curriculumPageNames = null,
-        string? created = null)
-        => CreateFoldersOnDisk(name, scope, courseDirectory, sectionNumbers, template, curriculumPageNames, created, null, null);
+        string? created = null, CurriculumConnectionForm connections = CurriculumConnectionForm.Listed)
+        => CreateFoldersOnDisk(name, scope, courseDirectory, sectionNumbers, template, curriculumPageNames, created, null, null, connections);
 
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
     internal static FolderScaffold.Outcome CreateFoldersOnDisk(string name, FolderScope scope, string courseDirectory,
         IReadOnlyList<int> sectionNumbers, string? template, Func<IReadOnlyList<string>?>? curriculumPageNames,
-        string? created, UndoForThisProcess? undo, UndoDoor? door)
+        string? created, UndoForThisProcess? undo, UndoDoor? door,
+        CurriculumConnectionForm connections = CurriculumConnectionForm.Listed)
     {
         if (FoldersNotThereYet(name, scope, courseDirectory, sectionNumbers).Count == 0) return new FolderScaffold.Outcome();
         // ONE step (#899 W8-13; the mac's U4a): each folder made whole with
@@ -1045,7 +1056,7 @@ public static class SpecialFolderRenamer
             HowITeachSettingsRow.WorkingFolderOf(courseDirectory),
             Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory))),
             section: null, holds: "course", undo: undo, door: door);
-        var outcome = PlanFolders(name, scope, courseDirectory, sectionNumbers, template, curriculumPageNames, created, step);
+        var outcome = PlanFolders(name, scope, courseDirectory, sectionNumbers, template, curriculumPageNames, connections, created, step);
         try { step.Make(); }
         catch (Exception) { return new FolderScaffold.Outcome(); }
         return outcome;
@@ -1069,11 +1080,11 @@ public static class SpecialFolderRenamer
     /// <summary>Plans an added folder and its two pages into <paramref name="step"/>, in every place it is not on disk (the mac's <c>planFoldersOnDisk</c>).</summary>
     internal static FolderScaffold.Outcome PlanFolders(string name, FolderScope scope, string courseDirectory,
         IReadOnlyList<int> sectionNumbers, string? template, Func<IReadOnlyList<string>?>? curriculumPageNames,
-        string? created, UndoActionStep step)
+        CurriculumConnectionForm connections, string? created, UndoActionStep step)
     {
         var newFolders = FoldersNotThereYet(name, scope, courseDirectory, sectionNumbers);
         if (newFolders.Count == 0) return new FolderScaffold.Outcome();
-        var pages = FolderScaffold.Pages(name, scope, sectionNumbers, curriculumPageNames?.Invoke(),
+        var pages = FolderScaffold.Pages(name, scope, sectionNumbers, curriculumPageNames?.Invoke(), connections,
             created ?? SectionAdder.Timestamp(DateTimeOffset.Now), template);
         return FolderScaffold.PlanPages(pages, newFolders, courseDirectory, step);
     }

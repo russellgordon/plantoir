@@ -368,6 +368,28 @@ public sealed class UndoCarryingMoveTests
         Assert.Empty(scribe.StagedLeftovers("A"));
     }
 
+    /// <summary>
+    /// The folder a move goes into cannot be made: refused with nothing moved,
+    /// and a full disk is told apart from any other cause (#1068, ruling
+    /// 222.1). MUST FAIL with the disk not told, or told for every error.
+    /// </summary>
+    [Theory]
+    [InlineData(0x80070070, true)]    // the disk is full
+    [InlineData(0x80070005, false)]   // access is denied
+    public void AMoveWhoseFolderCannotBeMadeSaysWhetherTheDiskIsFull(uint windowsSays, bool theDiskIsFull)
+    {
+        using UndoScribe scribe = MediaFolder(out UndoTreeListing listing);
+        var seams = new UndoSeams { AsTheFolderOfAMoveIsMade = () => throw new IOException("what Windows says", unchecked((int)windowsSays)) };
+
+        UndoOutcome outcome = scribe.Door(seams).Perform(scribe.OpsDraft("A", new JsonArray(MoveOf(listing)), []));
+
+        Assert.Equal(UndoOutcomeKind.Refused, outcome.Kind);
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, outcome.Refusal?.Kind);
+        Assert.Equal(theDiskIsFull, outcome.Refusal!.DiskIsFull);
+        Assert.Equal(OldA, scribe.Page("A", From + "/a.md"));
+        Assert.False(Directory.Exists(scribe.FullPath("A", To)));
+    }
+
     /// <summary>LOW 2: a Redo whose carried page's staging fails after the folder has moved is reversed whole: the folder back at its from with its old a.md, nothing left part way, nothing staged left.</summary>
     [Fact]
     public void ARedoRefusedAfterItsCarryingMoveIsReversedWhole()

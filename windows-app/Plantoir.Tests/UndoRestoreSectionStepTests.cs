@@ -48,7 +48,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         [SharedPage] = "---\ntitle: Notes\npublishForSection2: false\n---\nShared by every section.\n",
     };
 
-    /// <summary>The contract's five outside paths for ICS3U Section 2 (file-formats.json, replaceContents, u7-6b-1), never the function's own output.</summary>
+    /// <summary>The contract's six outside paths for ICS3U Section 2 (course-management.json, filesOutsideTheSection, fromTheBackup), never the function's own output.</summary>
     internal static readonly List<string> ContractsOutsidePaths =
     [
         "courses/ICS3U/.internal/timetable/section2.json",
@@ -56,6 +56,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         "courses/ICS3U/.publish_state/section2.links-checklist-answered.json",
         "courses/ICS3U/.publish_state/section2.later-classes-kept.json",
         "courses/ICS3U/.publish_state/section2.front-page-not-today.json",
+        "courses/ICS3U/.publish_state/section2.front-page-left-behind.json",
     ];
 
     // ---- Computed properties -------------------------------------------------------

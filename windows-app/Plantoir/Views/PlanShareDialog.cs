@@ -374,7 +374,7 @@ public sealed class PlanShareDialog
             foreach (string words in found is { } wrong ? PlanPasswordCheck.Words(wrong) : Array.Empty<string>())
             {
                 TextBlock line = Paragraph(words, $"credentialProblem{problem.Children.Count}");
-                line.Foreground = Themed("SystemFillColorCriticalBrush");
+                StatusColour.Wear(line, StatusKind.Blocking);
                 problem.Children.Add(line);
             }
             problem.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;

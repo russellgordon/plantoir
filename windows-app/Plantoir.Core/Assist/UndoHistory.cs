@@ -34,6 +34,12 @@ public sealed class UndoHistory
         /// <summary>The course and section the entry's own words leave out ("ICS3U Section 1"); null when nobody named them.</summary>
         internal string? Where { get; init; }
 
+        /// <summary>The course and section of an entry a front page that follows late can join (#1175), where <see cref="Where"/> does not say them ("ICS3U Section 1"); null for any other entry.</summary>
+        internal string? About { get; init; }
+
+        /// <summary>The front page this change was refused, as it was then (#1175); null when it followed, or the change moves none.</summary>
+        internal FrontPageLeftByAChange? FrontPageLeft { get; init; }
+
         /// <summary><see cref="Description"/> in the course's own noun (#1031); null where the two are the same words.</summary>
         internal string? ForTheTeacher { get; init; }
 
@@ -87,7 +93,9 @@ public sealed class UndoHistory
     private Dictionary<string, FileState>? _open;
     private string _description = "";
     private string? _where;
+    private string? _about;
     private string? _forTheTeacher;
+    private FrontPageLeftByAChange? _frontPageLeft;
 
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
@@ -113,7 +121,9 @@ public sealed class UndoHistory
         _open = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
         _description = description;
         _where = null;
+        _about = null;
         _forTheTeacher = null;
+        _frontPageLeft = null;
         return true;
     }
 
@@ -175,6 +185,13 @@ public sealed class UndoHistory
             _history!._where = $"{courseCode} Section {section}";
         }
 
+        /// <summary>The course and section of an entry whose own words name them, so that a front page that follows late can join it (#1175).</summary>
+        internal void IsAbout(string courseCode, int section)
+        {
+            if (_settled || !_owns) return;
+            _history!._about = $"{courseCode} Section {section}";
+        }
+
         /// <summary>The operation finished. Commit what it touched.</summary>
         public void Done()
         {
@@ -228,6 +245,12 @@ public sealed class UndoHistory
         _open[path] = state with { After = after };
     }
 
+    /// <summary>The change being recorded was refused the front page (#1175): undone, that is forgotten.</summary>
+    internal void LeavesTheFrontPageBehind(FrontPageLeftByAChange left)
+    {
+        if (_open is not null) _frontPageLeft = left;
+    }
+
     /// <summary>Finish recording. An operation that changed nothing is not remembered.</summary>
     public void End()
     {
@@ -236,7 +259,10 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            var entry = new Entry(_description, DateTime.Now, touched) { Where = _where, ForTheTeacher = _forTheTeacher };
+            var entry = new Entry(_description, DateTime.Now, touched)
+            {
+                Where = _where, About = _about, ForTheTeacher = _forTheTeacher, FrontPageLeft = _frontPageLeft,
+            };
             lock (_listGate)
             {
                 _entries.Add(entry);
@@ -266,11 +292,37 @@ public sealed class UndoHistory
         }
         lock (_listGate)
         {
-            if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where, ForTheTeacher = _forTheTeacher });
-            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
+            if (first.Count > 0)
+            {
+                _entries.Add(new Entry(_description, DateTime.Now, first)
+                {
+                    Where = _where, About = _about, ForTheTeacher = _forTheTeacher, FrontPageLeft = _frontPageLeft,
+                });
+            }
+            if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second) { About = _about ?? _where });
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
         _open = null;
+    }
+
+    /// <summary>
+    /// The front page followed the newest change a moment late (#1175, the
+    /// mac's <c>addToTheNewestChange</c>): it joins that change, so "undo that"
+    /// takes the front page back with the pages. Nothing when the newest
+    /// change is another section's.
+    /// </summary>
+    /// <param name="about">The course and section: "ICS3U Section 1".</param>
+    internal void AddToTheNewestChange(string path, string before, string after, string about)
+    {
+        lock (_listGate)
+        {
+            if (_entries.Count == 0 || _entries[^1] is not { } newest || (newest.About ?? newest.Where) != about) return;
+            var files = new Dictionary<string, FileState>(newest.Files, StringComparer.OrdinalIgnoreCase);
+            // The earliest before and the latest after, as one operation that writes a file twice.
+            files[path] = files.TryGetValue(path, out var state) ? state with { After = after } : new FileState(before, after);
+            _entries[^1] = newest with { Files = files };
+            _open?.Remove(path);   // that change's, not the one being recorded meanwhile
+        }
     }
 
     /// <summary>
@@ -362,6 +414,7 @@ public sealed class UndoHistory
             LeftApart = leftApart,
             TheNewWebsiteIsOnline = theNewWebsiteIsOnline,
             DescriptionForTheTeacher = entry.ForTheTeacher ?? entry.Description,
+            FrontPageLeft = cameOff ? entry.FrontPageLeft : null,
         };
     }
 
@@ -460,6 +513,10 @@ public static class UndoVerdict
 /// </summary>
 public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo, GaveUpOnTheWebsite }
 
+/// <summary>A front page a change was refused (#1175).</summary>
+/// <param name="WouldShow">The class it would have shown.</param>
+internal sealed record FrontPageLeftByAChange(string CourseCode, int Section, string WouldShow);
+
 /// <summary>How an undo went: what was written back, what was left alone, and what was already back.</summary>
 public sealed record UndoResult(
     bool Succeeded, string Description, IReadOnlyList<string> Restored, IReadOnlyList<string> Skipped,
@@ -470,6 +527,9 @@ public sealed record UndoResult(
 
     /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
     public bool TheNewWebsiteIsOnline { get; init; }
+
+    /// <summary>The front page the change was refused, once the change is wholly undone (#1175); null otherwise.</summary>
+    internal FrontPageLeftByAChange? FrontPageLeft { get; init; }
 
     /// <summary><see cref="Description"/> as the teacher reads it, in the course's own noun (#1031).</summary>
     public string DescriptionForTheTeacher { get; init; } = Description;

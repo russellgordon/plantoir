@@ -789,7 +789,8 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         int waited = View.IndexOf("ScheduledRun.StillToCome(workingFolder, course.Code)", StringComparison.Ordinal);
         Assert.True(taken > 0 && waited > taken, "the previews up at the write are read after the wait");
         Assert.True(View.IndexOf(".WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));", waited, StringComparison.Ordinal) > waited);
-        Assert.DoesNotContain("PreviewAgainButton.IsEnabled", View);
+        // The button goes with its sentence; it is greyed only for the folder's drive (#1068).
+        Assert.Equal(View.Split("PreviewAgainButton.IsEnabled").Length, View.Split("PreviewAgainButton.IsEnabled = !TheFolderIsAway;").Length);
     }
 
     /// <summary>What no model test sees: the row, its button, the alerts on the course's page, and no trace of Save or Revert.</summary>
@@ -1119,7 +1120,8 @@ public sealed partial class SettingsAutosaveTests : IDisposable
     public void ThePageWritesWhatIsTypedAsItGoesAsPlantoirLeavesTheFrontAndAsTheWindowCloses()
     {
         Assert.Contains("if (!IsLoaded) TheFieldsAreGone();", View);
-        Assert.Contains("if (args.WindowActivationState != WindowActivationState.Deactivated) return;\n        WriteWhatIsBeingTyped();", View);
+        // As the window comes to the front it leaves; past that it writes (#1070 reads the pictures again there).
+        Assert.Matches(@"if \(args\.WindowActivationState != WindowActivationState\.Deactivated\)\n        \{\n[^}]*            return;\n        \}\n        WriteWhatIsBeingTyped\(\);", View);
         string window = AppSource("MainWindow.xaml.cs");
         int closing = window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal);
         int typed = window.IndexOf("FinishWhatIsTypedInCourseSettings(afterTheWait);", closing, StringComparison.Ordinal);

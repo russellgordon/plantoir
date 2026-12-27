@@ -262,6 +262,96 @@ class TheWords(unittest.TestCase):
         self.assertNotIn("created:", my_progress.page_text(None))
 
 
+class TheMenusWords(unittest.TestCase):
+    """The words of the two menus (#595, ruling 230.5), as the build fills
+    them in for the course."""
+
+    def test_every_plural(self):
+        cases = RULES["filter"]["plurals"]["cases"]
+        self.assertGreater(len(cases), 4)
+        for case in cases:
+            with self.subTest(case["word"]):
+                self.assertEqual(my_progress.plural_of(case["word"]), case["plural"])
+
+    def test_a_course_with_units(self):
+        said = my_progress.words_for("Unit", False)
+        self.assertEqual(said["unitMenu"], "Unit:")
+        self.assertEqual(said["allUnits"], "All Units")
+        self.assertEqual(said["datesMenu"], "Dates:")
+        self.assertEqual(said["allDates"], "All Dates")
+        self.assertEqual(said["noMatches"],
+                         "No pages match these choices. To see everything, choose All Units and All Dates.")
+
+    def test_a_course_with_threads(self):
+        said = my_progress.words_for("Thread", False)
+        self.assertEqual(said["unitMenu"], "Thread:")
+        self.assertEqual(said["allUnits"], "All Threads")
+        self.assertIn("choose All Threads and All Dates.", said["noMatches"])
+
+    def test_a_club_has_no_unit_menu_and_no_word_of_one(self):
+        said = my_progress.words_for("Week", True)
+        self.assertEqual(said["unitMenu"], "")
+        self.assertEqual(said["noMatches"], "No pages match these choices. To see everything, choose All Dates.")
+
+    def test_nothing_is_left_to_fill_in_but_the_counts(self):
+        for numbered in (False, True):
+            for key, text in my_progress.words_for("Unit", numbered).items():
+                with self.subTest(key=key, numbered=numbered):
+                    self.assertNotIn("{unit", text)
+
+
+class TheSkillsSayWhatThePageDoes(unittest.TestCase):
+    """The notes an assistant reads (#595): the page-authoring skill's My
+    Progress section in the words the contract, the page and Course Settings
+    use, and the printing and graphs skills pointing at it."""
+
+    SKILLS = Path(__file__).resolve().parent.parent / "support" / "agent_guidance" / "skills"
+
+    def skill(self, name: str) -> str:
+        """The skill's words on one line, so a sentence is found however it
+        is wrapped."""
+        text = (self.SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+        return re.sub(r"\s+", " ", text)
+
+    def section(self) -> str:
+        text = (self.SKILLS / "plantoir-page-authoring" / "SKILL.md").read_text(encoding="utf-8")
+        found = re.search(r"^## \d+\. My Progress.*?(?=^## \d)", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(found)
+        return re.sub(r"\s+", " ", found.group(0))
+
+    def test_every_default_heading_is_named(self):
+        for heading in DEFAULTS:
+            with self.subTest(heading=heading):
+                self.assertIn(heading.lower(), self.section().lower())
+
+    def test_the_settings_are_named_as_course_settings_shows_them(self):
+        wording = contracts.section("shared-rules", "courseSettingsWording")
+        for key in ("myProgressHeader", "myProgressInclude", "myProgressHeadingsLabel"):
+            with self.subTest(key=key):
+                self.assertIn(f"**{wording[key]}**", self.section())
+
+    def test_it_says_what_is_folded_and_what_prints(self):
+        section = self.section()
+        self.assertIn("everything starts closed", section)
+        self.assertIn("**On paper**", section)
+        self.assertIn("a closed table prints closed", section)
+
+    def test_the_two_menus_are_named_as_the_page_shows_them(self):
+        said = my_progress.words_for("Unit", False)
+        section = self.section()
+        for key in ("allUnits", "allDates", "last7Days", "last30Days", "customDates"):
+            with self.subTest(key=key):
+                self.assertIn(f"**{said[key]}**", section)
+
+    def test_the_printing_and_graphs_skills_point_at_it(self):
+        for name in ("plantoir-printing", "plantoir-math-graphs"):
+            with self.subTest(skill=name):
+                skill = self.skill(name)
+                self.assertIn("**My Progress**", skill)
+                self.assertIn("`plantoir-page-authoring` skill, section 11", skill)
+        self.assertIn("## 11. My Progress", self.skill("plantoir-page-authoring"))
+
+
 class TheMarker(unittest.TestCase):
 
     def test_the_contracts_examples_are_what_the_build_prints(self):
@@ -333,6 +423,7 @@ class TheBuildsOwnSteps(unittest.TestCase):
                                              "unitOrder": 1}])
         self.assertEqual(plan["firstClassOf"], {"Tasks/Fractions.md": "All Classes/Unit 1, Day 2.md"})
         self.assertEqual(plan["headings"], ["test of success", "tests of success", "success criteria"])
+        self.assertEqual(plan["words"], my_progress.words_for("Unit", False))
         self.assertIn('PLANTOIR_MY_PROGRESS: {"course": "ICS3U", "section": 1, "built": true, "pages": 1, '
                       '"reason": "built"}', said)
         before = (self.output / "quartz" / my_progress.PLAN_FILE).read_bytes()

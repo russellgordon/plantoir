@@ -32,6 +32,26 @@ public static class CourseCatalog
     /// <summary>How many rows the picker offers at once — Ontario alone lists nearly 2,000 codes.</summary>
     public const int SearchResultLimit = 40;
 
+    private static readonly Lazy<IReadOnlySet<string>> _ontarioCodes = new(() => BuiltInCodes("ontario_secondary_courses.json"));
+    private static readonly Lazy<IReadOnlySet<string>> _britishColumbiaCodes = new(() => BuiltInCodes("british_columbia_secondary_courses.json"));
+
+    /// <summary>
+    /// Every Ontario code, in capitals, from the copy built into Plantoir.Core
+    /// (as <see cref="CourseNameCatalog.Shared"/>). Loaded once and never
+    /// changed, so any thread may read it.
+    /// </summary>
+    public static IReadOnlySet<string> OntarioCodes => _ontarioCodes.Value;
+
+    /// <summary>Every British Columbia code, as <see cref="OntarioCodes"/>.</summary>
+    public static IReadOnlySet<string> BritishColumbiaCodes => _britishColumbiaCodes.Value;
+
+    private static IReadOnlySet<string> BuiltInCodes(string file)
+    {
+        using Stream stream = typeof(CourseCatalog).Assembly.GetManifestResourceStream(file)
+            ?? throw new InvalidOperationException($"Plantoir.Core was built without {file}.");
+        return JsonNode.Parse(stream)!.AsObject().Select(course => course.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
     public static List<CourseCatalogEntry> LoadEntries(string jsonPath, string province)
     {
         var result = new List<CourseCatalogEntry>();

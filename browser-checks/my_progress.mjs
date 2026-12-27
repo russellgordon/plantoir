@@ -23,6 +23,23 @@
 //  6. the site's data cleared (a fresh profile for this site): 1 / 4;
 //  7. nothing reported to the console.
 //
+// #595, the two menus (myProgress.filter): everything on arrival; one unit,
+// then a span of dates, each leaving exactly the pages the manifest's own
+// dates say, tables, totals and counts alike; the date boxes only with Custom
+// Dates, holding the first and the last class; nothing matching says so in
+// place of the totals; a level left open is still open once everything is back;
+// and the choice is not remembered. The totals, or the sentence in their
+// place, are one live region that stays put, so a screen reader says the
+// counts a choice changed. A club has the dates menu alone, and a page with
+// nothing but Other pages neither (the site's manifest, altered).
+//
+// #595, the page on PAPER (⌘P, background graphics off, as a browser prints
+// by default; myProgress.page.printing), in the light and the dark theme: every
+// word the page shows is on the paper whole, nothing inside a level the student
+// left closed is, and each open item's mark is drawn in ink, its tick inside it
+// exactly when the student has it ticked. Needs poppler, as print_plain_page.mjs
+// does. PLANTOIR_PROGRESS_CHECK_KEEP=<folder> keeps the PDFs there.
+//
 // #602 (v1.8.3): the pinned My Progress link has All Classes' computed colour
 // and opacity (and weight), in light and in dark (`saved-theme`), and the
 // same colour under the mouse; another top-level page keeps Quartz's page
@@ -43,11 +60,13 @@
 //
 //   node browser-checks/my_progress.mjs <chrome> <site folder>
 
+import { execFileSync } from "node:child_process"
 import { createServer } from "node:http"
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { boxInkBefore } from "./lib/paper_ink.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
@@ -74,10 +93,19 @@ const TYPES = {
   ".ico": "image/x-icon", ".woff2": "font/woff2", ".xml": "application/xml", ".txt": "text/plain",
 }
 
+// Set for the last part of the run: the site's own manifest made into a
+// club's, or into one of a site whose classes link no page that counts.
+let manifestServed = null
+
 function serve() {
   const server = createServer((request, response) => {
     let path = decodeURIComponent(new URL(request.url, "http://x").pathname)
     if (path.endsWith("/")) path += "index.html"
+    if (path === "/progress-manifest.json" && manifestServed !== null) {
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" })
+      response.end(JSON.stringify(manifestServed))
+      return
+    }
     let file = normalize(join(siteFolder, path))
     if (!file.startsWith(normalize(siteFolder))) {
       response.writeHead(403).end()
@@ -403,6 +431,237 @@ async function connect(chunk) {
     return seen
   }
 
+  // #595: the page as it stands, printed in both themes and read back.
+  const SHOWN = `(() => {
+    const holder = document.querySelector("[data-plantoir-progress]")
+    const tidy = (text) => text.replace(/\\s+/g, " ").trim()
+    const shown = []
+    const closed = []
+    for (const element of holder.querySelectorAll("p, summary > span, summary > a, .plantoir-progress-totals span, th, .plantoir-progress-pill, li.plantoir-progress-group, li.plantoir-progress-item > a, label > span, label > select")) {
+      const text = tidy(element.tagName === "SELECT" ? element.selectedOptions[0].textContent : element.textContent)
+      if (text === "") continue
+      if (element.checkVisibility()) shown.push(text)
+      else closed.push(text)
+    }
+    const items = []
+    for (const item of holder.querySelectorAll("li.plantoir-progress-item")) {
+      if (item.checkVisibility()) items.push({ text: tidy(item.querySelector("a").textContent), ticked: item.dataset.ticked === "true" })
+    }
+    return { shown, closed: closed.filter((text) => !shown.includes(text) && !/^[0-9]+ \\/ [0-9]+$/.test(text)), items }
+  })()`
+  const paperSaid = []
+  const checkPaper = async (when, wantItems) => {
+    for (const theme of ["light", "dark"]) {
+      const features = [{ name: "prefers-color-scheme", value: theme }]
+      await send("Emulation.setEmulatedMedia", { media: "", features })
+      await evaluate(`document.documentElement.setAttribute("saved-theme", ${JSON.stringify(theme)})`)
+      const screen = await evaluate(SHOWN)
+      await send("Emulation.setEmulatedMedia", { media: "print", features })
+      // With background graphics on, the dark page prints dark: the marks
+      // carry their own white, which a browser leaves out with them off.
+      const markFill = await evaluate(`(() => { const mark = document.querySelector("[data-plantoir-progress] .plantoir-progress-mark"); return mark ? getComputedStyle(mark).backgroundColor : null })()`)
+      if (theme === "dark") expect(`${when}, on paper (dark): the marks can be seen with background graphics on`, markFill === "rgb(255, 255, 255)", markFill)
+      const pdf = await send("Page.printToPDF", { printBackground: false, paperWidth: 8.5, paperHeight: 11 })
+      await send("Emulation.setEmulatedMedia", { media: "", features })
+      const name = `${when.replace(/[^a-z0-9]+/gi, "-")}-${theme}`
+      const folder = join(work, name)
+      mkdirSync(folder)
+      const file = join(folder, "page.pdf")
+      writeFileSync(file, Buffer.from(pdf.data, "base64"))
+      if (process.env.PLANTOIR_PROGRESS_CHECK_KEEP) writeFileSync(join(process.env.PLANTOIR_PROGRESS_CHECK_KEEP, name + ".pdf"), Buffer.from(pdf.data, "base64"))
+      const paper = execFileSync("pdftotext", [file, "-"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\s+/g, "")
+      // Without its spaces: a count's own are narrow enough for pdftotext to drop.
+      const onPaper = (text) => paper.includes(text.replace(/\s+/g, ""))
+      const lost = screen.shown.filter((text) => !onPaper(text))
+      expect(`${when}, on paper (${theme}): every word the page shows is there whole`, screen.shown.length > 0 && lost.length === 0, { lost })
+      const extra = screen.closed.filter(onPaper)
+      expect(`${when}, on paper (${theme}): nothing from a level left closed`, extra.length === 0, { extra })
+      expect(`${when}, on paper (${theme}): ${wantItems} items open to print`, screen.items.length === wantItems, screen.items)
+      for (const item of screen.items) {
+        const ink = boxInkBefore(file, folder, item.text.split(" "))
+        expect(`${when}, on paper (${theme}): ${JSON.stringify(item.text)} has its mark in ink, ${item.ticked ? "ticked" : "empty"}`,
+          ink.found === true && (item.ticked ? ink.inside >= 20 : ink.inside <= 3), ink)
+        paperSaid.push(`${theme} ${item.ticked ? "ticked" : "empty"} ${ink.inside}`)
+      }
+    }
+    await send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }] })
+    await evaluate(`document.documentElement.setAttribute("saved-theme", "light")`)
+  }
+
+  // #595: the two menus. What they leave is worked out here from the
+  // manifest's own dates, never by the page's code.
+  const MENUS = `(() => {
+    const holder = document.querySelector("[data-plantoir-progress]")
+    const read = (label) => ({ word: label.querySelector("span").textContent, value: label.querySelector("select, input").value,
+      options: Array.from(label.querySelectorAll("option")).map((option) => option.textContent),
+      chosen: label.querySelector("select")?.selectedOptions[0].textContent ?? null, shown: label.checkVisibility() })
+    const pages = []
+    for (const link of holder.querySelectorAll("tr.plantoir-progress-page summary > a")) pages.push(link.textContent)
+    return { menus: Array.from(holder.querySelectorAll("label")).map(read), pages: pages.sort(),
+             tables: Array.from(holder.querySelectorAll("details.plantoir-progress-unit > summary > span:first-child")).map((span) => span.textContent),
+             totals: Array.from(holder.querySelectorAll(".plantoir-progress-totals li")).map((line) => line.textContent),
+             empty: holder.querySelector(".plantoir-progress-empty")?.textContent ?? null, hint: holder.querySelector(".plantoir-progress-hint") !== null,
+             said: holder.querySelector("[role=status]")?.textContent ?? null, sameRegion: window.plantoirStatus === holder.querySelector("[role=status]") }
+  })()`
+  // Chosen as a student does: a press on the control, then its keys.
+  const key = async (name, code, text) => {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code: name, windowsVirtualKeyCode: code, ...(text ? { text } : {}) })
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code: name, windowsVirtualKeyCode: code })
+  }
+  const control = (index) => `document.querySelectorAll("[data-plantoir-progress] label")[${index}]?.querySelector("select, input")`
+  // A menu: pressed, then the item's first letter until the menu is on it (a
+  // letter pressed again goes to the next item that begins with it), Return.
+  // Not the arrows or the whole words: in headless Chrome on a Mac the arrows
+  // do nothing in an open menu and a space ends the typing (measured).
+  // A browser joins letters typed within a second into one word, so the last
+  // choice's letters are given that second first.
+  const choose = async (index, words) => {
+    await pause(1100)
+    await click(control(index), `menu ${index}`)
+    for (let tries = 0; tries < 12; tries += 1) {
+      await key(words[0], words.toUpperCase().charCodeAt(0), words[0])
+      await pause(100)
+      if ((await evaluate(MENUS)).menus[index]?.chosen === words) break
+    }
+    await key("Enter", 13, "\r")
+    await pause(200)
+    const seen = await evaluate(MENUS)
+    expect(`the menu took ${JSON.stringify(words)}`, seen.menus[index]?.chosen === words, seen.menus[index])
+    return seen
+  }
+  // A date box: each part typed where it is. Which part comes first is the
+  // browser's own (its region), so the orders are tried until the box says
+  // the day.
+  const setDay = async (index, day) => {
+    const [year, month, date] = day.split("-")
+    for (const order of [[year, month, date], [month, date, year], [date, month, year]]) {
+      await click(control(index), `date box ${index}`, { fromLeft: 10 })
+      for (let part = 0; part < 3; part += 1) {
+        for (let back = 0; back < 3; back += 1) await key("ArrowLeft", 37)
+        for (let on = 0; on < part; on += 1) await key("ArrowRight", 39)
+        for (const digit of order[part]) await key(digit, digit.charCodeAt(0), digit)
+      }
+      if ((await evaluate(`${control(index)}.value`)) === day) break
+    }
+    await pause(200)
+    const seen = await evaluate(MENUS)
+    expect(`the date box took ${day}`, seen.menus[index]?.value === day, seen.menus[index])
+    return seen
+  }
+  // Every page the manifest has, with its unit, its class's day and its count.
+  const everyPage = () => evaluate(`(async () => {
+    const manifest = await (await fetch("/progress-manifest.json", { cache: "no-cache" })).json()
+    const found = []
+    const add = (page, unit, day) => {
+      let done = 0
+      for (const item of page.items) {
+        const value = localStorage.getItem("plantoir:task:/:" + page.slug + ":" + item.id)
+        if (value === "1" || (value === null && item.checked)) done += 1
+      }
+      found.push({ title: page.title, unit, day, done, total: page.items.length })
+    }
+    for (const unit of manifest.units) for (const known of unit.classes) for (const page of known.pages) add(page, unit.label, known.date.slice(0, 10))
+    for (const page of manifest.other.pages) add(page, null, null)
+    return found
+  })()`)
+  const checkMenus = async () => {
+    const words = { ...WORDS, unitMenu: "Unit:", allUnits: "All Units", noMatches: "No pages match these choices. To see everything, choose All Units and All Dates." }
+    const pages = await everyPage()
+    const units = []
+    const days = []
+    for (const page of pages) {
+      if (page.unit !== null && !units.includes(page.unit)) units.push(page.unit)
+      if (page.day !== null) days.push(page.day)
+    }
+    days.sort()
+    const agrees = (when, seen, matches) => {
+      const want = pages.filter(matches)
+      let done = 0
+      let total = 0
+      for (const page of want) { done += page.done; total += page.total }
+      expect(`${when}: exactly the pages the choice leaves, counted`, want.length > 0
+        ? JSON.stringify(seen.pages) === JSON.stringify(want.map((page) => page.title).sort()) && seen.totals[0] === words.overall + countOf(done, total) && seen.empty === null
+        : seen.pages.length === 0 && seen.tables.length === 0 && seen.totals.length === 0 && seen.empty === words.noMatches, { seen, want })
+      expect(`${when}: a screen reader is told the counts, or that nothing matches, and nothing else`,
+        seen.sameRegion && seen.said !== null && seen.said === (want.length > 0 ? seen.totals.join("") : words.noMatches), { said: seen.said, sameRegion: seen.sameRegion })
+    }
+    await evaluate(`window.plantoirStatus = document.querySelector("[data-plantoir-progress] [role=status]"); true`)
+    const first = await evaluate(MENUS)
+    expect("the two menus: their words, their items in order, everything chosen, no date boxes",
+      JSON.stringify(first.menus.map((menu) => [menu.word, menu.chosen, menu.options])) === JSON.stringify([
+        [words.unitMenu, words.allUnits, [words.allUnits, ...units]],
+        [words.datesMenu, words.allDates, [words.allDates, words.last7Days, words.last30Days, words.customDates]]]), first.menus)
+    agrees("every unit, every date", first, () => true)
+    // A level the choice leaves out keeps its place in what is remembered,
+    // though the student opens and closes others meanwhile.
+    const last = `Array.from(document.querySelectorAll("[data-plantoir-progress] details.plantoir-progress-unit")).pop()?.querySelector(":scope > summary")`
+    const leftOut = first.tables.length > 1 && first.tables[first.tables.length - 1] !== FIXTURE_UNIT
+    expect("the site has a table beside the fixture's unit to leave out", leftOut, first.tables)
+    if (leftOut && !(await levelOf(last)).open) await clickMarker(last, "the last table's marker")
+    agrees(FIXTURE_UNIT, await choose(0, FIXTURE_UNIT), (page) => page.unit === FIXTURE_UNIT)
+    await clickMarker(FIXTURE_ROW_SUMMARY, "the fixture's row, closed")
+    await clickMarker(FIXTURE_ROW_SUMMARY, "the fixture's row, opened again")
+    agrees("back to every unit", await choose(0, words.allUnits), () => true)
+    if (leftOut) expect("a table left open, then left out by the menu, is open when it is back", (await levelOf(last)).open === true)
+    expect("a level left open is open again once everything is back", allOpen(await fixtureLevels()), await fixtureLevels())
+    const now = new Date()
+    const dayBefore = (count) => {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - count, 12)
+      return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`
+    }
+    for (const [value, count] of [["last7Days", 6], ["last30Days", 29]]) {
+      agrees(words[value], await choose(1, words[value]), (page) => page.day !== null && page.day >= dayBefore(count) && page.day <= dayBefore(0))
+    }
+    const custom = await choose(1, words.customDates)
+    expect("Custom Dates shows two date boxes, holding the first and the last class",
+      JSON.stringify(custom.menus.slice(2).map((box) => [box.word, box.value, box.shown])) === JSON.stringify([[words.customFrom, days[0], true], [words.customTo, days[days.length - 1], true]]), custom.menus)
+    agrees("Custom Dates as they come", custom, (page) => page.day !== null)
+    const fixtureDay = pages.find((page) => page.title === FIXTURE)?.day
+    await setDay(2, fixtureDay)
+    agrees("the fixture's own day", await setDay(3, fixtureDay), (page) => page.day === fixtureDay)
+    await checkPaper("the fixture's own day", TOTAL)
+    await setDay(2, "2001-01-01")
+    const none = await setDay(3, "2001-01-02")
+    agrees("two days with no class", none, () => false)
+    const back = await choose(1, words.allDates)
+    expect("the date boxes go with Custom Dates", back.menus.length === 2, back.menus)
+    agrees("back to every date", back, () => true)
+    expect("the levels are still as they were left", allOpen(await fixtureLevels()), await fixtureLevels())
+    await choose(0, FIXTURE_UNIT)
+    await open(progress())
+    await waitForTable()
+    const again = await evaluate(MENUS)
+    expect("the choice is not remembered", again.menus[0]?.chosen === words.allUnits && again.menus[1]?.chosen === words.allDates, again.menus)
+    return pages.length
+  }
+  // A club, and a page with nothing but Other pages.
+  const checkFewerMenus = async () => {
+    const whole = await evaluate(`(async () => await (await fetch("/progress-manifest.json", { cache: "no-cache" })).json())()`)
+    const classes = []
+    for (const unit of whole.units) classes.push(...unit.classes)
+    const words = { ...whole.words, unitMenu: "", allUnits: "", noMatches: WORDS.noMatchesWithoutUnits }
+    manifestServed = { ...whole, words, units: [{ label: "All Meetings", classes }] }
+    await open(progress())
+    await waitForTable()
+    const club = await evaluate(MENUS)
+    expect("a club has the dates menu alone", club.menus.length === 1 && club.menus[0].word === WORDS.datesMenu && club.menus[0].chosen === WORDS.allDates
+      && club.tables[0] === "All Meetings", club)
+    await choose(0, WORDS.customDates)
+    await setDay(1, "2001-01-01")
+    const none = await setDay(2, "2001-01-02")
+    expect("a club with no match is not told of units", none.empty === WORDS.noMatchesWithoutUnits && none.said === none.empty, none)
+    const pages = []
+    for (const known of classes) pages.push(...known.pages)
+    manifestServed = { ...whole, units: [], other: { ...whole.other, pages: [...pages, ...whole.other.pages] } }
+    await open(progress())
+    await waitForTable()
+    const others = await evaluate(MENUS)
+    expect("a page with nothing but Other pages has no menu, and its pages", others.menus.length === 0 && others.tables.length === 1
+      && others.tables[0] === WORDS.otherPages && others.pages.length === pages.length + whole.other.pages.length, others)
+    manifestServed = null
+  }
+  const progress = () => `http://127.0.0.1:${siteServer.port}/My-Progress`
+
   // #603: whether the fixture's unit, class and row are open.
   const fixtureLevels = () => evaluate(`(() => {
     const row = ${FIXTURE_ROW_SUMMARY}?.parentElement
@@ -583,17 +842,21 @@ async function connect(chunk) {
       await pause(900)
       await checkPage("after an untick and Back", TEACHER_TICKED + 1, false)
       await expandFixture("after an untick and Back", TEACHER_TICKED + 1)
+      await checkPaper("open, two ticked", TOTAL)
+      const chosenFrom = await checkMenus()
+      await checkFewerMenus()
 
       // 6. The site's data cleared: a fresh profile for this site.
       await send("Storage.clearDataForOrigin", { origin: base, storageTypes: "local_storage" })
       await open(progress)
       await checkPage("after the site's data was cleared", TEACHER_TICKED)
+      await checkPaper("every level closed", 0)
 
       expect("nothing was reported to the console", consoleErrors.length === 0, consoleErrors)
       if (problems.length > 0) {
         return finish(1, "FAIL: " + problems.join("\nFAIL: "))
       }
-      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there`)
+      finish(0, `OK: My Progress second in the sidebar and first in Key Links; ${FIXTURE}'s row under ${FIXTURE_CLASS} read 1 / 4 fresh (the teacher's [x]), 3 / 4 after two ticks and after a reload, 2 / 4 after an untick and Back, 1 / 4 with the site's data cleared; every total agreed with the manifest (${fresh?.totals?.length ?? 0} totals); read-only, every table closed; #602 the pinned link All Classes' colour, opacity and weight in light and dark and under the mouse, another top-level page still 0.75; #603 every level - unit, class, page - closed on a first visit and with the site's data cleared, and as the student left them back by the sidebar's link and after a reload; every count in a pill; items as body text; each class's count the sum of its pages', a plain click opening the unit alone and Option-click it and everything beneath (Option-click again closing all), the fixture's row opened by its marker listing its 4 items with 1, 3 and 2 marked as its count says, each linking to its heading, one click landing there; #595 printed in light and dark, every word shown on the paper, nothing from a closed level, inked pixels inside each mark: ${paperSaid.join(", ")}; the two menus over ${chosenFrom} pages, one unit, the last 7 and 30 days, custom dates and no match, each page and count as the manifest's dates say, the choice not remembered, the counts in one live region; a club with the dates menu alone; no menu with only Other pages`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }

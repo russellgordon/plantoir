@@ -433,7 +433,7 @@ public class PreviewStartRecordTests : IDisposable
         int shown = body.IndexOf("await ShowPreviewRefusal(refusal);", StringComparison.Ordinal);
         Assert.True(refused >= 0 && refused < told && told < shown, "the automated start's refusal is not answered and then shown");
         Assert.Contains("await ShowPreviewRefusal(refusal);", Body(code, "private async Task PressPreviewAsync("));
-        Assert.Contains("return await StartAutomatedPreview();", Body(code, "public async Task<string?> RebuildPreviewAsync("));
+        Assert.Contains("return await StartAutomatedPreview(isAskedFor);", Body(code, "public async Task<string?> RebuildPreviewAsync("));
     }
 
     /// <summary>

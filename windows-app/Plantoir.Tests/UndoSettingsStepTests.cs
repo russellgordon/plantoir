@@ -209,12 +209,12 @@ public sealed class UndoSettingsStepTests : IDisposable
     }
 
     /// <summary>
-    /// The contract's table of Settings steps names exactly the eight keys
+    /// The contract's table of Settings steps names exactly the nine keys
     /// Windows puts through a step, and none of the keys left off the list.
     /// MUST FAIL with an off-the-list key put through the step.
     /// </summary>
     [Fact]
-    public void TheContractTableHoldsTheEightKeys()
+    public void TheContractTableHoldsTheNineKeys()
     {
         JsonNode table = ContractLoader.LoadJson("shared-rules.json")["undo"]!["settingsSteps"]!;
         var contractKeys = new SortedSet<string>(StringComparer.Ordinal);
@@ -233,6 +233,7 @@ public sealed class UndoSettingsStepTests : IDisposable
         Assert.DoesNotContain(nameof(AppSettings.BackupSpaceLimitTold), members);
         Assert.DoesNotContain(nameof(AppSettings.ConfirmationMentioned), members);
         Assert.DoesNotContain(nameof(AppSettings.LastSettingsSection), members);
+        Assert.DoesNotContain(nameof(AppSettings.TipsKept), members);
     }
 
     /// <summary>The off-the-list members are kept as before and make no step.</summary>

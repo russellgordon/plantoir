@@ -243,18 +243,29 @@ export function isCurriculumHeading(heading: string, curriculumHeadings: string[
 // One element of a run of siblings: a heading (its text and level, 1 to 6),
 // the page's footnotes (heading null, level 1: Quartz puts them after the
 // LAST section, so they follow a Curriculum connection at the end of a page
-// and must still print), or anything else (heading null, level 0).
-export type Block = { heading: string | null; level: number }
+// and must still print), or anything else (heading null, level 0). A callout
+// is "anything else" that also says its title, and the element the build puts
+// where a connection's end is marked (#1070) says that it is one.
+export type Block = { heading: string | null; level: number; callout?: string; endsConnection?: boolean }
 
 // Which of a run of siblings are left off paper: a Curriculum connection
 // heading, and everything after it up to the next heading of the same or a
 // higher level - the section as the page's table of contents draws it. A
-// deeper heading inside it goes with it.
+// deeper heading inside it goes with it. A connection folded into a box (#1070)
+// is a callout with that title: the box alone is left off, and what follows it
+// prints, because the box itself says where the connection ends. An end mark
+// ends the section too, so a teacher's words after it print; the mark itself
+// never does.
 export function leftOffPaper(blocks: Block[], curriculumHeadings: string[]): boolean[] {
   const result: boolean[] = []
   // The level of the Curriculum connection heading being left off, or 0.
   let openLevel = 0
   for (const block of blocks) {
+    if (block.endsConnection === true) {
+      openLevel = 0
+      result.push(true)
+      continue
+    }
     if (block.level > 0) {
       if (openLevel > 0 && block.level <= openLevel) {
         openLevel = 0
@@ -263,7 +274,8 @@ export function leftOffPaper(blocks: Block[], curriculumHeadings: string[]): boo
         openLevel = block.level
       }
     }
-    result.push(openLevel > 0)
+    const isBox = block.callout !== undefined && isCurriculumHeading(block.callout, curriculumHeadings)
+    result.push(openLevel > 0 || isBox)
   }
   return result
 }

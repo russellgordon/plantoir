@@ -73,8 +73,23 @@ public class PlanningTabUiTests
         catch { return false; }
     }
 
-    private static void WaitToShow(DrivenApp app, string id) =>
+    internal static void WaitToShow(DrivenApp app, string id) =>
         Assert.True(Retry.WhileFalse(() => Showing(app, id), Patience).Result, $"{id} never showed");
+
+    /// <summary>
+    /// A real click on a control once it is on screen itself (#1203): one tab
+    /// can show a moment before the tab beside it. A click that would miss is
+    /// never made, so there is nothing to undo before trying again.
+    /// </summary>
+    private static void ClickOnceShown(DrivenApp app, string id, string describedAs)
+    {
+        string missed = "";
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            try { app.ClickMiddleOf(app.Find(id, describedAs)); return true; }
+            catch (ClickWouldMissException miss) { missed = miss.Message; return false; }
+        }, Patience).Result, missed);
+    }
 
     /// <summary>The ids of the element with the keyboard and of everything around it.</summary>
     private static List<string> FocusedAndAbove(DrivenApp app)
@@ -96,7 +111,7 @@ public class PlanningTabUiTests
         catch { return null; }
     }
 
-    private static string Listed(DrivenApp app) => app.Find("planningUnitPopup", "the list of unit plans").Properties.ItemStatus.ValueOrDefault ?? "";
+    internal static string Listed(DrivenApp app) => app.Find("planningUnitPopup", "the list of unit plans").Properties.ItemStatus.ValueOrDefault ?? "";
 
     private static List<string> InTheOpenList(DrivenApp app)
     {
@@ -138,7 +153,7 @@ public class PlanningTabUiTests
         Assert.True(reachedTheList, "Tab never reached the list");
 
         // Back on Settings: all as it was, and one Undo takes back what the switch wrote.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
         Assert.False(Showing(app, "planningUnitPopup"));
         Assert.Equal("typed", app.Find("footerEditor", "the footer box").AsTextBox().Text);
@@ -154,7 +169,8 @@ public class PlanningTabUiTests
         WaitToShow(app, "courseTabPlanning");
 
         // The arrow keys on the bar choose, and the keyboard stays on it.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains("courseTabSettings"), Patience).Result, "the tabs never took the keyboard");
         Keyboard.Type(VirtualKeyShort.RIGHT);
         WaitToShow(app, "planningUnitPopup");
         Assert.Contains("courseTabPlanning", FocusedAndAbove(app));
@@ -179,9 +195,9 @@ public class PlanningTabUiTests
         Assert.True(Retry.WhileFalse(() => Listed(app) == "Unit 2: Forces", Patience).Result, $"the list says \"{Listed(app)}\"");
 
         // Settings and back: the same unit.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningUnitPopup");
         Assert.Equal("Unit 2: Forces", Listed(app));
 
@@ -193,7 +209,7 @@ public class PlanningTabUiTests
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() =>
         {
-            app.ClickMiddleOf(app.Find("planningUnitPopup", "the list"));
+            ClickOnceShown(app, "planningUnitPopup", "the list");
             bool there = InTheOpenList(app).Contains("Unit 3: Light");
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             Wait.UntilInputIsProcessed();
@@ -202,7 +218,7 @@ public class PlanningTabUiTests
     });
 
     /// <summary>A page that is one link, as large as the view, so a click in its middle follows it.</summary>
-    private static string LinkTo(string href) =>
+    internal static string LinkTo(string href) =>
         "<!doctype html><title>plan</title><body style='margin:0'><a href='" + href
         + "' style='display:block;width:100vw;height:100vh;background:#ddd'>next</a></body>";
 
@@ -210,7 +226,7 @@ public class PlanningTabUiTests
     private static string OnScreen(DrivenApp app) =>
         app.FindOrNull("planningReload", TimeSpan.FromMilliseconds(300))?.Properties.ItemStatus.ValueOrDefault ?? "";
 
-    private static void WaitForPage(DrivenApp app, string ending) =>
+    internal static void WaitForPage(DrivenApp app, string ending) =>
         Assert.True(Retry.WhileFalse(() => OnScreen(app).EndsWith(ending, StringComparison.OrdinalIgnoreCase), Patience).Result,
                     $"the plan never showed {ending}; it is on {OnScreen(app)}");
 
@@ -228,7 +244,7 @@ public class PlanningTabUiTests
         });
         app.SelectCourse(Code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningWebView");
         WaitForPage(app, "planning/index.html");
         Assert.Equal(PlanningTabWording.AllPlans, Listed(app));
@@ -239,31 +255,31 @@ public class PlanningTabUiTests
         Assert.True(Enabled(app, "planningReload"));
 
         // A link to a unit: the list names it. A link out of the folder: the page stays.
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         WaitForPage(app, "unit-1-cells/index.html");
         Assert.True(Retry.WhileFalse(() => Listed(app) == "Unit 1: Cells", Patience).Result, $"the list says \"{Listed(app)}\"");
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         Thread.Sleep(2000);
         Assert.EndsWith("unit-1-cells/index.html", OnScreen(app));
 
-        app.ClickMiddleOf(app.Find("planningBack", "Back"));
+        ClickOnceShown(app, "planningBack", "Back");
         WaitForPage(app, "planning/index.html");
         Assert.True(Retry.WhileFalse(() => Listed(app) == PlanningTabWording.AllPlans, Patience).Result, "the list did not follow Back");
         Assert.True(Retry.WhileFalse(() => Enabled(app, "planningForward"), Patience).Result, "Forward stayed grey after Back");
-        app.ClickMiddleOf(app.Find("planningForward", "Forward"));
+        ClickOnceShown(app, "planningForward", "Forward");
         WaitForPage(app, "unit-1-cells/index.html");
 
         // Settings and back: the same page, and its history.
-        app.ClickMiddleOf(app.Find("courseTabSettings", "the Settings tab"));
+        ClickOnceShown(app, "courseTabSettings", "the Settings tab");
         WaitToShow(app, "courseSettingsForm");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningWebView");
         Assert.EndsWith("unit-1-cells/index.html", OnScreen(app));
         Assert.True(Enabled(app, "planningBack"), "the history was lost on Settings");
 
         // The unit gone from the disk: Reload lands where the tab starts, and the list says so.
         Directory.Delete(Path.Combine(UnitPlans.PlanningFolder(Path.Combine(app.WorkspacePath, "courses", Code)), "unit-1-cells"), recursive: true);
-        app.ClickMiddleOf(app.Find("planningReload", "Reload"));
+        ClickOnceShown(app, "planningReload", "Reload");
         WaitForPage(app, "planning/index.html");
         Assert.Equal(PlanningTabWording.AllPlans, Listed(app));
 
@@ -280,7 +296,7 @@ public class PlanningTabUiTests
         using var app = new DrivenApp(WriteTheCourses);
         app.SelectCourse(WithNone);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, "planningEmptyTitle");
         Assert.Equal(PlanningTabWording.EmptyTitle, app.Find("planningEmptyTitle", "the empty tab's title").Name);
         Assert.Equal(PlanningTabWording.EmptyDescription, app.Find("planningEmptyDescription", "the empty tab's sentence").Name);
@@ -307,9 +323,9 @@ public class PlanningTabUiTests
         Assert.True(Retry.WhileFalse(() => Settings(app)?.ToJsonString() is { } now && now != before && now.Contains("class_number"), Patience).Result,
                     "the switch never reached the file");
 
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitForPage(app, "planning/index.html");
-        app.ClickMiddleOf(app.Find("planningUnitPopup", "the list"));
+        ClickOnceShown(app, "planningUnitPopup", "the list");
         InTheOpenList(app);
         DrivenApp.PressMenuItem(app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("planningUnit-unit:unit-2-forces"))!);
         WaitForPage(app, "unit-2-forces/index.html");
@@ -330,6 +346,25 @@ public class PlanningTabUiTests
     });
 
     /// <summary>
+    /// #1203: with the plan's page in the accessibility tree, the sharing
+    /// controls after it are found, and are never taken for absent. When the web
+    /// view takes that page as its own, UI Automation's search of the window
+    /// ends with it. That comes in its own time (in some runs at once, in
+    /// others not in five minutes), so this test cannot wait for it; the search
+    /// that goes on past it is proved by <see cref="PastWebViewsRuleTests"/>.
+    /// </summary>
+    [UiFact]
+    public void TheSharingControlsAreFoundWithThePlansPageInTheTree() => WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(WriteTheCourses);
+        ShowPlanning(app, Code, "planShareBar");
+        app.Find("RootWebArea", "the plan's page");
+        foreach (string id in new[] { "planShareBar", "planShareProtect", "planShareAnswerKeys", "planShareButton" })
+            Assert.False(app.Find(id, id).IsOffscreen, $"{id} is not on screen");
+        Assert.Throws<Xunit.Sdk.XunitException>(() => app.AssertAbsent("planShareProtect", "Protect"));
+    });
+
+    /// <summary>
     /// The page on screen, and not the list's, is what the browser is handed. A
     /// driven run writes what it would have opened and starts no browser.
     /// </summary>
@@ -346,23 +381,27 @@ public class PlanningTabUiTests
         string page = Path.Combine(UnitPlans.PlanningFolder(Path.Combine(app.WorkspacePath, "courses", Code)), "unit-1-cells", "correlation.html");
         app.SelectCourse(Code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitForPage(app, "planning/index.html");
         var button = app.Find("planningOpenInBrowser", "Open in Browser");
         Assert.Equal(PlanningTabWording.OpenInBrowser, button.Name);
         Assert.Equal(PlanningTabWording.OpenInBrowserHelp, button.HelpText);
         Assert.True(button.IsEnabled);
 
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        ClickOnceShown(app, "planningWebView", "the plan");
         WaitForPage(app, "unit-1-cells/correlation.html");
-        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        ClickOnceShown(app, "planningOpenInBrowser", "Open in Browser");
         string opened = Path.Combine(app.StateDirectory, WindowsDefaultBrowser.OpenedFileName);
         Assert.True(Retry.WhileFalse(() => File.Exists(opened), Patience).Result, "nothing was handed to a browser");
         Assert.EndsWith(" | " + new Uri(page).AbsoluteUri, Assert.Single(File.ReadAllLines(opened)));
 
+        // The press is over before the page goes: the app's own thread answers this once the press has judged
+        // the button again. A page gone while it was still at it greys the button at once, and rightly.
+        Assert.True(Enabled(app, "planningOpenInBrowser"));
+
         // The page gone since the button was drawn: said, nothing opened, and then greyed with the reason.
         File.Delete(page);
-        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        ClickOnceShown(app, "planningOpenInBrowser", "Open in Browser");
         var alert = Retry.WhileNull(() => app.OpenDialog(), Patience).Result;
         Assert.NotNull(alert);
         Assert.Equal(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, alert!.Name);
@@ -403,7 +442,7 @@ public class PlanningTabUiTests
             string course = Path.Combine(app.WorkspacePath, "courses", WithNone);
             app.SelectCourse(WithNone);
             WaitToShow(app, "courseTabPlanning");
-            app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+            ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
             WaitToShow(app, "planAUnitWithClaude");
             var claude = app.Find("planAUnitWithClaude", "Plan a Unit with Claude");
             var codex = app.Find("planAUnitWithCodex", "Plan a Unit with Codex");
@@ -415,11 +454,11 @@ public class PlanningTabUiTests
             app.ClickMiddleOf(claude);
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
-            app.ClickMiddleOf(app.Find("planAUnitWithCodex", "Plan a Unit with Codex"));
+            ClickOnceShown(app, "planAUnitWithCodex", "Plan a Unit with Codex");
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
             Assert.Equal(PlanAUnit.CopilotButtonTitle, app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot").Name);
-            app.ClickMiddleOf(app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot"));
+            ClickOnceShown(app, "planAUnitWithCopilot", "Plan a Unit with GitHub Copilot");
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             // What is planned there, the assistant makes: Plantoir makes no planning folder.
             Assert.False(Directory.Exists(UnitPlans.PlanningFolder(course)), "the door made a planning folder");
@@ -427,14 +466,15 @@ public class PlanningTabUiTests
             app.BringToFront();
             app.SelectCourse(Code);
             WaitToShow(app, "courseSettingsForm");
-            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            // Through its own pattern: the pointer on it opens it, and a click may then close it again (OtherAssistantsSettingsUiTests).
+            MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"].Patterns.ExpandCollapse.Pattern.Expand();
             var revise = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithClaude")), Patience).Result;
             Assert.NotNull(revise);
             DrivenApp.PressMenuItem(revise!);
             var plans = UnitPlans.Read(Path.Combine(app.WorkspacePath, "courses", Code)).Plans;
             Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
             app.BringToFront();
-            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            MenuBar.Open(app, "Course", "courseReviseWith")["courseReviseWith"].Patterns.ExpandCollapse.Pattern.Expand();
             var withCopilot = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithCopilot")), Patience).Result;
             Assert.NotNull(withCopilot);
             DrivenApp.PressMenuItem(withCopilot!);
@@ -512,7 +552,7 @@ public class PlanningTabUiTests
     {
         app.SelectCourse(code);
         WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        ClickOnceShown(app, "courseTabPlanning", "the Planning tab");
         WaitToShow(app, shows);
     }
 
@@ -526,7 +566,9 @@ public class PlanningTabUiTests
         IntPtr handle = app.Window.Properties.NativeWindowHandle.Value;
         WindowMinimumUiTests.ShowWindow(handle, 3 /* SW_MAXIMIZE */);
         WindowMinimumUiTests.Settle(app.Window);
-        var wide = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        var whole = app.Find(area, area).BoundingRectangle;
+        KeyboardOnTheSecond();
+        var wide = controls.ToDictionary(id => id, id => Reached(id, whole));
         WindowMinimumUiTests.ShowWindow(handle, 9 /* SW_RESTORE */);
         WindowMinimumUiTests.Settle(app.Window);
         app.Window.Patterns.Transform.Pattern.Resize(400, 400);
@@ -547,25 +589,63 @@ public class PlanningTabUiTests
             Assert.True(plan.Top >= list.Bottom - 1 && plan.Bottom <= room.Top + 1 && plan.Height >= 40, $"the plan {plan} is not between {list} and {room}");
         }
 
-        var small = controls.ToDictionary(id => id, id => app.Find(id, id).BoundingRectangle);
+        // One at a time: what is scrolled out of sight has no box to measure.
+        KeyboardOnTheSecond();
         foreach (string id in controls)
         {
-            Assert.True(small[id].Left >= room.Left && small[id].Right <= room.Right + 1, $"{id} {small[id]} runs out of {room}");
-            Assert.True(small[id].Width >= wide[id].Width - 2 || small[id].Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small[id]}");
+            var small = Reached(id, room);
+            Assert.True(small.Left >= room.Left && small.Right <= room.Right + 1, $"{id} {small} runs out of {room}");
+            Assert.True(small.Width >= wide[id].Width - 2 || small.Height > wide[id].Height + 4, $"{id} was cut from {wide[id]} to {small}");
             foreach (string other in controls)
-                Assert.False(id != other && System.Drawing.Rectangle.Intersect(small[id], small[other]) is { Width: > 1, Height: > 1 },
-                             $"{id} {small[id]} is over {other} {small[other]}");
+            {
+                var beside = app.Find(other, other).BoundingRectangle;
+                Assert.False(id != other && System.Drawing.Rectangle.Intersect(small, beside) is { Width: > 1, Height: > 1 },
+                             $"{id} {small} is over {other} {beside}");
+            }
         }
         foreach (var words in app.Find(area, area).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
             Assert.True(words.BoundingRectangle.IsEmpty || words.BoundingRectangle.Right <= room.Right + 1, $"\"{words.Name}\" {words.BoundingRectangle} runs out of {room}");
-        foreach (string id in controls)
+
+        bool HasTheKeyboard(string id) => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault;
+
+        // The controls are in Tab's own order, so Tab goes from each to the next. UI Automation's Focus only
+        // starts the walk: it is no key, and WinUI scrolls to what a key reaches (#1203).
+        void KeyboardOnTheSecond()
         {
-            app.Find(id, id).Focus();
-            Assert.True(Retry.WhileFalse(() => app.Find(id, id) is { IsOffscreen: false } found
-                                               && found.BoundingRectangle.Top >= room.Top - 1 && found.BoundingRectangle.Bottom <= room.Bottom + 1, Patience).Result,
-                        $"{id} does not come into sight when the keyboard is on it");
+            app.Find(controls[1], controls[1]).Focus();
+            Assert.True(Retry.WhileFalse(() => HasTheKeyboard(controls[1]), Patience).Result, $"{controls[1]} never took the keyboard: {WhereTheKeyboardIs(app)}");
+        }
+
+        // The control a real key reaches: Shift+Tab for the first, Tab for each after it. Its box, once it is
+        // in sight and has stopped moving.
+        System.Drawing.Rectangle Reached(string id, System.Drawing.Rectangle inside)
+        {
+            string key = id == controls[0] ? "Shift+Tab" : "Tab";
+            if (id == controls[0]) Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+            else Keyboard.Type(VirtualKeyShort.TAB);
+            Assert.True(Retry.WhileFalse(() => HasTheKeyboard(id), Patience).Result, $"{key} never reached {id}: {WhereTheKeyboardIs(app)}");
+            var box = System.Drawing.Rectangle.Empty;
+            Assert.True(Retry.WhileFalse(() =>
+            {
+                var found = app.Find(id, id);
+                var before = box;
+                box = found.BoundingRectangle;
+                return box == before && !found.IsOffscreen && !box.IsEmpty && box.Top >= inside.Top - 1 && box.Bottom <= inside.Bottom + 1;
+            }, Patience).Result, $"{id} {box} does not come into sight in {inside} when {key} reaches it: {WhereTheKeyboardIs(app)}");
+            return box;
         }
     }
+
+    /// <summary>For a failure's message: the element with the keyboard, and whether Plantoir's window is the one in front.</summary>
+    private static string WhereTheKeyboardIs(DrivenApp app)
+    {
+        IntPtr front = GetForegroundWindow();
+        string inFront = front == app.Window.Properties.NativeWindowHandle.Value ? "Plantoir's window is in front" : $"window {front} is in front, not Plantoir's";
+        return $"the keyboard is on {string.Join(" < ", FocusedAndAbove(app).Where(id => id.Length > 0).Take(4))}, and {inFront}";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     /// <summary>The tabs are there exactly when this computer has an assistant.</summary>
     [UiFact]

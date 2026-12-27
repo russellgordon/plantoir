@@ -165,6 +165,11 @@ nonisolated struct CopyCourseFacts: Sendable, Equatable {
     /// settings can say which folders those are.
     let classFolderNames: [String]
 
+    /// How this course's pages write their Curriculum connections (#1070), as
+    /// the settings said when this was read. The executor asks the file
+    /// again, and uses this when the file cannot be read.
+    let curriculumConnections: CurriculumConnectionForm
+
     // MARK: - Computed properties
 
     var directoryURL: URL {
@@ -216,7 +221,8 @@ nonisolated struct CopyCourseFacts: Sendable, Equatable {
             sectionNumbers: course.sectionNumbers,
             sharedFolderNames: folders,
             isKeptForReference: course.isKeptForReference,
-            classFolderNames: ClassFolder.names(for: course)
+            classFolderNames: ClassFolder.names(for: course),
+            curriculumConnections: course.configuration.curriculumConnections
         )
     }
 
@@ -407,6 +413,8 @@ nonisolated struct CopySkip: Sendable, Equatable {
         case thePageIsWrittenInAWayPlantoirCannotBeSureOf
         case thePicturesCouldNotBePointedAtTheirNewNames
         case thePageCouldNotBeWritten
+        /// The disk was full, which stops the whole copy (ruling 222.1).
+        case thePageCouldNotBeWrittenTheDiskIsFull
         case aPictureCouldNotBeCopied
         /// Not written because the Undo list is held by another change to
         /// the destination course (#899 u7-22, Round 18).

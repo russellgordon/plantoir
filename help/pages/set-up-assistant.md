@@ -8,6 +8,8 @@ covers:
 - mac-app/QuartzTeachers/Models/SetUp/AssistantSetUpCentre.swift
 - mac-app/QuartzTeachers/Models/SetUp/AssistantSetUp.swift
 - mac-app/Tests/Goldens/menu-bar.txt
+- windows-app/Plantoir/Views/OtherAssistantsSettingsPane.cs
+- windows-app/Plantoir.Core/Models/SetUp/AssistantSetUp.cs
 keywords:
 - set up
 - setup
@@ -81,7 +83,15 @@ alt: The Other Assistants pane of Settings, with a Set Up button under each assi
 alt: The question asked before an assistant is downloaded, with its Cancel and Download and Set Up buttons.
 
 3. Follow the link in the question if you are not sure about your account. It opens the maker's own page about which accounts include the tool.
+
+{{mac}}
 4. Press {{control:otherAssistantsDownloadAndSetUp}}, or {{control:otherAssistantsCancel}} to set nothing up. The Return key presses {{control:otherAssistantsDownloadAndSetUp}}.
+{{/mac}}
+
+{{windows}}
+4. Press {{control:otherAssistantsDownloadAndSetUp}}, or {{control:otherAssistantsCancel}} to set nothing up. The Enter key presses {{control:otherAssistantsDownloadAndSetUp}}.
+{{/windows}}
+
 5. Wait while the line says that the tool is downloading, then that Plantoir is checking who made it. You can carry on working in Plantoir meanwhile. {{control:otherAssistantsStop}} ends the set-up, and Plantoir takes away what it had added.
 
 When the check has passed, the line says that the tool is set up. Plantoir calls a tool set up only once it has checked that the maker made it.
@@ -123,15 +133,32 @@ Select a course and choose the assistant's item under Revise With. An assistant 
 Plantoir opens the tool for you, so you never type its name. If you type the name of Claude Code or GitHub Copilot in Terminal yourself, Terminal may not find it. The maker's set-up page says what to do then.
 {{/mac}}
 
+{{windows}}
+Plantoir opens the tool for you, so you never type its name. If you type the name of Claude Code or GitHub Copilot in a terminal window yourself, Windows may not find it. The maker's set-up page says what to do then.
+{{/windows}}
+
 ## Remove an assistant
 
 1. In the assistant's group, press {{control:otherAssistantsRemove}}. Plantoir asks first.
 2. Read the question. Plantoir takes away the copy of the tool it set up, and only that. Your sign-in and your settings for the tool are kept.
+
+{{mac}}
 3. Press {{control:otherAssistantsRemoveConfirm}}, or {{control:otherAssistantsCancel}} to keep the tool. The Return key presses neither.
+{{/mac}}
+
+{{windows}}
+3. Press {{control:otherAssistantsRemoveConfirm}}, or {{control:otherAssistantsCancel}} to keep the tool. The question opens with {{control:otherAssistantsCancel}} ready, so the Enter key keeps the tool.
+{{/windows}}
 
 To use the assistant again, set it up here again. Because your sign-in was kept, you pick up where you left off.
 
+{{mac}}
 {{control:otherAssistantsRemove}} is offered only for a tool that Plantoir set up. It is not offered while any assistant is being set up.
+{{/mac}}
+
+{{windows}}
+{{control:otherAssistantsRemove}} is offered only for a tool that Plantoir set up. It is greyed while any assistant is being set up.
+{{/windows}}
 
 ## A tool you installed yourself
 

@@ -723,7 +723,7 @@ public sealed class SharedRuleContractTests : IDisposable
                 Assert.Equal(message.Replace("{course}", "ICS3U").Replace("{section}", "1")
                                     .Replace("{destinations}", sheet).Replace("{moment}", $"{when:dddd d MMMM, h:mm tt}"),
                              plan.Describe().Split('\n')[0]);
-                Assert.Contains("to " + sheet + " ", ScheduledDeploy.DialogOpening(course, 1));
+                Assert.Equal(new FactsQuestionRow("Goes to", sheet), ScheduledDeploy.DialogRows(config)[0]);
                 Assert.Contains("to " + card + " at ", $"Deploy ICS3U Section 1 to {DeployCommand.EveryDestinationByType(config)} at 6:30 AM");
                 // What the plan names is what the run is written to deploy to.
                 Assert.Equal(config.AllDeployDestinations.Select(DeployCommand.DestinationDescription).ToList(),

@@ -44,11 +44,12 @@ Each test has a folder of its own, named for the test, inside the handouts folde
 {{picture:test-authoring-1}}
 alt: A unit test's folder in Finder, with the test paper, its solutions and the marking guide marked.
 
-- `Version A.pdf` is the test, and `Version A - Solutions.pdf` its solutions. A second version is `Version B`, and so on.
+- `Version A.pdf` is the test. `Version A - Solutions.pdf` is its marking key: the solutions, with what earns each mark. A second version is `Version B`, and so on.
+- `Version A - Full Solutions.pdf` is the copy for students: the test itself, filled in as a student who earns full marks would fill it in.
 - `Marking Guide.pdf` is the one marking guide.
 - `Marking Kit` is a folder that holds the test's marks in a fixed form, with no place for a student's name. It holds three files. `README.md` is a short note on the folder. `answers.json` lists every mark on the test, for every version. `marks-template.json` is an empty record of marks for one paper.
 - `Coverage.md` is a table of what the test covers.
-- `Practice Test.pdf` and `Practice Test - Solutions.pdf` are there when you asked for a practice test.
+- `Practice Test.pdf`, `Practice Test - Solutions.pdf` and `Practice Test - Full Solutions.pdf` are there when you asked for a practice test.
 - A folder named `Checks` is there when the answers can be computed.
 
 Each PDF has beside it the file it was made from.
@@ -64,7 +65,7 @@ The assistant is asked to keep the test, its solutions and the kit out of the co
 Two kinds of copy are allowed.
 
 - **Into a unit plan.** If the unit has a unit plan, each version's PDF may be copied into the plan's own folder. Each solutions PDF may be copied into the plan's Answer Keys folder. A plan is never part of a class website. The marking guide and the kit are not copied. See [Share a unit plan with a colleague](page:share-plan).
-- **A practice test, onto the class website.** Its PDF, and only its PDF, may be copied into the course's Media folder and linked from a page. Whether its solutions go as well is your decision. The solutions of the test itself never do.
+- **A practice test, onto the class website.** Its PDF, and only its PDF, may be copied into the course's Media folder and linked from a page. Its full solutions may go too, if you decide so. The solutions of the test itself never do, even after every student has written it.
 
 The assistant does this work, not Plantoir. Look in the handouts folder and in the course yourself to see that the files are where you expect.
 

@@ -60,6 +60,10 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
         try "---\ntitle: A1.1\n---\n\nuse strategies to solve problems ^expectation\n".write(
             to: curriculum.appendingPathComponent("A1.1.md"), atomically: true, encoding: .utf8
         )
+        // Curriculum connections go on an activity, never on a class page.
+        try "---\ntitle: Loops\npublishForSection1: true\n---\n\nA loop repeats work.\n".write(
+            to: made.course.directoryURL.appendingPathComponent("Concepts/Loops.md"), atomically: true, encoding: .utf8
+        )
         return made
     }
 
@@ -128,7 +132,7 @@ final class NoChangeWithoutItsBackupTests: XCTestCase {
                 "add_next_class", ["duplicate": "Unit 1, Day 1"]
             )),
             Change(place: "addCurriculumMentions", title: pageNotChanged, surface: .mcp, call: toolCall(
-                "add_curriculum_mentions", ["page": "Unit 1, Day 1", "codes": "A1.1"]
+                "add_curriculum_mentions", ["page": "Loops", "codes": "A1.1"]
             )),
             Change(place: "rollOverFromAnAssistant", title: nothingChanged, surface: .local, call: toolCall(
                 "re_date_classes", ["rollover": "yes", "website": "same"]

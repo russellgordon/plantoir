@@ -73,14 +73,13 @@ public sealed class BackupsSettingsPane
         row.Children.Add(_limits);
         panel.Children.Add(row);
 
-        var caution = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        _overTheLimitWords = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = caution, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        _overTheLimitWords = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left }, StatusKind.Warning);
         AutomationProperties.SetAutomationId(_overTheLimitWords, "backupsSettingsOverTheLimit");
         // A Grid, not a horizontal StackPanel, so that the words wrap at the window's edge.
         _overTheLimit = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         _overTheLimit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _overTheLimit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _overTheLimit.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 16, Foreground = caution, VerticalAlignment = VerticalAlignment.Top });
+        _overTheLimit.Children.Add(StatusColour.Wear(new FontIcon { Glyph = Glyphs.Warning, FontSize = 16, VerticalAlignment = VerticalAlignment.Top }, StatusKind.Warning));
         Grid.SetColumn(_overTheLimitWords, 1);
         _overTheLimit.Children.Add(_overTheLimitWords);
         panel.Children.Add(_overTheLimit);

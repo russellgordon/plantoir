@@ -91,8 +91,8 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
         Course course = MakeCourse();
         using IDisposable claim = CourseActivity.BeginUnitWordRename(_root, Code);
 
-        Assert.Equal(Sentence("renameCourse"), CourseRenamer.UnitWordRenameRefusal(_root, Code));
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        Assert.Equal(Sentence("renameCourse"), CourseRenamer.UnitWordRenameRefusal(_root, Code)!.Message);
+        var thrown = await Assert.ThrowsAsync<CourseRenameStopped>(() =>
             CourseRenamer.RenameUnderWayAsync(course, "ICS4U", CoursesDirectory, new[] { Code }));
         Assert.Equal(Sentence("renameCourse"), thrown.Message);
         Assert.True(Directory.Exists(Path.Combine(CoursesDirectory, Code)));

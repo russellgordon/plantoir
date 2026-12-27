@@ -107,7 +107,10 @@ public static partial class CourseArchiver
     /// written by <see cref="SharedMediaStore.WriteSmallBackup"/>, named by
     /// <see cref="BackupName"/>.
     /// </remarks>
-    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
+    /// <param name="replacing">The backup the new one takes the place of (#1068, <c>savesOfSeveralPages.theCopyOfTheCourse</c>):
+    /// deleted once the new one is saved, and never when it could not be. In the process an assistant or the menus talk to
+    /// it stays, and the app deletes it once the call has ended.</param>
+    public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion, string? replacing = null)
     {
         // A course being copied into a backup holds every Undo of it (#949 E2, the mac's u7-12b).
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(coursesDirectory)) ?? coursesDirectory;
@@ -131,10 +134,12 @@ public static partial class CourseArchiver
             }
             // Held while the course still counts as being copied, so the backup
             // just made is never free between the two (#1145).
-            justMade = BackupHolds.Hold(backupPath);
+            justMade = BackupHolds.HoldUntilItsPass(backupPath);
         }
         using (justMade)
         {
+            // Before the fives, so the backup this one replaces is not counted.
+            if (replacing is not null) RemoveTheReplaced(replacing, coursesDirectory);
             // This copy's own record has ended: in force, the course would hold
             // every backup it has, and nothing would ever be pruned.
             PruneBackups(course.Code, coursesDirectory);
@@ -143,6 +148,39 @@ public static partial class CourseArchiver
             BackupSpaceKeeper.Start(backupPath, occasion, coursesDirectory);
         }
         return backupPath;
+    }
+
+    /// <summary>
+    /// Deletes a backup a newer one takes the place of (#1068), unless
+    /// something still needs it: the question the five newest ask
+    /// (<see cref="BackupHolds.HeldPaths"/>), asked and answered inside the one
+    /// lock. Its own space pass is no hold: the pass passes over a file that has
+    /// gone. A pass reading its list at that moment is asked again. Answers whether it went.
+    /// </summary>
+    internal static bool RemoveTheReplaced(string replaced, string coursesDirectory)
+    {
+        if (BackupSpaceKeeper.ServesAnAssistant || !File.Exists(replaced)) return false;
+        string folder = Path.GetDirectoryName(Path.GetFullPath(replaced)) ?? "";
+        string courseCode = Path.GetFileName(folder);
+        if (!BackupHolds.Comparable(BackupsDirectory(coursesDirectory, courseCode)).Equals(BackupHolds.Comparable(folder), StringComparison.OrdinalIgnoreCase)) return false;
+        if (BackupItem.From(replaced, courseCode) is not { } backup) return false;
+        bool went = false;
+        try
+        {
+            HeldFiles.RemoveAskingAgain(() =>
+            {
+                lock (BackupHolds.Gate)
+                {
+                    if (BackupHolds.HeldPaths([backup], coursesDirectory, countingThoseWaitingForTheirPass: false) is not { } held
+                        || held.Contains(BackupHolds.Comparable(replaced))) return;
+                    File.Delete(replaced);
+                    went = true;
+                }
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        if (went) BackupSpaceKeeper.SayThatABackupWent(coursesDirectory);
+        return went;
     }
 
     /// <summary>
@@ -446,6 +484,19 @@ public static partial class CourseArchiver
     }
 
     /// <summary>
+    /// Remove Course's and Remove Section's refusal while a whole-course
+    /// change outside Undo is being made in the course (#1070), or null: asked
+    /// at the click, and again before anything is archived, since the question
+    /// about Obsidian may have been up meanwhile. <see cref="MakeTheRemoval"/>
+    /// asks once more after the zip.
+    /// </summary>
+    public static string? RemovalWaits(string workingFolder, string courseCode, int? section) =>
+        !CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode) ? null
+        : RefusedForAnotherChange.Said(section is { } number
+            ? RefusedForAnotherChange.RemoveSection(number, courseCode, listIsBusy: false)
+            : RefusedForAnotherChange.RemoveCourse(courseCode, listIsBusy: false));
+
+    /// <summary>
     /// Archive a whole course, then take its folder out as one step on the
     /// shared Undo list (#949 S2; the step's door does the delete).
     /// </summary>
@@ -471,6 +522,7 @@ public static partial class CourseArchiver
                                                   ICollection<int>? deploysTurnedOff = null)
     {
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (RemovalWaits(workingFolder, course.Code, section: null) is { } waits) throw new RemovalRefusedForAnotherChange(waits);
         var deploys = DeploysReadFirst(workingFolder, course.Code, section: null);
         string archivePath;
         HeldBeside held;
@@ -560,6 +612,9 @@ public static partial class CourseArchiver
         string? heldArchive = null;
         try
         {
+            // Asked again after the zip (#1070): a whole-course change outside
+            // Undo can begin meanwhile. The archive stays; the step is not made.
+            if (CourseActivity.CourseIsChangingOutsideUndo(workingFolder, courseCode)) throw new UndoStepAnotherChangeException(false);
             JsonObject heldBy = HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held);
             heldArchive = HoldTheArchiveForItsMove(step, workingFolder, archivePath);
             step.TakeOutTree(folderPath, heldBy);
@@ -845,6 +900,7 @@ public static partial class CourseArchiver
         if (ReferenceCourse.IsKeptForReference(course))
             throw new InvalidOperationException(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course)));
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (RemovalWaits(workingFolder, course.Code, sectionNumber) is { } waits) throw new RemovalRefusedForAnotherChange(waits);
         var deploys = DeploysReadFirst(workingFolder, course.Code, sectionNumber);
         string sectionDir = course.SectionDirectory(sectionNumber);
         string archivePath;
@@ -900,8 +956,19 @@ public static partial class CourseArchiver
         return archivePath;
     }
 
+    /// <summary>
+    /// A course that is not there, its working folder moved, is refused before
+    /// the folder for its backups is made: that would make the working folder
+    /// anew, empty, where it was, and Plantoir would then find one there (#1068).
+    /// </summary>
+    internal static void SeeThatItIsThere(string courseFolder)
+    {
+        if (!Directory.Exists(courseFolder)) throw new DirectoryNotFoundException($"“{Path.GetFileName(courseFolder)}” is not there.");
+    }
+
     private static string Archive(string folderPath, string prefix, string coursesDirectory, string courseCode, string suffix = "")
     {
+        SeeThatItIsThere(folderPath);
         string backupsDir = BackupsDirectory(coursesDirectory, courseCode);
         Directory.CreateDirectory(backupsDir);
 

@@ -51,10 +51,10 @@ The heading does not make anything count. It keeps this part of the page off pap
 
 ## Listed in full, or folded into a box
 
-A page that addresses several expectations ends with a long run of curriculum text. The course's settings let you choose how this part of every page looks. The setting is named Curriculum connections, and it has two choices:
+A page that addresses several expectations ends with a long run of curriculum text. The course's settings let you choose how this part of every page looks. The setting is named {{control:curriculumConnectionsSetting}}, and it has two choices:
 
-- **Listed in full** is the heading with each expectation shown under it, as in the steps above. A course you already have stays this way until you choose the other.
-- **Folded into a box** puts the same expectations in a box that shows one line until a reader opens it. A new course starts this way:
+- **{{control:curriculumConnectionsListed}}** is the heading with each expectation shown under it, as in the steps above. A course you already have stays this way until you choose the other.
+- **{{control:curriculumConnectionsFolded}}** puts the same expectations in a box that shows one line until a reader opens it. A new course starts this way:
 
 ```text wrap
 > [!INFO]- Curriculum connection
@@ -62,9 +62,22 @@ A page that addresses several expectations ends with a long run of curriculum te
 > ![[D2.1]]
 ```
 
-Look in the course's settings to see which one your course is set to, and write a new page's connection in that form. When you choose one, Plantoir changes the pages of the course to match. Pages you add later follow the choice. To go back, choose the other one.
+Look in the course's settings to see which one your course is set to, and write a new page's connection in that form. When you choose one, Plantoir changes the pages of the course to match. To go back, choose the other one. A page you copy from another course takes the choice of the course it comes into.
 
 Both count the same on the map, and neither is printed. [Change a course's settings](page:course-settings) says where the setting is.
+
+You can write words of your own after a connection. On [a page that prints](page:printing), this decides whether they are printed:
+
+- **Under a folded box**, they are printed when an empty line comes first.
+- **Under a connection listed in full**, give them a heading of their own, written with `##` as the connection's is, and they are printed.
+
+On some pages you will meet this line:
+
+```text wrap
+%%curriculum-end%%
+```
+
+Plantoir put it there to show where the connection ends. Leave it where it is. Students do not see it, and your words after it are printed. They need no heading of their own there.
 
 ## Which pages count
 

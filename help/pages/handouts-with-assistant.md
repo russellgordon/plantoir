@@ -51,7 +51,7 @@ The assistant tells you where the files are. For a handout named Name, the folde
 
 - `Name.pdf`, the copy for students;
 - `Name - Answers.pdf`, the answer key, on the same layout as the students' copy;
-- for a quiz or a test, `Name - Solutions.pdf` in place of the answers;
+- for a quiz or a test, `Name - Solutions.pdf` in place of the answers, with what earns each mark, and `Name - Full Solutions.pdf` to give to students;
 - a hints sheet, when you asked for an exercise with hints;
 - the file each PDF was made from.
 

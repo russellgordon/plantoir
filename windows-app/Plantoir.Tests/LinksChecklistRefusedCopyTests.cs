@@ -147,7 +147,42 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         workspace.IsTryingAgain = true;
         workspace.PublishAndRemember(sheet);
 
+        Assert.Equal((1, true), Assert.Single(SaveThatStoppedTests.RefusalsBy("aPageInUse")));
         Assert.Single(ZipsOfTheCourse());
+    }
+
+    /// <summary>
+    /// Stopped because another change was still being made, as often as the
+    /// contract says: that copy does not hold the other change, so Try Again
+    /// saves a new one in its place. MUST FAIL with the first used again, or left.
+    /// </summary>
+    [Fact]
+    public void OneCopyBelongsToAPressHoweverOftenItIsRefused()
+    {
+        (int times, bool theFirstOne) = SaveThatStoppedTests.RefusalsBy("anotherChange").MaxBy(refusal => refusal.Times);
+        Assert.Equal(2, times);
+        string? first = null;
+        AssistWorkspace workspace = Open(new UndoHistory());
+        LinksChecklistSheet sheet = Sheet(workspace);
+        UndoForThisProcess list = workspace.UndoList!;
+        Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+        {
+            for (int attempt = 1; attempt <= times; attempt++)
+            {
+                workspace.IsTryingAgain = attempt > 1;
+                AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+                Assert.True(refusal.SaveStopped is { IsForAnotherChange: true });
+                string now = Assert.Single(ZipsOfTheCourse());
+                first ??= now;
+                Assert.Equal(attempt == 1, now == first);
+            }
+        }
+
+        workspace.IsTryingAgain = true;   // as the sheet's Try Again says
+        workspace.PublishAndRemember(sheet);
+
+        Assert.Equal(theFirstOne, Assert.Single(ZipsOfTheCourse()) == first);
     }
 
     /// <summary>
@@ -244,7 +279,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(tryAt >= 0, "no try before the checklist's Publish");
         string between = code.Substring(tryAt, publish - tryAt);
         Assert.DoesNotContain("}", between, StringComparison.Ordinal);
-        string catchLine = "catch (AssistRefusal refusal) { return (refusal.SaveStopped is null && refusal.BackupStopped is null ? refusal.ForTheTeacher : null, refusal.SaveStopped, refusal.BackupStopped); }";
+        const string catchLine = "catch (AssistRefusal refusal)";
         int caught = code.IndexOf(catchLine, publish, StringComparison.Ordinal);
         Assert.True(caught > publish, "no catch of the refusal after the checklist's Publish");
         string afterPublish = code.Substring(publish, caught - publish);
@@ -254,6 +289,8 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
             if (letter == '}') closing += 1;
         }
         Assert.Equal(1, closing);
+        Assert.Contains("refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null", code[caught..], StringComparison.Ordinal);
+        Assert.Contains("return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", code[caught..], StringComparison.Ordinal);
     }
 
     // MARK: - Functions: helpers

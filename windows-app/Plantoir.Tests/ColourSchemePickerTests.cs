@@ -17,7 +17,7 @@ public class ColourSchemePickerTests
     private const string Grove = "grove-colours";
 
     private static IReadOnlyList<ColourScheme> Schemes =>
-        ColourSchemeCatalog.Load(ContractLoader.GetSupportPath("colour_schemes.json"));
+        ColourSchemeCatalog.Load(ContractLoader.RepositoryRoot);
 
     // ---- Functions --------------------------------------------------------
 

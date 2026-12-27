@@ -61,7 +61,7 @@ final class CourseConfigurationTests: XCTestCase {
         XCTAssertEqual(configuration.colourSchemeID(forSection: 1), "quartz-standard")
         XCTAssertTrue(configuration.showsSectionMarker(forSection: 1))
         XCTAssertFalse(configuration.showReadingTime)
-        XCTAssertFalse(configuration.isClub)
+        XCTAssertFalse(configuration.hasAShortLabelBox)
         XCTAssertEqual(configuration.fontChoice(forSection: 1).header, "Montserrat")
     }
 
@@ -123,7 +123,41 @@ final class CourseConfigurationTests: XCTestCase {
             values: dictionary,
             lastSavedData: try JSONSerialization.data(withJSONObject: dictionary)
         )
-        XCTAssertTrue(configuration.isClub)
+        XCTAssertTrue(configuration.hasAShortLabelBox)
+    }
+
+    /// A course's own settings tell a club as everything else does (#1185):
+    /// every case of the contract, and no code the app ships a name for, be
+    /// it Ontario's or British Columbia's.
+    @MainActor
+    func testClubDetectionIsTheContractsForEveryCourse() throws {
+        let section: [String: Any] = try CourseManagementContractTests.section("courseCode")
+        let clubDetection: [String: Any] = try XCTUnwrap(section["clubDetection"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(clubDetection["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let code: String = try XCTUnwrap(testCase["code"] as? String)
+            let configuration: CourseConfiguration = CourseConfiguration(
+                values: ["course_code": code], lastSavedData: Data()
+            )
+            XCTAssertEqual(configuration.hasAShortLabelBox, try XCTUnwrap(testCase["expectClub"] as? Bool), "code “\(code)”")
+        }
+
+        XCTAssertGreaterThan(CourseNameCatalog.entries.count, 2000, "both provinces' lists are read")
+        var coursesReadAsClubs: [String] = []
+        for code in CourseNameCatalog.entries.keys {
+            let configuration: CourseConfiguration = CourseConfiguration(
+                values: ["course_code": code], lastSavedData: Data()
+            )
+            if configuration.hasAShortLabelBox {
+                coursesReadAsClubs.append(code)
+            }
+        }
+        coursesReadAsClubs.sort()
+        XCTAssertEqual(
+            coursesReadAsClubs.count, 0,
+            "read as clubs: \(coursesReadAsClubs.prefix(5).joined(separator: ", "))"
+        )
     }
 
     // MARK: - Landing title mirrors the build

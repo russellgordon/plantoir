@@ -3,6 +3,7 @@ id: links-checklist
 checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/Section/LinksChecklistSheet.swift
+- mac-app/QuartzTeachers/Views/Section/ChangeLeftPartWayStep.swift
 - contracts/shared-rules.json
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
@@ -77,4 +78,5 @@ Publish removes the line at the top of the section's page. {{control:linksNotNow
 - **The Publish button is greyed.** No page is ticked.
 - **The {{sheet}} says the course is being deployed.** Try again when the deploy has finished.
 - **The {{sheet}} says the pages have all been published or removed.** There is nothing left to do.
+- **The {{sheet}} says that only some of the pages you ticked were published.** Plantoir could neither save a page nor put back the pages it had already changed. A table lists each page, and says beside it whether the page is published or hidden now. Deal with the likely cause that the {{sheet}} gives, then choose a button. For what each button does, see [Publish or hide pages for a section](page:publish-pages).
 - **A page was left as it is.** It changed after the list was made. Preview the section again and look at the new list.

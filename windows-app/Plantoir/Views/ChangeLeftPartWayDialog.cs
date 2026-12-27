@@ -56,6 +56,37 @@ internal static class ChangeLeftPartWayDialog
     }
 
     /// <summary>
+    /// The table's keys and its height. A ContentDialog cuts off what does not
+    /// fit, its buttons first, so in a short window, or with Windows' text made
+    /// large, the rows give way. Counted from the dialog as it is laid out,
+    /// each time it is; nothing counted depends on the rows' own height.
+    /// </summary>
+    /// <param name="pressTheDefault">Return is the dialog's default, and the focus is the table's: a list keeps Return for itself. False when there is nothing to press now.</param>
+    internal static void KeepTheButtonsInView(ContentDialog dialog, StackPanel body, PageListTable table, Func<double> windowHeight, Func<bool> pressTheDefault)
+    {
+        table.List.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Enter && pressTheDefault()) args.Handled = true;
+        };
+        table.List.Loaded += (_, _) => table.List.Focus(FocusState.Programmatic);
+
+        void Fit(object? sender, object args)
+        {
+            double title = DialogButtons.TemplatePart(dialog, "Title")?.DesiredSize.Height ?? 0;
+            double buttons = DialogButtons.TemplatePart(dialog, "CommandSpace")?.DesiredSize.Height ?? 0;
+            double taken = table.Heading.DesiredSize.Height + 2 * PageTableLayout.TableBorder;
+            foreach (UIElement part in body.Children)
+            {
+                if (!ReferenceEquals(part, table.Table)) taken += part.DesiredSize.Height + body.Spacing;
+            }
+            double most = PageTableLayout.ListMostTall(windowHeight(), title + buttons + 2 * PageTableLayout.DialogPadding, taken);
+            if (table.List.MaxHeight != most) table.List.MaxHeight = most;
+        }
+        body.Loaded += (_, _) => body.LayoutUpdated += Fit;
+        body.Unloaded += (_, _) => body.LayoutUpdated -= Fit;
+    }
+
+    /// <summary>
     /// The three buttons are equal thirds of the dialog, and "Put Everything
     /// Back" is wider than one with Windows' text made large: it takes a second
     /// line there rather than being cut off.

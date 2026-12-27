@@ -32,7 +32,7 @@ public static class SectionAdder
     /// sentence for the number the dialog would offer, then the wait.
     /// </summary>
     public static string? WaitsForTheUnitWord(string workingFolder, Course course) =>
-        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, course.Code)
+        CourseActivity.AnotherChangeHoldsTheCourse(workingFolder, course.Code)
             ? RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(SuggestedNumber(course.SectionNumbers), course.Code, listIsBusy: false))
             : null;
 
@@ -57,7 +57,8 @@ public static class SectionAdder
         // u7-19d item 1): the dialog's Add is greyed meanwhile, and refused
         // here when the click beat the grey, since the new section would copy
         // a tree and settings that change under it.
-        if (AddWaits(course) is not null)
+        if (AddWaits(course) is not null
+            || (HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath) is { } changing && CourseActivity.CourseIsChangingOutsideUndo(changing, course.Code)))
             throw new SectionAddException(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(number, course.Code, listIsBusy: false)));
         if (config.SectionNumbers.Contains(number))
             throw new SectionAddException($"Section {number} of {course.Code} already exists.");
@@ -81,7 +82,8 @@ public static class SectionAdder
 
         // The landing page and each per-section folder and file, from the
         // templates, only where the tree has none at that path.
-        AddTemplates(tree, course, number, created);
+        var asTheyCame = new PagesAsTheyCameInAStep(course.DirectoryPath);
+        AddTemplates(tree, course, number, created, asTheyCame);
 
         // Today's walk of course pages ran after the new folder was on disk,
         // and did not pass over it: a page in the new section that carries
@@ -106,11 +108,16 @@ public static class SectionAdder
         var numbers = config.SectionNumbers;
         numbers.Add(number);
         numbers.Sort();
+        // Asked before the section joins the others: a club whose sections
+        // show no grade gets one that shows none (ruling 238.6, #1185).
+        if (config.GradeSwitchForAnAddedSection(number) is { } addedShowsGrade)
+            config.SetShowsGradeInTitle(number, addedShowsGrade);
         config.SetSectionNumbers(numbers);
         CourseConfiguration.PlannedSave planned;
         try
         {
             planned = config.PlanWrite(course.ConfigFilePath, step);
+            asTheyCame.PlanInto(step);
             step.Make();
         }
         catch (Exception error)
@@ -177,13 +184,6 @@ public static class SectionAdder
     /// <summary>The course-level pages given keys, and the two counts the trail's line carries.</summary>
     internal sealed record CourseLevelPlan(List<CourseLevelPage> Pages, int GivenKeys, int HeldBack);
 
-    /// <summary>Text as <c>File.ReadAllText</c> reads it (UTF-8 by default, a byte-order mark detected and dropped).</summary>
-    internal static string TextOf(byte[] bytes)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
-    }
-
     /// <summary>Bytes as <c>File.WriteAllText</c> writes text (UTF-8, no byte-order mark).</summary>
     internal static byte[] BytesOf(string text) => new UTF8Encoding(false).GetBytes(text);
 
@@ -192,7 +192,8 @@ public static class SectionAdder
     /// templates, where the tree has none at that path (today's
     /// <c>File.Exists</c> checks on the written folder, in today's order).
     /// </summary>
-    private static void AddTemplates(PlannedTree tree, Course course, int number, string created)
+    /// <param name="asTheyCame">Told of each page made here. One copied from the section beside it has that page's text, so it is known already if that one was.</param>
+    private static void AddTemplates(PlannedTree tree, Course course, int number, string created, PagesAsTheyCameInAStep asTheyCame)
     {
         var config = course.Configuration;
         if (!tree.Files.ContainsKey("index.md"))
@@ -202,6 +203,7 @@ public static class SectionAdder
                 newTitle: SectionTitle(course, number),
                 fallbackTitle: null, fallbackIsDraft: false, created: created);
             tree.Files["index.md"] = BytesOf($"---\n{indexFrontmatter}\n---");
+            asTheyCame.Made(tree.Files["index.md"]);
         }
 
         foreach (string folder in config.PerSectionFolders)
@@ -215,6 +217,7 @@ public static class SectionAdder
                     newTitle: null, fallbackTitle: folder, fallbackIsDraft: false, created: created);
                 tree.Files[folderIndex] =
                     BytesOf($"---\n{fm}\n---\nThis is the **{folder}** folder. Add Markdown files to this folder to build out your site.");
+                asTheyCame.Made(tree.Files[folderIndex]);
             }
         }
 
@@ -239,6 +242,7 @@ public static class SectionAdder
                     ? $"This is the per-section file **{fileName}**. It is marked `publish: false`, so it stays out of the built site — a private place for your own notes."
                     : $"This is the per-section file **{fileName}**.";
                 tree.Files[filePath] = BytesOf($"---\n{fm}\n---\n{note}");
+                if (filePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) asTheyCame.Made(tree.Files[filePath]);
             }
         }
     }
@@ -256,7 +260,8 @@ public static class SectionAdder
         foreach (string path in paths)
         {
             if (!Path.GetExtension(path).Equals(".md", StringComparison.OrdinalIgnoreCase)) continue;
-            var (rewritten, outcome) = ExtendFrontmatter(TextOf(tree.Files[path]), number, created);
+            if (PageToRewrite.TextOf(tree.Files[path]) is not { } text) continue; // not UTF-8 (#1187)
+            var (rewritten, outcome) = ExtendFrontmatter(text, number, created);
             if (outcome == PageOutcome.Untouched) continue;
             tree.Files[path] = BytesOf(rewritten);
             given++;
@@ -321,15 +326,11 @@ public static class SectionAdder
         }
     }
 
-    /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it cannot be read as text (today's fallback copy).</summary>
-    private static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
+    /// <summary>The page's bytes in the new section: rewritten as text, or its own bytes when it is not UTF-8, as the mac's <c>replicatedMarkdown</c>.</summary>
+    internal static byte[] ReplicatedMarkdown(string sourcePath, string normalizedRelative, Course course, int sectionNumber, string created)
     {
-        string text;
-        try { text = File.ReadAllText(sourcePath); }
-        catch
-        {
-            return File.ReadAllBytes(sourcePath);
-        }
+        byte[] bytes = File.ReadAllBytes(sourcePath);
+        if (PageToRewrite.TextOf(bytes) is not { } text) return bytes; // not UTF-8 (#1187)
 
         bool isRootIndex = normalizedRelative == "index.md";
         bool isTopLevelPerSectionFile = course.Configuration.PerSectionFiles.Contains(normalizedRelative);
@@ -399,7 +400,9 @@ public static class SectionAdder
             byte[] read;
             try { read = File.ReadAllBytes(file); }
             catch { continue; }
-            var (rewritten, outcome) = ExtendFrontmatter(TextOf(read), sectionNumber, created);
+            // Not UTF-8: skipped, as a page that cannot be read is (#1187).
+            if (PageToRewrite.TextOf(read) is not { } text) continue;
+            var (rewritten, outcome) = ExtendFrontmatter(text, sectionNumber, created);
             if (outcome == PageOutcome.Untouched) continue;
             try
             {
@@ -700,7 +703,8 @@ public static class SectionAdder
             }
         }
         string gradeLabel = GradeLabel(course.Code);
-        bool showsGrade = course.Configuration.ShowsGradeInTitle(sectionNumber);
+        bool showsGrade = course.Configuration.GradeSwitchForAnAddedSection(sectionNumber)
+            ?? course.Configuration.ShowsGradeInTitle(sectionNumber);
         string prefix = showsGrade && gradeLabel.Length > 0 ? gradeLabel + " " : "";
         return $"{prefix}{course.Configuration.ShownCourseName}, Section {sectionNumber}";
     }

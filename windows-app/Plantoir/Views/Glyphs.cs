@@ -32,6 +32,7 @@ public static class Glyphs
     public const string CheckMark = "\uE73E";   // Done
     public const string Cancel = "\uE711";   // cancelled
     public const string Search = "\uE721";
+    public const string Settings = "\uE713";   // Settings ▸ General
 
     /// <summary>
     /// The ⓘ that REPLACES the minus on a row that cannot be removed.
@@ -56,6 +57,7 @@ public static class Glyphs
     public const string Star = "\uE734";
 
     /// <summary>A clock — a section with a deploy waiting to fire. Checked present in SegoeIcons.ttf.</summary>
+    public const string People = "\uE716";   // Settings, Other Assistants (the mac's person.2)
     public const string Clock = "";
 
     /// <summary>

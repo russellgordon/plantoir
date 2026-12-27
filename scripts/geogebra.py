@@ -332,9 +332,24 @@ def _walk(root: Path, start: Path, parts: list):
 
 def find_file(value: str, page_path: str, content_root) -> str | None:
     """
-    Where `file:` leads, as a path in the site's content with forward
-    slashes, or None (geogebraFences.files): beside the page, then from the
-    top of the course folder, then by its file name alone in Media.
+    Where a sketch's `file:` leads (geogebraFences.files): find_in_content,
+    and only a file the site publishes.
+    """
+    found = find_in_content(value, page_path, content_root)
+    if found is not None and not is_published(found):
+        # Quartz leaves it out of the site, so a sketch made from it could
+        # never open: not found, said once (stage 2 review item 6).
+        return None
+    return found
+
+
+def find_in_content(value: str, page_path: str, content_root, in_media=True) -> str | None:
+    """
+    The file a block's `file:` names, as a path in the site's content with
+    forward slashes, or None: beside the page, then from the top of the course
+    folder, then by its file name alone in Media. Published or not: a plot's
+    CSV file (plots.py) may be kept where the site never shows it. With
+    `in_media` False the last of the three places is left out.
     """
     root = Path(content_root)
     text = value.replace("\\", "/").strip()
@@ -346,14 +361,10 @@ def find_file(value: str, page_path: str, content_root) -> str | None:
     found = _walk(root, beside, parts)
     if found is None:
         found = _walk(root, root, parts)
-    if found is None:
+    if found is None and in_media:
         media = _entry_in(root, "Media")
         if media is not None and parts[-1] not in ("", ".", ".."):
             found = _walk(root, root / media, [parts[-1]])
-    if found is not None and not is_published(found):
-        # Quartz leaves it out of the site, so a sketch made from it could
-        # never open: not found, said once (stage 2 review item 6).
-        return None
     return found
 
 

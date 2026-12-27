@@ -90,7 +90,7 @@ alt: The question on the page Newspapers and Propaganda, on the class website, w
 - **What a page can hold.** Each of the six has a page named What This Site Can Do, in its Style folder. It shows what a page can hold, with examples of its own.
 
 {{assistant}}
-- **Curriculum expectations and a map of them.** Each of the six has a Curriculum folder with a page for every expectation. CHC2D has the most, with 89. Lesson pages show the expectations they address, under the heading Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
+- **Curriculum expectations and a map of them.** Each of the six has a Curriculum folder with a page for every expectation. CHC2D has the most, with 89. Lesson pages show the expectations they address, in a part named Curriculum connection. See [Curriculum expectations and the coverage map](page:coverage).
 {{/assistant}}
 
 ## Folders made for the subject

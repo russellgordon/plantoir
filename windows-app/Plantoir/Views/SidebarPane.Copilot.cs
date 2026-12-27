@@ -25,5 +25,7 @@ public sealed partial class SidebarPane
             await ShowError(OutsideDoorWording.CopilotDidNotOpenTitle, OutsideDoorWording.CopilotCouldNotStart(course.Code));
         else if (await opening.StoppedAtOnce)
             await ShowError(OutsideDoorWording.CopilotDidNotOpenTitle, OutsideDoorWording.CopilotStoppedAtOnce);
+        else
+            NoteAnAssistantWasOpened();
     }
 }

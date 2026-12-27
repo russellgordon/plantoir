@@ -919,6 +919,16 @@ nonisolated struct CoursePageCopyOutcome: Sendable {
 
     // MARK: - Computed properties
 
+    /// The disk was full, so nothing was copied (ruling 222.1).
+    var wasStoppedByAFullDisk: Bool {
+        for skip in skipped {
+            if skip.reason == .thePageCouldNotBeWrittenTheDiskIsFull {
+                return true
+            }
+        }
+        return false
+    }
+
     var createdNothing: Bool {
         return pagesCreated.isEmpty
     }
@@ -1031,6 +1041,13 @@ nonisolated enum CoursePageCopier {
         let sections: [Int] = CopyCourseFacts.sectionNumbersOnDisk(
             at: request.destination.configFileURL
         ) ?? request.destination.sectionNumbers
+        // The form of its Curriculum connections too (#1070, ruling 234.1),
+        // and as the window knew it when the file cannot be read.
+        let arriving: PagesThatComeIn = (
+            try? PagesThatComeIn(toTheCourseAt: request.destination.directoryURL)
+        ) ?? PagesThatComeIn(
+            form: request.destination.curriculumConnections, classFolders: request.destination.classFolderNames
+        )
 
         let plan: CoursePageCopyPlan = CoursePageCopyPlanner.plan(request)
         if plan.changesNothing {
@@ -1082,7 +1099,12 @@ nonisolated enum CoursePageCopier {
                 continue
             }
 
-            var text: String = CopiedPageText.hidden(from: sourceText, forSections: sections)
+            // In the course's form before it is hidden and judged, so what is
+            // judged is what is written.
+            var text: String = arriving.copiedPage(
+                sourceText, goingTo: placement.destinationFolderName + "/" + placement.fileName.text
+            )
+            text = CopiedPageText.hidden(from: text, forSections: sections)
             text = PageReferences.rewriting(text, renaming: renaming)
 
             // The one direction this feature must never err in: a picture
@@ -1186,6 +1208,7 @@ nonisolated enum CoursePageCopier {
             // Refused: nothing was created. A page whose place is taken now
             // is the collision rule firing late, the same answer the index
             // would have given a moment earlier; every other is not written.
+            let theDiskIsFull: Bool = FullDisk.isTheReason(for: step.sayingWhenTheListHadNoRoom(error))
             let anotherChangeIsUnderWay: Bool = RefusedForAnotherChange.isAnotherChangeUnderWay(error)
             for page in plannedPages {
                 if CoursePageCopier.alreadyThere(at: page.folder, named: page.fileName) {
@@ -1197,12 +1220,18 @@ nonisolated enum CoursePageCopier {
                         courseCode: request.destination.displayCode,
                         listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                     ))
+                } else if theDiskIsFull {
+                    skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWrittenTheDiskIsFull))
                 } else {
                     skipped.append(CopySkip(name: page.name, reason: .thePageCouldNotBeWritten))
                 }
             }
-            for item in plannedMedia {
-                skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+            // A full disk says so of the pages: there is no page to show a
+            // picture that was not copied.
+            if !theDiskIsFull {
+                for item in plannedMedia {
+                    skipped.append(CopySkip(name: item.sourceName.text, reason: .aPictureCouldNotBeCopied))
+                }
             }
             return CoursePageCopyOutcome(
                 pagesCreated: [],

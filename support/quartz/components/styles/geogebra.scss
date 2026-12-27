@@ -185,7 +185,7 @@
 
   .pl-geogebra-message {
     margin: 0.5rem 0 0;
-    color: var(--gray);
+    color: var(--pl-grey-words);
     font-style: italic;
     text-align: center;
 
@@ -216,7 +216,7 @@
 
     summary {
       cursor: pointer;
-      color: var(--gray);
+      color: var(--pl-grey-words);
     }
   }
 
@@ -224,7 +224,7 @@
     margin: 0.35rem auto 0;
     max-width: min(100%, var(--pl-geogebra-width, 800px));
     font-size: 0.8em;
-    color: var(--gray);
+    color: var(--pl-grey-words);
     text-align: right;
 
     a {

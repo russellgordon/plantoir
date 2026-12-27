@@ -343,9 +343,6 @@ enum CourseRestorer {
             whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(course: course, section: sectionNumber, maker: maker, holds: "course")
-            try step.takeInTree(
-                from: payload, at: sectionURL, heldBy: item.fileURL, heldAt: heldZipURL, inZip: payload.lastPathComponent
-            )
             var numbers: [Int] = course.sectionNumbers
             if !numbers.contains(sectionNumber) {
                 numbers.append(sectionNumber)
@@ -357,20 +354,32 @@ enum CourseRestorer {
                 changed["num_sections"] = numbers.count
                 return changed
             }
-            let plannedSettings: CourseConfiguration.PlannedWrite = try course.configuration.planRecordOnDisk(
-                putTheSectionBack, at: course.configFileURL, into: step
-            )
-            try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            // Its pages in the course's form (#1070, ruling 234.1). The archive
+            // then no longer holds the section as it lands, so Redo is given a
+            // zip that does. The archive's own move stays in the step, and is
+            // what lets the archive go when the step leaves the list.
+            let pagesWereRewritten: Bool = try PagesThatComeIn(toTheCourseAt: course.directoryURL)
+                .rewriteSection(sectionNumber, unpackedAt: payload)
+            var zipOfItsOwn: URL? = nil
+            let plannedSettings: CourseConfiguration.PlannedWrite
             do {
-                try step.make()
-            } catch {
-                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                    throw refusedForAnotherChange(
-                        sectionNumber, courseCode: item.courseCode,
-                        listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                if pagesWereRewritten {
+                    zipOfItsOwn = try CourseArchiver.holdLeftOut(
+                        try fileManager.contentsOfDirectory(atPath: payload.path).sorted(),
+                        ofFolderAt: payload, workingFolderURL: workingFolderURL
                     )
                 }
-                noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: sectionNumber)
+                try step.takeInTree(
+                    from: payload, at: sectionURL, heldBy: zipOfItsOwn ?? item.fileURL, heldAt: zipOfItsOwn ?? heldZipURL,
+                    inZip: payload.lastPathComponent
+                )
+                plannedSettings = try course.configuration.planRecordOnDisk(
+                    putTheSectionBack, at: course.configFileURL, into: step
+                )
+                try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+                try makeTheStepOfAnArchivedSection(step, sectionNumber: sectionNumber, courseCode: item.courseCode)
+            } catch {
+                CourseArchiver.letGoOfLeftOut(zipOfItsOwn, after: error)
                 throw error
             }
             course.configuration.finishRecord(plannedSettings, putTheSectionBack)
@@ -500,6 +509,24 @@ enum CourseRestorer {
         }
     }
 
+    /// Makes the step of a section put back in its empty place, with what the
+    /// alert and the support log say when another change is under way.
+    private static func makeTheStepOfAnArchivedSection(
+        _ step: JournaledStep, sectionNumber: Int, courseCode: String
+    ) throws {
+        do {
+            try step.make()
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                throw refusedForAnotherChange(
+                    sectionNumber, courseCode: courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
+            }
+            noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: courseCode, section: sectionNumber)
+            throw error
+        }
+    }
+
     // MARK: - Putting an archive back over what is there (#1162)
 
     /// The course that moves to Archived first when `item` comes back
@@ -624,6 +651,10 @@ enum CourseRestorer {
         let archivedSection: URL = try unpack(item.fileURL, named: folderName, into: staging.appendingPathComponent("section"))
         try fileManager.moveItem(at: archivedSection, to: payload.appendingPathComponent(folderName))
         try hooks.reached(.staged)
+
+        // Its pages in the course's form (#1070), before the step reads them.
+        _ = try PagesThatComeIn(toTheCourseAt: courseURL)
+            .rewriteSection(sectionNumber, unpackedAt: payload.appendingPathComponent(folderName))
 
         let noSharedPages: SectionKeysPlan = SectionKeysPlan(pages: [], pagesNotPutBack: 0)
         let undoStep: UndoRestoreSectionStep = UndoRestoreSectionStep(
@@ -1056,6 +1087,10 @@ enum CourseRestorer {
         // `replaceContents` between two zips the step holds, then the shared
         // pages, planned on the bytes read now and written inside the lock
         // exactly as planned, as the menu's route does (u7-6b-2).
+        //
+        // The section's pages in the course's form first (#1070, ruling
+        // 234.1), so the step's zip of what comes back holds them so.
+        _ = try PagesThatComeIn(toTheCourseAt: courseURL).rewriteSection(sectionNumber, unpackedAt: backedUpSectionURL)
         let plan: SectionKeysPlan = planPerSectionKeys(
             sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
         )
@@ -1471,6 +1506,11 @@ enum CourseRestorer {
 
         try hooks.reached(.staged)
 
+        // The section's pages in the course's form (#1070, ruling 234.1). The
+        // backup then no longer holds what comes back.
+        let pagesWereRewritten: Bool = try PagesThatComeIn(toTheCourseAt: courseURL)
+            .rewriteSection(sectionNumber, unpackedAt: backedUpSectionURL)
+
         // The shared pages, planned on the bytes read now: the swap never
         // touches them, and the plan is what the step records and what is
         // written inside the lock (#899 u7-6b-2).
@@ -1487,7 +1527,9 @@ enum CourseRestorer {
                 archiveURL: safetyArchive
             )
             do {
-                try step.begin(payload: payload, unpacked: unpacked, plan: plan)
+                try step.begin(
+                    payload: payload, unpacked: unpacked, plan: plan, backupHoldsWhatComesBack: !pagesWereRewritten
+                )
             } catch {
                 if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                     throw refusedForAnotherChange(

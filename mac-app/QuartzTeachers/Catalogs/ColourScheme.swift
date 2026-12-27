@@ -1,7 +1,9 @@
 import Foundation
 
 /// One named colour scheme from `colour_schemes.json` — the same file the
-/// setup wizard's terminal picker reads (bundled with the app).
+/// setup wizard's terminal picker reads (bundled with the app). In both looks
+/// `secondary`, the link colour, is the one a published site wears, not always
+/// the one written in that file (#1195, `ColourSchemeCatalog`).
 struct ColourScheme: Identifiable, Equatable {
 
     // MARK: - Stored properties

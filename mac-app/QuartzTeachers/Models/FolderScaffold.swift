@@ -73,12 +73,14 @@ enum FolderScaffold {
     ///
     /// `curriculumPageNames` are the file names at the top of the course's
     /// primary curriculum folder, or nil when it has none. `template` is the
-    /// bundled template's text; nil leaves the template out.
+    /// bundled template's text; nil leaves the template out. `connections` is
+    /// the form the course's Curriculum connections take (#1070).
     nonisolated static func pages(
         forFolderNamed name: String,
         scope: FolderScope,
         sectionNumbers: [Int],
         curriculumPageNames: [String]?,
+        connections: CurriculumConnectionForm,
         created: String,
         template: String?
     ) -> [Page] {
@@ -95,7 +97,7 @@ enum FolderScaffold {
                     relativePath: name + "/" + templateFileName,
                     text: templateText(
                         from: template, sharedBy: sectionNumbers,
-                        curriculumStems: stems, created: created
+                        curriculumStems: stems, connections: connections, created: created
                     )
                 ))
             }
@@ -111,7 +113,7 @@ enum FolderScaffold {
                         relativePath: folderPath + "/" + templateFileName,
                         text: templateText(
                             from: template, sharedBy: nil,
-                            curriculumStems: stems, created: created
+                            curriculumStems: stems, connections: connections, created: created
                         )
                     ))
                 }
@@ -231,18 +233,21 @@ enum FolderScaffold {
 
     /// The template as setup would pour it: the date filled in, the
     /// "Curriculum connection" kept (pointing at an expectation the course
-    /// has) or taken out, and — in a SHARED folder — one date and one
-    /// published setting per section, held back in every one.
+    /// has, and in the form the course's connections take) or taken out, and
+    /// — in a SHARED folder — one date and one published setting per section,
+    /// held back in every one.
     ///
     /// The steps are setup's own, in setup's order (`install_file`):
-    /// `retargeted_expectation_references`, `strip_curriculum_blocks`,
-    /// `per_section_frontmatter`. The template is pinned byte for byte to
-    /// `foldersAddedLater.templateSource`, so each step reads the shape that
-    /// file has rather than every shape a teacher's page could.
+    /// `retargeted_expectation_references`, `fold_curriculum_connections`
+    /// (#1070), `strip_curriculum_blocks`, `per_section_frontmatter`. The
+    /// template is pinned byte for byte to `foldersAddedLater.templateSource`,
+    /// so each step reads the shape that file has rather than every shape a
+    /// teacher's page could.
     nonisolated static func templateText(
         from template: String,
         sharedBy sectionNumbers: [Int]?,
         curriculumStems: [String],
+        connections: CurriculumConnectionForm,
         created: String
     ) -> String {
         var text: String = template.replacingOccurrences(of: createdSentinel, with: created)
@@ -256,6 +261,7 @@ enum FolderScaffold {
                 with: "[[" + curriculumStems[0] + "]]"
             )
         }
+        text = connections.applied(toShippedPage: text)
         text = removingCurriculumMarkers(from: text, keepingContent: keepsTheConnection)
         if let sectionNumbers {
             text = splittingKeysPerSection(text, sectionNumbers: sectionNumbers)
@@ -302,22 +308,41 @@ enum FolderScaffold {
 
     /// Setup's `strip_curriculum_blocks`: the marker lines always go, and
     /// what is between them goes too unless it is kept.
+    ///
+    /// A connection folded into a box (#1070) needs one thing more: a marker
+    /// line was also what kept the box apart from the words beside it. So
+    /// where the line kept before a marker is in a box and the next is not
+    /// empty, an empty line takes the marker's place; otherwise Markdown
+    /// would read those words as the box going on, or two boxes as one. A
+    /// code fence line ends a box by itself, so nothing is added before one.
+    /// `contracts/shared-rules.json` →
+    /// `curriculumRules.connectionForms.installCases`.
     nonisolated static func removingCurriculumMarkers(from text: String, keepingContent: Bool) -> String {
         var kept: [String] = []
         var insideBlock: Bool = false
+        var markerJustRemoved: Bool = false
         for line in text.components(separatedBy: "\n") {
             let trimmed: String = line.trimmingCharacters(in: .whitespaces)
             if trimmed == curriculumBlockStart {
                 insideBlock = true
+                markerJustRemoved = true
                 continue
             }
             if trimmed == curriculumBlockEnd {
                 insideBlock = false
+                markerJustRemoved = true
                 continue
             }
             if insideBlock && !keepingContent {
                 continue
             }
+            let endsABoxItself: Bool = trimmed.isEmpty || trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
+            if keepingContent && markerJustRemoved && !endsABoxItself {
+                if let lineBefore = kept.last, lineBefore.trimmingCharacters(in: .whitespaces).hasPrefix(">") {
+                    kept.append("")
+                }
+            }
+            markerJustRemoved = false
             kept.append(line)
         }
         return kept.joined(separator: "\n")

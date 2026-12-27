@@ -416,7 +416,6 @@ public class ContractTests
         Pair("trailChoseToAddTheNextClass", AssistWording.TrailChoseToAddTheNextClass("{asked}"), AssistWording.TrailChoseToAddTheNextClassForAMeeting("{asked}"));
 
         // #1027: the Class Dates dialog's own sentences, with the generator's examples.
-        Pair("classDatesPurpose", AssistWording.ClassDatesPurpose(), AssistWording.ClassDatesPurposeForAMeeting());
         Pair("classDatesCourseMissing", AssistWording.ClassDatesCourseMissing("{course}"),
              AssistWording.ClassDatesCourseMissingForAMeeting("{course}"));
         Pair("classDatesNoneGiven", AssistWording.ClassDatesNoneGiven("{course}", "{section}"),

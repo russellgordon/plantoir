@@ -646,7 +646,7 @@
    },
    "windows": {
     "label": "Schedule a deploy",
-    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+    "file": "windows-app/Plantoir.Core/Assist/ScheduledDeploy.cs"
    }
   },
   "deployAt": {
@@ -1735,6 +1735,39 @@
    "windows": {
     "label": "Content Structure",
     "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
+  },
+  "curriculumConnectionsSetting": {
+   "label": "Curriculum connections",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.label"
+   },
+   "windows": {
+    "label": "Curriculum connections",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.label",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
+  "curriculumConnectionsListed": {
+   "label": "Listed in full",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.listed"
+   },
+   "windows": {
+    "label": "Listed in full",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.listed",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
+  "curriculumConnectionsFolded": {
+   "label": "Folded into a box",
+   "mac": {
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.folded"
+   },
+   "windows": {
+    "label": "Folded into a box",
+    "say": "shared-rules#curriculumRules.connectionForms.courseSettings.buttons.folded",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "courseSettingsMarksPart": {
@@ -3411,12 +3444,12 @@
    }
   },
   "problemsTabKindDiagramOrGraph": {
-   "label": "Diagram or graph",
+   "label": "Diagram, graph or plot",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[9].label"
    },
    "windows": {
-    "label": "Diagram or graph",
+    "label": "Diagram, graph or plot",
     "say": "shared-rules#sectionProblems.kinds[9].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
@@ -4545,6 +4578,42 @@
     "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
+  "myProgressAllDates": {
+   "label": "All Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.allDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.allDates"
+   }
+  },
+  "myProgressLast7Days": {
+   "label": "Last 7 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last7Days"
+   }
+  },
+  "myProgressLast30Days": {
+   "label": "Last 30 Days",
+   "mac": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.last30Days"
+   }
+  },
+  "myProgressCustomDates": {
+   "label": "Custom Dates",
+   "mac": {
+    "say": "shared-rules#myProgress.words.customDates"
+   },
+   "windows": {
+    "say": "shared-rules#myProgress.words.customDates"
+   }
+  },
   "myProgressInclude": {
    "label": "Include the My progress page",
    "mac": {
@@ -4622,7 +4691,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.paneTitle"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Other Assistants",
+    "say": "app-rules#outsideAgents.setUp.wording.paneTitle",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSetUp": {
@@ -4631,7 +4702,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.setUpButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Set Up\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.setUpButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsDownloadAndSetUp": {
@@ -4640,7 +4713,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.confirmButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Download and Set Up",
+    "say": "app-rules#outsideAgents.setUp.wording.confirmButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsCancel": {
@@ -4649,7 +4724,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.cancelButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Cancel",
+    "say": "app-rules#outsideAgents.setUp.wording.cancelButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsStop": {
@@ -4658,7 +4735,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.stopButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Stop",
+    "say": "app-rules#outsideAgents.setUp.wording.stopButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsTryAgain": {
@@ -4667,7 +4746,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Try Again",
+    "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsShowMeHow": {
@@ -4676,7 +4757,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Show Me How",
+    "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSignIn": {
@@ -4685,7 +4768,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.signInButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Sign In\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.signInButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsSignInAgain": {
@@ -4694,7 +4779,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Sign In Again\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsCheckAgain": {
@@ -4703,7 +4790,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Check Again",
+    "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsRemove": {
@@ -4712,7 +4801,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.removeButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Remove\u2026",
+    "say": "app-rules#outsideAgents.setUp.wording.removeButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "otherAssistantsRemoveConfirm": {
@@ -4721,7 +4812,9 @@
     "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton"
    },
    "windows": {
-    "none": "Settings has no Other Assistants pane (#903)."
+    "label": "Remove",
+    "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton",
+    "file": "windows-app/Plantoir.Core/Models/SetUp/AssistantSetUpWording.cs"
    }
   },
   "rollOverNewAddress": {
@@ -4834,6 +4927,17 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
+  "hideStoppedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "shared-rules#undo.savesOfSeveralPages.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/SaveThatStopped.cs"
+   }
+  },
   "rollOverTryAgain": {
    "label": "Try Again",
    "mac": {
@@ -4854,6 +4958,61 @@
     "label": "Done",
     "say": "assist-wording#wording.rollOverDoneButton",
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
+  },
+  "anotherProgramChangedShow": {
+   "label": "Show in Finder",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.showButton"
+   },
+   "windows": {
+    "label": "Show in File Explorer",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.onWindows.showButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "anotherProgramChangedOk": {
+   "label": "OK",
+   "mac": {
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton"
+   },
+   "windows": {
+    "label": "OK",
+    "say": "shared-rules#undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.okButton",
+    "file": "windows-app/Plantoir.Core/Assist/AnotherProgramChangedAPage.cs"
+   }
+  },
+  "frontPageStillShowsTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "frontPageStillShowsDone": {
+   "label": "Done",
+   "mac": {
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "class-planning#sectionIndexPointer.whenItCannotFollow.doneButton",
+    "file": "windows-app/Plantoir.Core/Assist/FrontPageStillShows.cs"
+   }
+  },
+  "renameTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "say": "course-management#renameCourseThatStopped.wording.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/CourseRenameStopped.cs"
    }
   },
   "undoRollOverKeepWebsite": {

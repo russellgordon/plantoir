@@ -100,6 +100,32 @@ public static class CoursePageCopy
             : null;
     }
 
+    /// <summary>
+    /// Whether Copy is greyed because a whole-course change outside Undo is
+    /// being made in the source or the destination (#1070): with no line, as
+    /// everything such a change greys. The press says why.
+    /// </summary>
+    public static bool AnotherChangeGreysCopy(string workspacePath, Course source, Course? destination) =>
+        CourseActivity.CourseIsChangingOutsideUndo(workspacePath, source.Code)
+        || (destination is not null && CourseActivity.CourseIsChangingOutsideUndo(workspacePath, destination.Code));
+
+    /// <summary>
+    /// Copy a Page's refusal while a whole-course change outside Undo is being
+    /// made in the source or the destination (#1070), naming whichever is
+    /// changing, the source first; or null. Asked at the press and again
+    /// after the backup, since a change can begin meanwhile.
+    /// </summary>
+    public static string? WhyAnotherChangeWaits(string workspacePath, Course source, Course destination, string page)
+    {
+        foreach (Course course in new[] { source, destination })
+        {
+            if (!CourseActivity.CourseIsChangingOutsideUndo(workspacePath, course.Code)) continue;
+            return Undo.RefusedForAnotherChange.Said(Undo.RefusedForAnotherChange.CopyPage(
+                Path.GetFileNameWithoutExtension(page), ReferenceCourse.ShownCode(course), listIsBusy: false));
+        }
+        return null;
+    }
+
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>
     public static List<string> FoldersOffered(Course destination) => FoldersOnDisk(destination);
 
@@ -144,12 +170,16 @@ public static class CoursePageCopy
     /// <summary>A page's reason when the copy was refused because another change is still being made: said as <c>refusedForAnotherChange.copyPage</c>, the wait once at the end (#899 Win-36, Round 23 number 1).</summary>
     public const string RefusedForAnotherChangeReason = "refusedForAnotherChange";
 
+    /// <summary>A page's reason when a full disk stopped the copy, which stops the whole of it (<c>whenTheDiskIsFull</c>, ruling 222.1).</summary>
+    public const string TheDiskIsFullReason = "thePageCouldNotBeWrittenTheDiskIsFull";
+
     /// <summary>
     /// The skips in the order the result says them (#949 E7, the mac's order
     /// since 30de77381; Round 23 number 1): the pages refused for another
     /// change first, then null where <c>waitAMoment</c> is said, once, straight
     /// after them, then every other skip in its own order. No null when no
-    /// page was refused.
+    /// page was refused. The pages a full disk stopped come last, and only the
+    /// last of them keeps that reason, so the disk is said once.
     /// </summary>
     public static List<Skip?> SkipsInTheOrderSaid(IReadOnlyList<Skip> skipped)
     {
@@ -157,8 +187,17 @@ public static class CoursePageCopy
         foreach (Skip skip in skipped)
             if (skip.Reason == RefusedForAnotherChangeReason) said.Add(skip);
         if (said.Count > 0) said.Add(null);
+        var stoppedByTheDisk = new List<Skip>();
         foreach (Skip skip in skipped)
-            if (skip.Reason != RefusedForAnotherChangeReason) said.Add(skip);
+        {
+            if (skip.Reason == TheDiskIsFullReason) stoppedByTheDisk.Add(skip);
+            else if (skip.Reason != RefusedForAnotherChangeReason) said.Add(skip);
+        }
+        for (int index = 0; index < stoppedByTheDisk.Count; index++)
+        {
+            bool isTheLast = index == stoppedByTheDisk.Count - 1;
+            said.Add(isTheLast ? stoppedByTheDisk[index] : stoppedByTheDisk[index] with { Reason = "thePageCouldNotBeWritten" });
+        }
         return said;
     }
 
@@ -546,7 +585,20 @@ public static class CoursePageCopy
         public int CopiedHiddenBecauseUnreadable { get; set; }
         /// <summary>Set when nothing was written because the act was refused (a contract wording key).</summary>
         public string? Refusal { get; set; }
+        /// <summary>Set when nothing was written because a whole-course change outside Undo began during the backup (#1070): the sentence itself.</summary>
+        public string? RefusedForAChange { get; set; }
         public string? BackupName { get; set; }
+
+        /// <summary>The disk was full, so nothing was copied (ruling 222.1).</summary>
+        public bool WasStoppedByAFullDisk
+        {
+            get
+            {
+                foreach (Skip skip in Skipped)
+                    if (skip.Reason == TheDiskIsFullReason) return true;
+                return false;
+            }
+        }
     }
 
     /// <summary>
@@ -607,12 +659,28 @@ public static class CoursePageCopy
             outcome.Refusal = "theCopyOfTheCourseCouldNotBeSaved";
             return outcome;
         }
+        string workingFolder = HowITeachSettingsRow.WorkingFolderOf(Path.GetFullPath(destination.DirectoryPath));
+        if (WhyAnotherChangeWaits(workingFolder, request.Source, destination, request.Page) is { } changing)
+        {
+            outcome.RefusedForAChange = changing;
+            return outcome;
+        }
 
         // Re-read immediately before composing: a section added in another
         // window since the plan would otherwise get nothing said about it.
+        // The form of its Curriculum connections too, as the settings have it now (#1070).
+        CourseConfiguration settings;
         IReadOnlyList<int> sections;
-        try { sections = CourseConfiguration.Load(destination.ConfigFilePath).SectionNumbers; }
-        catch { sections = destination.SectionNumbers; }
+        try
+        {
+            settings = CourseConfiguration.Load(destination.ConfigFilePath);
+            sections = settings.SectionNumbers;
+        }
+        catch
+        {
+            settings = destination.Configuration;
+            sections = destination.SectionNumbers;
+        }
 
         outcome.Skipped.AddRange(plan.Skipped);
         outcome.LinksLeadingNowhere.AddRange(plan.LinksLeadingNowhere);
@@ -624,6 +692,9 @@ public static class CoursePageCopy
         // every section AND read the same way by the builder. A page that
         // fails is never written: no write, read back and delete any more.
         var pagesToWrite = new List<(PlannedPage Page, string Target, byte[] Bytes, bool Unreadable)>();
+        // A page as it came where it was is as it came here too: the teacher has not changed it (#1194).
+        var whereItWas = new PagesAsTheyCameInAStep(request.Source.DirectoryPath);
+        var asTheyCame = new PagesAsTheyCameInAStep(destination.DirectoryPath);
         foreach (var page in plan.Pages)
         {
             string fileName = page.DestinationRelative.Split('/')[^1];
@@ -633,9 +704,11 @@ public static class CoursePageCopy
                 outcome.Skipped.Add(new Skip(page.Name, "aPageOfThatNameIsAlreadyHere"));
                 continue;
             }
-            string source;
-            try { source = File.ReadAllText(page.SourcePath); }
+            byte[] sourceBytes;
+            try { sourceBytes = File.ReadAllBytes(page.SourcePath); }
             catch { outcome.Skipped.Add(new Skip(page.Name, "thePageCouldNotBeRead")); continue; }
+            string source = HeldFiles.TextOf(sourceBytes);
+            source = PagesThatComeIn.CopiedPage(source, page.DestinationRelative, settings);
 
             var renamed = page.Media.Where(m => !string.Equals(m.NameAsWritten, m.DestinationName, StringComparison.Ordinal)
                                                 && m.Kind != MediaKind.Created)
@@ -668,6 +741,7 @@ public static class CoursePageCopy
             }
             pageIndex.Add(PageKey(fileName));                                    // after EACH page planned (ruling 5)
             pagesToWrite.Add((page, target, bytes, unreadableBlock));
+            if (whereItWas.IsAsItCame(sourceBytes)) asTheyCame.Made(bytes);
         }
 
         // A copy that plans no page makes no step, and brings no picture.
@@ -712,6 +786,7 @@ public static class CoursePageCopy
             Path.GetFileName(Path.TrimEndingDirectorySeparator(courseDirectory)),
             section: null, holds: "course", undo: undo, door: door);
         bool somethingThereWhenPlanned = false;
+        bool theDiskIsFull = false;
         try
         {
             foreach (var (_, target, bytes, _) in pagesToWrite)
@@ -739,6 +814,7 @@ public static class CoursePageCopy
             }
             if (!somethingThereWhenPlanned)
             {
+                asTheyCame.PlanInto(step);
                 foreach (var (_, target, _, _) in pagesToWrite) BeforeWritingAPage?.Invoke(target);
                 step.Make();
             }
@@ -759,6 +835,8 @@ public static class CoursePageCopy
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             somethingThereWhenPlanned = true;
+            // Told by the system's error, never by its words: every other cause keeps today's line.
+            theDiskIsFull = error is Plantoir.Core.Undo.UndoStepRefusedException { IsForAFullDisk: true };
         }
         if (somethingThereWhenPlanned)
         {
@@ -767,10 +845,12 @@ public static class CoursePageCopy
             foreach (var (page, target, _, _) in pagesToWrite)
             {
                 bool somethingHere = File.Exists(target) || Directory.Exists(target);
-                outcome.Skipped.Add(new Skip(page.Name, somethingHere ? "aPageOfThatNameIsAlreadyHere" : "thePageCouldNotBeWritten"));
+                outcome.Skipped.Add(new Skip(page.Name, somethingHere ? "aPageOfThatNameIsAlreadyHere"
+                    : theDiskIsFull ? TheDiskIsFullReason : "thePageCouldNotBeWritten"));
             }
+            // After a full disk there is no page to show a picture that was not copied.
             foreach (var (file, _) in picturesToWrite)
-                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+                if (!theDiskIsFull) outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
             ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
             return outcome;
         }

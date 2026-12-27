@@ -182,7 +182,7 @@ enum AssistSectionRestore {
         }
         // And for a Rename Unit Word of the course (#899 u7-19c, Round 19
         // number 1): Put Back would move pages the rename's swaps name.
-        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode)
+        return CourseActivity.anotherChangeHoldsTheCourse(folderPath: folderPath, courseCode: courseCode)
     }
 
     /// The reason line beside Put Back while it is greyed for a long change
@@ -294,7 +294,7 @@ enum AssistSectionRestore {
             throw Problem.noWorkingFolder
         }
         let folderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
-        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+        if CourseActivity.anotherChangeHoldsTheCourse(folderPath: folderPath, courseCode: courseCode) {
             throw Problem.unitWordRenameUnderWay(course: courseCode, section: sectionNumber)
         }
         if waitsForARename(courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL) {

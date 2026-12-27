@@ -318,6 +318,29 @@ public sealed class UndoTakeInTreeTests : IDisposable
     }
 
     /// <summary>
+    /// 4d. The folder the staged folder goes into cannot be made: refused with
+    /// the staged folder left as it was, and a full disk is told apart from
+    /// any other cause (#1068, ruling 222.1). MUST FAIL with the disk not told.
+    /// </summary>
+    [Theory]
+    [InlineData(0x80070070, true)]    // the disk is full
+    [InlineData(0x80070005, false)]   // access is denied
+    public void AFolderTakenInWhoseParentCannotBeMadeSaysWhetherTheDiskIsFull(uint windowsSays, bool theDiskIsFull)
+    {
+        Dictionary<string, byte[]> files = BuildTheStagedFolder();
+        string listingSha = UndoTreeReading.Read(Staged, UndoListingRule.EveryItem).ListingSha!;
+        var seams = new UndoSeams { AsTheFolderOfAMoveIsMade = () => throw new IOException("what Windows says", unchecked((int)windowsSays)) };
+
+        UndoSwapResult result = UndoSwap.Swap([TakeInTarget(listingSha)], "1-apply", Folder, seams: seams);
+
+        UndoSwapResult.Refused refused = Assert.IsType<UndoSwapResult.Refused>(result);
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, refused.Refusal.Kind);
+        Assert.Equal(theDiskIsFull, refused.Refusal.DiskIsFull);
+        SameFiles(files, FilesInside(Staged));
+        Assert.False(Directory.Exists(Place));
+    }
+
+    /// <summary>
     /// 4c. Something put at the place in the instant between the re-check and
     /// the rename: the one rename never replaces it. Refused, what is at the
     /// place is as it was and the staged folder stays where it is.

@@ -234,20 +234,32 @@ public sealed class SectionCoverageTests : IDisposable
         Assert.True(ran >= 80, $"only {ran} interleavings ran");
     }
 
-    /// <summary>The OLD run printing its problems line while it is being stopped is not the press's build coming to its map.</summary>
-    [Fact]
-    public async Task TheOldRunsMarkerWhileItStopsSettlesNothing()
+    /// <summary>
+    /// The OLD run printing its problems line while it is being stopped is not
+    /// the press's build coming to its map, and a map the old run has just
+    /// written is not the map made again: the press still starts its build.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheOldRunsMarkerWhileItStopsSettlesNothing(bool theOldRunWroteAMap)
     {
         StartFromNothing();
         var store = new SectionCoverage();
         await store.ReloadAsync(_folder, _course, 1);
         int starts = 0;
+        Task TheOldRunComesToItsMarker()
+        {
+            if (theOldRunWroteAMap) Build("b2", withMap: true);
+            return store.ReloadAsync(_folder, _course, 1, afterAMarker: true);
+        }
         await store.MakeAgainAsync(_folder, _course, 1, Guid.NewGuid(), true, () => false,
-                                   () => store.ReloadAsync(_folder, _course, 1, afterAMarker: true), Nothing,
+                                   TheOldRunComesToItsMarker, Nothing,
                                    mayLaunch => { starts++; return ABuildBegins(mayLaunch); });
         Assert.Equal(1, starts);
         Assert.Equal(CoverageRefresh.Step.Pending, store.EntryOf(_key).Refresh.At);
         Assert.Equal(0, LinesSaying("didNotFinish"));
+        Assert.Equal(0, LinesSaying("madeAgain"));
     }
 
     [Fact]

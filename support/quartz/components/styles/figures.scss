@@ -27,10 +27,11 @@
   }
 
   // A figure that could not be drawn says so, plainly, in its place
-  // (ruling E1-7), in the page's own quiet grey.
+  // (ruling E1-7), in the page's own quiet grey for words
+  // (#1195, scheme_colours.word_colours).
   .pl-figure-message {
     margin: 0.5rem 0;
-    color: var(--gray);
+    color: var(--pl-grey-words);
     font-style: italic;
   }
 }
@@ -125,6 +126,44 @@
   }
 }
 
+// A statistical plot (#1093): its colours are the site's own names, written in
+// the drawing. Quartz's base.scss colours every svg <text> grey, which beats
+// them, so the lettering is given its colours here.
+.pl-figure.pl-statplot {
+  > svg text {
+    color: inherit;
+    fill: var(--dark);
+  }
+
+  > svg .xLabel_marks text,
+  > svg .yLabel_marks text,
+  > svg .key_marks text {
+    fill: var(--darkgray);
+  }
+
+  // The closed line under it that opens to the numbers, as wide as the
+  // drawing (plot_drawing.WIDTH), so it begins under the drawing's edge.
+  .pl-statplot-data {
+    margin: 0.5rem auto 0;
+    max-width: min(100%, 400px);
+    text-align: left;
+
+    > summary {
+      cursor: pointer;
+    }
+
+    table {
+      margin: 0.5rem 0;
+    }
+
+    // A group's name heads its row, without the line under a column's heading.
+    th[scope="row"] {
+      border-bottom: none;
+      text-align: left;
+    }
+  }
+}
+
 @media print {
   // On paper every figure is dark on white, whatever the screen showed (review
   // B1): the theme's colours are set to the light ones for the figure alone,
@@ -133,9 +172,27 @@
     --light: #fff;
     --lightgray: #e5e5e5;
     --gray: #b8b8b8;
+    // That grey, dark enough for words on white (#1195).
+    --pl-grey-words: #767676;
     --darkgray: #4e4e4e;
     --dark: #000;
     break-inside: avoid;
+  }
+
+  // A plot's own colour is black too, or one printed from a dark page keeps
+  // the dark page's.
+  .pl-figure.pl-statplot {
+    --secondary: var(--dark);
+  }
+
+  // On paper a plot is its picture alone: never the Data line, open or closed
+  // (plotFences.dataLine.onPaper), nor what a screen reader reads. Both are
+  // taken out of the layout, not only hidden: a hidden thing keeps a box, which
+  // the handout's own check (print.inline.ts, checkComplete) took for a piece
+  // cut off at the end of a sheet, and refused to print the page.
+  .pl-figure.pl-statplot > .pl-sr-only,
+  .pl-figure.pl-statplot > .pl-statplot-data {
+    display: none;
   }
 
   // Never split and never taller than a page (review B3: a tall figure was

@@ -811,8 +811,15 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
 
     /// Writes `app updated` when this launch's version differs from the last
     /// one's — by its own updater, or by hand.
-    static func noteIfThisIsANewVersion(defaults: UserDefaults = PlantoirDefaults.shared) {
-        if let line = UpdateTrail.appUpdatedLine(current: AppUpdates.runningVersion, defaults: defaults) {
+    ///
+    /// First records the version this teacher began with, for tips (#851): the
+    /// line after it rewrites the version last launched.
+    static func noteIfThisIsANewVersion(
+        running: String = AppUpdates.runningVersion,
+        defaults: UserDefaults = PlantoirDefaults.shared
+    ) {
+        TipsModel.recordTheFirstRelease(running: running, defaults: defaults)
+        if let line = UpdateTrail.appUpdatedLine(current: running, defaults: defaults) {
             ActivityTrail.note(.appUpdated, line)
         }
     }

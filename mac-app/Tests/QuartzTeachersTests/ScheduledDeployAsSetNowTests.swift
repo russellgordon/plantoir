@@ -544,6 +544,18 @@ final class ScheduledDeployAsSetNowTests: XCTestCase {
         XCTAssertLessThan(read, clear)
         XCTAssertLessThan(clear, run)
 
+        // A front page left behind is put right only when this run is going to
+        // deploy, after what stops it and before what it sends is read
+        // (#1175, ruling 230.2).
+        let goesAhead: String.Index = try position("case .run:", after: read)
+        let putRight: String.Index = try position("putTheFrontPageRight(section: section)")
+        let leavesQuietly: String.Index = try position("case .leaveQuietly:", after: read)
+        let whatGoesOut: String.Index = try position("fingerprintBeforeRunning = SectionPublishState.fingerprint(")
+        XCTAssertLessThan(goesAhead, putRight)
+        XCTAssertLessThan(putRight, leavesQuietly)
+        XCTAssertLessThan(putRight, whatGoesOut)
+        XCTAssertLessThan(whatGoesOut, run)
+
         // The wrapper that runs is the one just written from the settings, at
         // the call site too (#323 review, M-b): the write sits between the
         // reading and the decision, and nothing hands the decision a made-up
@@ -562,6 +574,29 @@ final class ScheduledDeployAsSetNowTests: XCTestCase {
         XCTAssertTrue(branch.contains("WorkLeaseFiles.remove(at: lease)"), "the stand-down does not release its leases first")
         XCTAssertLessThan(standDown, run)
         XCTAssertTrue(body.contains("kind: .couldNotRunAsSetNow, reason: refusal.reasonClause"))
+    }
+
+    /// The run puts a front page left behind right, in the course folder it
+    /// finds, and leaves one still locked as it is (#1175, ruling 230.2).
+    func testTheRunPutsAFrontPageLeftBehindRight() throws {
+        try writeSettings([:])
+        let made: Course = try course()
+        try FileManager.default.createDirectory(
+            at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
+        )
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "Body.", in: made)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", date: "2026-09-10", body: "Body.", in: made)
+        let frontPage: URL = SectionIndexPointer.indexURL(forSection: 1, in: made)
+        try "---\ntitle: Section 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\n![[Unit 1, Day 1]]\n"
+            .write(to: frontPage, atomically: true, encoding: .utf8)
+        XCTAssertTrue(FrontPageLeftBehind.remember(refusedWith: "Unit 1, Day 1", forSection: 1, in: made))
+        for isLocked in [true, false] {
+            try FileManager.default.setAttributes([.immutable: isLocked], ofItemAtPath: frontPage.path)
+            ScheduledDeploy.putTheFrontPageRight(section: section)
+            let shown: String = try String(contentsOf: frontPage, encoding: .utf8)
+            XCTAssertTrue(shown.contains(isLocked ? "![[Unit 1, Day 1]]" : "![[Unit 1, Day 2]]"), "locked: \(isLocked)")
+        }
+        XCTAssertNil(FrontPageLeftBehind.refusedWith(courseDirectory: courseURL, section: 1))
     }
 
     // MARK: - The contract: scheduledDeployCancellation.theDestination

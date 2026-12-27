@@ -391,16 +391,16 @@ public class CourseConfigurationTests
     {
         // ClubCodeRule.IsClub is exercised directly against the contract in
         // ContractTests.CourseManagement_ClubDetection_MatchesContract; this
-        // just confirms CourseConfiguration.IsClub(catalog) wires to it. An
+        // just confirms CourseConfiguration.HasAShortLabelBox asks it. An
         // empty catalog means every case falls through to the fourth-
         // character fallback, which is what these three are chosen to probe.
         var emptyCatalog = CourseNameCatalog.Load();
-        Assert.False(FromJson("""{"course_code":"ICS3U"}""").IsClub(emptyCatalog));
-        Assert.True(FromJson("""{"course_code":"CODING"}""").IsClub(emptyCatalog));
+        Assert.False(FromJson("""{"course_code":"ICS3U"}""").HasAShortLabelBox(emptyCatalog));
+        Assert.True(FromJson("""{"course_code":"CODING"}""").HasAShortLabelBox(emptyCatalog));
         // "ART" is only 3 characters — too short to judge, so the fallback
         // declines rather than guessing (contracts/course-management.json ->
         // courseCode.clubDetection, the "AP1" case).
-        Assert.False(FromJson("""{"course_code":"ART"}""").IsClub(emptyCatalog));
+        Assert.False(FromJson("""{"course_code":"ART"}""").HasAShortLabelBox(emptyCatalog));
     }
 
     [Fact]

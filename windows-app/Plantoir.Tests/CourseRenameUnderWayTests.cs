@@ -186,20 +186,20 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3U"));
     }
 
-    /// <summary>4. A step that fails gives the claim back before the failure reaches the caller, with today's sentence.</summary>
+    /// <summary>4. A step that fails gives the claim back before the failure reaches the caller, with its cause.</summary>
     [Fact]
     public async Task AFailedStepGivesTheClaimBack()
     {
         SeenWhilePlanning seen = WatchThePlan();
         string page = Path.Combine(Courses, "ICS3U", "section1", "index.md");
 
-        InvalidOperationException failed;
+        CourseRenameStopped failed;
         using (new FileStream(page, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            failed = await Assert.ThrowsAsync<InvalidOperationException>(() => RenameTo("ICS3X"));
+            failed = await Assert.ThrowsAsync<CourseRenameStopped>(() => RenameTo("ICS3X"));
         }
 
-        Assert.StartsWith("The course's folder could not be renamed: ", failed.Message);
+        Assert.Equal(CourseRenameCause.InUse, failed.Cause);
         Assert.Equal(1, seen.Count);
         Assert.True(seen.ClaimedUnderTheOldCode);
         Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3U"));
@@ -284,9 +284,10 @@ public sealed class CourseRenameUnderWayTests : IDisposable
     }
 
     /// <summary>
-    /// 9. Every refusal of a rename, the four at the click and the failure
-    /// after it, has the one title that names the course by the code it still
-    /// has (ruling 225.9), and OK alone: no report is offered. MUST FAIL with
+    /// 9. Every refusal of a rename that trying again would not help, the three
+    /// at the click and the failure after it, has the one title that names the
+    /// course by the code it still has (ruling 225.9), and OK alone: no report
+    /// is offered. Those with Try Again are CourseRenameStoppedTests'. MUST FAIL with
     /// "Course is busy." back at any of them, or the new code in the title.
     /// </summary>
     [Fact]
@@ -299,7 +300,6 @@ public sealed class CourseRenameUnderWayTests : IDisposable
 
         foreach (string message in new[]
         {
-            "unitWord);",
             "renaming);",
             "$\"{course.Code} is previewing or deploying right now. Stop that first, then rename.\");",
             "held);",
@@ -308,7 +308,7 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         {
             Assert.Contains("await ShowError(CourseRenamer.CouldNotRenameTitle(course.Code), " + message, rename);
         }
-        Assert.Equal(6, rename.Split("CourseRenamer.CouldNotRenameTitle(").Length);
+        Assert.Equal(5, rename.Split("CourseRenamer.CouldNotRenameTitle(").Length);
         Assert.DoesNotContain("AlertTitles.CourseBusy", rename);
 
         int shown = pane.IndexOf("private async Task ShowError(", StringComparison.Ordinal);

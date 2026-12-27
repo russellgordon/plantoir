@@ -219,9 +219,11 @@ enum BackupSpaceKeeper {
     /// comparable paths (`backups.spaceLimit.neverRemoved`), or nil when that
     /// cannot be told: then nothing is removed. The one question for every
     /// removal Plantoir makes by itself: this limit, and the five newest
-    /// (`CourseArchiver.pruneBackups`, #1145).
+    /// (`CourseArchiver.pruneBackups`, #1145), and a backup a newer one
+    /// replaces, which waits for no pass (`countingThoseWaitingForTheirPass`).
     static func heldPaths(
-        of backups: [any StampedBackup], inCoursesDirectory coursesDirectoryURL: URL
+        of backups: [any StampedBackup], inCoursesDirectory coursesDirectoryURL: URL,
+        countingThoseWaitingForTheirPass: Bool = true
     ) -> Set<String>? {
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let onTheUndoList = UndoHeldByZip.zipsTheListMayNeed(root: root),
@@ -230,8 +232,10 @@ enum BackupSpaceKeeper {
         }
         var held: Set<String> = WorkspaceModel.heldBackupPaths()
         held.formUnion(BackupsInUse.paths)
-        for (path, _) in waitingForTheirPass {
-            held.insert(path)
+        if countingThoseWaitingForTheirPass {
+            for (path, _) in waitingForTheirPass {
+                held.insert(path)
+            }
         }
         for model in WorkspaceModel.windowModels {
             if let asked = model.backupRestoreRequest {

@@ -69,6 +69,21 @@ public class HarnessSourceRuleTests
         return watched;
     }
 
+    /// <summary>
+    /// #1203: UI Automation's own search of the window can end with a web
+    /// view's page, so <c>Find</c>, <c>FindOrNull</c> and <c>AssertAbsent</c>
+    /// look through <c>FirstInTheWindow</c>, which goes on past it. When the
+    /// search ends there is not a window test's to choose, so the source is read.
+    /// </summary>
+    [Fact]
+    public void ASearchOfTheWindowByIdGoesOnPastAWebView()
+    {
+        string driven = File.ReadAllText(Path.Combine(SourceFolder(), "DrivenApp.cs")).Replace("\r\n", "\n");
+        Assert.Contains("        AssertAbsentWith(() => FirstInTheWindow(automationId),\n", driven);
+        Assert.Contains("        Once(automationId, () => FirstInTheWindow(automationId));\n", driven);
+        Assert.Contains("        return FirstPastWebViews<AutomationElement>(Window,\n", driven);
+    }
+
     [Fact]
     public void NoTestSendsAKeyDownWithNoKeyUp()
     {

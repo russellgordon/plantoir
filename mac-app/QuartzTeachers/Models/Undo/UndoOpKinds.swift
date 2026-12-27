@@ -1316,12 +1316,17 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
     /// and the folder lists back as recorded (#899 U4d-0a,
     /// `undo.namesAreBytes`; `FileManager.createDirectory` and a URL built
     /// from a String re-spell é).
-    static func make(_ listing: UndoTreeListing, contents: [String: Data], at url: URL) -> Bool {
+    ///
+    /// `failure` is the error number the system turned it down with, so a
+    /// full disk can be said as one (#1068); 0 when the system gave none.
+    static func make(_ listing: UndoTreeListing, contents: [String: Data], at url: URL, failure: inout Int32) -> Bool {
+        failure = 0
         if !listing.links.isEmpty {
             return false
         }
         let top: String = url.path
         if mkdir(top, 0o755) != 0 {
+            failure = errno
             return false
         }
         var made: Bool = true
@@ -1330,8 +1335,9 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
         sortedFolders.sort { first, second in
             return first.utf8.lexicographicallyPrecedes(second.utf8)
         }
-        for folder in sortedFolders {
+        for folder in sortedFolders where made {
             if !UndoPlacePath.makeFolders(UndoPlacePath.join(root: top, relative: folder), made: &foldersMade) {
+                failure = errno
                 made = false
             }
         }
@@ -1347,6 +1353,7 @@ nonisolated enum UndoTreeReading: Equatable, Sendable {
                 }
                 try UndoFiles.writeDurably(data, toPath: filePath)
             } catch {
+                failure = UndoSwap.stagingErrorNumber(of: error)
                 made = false
             }
         }

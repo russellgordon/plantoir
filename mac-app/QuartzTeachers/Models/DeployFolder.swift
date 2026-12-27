@@ -64,6 +64,13 @@ final class DeployFolderLooks {
 
     static let shared: DeployFolderLooks = DeployFolderLooks()
 
+    /// The same looks, asking of each window's working folder only whether
+    /// its drive is connected (#1068, ruling 225.5): false is a drive that is
+    /// not, and a folder gone for any other reason still answers true.
+    static let workingFolderDrives: DeployFolderLooks = DeployFolderLooks(folderIsUsable: { path in
+        return !RememberedFolder.volumeIsMissing(for: path)
+    })
+
     /// Whether each folder looked at could be used, by its path.
     private(set) var usableFolders: [String: Bool] = [:]
 
@@ -125,6 +132,12 @@ final class DeployFolderLooks {
     func row(forFolder rawPath: String) -> DeployFolderRow {
         let path: String = rawPath.trimmingCharacters(in: .whitespaces)
         return DeployFolderRow(path: rawPath, isUsable: usableFolders[path])
+    }
+
+    /// Whether the last look found the drive of the folder at `rawPath` not
+    /// connected. False before the first look has answered.
+    func driveIsAway(ofFolder rawPath: String) -> Bool {
+        return usableFolders[rawPath.trimmingCharacters(in: .whitespaces)] == false
     }
 
     /// Whether every folder among `destinations` can be deployed into: the
