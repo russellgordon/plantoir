@@ -1,0 +1,110 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Settings/SettingsHelpButton.swift",
+  "find": "            if let page = pane.helpPage {\n",
+  "replace": "            if let page = pane.helpPage, page.isEmpty {\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage",
+   "testTheButtonStaysInSightWhileATallPaneScrolls"
+  ],
+  "breaks": "no pane has a Help button"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Settings/SettingsHelpButton.swift",
+  "find": "            Spacer()\n            HelpLink {\n                openPage(page)\n            }\n            .accessibilityIdentifier(SettingsHelpButton.identifier)\n",
+  "replace": "            HelpLink {\n                openPage(page)\n            }\n            .accessibilityIdentifier(SettingsHelpButton.identifier)\n            Spacer()\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage",
+   "testTheButtonStaysInSightWhileATallPaneScrolls"
+  ],
+  "breaks": "the button is at the lower left"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/Settings/SettingsHelpButton.swift",
+  "find": "                openPage(page)\n",
+  "replace": "                openPage(\"quick-start\")\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage",
+   "testTheButtonStaysInSightWhileATallPaneScrolls"
+  ],
+  "breaks": "every pane's button opens the same page"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Settings/SettingsHelpButton.swift",
+  "find": "            self\n            if let page = pane.helpPage {\n                SettingsHelpButton(page: page, openPage: openPage)\n            }\n",
+  "replace": "            if let page = pane.helpPage {\n                SettingsHelpButton(page: page, openPage: openPage)\n            }\n            self\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage",
+   "testTheButtonStaysInSightWhileATallPaneScrolls"
+  ],
+  "breaks": "the button is above the pane"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Settings/SettingsHelpButton.swift",
+  "find": "        .settingsPaneFitsItsContent(width: pane.width, tallest: tallest)\n",
+  "replace": "        .settingsPaneFitsItsContent(width: pane.width, tallest: 4000)\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testTheButtonStaysInSightWhileATallPaneScrolls"
+  ],
+  "breaks": "a tall pane runs past a short screen and takes its button with it"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "            return \"obsidian-addons\"\n",
+  "replace": "            return \"preview\"\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneOpensThePageTheOutlineGivesIt"
+  ],
+  "breaks": "a pane opens the page about another pane"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "        case .general:\n            return nil\n",
+  "replace": "        case .general:\n            return \"tips\"\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneOpensThePageTheOutlineGivesIt"
+  ],
+  "breaks": "General's button opens a page nobody has written"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/Settings/PlantoirSettingsView.swift",
+  "find": ".settingsPane(.backups, tallest: placement.tallest)",
+  "replace": ".settingsPaneFitsItsContent(width: SettingsPane.backups.width, tallest: placement.tallest)",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testTheSettingsWindowGivesEveryPaneItsOwnButton"
+  ],
+  "breaks": "the Settings window shows a pane without its button"
+ }
+]

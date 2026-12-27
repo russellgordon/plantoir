@@ -4745,6 +4745,20 @@ brought to match in stage 3.
   on a real display on 2026-12-23: each pane change is one resize with no
   size in between, so there is no animation for Reduce Motion to stop.
 
+  **Each pane has a Help button (#886, rulings 274.2 and 271).** The round
+  "?" at the pane's lower right opens the Help page about that pane.
+  `settingsPane(_:tallest:)` (`SettingsHelpButton.swift`) puts it under the
+  pane, outside its form and inside the pane's height, so it stays in sight
+  while a tall pane scrolls; it is the `HelpLink` and `PlantoirHelpPage.open`
+  a sheet's Help button is. Which page is `SettingsPane.helpPage`, held both
+  ways to the "settings:" lines of `help/outline.json`, the list the Windows
+  app reads too. General has none until its page (`tips`) is written; the day
+  it is, `SettingsHelpButtonTests` fails until the pane names it. The heights
+  above are the panes' without the button. HIG, Buttons ▸ Help buttons:
+  "Settings window or pane: Lower-left or lower-right corner"; "Include no
+  more than one help button per window." Rejected: a button in each pane's own
+  form, seven copies that scroll out of sight.
+
   NOT proven: a real second display (this Mac has one screen), and so the
   cap changing while a person drags Settings across to a display of
   another height (the pane would resize mid-drag; left as it is, since it
