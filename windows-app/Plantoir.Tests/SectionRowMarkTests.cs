@@ -109,6 +109,8 @@ public sealed class SectionRowMarkTests : IDisposable
         Assert.Equal(words["deploying"]!.ToString(), SectionRowMarkWording.Work(SectionRowMark.Deploying));
         Assert.Equal(words["buildingThePreview"]!.ToString(), SectionRowMarkWording.Work(SectionRowMark.BuildingThePreview));
         Assert.Equal(words["previewOpen"]!.ToString(), SectionRowMarkWording.PreviewOpen);
+        Assert.Equal(words["deployFailed"]!.ToString(), SectionRowMarkWording.Stopped(failed: true));
+        Assert.Equal(words["deployNotStarted"]!.ToString(), SectionRowMarkWording.Stopped(failed: false));
         JsonArray cases = words["deployedCases"]!.AsArray();
         Assert.True(cases.Count >= 3, $"only {cases.Count} cases were read");
         var english = CultureInfo.GetCultureInfo("en-US");

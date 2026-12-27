@@ -319,7 +319,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// Whether the deploy <see cref="PublishStopped"/> tells of failed, as
     /// against one Plantoir did not start
     /// (<see cref="ScheduledPublishOutcome.IsAFailure"/>): it chooses the
-    /// mark's shape. The mark's words are told again with it.
+    /// mark's shape and its words.
     /// </summary>
     public bool StoppedDeployFailed
     {
@@ -391,24 +391,15 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>A course's row only: its unit plans may still be open (#1087).</summary>
     public Visibility WarningVisibility => PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;
 
-    // The stopped deploy's sentence is the mac's (SidebarView.stoppedPublishTooltip),
-    // word for word since #441 (v1.4.4). It names no date deliberately: the
-    // badge can stand for days if nobody dismisses it, and a hover that said
-    // "on Tuesday" would have to be right about WHICH Tuesday; the section's
-    // own notice carries the date in full. Then markerHelp, when the section's
-    // last build found problems — each sentence that applies, in that order.
-    public const string StoppedPublishWarning =
-        "A deploy that was set to happen on its own did not get through. " +
-        "Open this section to see what happened.";
-
     /// <summary>
-    /// ONE warning for both reasons (#734, <c>sectionMarker.rule</c>; #717 plan
-    /// review, MED 7): a stopped scheduled deploy, and problems the section's
-    /// last build found. It says each sentence that applies.
+    /// ONE mark for both reasons (#734, <c>sectionMarker.rule</c>; #717 plan
+    /// review, MED 7): a stopped scheduled deploy, which says whether it failed
+    /// or was not started (ruling 279), and problems the section's last build
+    /// found. It says each sentence that applies, in that order.
     /// </summary>
     private string WarningWords => string.Join(" ", new[]
     {
-        PublishStopped is not null ? StoppedPublishWarning : "",
+        PublishStopped is not null ? SectionRowMarkWording.Stopped(StoppedDeployFailed) : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
     }.Where(sentence => sentence.Length > 0));
 

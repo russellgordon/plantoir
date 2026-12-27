@@ -116,6 +116,17 @@ public static class SectionRowMarkWording
     public const string BuildingThePreview = "Building the preview";
     public const string PreviewOpen = "Preview is open";
 
+    public const string DeployFailed = "A deploy that was set to happen on its own failed. Open this section to see what happened.";
+    public const string DeployNotStarted = "A deploy that was set to happen on its own was not started. Open this section to see why.";
+
+    /// <summary>
+    /// The stopped deploy's words: one sentence for each of its two marks, so
+    /// that they tell the two apart as the shape does (ruling 279). Neither
+    /// names a date: the mark can stand for days, and the section's own notice
+    /// has the date in full.
+    /// </summary>
+    public static string Stopped(bool failed) => failed ? DeployFailed : DeployNotStarted;
+
     /// <summary>The ring's words; empty for any other mark.</summary>
     public static string Work(SectionRowMark mark) => mark switch
     {

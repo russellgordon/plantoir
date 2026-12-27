@@ -163,14 +163,14 @@ public class LightAndDarkUiTests
         app.SelectSection(Code, 2);
         // On the row, which Narrator reads, whether or not Windows lists a drawn
         // icon by itself.
-        Assert.True(Retry.WhileFalse(() => SaysTheDeployStopped(app), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300), ignoreException: true).Result,
-                    "Section 1's row does not say that its deploy did not get through");
+        Assert.True(Retry.WhileFalse(() => SaysTheDeployStopped(app, ended), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300), ignoreException: true).Result,
+                    "Section 1's row does not say whether its deploy failed or was not started");
         return app;
     }
 
-    private static bool SaysTheDeployStopped(DrivenApp app) =>
+    private static bool SaysTheDeployStopped(DrivenApp app, ScheduledPublishOutcome.Kind ended) =>
         app.Find($"sidebar-{Code}-section1", "Section 1's row").HelpText.StartsWith(
-            "A deploy that was set to happen on its own ", StringComparison.Ordinal);
+            SectionRowMarkWording.Stopped(ScheduledPublishOutcome.IsAFailure(ended)), StringComparison.Ordinal);
 
     [ThemeFact]
     public void AFailedDeploysCircleInTheListChangesItsRedWithThePcAndIsNoTriangle()
@@ -227,7 +227,7 @@ public class LightAndDarkUiTests
             void LooksRight(string name)
             {
                 WindowPicture.IfAsked(app.Window, name);
-                Assert.True(SaysTheDeployStopped(app), "the row no longer says so");
+                Assert.True(SaysTheDeployStopped(app, ScheduledPublishOutcome.Kind.DidNotFinish), "the row no longer says so");
                 foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
                     Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
             }

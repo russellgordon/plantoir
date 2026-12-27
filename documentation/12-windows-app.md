@@ -12658,6 +12658,7 @@ What Windows owed:
   the colour alone. A deploy set for later that FAILED
   (`ScheduledPublishOutcome.IsAFailure`) has the red circle, in the section's bar
   and on its row in the list; one that Plantoir did not start keeps the triangle.
+  The row's words say which it is too (`SectionRowMarkWording.Stopped`, ruling 279).
   The list's circle is a `PathIcon` with the exclamation mark cut out: in a
   contrast theme `StatusColour.WearOnARow` leaves both marks the row's own colour,
   so they differ by shape alone. A saved token that does not work is red after its

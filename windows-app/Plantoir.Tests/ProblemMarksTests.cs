@@ -172,6 +172,8 @@ public sealed class ProblemMarksTests : IDisposable
         Assert.Contains("public string MarkGlyph => MarkIsAFailure ? \"\" : Mark switch", pane);
         Assert.Contains("Raise(nameof(StoppedDeployFailed));\n            RaiseTheMark();", pane);
         Assert.Contains("Raise(nameof(MarkFailureVisibility));", pane);
+        // The hover text and Narrator's words say which it is too (ruling 279).
+        Assert.Contains("PublishStopped is not null ? SectionRowMarkWording.Stopped(StoppedDeployFailed) : \"\",", pane);
     }
 
     /// <summary>
