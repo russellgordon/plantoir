@@ -4,6 +4,8 @@ checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/SidebarView.swift
 - mac-app/QuartzTeachers/Models/CourseArchiver.swift
+- mac-app/QuartzTeachers/Models/ArchivedShelf.swift
+- mac-app/QuartzTeachers/Models/ArchivedGroupActions.swift
 - mac-app/QuartzTeachers/Models/SubjectMenuRules.swift
 - mac-app/Tests/Goldens/menu-bar.txt
 keywords:
@@ -12,18 +14,20 @@ keywords:
 - removed course
 - deleted course
 - removed section
+- removed group
+- restore a group
 - bring back
 - restore
 - restore from archive
 - undo remove
 - delete archive
-description: A removed course or section is moved to Archived in the sidebar, not deleted. You can put it back, keep it for reference, or delete it.
+description: A removed course, section or group is moved to Archived in the sidebar, not deleted. You can put it back, keep a course for reference, or delete an archive.
 ---
-Removing a course or a section does not delete it. Plantoir moves it to {{control:sidebarArchived}} in the sidebar, and you can put it back.
+Removing a course, a section or a group of reference courses does not delete it. Plantoir moves it to {{control:sidebarArchived}} in the sidebar, and you can put it back.
 
 ## Put it back
 
-1. In the sidebar, find the {{control:sidebarArchived}} group and select the row of the course or section. The group is shown once something has been archived.
+1. In the sidebar, find {{control:sidebarArchived}} and select the row of the course, section or group you removed. {{control:sidebarArchived}} is shown once something has been archived.
 
 {{picture:archive-1}}
 alt: The sidebar with the Archived group, and a removed course listed in it.
@@ -32,13 +36,28 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. If a reference course there already has its name, both are kept. The restored one takes the next free name. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
+## A group you removed
+
+A group you removed from {{control:referenceCourses}} is one row under {{control:sidebarArchived}}, with its courses inside it. Click the triangle beside the group to see them.
+
+{{picture:archive-2}}
+alt: Archived in the sidebar, with a removed group open to show its courses, and one course open to show its sections.
+
+To bring back the group and every course in it, select the group's row and restore it with the steps above. The group is then selected in {{control:referenceCourses}}, with its courses in it. To take this back, choose {{menu:editUndo}} once: the group and all of those courses return to {{control:sidebarArchived}}.
+
+To bring back one course only, select that course's row inside the group and restore it. It goes to the group its school year puts it in. The other courses stay in {{control:sidebarArchived}}.
+
+## The sections of an archived course
+
+Click the triangle beside an archived course to see its sections. A section there cannot be restored or deleted by itself. It comes back when you restore the course.
+
 ## Keep an archived course for reference instead
 
 Right-click the archived course and choose {{control:sidebarRowImportForReferenceMenuItem}}. The course goes into {{control:referenceCourses}}, where you can read it and copy pages from it. See [Bring in last year's courses](page:import-for-reference).
 
 ## Delete an archive
 
-1. Select the row under {{control:sidebarArchived}}.
+1. Select the row of the course or section under {{control:sidebarArchived}}.
 
 {{mac}}
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
@@ -64,6 +83,8 @@ For an archive that another service, such as Dropbox, keeps online only, the que
 If you go ahead, the archive is deleted, and {{menu:editUndo}} cannot bring it back. If you cancel, it stays where it is.
 {{/windows}}
 
+A group you removed cannot be deleted in one step. Delete the archive of each course inside it.
+
 ## What else is under Archived
 
 Restoring a backup also puts something here. The version of the course you had before the restore moves to {{control:sidebarArchived}}. See [Back up a course and restore it](page:backups).
@@ -72,8 +93,10 @@ To go back to that version straight away, choose {{menu:editUndo}}. Later, for a
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
+- **{{menu:restoreFromArchive}} is greyed.** Select the row of a course, section or group you removed first. Or wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
+- **Restore is greyed for a group.** Plantoir is still working on one of its courses. Wait until that has finished. Restore is greyed too if a newer version of Plantoir last arranged the groups in {{control:referenceCourses}}.
+- **A section inside an archived course cannot be restored.** It comes back only with its course. Select the course's row and restore the course.
 - **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.
 - **The archived section's number is in use in its course.** Restore still works. The archived section comes back, and the section that was there moves to {{control:sidebarArchived}}. The two have changed places.
-- **Restore is greyed for an archived section.** Its course is not in {{control:sidebarCoursesAndClubsGroup}}, so there is nothing to put the section into. Restore the course first, then the section.
+- **Restore is greyed for a section you removed.** Its course is not in {{control:sidebarCoursesAndClubsGroup}}, so there is nothing to put the section into. Restore the course first, then the section.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.

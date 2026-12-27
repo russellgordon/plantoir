@@ -77,7 +77,7 @@ A group for a school year keeps the year as its name, so it cannot be renamed.
 
 ## Remove a group
 
-In the sidebar, select the group. Choose {{menu:courseRemoveGroup}}, or right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. You can also press the Delete key, or the minus button under the sidebar. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
+In the sidebar, select the group. Choose {{menu:courseRemoveGroup}}, or right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. You can also press the Delete key, or the minus button under the sidebar. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it. You can also restore the group later from {{control:sidebarArchived}}. See [Bring back a removed course](page:archive).
 
 To keep a course, move it to another group first.
 

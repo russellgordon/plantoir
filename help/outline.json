@@ -5,7 +5,7 @@
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
  "pageCount": 106,
- "sceneCount": 201,
+ "sceneCount": 202,
  "pictureFilesMac": 390,
  "readingTimeTotalMinutes": 277,
  "landingPage": {
@@ -4283,6 +4283,8 @@
       "Select its row under Archived; File > Restore from Archive",
       "If the course or the section is there already, it moves to Archived first; a course kept for reference comes back beside the one that has its name, as <CODE> 2",
       "A restore from Archived that a quit or a crash interrupted is put back the next time the folder opens, and the archive is still in Archived",
+      "A removed group is one row holding its courses; Restore on it brings back the group and every course in it, one Undo takes it back (#1002)",
+      "An archived course opens to show its sections, which come back only with it (#1002)",
       "Or right-click > Import for Reference… to put it in Reference Courses",
       "Course > Delete Archive moves it to the Trash; Edit > Undo brings it back"
      ],
@@ -4293,9 +4295,18 @@
         "Archived"
        ],
        "scene": "archive-1"
+      },
+      {
+       "shows": "Archived in the sidebar, with a removed group open, and a course in it open to show its sections",
+       "labels": [
+        "Group",
+        "Course",
+        "Section"
+       ],
+       "scene": "archive-2"
       }
      ],
-     "scenes": 1,
+     "scenes": 2,
      "readMinutes": 1,
      "notes": "",
      "id": "archive",
@@ -4312,7 +4323,8 @@
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
-      "archive-1"
+      "archive-1",
+      "archive-2"
      ],
      "indexed": true
     }
