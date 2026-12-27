@@ -134,6 +134,8 @@ public class PlanShareUiTests
             // Whole or not there at all, to whoever is looking for it.
             "function Note-Down($name, $text) { Set-Content -LiteralPath \"$PSScriptRoot\\$name.part\" -Value $text; Move-Item -LiteralPath \"$PSScriptRoot\\$name.part\" -Destination \"$PSScriptRoot\\$name\" }\r\n" +
             "function Wait-For($name) { while ((Test-Path -LiteralPath $PSCommandPath) -and -not (Test-Path -LiteralPath \"$PSScriptRoot\\$name\")) { Start-Sleep -Milliseconds 100 } }\r\n" +
+            // Plantoir also asks it whether a token is saved, which is no share.
+            "if ($args -notcontains '--plans') { exit 1 }\r\n" +
             "if ($args -contains '--put-back') {\r\n" +
             "  Write-Host 'PLANTOIR_PLAN_STEP: " + Code + " puttingBack'\r\n" +
             "  Note-Down 'put-back-began' ($args -join ' ')\r\n" +
