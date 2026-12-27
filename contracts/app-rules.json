@@ -10258,8 +10258,10 @@
         "macSymbol" : "checkmark"
       },
       "deployStopped" : {
-        "looks" : "the warning triangle",
-        "macSymbol" : "exclamationmark.triangle.fill"
+        "looks" : "the warning triangle, for a deploy that Plantoir did not start",
+        "looksWhenItFailed" : "the red circle with an exclamation mark (ruling 278.2; shared-rules.json -> problemMarks)",
+        "macSymbol" : "exclamationmark.triangle.fill",
+        "macSymbolWhenItFailed" : "exclamationmark.circle.fill"
       },
       "previewOpen" : {
         "looks" : "glasses",
@@ -10493,6 +10495,14 @@
           "deployedAt" : "2026-12-22T14:14:00Z"
         },
         "expect" : "deployed"
+      },
+      {
+        "name" : "problems, and a deploy set for later that did not get through",
+        "facts" : {
+          "problems" : true,
+          "deployStoppedAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployStopped"
       },
       {
         "name" : "problems, and a deploy set for later",

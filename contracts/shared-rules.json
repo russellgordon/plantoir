@@ -4771,7 +4771,7 @@
     },
     "firstDestinationWins": "The record is per SECTION and keeps the FIRST destination that stopped. A course can publish to several places and only one may have gone wrong, so \"it published to the folder and not to Netlify\" is the shape of the report; overwriting would tell the teacher about the last thing that went wrong rather than the first.",
     "newerRecordWins": "A record already in place when a run comes to write its own is NEVER replaced (GitHub #439) - by a run whose script was written by 1.4.4 or later; a leftover from a deploy set under 1.4.3 or earlier carries no look and still can (deployWhileItsSectionDeploys.knownLimits). The run clears its section's record as its first act and writes at most one record of its own, so a record standing at that moment was written by somebody else since the run started: a NEWER run of the same section. That happens when setting the section again ends a working run's app while its script carries on (a leftover run, deployWhileItsSectionDeploys): the newly set run waits for it, and if it gives up after thirty minutes it records earlierDeployStillWorking. Without this, the leftover finishing later replaced that record with its own 'succeeded', and the section read as deployed while the deploy the teacher had just set never ran. The partial record is removed instead. The look and the move are two steps, so a record landing in the microseconds between them is still replaced; the window this closes is the leftover's whole deploy. Measured on the mac (Apple M4 Pro, macOS 26.6, 2026-10-07) by running the wrapper's generated completion lines under /bin/bash in a folder whose path has a space: with a newer record in place the record was unchanged and the partial file gone; with none, the partial record was moved into place whole. DeployWhileItsSectionDeploysTests.testTheCompletionLinesNeverReplaceANewerRecord pins both; the mutation that drops the look turns them red. Windows: its run survives a re-set and writes its record from the app, not from a leftover script, so it owes nothing here.",
-    "attention": "Every FAILURE asks for the teacher's attention and gets a warning beside their section in the list as well as the sentence inside it \u2014 a teacher who does not know WHICH section failed cannot open the right one. So does a run that STOOD DOWN (tooLateToRun, courseWasBusy, and since #323 couldNotRunAsSetNow), which is not a failure at all: nothing was attempted and nothing went wrong, and it still deserves the badge, because the site the teacher was expecting is not there either way and silence is what this whole key exists to break. The test is not \"did something break\" but \"is the site other than the teacher expects\". A SUCCESS is news rather than a problem: it gets the sentence and no badge, because a badge on every section that published fine overnight is a badge nobody reads by Wednesday.",
+    "attention": "Every FAILURE asks for the teacher's attention and gets a warning beside their section in the list as well as the sentence inside it \u2014 a teacher who does not know WHICH section failed cannot open the right one. So does a run that STOOD DOWN (tooLateToRun, courseWasBusy, and since #323 couldNotRunAsSetNow), which is not a failure at all: nothing was attempted and nothing went wrong, and it still deserves the badge, because the site the teacher was expecting is not there either way and silence is what this whole key exists to break. The test is not \"did something break\" but \"is the site other than the teacher expects\". A SUCCESS is news rather than a problem: it gets the sentence and no badge, because a badge on every section that published fine overnight is a badge nobody reads by Wednesday. The two wear different marks (Russell, 2026-12-27, ruling 278.2), in the section and in the list alike: a deploy that FAILED wears the red mark, one that stood down the triangle; problemMarks.kinds says which kind is which.",
     "clearedBy": "A scheduled run that got ALL the way through \u2014 every destination, exit zero \u2014 OR the teacher dismissing it. Both, and the second is a decision rather than a convenience: clearing only on a successful run leaves the message standing after somebody has already fixed the problem by hand, and the next scheduled run that would clear it could be a week away.",
     "trail": "One line per RUN, dated to when the RUN wrote its record rather than to when the app read it — or an overnight problem is filed under the morning somebody noticed it. There are FOUR events, and not one per kind (five lines' worth since #323 - see the end): the three outcomes of a run that HAPPENED share three of them (activityTrail.mustRecord: scheduled publish needed an answer, did not finish, finished), and a build that stopped for a question files under the first, because a question going unasked is what happened and an event of its own would put a distinction on the trail that means nothing to the person reading it. A build that failed outright (buildDidNotFinish) files under the second, `scheduled publish did not finish`, for the same reason, with a line that names no destination because none was reached (added 2026-09-25, #137). The fourth belongs to the kind where the run did not happen at all: tooLateToRun writes `scheduled deploy turned off`, the same event and the same words a REMOVAL writes, because the same thing happened to the teacher's alarm and the reason is what differs. (This said THREE events until 2026-09-20.) The line carries the course, the section, and which destination stopped — or, for a run that got through, where it WENT. NEVER the question's own text: that comes from a launcher's console, and a line naming a credential prompt would put a teacher's own words on the trail. An earlier draft had the app note the line when a teacher opened the section and mark the record as noted; rewriting the record changed its modification date, which is what the notice shows, so the teacher saw the morning they looked rather than the half six the run stopped at — and a teacher who never opened that section, who is exactly the one who reports that their site did not update, got no line at all. WHO writes it is platform-local and cannot be otherwise: see platformDifferences. Since #323 (2026-09-26) couldNotRunAsSetNow writes `scheduled deploy turned off` too, generically, the courseWasBusy precedent - and the RUN writes its own line just before it on a fifth event, `scheduled publish read the course's settings`, carrying the reason and, when it differs, where it was set to go and where the course deploys now. That fifth event is written only when something differs from what the teacher was told, so it is not one line per run. Since #439 (2026-10-07) earlierDeployStillWorking writes `scheduled deploy turned off` too, the same precedent, and the run writes its own line just before it, `scheduled deploy waited for its earlier deploy`.",
     "notification": {
@@ -46618,7 +46618,7 @@
       ]
     },
     "sectionMarker": {
-      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none. Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): the stopped-scheduled-deploy warning and this one are the same glyph, and when both apply its help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
+      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none. Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): a scheduled deploy that Plantoir did not start wears the same triangle, and one that failed the red mark, which shows in place of this one (problemMarks, ruling 278.2); when both apply the help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
       "cases": [
         {"name": "no record", "rows": null, "expect": false},
         {"name": "a record with no rows", "rows": [], "expect": false},
@@ -65094,6 +65094,173 @@
       "Opening the course without adding it to the list: Obsidian's open link finds only vaults it knows, so it would show its own error.",
       "Adding the course to the list while Obsidian runs: Obsidian writes its in-memory list back on quit and the addition is lost (FolderActions.openInObsidian's measurement)."
     ]
+  },
+  "problemMarks": {
+    "rule": "Rulings 276 and 278 (Russell, 2026-12-27; page thirty-two). The same kind of problem wears the same mark on both computers and in every place it is said: the yellow triangle for a warning, the red circle with an exclamation mark for a more serious problem (something failed, or stops the teacher until it is put right), the “i” for what is only good to know. The SHAPE says which it is, and never the colour alone. A mark beside words is decorative, so a screen reader hears the words and not the mark; a mark with no words beside it, in the sidebar, is named by what it means (app-rules.json -> sidebarRowMarks.words).",
+    "why": "Apple, Accessibility, Vision (read 2026-12-27): \"Convey information with more than color alone.\" \"Offer visual indicators, like distinct shapes or icons, in addition to color to help people perceive differences in function and changes in state.\" Apple, Color, Best practices: \"Use color consistently throughout your interface, especially when you use it to help communicate information like status or interactivity.\" \"Avoid using the same color to mean different things.\"",
+    "marks": {
+      "warning": {
+        "looks": "a yellow triangle with an exclamation mark",
+        "macSymbols": [
+          "exclamationmark.triangle",
+          "exclamationmark.triangle.fill"
+        ]
+      },
+      "moreSerious": {
+        "looks": "a filled red circle with an exclamation mark",
+        "macSymbols": [
+          "exclamationmark.circle.fill"
+        ]
+      },
+      "goodToKnow": {
+        "looks": "an “i” in a circle, neither yellow nor red",
+        "macSymbols": [
+          "info.circle"
+        ]
+      }
+    },
+    "onASelectedRow": "In the list, a mark on a selected row takes the row's own text colour, and so does a mark on any row in a Windows contrast theme: the shape still tells.",
+    "kindsHow": "One row for each kind of problem these rulings name, and for the near neighbours page thirty-two says keep their triangle. `mark` is a key of `marks`. `says` is where its words are: a contract key, or the words themselves. `outcomes` are keys of scheduledPublishStopped.kinds. Not every mark in the app is listed; a new kind of problem takes its mark from `rule`. An alert has no mark of its own (problemMessages), a box that refuses what was typed is savingSettings.refusedEntry, and a place in the list a deploy goes to has a tick or a cross (ruling 223.14).",
+    "kinds": [
+      {
+        "kind": "deployNeedsTheAccount",
+        "mark": "moreSerious",
+        "where": "the section, while Deploy is greyed",
+        "says": "deployTokens.deployGreyed.banners, every one",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "savedTokenDoesNotWork",
+        "mark": "moreSerious",
+        "where": "Settings, Deploying: the token's status line",
+        "says": "deployTokens.words: statusRefused, statusExpired, statusDisabled, statusCannotUseAccount",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "savedTokenEnds",
+        "mark": "warning",
+        "where": "the same status line, and the section",
+        "says": "deployTokens.words: statusConnectedEndsSoon, statusConnectedEnded, and the section's own notice",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "customDomainNotValid",
+        "mark": "warning",
+        "where": "the section",
+        "says": "deployTokens.customAddressNotValid",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "folderNotReady",
+        "mark": "moreSerious",
+        "where": "the window, when a working folder could not be got ready",
+        "says": "each computer's own words",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "assistantFailed",
+        "mark": "moreSerious",
+        "where": "the assistant's window: it could not answer, or could not put something back",
+        "says": "the failure's own sentence",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "scheduledDeployFailed",
+        "mark": "moreSerious",
+        "where": "the section, and the section's row in the list",
+        "says": "scheduledPublishStopped.sentences",
+        "outcomes": [
+          "didNotFinish",
+          "buildDidNotFinish",
+          "neededAnAnswer",
+          "buildNeededAnAnswer"
+        ],
+        "ruling": "278.2"
+      },
+      {
+        "kind": "scheduledDeployNotStarted",
+        "mark": "warning",
+        "where": "the section, and the section's row in the list",
+        "says": "scheduledPublishStopped.sentences",
+        "outcomes": [
+          "tooLateToRun",
+          "courseWasBusy",
+          "couldNotRunAsSetNow",
+          "earlierDeployStillWorking"
+        ],
+        "ruling": "278.2"
+      },
+      {
+        "kind": "problemsInThePages",
+        "mark": "warning",
+        "where": "the section, and the section's row in the list",
+        "says": "sectionProblems",
+        "ruling": "278.2"
+      },
+      {
+        "kind": "unitPlansMayBeOpen",
+        "mark": "warning",
+        "where": "Planning, and the course's row in the list",
+        "says": "unitPlanning.share.courseRowMark",
+        "ruling": "278.2"
+      },
+      {
+        "kind": "unitPlansNotPutBack",
+        "mark": "warning",
+        "where": "Planning",
+        "says": "unitPlanning.share.words.notPutBackTitle",
+        "ruling": "278.1"
+      },
+      {
+        "kind": "gettingReadyForAScheduledDeployFailed",
+        "mark": "warning",
+        "where": "the section; the scheduled deploy will still run",
+        "says": "firstScheduledDeployAfterAnUpdate.wording.couldNotFinish",
+        "appliesOn": [
+          "mac"
+        ],
+        "ruling": "278.1"
+      },
+      {
+        "kind": "deployedFolderGone",
+        "mark": "goodToKnow",
+        "where": "the section, once Plantoir stopped showing the folder",
+        "says": "deployedFolderInBrowser.wording.stoppedFolderGone",
+        "ruling": "278.3"
+      },
+      {
+        "kind": "taskEndedBadly",
+        "mark": "moreSerious",
+        "where": "where a deploy, a preview or a new course says how it ended",
+        "says": "resultLine",
+        "ruling": "278.4"
+      },
+      {
+        "kind": "unitPlansNotShared",
+        "mark": "moreSerious",
+        "where": "the share's sheet",
+        "says": "unitPlanning.share.oneSheet.failed.says",
+        "ruling": "278.4"
+      },
+      {
+        "kind": "changeLeftPartWay",
+        "mark": "warning",
+        "where": "the section",
+        "says": "undo.savesOfSeveralPages.whenPuttingBackFails.wording",
+        "ruling": "278.5"
+      }
+    ],
+    "resultLine": {
+      "rule": "Ruling 278.4: the line that says how a deploy, a preview, a new course or a share ended badly is bold, in the ordinary text colour, after the red mark, which keeps its red. A sentence that gives the reason, or says what to correct, is not a result line: it keeps the look it has.",
+      "lines": [
+        "Something went wrong",
+        "Failed (exit {code})",
+        "unitPlanning.share.oneSheet.failed.says"
+      ],
+      "onWindowsAlso": [
+        "Some destinations failed"
+      ]
+    }
   },
   "problemMessages": {
     "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
