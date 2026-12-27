@@ -1904,11 +1904,10 @@ internal sealed class SectionVerbDialog
         _changeThatStopped = change;
         var body = ChangeLeftPartWayDialog.Body(left, "sectionVerbLeftPartWay");
         body.MinWidth = 420;
-        PageListTable? table = ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay");
-        if (table is not null) KeepTheButtonsInView(body, table);
+        if (ChangeLeftPartWayDialog.PutTheTableIn(body, left, "sectionVerbLeftPartWay") is { } table) KeepTheButtonsInView(body, table);
         SetContent(body);
         ChangeLeftPartWayDialog.SetTheButtons(_dialog, left);
-        if (table is null) FocusTheAnswer();   // a table takes the focus itself
+        if (!left.IsSaidInATable) FocusTheAnswer();   // a table takes the focus itself
         _leftIsFollowed?.Dispose();
         _leftIsFollowed = ChangeLeftPartWayDialog.Follow(_dialog, left);
     }

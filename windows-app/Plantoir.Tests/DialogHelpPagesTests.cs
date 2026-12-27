@@ -259,7 +259,7 @@ public class DialogHelpPagesTests
     [InlineData("SectionVerbDialog", "private void ShowThatTheFolderIsAway(", "FocusTheAnswer();")]
     [InlineData("SectionVerbDialog", "private void ShowThatTheSaveStopped(", "FocusTheAnswer();")]
     [InlineData("SectionVerbDialog", "private void ShowThatTheFrontPageIsBehind(", "FocusTheAnswer();")]
-    [InlineData("SectionVerbDialog", "private void ShowThatItIsLeftPartWay(", "if (table is null) FocusTheAnswer();")]
+    [InlineData("SectionVerbDialog", "private void ShowThatItIsLeftPartWay(", "if (!left.IsSaidInATable) FocusTheAnswer();")]
     [InlineData("SectionVerbDialog", "private void ShowWhatAnotherProgramChanged(", "if (table is null) FocusTheAnswer();")]
     [InlineData("SectionVerbDialog", "private void ShowResult(string said)", "FocusTheAnswer();")]
     [InlineData("CopyAPageDialog", "private async Task CopyNow()", "DialogButtons.FocusTheAnswer(_dialog);")]
