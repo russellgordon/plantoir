@@ -536,10 +536,19 @@ enum ScheduledDeployCleanup {
 
     /// The whole-course lease of each course of a group.
     static func leasesOfAGroup(_ courses: [Course], workingFolderURL: URL) -> [UndoStepLease] {
+        var folderNames: [String] = []
+        for course in courses {
+            folderNames.append(course.code)
+        }
+        return leasesOfAGroup(folderNames: folderNames, workingFolderURL: workingFolderURL)
+    }
+
+    /// The same, for courses known by their folders: a group in Archived.
+    static func leasesOfAGroup(folderNames: [String], workingFolderURL: URL) -> [UndoStepLease] {
         let folderPath: String = FolderIdentity.canonicalPath(workingFolderURL.path)
         var leases: [UndoStepLease] = []
-        for course in courses {
-            leases.append(UndoStepLease(folderPath: folderPath, courseCode: course.code.uppercased(), section: nil))
+        for folderName in folderNames {
+            leases.append(UndoStepLease(folderPath: folderPath, courseCode: folderName.uppercased(), section: nil))
         }
         return leases
     }
@@ -562,7 +571,7 @@ enum ScheduledDeployCleanup {
     /// read off the main actor. An outside assistant's session holds back no
     /// removal (#458's ruling 2), and neither does a preview only up there.
     @concurrent
-    nonisolated private static func isAnyBuiltElsewhere(_ leases: [UndoStepLease]) async -> Bool {
+    nonisolated static func isAnyBuiltElsewhere(_ leases: [UndoStepLease]) async -> Bool {
         for lease in leases {
             let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
                 .appendingPathComponent("courses", isDirectory: true)

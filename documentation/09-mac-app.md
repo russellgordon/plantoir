@@ -13817,8 +13817,7 @@ known only after the press, when its lease is read from disk, so it is said:
 group's name (ruling 57), which a busy Undo list says too.
 
 `archivedGroups` in `reference-shelf.json` says which group each archive's
-course was in, for Archived to draw (1002-c). Restore takes its entry out in
-its own step. Delete Archive writes nothing: an entry whose archive is neither
+course was in. Restore of one course takes its entry out in its own step. Delete Archive writes nothing: an entry whose archive is neither
 in Archived nor held for an Undo is pruned by the next change, as a placement
 of a missing folder is, so Undo Delete Archive finds it still there.
 
@@ -13827,6 +13826,23 @@ Obsidian, and Redo Remove Group while one is open in Obsidian: both by
 `ReferenceGroupObsidianHold.greys`, until Obsidian closes the course, with
 nothing asked (Russell's ruling 50). What is open is read again whenever Plantoir comes to the
 front, and once more at the press.
+
+**Archived shows the group, and Restore brings it back (#1002 c, rulings 23
+and 79).** `ArchivedShelf.rows` arranges `archivedItems` by `archivedGroups`: a
+group is told by its id, stands where its newest archive would, and holds the
+courses still in Archived. The group's row has one command, Restore, on its
+page, in its right-click menu and as File ▸ Restore from Archive
+(`WorkspaceModel.restoreArchivedGroup`). `CourseRestorer.restoreGroup` unpacks
+and checks every archive first, off the main actor, then makes ONE step with no
+course: per course what the restore of one course plans, then the shelf's file
+as one change (`ReferenceShelfStore.planGroupArrival`). A failure on any
+archive leaves all of them in Archived. Restore of a course INSIDE the group
+still brings that course alone back, to its school year.
+
+A step with no course now holds the courses its `createTree` ops name as well
+as its `removeTree` ops (`UndoStepLease.coursesMoved`): the Undo of this restore
+takes the courses out, so it waits while one is at work, and its Redo locks the
+courses it brings back, as Undo Remove Group does.
 
 **Where it is stored, and why there.** `courses/.internal/reference-shelf.json`
 (`ReferenceShelfStore`), beside `profile.json`, `timetable/` and `activity/`.

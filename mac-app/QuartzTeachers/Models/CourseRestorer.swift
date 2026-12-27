@@ -443,12 +443,7 @@ enum CourseRestorer {
             // u7-4 (`RestoreSwap`'s different-course check and
             // `WholeCourseRestore`'s `checkPayload`), made on the one staged
             // copy before anything moves, so Archived keeps its own words.
-            if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: item.courseCode) {
-                throw Problem.backupHoldsNoCopy(item.courseCode)
-            }
-            if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
-                throw Problem.backupSettingsUnreadable(item.courseCode)
-            }
+            try checkAnArchivedCourse(payload, courseCode: item.courseCode)
             whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(
@@ -506,6 +501,17 @@ enum CourseRestorer {
                 error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName
             )
             throw error
+        }
+    }
+
+    /// Throws unless `payload`, unpacked from Archived, is a copy of the
+    /// course with settings that can be read.
+    static func checkAnArchivedCourse(_ payload: URL, courseCode: String) throws {
+        if RestoreSwap.backupHoldsADifferentCourse(payload, expectedCode: courseCode) {
+            throw Problem.backupHoldsNoCopy(courseCode)
+        }
+        if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
+            throw Problem.backupSettingsUnreadable(courseCode)
         }
     }
 
@@ -764,7 +770,7 @@ enum CourseRestorer {
     /// The trail's line for a whole course from Archived that did not go
     /// ahead: a full disk and the unpacker's own words as the swap's engine
     /// said them, everything else as `WholeCourseRestore.noteLeftAsItWas`.
-    private static func noteArchivedCourseLeftAsItWas(
+    static func noteArchivedCourseLeftAsItWas(
         _ error: Error, unpackerSaid: String?, courseCode: String, archiveName: String
     ) {
         if let problem = error as? Problem {
@@ -815,7 +821,7 @@ enum CourseRestorer {
     /// the other doors' does (`JournaledWrite.perform`). The teacher reads
     /// the error's own line, as every other action shows it (the u7-6b2 fix
     /// review, MEDIUM 1).
-    private static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
+    static func noteNothingWasChangedIfTheListCouldNotTakeIt(_ error: Error, course: String, section: Int?) {
         guard let stepError = error as? JournaledStepError, stepError == .couldNotRecordTheStep else {
             return
         }
@@ -832,7 +838,7 @@ enum CourseRestorer {
     /// still at work is left alone. On the courses' own volume, so the
     /// step's take-in is one rename. Until fix 3 it was a hidden
     /// `courses/.<CODE>.plantoir-restore-<id>` that nothing swept.
-    private static func stagingWhereItIsSwept(
+    static func stagingWhereItIsSwept(
         _ coursesDirectoryURL: URL, courseCode: String, archiveName: String
     ) throws -> URL {
         let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)
@@ -862,7 +868,7 @@ enum CourseRestorer {
 
     /// Plans the archive's move to the held place into the step (#899
     /// u7-4); the held place is made first, and stays.
-    private static func planTheArchivesMove(_ archiveURL: URL, to heldZipURL: URL, into step: JournaledStep) throws {
+    nonisolated static func planTheArchivesMove(_ archiveURL: URL, to heldZipURL: URL, into step: JournaledStep) throws {
         try FileManager.default.createDirectory(
             at: heldZipURL.deletingLastPathComponent(), withIntermediateDirectories: true
         )
@@ -2484,6 +2490,37 @@ enum CourseRestorer {
             return Problem.courseRanOutOfSpace(courseCode)
         }
         return Problem.backupWillNotUnpack
+    }
+
+    /// What unpacking an archive off the main actor came to.
+    nonisolated struct Unpacked: Sendable {
+
+        // MARK: - Stored properties
+
+        /// The folder it held, or why there is none.
+        let payload: Result<URL, any Error>
+
+        /// The unpacker's own words when it failed, for the activity record.
+        let unpackerSaid: String?
+    }
+
+    /// `unpack`, away from the main actor.
+    @concurrent
+    nonisolated static func unpackOffTheMainActor(
+        _ archiveURL: URL, named expectedName: String, into staging: URL
+    ) async -> Unpacked {
+        var unpackerSaid: String? = nil
+        do {
+            let payload: URL = try unpack(
+                archiveURL, named: expectedName, into: staging,
+                whenTheUnpackerFails: { (said: String) in
+                    unpackerSaid = said
+                }
+            )
+            return Unpacked(payload: .success(payload), unpackerSaid: nil)
+        } catch {
+            return Unpacked(payload: .failure(error), unpackerSaid: unpackerSaid)
+        }
     }
 
     /// Unzips into the given staging folder and returns the payload — the

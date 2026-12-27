@@ -92,6 +92,8 @@ final class SidebarRowInTheListTests: XCTestCase {
                 situation.row = .backup
             case .archived:
                 situation.row = .archived
+            case .archivedGroup:
+                situation.row = .archivedGroup
             case .allBackups, nil:
                 situation.row = .none
             }

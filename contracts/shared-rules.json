@@ -23195,6 +23195,273 @@
           }
         ]
       },
+      "archived": {
+        "why": "#1002 c, rulings 23 (2026-12-22: \"Archived should show the same hierarchy as unarchived courses.\") and 79 (2026-12-23: Restore on an archived group restores every course in it, as one Undo step: \"Yes to both\").",
+        "rule": "Archived draws a group that Remove Group took there as a row of its own, with the shelf's own folder picture and a disclosure triangle, and its courses inside it. It is read from archivedGroups (file-formats.json -> referenceShelf.keys.archivedGroups): the WHOLE-COURSE archives in Archived whose entries carry one id are in that group, so two groups of the same name are two rows. The group stands where its newest archive would in Archived's own order (newest first), its courses inside keep that order, and every other archive is a row of its own, as it always was. A group with no archive left is not drawn, so an empty group that was removed is brought back by Undo alone. With no entry, or with the file unreadable, Archived is the flat list. A course inside the group keeps everything it has outside one: its page, its menu, its keys, and Restore, which brings it back alone, to its school year. Folded until the teacher opens it, and remembered with the window as the shelf's groups are. The Filter box narrows no part of Archived.",
+        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). Its one command is Restore: in its right-click menu, on its page, and as File > Restore from Archive. Its page is an archived course's page with the group's name and picture and the same line under it, and Restore alone: a group has no Delete Archive and no Show in Finder, since it is no file. Restore waits, grey (left out of the right-click menu), while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir).",
+        "restore": "Nothing is asked. ONE step with no course, action restoreFromArchive (Undo Restore from Archive): for each course the createTree and the archive's move to the held place that the restore of one course makes, then the shelf file's groups, placements and archivedGroups, planned as ONE change. The group comes back with its own id and name and every course that is still in it, never to a school year, and its entries go. Every archive is unpacked and checked BEFORE anything moves; all or none, so a failure on the way, a shelf file that cannot be changed included, leaves Archived and the shelf as they were. The courses are held until it ends, as Remove Group holds them. A course whose folder's name is taken comes back in the next free folder, as fromArchivedReferenceCases says; its name is judged in its group, where no other course can have it. A deploy that Remove Group turned off stays off, as when one course is restored. Undo takes every course out again and puts the archives and the group back in Archived; Redo does it again. The trail writes 'course restored from a backup' once for each course. Afterwards the group is open on the shelf and is the selected row. Refused because another change is under way: undo.wording's restoreCourse sentences with the group's name, as ruling 57 has it for Remove Group; every other failure says what the restore of the one course it happened to says.",
+        "shownNote": "archives are in Archived's own order, newest first; a section number makes it a section's archive. archivedGroups is by the archive's folder, for the file name it stands for. expect is Archived's rows from the top: a string is an archive on its own, an object a group and what it holds.",
+        "shownCases": [
+          {
+            "name": "no group was ever removed: the flat list",
+            "archives": [
+              {
+                "folder": "ICS3U-2025"
+              },
+              {
+                "folder": "MPM2D",
+                "section": 1
+              },
+              {
+                "folder": "MPM2D"
+              }
+            ],
+            "archivedGroups": {},
+            "expect": [
+              "ICS3U-2025",
+              "MPM2D section 1",
+              "MPM2D"
+            ]
+          },
+          {
+            "name": "a group stands where its newest course would, with every course in it",
+            "archives": [
+              {
+                "folder": "SNC2D"
+              },
+              {
+                "folder": "ICS3U-2025"
+              },
+              {
+                "folder": "MPM2D"
+              },
+              {
+                "folder": "ADA1O-REF"
+              }
+            ],
+            "archivedGroups": {
+              "ICS3U-2025": {
+                "id": "g-3f9a1c2e",
+                "name": "From colleagues"
+              },
+              "ADA1O-REF": {
+                "id": "g-3f9a1c2e",
+                "name": "From colleagues"
+              }
+            },
+            "expect": [
+              "SNC2D",
+              {
+                "id": "g-3f9a1c2e",
+                "title": "From colleagues",
+                "holds": [
+                  "ICS3U-2025",
+                  "ADA1O-REF"
+                ]
+              },
+              "MPM2D"
+            ]
+          },
+          {
+            "name": "two groups of one name, removed at different times, are two rows",
+            "archives": [
+              {
+                "folder": "ICS3U-2025"
+              },
+              {
+                "folder": "ADA1O-REF"
+              }
+            ],
+            "archivedGroups": {
+              "ICS3U-2025": {
+                "id": "g-3f9a1c2e",
+                "name": "From colleagues"
+              },
+              "ADA1O-REF": {
+                "id": "g-00000002",
+                "name": "From colleagues"
+              }
+            },
+            "expect": [
+              {
+                "id": "g-3f9a1c2e",
+                "title": "From colleagues",
+                "holds": [
+                  "ICS3U-2025"
+                ]
+              },
+              {
+                "id": "g-00000002",
+                "title": "From colleagues",
+                "holds": [
+                  "ADA1O-REF"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "an entry whose archive has gone draws nothing",
+            "archives": [
+              {
+                "folder": "ICS3U-2025"
+              }
+            ],
+            "archivedGroups": {
+              "ICS3U-2025": {
+                "id": "g-3f9a1c2e",
+                "name": "From colleagues"
+              },
+              "ADA1O-REF": {
+                "id": "g-3f9a1c2e",
+                "name": "From colleagues"
+              },
+              "SNC2D": {
+                "id": "g-00000002",
+                "name": "Gone"
+              }
+            },
+            "expect": [
+              {
+                "id": "g-3f9a1c2e",
+                "title": "From colleagues",
+                "holds": [
+                  "ICS3U-2025"
+                ]
+              }
+            ]
+          }
+        ],
+        "restoreNote": "Run against REAL folders. remove is Remove Group on file's group, which puts it in Archived; restoredAlone are courses then restored one by one; arrives are courses that then land by their school year; then Restore on the group. expectGroups is where every course on the shelf then is, by folder; expectShownAs the names a teacher reads, where they are worth saying. Nothing of the group is left in Archived.",
+        "restoreCases": [
+          {
+            "name": "both courses come back in the group they were in",
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-3f9a1c2e",
+                  "name": "From colleagues"
+                }
+              ],
+              "placements": {
+                "ICS3U-2025": "g-3f9a1c2e",
+                "ADA1O-REF": "g-3f9a1c2e"
+              }
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              },
+              {
+                "folder": "ADA1O-REF",
+                "code": "ADA1O",
+                "year": null
+              }
+            ],
+            "remove": "From colleagues",
+            "restoredAlone": [],
+            "arrives": [],
+            "expectGroupNames": [
+              "From colleagues"
+            ],
+            "expectGroups": {
+              "ICS3U-2025": "From colleagues",
+              "ADA1O-REF": "From colleagues"
+            }
+          },
+          {
+            "name": "a course restored alone first is by its school year and stays there; the group brings back the other",
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-3f9a1c2e",
+                  "name": "From colleagues"
+                }
+              ],
+              "placements": {
+                "ICS3U-2025": "g-3f9a1c2e",
+                "ADA1O-REF": "g-3f9a1c2e"
+              }
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              },
+              {
+                "folder": "ADA1O-REF",
+                "code": "ADA1O",
+                "year": null
+              }
+            ],
+            "remove": "From colleagues",
+            "restoredAlone": [
+              "ICS3U-2025"
+            ],
+            "arrives": [],
+            "expectGroupNames": [
+              "From colleagues"
+            ],
+            "expectGroups": {
+              "ICS3U-2025": "2025–26",
+              "ADA1O-REF": "From colleagues"
+            }
+          },
+          {
+            "name": "a folder's name taken since: both are kept, and the one coming back keeps its own name in its group",
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-3f9a1c2e",
+                  "name": "From colleagues"
+                }
+              ],
+              "placements": {
+                "ICS3U-2025": "g-3f9a1c2e",
+                "ADA1O-REF": "g-3f9a1c2e"
+              }
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              },
+              {
+                "folder": "ADA1O-REF",
+                "code": "ADA1O",
+                "year": null
+              }
+            ],
+            "remove": "From colleagues",
+            "restoredAlone": [],
+            "arrives": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              }
+            ],
+            "expectGroupNames": [
+              "From colleagues"
+            ],
+            "expectGroups": {
+              "ICS3U-2025": "2025–26",
+              "ICS3U-2025 2": "From colleagues",
+              "ADA1O-REF": "From colleagues"
+            },
+            "expectShownAs": {
+              "ICS3U-2025": "ICS3U",
+              "ICS3U-2025 2": "ICS3U"
+            }
+          }
+        ]
+      },
       "undoSequences": {
         "rule": "#1143: however many changes a teacher makes to the groups, Undo takes back every one, in order, from any start, a folder with no shelf file included; with no file at the start there is no file at the end. Each case: a working folder with three reference courses, ICS3U-2025 (ICS3U) and MPM2D-2025 (MPM2D) of the 2025 school year and ADA1O-REF (ADA1O) with none; `file` written at the shelf's path (null: no file); each act made through the app's own command, then Edit > Undo once per act, then Redo once per act, then Undo once per act again. Every Undo answers undone and every Redo redone. After each, the file holds the same JSON values as it did at that point the first time (no file where there was none), so a step made on a file already there is compared by values (the member rule may put a member back in another place) and the step that made the file by the file being gone. file-formats.json -> referenceShelf.writing.newFile is what makes this hold.",
         "acts": "{newGroup: name} is New Group..., with thenMove (a course's folder) from inside that course's Move to Group submenu; {renameGroup: the title shown, to: name} is Rename Group...; {move: folder, to: a made group's name, or null for its school year} is Move to Group; {removeGroup: name} is Remove Group.",
@@ -31907,7 +32174,7 @@
       "folderIsAway": "The working folder is on a drive that is not connected, as the last look found it (ruling 225.5): whileTheFolderIsAway. False for a folder gone for any other reason, and before the first look has answered.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
-      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf).",
+      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf), archivedGroup (a group's own row in Archived, referenceCourses.groups.archived).",
       "keptForReference": "The selected course, or the selected section's course, is kept for reference.",
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
@@ -32479,6 +32746,38 @@
         "enabled": [
           "courseShowInFinder",
           "deleteArchive",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A group in Archived (#1002 c, ruling 79): Restore from Archive brings back every course in it, and nothing else acts on it, since it is no file and no course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archivedGroup"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "restoreFromArchive"
+        ]
+      },
+      {
+        "why": "A group in Archived while the restore of any one of its courses waits (referenceCourses.groups.archived.theGroupsRow).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archivedGroup",
+          "structuralHold": true
+        },
+        "enabled": [
           "importCoursesForReference",
           "newCourse",
           "openRecent",
@@ -34163,6 +34462,7 @@
       { "row": "backup", "item": "deleteBackup" },
       { "row": "archived", "item": "deleteArchive" },
       { "row": "referenceGroup", "item": "removeGroup" },
+      { "row": "archivedGroup", "item": null },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
@@ -34176,6 +34476,7 @@
         { "row": "backup", "item": null },
         { "row": "archived", "item": null },
         { "row": "referenceGroup", "item": "removeGroup" },
+        { "row": "archivedGroup", "item": null },
         { "row": "allBackups", "item": null },
         { "row": "none", "item": null }
       ]
@@ -34192,6 +34493,7 @@
         { "why": "A school year's own group is named by its year.", "row": "referenceGroup", "groupKind": "year", "item": null },
         { "why": "A backup has no name to change.", "row": "backup", "item": null },
         { "why": "Nor has an archive.", "row": "archived", "item": null },
+        { "why": "Nor can a group in Archived be renamed there.", "row": "archivedGroup", "item": null },
         { "why": "Nor All Backups.", "row": "allBackups", "item": null },
         { "why": "Nothing selected.", "row": "none", "item": null }
       ]
@@ -64176,7 +64478,7 @@
       {"name": "with Open Recent empty a moved folder is not reached", "atThePath": "nothing", "recents": [], "reached": "none"},
       {"name": "an Open Recent entry leading into a Trash is not reached", "atThePath": "nothing", "recents": [{"carries": "sameId", "inTrash": true}], "reached": "none"}
     ],
-    "holdCasesHow": "#899 u7-12: an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (file-formats.json undoJournal.stepKeys.holds: section, that section of the step's course; course, the whole course; absent with no course: every course folder its removeTree ops name, each as a whole course, and none when they name none, #1127), through the same registry an action takes it (WorkLeaseRegistry: a build lease, of the section or course-wide, written while the move runs and removed when it ends, however it ends), and while anything else holds that lease the step is not available: the menu answer is heldElsewhere with the step, greyed with its title, never chosen and then refused. What holds a section: another program's lease of any kind but preview (build, publish, assist) that names the section or names no sections (it holds the whole course); in this copy, a preview being built or a deploy of that section, the in-app assistant working on that section, a whole-course restore, a Rename Course or Rename folder of the course, or another Undo or Redo holding it, or (#899 M2) a Rename Unit Word of the course (thisCopy what: renameUnitWord). What holds a course: any of those for any section of the course. (#1127) A step with no course holds, each as a whole course, every course folder (courses/<name>, exactly two parts) its removeTree ops name, and nothing else: it is not available while ANY of them is held, an Undo or Redo of it takes all of them or none (one found held after the take lets every one go), a recovery that may move it holds all of them while it runs, and all are let go when it ends, however it ends. One that names no course folder (a preference, the Reference Courses shelf's file) holds nothing and is never held. (#1193) A Rename Course step, the one that moves a course's own folder (a move with a listing from courses/<OLD> to courses/<NEW>), holds BOTH codes, each as a whole course, read from that move and not from its course key, which names the new code alone: its Undo and its Redo are not available while either is held, take both or neither, a recovery that may move it holds both, and both are let go when it ends. (#899 M4, Round 26) A preview that is up and only being looked at holds nothing, in this copy or another program (a preview lease): it serves pages already built and reads none of the course's files until the teacher asks for it again, and Round 26 has the settings changed in one window undone from a second window that is previewing; a preview being BUILT holds its section (what: previewBuild; another program's build lease). Each availability case: step is the step's course, section and holds; held lists what is held, by anotherProgram (a lease file of kind, naming sections or none) or by thisCopy (what: preview, deploy, assistantWorking of a section, renameCourse, restoreCourse or backup of TST1O; since u7-12b a course being copied into a backup holds the whole course, so a backup never catches a half-moved section); available is the Undo's answer. Each move case also has move (undo or redo of the one step), changedByHand (the page changed since, so the move refuses), heldOnlyAfterTheMenu (the holder appears after the answer and before the move: the backstop, refused with anotherChangeIsUnderWay, never a new sentence), heldAfterTheJudging (u7-12b: the holder appears after the move has judged the step and before it takes the lease, so the look after taking finds it; the same answer, and the lease let go), whileItRuns (another program asking for the section is told it is held), ends (the outcome) and afterwards (free: nothing of the move's lease is left). #1127: a step with removes is one step with no course, no section and no holds, holding one removeTree for each course folder courses/<name> it lists, in that order (each made first, with a page); shelf: true is one with no course that changes only courses/.internal/reference-shelf.json. asked redo: the step is undone first and available is the Redo's answer (absent: the Undo's). course on a holder is the course it holds (absent: TST1O). For a step with removes, whileItRuns held means EVERY course it lists is told it is held, changedByHand changes a page of the LAST course it lists, and afterwards free means no lease of any of them is left. #1193: a step with renamedFrom is a Rename Course step: its course is the NEW code, renamedFrom the old one, whose folder is made first, with a page, and moved; whileItRuns held means both codes are told they are held, and afterwards free means no lease of either is left.",
+    "holdCasesHow": "#899 u7-12: an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (file-formats.json undoJournal.stepKeys.holds: section, that section of the step's course; course, the whole course; absent with no course: every course folder its removeTree ops name, each as a whole course, and none when they name none, #1127), through the same registry an action takes it (WorkLeaseRegistry: a build lease, of the section or course-wide, written while the move runs and removed when it ends, however it ends), and while anything else holds that lease the step is not available: the menu answer is heldElsewhere with the step, greyed with its title, never chosen and then refused. What holds a section: another program's lease of any kind but preview (build, publish, assist) that names the section or names no sections (it holds the whole course); in this copy, a preview being built or a deploy of that section, the in-app assistant working on that section, a whole-course restore, a Rename Course or Rename folder of the course, or another Undo or Redo holding it, or (#899 M2) a Rename Unit Word of the course (thisCopy what: renameUnitWord). What holds a course: any of those for any section of the course. (#1127) A step with no course holds, each as a whole course, every course folder (courses/<name>, exactly two parts) its removeTree ops name (and, since #1002 c, its createTree ops: Restore on a group in Archived), and nothing else: it is not available while ANY of them is held, an Undo or Redo of it takes all of them or none (one found held after the take lets every one go), a recovery that may move it holds all of them while it runs, and all are let go when it ends, however it ends. One that names no course folder (a preference, the Reference Courses shelf's file) holds nothing and is never held. (#1193) A Rename Course step, the one that moves a course's own folder (a move with a listing from courses/<OLD> to courses/<NEW>), holds BOTH codes, each as a whole course, read from that move and not from its course key, which names the new code alone: its Undo and its Redo are not available while either is held, take both or neither, a recovery that may move it holds both, and both are let go when it ends. (#899 M4, Round 26) A preview that is up and only being looked at holds nothing, in this copy or another program (a preview lease): it serves pages already built and reads none of the course's files until the teacher asks for it again, and Round 26 has the settings changed in one window undone from a second window that is previewing; a preview being BUILT holds its section (what: previewBuild; another program's build lease). Each availability case: step is the step's course, section and holds; held lists what is held, by anotherProgram (a lease file of kind, naming sections or none) or by thisCopy (what: preview, deploy, assistantWorking of a section, renameCourse, restoreCourse or backup of TST1O; since u7-12b a course being copied into a backup holds the whole course, so a backup never catches a half-moved section); available is the Undo's answer. Each move case also has move (undo or redo of the one step), changedByHand (the page changed since, so the move refuses), heldOnlyAfterTheMenu (the holder appears after the answer and before the move: the backstop, refused with anotherChangeIsUnderWay, never a new sentence), heldAfterTheJudging (u7-12b: the holder appears after the move has judged the step and before it takes the lease, so the look after taking finds it; the same answer, and the lease let go), whileItRuns (another program asking for the section is told it is held), ends (the outcome) and afterwards (free: nothing of the move's lease is left). #1127: a step with removes is one step with no course, no section and no holds, holding one removeTree for each course folder courses/<name> it lists, in that order (each made first, with a page); shelf: true is one with no course that changes only courses/.internal/reference-shelf.json. asked redo: the step is undone first and available is the Redo's answer (absent: the Undo's). course on a holder is the course it holds (absent: TST1O). For a step with removes, whileItRuns held means EVERY course it lists is told it is held, changedByHand changes a page of the LAST course it lists, and afterwards free means no lease of any of them is left. #1193: a step with renamedFrom is a Rename Course step: its course is the NEW code, renamedFrom the old one, whose folder is made first, with a page, and moved; whileItRuns held means both codes are told they are held, and afterwards free means no lease of either is left.",
     "holdCases": [
       {"name": "a section step while another program previews its section is available", "step": {"course": "TST1O", "section": 1, "holds": "section"}, "held": [{"by": "anotherProgram", "kind": "preview", "sections": [1]}], "available": true},
       {"name": "a section step while another program builds its section is not available", "step": {"course": "TST1O", "section": 1, "holds": "section"}, "held": [{"by": "anotherProgram", "kind": "build", "sections": [1]}], "available": false},

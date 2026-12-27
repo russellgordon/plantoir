@@ -684,6 +684,45 @@ nonisolated enum ReferenceShelfStore {
         }
     }
 
+    /// Plans a group's return from Archived into the restore's own step, as
+    /// ONE change (#1002): the group with its own id and name, a placement
+    /// for each course (`archiveNames`, by the folder it comes back in), and
+    /// their `archivedGroups` entries gone. The caller holds the shelf's lock
+    /// (`HeldLock`) until the step is made. Throws, with the sentence, when
+    /// the file cannot be read or changed, and when one of the archives is no
+    /// longer in that group.
+    static func planGroupArrival(
+        of group: ReferenceShelf.MadeGroup,
+        archiveNames: [String: String],
+        coursesDirectoryURL: URL,
+        into step: JournaledStep
+    ) throws {
+        let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
+            for archiveName in archiveNames.values where arrangement.archivedGroups[archiveName]?.id != group.id {
+                return ReferenceGroupWording.couldNotSaveGroups
+            }
+            if arrangement.group(withID: group.id) == nil {
+                arrangement.groups.append(group)
+            }
+            for (folderName, archiveName) in archiveNames {
+                arrangement.keptPlacementEntries.removeValue(forKey: folderName)
+                arrangement.placements[folderName] = group.id
+                arrangement.archivedGroups.removeValue(forKey: archiveName)
+            }
+            return nil
+        }
+        switch decision {
+        case .refused(let sentence):
+            throw ReferenceShelfRefusal(sentence: sentence)
+        case .unchanged:
+            return
+        case .write(let newData, let oldData, _):
+            ReferenceShelfStore.planWrite(
+                newData, over: oldData, at: ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL), into: step
+            )
+        }
+    }
+
     /// Takes a made group and every placement in it out of `arrangement`.
     private static func takeOut(_ group: ReferenceShelf.MadeGroup, from arrangement: inout ReferenceShelf.Arrangement) {
         var groups: [ReferenceShelf.MadeGroup] = []

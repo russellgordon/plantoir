@@ -176,15 +176,16 @@ enum ReferenceCourseUpkeep {
         ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
     }
 
-    /// After an Undo of a step with no course (#1127): every reference
-    /// course it brought back locked again, as `lockAfterAnUndoOrRedo` locks
+    /// After an Undo or a Redo of a step with no course (#1127; Redo of a
+    /// group's Restore from Archive, #1002): every reference course it
+    /// brought back locked again, as `lockAfterAnUndoOrRedo` locks
     /// the one course of any other step. The walk is off the main actor; its
     /// caller still holds every one of these courses, so nothing else opens
     /// one before it is locked.
     static func lockCoursesBroughtBack(
-        byAnUndoOf step: UndoStep, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+        byAMoveOf step: UndoStep, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) async {
-        for courseName in UndoStepLease.coursesRemoved(byAStepWithNoCourse: step) {
+        for courseName in UndoStepLease.coursesMoved(byAStepWithNoCourse: step) {
             guard let folder = step.workingFolder,
                   let locked = await lockIfKeptForReference(courseName, in: folder, resolveRoot: resolveRoot),
                   !locked.outcome.isQuiet else {
