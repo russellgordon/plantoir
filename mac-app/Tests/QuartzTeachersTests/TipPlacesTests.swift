@@ -626,6 +626,19 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// A window opening with its sidebar hidden, asked before its first
+    /// layout has hidden it: no tip comes, and none is used up.
+    func testNoTipBeforeAHiddenSidebarIsLaidOut() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let screen: ScreenUnderTest = show(SplitPage(shown: Shown()), workspace: workspace, model: model)
+        model.placeIsHere(UUID(), for: .findAnswersInHelp, in: workspace, isReady: true)
+        model.askNow()
+        XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is hidden by now")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.findAnswersInHelp.rawValue), "it still comes in its turn")
+    }
+
     /// None in a window behind; it comes when that window comes to the front.
     func testNoTipInAWindowBehind() throws {
         let model: TipsModel = try model(leaving: .seeWhatYourCourseCovers)

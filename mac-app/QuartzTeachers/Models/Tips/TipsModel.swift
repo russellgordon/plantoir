@@ -353,6 +353,10 @@ final class TipsModel {
         if !window.isVisible || window.attachedSheet != nil {
             return
         }
+        // A window that opens with its sidebar hidden hides it in its first
+        // layout. Asked before that, the sidebar is not hidden yet, and a tip
+        // would come there, go at once, and be seen for good.
+        window.layoutIfNeeded()
         var placeOfTip: [PlantoirTip: UUID] = [:]
         for (number, place) in places {
             guard place.isReady, let itsWindow = place.workspace?.window, itsWindow === window else {
