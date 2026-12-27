@@ -38,6 +38,7 @@ import errno
 import launcher_test_trail  # noqa: E402,F401  every launcher run here keeps its trail in a temp folder (#738)
 import hashlib
 import html
+import ast
 import io
 import json
 import os
@@ -781,6 +782,229 @@ class WhereItIsWritten(unittest.TestCase):
                 self.assertIsNotNone(course.write_tab(printer=said.append))
             self.assertEqual(said, [])
             self.assertEqual(printed.getvalue(), "")
+
+
+# === The settings the map is made from (#811, ruling 269.6) ===================
+
+def the_settings_rule() -> dict:
+    return coverage_tab_contract()["tab"]["settingsTheMapIsMadeFrom"]
+
+
+def _is_the_settings(node, names) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in names
+    return isinstance(node, ast.Attribute) and node.attr == "config"
+
+
+class SettingsReadBeforeTheMap:
+    """
+    Every key of course_config.json the build reads before its map is made,
+    found in the source: `build_section_site` down to its call of
+    `make_the_coverage_tab`, and every function of ours that is handed the
+    settings there, followed all the way down. `keys` maps each key to the
+    functions that read it, `unnamed` holds the functions that read a key
+    this cannot see the name of.
+
+    What it cannot see: settings carried off under a name of their own (put
+    in a list, or kept in a module's variable) and read there.
+    """
+
+    def __init__(self):
+        self.keys = {}
+        self.unnamed = set()
+        self.functions = {}
+        self.constants = {}
+        self.visited = set()
+        for path in sorted(scripts_dir.glob("*.py")):
+            if path.stem.startswith("test_"):
+                continue
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                if isinstance(node, ast.FunctionDef):
+                    self.functions[(path.stem, node.name)] = node
+                elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            self.constants[(path.stem, target.id)] = node.value.value
+        build = self.functions[("build_site", "build_section_site")]
+        last_line = None
+        for node in ast.walk(build):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "make_the_coverage_tab"):
+                last_line = node.end_lineno
+        self.look_in("build_site", build, {"config"}, last_line)
+        # The preflight is handed the file's bytes and parses them itself.
+        self.look_in("build_site", self.functions[("build_site", "_preflight")], {"cfg"}, None)
+
+    def note(self, module, node, function):
+        name = None
+        if isinstance(node, ast.Constant):
+            name = node.value
+        elif isinstance(node, ast.Name):
+            name = self.constants.get((module, node.id))
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            name = self.constants.get((node.value.id, node.attr))
+        if isinstance(name, str):
+            self.keys.setdefault(name, set()).add(function)
+        else:
+            self.unnamed.add(function)
+
+    def look_in(self, module, function, names, last_line):
+        visit = (module, function.name, tuple(sorted(names)))
+        if visit in self.visited:
+            return
+        self.visited.add(visit)
+        for node in ast.walk(function):
+            if last_line is not None and getattr(node, "lineno", 0) > last_line:
+                continue
+            if isinstance(node, ast.Subscript) and _is_the_settings(node.value, names):
+                self.note(module, node.slice, function.name)
+            elif isinstance(node, ast.Compare) and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+                if _is_the_settings(node.comparators[0], names):
+                    self.note(module, node.left, function.name)
+            elif isinstance(node, ast.Call):
+                called = node.func
+                target = None
+                if isinstance(called, ast.Name):
+                    target = (module, called.id)
+                elif isinstance(called, ast.Attribute):
+                    if called.attr in ("get", "pop", "setdefault") and _is_the_settings(called.value, names):
+                        self.note(module, node.args[0], function.name)
+                    if isinstance(called.value, ast.Name):
+                        target = (called.value.id, called.attr)
+                if target in self.functions:
+                    self.follow(target, node, names)
+
+    def follow(self, target, call, names):
+        definition = self.functions[target]
+        parameters = []
+        for argument in definition.args.posonlyargs + definition.args.args:
+            parameters.append(argument.arg)
+        handed = set()
+        for place, value in enumerate(call.args):
+            if place < len(parameters) and _is_the_settings(value, names):
+                handed.add(parameters[place])
+        for keyword in call.keywords:
+            if keyword.arg is not None and _is_the_settings(keyword.value, names):
+                handed.add(keyword.arg)
+        if handed:
+            self.look_in(target[0], definition, handed, None)
+
+
+class TheSettingsTheMapIsMadeFrom(unittest.TestCase):
+
+    # The functions that read a key from a parameter or a list of their own,
+    # with the keys they read. `_settings_changes` compares every member, to
+    # report what the preflight changed, and builds with none of them.
+    READ_BY_ANOTHER_NAME = {
+        "_settings_changes": [],
+        "_resolve_section_switch": ["include_curriculum_coverage"],
+        "resolve_show_section_marker": ["show_section_marker", "show_section_in_title",
+                                        "showSectionMarkerInTitle", "showSectionMarker"],
+    }
+
+    # Each folder's page addresses an expectation of its own, so a folder that
+    # counts differently shows on the map.
+    ADDRESSED_IN = {"Tasks": "A1.1", "Tests": "A1.2", "Concepts": "A1.3", "Welcome.md": "A1.4",
+                    "Labs": "A1.5"}
+
+    def setUp(self):
+        use_the_repository_contracts()
+
+    def test_every_setting_read_before_the_map_is_in_the_contract(self):
+        rule = the_settings_rule()
+        read = SettingsReadBeforeTheMap()
+        self.assertEqual(read.unnamed, set(self.READ_BY_ANOTHER_NAME),
+                         "a function reads a setting this test cannot name")
+        found = set(read.keys)
+        for keys in self.READ_BY_ANOTHER_NAME.values():
+            found.update(keys)
+        self.assertEqual(sorted(found), sorted(list(rule["keys"]) + list(rule["readButNotCompared"])),
+                         "say in coverageTab.tab.settingsTheMapIsMadeFrom whether the map is made from it")
+        self.assertEqual(set(rule["keys"]) & set(rule["readButNotCompared"]), set())
+
+    def a_section(self, root: Path, settings: dict, on_disk: dict):
+        """The case's course as a build of section 1 lays it out: what is on
+        disk and not taken out is copied, since a build lists what it finds."""
+        content_root = root / "content"
+        page = "---\npublish: true\n---\n"
+        excluded = settings.get("excluded_items") or {}
+        for folder in on_disk["shared_folders"]:
+            if folder in (excluded.get("shared") or []):
+                continue
+            if folder == "Curriculum":
+                for code in list(self.ADDRESSED_IN.values()) + ["A1.9", "A1"]:
+                    write(content_root / folder / f"{code}.md", page)
+            elif folder == "College Board":
+                write(content_root / folder / "1.A.md", page)
+            else:
+                write(content_root / folder / f"A page in {folder}.md", page + f"![[{self.ADDRESSED_IN.get(folder, 'A1.9')}]]\n")
+        for name in on_disk["shared_files"]:
+            if name not in (excluded.get("shared") or []):
+                write(content_root / name, page + f"![[{self.ADDRESSED_IN.get(name, 'A1.9')}]]\n")
+        links = "[[Welcome]]\n"
+        for folder in on_disk["shared_folders"]:
+            links += f"[[A page in {folder}]]\n"
+        for folder in on_disk["per_section_folders"]:
+            if folder not in (excluded.get("per_section") or []):
+                own = links if folder == "All Classes" else "![[A1.5]]\n"
+                write(content_root / folder / f"A class in {folder}.md", page + own)
+        return content_root
+
+    def the_map(self, root: Path, settings: dict, on_disk: dict):
+        """What the build writes as `madeWith`, and what its map says."""
+        content_root = self.a_section(root, settings, on_disk)
+        plan = build_site.plan_coverage_maps(content_root, build_site.configured_curriculum_folders(settings))
+        class_folders = build_site.class_folder_names(settings)
+        graded, configured = build_site.graded_folder_names(settings)
+        build_site.set_coverage_titles([title for _, title in plan])
+        taught = build_site._pages_the_course_teaches(content_root, class_folders)
+        build_site.forget_vault_sources(root)
+        answer = build_site.coverage_as_if_published(content_root, root, plan, class_folders,
+                                                     graded, configured, taught, [])
+        shown = []
+        for one_map in answer["maps"]:
+            shown.append((one_map["title"], one_map["folder"], one_map["covered_by"],
+                          {code: bool(pages) for code, pages in one_map["assessed_by"].items()}))
+        return build_site.settings_the_map_is_made_from(settings, content_root, plan, class_folders), shown
+
+    def test_every_case(self):
+        """The record is the case's, and a map that comes out different is
+        always one whose settings the case says have changed."""
+        rule = the_settings_rule()
+        self.assertGreaterEqual(len(rule["cases"]), 29)
+        differing = 0
+        for case in rule["cases"]:
+            with self.subTest(case["name"]), tempfile.TemporaryDirectory() as temp:
+                then = {**rule["commonSettings"], **case["settingsWhenMade"]}
+                now = {**rule["commonSettings"], **case["settingsNow"]}
+                on_disk = {}
+                for key in rule["commonSettings"]:
+                    on_disk[key] = list(rule["commonSettings"][key])
+                    for name in then[key] + now[key]:
+                        if name not in on_disk[key]:
+                            on_disk[key].append(name)
+                made_with, shown_then = self.the_map(Path(temp) / "then", then, on_disk)
+                _, shown_now = self.the_map(Path(temp) / "now", now, on_disk)
+                self.assertEqual(made_with, case["madeWith"])
+                if shown_then != shown_now:
+                    differing += 1
+                    self.assertTrue(case["changed"], "the map would come out different")
+        self.assertGreaterEqual(differing, 14, "the course shows too few changes to prove anything")
+
+    def test_the_record_carries_them_from_the_builds_own_settings(self):
+        settings = {"graded_folders": ["Tasks"], "class_folder": " All Classes ",
+                    "excluded_items": {"shared": ["Old tests"], "per_section": ["Labs"]}}
+        with tempfile.TemporaryDirectory() as temp:
+            record = the_anti_drift_course(temp).write_tab(config=settings)
+        self.assertEqual(record["madeWith"]["marks"]["chosen"], ["Tasks"])
+        self.assertEqual(record["madeWith"]["classPages"], {"chosen": "All Classes", "used": ["All Classes"]})
+        self.assertEqual(record["madeWith"]["takenOut"], {"shared": ["Old tests"], "perSection": ["Labs"]})
+
+    def test_what_a_build_writes_in_the_settings_is_never_compared(self):
+        """The lists a build adds a new folder to, after its map has started."""
+        rule = the_settings_rule()
+        for key in ("shared_folders", "shared_files", "per_section_folders", "per_section_files", "expandable"):
+            self.assertIn(key, rule["readButNotCompared"])
 
 
 class TwoMaps(unittest.TestCase):

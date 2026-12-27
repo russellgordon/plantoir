@@ -2262,9 +2262,25 @@ notes the names at the top right after its start (`_names_at_the_top`), and a
 reader that has them compares them with the names there now and leaves the
 folder's times alone. With them it also passes over `course_config.json` and
 `course_config.backup.json` at the top: a build that finds a new folder adds it
-to the settings after its start, and the line is about pages. So a Save in
-Course Settings does not bring the line either. A deploy is not told apart this way: it builds once more than it need, which is
-the safe direction.
+to the settings after its start, and the line is about pages. A deploy is not
+told apart this way: it builds once more than it need, which is the safe
+direction.
+
+**The settings the map is made from** (`madeWith`, #811, ruling 269.6). A few
+settings do change the map: the folders ticked under Marks, the curriculum
+folders, the folder that holds class pages, and what is taken out of the
+website. The build writes those into the record as it used them
+(`settings_the_map_is_made_from`), with the folders it went by where a setting
+said nothing, so a tick taken back is no change. The tab compares them with
+the settings now, and says so in a line of its own when no page has changed.
+`coverageTab.tab.settingsTheMapIsMadeFrom` is the list, the comparison and the
+cases. The copy lists (`shared_folders` and the like) are left out: a build
+adds what it finds to them after its map has started, and beyond that they say
+nothing `excluded_items` and the folder itself do not. `test_coverage_tab.py`
+reads the build's source and fails when it reads a setting before its map that
+the contract does not name, so a new one must be put on one side or the other.
+Rejected: the settings file's own time, which every Save moves, and so does a
+build.
 
 **What clears it.** Every build replaces it. The launchers' clearing of a
 course's built output (`link_course_build_output`: no link, a wrong link,

@@ -121,6 +121,10 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
     /// them in place of asking the course folder's own time.
     let topNames: [String]?
 
+    /// The course's settings the map was made from, so the tab can tell when
+    /// one of them has changed (#811); nil when the record does not say.
+    let madeWith: CoverageMapMadeWith?
+
     /// The page's file name in the folder, or nil when there is no map.
     let page: String?
 
@@ -177,6 +181,7 @@ nonisolated struct CoverageTabRecord: Equatable, Sendable {
             startedNs: startedNs,
             // All or nothing: a list holding anything but text is no list.
             topNames: object["topNames"] as? [String],
+            madeWith: CoverageMapMadeWith.parse(object["madeWith"]),
             page: object["page"] as? String,
             siteMapSwitchedOn: (object["siteMapSwitchedOn"] as? Bool) ?? true,
             hiddenPagesCounted: (object["hiddenPagesCounted"] as? Int) ?? 0,
@@ -547,8 +552,9 @@ nonisolated enum CoverageItem {
     }
 }
 
-/// Whether the map may be out of date, from `BuildFreshness.changedSince`
-/// over the map's own start (#768's rule, not a second one).
+/// Whether the map may be out of date: from `BuildFreshness.changedSince`
+/// over the map's own start (#768's rule, not a second one), and, when no
+/// page has changed, from the settings the map was made with (#811).
 nonisolated enum CoverageChange: String, Sendable {
     /// Nothing in the course changed after the map's build started.
     case none
@@ -556,6 +562,9 @@ nonisolated enum CoverageChange: String, Sendable {
     case pages
     /// The map's build is dated later than now (`RebuildReason.clock`).
     case clock
+    /// No page did, and a setting the map is made from has
+    /// (`CoverageMapMadeWith.hasChanged`).
+    case settings
     /// The record has no start time, so nobody can tell.
     case unknown
     /// A new map's walk has not come back yet: no line, and not a claim
@@ -744,6 +753,8 @@ nonisolated enum CoverageTabDisplay {
                     lines.append("changedSince")
                 case .clock, .unknown:
                     lines.append("mayBeOutOfDate")
+                case .settings:
+                    lines.append("settingsChangedSince")
                 case .none, .notKnownYet:
                     break
                 }
@@ -806,6 +817,7 @@ nonisolated enum CoverageTabWording {
     static let couldNotMakeAgain: String = "The map could not be made again this time."
     static let couldNotMake: String = "The map could not be made this time."
     static let changedSince: String = "Pages in the course have changed since then, so the map may be out of date."
+    static let settingsChangedSince: String = "The course’s settings have changed since then, so the map may be out of date."
     static let mayBeOutOfDate: String = "Plantoir cannot tell whether pages have changed since then, so the map may be out of date."
     static let deploying: String = "This section is being deployed. If its website is built again, the map is made again with it."
     static let elsewhere: String = "Another program is building this course just now. If it builds this section, the map is made again with it."
@@ -834,7 +846,9 @@ nonisolated enum CoverageTabWording {
 
     /// The lines drawn as a caution (`coverageTab.tab.cautionLines`): each
     /// says the map on screen may be out of date.
-    static let cautionLines: Set<String> = ["olderMap", "olderMapNoTime", "changedSince", "mayBeOutOfDate"]
+    static let cautionLines: Set<String> = [
+        "olderMap", "olderMapNoTime", "changedSince", "settingsChangedSince", "mayBeOutOfDate",
+    ]
 
     // MARK: - Functions
 
@@ -872,6 +886,8 @@ nonisolated enum CoverageTabWording {
             text = reason
         case "changedSince":
             text = changedSince
+        case "settingsChangedSince":
+            text = settingsChangedSince
         case "mayBeOutOfDate":
             text = mayBeOutOfDate
         case "deploying":

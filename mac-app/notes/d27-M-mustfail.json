@@ -1,0 +1,156 @@
+[
+ {
+  "row": 1,
+  "what": "the folders ticked under Marks are not compared",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if marksAreChanged(by: now.marks) {",
+  "replace": "if marksAreChanged(by: settings.marks) {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 2,
+  "what": "the curriculum folders are not compared",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if curriculumIsChanged(by: now.curriculum) {",
+  "replace": "if curriculumIsChanged(by: settings.curriculum) {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 3,
+  "what": "the folder that holds class pages is not compared",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if classPagesAreChanged(by: now.classPages) {",
+  "replace": "if classPagesAreChanged(by: settings.classPages) {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 4,
+  "what": "a folder or page taken out of the course's website is not told",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if now.takenOutShared != settings.takenOutShared {",
+  "replace": "if now.takenOutShared.isEmpty && !now.takenOutShared.isEmpty {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 5,
+  "what": "a folder taken out of the sections is not told",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "return now.takenOutPerSection != settings.takenOutPerSection",
+  "replace": "return false",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 6,
+  "what": "a course never asked about Marks: a tick taken back is called a change",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if !name.contains(GradedFolderRule.historicalSubstring) {",
+  "replace": "if !name.isEmpty {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 7,
+  "what": "a course never asked about Marks: the folder that counted, unticked, is not told",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "if !namesNow.contains(name) {",
+  "replace": "if name.isEmpty {",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 8,
+  "what": "a curriculum tick taken back is called a change",
+  "file": "mac-app/QuartzTeachers/Models/CoverageMapSettings.swift",
+  "find": "settings.curriculum ?? curriculumUsed",
+  "replace": "settings.curriculum ?? []",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEverySettingsCase"
+ },
+ {
+  "row": 9,
+  "what": "the line about settings is said although a page changed too",
+  "file": "mac-app/QuartzTeachers/Models/SectionCoverage.swift",
+  "find": "        if aboutPages != .none {\n            return aboutPages\n        }\n",
+  "replace": "        if aboutPages == .clock {\n            return aboutPages\n        }\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testASettingTheMapIsMadeFromIsSaidAndAPageComesFirst"
+ },
+ {
+  "row": 10,
+  "what": "the tab does not hand over what the map was made with",
+  "file": "mac-app/QuartzTeachers/Models/SectionCoverage.swift",
+  "find": "for: reason, madeWith: madeWith, courseFolder: courseFolder",
+  "replace": "for: reason, madeWith: madeWith == nil ? madeWith : nil, courseFolder: courseFolder",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testASettingTheMapIsMadeFromIsSaidAndAPageComesFirst"
+ },
+ {
+  "row": 11,
+  "what": "the state shows no line for a changed setting",
+  "file": "mac-app/QuartzTeachers/Models/CoverageTab.swift",
+  "find": "                case .settings:\n                    lines.append(\"settingsChangedSince\")\n",
+  "replace": "                case .settings:\n                    break\n",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testEveryStateCase"
+ },
+ {
+  "row": 12,
+  "what": "the line is not drawn as a caution",
+  "file": "mac-app/QuartzTeachers/Models/CoverageTab.swift",
+  "find": "\"changedSince\", \"settingsChangedSince\", \"mayBeOutOfDate\",",
+  "replace": "\"changedSince\", \"mayBeOutOfDate\",",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testAMapThatMayBeOutOfDateIsACaution"
+ },
+ {
+  "row": 13,
+  "what": "a word of the sentence is changed",
+  "file": "mac-app/QuartzTeachers/Models/CoverageTab.swift",
+  "find": "The course’s settings have changed since then",
+  "replace": "The course’s settings changed since then",
+  "classes": [
+   "CoverageTabTests"
+  ],
+  "mustFail": "testTheWordsAreTheContracts"
+ },
+ {
+  "row": 14,
+  "what": "the page does not look again when the settings are saved",
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailCoverage.swift",
+  "find": ".onChange(of: course.configuration.lastSavedData) { _, _ in",
+  "replace": ".onChange(of: course.code) { _, _ in",
+  "classes": [
+   "CoverageRefreshInThePageTests"
+  ],
+  "mustFail": "testASettingSavedWhileThePageIsUpIsSaid"
+ }
+]

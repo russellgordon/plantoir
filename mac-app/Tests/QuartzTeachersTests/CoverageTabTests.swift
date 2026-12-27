@@ -429,6 +429,7 @@ final class CoverageTabTests: XCTestCase {
             "couldNotMakeAgain": CoverageTabWording.couldNotMakeAgain,
             "couldNotMake": CoverageTabWording.couldNotMake,
             "changedSince": CoverageTabWording.changedSince,
+            "settingsChangedSince": CoverageTabWording.settingsChangedSince,
             "mayBeOutOfDate": CoverageTabWording.mayBeOutOfDate,
             "deploying": CoverageTabWording.deploying,
             "elsewhere": CoverageTabWording.elsewhere,
@@ -581,9 +582,10 @@ final class CoverageTabTests: XCTestCase {
 
     /// What the tab says has changed, once the walk for a new map is back.
     private func changeSaid(
-        ofMap id: String, startedNs: Int64, topNames: [String]?, folder: URL, course: Course
+        ofMap id: String, startedNs: Int64, topNames: [String]?, madeWith: [String: Any]? = nil,
+        folder: URL, course: Course
     ) async throws -> CoverageChange {
-        try build(id, course: course, withMap: true, startedNs: startedNs, topNames: topNames)
+        try build(id, course: course, withMap: true, startedNs: startedNs, topNames: topNames, madeWith: madeWith)
         let store: SectionCoverage = SectionCoverage.shared
         store.reload(folder: folder, course: course, sectionNumber: 1)
         let key: String = store.key(folder: folder, course: course, sectionNumber: 1)
@@ -713,6 +715,101 @@ final class CoverageTabTests: XCTestCase {
         }
     }
 
+    // MARK: - The settings the map is made from (#811, ruling 269.6)
+
+    private static func settingsRule() throws -> [String: Any] {
+        return try XCTUnwrap(try tab()["settingsTheMapIsMadeFrom"] as? [String: Any])
+    }
+
+    /// A case's settings, laid over the ones every case shares.
+    private static func settings(_ own: Any?, over common: [String: Any]) throws -> [String: Any] {
+        var laid: [String: Any] = common
+        for (key, value) in try XCTUnwrap(own as? [String: Any]) {
+            laid[key] = value
+        }
+        return laid
+    }
+
+    /// Every case, with the settings read from the file on disk and what the
+    /// map was made with read as the record holds it.
+    func testEverySettingsCase() throws {
+        let rule: [String: Any] = try CoverageTabTests.settingsRule()
+        let common: [String: Any] = try XCTUnwrap(rule["commonSettings"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 29)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let recordObject: [String: Any] = [
+                "version": 1, "buildId": "b", "page": "m.html", "madeWith": try XCTUnwrap(testCase["madeWith"], name),
+            ]
+            let recordData: Data = try JSONSerialization.data(withJSONObject: recordObject)
+            let madeWith: CoverageMapMadeWith = try XCTUnwrap(CoverageTabRecord.parse(recordData)?.madeWith, name)
+            let now: [String: Any] = try CoverageTabTests.settings(testCase["settingsNow"], over: common)
+            try JSONSerialization.data(withJSONObject: now)
+                .write(to: rootURL.appendingPathComponent("course_config.json"))
+            XCTAssertEqual(
+                madeWith.hasChanged(inCourseFolder: rootURL), try XCTUnwrap(testCase["changed"] as? Bool, name), name
+            )
+        }
+    }
+
+    /// A setting the contract says the map is not made from is never a
+    /// change, whatever it becomes.
+    func testNoOtherSettingIsAChange() throws {
+        let rule: [String: Any] = try CoverageTabTests.settingsRule()
+        let common: [String: Any] = try XCTUnwrap(rule["commonSettings"] as? [String: Any])
+        let first: [String: Any] = try XCTUnwrap((rule["cases"] as? [[String: Any]])?.first)
+        let madeWith: CoverageMapMadeWith = try XCTUnwrap(CoverageMapMadeWith.parse(first["madeWith"]))
+        let others: [String: Any] = try XCTUnwrap(rule["readButNotCompared"] as? [String: Any])
+        XCTAssertGreaterThanOrEqual(others.count, 20)
+        for key in others.keys {
+            var now: [String: Any] = common
+            now[key] = ["Something else"]
+            try JSONSerialization.data(withJSONObject: now)
+                .write(to: rootURL.appendingPathComponent("course_config.json"))
+            XCTAssertFalse(madeWith.hasChanged(inCourseFolder: rootURL), key)
+        }
+    }
+
+    /// The tab, from the file on disk: a colour brings no line, a folder
+    /// ticked under Marks does, and a page changed too is the one line said.
+    func testASettingTheMapIsMadeFromIsSaidAndAPageComesFirst() async throws {
+        let made: (folder: URL, course: Course) = try courseWithAPageAtItsTop()
+        let settings: URL = made.course.directoryURL.appendingPathComponent("course_config.json")
+        let madeWith: [String: Any] = [
+            "marks": ["chosen": ["Tasks"], "used": ["Tasks"]],
+            "curriculum": ["chosen": NSNull(), "used": ["Curriculum"]],
+            "classPages": ["chosen": NSNull(), "used": ["All Classes"]],
+            "takenOut": ["shared": [String](), "perSection": [String]()],
+        ]
+        try Data("{\"graded_folders\": [\"Tasks\"]}".utf8).write(to: settings)
+        let names: [String] = try namesAtTheTop(of: made.course)
+        let startedNs: Int64 = try buildStartsNow(course: made.course)
+
+        try Data("{\"graded_folders\": [\"Tasks\"], \"color_schemes\": {\"section1\": \"another\"}}".utf8).write(to: settings)
+        let whenRecoloured: CoverageChange = try await changeSaid(
+            ofMap: "b1", startedNs: startedNs, topNames: names, madeWith: madeWith, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenRecoloured, CoverageChange.none, "a colour is not what the map is made from")
+
+        try Data("{\"graded_folders\": [\"Tasks\", \"Tests\"]}".utf8).write(to: settings)
+        let whenTicked: CoverageChange = try await changeSaid(
+            ofMap: "b2", startedNs: startedNs, topNames: names, madeWith: madeWith, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenTicked, .settings)
+
+        let withoutMadeWith: CoverageChange = try await changeSaid(
+            ofMap: "b3", startedNs: startedNs, topNames: names, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(withoutMadeWith, CoverageChange.none, "a record that does not say what it was made with")
+
+        try Data("Hello, everyone.".utf8).write(to: made.course.directoryURL.appendingPathComponent("Welcome.md"))
+        let whenAPageToo: CoverageChange = try await changeSaid(
+            ofMap: "b4", startedNs: startedNs, topNames: names, madeWith: madeWith, folder: made.folder, course: made.course
+        )
+        XCTAssertEqual(whenAPageToo, .pages, "only the line about pages is said")
+    }
+
     // MARK: - The refresh, across the events that drive it
 
     /// A course in the fixture workspace, with its section 1's built output
@@ -735,7 +832,8 @@ final class CoverageTabTests: XCTestCase {
     /// it is not given; without `topNames` the record is one from before the
     /// names at the top of the course were kept.
     private func build(
-        _ id: String, course: Course, withMap: Bool, startedNs: Int64? = nil, topNames: [String]? = nil
+        _ id: String, course: Course, withMap: Bool, startedNs: Int64? = nil, topNames: [String]? = nil,
+        madeWith: [String: Any]? = nil
     ) throws {
         let output: URL = CoverageTab.sectionOutput(courseFolder: course.directoryURL, sectionNumber: 1)
         try Data((id + "\n").utf8).write(to: output.appendingPathComponent(CoverageTab.buildIdName))
@@ -751,6 +849,9 @@ final class CoverageTabTests: XCTestCase {
         ]
         if let topNames {
             record["topNames"] = topNames
+        }
+        if let madeWith {
+            record["madeWith"] = madeWith
         }
         try JSONSerialization.data(withJSONObject: record).write(to: folder.appendingPathComponent(CoverageTab.recordName))
     }

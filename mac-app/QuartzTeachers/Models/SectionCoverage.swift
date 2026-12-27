@@ -14,9 +14,10 @@ import Observation
 ///
 /// Read at the moments the record can have changed, never from a view's
 /// `body`: the tab appearing, a `PLANTOIR_PROBLEMS:` line in any run this app
-/// watched (the map is written before it), a run starting or ending, and the
+/// watched (the map is written before it), a run starting or ending, the
 /// app coming to the front (a scheduled deploy's or an outside assistant's
-/// build). No polling and no folder watch.
+/// build), and the course's saved settings changing. No polling and no
+/// folder watch.
 @MainActor
 @Observable
 final class SectionCoverage {
@@ -458,11 +459,14 @@ final class SectionCoverage {
             return
         }
         let topNames: [String]? = record.topNames
+        let madeWith: CoverageMapMadeWith? = record.madeWith
         Task.detached(priority: .utility) {
             let reason: BuildFreshness.RebuildReason? = BuildFreshness.changedSince(
                 reference: startedAt, courseFolder: courseFolder, now: Date(), topNames: topNames
             )
-            let changed: CoverageChange = SectionCoverage.change(for: reason)
+            let changed: CoverageChange = SectionCoverage.change(
+                for: reason, madeWith: madeWith, courseFolder: courseFolder
+            )
             await MainActor.run {
                 if self.walkGenerations[sectionKey] == generation {
                     self.setChanged(changed, key: sectionKey, walkedFor: mapId)
@@ -493,6 +497,25 @@ final class SectionCoverage {
         case .neverBuilt, .frontPageUnreadable, .preview:
             return .none
         }
+    }
+
+    /// The same, and, only when no page has changed, whether a setting the
+    /// map is made from has (`settingsTheMapIsMadeFrom`, #811): one line at
+    /// most, and the one about pages first (ruling 269.6).
+    nonisolated static func change(
+        for reason: BuildFreshness.RebuildReason?, madeWith: CoverageMapMadeWith?, courseFolder: URL
+    ) -> CoverageChange {
+        let aboutPages: CoverageChange = change(for: reason)
+        if aboutPages != .none {
+            return aboutPages
+        }
+        guard let madeWith else {
+            return .none
+        }
+        if madeWith.hasChanged(inCourseFolder: courseFolder) {
+            return .settings
+        }
+        return .none
     }
 
     /// Starts from nothing — for tests.

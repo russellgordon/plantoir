@@ -11800,6 +11800,63 @@ def coverage_tab_map_state(host_output_dir: Path, build_id: str | None) -> str:
     return "anotherBuild"
 
 
+def _folders_that_counted_for_marks(content_root: Path, graded_folders, was_configured: bool) -> list:
+    """The names of the folders, at any depth, that made a page in them count
+    for marks (`_is_graded_path`), sorted."""
+    counted = set()
+    for page in content_root.rglob("*.md"):
+        for folder in page.relative_to(content_root).parts[:-1]:
+            if _is_graded_path(Path(folder) / page.name, graded_folders, was_configured):
+                counted.add(folder)
+    return sorted(counted)
+
+
+def _names_in(value) -> list:
+    """The names in a settings list, in its order; anything else is none."""
+    names = []
+    if isinstance(value, list):
+        for name in value:
+            if isinstance(name, str) and name:
+                names.append(name)
+    return names
+
+
+def settings_the_map_is_made_from(config: dict, content_root: Path, coverage_plan: list,
+                                  class_folders: list) -> dict:
+    """
+    What the map's record says it was made with (`madeWith`, #811), so the
+    tab can tell when one of these settings has changed since.
+
+    shared-rules.json -> coverageTab.tab.settingsTheMapIsMadeFrom lists the
+    settings and says how each is compared. The copy lists (`shared_folders`
+    and the like) are not here on purpose: a build adds to them itself after
+    its map has started. A setting the map comes to depend on goes in that
+    list and here; `test_coverage_tab.py` fails when the build reads one,
+    before its map, that the contract does not name.
+    """
+    graded_folders, graded_was_configured = graded_folder_names(config)
+    curriculum_folders = configured_curriculum_folders(config)
+    class_folder = str(config.get("class_folder") or "").strip()
+    mapped = []
+    for folder, _ in coverage_plan:
+        mapped.append(folder.name)
+    excluded = config.get("excluded_items")
+    if not isinstance(excluded, dict):
+        excluded = {}
+    return {
+        "marks": {
+            "chosen": graded_folders if graded_was_configured else None,
+            "used": _folders_that_counted_for_marks(content_root, graded_folders, graded_was_configured),
+        },
+        "curriculum": {"chosen": curriculum_folders or None, "used": mapped},
+        "classPages": {"chosen": class_folder or None, "used": list(class_folders)},
+        "takenOut": {
+            "shared": _names_in(excluded.get("shared")),
+            "perSection": _names_in(excluded.get("per_section")),
+        },
+    }
+
+
 def write_coverage_tab(host_output_dir: Path, content_root: Path, course_dir: Path,
                        course_code: str, course_display: str, section_number: int,
                        build_id: str, occasion: str, coverage_plan: list,
@@ -11880,6 +11937,7 @@ def write_coverage_tab(host_output_dir: Path, content_root: Path, course_dir: Pa
         "startedNs": started_ns,
         "startedAt": started_at,
         "topNames": _this_build_top_names,
+        "madeWith": settings_the_map_is_made_from(config, content_root, coverage_plan, class_folders),
         "occasion": occasion,
         "siteMapSwitchedOn": bool(site_map_on),
         "page": page_name,
