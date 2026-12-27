@@ -356,8 +356,46 @@ public sealed class StatusColourTests
         Assert.Contains("else if (bar.Severity == InfoBarSeverity.Error) bar.IconSource = RedCircle();", helper);
         Assert.Contains("else bar.IconSource = null;", helper);
         Assert.Contains("Glyph = Glyphs.Warning,", helper);
-        // Without it the exclamation mark is filled in, and the sign is a plain disc.
-        Assert.Contains("FillRule = FillRule.EvenOdd", helper);
+    }
+
+    /// <summary>
+    /// The red circle is a picture, in the app's folder, that takes the brush's
+    /// colour. Never a PathIconSource: an InfoBar makes two icons from one
+    /// source, a shape can belong to one, and the page it is on never opens.
+    /// </summary>
+    [Fact]
+    public void TheRedCircleIsAPictureThatCanBeUsedTwice()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("UriSource = new Uri(\"ms-appx:///Assets/BarRedCircle.png\"),", helper);
+        Assert.Contains("ShowAsMonochrome = true,", helper);
+        Assert.Contains("<Content Include=\"Assets\\BarRedCircle.png\" CopyToOutputDirectory=\"PreserveNewest\" />",
+            File.ReadAllText(Path.Combine(App, "Plantoir.csproj")));
+        Assert.DoesNotContain(Files(".cs").Concat(Files(".xaml")), source => Regex.IsMatch(source.Text, @"(new |<)PathIconSource\b"));
+    }
+
+    /// <summary>A circle with the exclamation mark cut out of it: a stroke, a gap and a dot down the middle, and nothing in the corners.</summary>
+    [Fact]
+    public void TheRedCirclesPictureHasItsExclamationMark()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(App, "Assets", "BarRedCircle.png"));
+        const int Side = 32, Header = 8 + 25;   // the PNG's own eight bytes, then its IHDR
+        Assert.Equal(Side, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(16)));
+        Assert.Equal("IDAT", System.Text.Encoding.ASCII.GetString(file, Header + 4, 4));
+        int length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(Header));
+        using var unpacked = new MemoryStream();
+        using (var packed = new System.IO.Compression.ZLibStream(new MemoryStream(file, Header + 8, length), System.IO.Compression.CompressionMode.Decompress))
+            packed.CopyTo(unpacked);
+        byte[] rows = unpacked.ToArray();
+        // Each row is a byte that says it is not filtered, then four bytes a pixel, the last how solid it is.
+        int Solid(int row, int column) => rows[row * (Side * 4 + 1) + 1 + column * 4 + 3];
+        Assert.Equal(255, Solid(4, 16));    // above the mark
+        Assert.Equal(0, Solid(13, 16));     // the stroke
+        Assert.Equal(255, Solid(18, 16));   // the gap
+        Assert.Equal(0, Solid(21, 16));     // the dot
+        Assert.Equal(255, Solid(27, 16));   // below it
+        Assert.Equal(255, Solid(13, 8));    // beside it
+        Assert.Equal(0, Solid(0, 0));       // a corner
     }
 
     /// <summary>In a bar's own pair of colours: the one orange and the one red (<see cref="AnInfoBarsSignIsInTheSameTwo"/>), and the system's in a contrast theme.</summary>

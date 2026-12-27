@@ -12645,7 +12645,9 @@ What Windows owed:
   again when that changes and when the PC changes between light and dark; a bar
   that only informs, or says that something worked, keeps InfoBar's own sign. An
   `IconSource` has one colour, so the red circle is `RefusedEntry.Mark` as one
-  shape, its exclamation mark cut out. The brushes are InfoBar's own, which App.xaml
+  picture (`Assets/BarRedCircle.png`), its exclamation mark cut out. Never a
+  `PathIconSource`: an InfoBar makes two icons from one source, and a shape can
+  belong to one only, so the page with the bar never opened (microsoft-ui-xaml #827). The brushes are InfoBar's own, which App.xaml
   sets for light and dark and leaves to the system in a contrast theme.
   `StatusColourTests` finds every InfoBar that can warn or stop and fails for one
   not given to it. In the deploy list a place that failed keeps its ✗ (223.14).
