@@ -105,7 +105,7 @@ public class SectionPageTabsTests
     {
         Assert.Contains("_makeAgainButton.Click += (_, _) => _makeAgain();", View);
         Assert.Contains("_makeButton.Click += (_, _) => _makeAgain();", View);
-        Assert.Contains("OpenTheCode, MakeTheMapAgain);", Body(Tabs, "    private void DrawTheCoverageTab("));
+        Assert.Contains("OpenTheCode, MakeTheMapAgain,", Body(Tabs, "    private void DrawTheCoverageTab("));
         string press = Body(Tabs, "    private async void MakeTheMapAgain(");
         Assert.Contains("await SectionCoverage.Shared.MakeAgainAsync(", press);
         Assert.Contains("stop: StopPreviewAsync,", press);
