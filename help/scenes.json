@@ -1313,6 +1313,20 @@
    "windows": null,
    "raw": false
   },
+  "archive-2": {
+   "page": "archive",
+   "shows": "Archived in the sidebar, with a removed group open, and a course in it open to show its sections",
+   "labels": [
+    "Group",
+    "Course",
+    "Section"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
   "missing-page-1": {
    "page": "missing-page",
    "shows": "A section's Problems tab naming a page whose settings cannot be read",
