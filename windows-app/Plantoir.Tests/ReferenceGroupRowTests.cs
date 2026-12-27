@@ -211,7 +211,7 @@ public sealed class ReferenceGroupRowTests
     [Fact]
     public void NoRowsMenuHoldsAGreyLineOfText()
     {
-        foreach (string file in new[] { "SidebarPane.xaml.cs", "SidebarPane.Menus.cs", "SidebarPane.Reference.cs", "SidebarPane.ReferenceGroups.cs" })
+        foreach (string file in new[] { "SidebarPane.xaml.cs", "SidebarPane.Menus.cs", "SidebarPane.Reference.cs", "SidebarPane.ReferenceGroups.cs", "SidebarPane.ArchivedGroups.cs" })
         {
             string source = Source("Views", file);
             foreach (string note in new[] { "ReviseNote", "busyNote", "startOfYearNote", "ReviseHoldReason", "CourseActivity.BusyReason(" })

@@ -315,4 +315,48 @@ public class ReferenceGroupsUiTests
         Assert.True(Becomes(() => Directory.Exists(course) && app.FindOrNull("referenceGroup-" + id, TimeSpan.FromSeconds(1)) is not null, seconds: 60),
             "Undo did not bring the group and its course back");
     }
+
+    /// <summary>#1002, rulings 23 and 79: a removed group is in Archived, folded, holding its course; Restore on its page brings both back with nothing asked, and Undo puts them in Archived again.</summary>
+    [UiFact]
+    public void ARemovedGroupIsInArchivedAndRestoreBringsItBack()
+    {
+        string id = "g-0000a1c0";
+        using var app = new DrivenApp(courses =>
+        {
+            WriteCourses(courses);
+            Directory.CreateDirectory(Path.Combine(courses, ".internal"));
+            File.WriteAllText(Path.Combine(courses, ".internal", "reference-shelf.json"),
+                $"{{\"version\": 1, \"groups\": [{{\"id\": \"{id}\", \"name\": \"From colleagues\"}}], \"placements\": {{\"ICS3U-2025\": \"{id}\"}}}}");
+        });
+        string course = Path.Combine(app.WorkspacePath, "courses", "ICS3U-2025");
+        string archivedRow = "archivedGroup-" + id, shelfRow = "referenceGroup-" + id;
+        app.PressRowMenuItem(shelfRow, Said("removeGroupMenuItem"));
+        Assert.True(Becomes(() => !Directory.Exists(course), seconds: 60), "the course never went to Archived");
+
+        AutomationElement archived = app.Find("archivedGroup", "Archived");
+        if (archived.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            archived.Patterns.ExpandCollapse.Pattern.Expand();
+        SelectTheRow(app, archivedRow, "the group's row in Archived");
+        Assert.True(app.FindOrNull("archived-ICS3U-2025", TimeSpan.Zero) is null, "the group in Archived is not folded");
+        app.Find(archivedRow, "the group's row in Archived").Patterns.ExpandCollapse.Pattern.Expand();
+        Assert.True(Becomes(() => IsDrawnUnder(app, "archived-ICS3U-2025", archivedRow)), "the group does not hold its course");
+
+        AutomationElement restore = Retry.WhileNull(
+            () => app.Window.FindFirstDescendant(cf => cf.ByName("Restore").And(cf.ByControlType(ControlType.Button))),
+            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
+            ?? throw new Xunit.Sdk.XunitException("the group's page has no Restore");
+        Assert.True(app.Window.FindFirstDescendant(cf => cf.ByName("Delete Archive").And(cf.ByControlType(ControlType.Button))) is null,
+            "the group's page offers Delete Archive");
+        restore.AsButton().Invoke();
+        Assert.True(Becomes(() => Directory.Exists(course) && (string?)Shelf(app)["placements"]?["ICS3U-2025"] == id, seconds: 60), "Restore did not bring the group back");
+        Assert.Null(app.OpenDialog());
+        Assert.True(Becomes(() => app.FindOrNull(shelfRow, TimeSpan.Zero)?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true),
+            "the restored group is not selected");
+        Assert.True(Becomes(() => IsDrawnUnder(app, "sidebar-ICS3U-2025", shelfRow)), "the restored group is not open on its course");
+        Assert.True(app.FindOrNull(archivedRow, TimeSpan.Zero) is null, "the group is still in Archived");
+
+        Undo(app);
+        Assert.True(Becomes(() => !Directory.Exists(course) && app.FindOrNull(archivedRow, TimeSpan.FromSeconds(1)) is not null, seconds: 60),
+            "Undo did not put the group back in Archived");
+    }
 }

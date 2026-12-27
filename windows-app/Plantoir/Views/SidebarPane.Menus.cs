@@ -613,6 +613,7 @@ public sealed partial class SidebarPane
             case Item.ImportCoursesForReference: _ = OpenImportForReference(); return true;
             case Item.RestoreFromArchive:
                 if (Workspace.ArchivedItemOf(row) is { } archived) RestoreArchived(archived);
+                else if (ArchivedGroupNamed(row) is { } archivedGroup) RestoreArchivedGroup(archivedGroup);
                 return true;
             case Item.RestoreFromBackup:
                 if (Workspace.BackupItemOf(row) is { } backup) ConfirmRestoreBackup(backup);

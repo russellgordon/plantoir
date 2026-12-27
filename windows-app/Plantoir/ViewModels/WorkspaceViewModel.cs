@@ -173,7 +173,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         set => _state.IsShowingBackups = value;
     }
 
-    public bool IsCourseExpanded(string code) => ExpandedCourseCodes?.Contains(code) ?? true;
+    public bool IsCourseExpanded(string code) => ExpandedCourseCodes?.Contains(code) ?? ArchivedShelf.IsOpenUntilFolded(code);
 
     public void SetCourseExpanded(string code, bool expanded)
     {

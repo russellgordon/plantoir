@@ -33,7 +33,7 @@ namespace Plantoir.Core.Models;
 public static class SubjectMenuRules
 {
     /// <summary>What kind of sidebar row is selected.</summary>
-    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup }
+    public enum Row { None, Course, Section, Backup, Archived, AllBackups, ReferenceGroup, ArchivedGroup }
 
     /// <summary>What kind of group a selected group's row is (<see cref="Row.ReferenceGroup"/>): a school year's, the one for no school year, or one the teacher made.</summary>
     public enum GroupKind { None, Year, NoYear, Made }
@@ -253,7 +253,8 @@ public static class SubjectMenuRules
         }
         // On a backup or archived row, StructuralHold is the row's course
         // under a Rename folder (#899 W8b-19b1, the mac's #909): the restore waits.
-        if (situation.Row == Row.Archived && !situation.StructuralHold) enabled.Add(Item.RestoreFromArchive);
+        // A group in Archived waits while any course in it does (#1002).
+        if (situation.Row is Row.Archived or Row.ArchivedGroup && !situation.StructuralHold) enabled.Add(Item.RestoreFromArchive);
 
         // Course: with a section selected these act on its course.
         if (isCourseOrSection)

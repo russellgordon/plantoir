@@ -507,6 +507,37 @@ public static class ReferenceShelfStore
     }
 
     /// <summary>
+    /// Plans a group's return from Archived into the restore's step, inside
+    /// the lock and as ONE change (#1002, the mac's <c>planGroupArrival</c>):
+    /// the group with its own id and name, each course's placement in it by
+    /// the folder it comes back in, and their archives' entries gone. Refused
+    /// when one of the archives is no longer in that group. Returns the
+    /// refusal, or null.
+    /// </summary>
+    internal static string? PlanGroupArrival(UndoActionStep step, ReferenceShelf.MadeGroup group, IReadOnlyDictionary<string, string> archiveNamesByFolder,
+                                             string coursesDirectory)
+    {
+        Decision decision = Decide(coursesDirectory, arrangement =>
+        {
+            foreach (string archiveName in archiveNamesByFolder.Values)
+            {
+                if (arrangement.ArchivedGroups.GetValueOrDefault(archiveName)?.Id != group.Id) return ReferenceGroupWording.CouldNotSaveGroups;
+            }
+            if (arrangement.GroupWithId(group.Id) is null) arrangement.Groups.Add(group);
+            foreach ((string folder, string archiveName) in archiveNamesByFolder)
+            {
+                arrangement.KeptPlacementEntries.Remove(folder);
+                arrangement.Placements[folder] = group.Id;
+                arrangement.ArchivedGroups.Remove(archiveName);
+            }
+            return null;
+        });
+        if (decision.Refusal is not null) return decision.Refusal;
+        PlanWrite(step, coursesDirectory, decision);
+        return null;
+    }
+
+    /// <summary>
     /// Plans a course's arrival, or its removal, into the step that makes it
     /// (<c>groups.arrivals</c>): filed in <paramref name="madeGroupId"/>, or in
     /// no made group at all, so a folder name used again never inherits the

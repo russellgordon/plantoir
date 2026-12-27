@@ -10,7 +10,7 @@ namespace Plantoir.Core.Undo;
 /// section of its course; <c>course</c> (or no section), the whole course;
 /// for a Rename Course, the whole course under its old code and its new one
 /// (#1193); for a step with no course, the whole of each course folder it removes
-/// (#1127); none for a folder that cannot be reached.
+/// (#1127) or brings back (#1002); none for a folder that cannot be reached.
 /// </summary>
 internal sealed record UndoStepLease(string FolderPath, string CourseCode, long? Section)
 {
@@ -20,7 +20,7 @@ internal sealed record UndoStepLease(string FolderPath, string CourseCode, long?
     /// The leases <paramref name="step"/> names, taken all or none, its
     /// folder <paramref name="root"/> (null: not reached): one for a step with
     /// a course, two for a Rename Course (its old code and its new, #1193);
-    /// for a step with no course, one for each course it removes; no doubles.
+    /// for a step with no course, one for each course it moves; no doubles.
     /// </summary>
     internal static IReadOnlyList<UndoStepLease> Of(UndoStep step, string? root)
     {
@@ -45,9 +45,9 @@ internal sealed record UndoStepLease(string FolderPath, string CourseCode, long?
             }
             return leases;
         }
-        foreach (string removed in CoursesRemoved(step))
+        foreach (string moved in CoursesNamed(step, UndoOp.RemoveTree, UndoOp.CreateTree))
         {
-            var lease = new UndoStepLease(folder, removed.ToUpperInvariant(), null);
+            var lease = new UndoStepLease(folder, moved.ToUpperInvariant(), null);
             if (!leases.Contains(lease)) leases.Add(lease);
         }
         return leases;
@@ -59,13 +59,21 @@ internal sealed record UndoStepLease(string FolderPath, string CourseCode, long?
     /// takes out and its Undo brings back (#1127). None for a step with a
     /// course, whose own <c>holds</c> says what it takes.
     /// </summary>
-    internal static IReadOnlyList<string> CoursesRemoved(UndoStep step)
+    internal static IReadOnlyList<string> CoursesRemoved(UndoStep step) => CoursesNamed(step, UndoOp.RemoveTree);
+
+    /// <summary>
+    /// The course folders a step with no course names in its ops of these
+    /// <paramref name="kinds"/>, in the step's order. Restore on a group in
+    /// Archived names its own in <c>createTree</c> ops (#1002): its Undo takes
+    /// them out and its Redo brings them back.
+    /// </summary>
+    private static List<string> CoursesNamed(UndoStep step, params string[] kinds)
     {
         var courses = new List<string>();
         if (step.Course is not null) return courses;
         foreach (UndoOp op in step.Ops)
         {
-            if (op.Kind != UndoOp.RemoveTree || op.Path is not { } path) continue;
+            if (!kinds.Contains(op.Kind) || op.Path is not { } path) continue;
             string[] parts = path.Split('/');
             if (parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0) courses.Add(parts[1]);
         }
@@ -267,7 +275,8 @@ internal static class UndoLeaseTaking
             ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, judged.CoursesRemoved, list.Trail);
         // The one course of any other step, after an Undo and a Redo alike: a
         // folder made again from its zip or from the list has no lock (#826,
-        // the mac's lockAfterAnUndoOrRedo).
+        // the mac's lockAfterAnUndoOrRedo). So are the courses a Redo of a
+        // group's Restore from Archive brings back (#1002).
         if (outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone && judged.CoursesRemoved.Count == 0)
             ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, TheCoursesOf(leases), list.Trail);
         return outcome;

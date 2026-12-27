@@ -20031,6 +20031,29 @@ nothing"; this is what differs or is worth knowing here.
   straight away: each layout pass (`Tree.LayoutUpdated`) opens the next group,
   and the last highlights the row and scrolls to it. Rejected: a timer.
 
+## A removed group in Archived (#1002 c, the mac's)
+
+Rulings 23 and 79; the rule is `shared-rules.json -> referenceCourses.groups.archived`
+and the reasons are `09-mac-app.md`'s. Here:
+
+- **What Archived shows** is `ArchivedShelf.Rows` (Core), from the archives and
+  the shelf file's `archivedGroups`: a group holds whole courses only, by its id.
+  The row is a TreeView parent with the shelf's folder picture, folded until it
+  is opened, its fold kept with the window's others (`ArchivedShelf.FoldKey`;
+  `IsOpenUntilFolded` is why a window with nothing remembered folds it).
+- **Restore is a group's one command**, on its menu, its page and File ▸ Restore
+  from Archive, all grey by `SidebarPane.RestoreOfAnArchivedGroupWaits`: while
+  any one course's own Restore waits, or the groups cannot be changed.
+- **One step, all or none.** `CourseRestorer.RestoreGroup` holds every course,
+  unpacks and checks every archive in its own staging folder, and only then
+  makes one step with no course (`restoreFromArchive`): each archive's move to
+  the held place and its course's folder, then the shelf's file as one change
+  (`ReferenceShelfStore.PlanGroupArrival`). A failure names the one course it
+  was about; another change under way is said with the group's name.
+- **Its Undo and Redo hold every course it brought back**, since
+  `UndoStepLease.Of` reads the `createTree` ops of a step with no course as well
+  as `removeTree`. A Redo locks the courses again.
+
 ## The deploy folder is chosen, never typed (#986 e, the mac's)
 
 The rule and its cases are the mac's (`contracts/app-rules.json` →

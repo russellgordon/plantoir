@@ -1246,27 +1246,28 @@ public sealed partial class SidebarPane : UserControl
             _roots.Add(_archivedGroup);
         }
 
-        var byId = new Dictionary<string, SidebarRow>();
-        foreach (var row in _archivedGroup.Children)
-            if (row.Archived is { } archived) byId[archived.Id] = row;
-
         var desired = new List<SidebarRow>();
-        foreach (var item in Workspace.ArchivedItems)
-        {
-            if (!byId.TryGetValue(item.Id, out var row) || row.Title != item.Title || row.Tooltip != item.Subtitle)
-                row = new SidebarRow
-                {
-                    Title = item.Title,
-                    Glyph = item.IsCourse ? LibraryGlyph : DocumentGlyph,   // same faces as live rows
-                    Tooltip = item.Subtitle,
-                    Selection = new SidebarSelection.ArchivedEntry(item.Id),
-                    Archived = item,
-                    AutomationId = $"archived-{item.Title}",
-                };
-            row.Menu = ArchivedMenu(item);
-            desired.Add(row);
-        }
+        foreach (ArchivedShelf.Row row in ArchivedRowsNow())
+            desired.Add(row is ArchivedShelf.Group group ? ArchivedGroupRow(group, _archivedGroup.Children)
+                : ArchivedItemRow(((ArchivedShelf.Single)row).Item, _archivedGroup.Children));
         ApplyDesiredOrder(_archivedGroup.Children, desired);
+    }
+
+    /// <summary>One archived course or section, on its own or inside its group; the row in <paramref name="before"/> used again when it still says the same.</summary>
+    private SidebarRow ArchivedItemRow(ArchivedItem item, IEnumerable<SidebarRow> before)
+    {
+        SidebarRow row = before.FirstOrDefault(one => one.Archived?.Id == item.Id && one.Title == item.Title && one.Tooltip == item.Subtitle)
+            ?? new SidebarRow
+            {
+                Title = item.Title,
+                Glyph = item.IsCourse ? LibraryGlyph : DocumentGlyph,   // same faces as live rows
+                Tooltip = item.Subtitle,
+                Selection = new SidebarSelection.ArchivedEntry(item.Id),
+                Archived = item,
+                AutomationId = $"archived-{item.Title}",
+            };
+        row.Menu = ArchivedMenu(item);
+        return row;
     }
 
     /// <summary>
