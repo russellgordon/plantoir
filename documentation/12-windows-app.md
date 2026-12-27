@@ -20285,6 +20285,12 @@ and the reasons are `09-mac-app.md`'s. Here:
   check is the door's own (`UndoDoor.NotTakenByTheRecycleBin`), so archives that
   fit one by one and not together are asked about too. Rejected: sending what
   fits and asking about the rest after, since Cancel must leave every one.
+- **The question about several says why (rulings 272, 274.3 and 277).**
+  `course-management.json` → `deletingForGood`: how many and which group, then
+  the reason, then what will happen. The two reasons on a PC are told apart
+  where the size is checked (`UndoDoor.WhyNotTaken`): no limit to read means the
+  drive does not use the Recycle Bin, and a limit that is passed means too big.
+  One archive, and one backup, are asked about without a reason (277.1 is open).
 - **One step, all or none.** `CourseRestorer.RestoreGroup` holds every course,
   unpacks and checks every archive in its own staging folder, and only then
   makes one step with no course (`restoreFromArchive`): each archive's move to

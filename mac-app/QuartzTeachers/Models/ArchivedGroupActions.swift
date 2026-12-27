@@ -142,7 +142,8 @@ extension WorkspaceModel {
     /// with nothing asked, and Undo brings the group back with all of them:
     /// `reference-shelf.json` still says which group each was in, since
     /// nothing is written there. A group of one is the delete of that
-    /// archive. A drive with no Trash asks once, with the group's name.
+    /// archive. A drive with no Trash asks once: how many, which group, and
+    /// why Undo could not bring them back.
     func deleteArchivedGroup(_ group: ArchivedGroup) {
         if group.items.count == 1 {
             deleteArchive(group.items[0])

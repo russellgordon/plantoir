@@ -10,6 +10,13 @@ nonisolated enum BackupDeleteWording {
 
     static let noTrashMessage: String = "This item will be deleted immediately. You can\u{2019}t undo this action."
 
+    /// Under the question about several archives of a group: why Undo cannot
+    /// bring them back, then what will happen, each a paragraph (rulings 272
+    /// and 277; `deletingForGood`, whose one reason for a Mac this is).
+    static let noTrashForSeveralArchives: String =
+        "This drive has no Trash, so Undo can\u{2019}t bring the archives back."
+        + "\n\nThey will be deleted immediately."
+
     static let noTrashDelete: String = "Delete"
 
     static let noTrashCancel: String = "Cancel"
@@ -18,6 +25,12 @@ nonisolated enum BackupDeleteWording {
 
     static func noTrashTitle(fileName: String) -> String {
         return "Are you sure you want to delete \u{201C}\(fileName)\u{201D}?"
+    }
+
+    /// The question about several archives of a group in Archived (ruling
+    /// 274.3; `deletingForGood.severalArchives.title`).
+    static func deleteSeveralArchivesTitle(count: Int, groupName: String) -> String {
+        return "Are you sure you want to delete the \(count) archives in \u{201C}\(groupName)\u{201D}?"
     }
 
     /// The command that deletes one archive, or a whole group in Archived,

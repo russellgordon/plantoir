@@ -53,13 +53,22 @@ struct ArchivesToDeleteForGood: Equatable {
 
     // MARK: - Computed properties
 
-    /// What the question names: the file when it is one, and the group when
-    /// it is several, as the Finder names a folder.
-    var name: String {
+    /// The question: about one archive by its file's name, and about several
+    /// by how many and the group's name (ruling 274.3).
+    var questionTitle: String {
         if items.count == 1 {
-            return items[0].fileURL.lastPathComponent
+            return BackupDeleteWording.noTrashTitle(fileName: items[0].fileURL.lastPathComponent)
         }
-        return groupName
+        return BackupDeleteWording.deleteSeveralArchivesTitle(count: items.count, groupName: groupName)
+    }
+
+    /// What stands under the question: for several, why Undo cannot bring
+    /// them back first (rulings 272 and 277).
+    var questionMessage: String {
+        if items.count == 1 {
+            return BackupDeleteWording.noTrashMessage
+        }
+        return BackupDeleteWording.noTrashForSeveralArchives
     }
 }
 

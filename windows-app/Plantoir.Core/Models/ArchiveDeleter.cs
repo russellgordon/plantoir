@@ -53,7 +53,19 @@ public static class ArchiveDeleter
     /// <param name="ForGood">The archives Delete removes for good, with no Undo step; the rest go as one step.</param>
     /// <param name="Name">What the no-Recycle-Bin question names: the file when it is about one archive, the group when about several.</param>
     /// <param name="OnlineOnlyMessage">The question for archives kept online only, or null for the no-Recycle-Bin one.</param>
-    public sealed record GroupQuestion(IReadOnlyList<ArchivedItem> ForGood, string Name, string? OnlineOnlyMessage);
+    public sealed record GroupQuestion(IReadOnlyList<ArchivedItem> ForGood, string Name, string? OnlineOnlyMessage)
+    {
+        /// <summary>Why the Recycle Bin does not take them; null when they are kept online only.</summary>
+        public WhyNotInTheRecycleBin? Why { get; init; }
+
+        /// <summary>
+        /// The question about several, which says why (rulings 272, 274.3 and
+        /// 277); null for one archive, asked about as Delete Archive asks, and
+        /// for archives kept online only.
+        /// </summary>
+        public BackupDeleteWording.QuestionWords? Words =>
+            Why is { } why && ForGood.Count > 1 ? BackupDeleteWording.SeveralArchivesForGood(ForGood.Count, Name, why) : null;
+    }
 
     /// <summary>What deleting a group in Archived did.</summary>
     /// <param name="Moved">Sent to the Recycle Bin, as one Undo step.</param>
@@ -141,9 +153,15 @@ public static class ArchiveDeleter
             if (first is null)
             {
                 var notTaken = new List<ArchivedItem>();
-                foreach (string path in UndoDoor.NotTakenByTheRecycleBin(workingFolder, paths, bin)) notTaken.Add(itemOfPath[path]);
+                // A drive that does not use the Recycle Bin takes none of them, so the first one's reason is every one's.
+                WhyNotInTheRecycleBin? why = null;
+                foreach (UndoNotTaken one in UndoDoor.NotTakenByTheRecycleBin(workingFolder, paths, bin))
+                {
+                    notTaken.Add(itemOfPath[one.Path]);
+                    why ??= one.Why;
+                }
                 if (notTaken.Count > 0)
-                    first = new GroupQuestion(notTaken, notTaken.Count == 1 ? Path.GetFileName(notTaken[0].FilePath) : group.Title, null);
+                    first = new GroupQuestion(notTaken, notTaken.Count == 1 ? Path.GetFileName(notTaken[0].FilePath) : group.Title, null) { Why = why };
             }
             if (first is not null) return new GroupOutcome([], [], []) { Question = first };
         }

@@ -2608,9 +2608,10 @@ public sealed partial class SidebarPane : UserControl
     /// Backups with one chosen or several, and Delete Archive. A file kept
     /// online only is asked about in the sentence the deleter carries instead
     /// (<paramref name="onlineOnlyMessage"/>), with no title (Round 22 number 4,
-    /// Round 28): Undo could not bring it back.
+    /// Round 28): Undo could not bring it back. Several archives of a group are
+    /// asked about in <paramref name="words"/>, which say why (ruling 277).
     /// </summary>
-    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null)
+    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null, BackupDeleteWording.QuestionWords? words = null)
     {
         var dialog = onlineOnlyMessage is not null
             ? new ContentDialog
@@ -2621,8 +2622,8 @@ public sealed partial class SidebarPane : UserControl
             }
             : new ContentDialog
             {
-                Title = BackupDeleteWording.NoRecycleBinTitle(fileName),
-                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                Title = words?.Title ?? BackupDeleteWording.NoRecycleBinTitle(fileName),
+                Content = new TextBlock { Text = words?.Message ?? BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
                 CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
             };

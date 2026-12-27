@@ -13914,7 +13914,10 @@ archive goes to the Trash as ONE `deleteArchive` step, a `trash` op for each.
 Undo needs nothing more to bring the group back, because `archivedGroups` is
 not written. What went and what did not is read by
 `WorkspaceModel.whatWentToTheTrash`, Delete Backup's own rule for several. A
-drive with no Trash asks once, naming the group (`ArchivesToDeleteForGood`). A
+drive with no Trash asks once (`ArchivesToDeleteForGood`): how many archives,
+which group, and why Undo cannot bring them back (`course-management.json` →
+`deletingForGood`, rulings 272, 274.3 and 277). One archive, and one backup, are
+still asked about in the Finder's words, with no reason (277.1 is open). A
 group of one is Delete Archive on that archive. Rejected: a step for each
 archive, which would take one Undo each to bring back one press.
 
