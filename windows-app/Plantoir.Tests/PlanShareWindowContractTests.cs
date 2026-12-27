@@ -83,6 +83,23 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Share["refusals"]!["notProtectedYet"]!.ToString(), PlanSharingWording.NotProtectedYet);
     }
 
+    /// <summary><c>oneSheet.failed</c>: a refusal Plantoir has words for is the why. The other keys have no why here.</summary>
+    [Fact]
+    public void ARefusalIsExplainedInTheContractsWords()
+    {
+        JsonObject refusals = Share["refusals"]!.AsObject();
+        string Said(string key) => refusals[key]!.ToString();
+        string prefix = PlanShareReport.RefusedPrefix + " SNC2D ";
+        foreach (string key in new[] { "tooLarge", "noPassword", "listNotShareable", "stillSharing" })
+            Assert.Equal(Said(key), PlanShareReport.WhyItWasRefused(prefix + key));
+        Assert.Equal(Said("checkFound").Replace("{n}", "3"), PlanShareReport.WhyItWasRefused(prefix + "checkFound 3"));
+        Assert.Equal(Share["refusalsOfOne"]!["checkFound"]!.ToString(), PlanShareReport.WhyItWasRefused(prefix + "checkFound 1"));
+        // deploy.ps1 says this one itself, with no machine line.
+        Assert.Equal(Said("stillSharing"), PlanShareReport.WhyItWasRefused("   " + Said("stillSharing")));
+        foreach (string key in new[] { "cloudflareSaidNo", "notConfirmed", "notProtectedYet", "stillOpenWithoutPassword" })
+            Assert.Null(PlanShareReport.WhyItWasRefused(prefix + key));
+    }
+
     // MARK: - One dialog from the press to the end (oneSheet)
 
     private static string Word(string key) => Share["words"]![key]!.ToString();

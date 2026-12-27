@@ -44,6 +44,10 @@ public sealed class PlanShareDialog
 
     private PlanShareDialogStep? _shown;
     private bool _asksWithoutPassword;
+
+    /// <summary>What is typed for the question now, and which question that is: kept until it is sent, however often its step is made again.</summary>
+    private string? _typed;
+    private string? _typedFor;
     private PlanShareTables? _tables;
 
     /// <summary>The tables as drawn, kept while "Share without a password?" shows, so that Back finds what was chosen in them.</summary>
@@ -190,7 +194,6 @@ public sealed class PlanShareDialog
     private void RunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => OnTheWindow(() =>
     {
         if (_share.CancelIsGrey || !_share.IsUnderWay) _stopAsking.TaskEnded();
-        if (!_share.Runner.IsAwaitingInput) _asksWithoutPassword = false;
         Draw();
     });
 
@@ -304,6 +307,7 @@ public sealed class PlanShareDialog
         _tables = null;
         _tablesView = null;
         _asksWithoutPassword = false;
+        ForgetWhatWasTyped();
         _share.Start(_share.Work!, choice, _includesAnswerKeys);
         ShowWhatStarted();
     }
@@ -387,6 +391,7 @@ public sealed class PlanShareDialog
         void Check()
         {
             string text = typed();
+            KeepWhatIsTyped(text);
             PlanPasswordCheck.Problem? found = isThePlansPassword ? PlanPasswordCheck.ProblemIn(text) : null;
             problem.Children.Clear();
             foreach (string words in found is { } wrong ? PlanPasswordCheck.Words(wrong) : Array.Empty<string>())
@@ -401,14 +406,14 @@ public sealed class PlanShareDialog
 
         if (request.IsSecret)
         {
-            var box = new PasswordBox { PlaceholderText = placeholder };
+            var box = new PasswordBox { PlaceholderText = placeholder, Password = TypedOr("") };
             typed = () => box.Password;
             field = box;
             box.PasswordChanged += (_, _) => Check();
         }
         else
         {
-            var box = new TextBox { PlaceholderText = placeholder, Text = _share.Runner.SuggestedAnswer };
+            var box = new TextBox { PlaceholderText = placeholder, Text = TypedOr(_share.Runner.SuggestedAnswer) };
             typed = () => box.Text;
             field = box;
             box.TextChanged += (_, _) => Check();
@@ -422,7 +427,7 @@ public sealed class PlanShareDialog
         column.Children.Add(problem);
         content.Children.Add(column);
 
-        _primary = () => _share.Runner.SendLine(typed());
+        _primary = () => SendWhatWasTyped(typed());
         _close = CancelTheQuestion;
         Put(request.Title, content, "Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
         Check();
@@ -430,15 +435,37 @@ public sealed class PlanShareDialog
 
     private void MakePlainQuestion()
     {
-        var answer = new TextBox { Text = _share.Runner.SuggestedAnswer, PlaceholderText = "Your answer" };
+        var answer = new TextBox { Text = TypedOr(_share.Runner.SuggestedAnswer), PlaceholderText = "Your answer" };
         AutomationProperties.SetName(answer, "Your answer");
         answer.Loaded += (_, _) => { answer.Focus(FocusState.Programmatic); answer.SelectAll(); };
         var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
         content.Children.Add(Paragraph(_share.Runner.PendingQuestion, "planShareQuestion"));
         content.Children.Add(answer);
-        _primary = () => _share.Runner.SendLine(answer.Text);
+        answer.TextChanged += (_, _) => KeepWhatIsTyped(answer.Text);
+        _primary = () => SendWhatWasTyped(answer.Text);
         _close = CancelTheQuestion;
         Put("Input required", content, "Send", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+    }
+
+    private string TypedOr(string suggested) =>
+        _typed is { } typed && _typedFor == _share.Runner.PendingQuestion ? typed : suggested;
+
+    private void KeepWhatIsTyped(string text)
+    {
+        _typed = text;
+        _typedFor = _share.Runner.PendingQuestion;
+    }
+
+    private void ForgetWhatWasTyped()
+    {
+        _typed = null;
+        _typedFor = null;
+    }
+
+    private void SendWhatWasTyped(string text)
+    {
+        ForgetWhatWasTyped();   // the same question asked again starts empty
+        _share.Runner.SendLine(text);
     }
 
     /// <summary>
@@ -448,6 +475,7 @@ public sealed class PlanShareDialog
     /// </summary>
     private void CancelTheQuestion()
     {
+        ForgetWhatWasTyped();
         _share.Cancel();
         Draw();
     }
@@ -487,11 +515,20 @@ public sealed class PlanShareDialog
     }
 
     /// <summary>Cancel, and Escape, over the tables and over "Share without a password?": the whole share ends, and nothing has been sent.</summary>
-    private void ShareNothing() => _share.Runner.SendLine("n");
+    private void ShareNothing()
+    {
+        _asksWithoutPassword = false;
+        _share.Runner.SendLine("n");
+    }
 
-    /// <summary>The settled places go into the year's marker before the yes; one that cannot be written is a no.</summary>
-    private void AnswerTheTables() =>
-        _share.Runner.SendLine(_tables is { } tables && PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables) ? "y" : "n");
+    /// <summary>The settled places go into the year's marker before the yes; when they cannot be written the answer is no, and the share says that it failed.</summary>
+    private void AnswerTheTables()
+    {
+        _asksWithoutPassword = false;
+        bool areKept = _tables is { } tables && PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables);
+        if (areKept) _share.Runner.SendLine("y");
+        else _share.DeclineBecauseTheChoicesWereNotKept();
+    }
 
     private void MakeWithoutPassword()
     {
@@ -561,7 +598,7 @@ public sealed class PlanShareDialog
         content.Children.Add(line);
         if (outcome is not null && why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
         SayAloud(said, outcome is null || why is null ? said.Text : $"{outcome} {why}", "planShareOutcome");
-        AddTheDetails(content, isOpen: !isWell && why is null);
+        AddTheDetails(content, isOpen: !isWell && _share.TheDetailsSayMore);
         _close = Finish;
         if (isWell)
         {

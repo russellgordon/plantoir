@@ -4109,7 +4109,9 @@
     "say": "shared-rules#unitPlanning.share.openShareLists.continueButton"
    },
    "windows": {
-    "none": "Windows still shows a share as dialogs one over another (#992)."
+    "label": "Continue",
+    "say": "shared-rules#unitPlanning.share.openShareLists.continueButton",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
   "sharePlanBack": {
@@ -4118,7 +4120,9 @@
     "say": "shared-rules#unitPlanning.share.words.back"
    },
    "windows": {
-    "none": "Windows still shows a share as dialogs one over another (#992)."
+    "label": "Back",
+    "say": "shared-rules#unitPlanning.share.words.back",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
   "sharePlanDontShare": {
@@ -4127,7 +4131,8 @@
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared"
    },
    "windows": {
-    "label": "Don't Share",
+    "label": "Move to Not Shared",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared",
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },
@@ -4137,7 +4142,8 @@
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared"
    },
    "windows": {
-    "label": "Share",
+    "label": "Move to Shared",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared",
     "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
    }
   },

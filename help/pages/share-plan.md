@@ -61,7 +61,7 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 {{/mac}}
 
 {{windows}}
-4. Read the dialog titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this dialog.
+4. One dialog shows the share from start to finish. When it asks {{control:sharePlanListsTitle}}, read its two tables, Shared and Not shared, each with a count. Every share shows them.
 {{/windows}}
 
 5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
@@ -71,7 +71,7 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 {{/mac}}
 
 {{windows}}
-6. Press {{control:sharePlanListsShareButton}}. Pressing Enter chooses Cancel, not this button.
+6. Press {{control:sharePlanListsShareButton}}. For a share with no password the button is {{control:sharePlanListsContinueButton}}, because a question comes next. Pressing Enter chooses {{control:cancel}}, not this button.
 {{/windows}}
 
 {{mac}}
@@ -80,8 +80,8 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 {{/mac}}
 
 {{windows}}
-7. For a share with no password, read the warning that follows, titled {{control:sharePlanWarningTitle}}. Press {{control:sharePlanShareWithoutPassword}} to go on, or Cancel to go back to the tables.
-8. Wait while a dialog shows the progress, one step after another. When it is done, the share bar shows the address.
+7. For a share with no password, read the question that follows, {{control:sharePlanWarningTitle}} Press {{control:sharePlanShareWithoutPassword}} to go on, {{control:sharePlanBack}} to look at the tables again, or {{control:cancel}} to share nothing.
+8. Wait while the dialog shows the progress, one step after another. When it is done, the share bar shows the address.
 {{/windows}}
 
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.

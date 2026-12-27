@@ -95,7 +95,10 @@ public sealed class PlanShareDialogStepTests
     {
         string dialog = AppSource("Views", "PlanShareDialog.cs");
         Assert.Single(Regex.Matches(dialog, "\"y\""));
-        Assert.Contains("PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables) ? \"y\" : \"n\"", dialog);
+        string answers = Method(dialog, "private void AnswerTheTables()");
+        Assert.Contains("bool areKept = _tables is { } tables && PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables);", answers);
+        Assert.Contains("if (areKept) _share.Runner.SendLine(\"y\");", answers);
+        Assert.Contains("else _share.DeclineBecauseTheChoicesWereNotKept();", answers);
         Assert.DoesNotContain("this Mac", dialog);
     }
 
@@ -116,7 +119,7 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_close = ShareNothing;", question);
         Assert.Contains("_back = () => { _asksWithoutPassword = false; Draw(); };", question);
         Assert.Contains("PlanSharingWording.Back);", question);
-        Assert.Contains("private void ShareNothing() => _share.Runner.SendLine(\"n\");", dialog);
+        Assert.Contains("_share.Runner.SendLine(\"n\");", Method(dialog, "private void ShareNothing()"));
         Assert.Contains("_dialog.SecondaryButtonClick += (_, args) => { args.Cancel = true; _back?.Invoke(); };", dialog);
         Assert.Single(Regex.Matches(dialog, @"PlanSharingWording\.Back\b"));
     }
@@ -129,6 +132,19 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_tablesView ??= new PlanShareTablesView(", files);
         Assert.Contains("PlanSharing.FilesButton(_owesTheWarning)", files);
         Assert.Contains("new PlanShareTables(lists, _earlierTables)", files);
+    }
+
+    /// <summary><c>oneSheet.rule</c>: a line of output makes the step again, and loses neither what was typed nor the step itself.</summary>
+    [Fact]
+    public void ALineOfOutputLosesNothing()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.DoesNotContain("_asksWithoutPassword", Method(dialog, "private void RunChanged("));
+        string credential = Method(dialog, "private void MakeCredential()");
+        Assert.Contains("Password = TypedOr(\"\")", credential);
+        Assert.Contains("Text = TypedOr(_share.Runner.SuggestedAnswer)", credential);
+        Assert.Contains("KeepWhatIsTyped(text);", credential);
+        Assert.Contains("ForgetWhatWasTyped();", Method(dialog, "private void SendWhatWasTyped(string text)"));
     }
 
     /// <summary><c>oneSheet.title</c>: one place gives the dialog its title, by what was pressed; no step has one of its own.</summary>

@@ -277,6 +277,45 @@ public sealed class PlanShareRunnerTests : IDisposable
         Assert.Equal(Held(PutsBackACancel), Calls()[1]);
     }
 
+    /// <summary>
+    /// <c>oneSheet.cancel</c>, at the first question of a first share: nothing
+    /// was changed, so nothing is put back, which would need the very token
+    /// that was asked for, and nothing is left to tell.
+    /// </summary>
+    [Fact]
+    public async Task AShareCancelledAtTheQuestionForATokenIsOverWithoutAWord()
+    {
+        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork, "exit 3\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await Until(() => runner.Runner.IsAwaitingInput, "the question for a token");
+            Assert.Equal(PlanShareDialogStep.Credential, PlanShareDialogFacts.Of(runner, asksToStop: false, asksWithoutPassword: false).Step);
+            runner.Cancel();
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.NothingChanged, runner.Ending);
+            Assert.Equal(PlanShareDialogStep.Closed, PlanShareDialogFacts.Of(runner, asksToStop: false, asksWithoutPassword: false).Step);
+            TheCourseIsFree(runner);
+        });
+        Assert.Equal(new[] { Held(Shares) }, Calls());
+    }
+
+    [Fact]
+    public async Task AShareCancelledAtItsFirstQuestionStillPutsAnEarlierOneBack()
+    {
+        WriteTheRecord("sending");
+        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork);
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await Until(() => runner.Runner.IsAwaitingInput, "the question for a token");
+            runner.Cancel();
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.PutBack, runner.Ending);
+        });
+        Assert.Equal(new[] { Held(Shares), Held(PutsBackACancel) }, Calls());
+    }
+
     [Fact]
     public async Task PastItsPointOfNoReturnAShareIsNotCancelled()
     {
@@ -499,6 +538,64 @@ public sealed class PlanShareRunnerTests : IDisposable
             Assert.Null(runner.WhatDidNotHappen);
             Assert.Equal(PlanSharingWording.NotProtectedYet, runner.WhyItFailed);
         });
+    }
+
+    /// <summary><c>oneSheet.failed</c>: "then why, when Plantoir knows". What to fix is listed in the details, so those are open.</summary>
+    [Theory]
+    [InlineData("tooLarge", "", false)]
+    [InlineData("noPassword", "", false)]
+    [InlineData("listNotShareable", "", false)]
+    [InlineData("stillSharing", null, false)]   // the launcher's own sentence, with no machine line
+    [InlineData("checkFound", " 3", true)]
+    public async Task ARefusedShareSaysWhy(string key, string? counted, bool opensTheDetails)
+    {
+        string says = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["refusals"]![key]!.ToString().Replace("{n}", "3");
+        WriteTheLauncher("Write-Host '" + says + "'\n"
+            + (counted is null ? "" : "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " " + key + counted + "'\n") + "exit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.Equal(PlanSharingWording.NotShared, runner.WhatDidNotHappen);
+            Assert.Equal(says, runner.WhyItFailed);
+            Assert.Equal(opensTheDetails, runner.TheDetailsSayMore);
+        });
+    }
+
+    /// <summary>A year whose share or Stop Sharing was left unfinished is not said to be shared still.</summary>
+    [Theory]
+    [InlineData("sending")]
+    [InlineData("stopping")]
+    public async Task AnUnfinishedYearIsNotSaidToBeSharedAlready(string state)
+    {
+        File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), "{\"address\": \"https://x.pages.dev/\", \"state\": \"" + state + "\"}");
+        WriteTheLauncher("exit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareAgain, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanSharingWording.NotShared, runner.WhatDidNotHappen);
+        });
+    }
+
+    /// <summary>The teacher pressed Share, and the files chosen could not be written down: that is a share that failed.</summary>
+    [Fact]
+    public async Task AShareWhoseChoicesWereNotKeptSaysThatItFailed()
+    {
+        WriteTheLauncher("$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\n" +
+            "if ($answer -eq 'n') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed' }\nexit 0\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await Until(() => runner.Runner.IsAwaitingInput, "the question about the files");
+            runner.DeclineBecauseTheChoicesWereNotKept();
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+            Assert.False(runner.HasNothingToTell);
+            Assert.Equal(PlanSharingWording.NotShared, runner.WhatDidNotHappen);
+        });
+        Assert.Single(Calls());
     }
 
     [Fact]

@@ -102,6 +102,14 @@ public static class PlanSharingWording
     /// <summary><c>refusals.notProtectedYet</c>: the one failure of a share that did reach the website.</summary>
     public const string NotProtectedYet = "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute.";
 
+    /// <summary>The refusals a failed share says as its why (<c>refusals</c>, <c>refusalsOfOne</c>).</summary>
+    public const string CheckFound = "These plans were not shared, because {n} things in them need fixing first.";
+    public const string CheckFoundOne = "These plans were not shared, because 1 thing in them needs fixing first.";
+    public const string TooLarge = "These plans were not shared, because a file in them is larger than the 25 MB Cloudflare Pages takes.";
+    public const string NoPassword = "These plans were not shared, because no username and password were given for them.";
+    public const string ListNotShareable = "These plans were not shared, because the list of files to share named a file Plantoir cannot share.";
+    public const string StillSharing = "These unit plans are already being shared, so they cannot be shared again until that has finished.";
+
     /// <summary><c>openShareLists</c>: the question, the by-name sentence and the two names of the button over the two tables.</summary>
     public const string ListsSheetTitle = "Share these files?";
     public const string ListsByName = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it.";
