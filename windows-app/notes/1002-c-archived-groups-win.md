@@ -30,6 +30,11 @@ neither the contract nor the Mac's piece; and Help (`archive.md`,
 
 **The Mac since `d0a32b29b`:** documentation and tests only, to `a2dd1f418`.
 
+**After the review (2026-12-27, still not built).** The order the step writes its
+ops in is asserted as it is (the shelf's file, the archives' moves, the folders);
+a refusal of one course's folder now leaves its line in the trail; six must-fail
+rows added, 17 in all.
+
 ## Set aside
 
 - A teacher makes a new group with the same name before restoring the old one: two groups of one name.

@@ -123,6 +123,7 @@ public sealed class ArchivedGroupTests : IDisposable
         Assert.Empty(Rows(courses));
         ReferenceShelf.Arrangement now = Arrangement(courses);
         Assert.Equal(new ReferenceShelf.MadeGroup("g-1", GroupName), Assert.Single(now.Groups));
+        Assert.Empty(now.ArchivedGroups);
         foreach (string folder in new[] { First, Second })
         {
             Assert.Equal("g-1", now.Placements[folder]);
@@ -278,7 +279,12 @@ public sealed class ArchivedGroupTests : IDisposable
         Assert.Equal("restoreFromArchive", (string)steps[1]["action"]!["key"]!);
         Assert.Null(steps[1]["course"]);
         Assert.Null(steps[1]["holds"]);
-        Assert.Equal(["move", "createTree", "move", "createTree"], steps[1]["ops"]!.AsArray().Select(op => (string)op!["kind"]!).Take(4));
+        // Each archive leaves its place before the folder it holds is made; the rest is the shelf's file.
+        List<JsonNode> ops = steps[1]["ops"]!.AsArray().Select(op => op!).ToList();
+        List<JsonNode> ofTheShelf = ops.Where(op => (string)op["kind"]! == "editJSON").ToList();
+        Assert.NotEmpty(ofTheShelf);
+        Assert.All(ofTheShelf, op => Assert.Equal("courses/.internal/reference-shelf.json", (string)op["path"]!));
+        Assert.Equal(["move", "move", "createTree", "createTree"], ops.Select(op => (string)op["kind"]!).Where(kind => kind != "editJSON"));
 
         long seq = list.Journal.Offer(list.Journal.Read().Folded).Head!.Seq;
         Assert.Equal(UndoOutcomeKind.Undone, UndoLeaseTaking.Move(list, backward: true, seq).Kind);
@@ -360,6 +366,26 @@ public sealed class ArchivedGroupTests : IDisposable
         }
         Assert.Contains(RefusedForAnotherChange.RestoreCourseTrailLine(GroupName, listIsBusy: false), Trail(), StringComparison.Ordinal);
         AssertBothAreInArchived(courses);
+        AssertNothingIsLeftBehind(courses);
+    }
+
+    /// <summary>Work on the folder a course would come back in, which its own folder's hold does not cover: refused, with its line in the trail.</summary>
+    [Fact]
+    public void ARefusalOfOneCoursesFolderIsInTheTrail()
+    {
+        (string courses, UndoForThisProcess list) = TwoInArchived();
+        ArchivedShelf.Group group = TheGroup(courses);
+        WriteCourse(courses, First, "ICS3U", 2025);
+        string next = First + " 2";
+        using (CourseActivity.BeginPublish(WorkingFolderOf(courses), next, 1))
+        {
+            var refused = Assert.Throws<CourseRestorer.GroupNotRestoredException>(() => CourseRestorer.RestoreGroup(group, courses, list));
+            Assert.Equal(First, refused.Name);
+        }
+        string archive = Path.GetFileName(group.Items.Single(item => item.CourseCode == First).FilePath);
+        Assert.Contains("a whole-course restore from " + archive + " did not go ahead", Trail(), StringComparison.Ordinal);
+        Assert.Equal(2, TheGroup(courses).Items.Count);
+        Assert.False(Directory.Exists(Path.Combine(courses, next)));
         AssertNothingIsLeftBehind(courses);
     }
 

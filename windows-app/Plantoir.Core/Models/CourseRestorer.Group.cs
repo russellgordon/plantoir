@@ -90,17 +90,19 @@ public static partial class CourseRestorer
     {
         foreach (ArchivedItem item in group.Items)
         {
+            string archiveName = Path.GetFileName(item.FilePath);
             (ReferenceStaging.Claim claim, string folder) = ReferenceStaging.ClaimTheNextFreeName(courses, item.CourseCode, passingOverAFolderThere: true);
             bool isClaimed = claim.Outcome == ReferenceStaging.Outcome.Claimed;
             if (isClaimed) comingBack.Add(new ComingBack(item, folder, NewArchivedStaging(courses)));
             try
             {
                 if (!isClaimed) throw new RestoreException(claim.Reason ?? "");
-                RefuseIfAnyApplies(workingFolder, folder, ownStaging: null, claim: null);
+                // Writes its own line in the trail, which the catch then leaves alone.
+                RefuseIfAnyApplies(workingFolder, folder, ownStaging: null, claim: null, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
             }
             catch (RestoreException refused)
             {
-                NoteArchivedCourseLeftAsItWas(refused, item.CourseCode, Path.GetFileName(item.FilePath));
+                NoteArchivedCourseLeftAsItWas(refused, item.CourseCode, archiveName);
                 throw new GroupNotRestoredException(item.CourseCode, refused.Message, refused);
             }
         }
