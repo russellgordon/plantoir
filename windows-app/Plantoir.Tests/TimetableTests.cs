@@ -989,6 +989,44 @@ public class ReDateTests : IDisposable
         Assert.Equal(timetableBefore, File.ReadAllBytes(timetable));
     }
 
+    /// <summary>One of <c>clubWords.onWindows</c>'s sentences (#1031).</summary>
+    private static string OnWindows(string key) =>
+        ContractLoader.LoadJson("shared-rules.json")["clubWords"]!["onWindows"]![key]!.ToString();
+
+    /// <summary>
+    /// #1031: a club's teacher reads "meeting" when the dates its section
+    /// remembers could not be read; the model reads the class form (#267).
+    /// </summary>
+    [Theory]
+    [InlineData(true, "classDatesInUseElsewhere")]
+    [InlineData(false, "classDatesNotRead")]
+    public void AClubsTeacherReadsMeetingWhenItsDatesCouldNotBeRead(bool heldByAnotherProgram, string key)
+    {
+        string settings = Path.Combine(_folder, "courses", "ICS3U", "course_config.json");
+        var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+        config["class_noun"] = "meeting";
+        File.WriteAllText(settings, config.ToJsonString());
+        var (workspace, plan, _, timetable, _) = AReDateOntoANewTimetable(seams: null);
+        // The conversation's copy already made, as in the test of a held timetable above.
+        typeof(AssistWorkspace).GetMethod("BackUpOnceForThisConversation",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(workspace, [workspace.Course("ICS3U"), 1, null]);
+        AssistRefusal refused;
+        if (heldByAnotherProgram)
+        {
+            using (new FileStream(timetable, FileMode.Open, FileAccess.Read, FileShare.None))
+                refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
+        }
+        else
+        {
+            File.Delete(timetable);
+            Directory.CreateDirectory(timetable);
+            refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
+        }
+        Assert.Equal("Nothing was changed: " + OnWindows(key + "ForAMeeting"), refused.ForTheTeacher);
+        Assert.Equal("Nothing was changed: " + OnWindows(key), refused.Message);
+    }
+
     /// <summary>
     /// A timetable Windows refuses to read (not held by another program)
     /// says Windows' own words after the curly apostrophe (W7b2-9 review 1,

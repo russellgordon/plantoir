@@ -121,6 +121,23 @@ public sealed class ClassDatesSayWhyTests : IDisposable
         }
     }
 
+    /// <summary>#1031: a range that ends before it begins is refused in the course's noun; the model reads the class form.</summary>
+    [Theory]
+    [InlineData("class")]
+    [InlineData("meeting")]
+    public void ARangeThatEndsBeforeItBeginsIsRefusedInTheCoursesNoun(string noun)
+    {
+        var answer = new PlantoirTools(Open(noun)).PlanUnpublishPages("ICS3U", 1, onOrAfter: "2026-10-01", before: "2026-09-01");
+
+        Assert.Equal(NoClassBetween(noun), answer.Summary());
+        Assert.Equal(NoClassBetween("class"), answer.Detail());
+    }
+
+    private static string NoClassBetween(string noun) =>
+        ContractLoader.LoadJson("shared-rules.json")["clubWords"]!["onWindows"]!
+            [noun == "meeting" ? "noClassBetweenTheseDaysForAMeeting" : "noClassBetweenTheseDays"]!.ToString()
+            .Replace("{from}", "2026-10-01").Replace("{until}", "2026-09-01");
+
     /// <summary>The contract's own example of the answer, with this section and this day in it.</summary>
     private static string NoClassOnTheTwelfth(string noun)
     {
