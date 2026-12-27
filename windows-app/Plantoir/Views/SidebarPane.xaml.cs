@@ -175,7 +175,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
 
     private string SetForLaterWords => ScheduledDeploy is { } when
         ? $"Deploying automatically at {when:h:mm tt} on {when:dddd d MMMM}. " +
-          "Right-click to cancel. This computer must be on and awake."
+          "Right-click to cancel. " + Plantoir.Core.Assist.ScheduledDeploy.WhatTheClockSaysItNeeds
         : "";
 
     private SectionRowFacts _happening = SectionRowFacts.Nothing;
@@ -1688,6 +1688,10 @@ public sealed partial class SidebarPane : UserControl
             ClockIdentifier = "12HourClock",
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
+        // WinUI stops a TimePicker at 456 wide, short of the day above it; the
+        // two line up (ruling 257.2). Apple's HIG, Layout: "People assume that
+        // aligned items are related to each other".
+        time.Resources["TimePickerThemeMaxWidth"] = double.PositiveInfinity;
         var warning = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,

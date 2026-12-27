@@ -129,7 +129,7 @@ public class MenuBarReachUiTests
         List<string> said = DrivenApp.TextsUnder(schedule);
         // The label, and each fact as a row, its label read with its value (ruling 222.11).
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.DeployAtLabel, said);
-        Assert.Contains("Until then, Leave this PC on and awake, plugged in, with the lid open", said);
+        Assert.Contains("Until then, Stay signed in, and leave this PC on and awake, plugged in, with the lid open", said);
         Assert.Contains("If it is off or asleep, Windows deploys the next time the PC is on and you are signed in", said);
         Assert.DoesNotContain(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
         MenuBar.CloseDialog(app);

@@ -1667,7 +1667,9 @@ four settings the command-line switches cannot set: it may start on battery
 (`DisallowStartIfOnBatteries` false), is not stopped by going onto battery
 (`StopIfGoingOnBatteries` false), starts as soon as possible after a missed
 start (`StartWhenAvailable` true, which holds after a switched-off PC only
-because the trigger has an `EndBoundary`, a year on: #1179), and — since #470 — QUEUES a start that
+because the trigger has an `EndBoundary`, a year on: #1179; its start is also
+tried again every five minutes, so a deploy missed with nobody signed in goes
+out after the next sign-in, once: 07 → "Nobody signed in at the moment"), and — since #470 — QUEUES a start that
 comes while the earlier run still works (`MultipleInstancesPolicy` `Queue`;
 it was `IgnoreNew`, which refused that start and lost the deploy). The
 measurements and what was rejected are in 07 → "Set again while the run

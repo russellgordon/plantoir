@@ -57,7 +57,8 @@ public static partial class TaskScheduling
     }
 
     /// <summary>
-    /// The task's definition: one start at <paramref name="when"/>, run as the
+    /// The task's definition: a start at <paramref name="when"/>, tried again
+    /// every <see cref="TryAgainEvery"/> while the task stands, run as the
     /// teacher, on battery too and not stopped by unplugging, and run as soon
     /// as possible after a start that was missed (the lateness window then
     /// decides whether it is still worth doing).
@@ -83,6 +84,18 @@ public static partial class TaskScheduling
     /// after the PC was switched off across its moment unless its trigger has
     /// an end. The end is <see cref="EndOfTheTrigger"/>. The schema fixes the
     /// order: start, end, enabled.</para>
+    ///
+    /// <para><c>Repetition</c> is what makes a deploy missed because nobody was
+    /// signed in go out after the next sign-in (#1179, ruling 257.3). Tried in a
+    /// VM, 2026-12-26: Windows makes ONE try at a run-once start, whether at its
+    /// moment or some minutes after the PC is on; with nobody signed in then
+    /// (event 332) the deploy waited until the PC was next restarted. No
+    /// <c>Duration</c>: Microsoft documents that the pattern then repeats
+    /// indefinitely, here until <c>EndBoundary</c>. The job still runs once: the
+    /// run removes the task it was started by. Its place, before the start, is
+    /// where Task Scheduler writes it itself. Rejected: a second trigger at
+    /// sign-in (<c>LogonTrigger</c>), which some PCs may not let a teacher
+    /// register; one refused trigger refuses the whole task.</para>
     /// </remarks>
     internal static string TaskXml(string runner, string taskName, DateTime when, string token = "")
     {
@@ -94,7 +107,7 @@ public static partial class TaskScheduling
         return $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-              <Triggers><TimeTrigger><StartBoundary>{start}</StartBoundary><EndBoundary>{end}</EndBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+              <Triggers><TimeTrigger><Repetition><Interval>{TryAgainEvery}</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><StartBoundary>{start}</StartBoundary><EndBoundary>{end}</EndBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
               <Principals><Principal id="Author"><UserId>{X(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
               <Settings>
                 <MultipleInstancesPolicy>Queue</MultipleInstancesPolicy>
@@ -117,6 +130,13 @@ public static partial class TaskScheduling
     /// has ended. The course's window can also change after the task is set.
     /// </summary>
     internal static DateTime EndOfTheTrigger(DateTime when) => when.AddYears(1);
+
+    /// <summary>
+    /// How often the start is tried again from the deploy's moment on, while the
+    /// task stands (<c>scheduledDeployCancellation.missedOnWindows.tryAgainEvery</c>):
+    /// the longest a missed deploy waits after the teacher signs in.
+    /// </summary>
+    internal const string TryAgainEvery = "PT5M";
 
     /// <summary>What the task passes Plantoir to say "run this scheduled deploy now".</summary>
     public const string RunArgument = "--run-scheduled-deploy";
@@ -262,6 +282,71 @@ public static partial class TaskScheduling
         return null;
     }
 
+    // ---- A deploy that was missed (#1179) -------------------------------------
+
+    /// <summary>
+    /// Asks Windows to start every scheduled deploy, in any working folder,
+    /// whose time has passed and whose run has not begun to deploy
+    /// (<c>scheduledDeployCancellation.missedOnWindows.whenPlantoirOpens</c>):
+    /// what sends a missed deploy out on a PC where the task's own later tries
+    /// do not start. For Plantoir's opening, off the window's thread.
+    /// </summary>
+    /// <remarks>
+    /// The TASK is started, never the job here: the run is then the same one,
+    /// with the task's token, and <c>MultipleInstancesPolicy</c> <c>Queue</c>
+    /// keeps it behind a start Windows made in the same moment, which removes
+    /// the task and the queued start with it. A task whose job names no moment,
+    /// or that has no job, is left alone.
+    /// </remarks>
+    public static void StartWhatWasMissed(DateTimeOffset now)
+    {
+        foreach (var task in All())
+        {
+            if (ScheduledRun.ReadJob(JobPath(task.Name)) is not { ScheduledFor: { } moment } job) continue;
+            if (moment > now || HasBegun(job)) continue;
+            if (Run(["/Run", "/TN", task.Name]).ExitCode != 0) continue;
+            ActivityTrail.Note(ActivityTrail.Event.MissedScheduledDeployStarted,
+                $"asked Windows to start the deploy set for {Stamp(moment.LocalDateTime)}, because its time had passed when Plantoir opened",
+                job.CourseCode, job.Section);
+        }
+    }
+
+    /// <summary>Where a run says that it has begun to deploy its job: beside the job, never in it, so a job set again meanwhile is not written over.</summary>
+    internal static string BegunPath(string taskName) =>
+        Path.Combine(ScheduledScriptsDirectory(), SafeName(taskName) + ".begun");
+
+    /// <summary>What tells one setting of a task from another: its token, or, for a job written before there were tokens, its moment.</summary>
+    private static string SettingOf(ScheduledRun.Job job) =>
+        job.Token.Length > 0 ? job.Token : job.ScheduledFor?.UtcDateTime.ToString("O") ?? "";
+
+    /// <summary>
+    /// Says that this job's deploy has begun, so that no later start of the
+    /// task deploys it again (<c>missedOnWindows.once</c>). One that cannot be
+    /// written does not stop the deploy: removing the task still ends it.
+    /// </summary>
+    internal static void SayItHasBegun(ScheduledRun.Job job)
+    {
+        try { File.WriteAllText(BegunPath(job.TaskName), SettingOf(job)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Whether a run has begun to deploy this job, as it is set now.</summary>
+    internal static bool HasBegun(ScheduledRun.Job job)
+    {
+        try { return File.Exists(BegunPath(job.TaskName)) && File.ReadAllText(BegunPath(job.TaskName)) == SettingOf(job); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Takes the job away from a task Windows would not remove, so that the
+    /// task's later starts find nothing to do.
+    /// </summary>
+    internal static void TakeTheJobAway(string taskName)
+    {
+        try { File.Delete(JobPath(taskName)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
     // ---- What a schedule replaces (#261) ------------------------------------
 
     /// <summary>
@@ -395,7 +480,7 @@ public static partial class TaskScheduling
     /// <summary>One scheduled deploy, as Windows and its own files describe it.</summary>
     /// <param name="Name">The task's real name — the one it is cancelled by.</param>
     /// <param name="WorkingFolder">The working folder its job or wrapper names; null when neither can be read.</param>
-    /// <param name="NextRun">What Windows says, or null.</param>
+    /// <param name="NextRun">What Windows says while the deploy's own moment is to come, or null.</param>
     public sealed record ScheduledTask(string Name, string? WorkingFolder, string CourseCode, int Section, DateTime? NextRun)
     {
         /// <summary>Set before #309, under the folder-less name.</summary>
@@ -586,7 +671,12 @@ public static partial class TaskScheduling
     private static ScheduledTask? Describe(string name, DateTime? nextRun)
     {
         if (ScheduledRun.ReadJob(JobPath(name)) is { } job)
+        {
+            // Past its moment Windows' "next run" is the next TRY (TryAgainEvery),
+            // never a time the teacher chose (missedOnWindows.shownAsSetFor).
+            if (job.ScheduledFor is { } moment && moment <= DateTimeOffset.Now) nextRun = null;
             return new ScheduledTask(name, job.WorkingFolder, job.CourseCode, job.Section, nextRun);
+        }
 
         var named = Regex.Match(name, @"^Plantoir deploy (.+) section (\d+)( [0-9a-f]{8})?$");
         if (!named.Success) return null;
@@ -1342,6 +1432,7 @@ public static partial class TaskScheduling
         {
             try { File.Delete(WrapperScriptPath(taskName)); } catch { }
             try { File.Delete(JobPath(taskName)); } catch { }
+            try { File.Delete(BegunPath(taskName)); } catch { }
         }
         return null;
     }

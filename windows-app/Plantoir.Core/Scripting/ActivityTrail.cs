@@ -576,6 +576,12 @@ public static class ActivityTrail
         /// </summary>
         ScheduledDeployReplaced,
         /// <summary>
+        /// When Plantoir opened, a scheduled deploy whose time had passed had
+        /// not begun, and Windows was asked to start it (#1179). Carries the
+        /// course, the section and when it had been set for.
+        /// </summary>
+        MissedScheduledDeployStarted,
+        /// <summary>
         /// A scheduled deploy could not be set (#261). Carries course, section,
         /// the moment asked for and, when one was already set, whether it
         /// still stands.
@@ -1307,6 +1313,7 @@ public static class ActivityTrail
         Event.ScheduledDeployTurnedOff => "scheduled deploy turned off",
         Event.ScheduledDeployCouldNotBeTurnedOff => "scheduled deploy could not be turned off",
         Event.ScheduledDeployReplaced => "scheduled deploy replaced",
+        Event.MissedScheduledDeployStarted => "missed scheduled deploy started",
         Event.ScheduledDeployCouldNotBeSet => "scheduled deploy could not be set",
         Event.ScheduledPublishReadTheCoursesSettings => "scheduled publish read the course's settings",
         Event.QuitAskedAboutWorkUnderWay => "quit asked about work under way",

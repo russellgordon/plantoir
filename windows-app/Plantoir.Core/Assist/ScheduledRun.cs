@@ -375,6 +375,15 @@ public static class ScheduledRun
             // waited deploys nothing and writes nothing: the teacher did that.
             if (!StillStands(job, jobPath)) return Ending.NoLongerStands;
 
+            // Once only (#1179): the task is tried again while it stands, so a
+            // run cut short after it began to deploy (the PC restarted) is met
+            // by a later start. That start deploys nothing and removes the task.
+            if (TaskScheduling.HasBegun(job))
+            {
+                ClearIfStillMine(job, jobPath);
+                return Ending.NoLongerStands;
+            }
+
             // 4. The settings as they are NOW (#347) — re-read, since a Save
             // made during the wait counts.
             course = ReadCourse(job.WorkingFolder, job.CourseCode);
@@ -450,6 +459,7 @@ public static class ScheduledRun
                 StandDown(job, world, ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, WrapperCouldNotBeWritten);
                 return Ending.StoodDown;
             }
+            TaskScheduling.SayItHasBegun(job);
             // Sure to deploy from here: a front page left refused is changed
             // first, as when Deploy is pressed (#1175, ruling 230.2). Refused
             // again, the deploy goes ahead with it as it is.
@@ -550,7 +560,10 @@ public static class ScheduledRun
         // By the token each setting writes, not by the moment: a re-set for
         // the SAME minute is still a different deploy (ruling 3).
         if (ReadJob(jobPath) is { } now && !IsTheSameSetting(now, job)) return;
-        TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(job.TaskName, job.WorkingFolder, job.CourseCode, job.Section, null));
+        // Windows would not remove the task: without its job, its later starts
+        // (TaskScheduling.TryAgainEvery) do nothing (#1179).
+        if (TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(job.TaskName, job.WorkingFolder, job.CourseCode, job.Section, null)) is not null)
+            TaskScheduling.TakeTheJobAway(job.TaskName);
     }
 
     /// <summary>
