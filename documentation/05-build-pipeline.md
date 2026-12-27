@@ -2260,8 +2260,10 @@ just made said "Pages in the course have changed since then", and the next
 press, finding the folder there already, took it away. The build therefore
 notes the names at the top right after its start (`_names_at_the_top`), and a
 reader that has them compares them with the names there now and leaves the
-folder's time alone. Windows reads them; the mac still asks the folder's time.
-A deploy is not told apart this way: it builds once more than it need, which is
+folder's times alone. With them it also passes over `course_config.json` and
+`course_config.backup.json` at the top: a build that finds a new folder adds it
+to the settings after its start, and the line is about pages. So a Save in
+Course Settings does not bring the line either. A deploy is not told apart this way: it builds once more than it need, which is
 the safe direction.
 
 **What clears it.** Every build replaces it. The launchers' clearing of a

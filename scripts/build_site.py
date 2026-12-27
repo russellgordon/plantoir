@@ -9023,7 +9023,8 @@ _this_build_toolchain = None
 # record of the Coverage tab's map (`topNames`). The course folder's own time
 # also moves when a HIDDEN entry appears in it, and this build makes one
 # itself: `.publish_state`, for the links checklist, after its map is made.
-# The names tell a page gone from the top, or renamed there, from that.
+# The names tell a page gone from the top, or renamed there, from that. A
+# reader passes over the settings files, whether or not they are listed here.
 _this_build_top_names = None
 
 
