@@ -2251,6 +2251,19 @@ clock rule included (the plan review's M1), and never with
 exactly that through `BuildFreshness.changedSince`, factored out of
 `whyRebuild` so the two cannot drift.
 
+**The names at the top of the course** (`topNames`, #811). The walk also asks
+the course folder's OWN time, because only that shows a page deleted from the
+top of the course or renamed there. The same time moves when a hidden entry
+appears, and the build makes one itself: the first links checklist makes
+`.publish_state`, seconds after the start the map is measured from. So a map
+just made said "Pages in the course have changed since then", and the next
+press, finding the folder there already, took it away. The build therefore
+notes the names at the top right after its start (`_names_at_the_top`), and a
+reader that has them compares them with the names there now and leaves the
+folder's time alone. Windows reads them; the mac still asks the folder's time.
+A deploy is not told apart this way: it builds once more than it need, which is
+the safe direction.
+
 **What clears it.** Every build replaces it. The launchers' clearing of a
 course's built output (`link_course_build_output`: no link, a wrong link,
 archived, restored, replaced) removes it with the site, deliberately: #789

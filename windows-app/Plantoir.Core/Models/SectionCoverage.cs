@@ -201,12 +201,12 @@ public sealed class SectionCoverage
         catch (Exception) { return CoverageChange.Unknown; }
     }
 
-    /// <summary>The one walk for changes (<see cref="BuildFreshness.ChangedSince"/>), asked of the MAP's own start.</summary>
+    /// <summary>The one walk for changes (<see cref="BuildFreshness.ChangedSince"/>), asked of the MAP's own start, with the names its build found at the top of the course.</summary>
     internal static CoverageChange ChangedSince(CoverageTab.Reading reading, string courseFolder)
     {
         if (reading.State == CoverageTab.MapState.None) return CoverageChange.None;
         if (reading.Record?.StartedAtUtc is not { } started) return CoverageChange.Unknown;
-        return BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow) switch
+        return BuildFreshness.ChangedSince(courseFolder, started, DateTime.UtcNow, reading.Record?.TopNames) switch
         {
             BuildFreshness.ReasonClock => CoverageChange.Clock,
             BuildFreshness.ReasonPages => CoverageChange.Pages,

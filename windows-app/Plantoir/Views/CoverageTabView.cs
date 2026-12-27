@@ -53,6 +53,9 @@ public sealed class CoverageTabView : UserControl
     /// <summary>Make the Map (Again): the page's own, which never takes the teacher off this tab.</summary>
     private readonly Action _makeAgain;
 
+    /// <summary>Gives the keyboard to Coverage in the section's bar, as it was held: with the ring for a teacher using the keys.</summary>
+    private readonly Action<FocusState> _keyboardToTheTab;
+
     private bool _obsidianIsInstalled;
 
     private WebView2? _web;
@@ -90,7 +93,8 @@ public sealed class CoverageTabView : UserControl
     private readonly Border _makeFrame = Frame();
 
     public CoverageTabView(string folder, string courseCode, int section, Func<CoverageTabDisplay.Facts> underWay,
-                           Func<(bool Waits, string? Why)> folderWaits, Action<CoverageLink> openCode, Action makeAgain)
+                           Func<(bool Waits, string? Why)> folderWaits, Action<CoverageLink> openCode, Action makeAgain,
+                           Action<FocusState> keyboardToTheTab)
     {
         _folder = folder;
         _courseCode = courseCode;
@@ -99,6 +103,7 @@ public sealed class CoverageTabView : UserControl
         _folderWaits = folderWaits;
         _openCode = openCode;
         _makeAgain = makeAgain;
+        _keyboardToTheTab = keyboardToTheTab;
         LookForObsidian();
 
         _makeAgainFrame.Child = _makeAgainButton;
@@ -150,8 +155,7 @@ public sealed class CoverageTabView : UserControl
 
     private static Button MakeButton(string words)
     {
-        // The press greys the button, and the keyboard stays on it.
-        Button button = WrapRow.Saying(new Button { AllowFocusWhenDisabled = true }, CoverageTabWording.Sentence(words), TextAlignment.Center);
+        Button button = WrapRow.Saying(new Button(), CoverageTabWording.Sentence(words), TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, "coverageMakeAgainButton");
         return button;
     }
@@ -201,14 +205,23 @@ public sealed class CoverageTabView : UserControl
             ObsidianInstalled = _obsidianIsInstalled,
         }));
         bool showsTheMap = face.Kind == CoverageTabDisplay.FaceKind.Map;
-        bool keyboardWasOnMakeTheMap = showsTheMap && _makeButton.FocusState != FocusState.Unfocused;
+        Button shown = showsTheMap ? _makeAgainButton : _makeButton;
+        var (waits, why) = _folderWaits();
+        bool canBePressed = face.ButtonEnabled && !waits;
+        // Read, and the keyboard moved off a button about to grey or go, BEFORE it does:
+        // after, Windows has already sent it to whatever is next.
+        FocusState onMakeTheMap = _makeButton.FocusState, onMakeAgain = _makeAgainButton.FocusState;
+        FocusState held = onMakeTheMap != FocusState.Unfocused ? onMakeTheMap : onMakeAgain;
+        var keyboardGoes = CoverageTabDisplay.KeyboardAfter(
+            onMakeTheMap != FocusState.Unfocused, onMakeAgain != FocusState.Unfocused, face.Kind, canBePressed);
+        if (keyboardGoes == CoverageTabDisplay.KeyboardGoes.ToTheCoverageTab) _keyboardToTheTab(held);
         _header.Visibility = _mapArea.Visibility = showsTheMap ? Visibility.Visible : Visibility.Collapsed;
         _instead.Visibility = showsTheMap ? Visibility.Collapsed : Visibility.Visible;
         _makeFrame.Visibility = face.Kind == CoverageTabDisplay.FaceKind.Empty ? Visibility.Visible : Visibility.Collapsed;
-        DrawTheButton(showsTheMap ? _makeAgainButton : _makeButton, showsTheMap ? _makeAgainFrame : _makeFrame, face.ButtonEnabled);
+        DrawTheButton(shown, showsTheMap ? _makeAgainFrame : _makeFrame, canBePressed, why);
         DrawTheWords(face, entry);
         // The first map takes the empty tab, and its button, away.
-        if (keyboardWasOnMakeTheMap) _makeAgainButton.Focus(FocusState.Programmatic);
+        if (keyboardGoes == CoverageTabDisplay.KeyboardGoes.ToTheOtherButton) shown.Focus(held);
         if (showsTheMap) ShowTheMap();
     }
 
@@ -221,10 +234,9 @@ public sealed class CoverageTabView : UserControl
 
     // ---- The words and the button ------------------------------------------------
 
-    private void DrawTheButton(Button button, Border frame, bool enabled)
+    private static void DrawTheButton(Button button, Border frame, bool canBePressed, string? why)
     {
-        var (waits, why) = _folderWaits();
-        button.IsEnabled = enabled && !waits;
+        button.IsEnabled = canBePressed;
         string help = why ?? CoverageTabWording.Sentence("makeHelp");
         ToolTipService.SetToolTip(frame, help);
         AutomationProperties.SetHelpText(button, help);

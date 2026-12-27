@@ -214,6 +214,42 @@ public class CoverageTabUiTests
     }
 
     /// <summary>
+    /// #811: Make the Map Again pressed with Space greys itself, and the
+    /// keyboard goes to Coverage in the bar, which shows its focus ring; Tab
+    /// goes on from there, and never stops on the greyed button.
+    /// </summary>
+    [UiFact]
+    public void PressedFromTheKeyboard_TheGreyedButtonGivesTheKeyboardToItsTab()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+        // A build that goes on, and has not come to its map.
+        File.WriteAllText(Path.Combine(app.WorkspacePath, "preview.ps1"),
+            "if ($args -contains '--stop') { exit 0 }\r\nStart-Sleep -Seconds 600", Utf8);
+
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300)) is { IsEnabled: true }, Patience).Result,
+                    "Make the Map Again is greyed");
+        app.BringToFront();
+        app.Find("coverageMakeAgainButton", "Make the Map Again").Focus();
+        WaitForTheKeyboard(app, "coverageMakeAgainButton", isThere: true);
+        Keyboard.Type(VirtualKeyShort.SPACE);
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300)) is { IsEnabled: false }, Patience).Result,
+                    "the press did not grey the button");
+        WaitForTheKeyboard(app, "sectionTabCoverage", isThere: true);
+        WaitToShow(app, "coverageLine-making");
+        for (int press = 0; press < 5; press++)
+        {
+            Keyboard.Type(VirtualKeyShort.TAB);
+            Wait.UntilInputIsProcessed();
+            Assert.DoesNotContain("coverageMakeAgainButton", FocusedAndAbove(app));
+        }
+        app.SelectCourse(Code);   // leaving the section ends the build
+    }
+
+    /// <summary>
     /// Make the Map Again, with a stand-in for the launcher: a start that
     /// cannot go ahead is said in the tab and in no dialog; the next press runs
     /// one build, whose map takes the old one's place with the teacher still on
