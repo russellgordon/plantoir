@@ -12638,6 +12638,17 @@ What Windows owed:
   box. Trouble that no change to the box would put right is not shown this way.
   Roll Over's box for a changed custom domain keeps what was typed and stays
   marked until that can be a domain, when its step comes back too.
+- **A bar across the window wears the same two signs** (#1029, ruling 257.4): an
+  InfoBar that warns has the triangle, one that says what stops the teacher has
+  the red circle with an exclamation mark, not InfoBar's own two circles.
+  `StatusColour.WearItsSign(bar)` sets the bar's `IconSource` from its `Severity`,
+  again when that changes and when the PC changes between light and dark; a bar
+  that only informs, or says that something worked, keeps InfoBar's own sign. An
+  `IconSource` has one colour, so the red circle is `RefusedEntry.Mark` as one
+  shape, its exclamation mark cut out. The brushes are InfoBar's own, which App.xaml
+  sets for light and dark and leaves to the system in a contrast theme.
+  `StatusColourTests` finds every InfoBar that can warn or stop and fails for one
+  not given to it. In the deploy list a place that failed keeps its ✗ (223.14).
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

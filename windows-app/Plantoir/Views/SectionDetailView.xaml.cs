@@ -252,6 +252,10 @@ public sealed partial class SectionDetailView : UserControl
     public SectionDetailView(MainWindow window, Course course, int sectionNumber)
     {
         InitializeComponent();
+        StatusColour.WearItsSign(ScheduledPublishNotice);
+        StatusColour.WearItsSign(DeployAccountNotice);
+        StatusColour.WearItsSign(DeployTokenEndNotice);
+        StatusColour.WearItsSign(CustomAddressNotice);
         // #1009: the console's visible Cancel holds Escape (a preview stops at
         // once, a deploy asks "Stop the deploy?" first).
         Progress.GiveCancelTheEscapeKey();

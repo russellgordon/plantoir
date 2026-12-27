@@ -38,6 +38,9 @@ public static class StatusColour
 
     private const double MarkSize = 14;
 
+    /// <summary>The size of an InfoBar's sign (WinUI's <c>InfoBarIconFontSize</c>).</summary>
+    private const double BarSignSize = 16;
+
     /// <summary>What an element wears now, kept on the element: null until the first time, which is when it begins to follow the theme.</summary>
     private static readonly DependencyProperty WornProperty = DependencyProperty.RegisterAttached(
         "Worn", typeof(string), typeof(StatusColour), new PropertyMetadata(null));
@@ -164,4 +167,53 @@ public static class StatusColour
     /// it keeps the row's own text colour, which changes as the row is selected.
     /// </summary>
     public static void WearOnARow(IconElement triangle) => Wear(triangle, OnARow);
+
+    /// <summary>
+    /// A bar across the window wears the same two signs as everything else
+    /// (ruling 257.4): the triangle while it warns, the red circle with an
+    /// exclamation mark while it says what stops the teacher, and otherwise
+    /// InfoBar's own. The sign follows the bar's <c>Severity</c>. Every InfoBar
+    /// that can warn or stop is given to this once, as it is made.
+    /// </summary>
+    public static void WearItsSign(InfoBar bar)
+    {
+        bar.RegisterPropertyChangedCallback(InfoBar.SeverityProperty, (_, _) => DrawItsSign(bar));
+        FollowTheTheme(bar, () => DrawItsSign(bar));
+    }
+
+    private static void DrawItsSign(InfoBar bar)
+    {
+        if (bar.Severity == InfoBarSeverity.Warning) bar.IconSource = Triangle();
+        else if (bar.Severity == InfoBarSeverity.Error) bar.IconSource = RedCircle();
+        else bar.IconSource = null;
+    }
+
+    // The brushes are InfoBar's own pair, as the red circle beside a box has:
+    // App.xaml's orange and red, and the system's colours in a contrast theme.
+    private static IconSource Triangle() => new FontIconSource
+    {
+        Glyph = Glyphs.Warning,
+        FontFamily = (FontFamily)Application.Current.Resources["SymbolThemeFontFamily"],
+        FontSize = BarSignSize,
+        Foreground = (Brush)Application.Current.Resources["InfoBarWarningSeverityIconBackground"],
+    };
+
+    /// <summary>
+    /// <see cref="RefusedEntry.Mark"/> as one shape, because an InfoBar takes a
+    /// sign of one colour: the exclamation mark is cut out of the circle, and
+    /// the bar shows through it.
+    /// </summary>
+    private static IconSource RedCircle()
+    {
+        const double middle = BarSignSize / 2;
+        var circleWithoutItsMark = new GeometryGroup { FillRule = FillRule.EvenOdd };
+        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, middle), RadiusX = middle, RadiusY = middle });
+        circleWithoutItsMark.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(middle - 0.75, 3.75, 1.5, 5.25) });
+        circleWithoutItsMark.Children.Add(new EllipseGeometry { Center = new Windows.Foundation.Point(middle, 11.25), RadiusX = 1, RadiusY = 1 });
+        return new PathIconSource
+        {
+            Data = circleWithoutItsMark,
+            Foreground = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"],
+        };
+    }
 }

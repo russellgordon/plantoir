@@ -682,6 +682,7 @@ public static class PlanShareNoticeView
             // One paragraph to a line: a notice is never one block of words.
             Message = string.Join("\n\n", notice.Lines),
         };
+        StatusColour.WearItsSign(bar);
         if (tryAgain is not null) bar.ActionButton = tryAgain;
         AutomationProperties.SetAutomationId(bar, identifier);
         return bar;

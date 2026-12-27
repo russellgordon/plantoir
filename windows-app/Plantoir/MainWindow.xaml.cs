@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
         App.LogDiagnostic("MainWindow ctor: starting InitializeComponent");
         InitializeComponent();
         App.LogDiagnostic("MainWindow ctor: InitializeComponent done");
+        StatusColour.WearItsSign(GettingReadyNotice);
         try { SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop(); } catch { }
         WindowTheme.Apply(this);   // the title bar follows dark/light mode
         App.LogDiagnostic("MainWindow ctor: creating WorkspaceViewModel");
