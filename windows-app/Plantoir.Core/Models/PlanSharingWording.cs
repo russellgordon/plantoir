@@ -134,6 +134,12 @@ public static class PlanShareTableWording
     public const string MoveToShared = "Move to Shared";
     public const string MoveToNotSharedHelp = "Move the selected documents to Not shared";
     public const string MoveToSharedHelp = "Move the selected documents to Shared";
+
+    /// <summary>Windows' own keys (<c>oneSheet.moving</c> leaves them to it; ruling 257.5), as a menu item and a tooltip show them.</summary>
+    public const string MoveToNotSharedKey = "Ctrl+Shift+Right";
+    public const string MoveToSharedKey = "Ctrl+Shift+Left";
+    public const string MoveToNotSharedTip = MoveToNotSharedHelp + " (" + MoveToNotSharedKey + ")";
+    public const string MoveToSharedTip = MoveToSharedHelp + " (" + MoveToSharedKey + ")";
     public const string MovedToNotShared = "{n} moved to Not shared.";
     public const string MovedToShared = "{n} moved to Shared.";
     public const string SearchPrompt = "Search Documents";

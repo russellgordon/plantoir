@@ -10953,6 +10953,9 @@ dismisses. With a focused text box, a disabled default takes no Enter.
 while disabled the main button is not the default (`DefaultButton` None — only
 if it WAS Primary, so a dialog whose default is Close or Secondary keeps it)
 and carries no accent style; when it can be pressed it is the default again.
+Its style is taken back to the dialog's own with `ClearValue`, never set to
+null: ContentDialog's own style gives each button `DefaultButtonStyle`, and a
+null left the button square beside its round neighbours (#992).
 Three kinds: `TakesEnterWhenEnabled` (every ordinary dialog),
 `NotTheDefaultYet` (the wizard's Create Course while it is not the default,
 below: no default and no accent; until the #979 review this was

@@ -31,10 +31,13 @@ public static class DialogButtons
                 break;
         }
         if (kind == PrimaryKind.NotTheDefault) return;
-        dialog.PrimaryButtonStyle = look.AccentStyle
-            ? (Style)Application.Current.Resources["AccentButtonStyle"]
-            : null;
+        // Taken back to the dialog's own, never to null: ContentDialog's style
+        // gives each button DefaultButtonStyle, which has the round corners, and a
+        // null there leaves WinUI's bare square button (#992).
+        if (look.AccentStyle) dialog.PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"];
+        else dialog.ClearValue(ContentDialog.PrimaryButtonStyleProperty);
     }
+
     /// <summary>
     /// A question where Enter must not go ahead (#979, the mac's #973 and
     /// #987): no button is the default, and the cancelling button (WinUI's

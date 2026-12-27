@@ -52,7 +52,22 @@ public class DefaultButtonScanTests
         Assert.Contains("dialog.IsPrimaryButtonEnabled = enabled;", helper);
         Assert.Contains("dialog.DefaultButton = ContentDialogButton.Primary", helper);
         Assert.Contains("dialog.DefaultButton = ContentDialogButton.None", helper);
-        Assert.Contains("dialog.PrimaryButtonStyle", helper);
+        Assert.Contains("if (look.AccentStyle) dialog.PrimaryButtonStyle = ", helper);
+    }
+
+    /// <summary>
+    /// #992: a dialog's button is never given a null style. ContentDialog's own
+    /// style gives each one <c>DefaultButtonStyle</c>, with the round corners; a
+    /// null leaves WinUI's bare square button beside its round neighbours.
+    /// </summary>
+    [Fact]
+    public void NoDialogButtonIsLeftWithoutAStyle()
+    {
+        var none = new Regex(@"\b(Primary|Secondary|Close)ButtonStyle\s*=(?!=)[^;]*\bnull\b");
+        var offenders = Sources("*.cs").Where(file => none.IsMatch(File.ReadAllText(file))).Select(Relative).ToList();
+        Assert.True(offenders.Count == 0, "Take the style back with ClearValue, never with null: " + string.Join(", ", offenders));
+        Assert.Contains("else dialog.ClearValue(ContentDialog.PrimaryButtonStyleProperty);",
+                        File.ReadAllText(Path.Combine(AppFolder, "Views", "DialogButtons.cs")));
     }
 
     /// <summary>

@@ -502,6 +502,30 @@ public sealed class PlanShareWindowContractTests : IDisposable
     [InlineData("Sharing SNC2D's unit plans")]
     public void AnotherLineLeavesNothingOnTheTrail(string line) => Assert.Null(PlanShareReport.From(line));
 
+    /// <summary>
+    /// Ruling 257.5: Windows' keys for the two moves, the arrow pointing the way
+    /// the file goes, shown in the right-click menu and when the pointer rests
+    /// on each arrow button, greyed or not. The buttons answer to them, and
+    /// nothing else catches a key.
+    /// </summary>
+    [Fact]
+    public void EachMoveShowsItsKeyAndItsButtonAnswersToIt()
+    {
+        Assert.Equal("Move the selected documents to Not shared (Ctrl+Shift+Right)", PlanShareTableWording.MoveToNotSharedTip);
+        Assert.Equal("Move the selected documents to Shared (Ctrl+Shift+Left)", PlanShareTableWording.MoveToSharedTip);
+
+        string tables = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PlanShareTablesView.cs")).Replace("\r\n", "\n");
+        Assert.Contains("KeyToNotShared = VirtualKey.Right;", tables);
+        Assert.Contains("KeyToShared = VirtualKey.Left;", tables);
+        Assert.Contains("GiveItsKey(_shared.MoveAway, KeyToNotShared, ModifiersToNotShared, sideBySide);", tables);
+        Assert.Contains("GiveItsKey(_notShared.MoveAway, KeyToShared, ModifiersToShared, sideBySide);", tables);
+        Assert.Contains("new[] { _shared.Rows, _notShared.Rows, area }", tables);
+        Assert.Contains("WithItsTip(_shared.MoveAway, PlanShareTableWording.MoveToNotSharedTip)", tables);
+        Assert.Contains("WithItsTip(_notShared.MoveAway, PlanShareTableWording.MoveToSharedTip)", tables);
+        Assert.Contains("KeyboardAcceleratorTextOverride = key", tables);
+        Assert.DoesNotContain("KeyDown +=", tables);
+    }
+
     /// <summary>The lists' right-click menu leaves out a move that cannot be made, and never dims it (<c>subjectMenus.rule</c>, #1014).</summary>
     [Fact]
     public void ARowThatCannotBeMovedHasNoRightClickMenu()

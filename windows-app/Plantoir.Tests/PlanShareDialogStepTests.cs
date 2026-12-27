@@ -134,6 +134,28 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("new PlanShareTables(lists, _earlierTables)", files);
     }
 
+    /// <summary>
+    /// #992: the words of a step never lose to what scrolls in it. The layout
+    /// gives the tables, and the open details, the room the words leave: no
+    /// height is reckoned from the window's.
+    /// </summary>
+    [Fact]
+    public void WhatScrollsGetsTheRoomTheWordsLeave()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.DoesNotContain("Size.Height", dialog);
+        Assert.Contains("_step.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });", Method(dialog, "private void Put("));
+        Assert.Contains("new RoomOffered(scroll, takesTheWidth: false) { MaxHeight = 200,", Method(dialog, "private Grid WithTheDetails("));
+        string files = Method(dialog, "private void MakeFiles()");
+        Assert.DoesNotContain("_tablesView.Width =", files);
+        Assert.DoesNotContain("_tablesView.Height =", files);
+
+        string tables = AppSource("Views", "PlanShareTablesView.cs");
+        Assert.Contains("Height = part == sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto", tables);
+        Assert.Contains("Content = new RoomOffered(content);", tables);
+        Assert.DoesNotMatch(new Regex(@"\bHeight = (height|\d)"), tables);
+    }
+
     /// <summary><c>oneSheet.rule</c>: a line of output makes the step again, and loses neither what was typed nor the step itself.</summary>
     [Fact]
     public void ALineOfOutputLosesNothing()

@@ -34,7 +34,6 @@ internal static class ChangeLeftPartWayDialog
         dialog.PrimaryButtonText = ChangeLeftPartWay.FinishButton;
         dialog.SecondaryButtonText = ChangeLeftPartWay.PutEverythingBackButton;
         dialog.CloseButtonText = ChangeLeftPartWay.NotNowButton;
-        dialog.PrimaryButtonStyle = null;
         dialog.SecondaryButtonStyle = WithItsWordsWhole();
         dialog.DefaultButton = ContentDialogButton.Primary;
         CanBeSettled(dialog, ChangesLeftPartWay.Current.CanBeSettledNow(left));
