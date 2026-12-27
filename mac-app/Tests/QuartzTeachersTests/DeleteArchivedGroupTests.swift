@@ -231,8 +231,9 @@ final class DeleteArchivedGroupTests: XCTestCase {
 
     // MARK: - Functions: tests, a drive with no Trash
 
-    /// Asked once, with the group's name, before anything goes; Delete then
-    /// removes them all for good with no step.
+    /// Asked once, before anything goes, with how many, the group's name and
+    /// why Undo cannot bring them back; Delete then removes them all for good
+    /// with no step.
     func testADriveWithNoTrashAsksOnceWithTheGroupsName() async throws {
         let workspace: WorkspaceModel = try await workspaceWithTheGroupSelected()
         let before: ArchivedGroup = try group(in: workspace)
@@ -244,7 +245,14 @@ final class DeleteArchivedGroupTests: XCTestCase {
         XCTAssertNil(workspace.backupProblem, "the question, not a failure")
         let asked: ArchivesToDeleteForGood = try XCTUnwrap(workspace.archiveDeleteForGoodRequest)
         XCTAssertEqual(asked.items, before.items)
-        XCTAssertEqual(asked.name, RemoveGroupTests.groupName)
+        XCTAssertEqual(
+            asked.questionTitle,
+            "Are you sure you want to delete the 2 archives in \u{201C}\(RemoveGroupTests.groupName)\u{201D}?"
+        )
+        XCTAssertEqual(
+            asked.questionMessage,
+            "This drive has no Trash, so Undo can\u{2019}t bring the archives back.\n\nThey will be deleted immediately."
+        )
 
         workspace.deleteArchivesForGood(asked)
 
@@ -274,7 +282,10 @@ final class DeleteArchivedGroupTests: XCTestCase {
 
         UndoTrashLocation.override = NoTrashAtAll()
         workspace.deleteArchivedGroup(one)
-        XCTAssertEqual(workspace.archiveDeleteForGoodRequest?.name, one.items.first?.fileURL.lastPathComponent)
+        let asked: ArchivesToDeleteForGood = try XCTUnwrap(workspace.archiveDeleteForGoodRequest)
+        let fileName: String = try XCTUnwrap(one.items.first).fileURL.lastPathComponent
+        XCTAssertEqual(asked.questionTitle, BackupDeleteWording.noTrashTitle(fileName: fileName), "its own name, not the group's")
+        XCTAssertEqual(asked.questionMessage, BackupDeleteWording.noTrashMessage, "one archive's words stay as they were")
         workspace.archiveDeleteForGoodRequest = nil
 
         UndoTrashLocation.override = UndoFixtureTrash(folder: trashFolder)
@@ -304,6 +315,37 @@ final class DeleteArchivedGroupTests: XCTestCase {
             BackupDeleteWording.archivesNotDeleted(count: 1, reason: "Why."),
             try DeleteArchivedGroupTests.word("oneOfSeveralNotDeleted").replacingOccurrences(of: "{reason}", with: "Why.")
         )
+    }
+
+    /// The question about several archives, and its one reason on a Mac.
+    func testTheQuestionAboutSeveralIsTheContracts() throws {
+        let several: [String: Any] = try WorkLeaseLivenessTests.contract("course-management.json", ["deletingForGood", "severalArchives"])
+        let title: String = try XCTUnwrap(several["title"] as? String)
+        XCTAssertEqual(
+            BackupDeleteWording.deleteSeveralArchivesTitle(count: 3, groupName: "Older"),
+            title.replacingOccurrences(of: "{count}", with: "3").replacingOccurrences(of: "{group}", with: "Older")
+        )
+        let reasons: [String: Any] = try WorkLeaseLivenessTests.contract("course-management.json", ["deletingForGood", "reasons"])
+        var macReasons: [String] = []
+        for (key, value) in reasons {
+            let reason: [String: Any] = try XCTUnwrap(value as? [String: Any], key)
+            if reason["platform"] as? String == "mac" {
+                macReasons.append(try XCTUnwrap(reason["severalArchives"] as? String, key))
+            }
+        }
+        XCTAssertEqual(macReasons.count, 1, "a drive with no Trash is the one reason on a Mac")
+        let then: String = try XCTUnwrap(several["then"] as? String)
+        XCTAssertEqual(BackupDeleteWording.noTrashForSeveralArchives, try XCTUnwrap(macReasons.first) + "\n\n" + then)
+    }
+
+    /// The alert shows the title and the message that the question holds.
+    func testTheAlertShowsTheQuestionsOwnWords() throws {
+        let app: URL = UndoDeleteBackupStepTests.repositoryRoot().appendingPathComponent("mac-app/QuartzTeachers")
+        let sidebar: String = FolderRenameGreysRowMenuTests.withSpacesCollapsed(
+            try String(contentsOf: app.appendingPathComponent("Views/SidebarView.swift"), encoding: .utf8)
+        )
+        XCTAssertTrue(sidebar.contains("workspace.archiveDeleteForGoodRequest?.questionTitle"))
+        XCTAssertTrue(sidebar.contains("message: { asked in Text(asked.questionMessage) } .alertLook(.deleteAnArchiveForGood)"))
     }
 
     /// Delete does not wait while Restore does, as an archived course's does

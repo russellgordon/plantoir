@@ -1,0 +1,83 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "        return BackupDeleteWording.deleteSeveralArchivesTitle(count: items.count, groupName: groupName)",
+  "replace": "        return BackupDeleteWording.noTrashTitle(fileName: groupName)",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "the question gives only the group's name, not how many"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "        return BackupDeleteWording.noTrashForSeveralArchives",
+  "replace": "        return BackupDeleteWording.noTrashMessage",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "the question does not say why Undo cannot bring them back"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "            return BackupDeleteWording.noTrashTitle(fileName: items[0].fileURL.lastPathComponent)",
+  "replace": "            return BackupDeleteWording.deleteSeveralArchivesTitle(count: 1, groupName: groupName)",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": [
+   "testAGroupOfOneIsTheDeleteOfThatArchive"
+  ],
+  "breaks": "one archive is no longer asked about by its own name"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "            return BackupDeleteWording.noTrashMessage\n",
+  "replace": "            return BackupDeleteWording.noTrashForSeveralArchives\n",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": [
+   "testAGroupOfOneIsTheDeleteOfThatArchive"
+  ],
+  "breaks": "one archive's question is reworded, which is not ruled (277.1)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "        + \"\\n\\nThey will be deleted immediately.\"",
+  "replace": "        + \"\\n\\nYou can\\u{2019}t undo this action.\"",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheQuestionAboutSeveralIsTheContracts",
+   "testADriveWithNoTrashAsksOnceWithTheGroupsName"
+  ],
+  "breaks": "the words are not the contract's"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "            Text(asked.questionMessage)",
+  "replace": "            Text(asked.items.isEmpty ? \"\" : BackupDeleteWording.noTrashMessage)",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheAlertShowsTheQuestionsOwnWords"
+  ],
+  "breaks": "the alert shows other words than the question's"
+ }
+]

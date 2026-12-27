@@ -141,7 +141,11 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
         let item: ArchivedItem = try archive(in: model)
         model.deleteArchive(item)
         XCTAssertEqual(model.archiveDeleteForGoodRequest, ArchivesToDeleteForGood(items: [item], groupName: ""))
-        XCTAssertEqual(model.archiveDeleteForGoodRequest?.name, UndoDeleteArchiveStepTests.archiveName)
+        XCTAssertEqual(
+            model.archiveDeleteForGoodRequest?.questionTitle,
+            BackupDeleteWording.noTrashTitle(fileName: UndoDeleteArchiveStepTests.archiveName)
+        )
+        XCTAssertEqual(model.archiveDeleteForGoodRequest?.questionMessage, BackupDeleteWording.noTrashMessage)
         XCTAssertNil(model.backupProblem, "the question, not a failure")
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
 
