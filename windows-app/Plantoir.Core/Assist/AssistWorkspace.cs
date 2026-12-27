@@ -1696,7 +1696,7 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// EVERY class taught on a given day, in the section's order, or a refusal
-    /// that says what is there instead.
+    /// in the contract's words (<c>noClassOnThatDay</c>, #1214).
     ///
     /// "Publish tomorrow's class" is the commonest thing a teacher will ask
     /// for. A day with two classes publishes both, as the mac does, and the
@@ -1712,18 +1712,12 @@ public sealed partial class AssistWorkspace
 
         if (matches.Count > 0) return matches;
 
-        var dated = ClassPages(course, sectionNumber)
-            .Select(p => DateOf(course, sectionNumber, p))
-            .Where(d => d is not null).Select(d => d!.Value).OrderBy(d => d).ToList();
-        string nearby = dated.Count == 0
-            ? "None of its classes have dates."
-            : $"Its classes run {DateText.Iso(dated[0])} to {DateText.Iso(dated[^1])}.";
         if (SpeaksFromTheMenu)
             throw new AssistRefusal(course.Configuration.ClassNoun == ClassNoun.Meeting
                 ? AssistWording.NoClassOnFromTheMenuForAMeeting(date, course.Code, sectionNumber.ToString())
                 : AssistWording.NoClassOnFromTheMenu(date, course.Code, sectionNumber.ToString()));
         throw new AssistRefusal(
-            $"{ClassDatesDialogWords.HasNoClassOn(course.Code, sectionNumber)}{DateText.Iso(date)}. {nearby}",
+            AssistWording.NoClassOnThatDay(date.DayOfWeek.ToString(), DateText.Iso(date), course.Code, sectionNumber),
             course.Configuration.ClassNoun == ClassNoun.Meeting
                 ? AssistWording.NoClassOnThatDayForAMeeting(date.DayOfWeek.ToString(), DateText.Iso(date), course.Code, sectionNumber)
                 : null);

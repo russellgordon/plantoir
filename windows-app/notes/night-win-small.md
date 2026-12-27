@@ -24,7 +24,7 @@ The four reads now go through `PageToRewrite`, as #1187's do. A page it cannot r
 - Duplicate: the refusal for want of dates. Make Room gives the same refusal, so it gets the same card and sentence, as on the Mac.
 - A day's class: "no class on that day", only when no dates are on file.
 - **One difference from the Mac.** With "asks before changing" on, the Mac's plan (`planPublishClassOn`) refuses without offering the card; only `publishClassOn` offers it. Windows offers it in both, because the answer is the same line and #1198 asks for the button in it.
-- In a course with classes, Windows' sentence for an empty day is not the contract's `noClassOnThatDay` (only a club's is). Left as it is.
+- Windows' sentence for an empty day was not the contract's `noClassOnThatDay` in a course with classes; it is since #1214 (`batch3-class-date-answers-win.md`).
 
 ## #1201: the window test waits until Plantoir has read the deployed files
 

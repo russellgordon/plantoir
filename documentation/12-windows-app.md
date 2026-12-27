@@ -4529,6 +4529,10 @@ Review 2's lows, fixed in the branch: only the dialog's OWN placement is moved, 
 
 Tests: `FocusSentByAssistiveTechnologyStaysWhereItWasSent` (no key pressed; SetFocus to the source box, the route picker, Cancel and back), `OpenedFromTheKeyboardTheSheetStartsInTheDatesBox` (three keyboard opens; the Enter types nothing), `TabLeavesTheDatesBoxAndTypesNothing`.
 
+### The assistant's answer for a day with no class (#1214, the mac's)
+
+`AssistWorkspace.ClassesOn` answers with the contract's `noClassOnThatDay` (`assist-wording.json`): the teacher reads the course's noun, the model the class form in every course. The menu keeps its own `noClassOnFromTheMenu`. `ClassDatesDialogWords` knows the answer by its text, in the course's noun, and offers the dates card under it only when no dates are on file (#1198). It replaced a Windows sentence that named the first and last class dates. Tests: `ClassDatesSayWhyTests`.
+
 ### What did not apply
 
 - **Settings pane heights and the screen cap (D42): not built; ruled on #1024: the Windows Settings window stays resizable, so there is nothing to build here (the mac's change is #1028).** Windows' Settings is a window the person can resize, opened at 760 x 600 effective pixels capped by its own display's work area, and every pane scrolls, so nothing runs off the screen. The mac's pane-fitting needs a window the person does not resize; doing it here means taking the resize away.
