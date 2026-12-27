@@ -182,7 +182,7 @@ Every place, and the page it opens:
 | The question about a guidance file (Revise With) | revise-with |
 | Share unit plans, at every step | share-plan |
 
-Not Help, and left as they are: About's website and email links, the saved report's email link, the services' own pages a credential names, live site addresses. "Which folders are special" in Course Settings opens the app's own dialog, as the Mac's does; its "?" is in that dialog.
+Not Help, and left as they are: About's website and email links, the saved report's email link, the services' own pages a credential names, live site addresses. "What else does Plantoir use my folders for?" in Course Settings opens the app's own dialog, as the Mac's does; its "?" is in that dialog.
 
 A dialog the outline gives no page has no button, and F1 does nothing in it (as before).
 
