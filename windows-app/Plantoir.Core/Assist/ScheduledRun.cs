@@ -256,10 +256,14 @@ public static class ScheduledRun
         /// marker in the state folder (<see cref="AppUpdates.LiveInstaller"/>).
         /// </summary>
         public Func<int?> Installing { get; init; } = () => AppUpdates.LiveInstaller(AppDataRoot.Current);
+
+        /// <summary>Whether a new version of Plantoir was being copied over this one at that moment (#781): <see cref="AppUpdates.WasBeingInstalledAt"/>.</summary>
+        public Func<DateTimeOffset, bool> WasBeingInstalledAt { get; init; } = moment => AppUpdates.WasBeingInstalledAt(AppDataRoot.Current, moment);
     }
 
     /// <summary>How the run ended — for the process's exit code and for tests.</summary>
-    public enum Ending { Deployed, StoodDown, NoLongerStands, JobUnreadable }
+    /// <remarks><see cref="LeftForLater"/>: a new version was being installed, so the deploy still stands and goes out afterwards (#781).</remarks>
+    public enum Ending { Deployed, StoodDown, NoLongerStands, JobUnreadable, LeftForLater }
 
     /// <summary>Run the job at <paramref name="jobPath"/> now.</summary>
     public static Ending Execute(string jobPath, World? world = null, string? taskToken = null)
@@ -278,15 +282,16 @@ public static class ScheduledRun
         // image, so when the installer reaches that file the copy fails "in
         // use", a silent install aborts, and its rollback after [InstallDelete]
         // leaves a broken install (measured 2026-11-12, case B). The deploy is
-        // recorded and turned off the way every stood-down run is: the
-        // section's band says it did not run and to deploy it or schedule
-        // another, and the trail says why.
+        // NOT lost (#781, ruling 220.10): its task and its job stay as they
+        // are, nothing is recorded for the section, and it goes out like any
+        // other missed deploy (#1179): asked for when Plantoir next opens
+        // (TaskScheduling.StartWhatWasMissed), or at the task's own next try
+        // once the install is over. That start decides whether it is too late.
         if (world.Installing() is { } installer)
         {
             ActivityTrail.Note(ActivityTrail.Event.ScheduledPublishWaitedForTheCourse,
                 InstallStoodDownLine(installer), job.CourseCode, job.Section);
-            StandDown(job, world, ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, WrapperCouldNotBeWritten);
-            return Ending.StoodDown;
+            return Ending.LeftForLater;
         }
 
         var course = ReadCourse(job.WorkingFolder, job.CourseCode);
@@ -298,6 +303,10 @@ public static class ScheduledRun
         TimeSpan? lateBy = job.ScheduledFor is { } moment ? world.Now() - moment : null;
         if (IsTooLate(lateBy, window))
         {
+            // Why it did not run at its moment, when that was an install (#781, ruling 220.10).
+            if (job.ScheduledFor is { } setFor && world.WasBeingInstalledAt(setFor))
+                ActivityTrail.Note(ActivityTrail.Event.ScheduledPublishWaitedForTheCourse,
+                    DidNotRunForAnInstallLine, job.CourseCode, job.Section);
             StandDown(job, world, ScheduledPublishOutcome.Kind.TooLateToRun, "");
             return Ending.StoodDown;
         }
@@ -512,6 +521,10 @@ public static class ScheduledRun
     /// <summary>The line when the run met an installer replacing Plantoir (#700), and stood down at once.</summary>
     internal static string InstallStoodDownLine(int installer) =>
         $"did not run: a new version of Plantoir was being installed (process {installer}), so it stood down at once and left the site as it was";
+
+    /// <summary>The line for a deploy now too late, whose moment came while a new version was being installed (ruling 220.10's words).</summary>
+    internal const string DidNotRunForAnInstallLine =
+        "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was";
 
     /// <summary>
     /// Whether an installer is replacing this program right now (#700), for

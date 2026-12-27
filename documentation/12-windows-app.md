@@ -7948,7 +7948,9 @@ writes the contract's `trailSays` line — told, turned off
 (`AppNotificationManager.Default.Setting` disabled for the app, the user or by
 policy), or could not be sent (a post that throws or returns id 0). Which
 endings announce: `Deployed` (the wrapper's record: succeeded, did not finish,
-needed an answer) and `StoodDown`. `NoLongerStands` announces nothing — the
+needed an answer) and `StoodDown`. `LeftForLater` (an install was under
+way, #781) announces nothing, since that deploy has still to go out.
+`NoLongerStands` announces nothing — the
 teacher cancelled or set it again, this run wrote no record, and the record
 lying there is an older run's news — and nor does a record older than the run
 (less two seconds), so a wrapper that wrote nothing never replays last week's
@@ -16412,13 +16414,16 @@ folder, and removes it at `ssPostInstall` and in `DeinitializeSetup` (so a
 failed or cancelled install cannot leave it). **A scheduled run that finds a
 live one stands down AT ONCE** — `Program.Main` asks before it loads anything
 a run does not need (no notification is posted, since that loads more of the
-files being replaced), and `ScheduledRun.Execute` checks it first: the run is
-recorded and turned off the way every stood-down run is
-(`CouldNotRunAsSetNow`, the contract's own `wrapperCouldNotBeWritten`
-sentence, so the section's band says it did not run and to deploy it or
-schedule another), and the trail says "did not run: a new version of
+files being replaced), and `ScheduledRun.Execute` checks it first. The trail
+says "did not run: a new version of
 Plantoir was being installed (process P), so it stood down at once and left
-the site as it was". It does NOT wait. The first build of this piece waited,
+the site as it was". **The deploy is not lost** (#781 item 3, ruling 220.10):
+until then such a run was turned off like any other; now its task and job stay
+(`Ending.LeftForLater`), nothing is recorded for the section or announced, and
+it goes out by #1179's own door: `TaskScheduling.StartWhatWasMissed` when
+Plantoir next opens, or the task's next five-minute try after the install. No
+second mechanism was built. The start that follows applies the course's
+lateness window as for any missed deploy. It does NOT wait. The first build of this piece waited,
 and the third review found the fault in that: while the run lives it holds
 `Plantoir.exe`'s own image, so when `[Files]` reached that file the copy
 failed "in use", the silent install aborted, and the rollback after
@@ -16447,8 +16452,15 @@ morning the teacher updates. So the 1.9.3 release notes keep ONE "before you
 update" line: let a scheduled deploy that is about to run finish first.
 
 **It helps only if the `Plantoir.exe` that starts is whole:** one started
-while `[Files]` is replacing it may fail to start at all, and the task records
-nothing, which nothing here prevents; and a launcher typed by hand at that
+while `[Files]` is replacing it may fail to start at all. Its task stands, so
+that deploy goes out later in the same way (#781). For one that is by then too
+late, the installer writes `last-copy-began.txt` and `last-copy-ended.txt` in
+the state folder (the files' own times are the record; the end is written for a
+failed install too), and the run, finding its set time between them
+(`AppUpdates.WasBeingInstalledAt`), writes "did not run: a new version of
+Plantoir was being installed at that time, so the site was left as it was" on
+the trail. The section still shows `tooLateToRun`'s sentence: ruling 220.10's
+own sentence needs a kind in `scheduledPublishStopped`, not yet there. And a launcher typed by hand at that
 moment still runs a half-copied runtime. Pausing Plantoir's scheduled tasks
 for the install was rejected (plan, 2026-11-11): a task the installer
 disabled stays disabled if setup dies part way, which is worse than one

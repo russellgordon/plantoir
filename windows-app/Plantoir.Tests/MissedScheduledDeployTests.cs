@@ -50,11 +50,12 @@ public sealed class MissedScheduledDeployTests : IDisposable
         return folder;
     }
 
-    private ScheduledRun.World World(Action? whileDeploying = null) => new()
+    private ScheduledRun.World World(Action? whileDeploying = null, int? installer = null, Func<DateTimeOffset, bool>? wasBeingInstalledAt = null) => new()
     {
         Sleep = _ => { },
         CloudflareAccountID = () => "",
-        Installing = () => null,
+        Installing = () => installer,
+        WasBeingInstalledAt = wasBeingInstalledAt ?? (_ => false),
         OutcomeDirectory = Path.Combine(_root, "outcomes"),
         RunWrapper = script =>
         {
@@ -141,6 +142,53 @@ public sealed class MissedScheduledDeployTests : IDisposable
         Assert.Null(TaskScheduling.Schedule(folder, "ICS3U", 1, DateTime.Now, [new("netlify", "")]));
         Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(TaskScheduling.JobPath(name), World()));
         Assert.Single(_ran);
+    }
+
+    // ---- Due while a new version was being installed (#781, ruling 220.10) ----------
+
+    /// <summary>The run that met the installer leaves the deploy; the next opening starts it, and only once.</summary>
+    [Fact]
+    public void ADeployDueDuringAnInstallGoesOutAtTheNextOpeningOnce()
+    {
+        string folder = Folder();
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, DateTimeOffset.Now.AddMinutes(-3), "Netlify");
+        Assert.Equal(ScheduledRun.Ending.LeftForLater, ScheduledRun.Execute(TaskScheduling.JobPath(name), World(installer: 777)));
+        Assert.Empty(_ran);
+
+        TaskScheduling.StartWhatWasMissed(DateTimeOffset.Now);
+        Assert.Equal(name, Assert.Single(_scheduler.Started));
+        // What Windows then runs, the install over.
+        Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(TaskScheduling.JobPath(name), World()));
+
+        TaskScheduling.ForgetTheList();
+        TaskScheduling.StartWhatWasMissed(DateTimeOffset.Now);
+        Assert.Single(_scheduler.Started);
+        Assert.Single(_ran);
+        Assert.DoesNotContain(name, _scheduler.Tasks.Keys);
+    }
+
+    /// <summary>Too late by the time Plantoir runs it: cancelled as any missed deploy is, and the trail gives an install as the reason only when it was one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADeployTooLateAfterAnInstallSaysThatWasWhy(bool wasInstalling)
+    {
+        string folder = Folder();
+        DateTimeOffset when = DateTimeOffset.Now.AddDays(-8);
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, when, "Netlify");
+        var asked = new List<DateTimeOffset>();
+
+        Assert.Equal(ScheduledRun.Ending.StoodDown, ScheduledRun.Execute(TaskScheduling.JobPath(name),
+            World(wasBeingInstalledAt: moment => { asked.Add(moment); return wasInstalling; })));
+
+        Assert.Empty(_ran);
+        Assert.Equal(when.UtcDateTime, Assert.Single(asked).UtcDateTime);   // the time it was set for, not now
+        Assert.DoesNotContain(name, _scheduler.Tasks.Keys);
+        Assert.Equal(ScheduledPublishOutcome.Kind.TooLateToRun,
+            ScheduledPublishOutcome.ReadFrom(Path.Combine(_root, "outcomes"), "ICS3U", 1, folder)!.Outcome);
+        bool said = File.Exists(_trail) && File.ReadAllText(_trail).Contains(
+            "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was");
+        Assert.Equal(wasInstalling, said);
     }
 
     // ---- When Plantoir opens -------------------------------------------------------

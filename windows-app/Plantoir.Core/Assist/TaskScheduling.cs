@@ -292,7 +292,8 @@ public static partial class TaskScheduling
     /// whose time has passed and whose run has not begun to deploy
     /// (<c>scheduledDeployCancellation.missedOnWindows.whenPlantoirOpens</c>):
     /// what sends a missed deploy out on a PC where the task's own later tries
-    /// do not start. For Plantoir's opening, off the window's thread.
+    /// do not start, and one that came due while a new version was being
+    /// installed (#781). For Plantoir's opening, off the window's thread.
     /// </summary>
     /// <remarks>
     /// The TASK is started, never the job here: the run is then the same one,

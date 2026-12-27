@@ -1,6 +1,6 @@
 **The invariant: the installer never closes a preview until the copying is about to begin, and never keeps a teacher who chose Install and Reopen waiting without saying so.**
 
-Pieces 3o-2 (items 1 and 2) and 3o-3 (items 4 and 5; item 3 waits for words). **3o-3's invariant: a problem report tells what the installer did, without a name in it.** Branch `issue/781-installer-win` from `origin/int/74-fifteenth-window` (668015e6a), 2026-12-24. Written, not built: no Inno Setup, compiler or test has seen it. Words: Russell, 2026-11-13, on the issue. Nothing in `contracts/`; nothing for the Mac.
+Pieces 3o-2 (items 1 and 2), 3o-3 (items 4 and 5) and item 3 (below). **3o-3's invariant: a problem report tells what the installer did, without a name in it.** Branch `issue/781-installer-win` from `origin/int/74-fifteenth-window` (668015e6a), 2026-12-24. Written, not built: no Inno Setup, compiler or test has seen it. Words: Russell, 2026-11-13, on the issue. Nothing in `contracts/`; nothing for the Mac.
 
 ## What is here
 - `installer-running-work.iss`: a preview is ended only when nothing else is working, and on a hand-run install only at `ssInstall`, so Cancel, Install Later and the ten-minute limit all keep it; below Inno Setup 6.6 it stops with `#error`; the box adds "A preview that is open will be closed."; the waiting window with Install Later (Install and Reopen only, after 2 seconds of other work, behind the window in use, no sound).
@@ -34,10 +34,13 @@ Pieces 3o-2 (items 1 and 2) and 3o-3 (items 4 and 5; item 3 waits for words). **
 - Item 5: `Plantoir.Core/Scripting/InstallerLogForReport.cs`, `ProblemReportBuilder` (the bullet is ruling 148), `InstallerLogForReportTests`.
 - Item 4: `UpdatedByItselfMarker` is in `RunningWorkStateFolder`; `AppUpdatesContractTests` pins it. `licence-agreed.txt` keeps its place: only a visible install writes it, and the updater, the one thing that passes `/STATEDIR=`, is silent.
 
-## Item 3: NOT built, its line is not ruled
-A deploy set for later that fell inside the copy, whose `Plantoir.exe` could not start. No stored line says this (the one for a run that stood down names a process and says it "stood down at once", which is not what happened).
-- **Proposed line:** "did not run: a new version of Plantoir was being installed at that time, so the site was left as it was". The event already exists for a run that stood down.
-- How, once ruled: `RunningWorkInstallingBegins` and `RunningWorkInstallingEnds` write the copy's start and end (UTC) in the state folder, a failed install included. At the next opening Plantoir reads and deletes that record. A Plantoir task still registered whose set time (`StartBoundary`, `TaskScheduling.DefinitionOf`) falls inside it did not run: a run that started whole removes its task even when it stands down. One line each. Ask Windows off the window's thread. Whether the section's band should say so too, as it does for a run that stood down (`CouldNotRunAsSetNow`), belongs to the same question.
+## Item 3 (ruling 220.10): built on #1179's branch, written, not built
+**The invariant: a scheduled deploy that falls due while Plantoir is being updated is not lost: it goes out at the next opening, once.**
+- `ScheduledRun.Execute`: a run that meets a live installer still stops at once, but leaves its task and job (`Ending.LeftForLater`); no record, no notification. One whose `Plantoir.exe` could not start leaves them too.
+- It goes out by #1179's door and no other: `TaskScheduling.StartWhatWasMissed` as Plantoir opens, or the task's next try within five minutes of the install's end if Plantoir is not opened. Once only is #1179's too.
+- Too late is #1179's rule, unchanged. The installer writes `last-copy-began.txt` and `last-copy-ended.txt`; when the set time lies between their times the trail has ruling 220.10's line.
+- Changed from the design above it: the run reads that record, not the opening, and nothing deletes it (the next install writes it again), because the run that finds itself too late is another process.
+- **NOT built, needs `contracts/`:** the section's sentence when it is too late after an install. Until then it shows `tooLateToRun`'s, "this computer wasn’t awake at that time", which is untrue for an install. Needed in `shared-rules.json` → `scheduledPublishStopped`: a kind in `kinds` and its sentence in `sentences`, for Windows only (both platforms' tests walk `kinds`, so the Mac needs a way to leave it out). Then `ScheduledPublishOutcome.Kind`, its stored word, sentence and trail line, chosen where `Execute` writes the trail line now. The title is already right.
 
 ## Set aside
 - The Retry/Cancel box is a Windows error box, so it plays Windows' own error sound, as it has since 1.9.3.

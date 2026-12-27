@@ -713,7 +713,7 @@ public class ScheduledRunTests : IDisposable
     // ---- #700: an installer replacing this program, met by a run that fired during the copy
 
     [Fact]
-    public void ARunThatMeetsAnInstallerStandsDownAtOnceAndSaysWhy()
+    public void ARunThatMeetsAnInstallerStopsAtOnceAndLeavesItsDeployForLater()
     {
         string folder = Folder();
         var clock = new Clock();
@@ -729,18 +729,19 @@ public class ScheduledRunTests : IDisposable
             Installing = () => 777,
         };
 
-        Assert.Equal(ScheduledRun.Ending.StoodDown, ScheduledRun.Execute(TaskScheduling.JobPath(name), world));
+        Assert.Equal(ScheduledRun.Ending.LeftForLater, ScheduledRun.Execute(TaskScheduling.JobPath(name), world));
 
         // At once: no wait, nothing else looked at, no build, no lease.
         Assert.Equal(new Clock().Now, clock.Now);
         Assert.Equal(0, copyLooks);
         Assert.Empty(ran);
         Assert.Empty(Directory.Exists(Activity(folder)) ? Directory.GetFiles(Activity(folder), "*.lease") : []);
-        // Recorded and turned off the way every stood-down run is.
-        var record = ScheduledPublishOutcome.ReadFrom(Path.Combine(_root, "outcomes"), "ICS3U", 1, folder)!;
-        Assert.Equal(ScheduledPublishOutcome.Kind.CouldNotRunAsSetNow, record.Outcome);
-        Assert.Equal(ScheduledRun.WrapperCouldNotBeWritten, record.Destination);
-        Assert.DoesNotContain(name, _scheduler.Tasks.Keys);
+        // Not turned off, and not told as one that did not go out (#781, ruling 220.10).
+        Assert.Null(ScheduledPublishOutcome.ReadFrom(Path.Combine(_root, "outcomes"), "ICS3U", 1, folder));
+        Assert.Contains(name, _scheduler.Tasks.Keys);
+        var job = ScheduledRun.ReadJob(TaskScheduling.JobPath(name));
+        Assert.NotNull(job);
+        Assert.False(TaskScheduling.HasBegun(job));
         Assert.Contains("ICS3U/1", TrailLineContaining("a new version of Plantoir was being installed"));
         Assert.Contains("did not run: a new version of Plantoir was being installed (process 777), so it stood down at once and left the site as it was",
                         File.ReadAllText(_trail));

@@ -215,6 +215,21 @@ public class ScheduledRunAnnouncementTests : IDisposable
         Assert.Equal(Expected(folder, ScheduledPublishOutcome.Kind.TooLateToRun), Assert.Single(toasts.Posts).Sentence);
     }
 
+    /// <summary>A deploy left for later by an install (#781) is not news yet.</summary>
+    [Fact]
+    public void ADeployLeftForLaterByAnInstallIsNotAnnounced()
+    {
+        string folder = Folder();
+        string name = _scheduler.AddNew(folder, "ICS3U", 1, DateTimeOffset.Now, "Netlify");
+        var toasts = new FakeToasts();
+
+        var ending = ScheduledRunAnnouncement.RunAndAnnounce(TaskScheduling.JobPath(name), toasts,
+            new ScheduledRun.World { Installing = () => 777, OutcomeDirectory = Outcomes });
+
+        Assert.Equal(ScheduledRun.Ending.LeftForLater, ending);
+        Assert.Empty(toasts.Posts);
+    }
+
     [Fact]
     public void ACouldNotRunAsSetNowIsAnnounced()
     {

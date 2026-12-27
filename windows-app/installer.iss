@@ -261,7 +261,7 @@ begin
     // with nothing changed.
     if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, True) <> '' then
       Abort;
-    // A scheduled run that starts during the copy waits while this is there.
+    // A scheduled run that starts during the copy leaves its deploy for later while this is there.
     RunningWorkInstallingBegins;
     DeleteFile(UpdatedByItselfMarker);
     if not IsUpdate then

@@ -397,6 +397,49 @@ public sealed class InstallerRunningWorkTests
         Assert.Contains("RunningWorkInstallingEnds;", Body(Installer, "procedure DeinitializeSetup;"));
     }
 
+    /// <summary>When the copy began and ended, for a deploy that came due meanwhile (#781). The end only when one had begun.</summary>
+    [Fact]
+    public void TheInstallerRecordsWhenTheCopyBeganAndEnded()
+    {
+        Assert.Contains($"RwLastCopyBeganMarker = '{AppUpdates.LastCopyBeganMarker}';", Include);
+        Assert.Contains($"RwLastCopyEndedMarker = '{AppUpdates.LastCopyEndedMarker}';", Include);
+        Assert.Contains("SaveStringToFile(AddBackslash(RunningWorkStateFolder) + RwLastCopyBeganMarker,",
+                        Body(Include, "procedure RunningWorkInstallingBegins;"));
+        Assert.Matches(@"if FileExists\(RwInstallingMarker\) then\s+SaveStringToFile\(AddBackslash\(RunningWorkStateFolder\) \+ RwLastCopyEndedMarker,[^;]*;\s+DeleteFile\(RwInstallingMarker\);",
+                       Body(Include, "procedure RunningWorkInstallingEnds;"));
+        // Neither is taken for a live installer's marker.
+        Assert.False(AppUpdates.LastCopyBeganMarker.StartsWith(AppUpdates.InstallingMarkerPrefix, StringComparison.Ordinal));
+        Assert.False(AppUpdates.LastCopyEndedMarker.StartsWith(AppUpdates.InstallingMarkerPrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AMomentIsInsideTheLastCopyOnlyBetweenItsStartAndItsEnd()
+    {
+        string folder = Directory.CreateTempSubdirectory("plantoir-last-copy").FullName;
+        try
+        {
+            var began = new DateTime(2026, 12, 1, 11, 28, 0, DateTimeKind.Utc);
+            var ended = began.AddMinutes(4);
+            string beganPath = Path.Combine(folder, AppUpdates.LastCopyBeganMarker);
+            string endedPath = Path.Combine(folder, AppUpdates.LastCopyEndedMarker);
+            bool At(DateTime utc) => AppUpdates.WasBeingInstalledAt(folder, new DateTimeOffset(utc));
+
+            Assert.False(At(began.AddMinutes(2)));   // no record
+            File.WriteAllText(beganPath, "2.0.0");
+            File.SetLastWriteTimeUtc(beganPath, began);
+            Assert.False(At(began.AddMinutes(2)));   // its end was never written
+            File.WriteAllText(endedPath, "2.0.0");
+            File.SetLastWriteTimeUtc(endedPath, ended);
+
+            Assert.True(At(began.AddMinutes(2)));
+            Assert.False(At(began.AddMinutes(-1)));
+            Assert.False(At(ended.AddMinutes(1)));
+            // The same moment, written in the teacher's own time zone.
+            Assert.True(AppUpdates.WasBeingInstalledAt(folder, new DateTimeOffset(began.AddMinutes(2)).ToOffset(TimeSpan.FromHours(-5))));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public void APlantoirOpenedDuringTheWaitRefusesAtOnceAndNoSecondCopyIsStarted()
     {

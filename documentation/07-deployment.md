@@ -6717,7 +6717,9 @@ is on and you are signed in", and the change makes that true
 - **When Plantoir opens** it asks Windows to start (`schtasks /Run`) every
   scheduled deploy whose time has passed and that has not begun
   (`TaskScheduling.StartWhatWasMissed`), for a PC where the tries do not start,
-  and for a deploy set by an earlier version, whose task has no repetition. The
+  and for a deploy set by an earlier version, whose task has no repetition. One
+  that came due while a new version was being installed goes out by the same door
+  (#781, `documentation/12-windows-app.md`). The
   trail says so (`missed scheduled deploy started`).
 - **The clock never shows a try.** Past the moment, Task Scheduler's Next Run
   Time is the next try, so `TaskScheduling.Describe` gives no next run then.
