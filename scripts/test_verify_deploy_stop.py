@@ -556,6 +556,14 @@ class WindowsRenderedTests(unittest.TestCase):
         self.in_order(self.function("Restore-FirstPublishState"), "$thereWasNone = $recorded[$path] -eq 'absent'",
                       "if ((Test-Path -LiteralPath $path) -and ($originalIsSafe -or $thereWasNone)) {", "$script:SitesMade += ", "Remove-Item -LiteralPath $path ")
 
+    def test_a_run_killed_in_another_section_is_put_right_too(self):
+        self.in_order(self.function("Restore-FirstPublishState"), "$paths = @($script:FirstPublishState)", "foreach ($path in @($recorded.Keys)) {",
+                      "$paths -notcontains $path) { $paths += $path }", "foreach ($path in $paths) {", "Move-Item ", "Remove-Item -LiteralPath $script:Sentinel")
+
+    def test_a_put_back_that_fails_at_the_end_fails_the_run(self):
+        end = self.live[self.live.index("- finishing\n"):]
+        self.in_order(end, "\nComplete-FirstPublish\nif (Test-AnythingHidden) { No ", 'Hdr "Result"', "if ($script:Fail -gt 0 -or -not $shared) { exit 1 }")
+
     def test_the_teaching_folder_is_refused_first(self):
         self.assertIn("-eq 'Class Websites'", self.function("Test-TeachingFolder"))
         refusal = self.live[self.live.index("if (Test-TeachingFolder $WorkingFolder) {"):self.live.index('Hdr "Preflight')]
@@ -655,7 +663,7 @@ class SharingLegLineTests(unittest.TestCase):
 # `mv` is the real one, but a put-back of the file named in $WORK/stuck fails.
 STATE_HARNESS = r"""
 set -u
-WORKING_FOLDER="$1"; FIRST_PUBLISH="$2"; COURSE=ICS3U; SECTION=1
+WORKING_FOLDER="$1"; FIRST_PUBLISH="$2"; COURSE=ICS3U; SECTION="$3"
 ok() { echo "OK $1"; }
 no() { echo "NO $1"; }
 mv() {
@@ -674,8 +682,12 @@ class FirstPublishStateTests(unittest.TestCase):
 
     def setUp(self):
         text = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
-        self.functions = re.search(r"^# BEGIN first_publish_state\n.*?^# END first_publish_state\n", text, re.M | re.S)[0]
-        self.preflight = re.search(r"^# BEGIN first_publish_preflight\n.*?^# END first_publish_preflight\n", text, re.M | re.S)[0]
+        def cut(name):
+            return re.search(rf"^# BEGIN {name}\n.*?^# END {name}\n", text, re.M | re.S)[0]
+        self.functions = cut("first_publish_state")
+        self.preflight = cut("first_publish_preflight")
+        self.end = cut("first_publish_end")
+        self.refusal = cut("teaching_folder")
         self.work = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.work, True)
         courses = self.work / "courses"
@@ -702,14 +714,14 @@ class FirstPublishStateTests(unittest.TestCase):
     def own(self, path):
         return json.dumps({"name": f"own {path.parent.name}"})
 
-    def run_state(self, body, first_publish="true"):
-        ran = subprocess.run(["bash", "-c", STATE_HARNESS + self.functions + body, "state", str(self.work), first_publish],
+    def run_state(self, body, first_publish="true", section="1"):
+        ran = subprocess.run(["bash", "-c", STATE_HARNESS + self.functions + body, "state", str(self.work), first_publish, section],
                              capture_output=True, text=True, timeout=60)
         return ran.returncode, ran.stdout, ran.stderr
 
-    def run_preflight(self, first_publish):
+    def run_preflight(self, first_publish, section="1"):
         # The trap is the script's own: whatever happens, it puts things back.
-        return self.run_state("trap restore_first_publish_state EXIT\n" + self.preflight + "echo WENT ON\n", first_publish)
+        return self.run_state("trap restore_first_publish_state EXIT\n" + self.preflight + "echo WENT ON\n", first_publish, section)
 
     def assert_own_records_are_safe(self):
         for path in self.records:
@@ -758,9 +770,50 @@ class FirstPublishStateTests(unittest.TestCase):
             self.assertIn("made-by-the-killed-run", path.read_text())
         self.assertEqual(self.sentinel.read_text(), before)
 
+    def test_a_run_for_another_section_puts_the_killed_ones_records_back(self):
+        for first_publish in ("false", "true"):
+            with self.subTest(first_publish=first_publish):
+                self.plant_a_killed_run()
+                # Section 1 had no Netlify record: the killed run's is taken away.
+                self.hidden(self.netlify).unlink()
+                self.sentinel.write_text(self.sentinel.read_text().replace(f"hidden\t{self.netlify}", f"absent\t{self.netlify}"))
+                code, text, errors = self.run_preflight(first_publish, section="2")
+                self.assertEqual(code, 0, text + errors)
+                self.assertIn("were put back first", text)
+                self.assertFalse(self.netlify.exists())
+                for path in (self.profile, self.cloudflare):
+                    self.assertEqual(path.read_text(), self.own(path))
+                    self.assertFalse(self.hidden(path).exists())
+                self.assertFalse(self.sentinel.exists())
+
+    def test_another_sections_record_that_stays_hidden_stops_the_run(self):
+        (self.work / "stuck").write_text(str(self.hidden(self.cloudflare)))
+        code, text, errors = self.run_preflight("true", section="2")
+        self.assertEqual(code, 1, text + errors)
+        self.assertNotIn("were put back first", text)
+        self.assertTrue(self.sentinel.exists())
+        self.assert_own_records_are_safe()
+
+    def test_a_put_back_that_fails_at_the_end_fails_the_run(self):
+        said = "NO the section's own records could not all be put back; the file is named above"
+        (self.work / "stuck").write_text(str(self.hidden(self.profile)))
+        self.assertIn(said, self.run_state(self.end)[1])
+        (self.work / "stuck").unlink()
+        self.assertNotIn("NO ", self.run_state(self.end)[1])
+
+    def test_the_teaching_folder_is_refused_wherever_it_stands(self):
+        for name, refused in (("Class Websites", True), ("class websites", True), ("plantoir-overnight", False)):
+            with self.subTest(name=name):
+                folder = self.work / "Documents" / name
+                folder.mkdir(parents=True, exist_ok=True)
+                ran = subprocess.run(["bash", "-c", 'set -u; WORKING_FOLDER="$1"\n' + self.refusal + "echo WENT ON\n", "refusal", str(folder)],
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual((ran.returncode, "WENT ON" in ran.stdout), (1, False) if refused else (0, True), ran.stdout + ran.stderr)
+
     def test_both_computers_say_the_same(self):
         for words in ("is still there from a run that was stopped, and it is the section's own record",
-                      "A FIRST-publish run before this one was stopped half way, and the section's own records could not all be put back."):
+                      "A FIRST-publish run before this one was stopped half way, and the section's own records could not all be put back.",
+                      "the section's own records could not all be put back; the file is named above"):
             for name in ("verify-deploy.sh", "verify-deploy.ps1"):
                 self.assertIn(words, (REPOSITORY / name).read_text(encoding="utf-8"), name)
 

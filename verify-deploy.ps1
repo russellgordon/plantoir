@@ -1496,7 +1496,13 @@ function Restore-FirstPublishState {
             foreach ($entry in @($said.entries)) { if ($entry.path) { $recorded[[string]$entry.path] = [string]$entry.original } }
         } catch { }
     }
-    foreach ($path in $script:FirstPublishState) {
+    # The killed run may have been for ANOTHER course or section: the paths its
+    # sentinel names are put back too, or removing the sentinel would forget them.
+    $paths = @($script:FirstPublishState)
+    foreach ($path in @($recorded.Keys)) {
+        if (@('hidden', 'absent') -contains $recorded[$path] -and $paths -notcontains $path) { $paths += $path }
+    }
+    foreach ($path in $paths) {
         $hidden = "$path.verify-deploy-hidden"
         $originalIsSafe = Test-Path -LiteralPath $hidden
         $thereWasNone = $recorded[$path] -eq 'absent'
@@ -2501,6 +2507,25 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         $untouched = [IO.File]::ReadAllText("$cloudflareRecord.verify-deploy-hidden") -ceq $ownCloudflare -and [IO.File]::ReadAllText($script:Sentinel) -ceq $killed -and (Test-Path -LiteralPath $netlifyRecord)
         if ("$problem" -like '*is still there from a run that was stopped*run this again*' -and $untouched) { Ok "a hidden original already there: a first publish is refused before anything moves" }
         else { No "a hidden original already there: untouched $untouched, said: $problem" }
+        # Killed in section 1, which had no Netlify record; the next run is for
+        # section 2: section 1 is put right all the same.
+        Remove-Item -LiteralPath $fp -Recurse -Force
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $netlifyRecord), (Split-Path -Parent $cloudflareRecord) | Out-Null
+        [IO.File]::WriteAllText($cloudflareRecord, $ownCloudflare, $noBom)
+        $script:HideRecord = @{}; $script:SitesMade = @(); $script:SitesReport = @(); $script:Asked = @()
+        $script:Surname = 'vdabcdefgh'
+        $problem = Hide-FirstPublishState
+        [IO.File]::WriteAllText($netlifyRecord, "{`"name`": `"$mine`", `"id`": `"$siteId`"}", $noBom)
+        [IO.File]::WriteAllText($cloudflareRecord, "{`"name`": `"$mine`", `"account_id`": `"$accountId`"}", $noBom)
+        $script:HideRecord = @{}; $script:HideSurname = ''; $script:Surname = 'Testing'
+        $script:FirstPublishState = @((Join-Path $fp 'profile.json'), (Join-Path $fp '.netlify_sites\section2.json'), (Join-Path $fp '.cloudflare_sites\section2.json'))
+        & {
+            function Send-SiteDelete([string]$Kind, [string]$Url) { $script:Asked += "$Kind $Url"; return 204 }
+            Complete-FirstPublish
+        }
+        $putRight = -not (Test-Path -LiteralPath $netlifyRecord) -and [IO.File]::ReadAllText($cloudflareRecord) -ceq $ownCloudflare -and -not (Test-Path -LiteralPath "$cloudflareRecord.verify-deploy-hidden") -and -not (Test-AnythingHidden)
+        if (-not $problem -and $putRight -and $script:Asked.Count -eq 2 -and $script:Asked -contains $deleteNetlify -and $script:Asked -contains $deleteCloudflare) { Ok "a run killed in another section: that section's records are put right, and its two sites deleted" }
+        else { No "a run killed in another section: put right $putRight, asked: $($script:Asked -join ' | ') $problem" }
         foreach ($c in @(@('C:\Users\someone\Desktop\Class Websites', $true), @('C:\Users\someone\OneDrive\Desktop\class websites\', $true), @('C:\Users\someone\Desktop\plantoir-deploy-verify', $false))) {
             if ((Test-TeachingFolder $c[0]) -eq $c[1]) { Ok "the teaching folder is refused, a test folder is not: $($c[0])" } else { No "the teaching folder's test is wrong about $($c[0])" }
         }
@@ -4056,8 +4081,10 @@ if ($haveNetlify -and $haveCloudflare) {
 $script:ReachedTheEnd = $true
 # Put a first publish's surname and records back, and delete the sites it made, BEFORE the Result block, so
 # the names of the sites it made can be listed in it. The finally below does
-# it again, harmlessly, on every other exit path.
+# it again, harmlessly, on every other exit path. A record still hidden fails
+# the run.
 Complete-FirstPublish
+if (Test-AnythingHidden) { No "the section's own records could not all be put back; the file is named above" }
 Hdr "Result"
 Write-Host "  $($script:Pass) passed, $($script:Fail) failed, $($script:Skip) skipped"
 Write-RenderedResult
