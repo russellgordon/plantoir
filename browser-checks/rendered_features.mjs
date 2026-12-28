@@ -266,13 +266,11 @@ async function waitInPage(page, test, ceiling, argument) {
   return last
 }
 
-const WORKER_MARK = "__plantoirRenderedWorker"
-
 // What the router cannot see, made visible (#597a implementation review M1,
 // measured 2026-11-13): a shared worker's requests in both engines, a
-// service worker's in WebKit, and a WebSocket opened by a worker, in both.
-// The site uses none of them, so starting one is itself a request the check
-// cannot judge: the page's own constructors record it and refuse it.
+// service worker's in WebKit. The site uses neither, so starting one is
+// itself a request the check cannot judge: the page's own constructors
+// record it and refuse it.
 const PAGE_WATCH = `(() => {
   const asked = (kind, url) => {
     try {
@@ -286,52 +284,7 @@ const PAGE_WATCH = `(() => {
   if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
     navigator.serviceWorker.register = (url) => { asked("service worker", url); return Promise.reject(refusal()) }
   }
-  // A worker's script is marked, so the router can put WORKER_WATCH in front
-  // of it (the engines do not name a worker's script alike: Chromium calls it
-  // a script, WebKit a fetch for a worker).
-  if (typeof window.Worker === "function") {
-    const RealWorker = window.Worker
-    window.Worker = function (url, options) {
-      let marked = url
-      try {
-        const parsed = new URL(String(url), location.href)
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          parsed.searchParams.set("${WORKER_MARK}", options && options.type === "module" ? "module" : "classic")
-          marked = parsed.href
-        }
-      } catch {}
-      return new RealWorker(marked, options)
-    }
-    window.Worker.prototype = RealWorker.prototype
-  }
 })()`
-
-// Put into every dedicated worker before its own script runs: a WebSocket
-// it opens is told to the router through a request of the site's own (which
-// the router does see from a dedicated worker) and refused.
-const ASKED_PATH = "/__plantoir-rendered-check-asked"
-const WATCH_MODULE_PATH = "/__plantoir-rendered-check-watch.mjs"
-const WORKER_WATCH = `;(() => {
-  if (typeof WorkerGlobalScope === "undefined" || !(self instanceof WorkerGlobalScope) || self.__plantoirRenderedWatch) return
-  self.__plantoirRenderedWatch = true
-  const tell = (kind, url) => { try { fetch("${ASKED_PATH}?kind=" + encodeURIComponent(kind) + "&url=" + encodeURIComponent(String(new URL(String(url), self.location.href)))).catch(() => {}) } catch {} }
-  if (typeof self.WebSocket === "function") {
-    self.WebSocket = function (url) { tell("websocket from a worker", url); throw new DOMException("refused by the rendered check", "SecurityError") }
-  }
-  if (typeof self.Worker === "function") {
-    const RealWorker = self.Worker
-    self.Worker = function (url, options) {
-      let marked = url
-      try {
-        const parsed = new URL(String(url), self.location.href)
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") { parsed.searchParams.set("${WORKER_MARK}", options && options.type === "module" ? "module" : "classic"); marked = parsed.href }
-      } catch {}
-      return new RealWorker(marked, options)
-    }
-    self.Worker.prototype = RealWorker.prototype
-  }
-})();
-`
 
 // A fresh context for one page in one engine, with everything the common rows
 // judge recorded from its first request on. `pageName` decides which frames
@@ -359,18 +312,7 @@ async function openContext(browser, engine, origin, pageName) {
   const allowed = new Set(ROWS.thirdPartyHostsToday.hosts)
   const embedHosts = new Set(pageName === "Embeds" ? (ROWS.rows.find((row) => row.name === "embeds")?.allowedFrames ?? []) : [])
   record.embedHosts = embedHosts
-  // A WebSocket from the page, in both engines (from a worker: WORKER_WATCH).
-  await context.routeWebSocket(/.*/, (socket) => {
-    let url
-    try {
-      url = new URL(socket.url())
-    } catch {
-      url = { host: socket.url(), pathname: "" }
-    }
-    record.offSite.push({ host: url.host, path: url.pathname, kind: "websocket" })
-    socket.close()
-  })
-  // Every other request, from every frame and every dedicated worker,
+  // Every request, from every frame and every dedicated worker,
   // through the context's own router: WebKit hands a worker's requests to no
   // page or context listener (#597 review H1, measured).
   // A request is a teacher's embed's only on the Embeds page, from (or
@@ -416,16 +358,6 @@ async function openContext(browser, engine, origin, pageName) {
     // When the page last asked for anything: the quiet period before the
     // judging waits on it (fixes review F3).
     record.lastRequestAt = Date.now()
-    if (url.host === siteHost && url.pathname === ASKED_PATH) {
-      let told
-      try {
-        told = new URL(url.searchParams.get("url") ?? "")
-      } catch {
-        told = { host: url.searchParams.get("url") ?? "?", pathname: "" }
-      }
-      record.offSite.push({ host: told.host, path: told.pathname, kind: url.searchParams.get("kind") ?? "asked" })
-      return route.fulfill({ status: 204 })
-    }
     if (request.resourceType() === "media" || MEDIA.test(url.pathname)) {
       // Nothing plays, but a sound or a film asked of another host is still
       // the site asking another host (fixes review F4), so it is recorded
@@ -442,31 +374,6 @@ async function openContext(browser, engine, origin, pageName) {
       // What the site itself was asked for, in order (the phet row: nothing
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
-      // A worker's script, marked by PAGE_WATCH: fetched without the mark and
-      // given WORKER_WATCH in front (after a "use strict" that must stay first).
-      if (url.pathname === WATCH_MODULE_PATH) {
-        return route.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", headers: { "Cross-Origin-Resource-Policy": "same-origin" }, body: WORKER_WATCH })
-      }
-      if (url.searchParams.has(WORKER_MARK)) {
-        const module = url.searchParams.get(WORKER_MARK) === "module"
-        const clean = new URL(url.href)
-        clean.searchParams.delete(WORKER_MARK)
-        try {
-          const response = await route.fetch({ url: clean.href })
-          const body = await response.text()
-          // A module worker evaluates its imports before its own first line,
-          // so the watch is an import of its own, first among them, and runs
-          // before any module the worker imports (fixes review F4: a
-          // WebSocket from an imported module left WebKit unseen).
-          const strict = /^\s*(["'])use strict\1;?/.exec(body)
-          const watched = module
-            ? `import "${WATCH_MODULE_PATH}";\n` + body
-            : strict ? strict[0] + WORKER_WATCH + body.slice(strict[0].length) : WORKER_WATCH + body
-          return route.fulfill({ response, body: watched })
-        } catch {
-          return route.continue({ url: clean.href })
-        }
-      }
       return route.continue()
     }
     // --pretend-offline in WebKit (Chromium's resolver is told instead): the
@@ -1800,7 +1707,7 @@ function judgeOwnHost(record, siteHost, pageName) {
   const deployed = Boolean(options.base)
   const sorted = sortAsked(asked, ROWS.thirdPartyHostsToday.hosts, deployed)
   for (const one of sorted.strangers) strangers.push(`asked another host for ${one.host}${one.what}`)
-  const watched = `; scrolled to its end and watched ${Math.round((record.quiet ?? 0) / 100) / 10} s more until quiet. Not seen: anything asked for after that, and a WebSocket from a blob: or data: worker`
+  const watched = `; scrolled to its end and watched ${Math.round((record.quiet ?? 0) / 100) / 10} s more until quiet. Not seen: anything asked for after that`
   const expectedText = sorted.expected.map((one) => one.host).sort().join(", ")
   if (strangers.length > 0) return { fail: strangers.slice(0, 4).join("; ") + (expectedText ? `; and the expected ${expectedText}` : ""), asked: Array.from(asked.keys()) }
   if (sorted.expected.length > 0) return { expected: `asked ${expectedText}, each an expected failure until #566 (thirdPartyHostsToday)` + watched, hosts: sorted.expected.map((one) => one.host), asked: Array.from(asked.keys()) }

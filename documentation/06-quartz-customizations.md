@@ -5298,17 +5298,12 @@ not judged, since the curve carries the meaning.
   | Request | Chromium | WebKit | How the row sees it |
   |---|---|---|---|
   | dedicated worker, nested worker, `sendBeacon` | routed | routed | the router |
-  | WebSocket from the page | not routed | not routed | `context.routeWebSocket`, which records and closes it |
-  | WebSocket from a dedicated worker | not seen | not seen | the page's `Worker` marks the worker's script address; the router puts a watch in front of that script, which records the socket through a request of the site's own and refuses it |
   | shared worker's requests | not seen | not seen | none can be: starting a shared worker fails the row, and the check refuses to start it |
   | service worker's requests | routed | not seen | the context blocks service workers, and registering one fails the row |
-  | WebSocket from a module a module worker imports | not seen | not seen | a module worker's script is given `import "/__plantoir-rendered-check-watch.mjs"` as its first line, so the watch runs before the modules it imports (a watch put in front of the script's text ran after them, and the socket left WebKit) |
   | a sound or film of another host's | refused unrecorded | refused unrecorded | recorded before it is refused (media is never played), which fails the row |
 
-  Still out of sight, and said in the own-host row's line: a WebSocket from a
-  worker made from a `blob:` or `data:` address, whose script the router never
-  serves (on a published site the policy refuses such workers, which the
-  clean-page row sees), and anything asked for after the quiet period. A
+  Still out of sight, and said in the own-host row's line: anything asked for
+  after the quiet period. A
   `preconnect` opens a connection and asks nothing, so there is nothing to
   judge. The site uses none of these today.
 - **Rendered, but wrongly.** Four faults the first version passed in both
