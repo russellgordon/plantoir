@@ -1795,6 +1795,8 @@ public sealed partial class SidebarPane : UserControl
                 else StatusColour.SayWhyItWaits(warning, problem);
                 warning.Visibility = Visibility.Visible;
             }
+            // A token's answer can grey Schedule while it has the keyboard; Enter does nothing on the facts.
+            if (problem is not null) DialogButtons.MoveTheKeyboardOffPrimary(dialog, factsScroller);
             DialogButtons.EnablePrimary(dialog, problem is null);
         }
 

@@ -306,6 +306,21 @@ public sealed class StatusColourTests
         Assert.DoesNotContain("StatusKind.Blocking", sheet);
     }
 
+    /// <summary>
+    /// Schedule can grey by itself, when the token store answers: the keyboard
+    /// leaves it first, or WinUI would choose Help or Cancel and a second Enter
+    /// would press that. It goes to the facts, a tab stop where Enter does nothing.
+    /// </summary>
+    [Fact]
+    public void TheKeyboardLeavesScheduleBeforeItGreys()
+    {
+        string sheet = Method("SidebarPane.xaml.cs", "private async void AskWhenToDeploy(");
+        Assert.Contains("var factsScroller = new ScrollViewer { Content = facts, IsTabStop = true };", sheet);
+        int moves = sheet.IndexOf("if (problem is not null) DialogButtons.MoveTheKeyboardOffPrimary(dialog, factsScroller);", StringComparison.Ordinal);
+        int greys = sheet.IndexOf("DialogButtons.EnablePrimary(dialog, problem is null);", StringComparison.Ordinal);
+        Assert.True(moves >= 0 && greys > moves, "Schedule greys before the keyboard has left it");
+    }
+
     /// <summary>A method of a view, from its signature to its end.</summary>
     private static string Method(string file, string signature)
     {

@@ -142,6 +142,11 @@ struct ScheduleDeploySheet: View {
         .padding([.horizontal, .bottom], 20)
         .sheetTitle("Schedule a deploy", identifier: "scheduleDeployTitle")
         .frame(width: 520)
+        // What a press was refused for is said by the sheet's own line by now,
+        // and is not true once that has been put right.
+        .onChange(of: shown.plan?.problem ?? shown.unreadable) {
+            failure = nil
+        }
     }
 
     // MARK: - Functions

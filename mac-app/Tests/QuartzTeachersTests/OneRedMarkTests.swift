@@ -178,6 +178,18 @@ final class OneRedMarkTests: XCTestCase {
         ))
     }
 
+    /// A press's refusal is forgotten, and not only hidden, once the sheet's
+    /// own line changes. Kept, it would come back in red as soon as the teacher
+    /// had put the matter right and the deploy could be scheduled.
+    func testScheduleADeployForgetsARefusalOnceItsOwnLineChanges() throws {
+        let sheet: String = try AccessibilityNamesTests.source("Views/Section/ScheduleDeploySheet.swift")
+        XCTAssertTrue(sheet.contains("""
+                    .onChange(of: shown.plan?.problem ?? shown.unreadable) {
+                        failure = nil
+                    }
+            """), "the refusal is never forgotten")
+    }
+
     /// Where one line says what a box refuses and what failed, the mark is
     /// before what failed alone.
     func testALineThatIsEitherAsksWhichItIs() throws {
