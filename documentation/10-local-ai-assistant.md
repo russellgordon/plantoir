@@ -5332,7 +5332,18 @@ nothing happens until they press Go.
   RESETS the run: somebody who has just stopped the assistant doing the wrong
   thing must not then be asked whether they would like it to stop asking.
 - **Deploys always ask, plan mode or not.** A deploy puts work in front of
-  students immediately and cannot be taken back by us.
+  students straight away. Undo Deploy takes it back, but not what they have
+  already seen.
+- **The offer today (#1220, ruling 286.1).** The two bullets on the offer above
+  are how it began. Now, on both computers and with either assistant, a card
+  "There is a setting for this" stands at the end of the conversation after
+  fifteen accepted plans, counted app-wide, until **Just Do It** or **Keep
+  Checking** is pressed, and never again after that. Just Do It is the switch
+  in Settings: one Settings step on the Undo list and the same trail line. The
+  words are `AssistWording.stopAskingOffer…` and the rule is
+  `shared-rules.json` → `assistantConfirmation.mentionedAfter`. On Windows,
+  `AssistStopAskingOffer` decides and `AssistWindow` shows it; until #1220 a PC
+  said one sentence instead.
 
 ### A plan has to be able to SAY it is a plan (#150)
 

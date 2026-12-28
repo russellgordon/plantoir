@@ -78,16 +78,6 @@ final class AssistPlanMode {
             && plansAccepted >= AssistPlanMode.plansBeforeMentioningTheSetting
     }
 
-    /// What the teacher is told about why plans are being shown.
-    ///
-    /// One sentence for both assistants. It used to say something different on
-    /// the smaller one — "it always shows what it is about to do first" — which
-    /// stopped being true the day the switch arrived, and a line describing
-    /// what a feature used to do is worse than no line.
-    var explanation: String {
-        return AssistWording.whereToChangeAskingFirst()
-    }
-
     // MARK: - Initializer
 
     /// Takes the settings OBJECT rather than a defaults store, so the gate and
@@ -130,12 +120,30 @@ final class AssistPlanMode {
         // one. Kept as a call site so the two answers stay visible together.
     }
 
-    /// The teacher took the offer to stop being asked.
+    /// The teacher took the offer to stop being asked: the switch in
+    /// Settings, turned off. The setting makes the same one Undo step, and
+    /// the trail gets the same line (#1220), so a later "it just did it
+    /// without asking" is explained whichever way it was turned off.
     func stopAsking() {
         isOn = false
         hasOfferedToStop = true
         settings.hasBeenToldAboutTheSetting = true
-        settings.assistantAsksBeforeChanging = false
+        if settings.assistantAsksBeforeChanging {
+            settings.assistantAsksBeforeChanging = false
+            AssistPlanMode.noteTheChange(asks: false)
+        }
+    }
+
+    /// The trail's line for a change of the setting, made on the card or in
+    /// Settings.
+    static func noteTheChange(asks: Bool) {
+        ActivityTrail.note(
+            .assistantConfirmationChanged,
+            asks
+                ? "turned ON asking before the assistant changes anything"
+                : "turned OFF asking before the assistant changes anything — "
+                  + "it will now act straight away"
+        )
     }
 
     /// The teacher declined the offer, or wants plans back.

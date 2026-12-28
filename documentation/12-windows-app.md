@@ -11264,10 +11264,9 @@ and the empty pane's "New Course…" came with 2A.
 
 ### Not done, and why
 
-- **"Just Do It" / "Keep Checking"** (item 9's list): Windows has no such
-  buttons — the assistant appends a line after fifteen accepted plans instead
-  of offering the choice — so there is nothing to title-case; the missing
-  buttons are a parity gap outside #491's words, recorded rather than built.
+- **"Just Do It" / "Keep Checking"** (item 9's list): Windows had no such
+  buttons then, so there was nothing to title-case. Built since, as the mac's
+  card (#1220): `AssistStopAskingOffer` and the card in `AssistWindow.xaml`.
 - **"Use This ID"**: Windows' Deploying pane edits the ID in place, with the
   instructions inline (3A), so there is no dialog to carry the button.
 - **Sentence-case repair buttons** ("Put the Media folder back"): the

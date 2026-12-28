@@ -78,21 +78,6 @@ final class AssistPlanModeTests: XCTestCase {
         XCTAssertTrue(mode.isOn, "Plans are shown until a teacher says otherwise")
     }
 
-    /// One sentence for both assistants, and it names where to change it.
-    func testTheExplanationIsTheSameOnBothAndPointsAtTheSetting() {
-        for tier in AssistModelTier.allCases {
-            let mode: AssistPlanMode = AssistPlanMode(
-                tier: tier, settings: AppSettings(store: makeStore())
-            )
-            XCTAssertTrue(
-                mode.explanation.hasSuffix("You can change that in Plantoir ▸ Settings ▸ Assistant."),
-                "\(tier): \(mode.explanation)"
-            )
-            XCTAssertFalse(mode.explanation.contains("always shows"),
-                           "\(tier) still claims it always shows plans: \(mode.explanation)")
-        }
-    }
-
     /// Fifteen, and only once — the mention is about DISCOVERABILITY, and a
     /// suggestion declined is an answer.
     func testTheSettingIsMentionedAfterFifteenAndOnlyOnce() {
