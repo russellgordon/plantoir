@@ -68,7 +68,7 @@ public sealed class InsertPlan
 
         if (ChangesNothing)
         {
-            lines.Add($"Nothing would change in {CourseCode} Section {SectionNumber}.");
+            lines.Add(AssistWording.MakeRoomWouldChangeNothing($"{CourseCode} Section {SectionNumber}"));
             foreach (string problem in ProblemsIn(noun)) lines.Add("• " + problem);
             return string.Join("\n", lines);
         }
@@ -86,19 +86,18 @@ public sealed class InsertPlan
         if (Renames.Count > 0)
         {
             lines.Add("");
-            lines.Add($"Renamed — {Renames.Count} page{(Renames.Count == 1 ? "" : "s")}:");
+            lines.Add(AssistWording.MakeRoomPlanRenamed(Renames.Count));
             foreach (var rename in Renames.Take(MostShown))
                 lines.Add($"  {rename.From} → {rename.To}");
             if (Renames.Count > MostShown)
-                lines.Add($"  …and {Renames.Count - MostShown} more.");
+                lines.Add("  " + AssistWording.AndSoManyMore(Renames.Count - MostShown));
 
             // The number that matters most, and the one a teacher cannot check
             // for themselves without opening every page in the course.
             lines.Add("");
             lines.Add(LinksToRewrite == 0
-                ? "No links point at any of those names, so nothing else needs changing."
-                : $"{LinksToRewrite} link{(LinksToRewrite == 1 ? "" : "s")} " +
-                  $"point{(LinksToRewrite == 1 ? "s" : "")} at those names and would be updated to match.");
+                ? AssistWording.MakeRoomPlanNoLinks
+                : AssistWording.MakeRoomPlanLinks(LinksToRewrite));
         }
 
         if (Moves.Count > 0)
@@ -112,7 +111,7 @@ public sealed class InsertPlan
                 lines.Add($"  {move.Title}  {DateOrNone(move.From)} → {DateText.Iso(move.To)}");
             }
             if (Moves.Count > MostShown)
-                lines.Add($"  …and {Moves.Count - MostShown} more.");
+                lines.Add("  " + AssistWording.AndSoManyMore(Moves.Count - MostShown));
         }
 
         foreach (string problem in ProblemsIn(noun)) lines.Add("• " + problem);

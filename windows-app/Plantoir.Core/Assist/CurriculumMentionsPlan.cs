@@ -43,14 +43,12 @@ public sealed class CurriculumMentionsPlan
         {
             lines.Add(AlreadyThere.Count > 0
                 ? $"Nothing to add — “{PageTitle}” already points at {Listed(AlreadyThere)}."
-                : $"Nothing to add to “{PageTitle}”.");
+                : AssistWording.NothingToAddToThePage(PageTitle));
             AppendUnknown(lines);
             return string.Join("\n", lines);
         }
 
-        string word = Adding.Count == 1 ? "expectation" : "expectations";
-        lines.Add($"Add {Adding.Count} curriculum {word} to “{PageTitle}” in " +
-                  $"{CourseCode} Section {SectionNumber}:");
+        lines.Add(AssistWording.WouldAddExpectations(Adding.Count, PageTitle, $"{CourseCode} Section {SectionNumber}"));
         lines.Add("");
 
         // The WORDING, not just the code. A teacher cannot check "A2.2" for
@@ -72,9 +70,9 @@ public sealed class CurriculumMentionsPlan
 
         lines.Add("");
         lines.Add(HasBlockAlready
-            ? "They join the curriculum block already on the page."
-            : "A curriculum block is added for them, before the list of things to do.");
-        lines.Add("Nothing else on the page changes, and no page's visibility changes.");
+            ? AssistWording.ExpectationsJoinTheBlock
+            : AssistWording.ExpectationsGetABlock);
+        lines.Add(AssistWording.NothingElseOnThePageChanges);
         return string.Join("\n", lines);
     }
 
@@ -85,9 +83,7 @@ public sealed class CurriculumMentionsPlan
         // Named rather than skipped: a code that matched nothing usually means
         // a typo or a different course's numbering, and silently dropping it
         // would leave the teacher believing it was added.
-        lines.Add($"• {string.Join(", ", Unknown)} " +
-                  $"{(Unknown.Count == 1 ? "is not an expectation" : "are not expectations")} " +
-                  $"in {CourseCode}, so {(Unknown.Count == 1 ? "it was" : "they were")} left out.");
+        lines.Add("• " + AssistWording.NotExpectationsInTheCourse(string.Join(", ", Unknown), Unknown.Count, CourseCode));
     }
 
     private const int MostWords = 24;

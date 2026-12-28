@@ -319,8 +319,8 @@ public sealed partial class AssistWorkspace
         {
             string asked = CourseCodeValidator.Normalize(wanted);
             throw new AssistRefusal(candidates.Count == 1
-                ? $"No course you are teaching is called {asked}. {candidates[0]} is kept for reference and shows that code — name it as {candidates[0]}."
-                : $"No course you are teaching is called {asked}. These are kept for reference and show that code: {string.Join(", ", candidates)}. Name the one you mean.");
+                ? AssistWording.CodeIsShownByOneKeptForReference(asked, candidates[0])
+                : AssistWording.CodeIsShownBySeveralKeptForReference(asked, string.Join(", ", candidates)));
         }
 
         throw new AssistRefusal(AssistWording.NoSuchCourse(wanted, courses.Select(c => c.Code).ToList()));
@@ -1342,7 +1342,7 @@ public sealed partial class AssistWorkspace
     internal const string MeetingOfItsOwn = "it is a meeting of its own.";
 
     /// <summary>The reason an unpublish keeps a page in the section's Key Links.</summary>
-    internal const string KeptBecauseInKeyLinks = "it is in this section's Key Links.";
+    internal const string KeptBecauseInKeyLinks = AssistWording.StaysInKeyLinks;
 
     private string? ReasonToKeep(
         PlannedPage page,
@@ -1352,7 +1352,7 @@ public sealed partial class AssistWorkspace
         Course course)
     {
         if (page.IsFolderIndex)
-            return "it is a folder's landing page, which following links never takes down.";
+            return AssistWording.StaysAsAFoldersLandingPage;
         if (mustStay.Contains(page.RelativePath))
             return KeptBecauseInKeyLinks;
         // RelativePath is from the WORKING folder, so it is resolved first or
@@ -1360,7 +1360,7 @@ public sealed partial class AssistWorkspace
         // (#615). Folder segments only: a page merely CALLED "Curriculum …" in
         // an ordinary folder goes down like any other.
         if (IsCurriculumPage(course, page))
-            return "it is a curriculum page.";
+            return AssistWording.StaysAsACurriculumPage;
         // An unpublish never takes a class down by following a link, and does
         // not walk into one (#342 / mac #201, mirroring #173's publish stop).
         // After the curriculum check and BEFORE the referrer test: the order
@@ -1369,7 +1369,7 @@ public sealed partial class AssistWorkspace
         if (page.IsClassPage)
             return ClassOfItsOwn;
         if (PageStillLinking(page, referrers, goingDown) is { } referrer)
-            return $"“{referrer.DisplayTitle}” still links to it.";
+            return AssistWording.StaysLinkedFrom(referrer.DisplayTitle);
         return null;
     }
 
@@ -2204,7 +2204,7 @@ public sealed partial class AssistWorkspace
         {
             NoteSettingsLeftAsTheyWere(act, plan.CannotBeAddedTo.Count, course.Code, section);
             KeepWhatIsRightAlready(plan);
-            return new AssistResult(true, plan.CannotBeAddedToSentence ?? "Nothing needed changing.", null);
+            return new AssistResult(true, plan.CannotBeAddedToSentence ?? AssistWording.NothingNeededChanging, null);
         }
 
         // Anything that would stop the build has to be found NOW, before the
@@ -2570,7 +2570,6 @@ public sealed partial class AssistWorkspace
             throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
-        string done = publishing ? "published" : "hidden";
         using var recording = UndoHistory.Record(_undo,
             $"{PublishPlan.WhatYouDid(publishing)} {course.Configuration.UnitWord} {unit} in {course.Code} Section {section}");
         recording.IsAbout(course.Code, section);
@@ -2695,7 +2694,8 @@ public sealed partial class AssistWorkspace
         // As in Apply: the rest of the unit was right already, and one page of it was saved by another program too (ruling 223.7).
         raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
 
-        string summary = $"{course.Configuration.UnitWord} {unit} was {done}." +
+        string unitName = $"{course.Configuration.UnitWord} {unit}";
+        string summary = (publishing ? AssistWording.AWholeUnitWasPublished(unitName) : AssistWording.AWholeUnitWasHidden(unitName)) +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
@@ -2836,7 +2836,7 @@ public sealed partial class AssistWorkspace
         string? declinedSentence = declined is { Count: > 0 }
             ? SettingsCannotBeAddedTo(declined)
             : null;
-        if (changed.Count == 0) return declinedSentence ?? "Nothing needed changing.";
+        if (changed.Count == 0) return declinedSentence ?? AssistWording.NothingNeededChanging;
         string what = (hiding, changed.Count) switch
         {
             (true, 1) => $"“{changed[0]}” is now hidden.",
@@ -4378,7 +4378,7 @@ public sealed partial class AssistWorkspace
             course.Code, section);
         string detail = summary +
                         $"\n\n{BackedUpNote}" +
-                        "\n\nNothing was published or hidden, so students see no change until you deploy.";
+                        "\n\n" + AssistWording.ReDatingPublishedNothing;
 
         return new AssistResult(true, detail, backup)
         {
@@ -4410,8 +4410,7 @@ public sealed partial class AssistWorkspace
         }
     }
 
-    public const string BackedUpNote =
-        "The course was backed up before this conversation changed anything, so this can also be undone from Plantoir's Backups list.";
+    public const string BackedUpNote = AssistWording.BackedUpBeforeThisConversation;
 
     /// <summary>
     /// Work out what bringing a lesson's materials into date with the lesson
@@ -5045,7 +5044,7 @@ public sealed partial class AssistWorkspace
             $"Added {plan.Adding.Count} curriculum expectation{(plan.Adding.Count == 1 ? "" : "s")} to " +
             $"“{plan.PageTitle}” — {string.Join(", ", plan.Adding.Select(e => e.Code))}. " +
             // Said only of a connection made now: one that was there may have no markers.
-            (joinsAConnection ? "" : "They are wrapped in the curriculum markers, so a course installed without curriculum still builds. ") +
+            (joinsAConnection ? "" : AssistWording.ExpectationsAreWrappedInTheMarkers + " ") +
             AssistWording.LookThePageOverInPlantoir,
             backup);
     }
@@ -5116,7 +5115,7 @@ public sealed partial class AssistWorkspace
             atDay = position.Value;
         }
 
-        if (unit < 1 || atDay < 1) throw new AssistRefusal("Unit and day numbers start at 1.");
+        if (unit < 1 || atDay < 1) throw new AssistRefusal(AssistWording.UnitAndDayNumbersStartAtOne);
         if (count < 1) throw new AssistRefusal(AssistWording.AskForAtLeastOneClass(), AssistWording.AskForAtLeastOneClass(course.Configuration.ClassNoun));
 
         var remembered = TimetableMemory.Read(_folder, course.Code, section)
@@ -5130,8 +5129,7 @@ public sealed partial class AssistWorkspace
         var classes = NumberedClasses(course, section, out int unnumbered);
         if (classes.Count == 0)
             throw new AssistRefusal(
-                $"{course.Code} Section {section} has no pages named “{naming.ShapeDescription}”, so there is nothing " +
-                "to make room in.");
+                AssistWording.NoPagesToMakeRoomIn($"{course.Code} Section {section}", naming.ShapeDescription));
 
         // Each in both nouns (#1027): the card reads the course's, the model the class form.
         var problems = new List<PlanProblem>();
@@ -5403,7 +5401,7 @@ public sealed partial class AssistWorkspace
         // nothing; its reason is the one actionable sentence, so it is said
         // first (the mac's makeRoomForClasses; #1027 review 2, M2).
         if (plan.ChangesNothing && plan.Problems.Count == 0)
-            return new AssistResult(true, "Nothing needed moving.", null);
+            return new AssistResult(true, AssistWording.NothingNeededMoving, null);
         if (plan.Added.Count == 0)
             throw new AssistRefusal(string.Join(" ", plan.Problems),
                                     string.Join(" ", course.Configuration.ClassNoun == ClassNoun.Meeting
@@ -5472,9 +5470,7 @@ public sealed partial class AssistWorkspace
 
             string said =
                 (Created > 0 ? AssistWording.MadeRoom(Created, plan.PositionTitle) + " " : "") +
-                $"Renamed {Renamed}, moved {Moved} onto " +
-                $"later class days, and updated {Links} link" +
-                $"{(Links == 1 ? "" : "s")}. " +
+                AssistWording.MadeRoomByRenamingAndMoving(Renamed, Moved, Links) + " " +
                 (Created == 0 || forACopy ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
@@ -6010,8 +6006,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
 
-        if (unit < 1) throw new AssistRefusal("A unit number starts at 1.");
-        if (firstDay < 1) throw new AssistRefusal("A day number starts at 1.");
+        if (unit < 1) throw new AssistRefusal(AssistWording.UnitNumberStartsAtOne);
+        if (firstDay < 1) throw new AssistRefusal(AssistWording.DayNumberStartsAtOne);
         if (count < 1) throw new AssistRefusal(AssistWording.AskForAtLeastOneClass(), AssistWording.AskForAtLeastOneClass(course.Configuration.ClassNoun));
         var naming = course.Configuration.Naming;
         // A numbered course has one run of pages and no units (#274): any

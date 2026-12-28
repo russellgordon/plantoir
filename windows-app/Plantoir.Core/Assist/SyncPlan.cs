@@ -53,7 +53,7 @@ public sealed class SyncPlan
             lines.Add("Would change:");
             foreach (var date in changing.Take(MostListed)) lines.Add("  " + date.Describe());
             if (changing.Count > MostListed)
-                lines.Add($"  …and {changing.Count - MostListed} more.");
+                lines.Add("  " + AssistWording.AndSoManyMore(changing.Count - MostListed));
         }
 
         foreach (string problem in Problems) lines.Add("• " + problem);
