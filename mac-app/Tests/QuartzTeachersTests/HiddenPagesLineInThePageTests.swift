@@ -228,6 +228,11 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
     /// and Redo takes it off again (#1222). MUST FAIL with Hide Pages, or an
     /// Undo, telling nobody that the pages changed.
     func testHidingAPageTakesTheProblemOfItsLinkOffTheOpenSection() async throws {
+        // As the app does at launch: a hide's step names the front page.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer {
+            UndoMaintainers.forget("sectionFrontPage")
+        }
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "One.", in: made.course)
         try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", body: "See [[Answers]].", in: made.course)
@@ -255,10 +260,19 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
         let went: Bool = await settles { !hasProblems(made.root) }
         XCTAssertTrue(went, "the row goes with nothing to click and no build")
 
+        // A preview the change brought up to date holds the section while it
+        // builds, so Undo waits for that build's end, as the menu does.
+        let isBuilt: Bool = await settles { CourseActivity.activePreviewBuilds.isEmpty }
+        XCTAssertTrue(isBuilt, "a preview is still being built: \(CourseActivity.activePreviewBuilds)")
         let menu: EditUndoCommandsModel = try await theEditMenu(over: made.root, showing: [workspace])
+        XCTAssertEqual(menu.item(.backward).route, .theList, "\(menu.item(.backward))")
         await menu.choose(.backward)
+        XCTAssertEqual(shown, ["course settings"], "the Undo did not move the step")
         let cameBack: Bool = await settles { hasProblems(made.root) }
-        XCTAssertTrue(cameBack, "the page is shown again, and so is its link")
+        let pageNow: String = try String(
+            contentsOf: made.course.directoryURL.appendingPathComponent(page + ".md"), encoding: .utf8
+        )
+        XCTAssertTrue(cameBack, "the page is shown again, and so is its link: \(pageNow)")
         await menu.menuState.refresh()
         await menu.choose(.forward)
         let wentAgain: Bool = await settles { !hasProblems(made.root) }
