@@ -2172,6 +2172,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Rulings 223.3, 223.12 and 223.13 (2026-12-24)** add no list. `assist-wording.json` gains eleven generated sentences: a plan's first line and a whole unit's two (`planPublishingPages`, `planHidingPages`, `planPublishingAUnit`, `planHidingAUnit`, `planClassesWouldBePublished`, `planClassesWouldBeHidden`, `planLinkedPagesArePublishedToo`), the answer when a day had more than one class (`publishedTheClassesOn` and its meeting form), and the two that name a backup by when it was made (`backupCouldNotBeRead`; `backedUpFirstThenTheWayBack`, said only on the Mac). `planNothingWouldChange` changes. Windows says these through members of the same names.
 
+**#1001 (2026-12-27)** adds no list. `assist-wording.json` gains four generated sentences, no word changed: `workedOutPublishingAUnit`, `workedOutHidingAUnit`, and two only the Mac has, `workedOutHidingPages` and `previewNotRebuiltForAHiddenPage`.
+
 **Rulings 222.12 and 223.19 (2026-12-24)** add one list, AUTHORED: `schedule-rules.json` → `rowsBeforeRemembering.cases` (10), run by `ScheduleRulesContractTests` on both platforms. Added by hand, not re-taken with the walker.
 
 **#1070, new courses (2026-12-25)** adds one list, AUTHORED: `shared-rules.json` → `curriculumRules.connectionForms.turnCases` (7), run by `scripts/test_new_course_connections_folded.py`, and `connectionForms.setting`: the `curriculum_connections` key setup records (ruling 138). It is in `file-formats.json` → `courseConfigKeys` since the Mac's first part, below.
