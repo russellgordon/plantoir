@@ -6463,6 +6463,10 @@ changed line is matched to its ruling in `help/notes/859-handouts-skill.md`.
   split and the fault is a stray sentence or two. The skill says the second.
   In the same way "a one-page warmup" is no longer an example of a page limit:
   a warmup may take two pages.
+- **A full solution's side notes are red**, every one, with `\stepnote` from
+  `Quiz.tex`. The handout's `\sidenote` is blue and is for worked examples
+  only. `scripts/test_handout_starters.py` compiles the skill's own example as
+  full solutions and finds each note drawn in red.
 - **`Quiz.tex` shows the marking key**, through `\markflag` and
   `\markernote`, and every answer sits in a slot as tall as the room on the
   question copy (`\answerroom`, now in both starters), so its two copies break

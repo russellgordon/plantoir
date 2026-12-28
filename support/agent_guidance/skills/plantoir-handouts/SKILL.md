@@ -419,7 +419,18 @@ full marks would fill it in.**
 - The mathematics is vertical, one step per line, aligned on the equals
   signs (section 15). Units appear only in the closing sentence.
 - Side notes beside a line of working ("substitute $(2, -1)$", "divide by 4")
-  are all red, every one.
+  are all red, every one: write each with `\stepnote`, which `starters/Quiz.tex`
+  defines, after `&&`. The blue `\sidenote` is only for the worked examples on
+  a handout.
+
+  ```latex
+  \work{$\begin{alignedat}{2}
+    4 + 2k &= 20 \qquad && \stepnote{subtract 4} \\
+    2k &= 16 && \stepnote{divide by 2} \\
+    k &= 8
+  \end{alignedat}$}
+  ```
+
 - A step pattern counted on a graph is drawn as a staircase, in a colour that
   contrasts with the curve (red on blue), never described in a sentence.
 - A printed blank keeps its rule, with the answer written on it (`\fillin`
@@ -658,7 +669,7 @@ Go through every line, on the rendered pages of every copy:
 
 ## 9. Tables
 
-`patterns/tables.tex` beside this file holds the four patterns below,
+`patterns/tables.tex` beside this file holds the five patterns, A to E,
 compiled and checked, with what was measured in its opening comment. The
 starters carry the preamble lines (`nicematrix`, the `tablehead` colour,
 `\headstrut`, `\valuepitch` and `\rowstrut`, `\valuecol` with
