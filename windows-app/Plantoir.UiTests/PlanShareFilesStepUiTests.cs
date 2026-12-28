@@ -275,8 +275,10 @@ public class PlanShareFilesStepUiTests
         Assert.True(Comes(() => Typing()?.AsTextBox().Text == "pdf"), "\"pdf\" was not typed in the search box");
         Assert.True(Comes(() => IsSelected(app, NotShared, "Cells.pdf")), "nothing is selected for Ctrl+Shift+Left to move");
         PressTheKeyToShared(app);
-        Keyboard.Type("cells");   // in place of the word, if the key selected it
-        TheTablesHold(app, "", "Cells.pdf", "Ctrl+Shift+Left in the search box, then \"cells\"");
+        // In place of the word, if the key selected it; if not, the box says "pdfcells.pdf" and no file shows.
+        // Not "cells" alone: the search looks at the unit too, and both files are in the unit Cells.
+        Keyboard.Type("cells.pdf");
+        TheTablesHold(app, "", "Cells.pdf", "Ctrl+Shift+Left in the search box, then \"cells.pdf\"");
         CancelTheShare(app, step);
     });
 
