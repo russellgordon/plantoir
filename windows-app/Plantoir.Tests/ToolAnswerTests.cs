@@ -304,7 +304,7 @@ public class ToolAnswerTests : IDisposable
 
         Assert.Contains("ICS3U Section 1: hiding Unit 1.", plan);
         Assert.Contains("3 classes would be hidden, starting from “Unit 1, Day 3”.", plan);
-        // The short line that goes with the plan is the contract's (#1001).
+        // The plan's summary, which no answer carries, is the contract's (#1001).
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
         Assert.Equal(wording["workedOutHidingAUnit"]!.ToString().Replace("Unit 4", "Unit 1"),
                      workspace.PlanWholeUnit("ICS3U", 1, 1, publishing: false).Summary);
@@ -329,7 +329,7 @@ public class ToolAnswerTests : IDisposable
 
         var workspace = new AssistWorkspace(_folder, _launcher, undo: new UndoHistory());
         var tools = new Plantoir.Mcp.PlantoirTools(workspace);
-        // The short line that goes with the plan is the contract's (#1001).
+        // The plan's summary, which no answer carries, is the contract's (#1001).
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
         Assert.Equal(wording["workedOutPublishingAUnit"]!.ToString().Replace("Unit 4", "Unit 1"),
                      workspace.PlanWholeUnit("ICS3U", 1, 1, publishing: true).Summary);
