@@ -28554,11 +28554,12 @@
       "notMarked": "Trouble that no change to the box would put right marks no box, and in a sheet still being filled in its sentence stays where it is, in the same red, with NO sign before it (ruling 221.2): a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, other than in the places in `waitingLine`, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14).",
       "waitingLine": {
         "rule": "In the places in `lines`, a line that only says why the button is greyed is in the grey of the quiet text beside it, with NO sign, on both computers, and on a line of its own: nothing is wrong, or nothing typed there would put it right. It goes when the button comes back. A screen reader reads its words like any other line's. In Add Section, a press of Add that failed is said in the red of notMarked, never in this grey.",
-        "why": "Russell 2026-12-27, ruling 281.3 (3a): in red, under the number, it read as if the number were the mistake.",
+        "why": "Russell 2026-12-27, ruling 281.3 (3a): in red, under the number, it read as if the number were the mistake. Rename Folder: Russell 2026-12-27, ruling 282.1 (page thirty-four, 1a).",
         "lines": [
           "Add Section: a folder of the course, the course or its word for a unit is being renamed, or the course is being restored",
           "Copy a Page: the same of either course, or the course copied into is deploying",
-          "Copy a Page: the course has no pages, there is no course to copy into, or the chosen course has nowhere to put the page"
+          "Copy a Page: the course has no pages, there is no course to copy into, or the chosen course has nowhere to put the page",
+          "Rename Folder: a folder of the course, the course or its word for a unit is being renamed, the course is being restored, or a copy of it is being saved"
         ]
       }
     },

@@ -160,8 +160,79 @@ final class OneRedMarkTests: XCTestCase {
         let lines: [String] = try XCTUnwrap(waitingLine["lines"] as? [String])
         XCTAssertFalse(lines.isEmpty)
         for line in lines {
-            XCTAssertTrue(line.hasPrefix("Add Section: ") || line.hasPrefix("Copy a Page: "), line)
+            XCTAssertTrue(line.hasPrefix("Add Section: ") || line.hasPrefix("Copy a Page: ") || line.hasPrefix("Rename Folder: "), line)
         }
+    }
+
+    /// While something else holds the course, Rename Folder's line that says
+    /// why Rename waits is drawn with nothing red, whichever of the five it is;
+    /// a name that is refused and a rename that failed stay red (ruling 282.1).
+    func testRenameFoldersWaitingLineIsGreyAndARefusedNameAndAFailureAreRed() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        CourseActivity.reset()
+        defer {
+            CourseActivity.reset()
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let folder: String = made.course.workingFolderPath
+        let code: String = made.course.code
+        let page: CourseSettingsView = CourseSettingsView(course: made.course, session: CourseSettingsSession())
+        let free: AnyView = renameFolderSheet(on: page, newName: "Ideas")
+        let height: CGFloat = NSHostingView(rootView: free).fittingSize.height
+        XCTAssertNil(page.whyAFolderRenameWaits())
+        XCTAssertEqual(try colouredPixels(in: free), 0, "the sheet has a colour with nothing to say")
+
+        let folderRename: String = "A folder in \(code) is being renamed right now. Try again once the rename has finished."
+        let courseRename: String = "\(code) is being renamed right now. Try again once the rename has finished."
+        let copy: String = "A copy of \(code) is being saved in Plantoir. Wait for that to finish, then try again."
+        let holds: [(why: String, begin: () -> Void)] = [
+            (folderRename, { _ = CourseActivity.beginFolderRename(folderPath: folder, courseCode: code) }),
+            (courseRename, { _ = CourseActivity.beginCourseRename(folderPath: folder, from: code, to: "NEW1O") }),
+            ("Available once the course restore has finished", {
+                CourseActivity.beginRestore(folderPath: folder, courseCode: code)
+            }),
+            ("Available once the Unit word has been renamed", {
+                _ = CourseActivity.beginUnitWordRename(folderPath: folder, courseCode: code)
+            }),
+            (copy, { CourseActivity.beginCopy(folderPath: folder, courseCode: code) }),
+        ]
+        for hold in holds {
+            hold.begin()
+            XCTAssertEqual(page.whyAFolderRenameWaits(), hold.why)
+            let waiting: AnyView = renameFolderSheet(on: page, newName: "Ideas")
+            XCTAssertGreaterThan(NSHostingView(rootView: waiting).fittingSize.height, height + 8, "not drawn: \(hold.why)")
+            XCTAssertEqual(try colouredPixels(in: waiting), 0, "in a colour: \(hold.why)")
+            // A rename that failed keeps its red, whatever holds the course by then.
+            let failed: AnyView = renameFolderSheet(on: page, newName: "Ideas", failure: hold.why)
+            XCTAssertGreaterThan(try colouredPixels(in: failed), 20, "a rename that failed is not red: \(hold.why)")
+            CourseActivity.reset()
+        }
+
+        // The box is marked in red for any refused name, so its sentence is
+        // told apart by its length: other words, another amount of red.
+        let empty: Int = try colouredPixels(in: renameFolderSheet(on: page, newName: ""))
+        let withASlash: Int = try colouredPixels(in: renameFolderSheet(on: page, newName: "Ideas/More"))
+        XCTAssertGreaterThan(empty, 20, "a refused name is not marked")
+        XCTAssertNotEqual(empty, withASlash, "a refused name's sentence is not red")
+    }
+
+    /// The Rename Folder sheet, asking `page` what Course Settings has its
+    /// own list ask.
+    func renameFolderSheet(on page: CourseSettingsView, newName: String, failure: String? = nil) -> AnyView {
+        let editor: StringListEditorView = StringListEditorView(
+            title: "Shared folders (all sections)",
+            removalTrail: RemovalTrail(place: .courseSettings, courseCode: page.course.code, list: .sharedFolders),
+            items: .constant(["Concepts"]),
+            renameProblem: { oldName, proposed, finishing in
+                return page.folderRenameProblem(oldName, to: proposed, scope: .shared, finishing: finishing)
+            },
+            courseIsBusy: {
+                return page.whyAFolderRenameWaits() != nil
+            },
+            proposedName: newName,
+            renameFailure: failure
+        )
+        return AnyView(editor.renameSheet(for: "Concepts", interruptedTarget: nil))
     }
 
     /// The line that says a task ended badly is bold, in the ordinary colour,

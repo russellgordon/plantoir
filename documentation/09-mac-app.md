@@ -2030,7 +2030,8 @@ so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
 cannot be added is red with no sign, a remark about one that can is orange
 with the triangle). A line that only says why the button is greyed (Add Section,
-Copy a Page) is no problem: it is secondary grey, with no sign (ruling 281.3).
+Copy a Page, Rename Folder) is no problem: it is secondary grey, with no sign
+(rulings 281.3 and 282.1).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red

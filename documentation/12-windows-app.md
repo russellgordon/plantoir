@@ -12726,7 +12726,10 @@ What Windows owed:
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
   and Copy a Page's, through `StatusColour.SayWhyItWaits`, with no sign, as on the
-  Mac. An Add that failed is said in the same place in red.
+  Mac. An Add that failed is said in the same place in red. The Rename Folder sheet
+  has the line too (ruling 282.1): Rename is greyed while `CourseActivity.FolderRenameWaits`
+  gives a reason, and the sheet follows it live. Before Rename greys, the keyboard goes
+  to the name's box (`DialogButtons.MoveTheKeyboardOffPrimary`), in its own window.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,
