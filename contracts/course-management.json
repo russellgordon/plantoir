@@ -4876,7 +4876,7 @@
       },
       "driveDoesNotUseTheRecycleBin": {
         "platform": "windows",
-        "when": "the drive holding them gives no size limit for its Recycle Bin: it keeps none, it is turned off for the drive or by the school, or its settings cannot be read, which is told the same",
+        "when": "the drive holding them gives no size limit for its Recycle Bin: it keeps none, it is turned off for the drive or by the school, or its settings cannot be read, which is told the same; or Windows itself would still delete the item for good although it is within the limit",
         "severalArchives": "This drive does not use the Recycle Bin, so Undo can’t bring the archives back.",
         "oneArchive": "This drive does not use the Recycle Bin, so Undo can’t bring the archive back.",
         "oneBackup": "This drive does not use the Recycle Bin, so Undo can’t bring the backup back."
