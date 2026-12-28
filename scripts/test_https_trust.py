@@ -225,6 +225,8 @@ class WhoChecksTheCertificate(unittest.TestCase):
         self.assertEqual(len(asked.calls), 3)
         for call in asked.calls:
             self.assertIsInstance(call["context"], WindowsOwnContext)
+        # One each, never one kept for all: deploy.py uploads on five threads.
+        self.assertEqual(len({id(call["context"]) for call in asked.calls}), 3)
 
     def test_a_share_asks_the_same_way(self):
         made = []

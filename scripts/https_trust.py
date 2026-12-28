@@ -32,7 +32,16 @@ def on_windows() -> bool:
 
 
 def windows_context() -> ssl.SSLContext:
-    """A context whose certificates Windows checks, the site's name included."""
+    """
+    A context whose certificates Windows checks, the site's name included.
+
+    NEVER SHARED BETWEEN THREADS, and never kept: every address and every
+    opener gets a new one. While it connects, the package turns this context's
+    own check off so that it can ask Windows instead, then turns it back on. A
+    second thread using the same context at that moment would depend on the
+    package's lock alone to be checked at all, and deploy.py uploads on five
+    threads.
+    """
     # Imported here and not above: only Windows' runtime carries it, and a
     # script that never opens an address must load on a Python without it.
     import truststore

@@ -14746,7 +14746,9 @@ own and for anything that turns the check off.
 **Inside the package.** It lets OpenSSL finish the handshake unchecked, then
 asks Windows and closes the connection on a refusal, all before the connection
 is handed back. That is why it is a pinned, unmodified package and never a copy
-in `scripts/`. It asks for no revocation check, as Python did not.
+in `scripts/`. It asks for no revocation check, as Python did not. While it
+connects, the context's own check is off, so one context is never shared between
+threads: `https_trust.py` makes a new one for each address and each opener.
 
 **Rejected.** Having Windows look at the site first and then checking with
 Python as before: two connections for each host, our own code against
