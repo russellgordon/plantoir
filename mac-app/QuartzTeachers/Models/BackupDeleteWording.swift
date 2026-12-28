@@ -1,18 +1,29 @@
 import Foundation
 
-/// The words of the one question Delete Backup can ask (#899 U5b, Russell's
-/// round 6 Q2): only on a drive with no Trash, in the Finder's words.
-/// Pinned by `contracts/course-management.json` -> `deleteBackup`, with
-/// the reasons an item was not moved (`notMoved`, the U5b review's LOW 1).
+/// The words of the one question Delete Backup and Delete Archive can ask
+/// (#899 U5b, Russell's round 6 Q2): only on a drive with no Trash, with the
+/// Finder's title and then why Undo cannot bring the item back (rulings 277
+/// and 281.4). Pinned by `contracts/course-management.json` ->
+/// `deleteBackup` and `deletingForGood`, with the reasons an item was not
+/// moved (`notMoved`, the U5b review's LOW 1).
 nonisolated enum BackupDeleteWording {
 
     // MARK: - Stored properties
 
-    static let noTrashMessage: String = "This item will be deleted immediately. You can\u{2019}t undo this action."
+    /// Under the question about one archive: why Undo cannot bring it back,
+    /// then what will happen, each a paragraph (ruling 281.4;
+    /// `deletingForGood`, whose one reason for a Mac this is).
+    static let noTrashForOneArchive: String =
+        "This drive has no Trash, so Undo can\u{2019}t bring the archive back."
+        + "\n\nIt will be deleted immediately."
 
-    /// Under the question about several archives of a group: why Undo cannot
-    /// bring them back, then what will happen, each a paragraph (rulings 272
-    /// and 277; `deletingForGood`, whose one reason for a Mac this is).
+    /// The same under the question about one backup (ruling 281.4).
+    static let noTrashForOneBackup: String =
+        "This drive has no Trash, so Undo can\u{2019}t bring the backup back."
+        + "\n\nIt will be deleted immediately."
+
+    /// The same under the question about several archives of a group
+    /// (rulings 272 and 277).
     static let noTrashForSeveralArchives: String =
         "This drive has no Trash, so Undo can\u{2019}t bring the archives back."
         + "\n\nThey will be deleted immediately."

@@ -312,6 +312,17 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(StartOfYearPlanner.planCodeLine("{code}"), planCode["line"] as? String)
     }
 
+    /// #899: Get Ready has no undo of its own (Edit > Undo takes it back,
+    /// Round 33 number 3), so the contract's `undo` block says only what an
+    /// outside assistant's tool does. An entry added here needs a reader.
+    func testTheContractsUndoIsTheOutsideAssistantsAlone() throws {
+        let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
+        let undo: [String: String] = try XCTUnwrap(rules["undo"] as? [String: String])
+        XCTAssertEqual(undo.keys.sorted(), ["mcp"])
+        let outsideAssistants: String = try XCTUnwrap(undo["mcp"])
+        XCTAssertTrue(outsideAssistants.hasPrefix("undo_last_change"), outsideAssistants)
+    }
+
     /// #912 pm-2: the sheet's spinning wheel, while it reads the section and
     /// while it carries out Go, speaks the contract's words to VoiceOver and
     /// shows none (HIG, Progress indicators: "Avoid labeling a spinning

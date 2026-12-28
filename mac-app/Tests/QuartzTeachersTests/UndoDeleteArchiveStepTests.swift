@@ -145,7 +145,10 @@ final class UndoDeleteArchiveStepTests: XCTestCase {
             model.archiveDeleteForGoodRequest?.questionTitle,
             BackupDeleteWording.noTrashTitle(fileName: UndoDeleteArchiveStepTests.archiveName)
         )
-        XCTAssertEqual(model.archiveDeleteForGoodRequest?.questionMessage, BackupDeleteWording.noTrashMessage)
+        XCTAssertEqual(
+            model.archiveDeleteForGoodRequest?.questionMessage,
+            "This drive has no Trash, so Undo can\u{2019}t bring the archive back.\n\nIt will be deleted immediately."
+        )
         XCTAssertNil(model.backupProblem, "the question, not a failure")
         XCTAssertTrue(FileManager.default.fileExists(atPath: zip.path))
 

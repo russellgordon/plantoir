@@ -1,0 +1,11 @@
+[
+ {
+  "row": 1,
+  "what": "an entry nothing reads is back in startOfYear.undo",
+  "file": "contracts/shared-rules.json",
+  "find": "      \"mcp\": \"undo_last_change, for as long as that MCP session lasts.\"",
+  "replace": "      \"whole\": \"Whole-file copies.\",\n      \"mcp\": \"undo_last_change, for as long as that MCP session lasts.\"",
+  "classes": ["StartOfYearTests"],
+  "mustFail": "testTheContractsUndoIsTheOutsideAssistantsAlone"
+ }
+]

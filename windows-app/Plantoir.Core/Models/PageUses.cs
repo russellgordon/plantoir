@@ -23,6 +23,7 @@ public static class PageUses
     private static readonly IReadOnlyDictionary<string, Func<string, bool>> Readers = new Dictionary<string, Func<string, bool>>
     {
         ["printAPageAsAHandout"] = page => PagesAsTheyCame.IsOn("printable", page),
+        ["showAStatisticalPlot"] = page => HoldsABlock(page, "plot"),
         ["addAGeoGebraSketch"] = page => HoldsABlock(page, "geogebra"),
         ["writeChemicalFormulas"] = HoldsAChemicalFormula,
         ["addAScienceSimulation"] = page => HoldsABlock(page, "phet"),

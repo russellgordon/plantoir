@@ -178,6 +178,8 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         var bin = new UndoStandInRecycleBin(BinFolder) { Limit = null };
         BackupDeleter.Outcome outcome = Delete(journal, bin, First);
         Assert.Equal(Item(First).FilePath, outcome.AskAboutDeletingForGood?.FilePath);
+        Assert.Equal(new BackupDeleteWording.QuestionWords("Are you sure you want to delete “" + First + "”?",
+            "This drive does not use the Recycle Bin, so Undo can’t bring the backup back.\n\nIt will be deleted immediately."), outcome.Words);
         Assert.Empty(outcome.Deleted);
         Assert.Empty(outcome.Failed);
         Assert.Equal(0, bin.Calls);
@@ -185,7 +187,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         Assert.Empty(journal.Read().Folded.Steps);
     }
 
-    /// <summary>(7) One backup over its drive's Recycle Bin limit: the same question, never handed to the call.</summary>
+    /// <summary>(7) One backup over its drive's Recycle Bin limit: the same question with the other reason, never handed to the call.</summary>
     [Fact]
     public void OneBackupOverTheLimitIsAskedAbout()
     {
@@ -193,6 +195,8 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         var bin = new UndoStandInRecycleBin(BinFolder) { Limit = 4 };
         BackupDeleter.Outcome outcome = Delete(journal, bin, First);
         Assert.Equal(Item(First).FilePath, outcome.AskAboutDeletingForGood?.FilePath);
+        Assert.Equal(new BackupDeleteWording.QuestionWords("Are you sure you want to delete “" + First + "”?",
+            "The backup is too big for the Recycle Bin, so Undo can’t bring it back.\n\nIt will be deleted immediately."), outcome.Words);
         Assert.Equal(0, bin.Calls);
         Assert.True(IsAtItsPlace(First));
         Assert.Empty(journal.Read().Folded.Steps);
@@ -406,9 +410,9 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
                 Assert.DoesNotContain(asking, before);
         }
         Assert.DoesNotContain("ConfirmDeleteBackup", sidebar);
-        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null, BackupDeleteWording.QuestionWords? words = null)");
-        Assert.Contains("Title = words?.Title ?? BackupDeleteWording.NoRecycleBinTitle(fileName),", question);
-        Assert.Contains("Text = words?.Message ?? BackupDeleteWording.NoRecycleBinMessage,", question);
+        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string askedIn, string? onlineOnlyMessage, BackupDeleteWording.QuestionWords? words = null)");
+        Assert.Contains("Title = words.Title,", question);
+        Assert.Contains("Text = words.Message,", question);
         Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
         Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);
         Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);
@@ -429,7 +433,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         {
             string body = Member(sidebar, signature);
             string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
-            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;", question);
+            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage, outcome.Words)) return;", question);
             Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
         }
     }

@@ -1,0 +1,31 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Tips/PlantoirTip.swift",
+  "find": "        case .letStudentsChangeACircuit:\n            return \"#487\"\n",
+  "replace": "        case .showAStatisticalPlot:\n            return \"#1093\"\n        case .letStudentsChangeACircuit:\n            return \"#487\"\n",
+  "classes": [
+   "TipsContractTests"
+  ],
+  "mustFail": [
+   "testEveryPlaceIsReadyAsTheContractSays",
+   "testTheTipsAreTheContracts",
+   "testATipThatWaitsForItsFeatureHasNoPlace"
+  ],
+  "breaks": "the mac holds the tip about statistical plots back again"
+ },
+ {
+  "row": 2,
+  "file": "contracts/shared-rules.json",
+  "find": "            \"helpPage\": \"statistical-plots\"\n          },\n",
+  "replace": "            \"helpPage\": \"statistical-plots\"\n          },\n          \"waitsFor\": \"#1093\",\n",
+  "classes": [
+   "TipsContractTests"
+  ],
+  "mustFail": [
+   "testTheTipsAreTheContracts",
+   "testATipThatWaitsForItsFeatureHasNoPlace"
+  ],
+  "breaks": "the contract holds the tip back while the mac offers it"
+ }
+]

@@ -457,8 +457,8 @@ struct SidebarView: View {
             )
         }
         // Delete Backup asks nothing: the backup goes to the Trash as one
-        // Undo step (#899 U5b). Only a drive with no Trash asks, in the
-        // Finder's words (round 6 Q2).
+        // Undo step (#899 U5b). Only a drive with no Trash asks, and
+        // says why Undo cannot bring it back (ruling 281.4).
         .alert(
             BackupDeleteWording.noTrashTitle(fileName: workspace.backupDeleteForGoodRequest?.fileURL.lastPathComponent ?? ""),
             isPresented: backupDeleteForGoodRequestIsPresented,
@@ -474,13 +474,13 @@ struct SidebarView: View {
             }
             .keyboardShortcut(.cancelAction)
         } message: { _ in
-            Text(BackupDeleteWording.noTrashMessage)
+            Text(BackupDeleteWording.noTrashForOneBackup)
         }
         .alertLook(.deleteABackupForGood)
         // Delete Archive asks nothing: the archive goes to the Trash as one
-        // Undo step (#899 U5c). Only a drive with no Trash asks, in the
-        // Finder's words (round 6 Q2) for one archive and with the reason
-        // for several (ruling 277), with a plain Delete (HIG, Alerts).
+        // Undo step (#899 U5c). Only a drive with no Trash asks, and
+        // says why Undo cannot bring them back (rulings 277 and 281.4),
+        // with a plain Delete (HIG, Alerts).
         .alert(
             workspace.archiveDeleteForGoodRequest?.questionTitle ?? BackupDeleteWording.noTrashTitle(fileName: ""),
             isPresented: archiveDeleteForGoodRequestIsPresented,

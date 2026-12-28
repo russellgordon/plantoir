@@ -9315,7 +9315,7 @@ with #209's three How I Teach tools merged in. Should a fixed phrasing
 ever reach the write from the assistant window, the card must carry the twin's
 plan code, or every attempt is refused.
 
-### Undo: three stores, none reaches another
+### Undo: two stores, neither reaches the other
 
 - **Over MCP**, `undo_last_change`, for as long as that `--mcp-stdio` process
   lives, with the usual skip rule.
@@ -9325,11 +9325,11 @@ plan code, or every attempt is refused.
   `startOfYear.wording.takeThisBack`. The per-section undo sheet and its
   registry were removed from the Mac in #899 (mac-c); the backup is the way
   back after that.
-- **The assistant window's** "undo that" (`AssistChangeHistory`) never holds
-  this change and cannot take it back.
+- **The assistant window's** "undo that" is that same Edit > Undo, on the
+  window's working folder (#899 u7-16), so it is not a store of its own.
 
-Each undo writes `start of the year change undone` with the counts put back and
-left.
+`undo_last_change` writes `start of the year change undone`, with the counts put
+back and left. Edit > Undo writes `undid or redid a change`, as for any step.
 
 ### Afterwards: publishing a class needs its pages with it
 

@@ -26,7 +26,6 @@ public static class BackupDeleteWording
         ["titles.severalOne"] = "Delete 1 Backup",
         ["titles.severalNoneChosen"] = "Delete Backups",
         ["noTrashQuestion.title"] = "Are you sure you want to delete “{fileName}”?",
-        ["noTrashQuestion.message"] = "This item will be deleted immediately. You can’t undo this action.",
         ["noTrashQuestion.delete"] = "Delete",
         ["noTrashQuestion.cancel"] = "Cancel",
         ["oneDriveOnlineOnlyQuestion.message"] =
@@ -93,15 +92,21 @@ public static class BackupDeleteWording
     };
 
     /// <summary>
-    /// Windows' words of <c>deletingForGood</c>, by dotted key (rulings 272, 274.3
-    /// and 277): its reasons are written for each computer, so nothing is substituted.
+    /// Windows' words of <c>deletingForGood</c>, by dotted key (rulings 272, 274.3,
+    /// 277 and 281.4): its reasons are written for each computer, so nothing is substituted.
     /// </summary>
     private static readonly Dictionary<string, string> s_forGoodWords = new(StringComparer.Ordinal)
     {
         ["severalArchives.title"] = "Are you sure you want to delete the {count} archives in “{group}”?",
         ["severalArchives.then"] = "They will be deleted immediately.",
+        ["oneArchive.then"] = "It will be deleted immediately.",
+        ["oneBackup.then"] = "It will be deleted immediately.",
         ["reasons.driveDoesNotUseTheRecycleBin.severalArchives"] = "This drive does not use the Recycle Bin, so Undo can’t bring the archives back.",
+        ["reasons.driveDoesNotUseTheRecycleBin.oneArchive"] = "This drive does not use the Recycle Bin, so Undo can’t bring the archive back.",
+        ["reasons.driveDoesNotUseTheRecycleBin.oneBackup"] = "This drive does not use the Recycle Bin, so Undo can’t bring the backup back.",
         ["reasons.tooBigForTheRecycleBin.severalArchives"] = "The archives are too big for the Recycle Bin, so Undo can’t bring them back.",
+        ["reasons.tooBigForTheRecycleBin.oneArchive"] = "The archive is too big for the Recycle Bin, so Undo can’t bring it back.",
+        ["reasons.tooBigForTheRecycleBin.oneBackup"] = "The backup is too big for the Recycle Bin, so Undo can’t bring it back.",
     };
 
     private const string ForAMomentOne =
@@ -114,9 +119,6 @@ public static class BackupDeleteWording
     public sealed record QuestionWords(string Title, string Message);
 
     // ---- Computed properties -------------------------------------------------------
-
-    /// <summary>The no-Recycle-Bin question's message (<c>noTrashQuestion.message</c>).</summary>
-    public static string NoRecycleBinMessage => Word("noTrashQuestion.message");
 
     /// <summary>The question's Delete button: plain, never the destructive style (<c>deleteIsDestructive</c> false).</summary>
     public static string NoRecycleBinDelete => Word("noTrashQuestion.delete");
@@ -141,12 +143,26 @@ public static class BackupDeleteWording
     /// Undo cannot bring them back: how many and which group, then why, then what
     /// will happen (<c>deletingForGood</c>; the mac's <c>noTrashForSeveralArchives</c>).
     /// </summary>
-    public static QuestionWords SeveralArchivesForGood(int count, string group, WhyNotInTheRecycleBin why)
+    public static QuestionWords SeveralArchivesForGood(int count, string group, WhyNotInTheRecycleBin why) => new(
+        ForGoodKey("severalArchives.title")!.Replace("{count}", Said(count)).Replace("{group}", group),
+        UnderTheQuestion("severalArchives", why));
+
+    /// <summary>
+    /// The question before ONE archive goes where Undo cannot bring it back: its
+    /// file's name, then why, then what will happen (ruling 281.4).
+    /// </summary>
+    public static QuestionWords OneArchiveForGood(string fileName, WhyNotInTheRecycleBin why) =>
+        new(NoRecycleBinTitle(fileName), UnderTheQuestion("oneArchive", why));
+
+    /// <summary>The same before ONE backup goes (ruling 281.4).</summary>
+    public static QuestionWords OneBackupForGood(string fileName, WhyNotInTheRecycleBin why) =>
+        new(NoRecycleBinTitle(fileName), UnderTheQuestion("oneBackup", why));
+
+    /// <summary>Why Undo cannot bring back what <paramref name="asked"/> names in <c>deletingForGood</c>, then what will happen, each a paragraph.</summary>
+    private static string UnderTheQuestion(string asked, WhyNotInTheRecycleBin why)
     {
         string reason = why == WhyNotInTheRecycleBin.TooBig ? "tooBigForTheRecycleBin" : "driveDoesNotUseTheRecycleBin";
-        return new QuestionWords(
-            ForGoodKey("severalArchives.title")!.Replace("{count}", Said(count)).Replace("{group}", group),
-            ForGoodKey($"reasons.{reason}.severalArchives")! + "\n\n" + ForGoodKey("severalArchives.then")!);
+        return ForGoodKey($"reasons.{reason}.{asked}")! + "\n\n" + ForGoodKey(asked + ".then")!;
     }
 
     /// <summary>Round 13's two substitutions, the only place they are made.</summary>

@@ -1024,7 +1024,7 @@ public sealed partial class SidebarPane : UserControl
             // every one chosen, Cancel none.
             if (outcome.AsksBeforeDeletingSeveral)
             {
-                if (!await TheTeacherChoseDeleteForGood("", askedIn, outcome.OnlineOnlyMessage)) return;
+                if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage)) return;
                 held = HeldBackups.For(askedIn, Workspace.BackupItems);
                 outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn, onlineOnlyAnswered: true));
             }
@@ -1032,7 +1032,7 @@ public sealed partial class SidebarPane : UserControl
             // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;   // All Backups, one chosen
+                if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage, outcome.Words)) return;   // All Backups, one chosen
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, chosen.Count);
@@ -2594,7 +2594,7 @@ public sealed partial class SidebarPane : UserControl
     /// pane (#899 W9d, the mac's <c>deleteBackup</c>): the one-item case of
     /// <see cref="DeleteBackups"/>, asking nothing. Only when the backup's
     /// drive keeps no Recycle Bin (off, or the backup over its limit) is the
-    /// teacher asked, once, in the Finder's words (<c>deleteBackup.noTrashQuestion</c>);
+    /// teacher asked, once, with why Undo cannot bring it back (<c>deletingForGood</c>);
     /// Delete then removes it for good with no Undo step, Cancel leaves it.
     /// </summary>
     public async void DeleteBackup(BackupItem item)
@@ -2611,7 +2611,7 @@ public sealed partial class SidebarPane : UserControl
             var outcome = await Task.Run(() => BackupDeleter.Delete(new[] { item }, held, courses, askedIn));
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
+                if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage, outcome.Words)) return;
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, 1);
@@ -2620,31 +2620,31 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// The one question a delete of ONE file asks, only when its drive keeps
-    /// no Recycle Bin (off, or the file over its limit): the Finder's words
-    /// (<c>deleteBackup.noTrashQuestion</c>) with the file's name. True when
+    /// The one question a delete asks, only when the Recycle Bin does not take
+    /// the file (off, or over its limit): <paramref name="words"/>, which name
+    /// one file, or several archives of a group, and say why Undo cannot bring
+    /// it back (<c>deletingForGood</c>, rulings 277 and 281.4). True when
     /// the teacher chose Delete and the folder is still the one asked in.
     /// Every such caller asks through here, as the mac's model asks from
     /// every caller (Win-10 review MEDIUM 1): the row's Delete Backup, All
     /// Backups with one chosen or several, and Delete Archive. A file kept
     /// online only is asked about in the sentence the deleter carries instead
     /// (<paramref name="onlineOnlyMessage"/>), with no title (Round 22 number 4,
-    /// Round 28): Undo could not bring it back. Several archives of a group are
-    /// asked about in <paramref name="words"/>, which say why (ruling 277).
+    /// Round 28): Undo could not bring it back.
     /// </summary>
-    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null, BackupDeleteWording.QuestionWords? words = null)
+    private async Task<bool> TheTeacherChoseDeleteForGood(string askedIn, string? onlineOnlyMessage, BackupDeleteWording.QuestionWords? words = null)
     {
-        var dialog = onlineOnlyMessage is not null
+        var dialog = words is null
             ? new ContentDialog
             {
-                Content = new TextBlock { Text = onlineOnlyMessage, TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = onlineOnlyMessage ?? "", TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = BackupDeleteWording.OneDriveDelete,
                 CloseButtonText = BackupDeleteWording.OneDriveCancel,
             }
             : new ContentDialog
             {
-                Title = words?.Title ?? BackupDeleteWording.NoRecycleBinTitle(fileName),
-                Content = new TextBlock { Text = words?.Message ?? BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                Title = words.Title,
+                Content = new TextBlock { Text = words.Message, TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
                 CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
             };
@@ -2676,8 +2676,8 @@ public sealed partial class SidebarPane : UserControl
     /// Delete Archive (#899 W9e, the mac's <c>deleteArchive</c>): asks nothing
     /// and sends the archive to the Recycle Bin as ONE Undo step. Only when
     /// its drive keeps no Recycle Bin (off, or the archive over its limit) is
-    /// the teacher asked, once, in Delete Backup's words with the archive's
-    /// file name; Delete then removes it for good with no step, Cancel leaves
+    /// the teacher asked, once, by the archive's file name and with why Undo
+    /// cannot bring it back; Delete then removes it for good with no step, Cancel leaves
     /// it. Any other failure is "Could not delete the archive" with its reason.
     /// </summary>
     public async void DeleteArchive(ArchivedItem item)
@@ -2692,7 +2692,7 @@ public sealed partial class SidebarPane : UserControl
             var outcome = await Task.Run(() => ArchiveDeleter.Delete(item, askedIn));
             if (outcome.AskAboutDeletingForGood)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
+                if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage, outcome.Words)) return;
                 outcome = await Task.Run(() => ArchiveDeleter.DeleteForGood(item));
             }
             if (ArchiveDeleter.WritesATrailLine(outcome))
