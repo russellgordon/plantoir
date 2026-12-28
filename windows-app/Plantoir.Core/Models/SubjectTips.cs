@@ -40,7 +40,7 @@ public static class SubjectTips
         new("showAStatisticalPlot", TipAudience.Subject,
             "Show a statistical plot",
             "Type your data in a block in Obsidian, and the class website draws a histogram, a box plot or a dot plot.",
-            Button: ShowHow, ButtonOpensHelpPage: "statistical-plots", WaitsFor: "#1093"),
+            Button: ShowHow, ButtonOpensHelpPage: "statistical-plots"),
         new("addAGeoGebraSketch", TipAudience.Subject,
             "Add a GeoGebra sketch",
             "Name a sketch in a block in Obsidian, and students can move it on the class website.",

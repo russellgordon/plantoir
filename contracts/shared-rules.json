@@ -68945,7 +68945,6 @@
           "buttonOpens": {
             "helpPage": "statistical-plots"
           },
-          "waitsFor": "#1093",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a statistical plot on a page"
@@ -69563,6 +69562,14 @@
             "expect": "addAGeoGebraSketch"
           },
           {
+            "name": "a section of a statistics course",
+            "given": {
+              "course_code": "MDM4U"
+            },
+            "expect": "showAStatisticalPlot",
+            "why": "Statistical plots and their Help page are both there (#1093)."
+          },
+          {
             "name": "Obsidian is not installed",
             "given": {
               "course_code": "MPM2D",
@@ -70037,7 +70044,7 @@
         "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
         "holds": {
           "printAPageAsAHandout": "`printable: true` in the page's settings",
-          "showAStatisticalPlot": "a plot block (#1093)",
+          "showAStatisticalPlot": "a plot block",
           "addAGeoGebraSketch": "a geogebra block",
           "writeChemicalFormulas": "\\ce{ outside code",
           "addAScienceSimulation": "a phet block",
@@ -70086,6 +70093,19 @@
             "expect": [
               "addAScienceSimulation"
             ]
+          },
+          {
+            "name": "a statistical plot",
+            "page": "```plot\ntype: dotplot\n---\n5, 6, 6, 7\n```\n",
+            "expect": [
+              "showAStatisticalPlot"
+            ]
+          },
+          {
+            "name": "a graph of a function",
+            "page": "```functionplot\ny = x^2\n```\n",
+            "expect": [],
+            "why": "Another kind of block, not a statistical plot."
           },
           {
             "name": "a program students can run",
