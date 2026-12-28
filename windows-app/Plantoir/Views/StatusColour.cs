@@ -152,6 +152,16 @@ public static class StatusColour
     }
 
     /// <summary>
+    /// A note in the quiet grey a waiting line is in too, so that the two match
+    /// where they stand together (Import Courses for Reference, ruling 284).
+    /// </summary>
+    public static TextBlock WearQuietly(TextBlock note)
+    {
+        Wear(note, WhyItWaits);
+        return note;
+    }
+
+    /// <summary>
     /// Puts <paramref name="words"/> in <paramref name="line"/> as what failed:
     /// in red, after the circle that <see cref="WithItsMarkWhenItFailed"/> put
     /// before the line (ruling 282.2).

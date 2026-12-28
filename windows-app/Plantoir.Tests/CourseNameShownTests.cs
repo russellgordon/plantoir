@@ -111,7 +111,18 @@ public sealed class CourseNameShownTests : IDisposable
         Directory.CreateDirectory(broken);
         File.WriteAllText(Path.Combine(broken, "course_config.json"), "{ not JSON");
         var listed = new List<string>();
-        foreach (var course in ReferenceImport.CoursesIn(Path.Combine(_folder, "courses"), new DateOnly(2026, 12, 23))) listed.Add(course.ListedAs);
+        var codes = new List<string>();
+        var names = new List<string?>();
+        foreach (var course in ReferenceImport.CoursesIn(Path.Combine(_folder, "courses"), new DateOnly(2026, 12, 23)))
+        {
+            listed.Add(course.ListedAs);
+            codes.Add(course.CodeShown);
+            names.Add(course.NameUnderItsCode);
+        }
+        // On screen the code is on a line of its own and the name is under it
+        // (ruling 284.2); a screen reader hears the two together.
+        Assert.Equal(["ICS3U", "MCR3U", "SPH4U"], codes);
+        Assert.Equal(["Intro to Comp Sci", "Functions", null], names);
         Assert.Equal(["ICS3U — Intro to Comp Sci", "MCR3U — Functions", "SPH4U"], listed);
     }
 

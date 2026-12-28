@@ -62,6 +62,7 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         // Never deployed there, or, on a computer with no Netlify token, that one is needed.
         Assert.Contains("Netlify", reason.Name);
         Assert.False(Part(dialog, "PrimaryButton").IsEnabled, "Schedule is live though a reason is shown");
+        Assert.Null(LineMark.Before(app, reason));   // it only waits (ruling 287.2)
 
         // The time takes a real press: its choices open, and Escape puts them away.
         app.ClickMiddleOf(time);
