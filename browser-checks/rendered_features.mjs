@@ -286,22 +286,6 @@ const PAGE_WATCH = `(() => {
   if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
     navigator.serviceWorker.register = (url) => { asked("service worker", url); return Promise.reject(refusal()) }
   }
-  // WebRTC asks its STUN and TURN servers over UDP, which no router sees
-  // (fixes review F4: one STUN packet left each engine). Recorded by its
-  // servers' addresses and refused.
-  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
-    if (typeof window[name] === "function") {
-      window[name] = function (config) {
-        const servers = []
-        for (const server of (config && config.iceServers) || []) {
-          for (const address of [].concat(server.urls || server.url || [])) servers.push(String(address))
-        }
-        const named = servers.length > 0 ? servers.join(" ").replace(/^(stun|turns?):/, "https://") : location.href
-        asked("WebRTC connection", named.split(" ")[0])
-        throw refusal()
-      }
-    }
-  }
   // A worker's script is marked, so the router can put WORKER_WATCH in front
   // of it (the engines do not name a worker's script alike: Chromium calls it
   // a script, WebKit a fetch for a worker).

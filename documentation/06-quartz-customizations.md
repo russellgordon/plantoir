@@ -5303,7 +5303,6 @@ not judged, since the curve carries the meaning.
   | shared worker's requests | not seen | not seen | none can be: starting a shared worker fails the row, and the check refuses to start it |
   | service worker's requests | routed | not seen | the context blocks service workers, and registering one fails the row |
   | WebSocket from a module a module worker imports | not seen | not seen | a module worker's script is given `import "/__plantoir-rendered-check-watch.mjs"` as its first line, so the watch runs before the modules it imports (a watch put in front of the script's text ran after them, and the socket left WebKit) |
-  | WebRTC (STUN and TURN, over UDP) | not seen | not seen | the page's `RTCPeerConnection` records its servers and refuses, which fails the row |
   | a sound or film of another host's | refused unrecorded | refused unrecorded | recorded before it is refused (media is never played), which fails the row |
 
   Still out of sight, and said in the own-host row's line: a WebSocket from a

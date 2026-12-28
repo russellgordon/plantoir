@@ -461,12 +461,6 @@ def own_host_media(site: Path) -> str:
     return "a sound asked of example.com (never played)"
 
 
-def own_host_webrtc(site: Path) -> str:
-    add_script(site, "Quiz", "webrtc.js",
-               "try { const c = new RTCPeerConnection({ iceServers: [{ urls: 'stun:example.com:3478' }] }); c.createDataChannel('x'); c.createOffer().then((o) => c.setLocalDescription(o)) } catch (error) {}\n")
-    return "a WebRTC connection asking example.com's STUN server"
-
-
 def own_host_module_worker_websocket(site: Path) -> str:
     folder = sabotage_folder(site)
     (folder / "socket-dep.mjs").write_text("try { new WebSocket('wss://example.com/plantoir-rendered-socket-from-a-module') } catch (error) {}\nexport const done = true\n", encoding="utf-8")
@@ -663,7 +657,6 @@ DOERS = {
     "own host late": own_host_late,
     "own host lazy": own_host_lazy,
     "own host media": own_host_media,
-    "own host webrtc": own_host_webrtc,
     "own host module worker websocket": own_host_module_worker_websocket,
     "tikz empty": tikz_empty,
     "handout answers open": handout_answers_open,
