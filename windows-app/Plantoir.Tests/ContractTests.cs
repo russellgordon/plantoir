@@ -616,6 +616,29 @@ public class ContractTests
         Assert.Equal(wording["openInObsidianDidNotOpen"]!.ToString(), AssistWording.OpenInObsidianDidNotOpen("{course}", "{section}"));
         Assert.Equal(MachineWord.Fill(wording["obsidianIsNotOnThisMachine"]!.ToString()), AssistWording.ObsidianIsNotOnThisMachine());
 
+        // Rulings 283, 211.F3 and 211.19: one wording for both computers. The
+        // three with a platform's own words in them are compared filled.
+        string AsAPcSaysIt(string key)
+        {
+            var records = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["platformWording"]!;
+            string sentence = wording[key]!.ToString();
+            foreach (string record in new[] { "machine", "awakeThen", "assistantSettings" })
+                sentence = sentence.Replace(records[record]!["placeholder"]!.ToString(), records[record]!["windows"]!.ToString());
+            return sentence;
+        }
+        Assert.Equal(wording["noSuchCourse"]!.ToString(), AssistWording.NoSuchCourse("{otherCourse}", new[] { "ICS3U", "MPM2D" }));
+        Assert.Equal(wording["noSuchCourseNamingOne"]!.ToString(), AssistWording.NoSuchCourseNamingOne("{otherCourse}", "ICS3U"));
+        Assert.Equal(AsAPcSaysIt("scheduledDeployNeedsTheComputerAwake"), AssistWording.ScheduledDeployNeedsTheComputerAwake());
+        Assert.Equal(AsAPcSaysIt("scheduleDeployCard"),
+                     AssistWording.ScheduleDeployCard("{course} Section {section}", "{destination}", "{moment}"));
+        Assert.Equal(AsAPcSaysIt("whereToChangeAskingFirst"), AssistWording.WhereToChangeAskingFirst());
+        Assert.Equal(wording["unreadableTime"]!.ToString(), AssistWording.UnreadableTime("{given}"));
+        Assert.Equal(wording["unreadableDate"]!.ToString(), AssistWording.UnreadableDate("{given}", "{argument}"));
+        Assert.Equal(wording["noClassPagesInTheUnit"]!.ToString(), AssistWording.NoClassPagesInTheUnit("Unit", 9, "{course} Section {section}"));
+        Assert.Equal(wording["visiblePagesLinkedFromNowhere"]!.ToString(), AssistWording.VisiblePagesLinkedFromNowhere(2));
+        Assert.Equal(wording["visiblePagesLinkedFromNowhereNamingOne"]!.ToString(), AssistWording.VisiblePagesLinkedFromNowhereNamingOne());
+        Assert.Equal(wording["doNotKnowWhenItMeets"]!.ToString(), AssistWording.DoNotKnowWhenItMeets("{course} Section {section}"));
+
         // A sentence held as said differently here must be one this test
         // compares by hand, or its entry would hold nothing open.
         NamedGapLedger.StillNamed(NamedGapLedger.AssistWordingSaidDifferently, wording.Select(pair => pair.Key));

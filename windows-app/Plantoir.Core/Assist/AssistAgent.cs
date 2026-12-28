@@ -1295,9 +1295,7 @@ public sealed class AssistAgent
             is { } was
             ? " " + AssistWording.ScheduleReplaces(was.ToString("dddd d MMMM, h:mm tt"))
             : "";
-        return $"Set this computer to deploy {_courseCode} Section {_section} to {destination} at {moment}. " +
-               "It has to be " + ScheduledDeploy.AwakeThenWithTheLidOpen + " " +
-               "Plantoir cannot wake it up." + replaces;
+        return AssistWording.ScheduleDeployCard($"{_courseCode} Section {_section}", destination, moment) + replaces;
     }
 
     /// <summary>A tool call's arguments, which arrive as a JSON string.</summary>

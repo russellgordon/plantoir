@@ -291,7 +291,7 @@ public sealed partial class AssistWorkspace
         if (found is not null) return found;
 
         // A locked session says WHY, rather than claiming the course does not
-        // exist. "There's no course called MCV4U" would be a lie the assistant
+        // exist. "There is no course called MCV4U" would be a lie the assistant
         // would repeat to a teacher looking straight at it in the sidebar.
         // Two sentences, from the contract (#180/#208): a code naming another
         // course that IS here says to open it; a code naming nothing here
@@ -323,10 +323,7 @@ public sealed partial class AssistWorkspace
                 : $"No course you are teaching is called {asked}. These are kept for reference and show that code: {string.Join(", ", candidates)}. Name the one you mean.");
         }
 
-        string known = courses.Count == 0
-            ? "This working folder has no courses yet."
-            : "The courses here are " + Humanize(courses.Select(c => c.Code)) + ".";
-        throw new AssistRefusal($"There’s no course called “{wanted}” in this working folder. {known}");
+        throw new AssistRefusal(AssistWording.NoSuchCourse(wanted, courses.Select(c => c.Code).ToList()));
     }
 
     /// <summary>The section, or a refusal naming the sections that do exist.</summary>
@@ -2441,7 +2438,7 @@ public sealed partial class AssistWorkspace
                 PlanText: null,
                 Summary: null,
                 AlreadyDoneSentence: null,
-                ErrorMessage: $"I can’t find any class pages in {course.Configuration.UnitWord} {unit} of {course.Code} Section {section}.");
+                ErrorMessage: AssistWording.NoClassPagesInTheUnit(course.Configuration.UnitWord, unit, $"{course.Code} Section {section}"));
         }
 
         // Only the ones that would actually move, ordered highest day first (matching Swift)
@@ -2557,7 +2554,7 @@ public sealed partial class AssistWorkspace
         }
 
         if (unitPages.Count == 0)
-            return new AssistResult(false, $"I can’t find any class pages in {course.Configuration.UnitWord} {unit} of {course.Code} Section {section}.", null);
+            return new AssistResult(false, AssistWording.NoClassPagesInTheUnit(course.Configuration.UnitWord, unit, $"{course.Code} Section {section}"), null);
 
         // Highest day first to take a unit down; Day 1 first to put it up.
         unitPages = publishing

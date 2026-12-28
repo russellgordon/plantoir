@@ -334,9 +334,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             if (orphans.Count > 0)
             {
                 var lines = new List<string>();
-                string word = orphans.Count == 1 ? "page is" : "pages are";
-                lines.Add($"{orphans.Count} visible {word} linked from nowhere. Students can still reach these through the site’s " +
-                          "explorer, and no publish or hide rule that follows links will ever touch them:");
+                lines.Add(AssistWording.VisiblePagesLinkedFromNowhere(orphans.Count));
                 foreach (string page in orphans.Take(MostListed))
                     lines.Add("• " + workspace.Relative(page));
                 if (orphans.Count > MostListed)
@@ -480,7 +478,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private string Settled(string when)
     {
         if (ScheduledMoment.Settle(when, Today(), DateTime.Now) is not null)
-            throw new AssistRefusal($"“{when}” isn't a time I can read. Use YYYY-MM-DD HH:MM.");
+            throw new AssistRefusal(AssistWording.UnreadableTime(when));
         return when;
     }
 
@@ -503,7 +501,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // which is in the past, so the deploy was refused outright while
             // the card said tomorrow. Issue #144's family, read end.
             if (ScheduledDeploy.ReadTheMoment(Settled(when)) is not { } moment)
-                throw new AssistRefusal($"“{when}” isn't a time I can read. Use YYYY-MM-DD HH:MM.");
+                throw new AssistRefusal(AssistWording.UnreadableTime(when));
             ScheduledDeploy planned = workspace.PlanScheduledDeploy(course, section, moment, ClassTitles(classes));
             return Proposing(planned.Describe(), planned.Describe(workspace.NounForCourse(course)));
         });
@@ -542,7 +540,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // which is in the past, so the deploy was refused outright while
             // the card said tomorrow. Issue #144's family, read end.
             if (ScheduledDeploy.ReadTheMoment(Settled(when)) is not { } moment)
-                throw new AssistRefusal($"“{when}” isn't a time I can read. Use YYYY-MM-DD HH:MM.");
+                throw new AssistRefusal(AssistWording.UnreadableTime(when));
 
             ScheduledDeploy plan;
             // A refusal at the ACT says so first (#344 / mac #322): the
@@ -576,9 +574,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string summary = $"Scheduled: {plan.CourseCode} Section {plan.SectionNumber} deploys to " +
                              $"{plan.Destination} at {moment:dddd d MMMM, h:mm tt}." +
                              (replaced is { } was ? " " + AssistWording.ScheduleReplaces($"{was:dddd d MMMM, h:mm tt}") : "");
-            return Answering(summary, summary + "\n\n" +
-                             "Remember this computer has to be " + ScheduledDeploy.AwakeThenWithTheLidOpen + " " +
-                             "Plantoir cannot wake it up. Say the word and I'll cancel it.");
+            return Answering(summary, summary + "\n\n" + AssistWording.ScheduledDeployNeedsTheComputerAwake());
         });
 
     [McpServerTool(Name = "cancel_scheduled_deploy", Title = "Call off a scheduled deploy",
@@ -1051,7 +1047,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             var remembered = TimetableMemory.Read(workspace.FolderPath, found.Code, number);
             if (remembered is null || remembered.Dates.Count == 0)
-                return Asking($"I don’t know when {where} meets yet. ");
+                return Asking(AssistWording.DoNotKnowWhenItMeets(where) + " ");
 
             if (string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase))
             {
@@ -2246,7 +2242,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var date))
             return date;
-        throw new AssistRefusal($"“{raw}” isn’t a date {which} can use. Give it as YYYY-MM-DD, for example 2026-09-15.");
+        throw new AssistRefusal(AssistWording.UnreadableDate(raw, which));
     }
 
     // ---- Taking it back --------------------------------------------------

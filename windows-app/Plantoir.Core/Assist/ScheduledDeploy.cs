@@ -308,7 +308,7 @@ public sealed class ScheduledDeploy
     /// What the in-app assistant's card and the <c>schedule_deploy</c> answer
     /// say has to be true of the computer at the moment
     /// (<c>scheduledDeployRefusals.staySignedInOnWindows.assistantAsksAndAnswers</c>):
-    /// the mac's <c>AssistToolRunner.awakeThenWithTheLidOpen</c> and, on a PC,
+    /// the mac's <c>AssistWording.awakeThenOnThisPlatform</c> and, on a PC,
     /// signed in (ruling 257.2), since Windows starts the task only then. Before
     /// #547 both also said "plugged in if it is a laptop", which was untrue:
     /// the task is registered to run on battery (<c>TaskScheduling</c>:
