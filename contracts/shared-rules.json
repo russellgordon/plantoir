@@ -36699,7 +36699,8 @@
             "\\tint",
             "\\answerroom",
             "\\markflag",
-            "\\markernote"
+            "\\markernote",
+            "\\stepnote"
           ]
         },
         "patterns": [
@@ -36794,6 +36795,7 @@
           "Task cards are left out, because they need discussion",
           "never copied into `Media`, never linked from a course page, never a page's `printPdf`",
           "Never make it by rewriting the marking key.",
+          "are all red, every one: write each with `\\stepnote`",
           "**The marking key is printed in grey on the Solutions copy.**",
           "filled in the way a student who earns full marks would fill it in",
           "**An adversarial reviewer** attacks it",
