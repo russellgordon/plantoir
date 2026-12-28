@@ -133,7 +133,7 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
         XCTFail("no button \(title)")
     }
 
-    /// Return, on the default button: Deploy Ticked.
+    /// Return, on the default button: Deploy Ticked, or Try Again.
     private func pressReturn(in window: NSWindow) throws {
         let event: NSEvent = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
@@ -448,8 +448,8 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
     // MARK: - The window
 
     /// The sidebar's −, pressed in the app's own window with the drive away:
-    /// the window's alert, twice, by Try Again; then, with the drive back, Try
-    /// Again removes the course.
+    /// the window's alert, and again when Return tries again; then, with the
+    /// drive back, Try Again removes the course.
     func testTryAgainInTheWindowGoesOnWithTheButtonPressed() async throws {
         let fixture: URL = try FixtureWorkspace.materialize()
         removeWhenTestEndsAfterTheWindowLetsGo(fixture)
@@ -487,13 +487,17 @@ final class CommandWhileTheFolderIsAwayPressedTests: XCTestCase {
         let isSaid: Bool = await until { return window.attachedSheet != nil }
         XCTAssertTrue(isSaid, "− said nothing")
         let first: NSWindow = try XCTUnwrap(window.attachedSheet)
-        XCTAssertEqual(StoppedChangeAlertTests.keys(in: first), ["Cancel": "\u{1b}", "Try Again": "\r"])
+        // The sheet is attached before SwiftUI has given its buttons their
+        // keys, so the keys are waited for, as in the other alerts' tests.
+        let keys: [String: String] = ["Cancel": "\u{1b}", "Try Again": "\r"]
+        let hasItsKeys: Bool = await until { return StoppedChangeAlertTests.keys(in: first) == keys }
+        XCTAssertTrue(hasItsKeys, "the keys are \(StoppedChangeAlertTests.keys(in: first))")
         let words: String = StoppedChangeAlertTests.words(in: first).joined(separator: "|")
         XCTAssertTrue(words.contains("“\(fixture.lastPathComponent)” could not be opened."), words)
         XCTAssertTrue(courseIsThere())
 
         let firstStop: StoppedChange? = workspace.commandStoppedByTheFolder
-        try press(titled: "Try Again", in: first)
+        try pressReturn(in: first)
         let isSaidAgain: Bool = await until {
             return window.attachedSheet != nil && workspace.commandStoppedByTheFolder != nil
                 && workspace.commandStoppedByTheFolder != firstStop
