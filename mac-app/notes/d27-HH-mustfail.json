@@ -16,7 +16,7 @@
   "row": 2,
   "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
   "find": "        return BackupDeleteWording.noTrashForSeveralArchives",
-  "replace": "        return BackupDeleteWording.noTrashMessage",
+  "replace": "        return BackupDeleteWording.noTrashForOneArchive",
   "classes": [
    "DeleteArchivedGroupTests"
   ],
@@ -42,7 +42,7 @@
  {
   "row": 4,
   "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
-  "find": "            return BackupDeleteWording.noTrashMessage\n",
+  "find": "            return BackupDeleteWording.noTrashForOneArchive\n",
   "replace": "            return BackupDeleteWording.noTrashForSeveralArchives\n",
   "classes": [
    "DeleteArchivedGroupTests",
@@ -51,7 +51,7 @@
   "mustFail": [
    "testAGroupOfOneIsTheDeleteOfThatArchive"
   ],
-  "breaks": "one archive's question is reworded, which is not ruled (277.1)"
+  "breaks": "one archive is asked about in the words for several"
  },
  {
   "row": 5,
@@ -71,7 +71,7 @@
   "row": 6,
   "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
   "find": "            Text(asked.questionMessage)",
-  "replace": "            Text(asked.items.isEmpty ? \"\" : BackupDeleteWording.noTrashMessage)",
+  "replace": "            Text(asked.items.isEmpty ? \"\" : BackupDeleteWording.noTrashForOneArchive)",
   "classes": [
    "DeleteArchivedGroupTests"
   ],

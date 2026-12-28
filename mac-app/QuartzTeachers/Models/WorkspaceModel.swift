@@ -4968,8 +4968,8 @@ class WorkspaceModel {
                 deleted.append(item)
             }
             for failure in moving.failed {
-                // One backup on a drive with no Trash is asked about, in the
-                // Finder's words (round 6 Q2); nothing else is.
+                // One backup on a drive with no Trash is asked about
+                // (round 6 Q2); nothing else is.
                 if items.count == 1 && WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
                     backupDeleteForGoodRequest = failure.item
                     continue
@@ -5379,7 +5379,7 @@ class WorkspaceModel {
     /// Deletes an archive: moves it to the Trash through the door as ONE
     /// Undo step (#899 U5c, action `deleteArchive`, one `trash` op), with
     /// nothing asked, and Undo brings it back (Russell's round 6 Q2). Only
-    /// a drive with no Trash asks, in the Finder's words, and Delete there
+    /// a drive with no Trash asks, saying why Undo cannot, and Delete there
     /// removes it for good with no step (`deleteArchivesForGood`). Any other
     /// failure is today's alert, nothing asked. An archive is never a small
     /// backup (its name ends in its stamp), so no pictures are held.
@@ -5408,8 +5408,8 @@ class WorkspaceModel {
             trashing: UndoTrashLocation.forThisProcess
         )
         for failure in each.failed {
-            // A drive with no Trash is asked about, in the Finder's words
-            // (round 6 Q2); nothing else is.
+            // A drive with no Trash is asked about (round 6 Q2);
+            // nothing else is.
             if WorkspaceModel.isNoTrashOnThatDrive(failure.error) {
                 archiveDeleteForGoodRequest = ArchivesToDeleteForGood(items: [item], groupName: "")
                 return

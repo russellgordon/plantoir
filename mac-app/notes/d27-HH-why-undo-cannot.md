@@ -6,7 +6,7 @@ Where: `ArchivesToDeleteForGood.questionTitle` and `.questionMessage` (they repl
 
 HIG, Alerts, read 2026-12-27: "You need to help people quickly understand the situation, so be complete and specific, without being verbose. As much as possible, describe what happened, the context in which it happened, and why."
 
-One archive and one backup later (277.1 is open): the `items.count == 1` branch of `questionMessage` for an archive, and the backup alert's one `Text` in `SidebarView`. A Mac has one reason, so nothing has to be carried to either.
+One archive and one backup say why too since ruling 281.4 (`d27-SS-mustfail.json`): `BackupDeleteWording.noTrashForOneArchive` and `.noTrashForOneBackup`.
 
 Classes to run: DeleteArchivedGroupTests, UndoDeleteArchiveStepTests, UndoDeleteBackupStepTests, WorkingFolderSelectionTests, AlertLookTests, BackupProblemTitleTests, UserFacingLabelWordsTests, UndoWriterScanTests.
 

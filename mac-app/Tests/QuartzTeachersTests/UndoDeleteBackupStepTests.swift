@@ -189,9 +189,10 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         XCTAssertEqual(try steps().count, 0)
     }
 
-    /// (6) A drive with no Trash: the question in the contract's words;
-    /// Delete removes it for good with no step; Cancel leaves it.
-    func testADriveWithNoTrashAsksInTheFindersWords() throws {
+    /// (6) A drive with no Trash: the question in the contract's words,
+    /// which say why Undo cannot bring it back (ruling 281.4); Delete removes
+    /// it for good with no step; Cancel leaves it.
+    func testADriveWithNoTrashAsksAndSaysWhy() throws {
         let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
         UndoTrashLocation.override = UndoOneFailingTrash(
             fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.firstName,
@@ -207,7 +208,11 @@ final class UndoDeleteBackupStepTests: XCTestCase {
             BackupDeleteWording.noTrashTitle(fileName: UndoDeleteBackupStepTests.firstName),
             (words["title"] as? String)?.replacingOccurrences(of: "{fileName}", with: UndoDeleteBackupStepTests.firstName)
         )
-        XCTAssertEqual(BackupDeleteWording.noTrashMessage, words["message"] as? String)
+        XCTAssertNil(words["message"], "what stands under the title is deletingForGood's")
+        XCTAssertEqual(
+            BackupDeleteWording.noTrashForOneBackup,
+            "This drive has no Trash, so Undo can\u{2019}t bring the backup back.\n\nIt will be deleted immediately."
+        )
         XCTAssertEqual(BackupDeleteWording.noTrashDelete, words["delete"] as? String)
         XCTAssertEqual(BackupDeleteWording.noTrashCancel, words["cancel"] as? String)
 
