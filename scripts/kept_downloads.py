@@ -77,8 +77,8 @@ MARKER = "PLANTOIR_DOWNLOADED:"
 # An entry no build has used for more than this many days is removed
 # (keptDownloads.prune.days, which a test pins this to): a little over a
 # year, so neither a summer nor a simulation used once each school year
-# needs the internet again (#1232). Longer than figures.PRUNE_DAYS on
-# purpose: a diagram can be drawn again offline, a download cannot.
+# needs the internet again (#1232). Longer than figures.PRUNE_DAYS
+# (diagrams and GeoGebra's copies) by ruling 292.1.
 PRUNE_DAYS = 400
 # The name of an entry or a version: what a kind may use as a folder name.
 _SAFE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
