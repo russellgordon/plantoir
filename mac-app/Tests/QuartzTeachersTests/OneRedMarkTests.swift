@@ -87,6 +87,7 @@ final class OneRedMarkTests: XCTestCase {
         // Its words can be copied, so the mark is beside them. (Add Section's
         // line asks `StatusColour.sentence(_:wornAs:)`, tested below.)
         XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: failure)"), ["SectionScheduleSheet.swift": 1])
+        XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: unreadable)"), ["ScheduleDeploySheet.swift": 1])
     }
 
     /// Red with no mark, where no box wears it either: the two sentences the

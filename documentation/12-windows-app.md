@@ -12726,7 +12726,9 @@ What Windows owed:
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
   and Copy a Page's, through `StatusColour.SayWhyItWaits`, with no sign, as on the
-  Mac. An Add that failed is said in the same place in red, after the red circle. The Rename Folder sheet
+  Mac. An Add that failed is said in the same place in red, after the red circle.
+  Rename Unit Word says "Looking over the course's pages…" in the same grey, in a
+  line of its own (`renameUnitWordLookingOver`). The Rename Folder sheet
   has the line too (ruling 282.1): Rename is greyed while `CourseActivity.FolderRenameWaits`
   gives a reason, and the sheet follows it live. Before Rename greys, the keyboard goes
   to the name's box (`DialogButtons.MoveTheKeyboardOffPrimary`), in its own window.
@@ -12736,7 +12738,9 @@ What Windows owed:
   only that, and `WithItsMarkWhenItFailed(line)` for one that says other things
   too (Add Section, New Course, Class Dates, a pasted token), whose circle is
   there only while the line was given its words by `SayItFailed` or
-  `WearThatItFailed`. What a marked box says has none. The circle keeps its size
+  `WearThatItFailed`. What a marked box says has none,
+  nor has a sentence said when nothing failed (what Class Dates needs first, a folder
+  still being got ready). The circle keeps its size
   at every Windows text size, and Narrator does not read it.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),

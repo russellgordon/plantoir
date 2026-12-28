@@ -1867,13 +1867,13 @@ public sealed class NewCourseDialog : ContentDialog
         ClearValidation();
         string code = CourseCodeValidator.Normalize(_codeBox.Text);
         if (code.Length == 0) { ShowValidation("Enter a course code."); return; }
-        if (CourseCodeProblem() is { } codeProblem) { ShowValidation(codeProblem, aBoxIsMarkedForIt: true); return; }
-        if (SectionNumbersProblem(_sectionsBox.Text) is { } problem) { ShowValidation(problem, aBoxIsMarkedForIt: true); return; }
+        if (CourseCodeProblem() is { } codeProblem) { ShowValidation(codeProblem, withNoSign: true); return; }
+        if (SectionNumbersProblem(_sectionsBox.Text) is { } problem) { ShowValidation(problem, withNoSign: true); return; }
         if (_window.Workspace.WorkspacePath is not { } workspacePath)
         { ShowValidation("No working folder is selected."); return; }
         // Asked BEFORE the progress view replaces the form (#473): a refusal
         // shown under a progress bar reads like a creation that started.
-        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowValidation(notReady); return; }
+        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowThatTheFolderIsNotReady(notReady); return; }
 
         if (MakesAReferenceCourse)
         {
@@ -1914,7 +1914,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         if (_window.Workspace.WorkspacePath is not { } workspacePath)
         { ShowValidation("Choose a working folder first."); return; }
-        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowValidation(notReady); return; }   // #473
+        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowThatTheFolderIsNotReady(notReady); return; }   // #473
         BeginProgress("Adding the example course");
         await _creator.InstallExampleCourse(workspacePath);
         if (_creator.PreparationProblem is { } preparationProblem)
@@ -1968,10 +1968,13 @@ public sealed class NewCourseDialog : ContentDialog
         _validationText.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>A folder still being got ready is a wait and has no circle; one that could not be got ready has it.</summary>
+    private void ShowThatTheFolderIsNotReady(string why) => ShowValidation(why, withNoSign: why == ToolchainReadiness.GettingReadyMessage);
+
     /// <summary>Why nothing was made, after the red circle (ruling 282.2). What a marked box says already is said again with no sign: the box wears the one mark.</summary>
-    private void ShowValidation(string message, bool aBoxIsMarkedForIt = false)
+    private void ShowValidation(string message, bool withNoSign = false)
     {
-        if (aBoxIsMarkedForIt) StatusColour.Say(_validationText, message, StatusKind.Blocking);
+        if (withNoSign) StatusColour.Say(_validationText, message, StatusKind.Blocking);
         else StatusColour.SayItFailed(_validationText, message);
         _validationText.Visibility = Visibility.Visible;
     }

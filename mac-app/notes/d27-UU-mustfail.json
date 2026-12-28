@@ -206,5 +206,18 @@
    "testTheSentenceHasNoSign"
   ],
   "breaks": "a refused entry's sentence has a second mark"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift",
+  "find": "FailedLine(words: unreadable)",
+  "replace": "RefusedEntry.sentence(unreadable)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testEveryLineThatSaysSomethingFailedIsLedByTheMark"
+  ],
+  "breaks": "settings that could not be read are told by colour alone"
  }
 ]

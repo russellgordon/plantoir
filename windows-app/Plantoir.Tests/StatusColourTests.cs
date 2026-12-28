@@ -334,15 +334,35 @@ public sealed class StatusColourTests
         Assert.Contains("worn is nameof(StatusKind.Blocking) or BlockingOnARow or ItFailed ? Blocking() : Warning();", helper);
 
         string wizard = Source("NewCourseDialog.cs");
-        Assert.Contains("if (aBoxIsMarkedForIt) StatusColour.Say(_validationText, message, StatusKind.Blocking);\n        else StatusColour.SayItFailed(_validationText, message);", wizard);
-        Assert.Contains("ShowValidation(codeProblem, aBoxIsMarkedForIt: true);", wizard);
-        Assert.Contains("ShowValidation(problem, aBoxIsMarkedForIt: true);", wizard);
-        Assert.Equal(2, wizard.Split("aBoxIsMarkedForIt: true").Length - 1);
+        Assert.Contains("if (withNoSign) StatusColour.Say(_validationText, message, StatusKind.Blocking);\n        else StatusColour.SayItFailed(_validationText, message);", wizard);
+        Assert.Contains("ShowValidation(codeProblem, withNoSign: true);", wizard);
+        Assert.Contains("ShowValidation(problem, withNoSign: true);", wizard);
+        Assert.Equal(2, wizard.Split("withNoSign: true").Length - 1);
+        // A folder still being got ready is a wait; one that could not be got ready failed.
+        Assert.Contains("ShowValidation(why, withNoSign: why == ToolchainReadiness.GettingReadyMessage);", wizard);
+        Assert.Equal(2, wizard.Split("{ ShowThatTheFolderIsNotReady(notReady); return; }").Length - 1);
+
+        // Class Dates: what to give first is no failure.
+        string dates = Source("SectionScheduleDialog.cs");
+        Assert.Contains("private void SayWhatIsNeededFirst(string words) => Say(words, StatusKind.Blocking);", dates);
+        Assert.Equal(3, dates.Split("SayWhatIsNeededFirst(\"Please ").Length - 1);
+        Assert.DoesNotContain("SayWhatIsWrong(\"Please ", dates);
 
         Assert.Contains("if (_panel.SheetProblemIsTheToken) StatusColour.Wear(problem, StatusKind.Blocking);\n            else StatusColour.WearThatItFailed(problem);\n            RefusedEntry.Say(problem, _panel.SheetProblem);", Source("DeployTokenRows.cs"));
         // What a box refuses: its own sentence is never given a circle.
         Assert.DoesNotContain("WithItsMark", Source("RefusedEntry.cs"));
         Assert.DoesNotContain("WithItsMark(_refusal)", Source("AddSectionDialog.cs"));
+    }
+
+    /// <summary>"Looking over the course's pages…" is what a rename is doing, not that it failed: the quiet grey, in a line of its own with no circle.</summary>
+    [Fact]
+    public void WhatARenameIsDoingIsGreyWithNoCircle()
+    {
+        string sheet = Source("CourseSettingsView.xaml.cs");
+        Assert.Contains("StatusColour.SayWhyItWaits(whatItIsDoing, UnitWordRenameWording.LookingOver);", sheet);
+        Assert.Contains("body.Children.Add(whatItIsDoing);", sheet);
+        Assert.Contains("problem.Visibility = Visibility.Collapsed;\n            whatItIsDoing.Visibility = Visibility.Visible;\n            var ended = await RenameNow();\n            whatItIsDoing.Visibility = Visibility.Collapsed;", sheet);
+        Assert.DoesNotContain(" Say(UnitWordRenameWording.LookingOver)", sheet);
     }
 
     /// <summary>The circle is a square of one size, so Windows' larger text must not make its two glyphs outgrow it.</summary>

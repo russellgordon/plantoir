@@ -938,6 +938,11 @@ public sealed partial class CourseSettingsView : UserControl
         body.Children.Add(entry);
         body.Children.Add(planRows);
         body.Children.Add(StatusColour.WithItsMark(problem));   // what failed (ruling 282.2)
+        // What a rename is doing, which is no failure: the quiet grey with no sign, as on the mac.
+        var whatItIsDoing = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        StatusColour.SayWhyItWaits(whatItIsDoing, UnitWordRenameWording.LookingOver);
+        AutomationProperties.SetAutomationId(whatItIsDoing, "renameUnitWordLookingOver");
+        body.Children.Add(whatItIsDoing);
 
         var dialog = new ContentDialog
         {
@@ -1019,13 +1024,14 @@ public sealed partial class CourseSettingsView : UserControl
             field.IsEnabled = false;
             DialogButtons.EnablePrimary(dialog, false);
             DialogButtons.EnableClose(dialog, false);   // as on the mac; Closing above holds it against Escape
-            Say(UnitWordRenameWording.LookingOver);
+            problem.Visibility = Visibility.Collapsed;
+            whatItIsDoing.Visibility = Visibility.Visible;
             var ended = await RenameNow();
+            whatItIsDoing.Visibility = Visibility.Collapsed;
             running = false;
             field.IsEnabled = true;
             DialogButtons.EnablePrimary(dialog, true);
             DialogButtons.EnableClose(dialog, true);
-            problem.Visibility = Visibility.Collapsed;
             stopped = ended.Stopped;
             if (ended.Renamed || stopped is not null)
             {

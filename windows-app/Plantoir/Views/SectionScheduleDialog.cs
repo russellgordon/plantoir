@@ -561,7 +561,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 string text = _typedBox.Text.Trim();
                 if (string.IsNullOrEmpty(text))
                 {
-                    SayWhatIsWrong("Please type or paste some dates first.");
+                    SayWhatIsNeededFirst("Please type or paste some dates first.");
                     return false;
                 }
                 outcome = SectionScheduleSource.ReadTypedText(text, _chosenOrdering, _course.Configuration.ClassNoun);
@@ -570,7 +570,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             {
                 if (string.IsNullOrEmpty(_pickedFilePath) || !File.Exists(_pickedFilePath))
                 {
-                    SayWhatIsWrong("Please choose a file first.");
+                    SayWhatIsNeededFirst("Please choose a file first.");
                     return false;
                 }
                 outcome = SectionScheduleSource.ReadFromFile(_pickedFilePath, _chosenOrdering, _course.Configuration.ClassNoun);
@@ -580,7 +580,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 string url = _sheetUrlBox.Text.Trim();
                 if (string.IsNullOrEmpty(url))
                 {
-                    SayWhatIsWrong("Please enter a Google Sheet address.");
+                    SayWhatIsNeededFirst("Please enter a Google Sheet address.");
                     return false;
                 }
 
@@ -667,6 +667,9 @@ public sealed class SectionScheduleDialog : ContentDialog
         Say(words, StatusKind.Blocking);
         StatusColour.WearThatItFailed(_statusBlock);
     }
+
+    /// <summary>What to give before any dates can be read. Nothing was tried, so nothing failed: no circle.</summary>
+    private void SayWhatIsNeededFirst(string words) => Say(words, StatusKind.Blocking);
 
     /// <summary>Neither the rows nor a sentence.</summary>
     private void SayNothing() => Say("", null);

@@ -102,13 +102,18 @@ struct ScheduleDeploySheet: View {
             ScrollView {
                 // A plan that cannot be scheduled stops the teacher going
                 // ahead (Schedule is greyed), so it is said in the stopping
-                // red (#994). Nothing has been tried yet, so it has no sign
-                // (`savingSettings.refusedEntry.notMarked`).
+                // red (#994). Nothing has failed, so it has no sign; settings
+                // that could not be read have the mark, beside words that can
+                // be copied (`savingSettings.refusedEntry.notMarked`).
                 Group {
-                    if shown.plan?.isSchedulable == true {
-                        Text(shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
-                    } else {
-                        RefusedEntry.sentence(shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
+                    if let plan = shown.plan {
+                        if plan.isSchedulable {
+                            Text(plan.forTheTeacher)
+                        } else {
+                            RefusedEntry.sentence(plan.forTheTeacher)
+                        }
+                    } else if let unreadable = shown.unreadable {
+                        FailedLine(words: unreadable)
                     }
                 }
                     .font(.callout)
