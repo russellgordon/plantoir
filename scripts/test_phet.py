@@ -397,7 +397,8 @@ class KeptDownloadsTests(unittest.TestCase):
         self.assertEqual(store.versions("ph-scale"), [])
 
     def test_every_prune_case(self):
-        self.assertEqual(kept_rules("prune", "days"), 90)
+        self.assertEqual(kept_rules("prune", "days"), 400)
+        self.assertEqual(kept_downloads.PRUNE_DAYS, kept_rules("prune", "days"))
         for case in kept_rules("prune", "cases"):
             with self.subTest(case["name"]):
                 store = kept_downloads.Store(self.root / case["name"].replace(" ", "-"), "phet")
@@ -550,6 +551,30 @@ class PrepareTests(Scratch):
         outcome, _ = self.prepare([page(GAS, place="Other")], other.site())
         self.assertEqual(other.asked, [])
         self.assertEqual(outcome["fromBefore"], ["gas-properties"])
+
+    def _build_after_days_unused(self, days):
+        """A build that downloads a simulation, then one `days` later while
+        PhET is down: the second build's outcome."""
+        shutil.rmtree(self.kept, ignore_errors=True)
+        self.prepare([page(GAS)], self.fake().site())
+        record = kept_downloads.Store(self.kept, "phet").get("gas-properties")["folder"] / "kept.json"
+        then = time.time() - days * 86400
+        os.utime(record, (then, then))
+        outcome, _ = self.prepare([page(GAS)], DownServer().site())
+        return outcome
+
+    def test_a_build_after_a_summer_or_a_year_needs_nothing_from_phet(self):
+        # #1232: the clean-up at the start of a build keeps the copy.
+        for days in (91, 366):
+            with self.subTest(days=days):
+                outcome = self._build_after_days_unused(days)
+                self.assertIsNone(outcome["stop"])
+                self.assertEqual(outcome["fromBefore"], ["gas-properties"])
+
+    def test_a_copy_unused_for_longer_than_the_limit_goes_at_the_next_build(self):
+        outcome = self._build_after_days_unused(kept_rules("prune", "days") + 1)
+        self.assertEqual((outcome["stop"] or {}).get("reason"), "offline")
+        self.assertIsNone(kept_downloads.Store(self.kept, "phet").get("gas-properties"))
 
     def test_a_course_in_french_gets_french_with_no_setting(self):
         text = "```phet\nsim: gas-properties\nalt: A box of gas.\n```\n"

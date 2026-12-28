@@ -4291,11 +4291,15 @@ and `scripts/test_phet.py` runs every case.
 4. **Never refreshed on its own; pruned when unused.** A site must not
    change under a teacher mid-unit, and a build must not need the internet
    once it has what its pages use. Every build that uses an entry touches
-   its `kept.json`; one untouched for 90 days (`figures.PRUNE_DAYS`, the
-   rule diagrams and GeoGebra's copies follow) goes. Known limits: a newer
+   its `kept.json`; one untouched for more than 400 days
+   (`kept_downloads.PRUNE_DAYS`) goes. It was 90 days until #1232 (ruling
+   292.1), which cost a course left from June to late September its copies;
+   400 is a year and five weeks, so neither a summer nor a simulation
+   used once each school year needs PhET again. Diagrams, GeoGebra's copies
+   and compiled Swift keep their own 90 days. Known limits: a newer
    PhET version reaches a site only after the kept one is pruned or its
-   folder removed by hand; a course left unbuilt over the summer (close to
-   90 days) needs the internet for its first build in September, and may get
+   folder removed by hand; a course left unbuilt for more than 400 days needs
+   the internet for its next build, and may get
    a newer version; and the copies belong to ONE working folder on ONE
    computer, since the builds folder is named by a hash of the working
    folder's path, so a working folder moved or renamed, copied to a new
