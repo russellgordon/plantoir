@@ -5462,6 +5462,10 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
+  - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
+    WebKit fetches a sound past Playwright's router, so the own-host row cannot
+    see one asked of another website there. Edge proves it on a PC, and Safari's
+    engine on a Mac.
   - *288.3, in Chromium on either platform:* the exact line "Permissions
     policy violation: unload is not allowed in this document.", only when said
     by a document under the site's own `/static/phet/`. Edge 159 says it of

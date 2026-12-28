@@ -29,7 +29,7 @@ function leftOut(where) {
   for (const one of ROWS.sabotages) if (allowedSkip(SKIPS, { ...where, kind: "sabotages", name: one.name })) names.push("sabotage " + one.name)
   return names.sort()
 }
-const ON_THE_PC = ["row phet", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
+const ON_THE_PC = ["row phet", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
 
 expect("in WebKit on a PC exactly the things ruled on are left out", JSON.stringify(leftOut(onThePC)) === JSON.stringify(ON_THE_PC), leftOut(onThePC).join(", "))
 expect("in Edge on a PC nothing is left out", leftOut({ ...onThePC, engine: "chromium" }).length === 0)
@@ -77,7 +77,7 @@ const words = setAsideWords(three)
 expect("what is set aside is said once, with its count, its words and its ruling", words.length === 1 && words[0].includes("2 line(s)") && words[0].includes(UNLOAD) && words[0].endsWith("allowed by ruling 288.3"), words.join(" | "))
 expect("nothing set aside says nothing", setAsideWords(new Map()).length === 0)
 
-expect("only today's rulings are in the list", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.3")
+expect("only today's rulings are in the list", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.2,288.3")
 
 console.log(failures === 0 ? "DONE: every case passed" : `DONE: ${failures} case(s) failed`)
 process.exit(failures === 0 ? 0 : 1)
