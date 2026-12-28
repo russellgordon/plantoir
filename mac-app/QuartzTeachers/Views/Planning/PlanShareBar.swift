@@ -171,6 +171,7 @@ struct PlanShareBar: View {
             FactsQuestionSheet(
                 question: PlanSharing.stopQuestion(year: marker.year, address: marker.address),
                 identifier: "planShareStop",
+                helpPage: .sharePlan,
                 goAhead: {
                     markerAwaitingStop = nil
                     start(.stop, year: marker.year)

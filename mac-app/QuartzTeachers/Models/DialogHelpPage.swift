@@ -12,11 +12,13 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
     case cloudflare
     case copyAPage = "copy-a-page"
     case courseFolders = "course-folders"
+    case deployFailed = "deploy-failed"
     case deployTokens = "deploy-tokens"
     case importForReference = "import-for-reference"
     case keepForReference = "keep-for-reference"
     case laterClasses = "later-classes"
     case linksChecklist = "links-checklist"
+    case localAssistant = "local-assistant"
     case makeRoom = "make-room"
     case netlify
     case newCourse = "new-course"
@@ -37,8 +39,10 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
     case siteAddress = "site-address"
     case specialFolders = "special-folders"
     case startOfYear = "start-of-year"
+    case undo
     case unitWord = "unit-word"
     case updates
+    case writeInObsidian = "write-in-obsidian"
 
     // MARK: - Functions
 

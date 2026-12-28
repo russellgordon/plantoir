@@ -9863,7 +9863,10 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   dismissal buttons and vertically aligned with them". Where Cancel is at the
   left itself (Roll Over, the New Course wizard, Share Unit Plans) Help comes
   before it. A question whose buttons fill the row (`FactsQuestionSheet`) has
-  Help before them, and they share what is left. All Backups is a pane of the
+  Help before them, and they share what is left; each question hands in its
+  page, and one Help has no page about (deleting a website left behind at Roll
+  Over) has no button. Beside Copy List, in the missing pictures' sheet, Help
+  has the corner. All Backups is a pane of the
   window with nothing to dismiss: Help is at its lower left, level with
   Delete. Which page is `DialogHelpPage`, held both ways by
   `DialogHelpButtonTests` to the "sheet:" lines of `help/outline.json`, the

@@ -446,6 +446,7 @@ struct SidebarView: View {
                     workspace.startRestoring(asked.item, section: nil)
                     workspace.backupRestoreRequest = nil
                 },
+                helpPage: .backups,
                 goAhead: {
                     workspace.startRestoring(asked.item, section: asked.section)
                     workspace.backupRestoreRequest = nil

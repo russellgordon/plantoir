@@ -61,6 +61,7 @@ struct AssistantSettingsView: View {
             FactsQuestionSheet(
                 question: AssistModelLibrary.removalQuestion(for: tier),
                 identifier: "assistantRemove",
+                helpPage: .localAssistant,
                 goAhead: {
                     removing = nil
                     library.remove(tier)

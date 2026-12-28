@@ -178,6 +178,7 @@ struct DeployTokenRows: View {
             FactsQuestionSheet(
                 question: DeployTokenWording.removeQuestion(destination: panel.destination),
                 identifier: "\(panel.destination.rawValue)RemoveToken",
+                helpPage: .deployTokens,
                 goAhead: {
                     panel.isAskingToRemove = false
                     Task { @MainActor in
@@ -202,6 +203,7 @@ struct DeployTokenRows: View {
             otherGoAhead: {
                 panel.useTheNewTokenAnyway()
             },
+            helpPage: .deployTokens,
             goAhead: {
                 if question.otherAction != nil {
                     panel.tryAgain()

@@ -52,23 +52,27 @@ final class DialogHelpButtonTests: XCTestCase {
         Place(file: "AgentGuidanceSheet.swift", view: "AgentGuidanceSheet", page: ".reviseWith"),
         Place(file: "AllBackupsView.swift", view: "AllBackupsView", page: ".backups"),
         Place(file: credentials, view: "CredentialRequestSheet", page: "pageOfHelp"),
+        Place(file: "Backups/PicturesMissingSheet.swift", view: "PicturesMissingSheet", page: ".backups"),
         Place(file: "CopyPage/CopyPageSheet.swift", view: "CopyPageSheet", page: ".copyAPage"),
         Place(file: "CourseSettings/SpecialFoldersHelpView.swift", view: "SpecialFoldersHelpView", page: ".specialFolders"),
         Place(file: "CourseSettings/StringListEditorView.swift", view: "StringListEditorView", page: ".courseFolders"),
         Place(file: "CourseSettings/UnitWordRenameSheet.swift", view: "UnitWordRenameSheet", page: ".unitWord"),
         Place(file: "Helpers/FactsQuestionSheet.swift", view: "FactsQuestionSheet", page: "helpPage"),
+        Place(file: "ObsidianWaitingSheet.swift", view: "ObsidianWaitingSheet", page: ".writeInObsidian"),
         Place(file: "Planning/PlanShareFilesStep.swift", view: "PlanShareFilesStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareWorkingStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareCredentialStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanSharePlainQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareResultStep", page: ".sharePlan"),
+        Place(file: "Section/CourseFolderNotOpenedSheet.swift", view: "CourseFolderNotOpenedSheet", page: ".deployFailed"),
         Place(file: "Section/LinksChecklistSheet.swift", view: "LinksChecklistSheet", page: ".linksChecklist"),
         Place(file: "Section/ScheduleDeploySheet.swift", view: "ScheduleDeploySheet", page: ".scheduleDeploy"),
         Place(file: "Section/SectionScheduleSheet.swift", view: "SectionScheduleSheet", page: ".classDates"),
         Place(file: "Section/SectionScheduleSheet.swift", view: "SectionScheduleCourseMissingView", page: ".classDates"),
         Place(file: verbs, view: "SectionVerbSheet", page: "model.kind.helpPage"),
         Place(file: "Section/StartOfYearSheet.swift", view: "StartOfYearSheet", page: ".startOfYear"),
+        Place(file: "Section/VersionsKeptSheet.swift", view: "VersionsKeptSheet", page: ".undo"),
         Place(file: "Settings/OtherAssistantsSettingsView.swift", view: "AssistantSetUpSheet", page: ".setUpAssistant"),
         Place(file: "Wizard/AddSectionSheet.swift", view: "AddSectionSheet", page: ".addSection"),
         // Its five stages, one on screen at a time.
@@ -130,6 +134,52 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: the set-up sheet (#855)": ("AssistantSetUpSheet", .setUpAssistant),
         "sheet: AgentGuidanceSheet": ("AgentGuidanceSheet", .reviseWith),
         "sheet: PlanShareSheet": ("PlanShareSheet", .sharePlan),
+        "sheet: FactsQuestionSheet (restoring a backup)": ("FactsQuestionSheet", .backups),
+        "sheet: FactsQuestionSheet (a new token and the class websites)": ("FactsQuestionSheet", .deployTokens),
+        "sheet: FactsQuestionSheet (removing a token)": ("FactsQuestionSheet", .deployTokens),
+        "sheet: FactsQuestionSheet (removing an outside assistant)": ("FactsQuestionSheet", .setUpAssistant),
+        "sheet: FactsQuestionSheet (removing a local assistant)": ("FactsQuestionSheet", .localAssistant),
+        "sheet: FactsQuestionSheet (stopping a share)": ("FactsQuestionSheet", .sharePlan),
+        "sheet: PicturesMissingSheet": ("PicturesMissingSheet", .backups),
+        "sheet: CourseFolderNotOpenedSheet": ("CourseFolderNotOpenedSheet", .deployFailed),
+        "sheet: VersionsKeptSheet": ("VersionsKeptSheet", .undo),
+        "sheet: ObsidianWaitingSheet": ("ObsidianWaitingSheet", .writeInObsidian),
+    ]
+
+    /// Each question asked with `FactsQuestionSheet`: its file, its
+    /// identifier as it is written there, its line in the outline, and the
+    /// page it is given; no line and no page for one Help has no page about.
+    static let questions: [(file: String, identifier: String, line: String?, page: String?)] = [
+        (
+            "SidebarView.swift", "\"restoreBackup\"",
+            "sheet: FactsQuestionSheet (restoring a backup)", ".backups"
+        ),
+        (
+            "Settings/DeployTokenRows.swift", "\"\\(panel.destination.rawValue)TokenWebsites\"",
+            "sheet: FactsQuestionSheet (a new token and the class websites)", ".deployTokens"
+        ),
+        (
+            "Settings/DeployTokenRows.swift", "\"\\(panel.destination.rawValue)RemoveToken\"",
+            "sheet: FactsQuestionSheet (removing a token)", ".deployTokens"
+        ),
+        (
+            "Settings/OtherAssistantsSettingsView.swift", "\"otherAssistantRemove\"",
+            "sheet: FactsQuestionSheet (removing an outside assistant)", ".setUpAssistant"
+        ),
+        (
+            "Settings/AssistantSettingsView.swift", "\"assistantRemove\"",
+            "sheet: FactsQuestionSheet (removing a local assistant)", ".localAssistant"
+        ),
+        (
+            "Planning/PlanShareBar.swift", "\"planShareStop\"",
+            "sheet: FactsQuestionSheet (stopping a share)", ".sharePlan"
+        ),
+        (
+            "Wizard/ReplaceReferenceCourseAlert.swift", "\"replaceReferenceCourse\"",
+            "sheet: FactsQuestionSheet (the name is taken)", ".replaceReferenceCourse"
+        ),
+        // No page of Help is about websites left behind at Roll Over.
+        ("Section/DeleteAnOldWebsiteSheet.swift", "\"deleteOldWebsite\"", nil, nil),
     ]
 
     /// The views that draw one step of a sheet, and the sheet.
@@ -509,7 +559,8 @@ final class DialogHelpButtonTests: XCTestCase {
         let rows: String = TextFieldStyleScanTests.codeWithoutComments(
             try DialogHelpButtonTests.source("Settings/DeployTokenRows.swift")
         )
-        XCTAssertEqual(DialogHelpButtonTests.timesSaid("helpPage: .deployTokens,", in: rows), 1)
+        let handedIn: String = "keepsTheAnswer: true,\n                    helpPage: .deployTokens,"
+        XCTAssertEqual(DialogHelpButtonTests.timesSaid(handedIn, in: rows), 1)
     }
 
     /// Each command of the Classes menu opens the page about it.
@@ -554,6 +605,85 @@ final class DialogHelpButtonTests: XCTestCase {
     func testASheetWithOneButtonHasHelpAtItsLowerLeft() throws {
         let missing: ShownSheet = try show(SectionScheduleCourseMissingView(courseCode: "ICS3U"), width: 420)
         try assertHelp(in: missing, opens: .classDates, levelWith: button(named: "OK", in: missing), "Class Dates")
+    }
+
+    /// The sheets that say how something ended, or that it is being waited
+    /// for.
+    func testASheetThatOnlySaysSomethingHasHelpAtItsLowerLeft() throws {
+        let missing: ShownSheet = try show(
+            PicturesMissingSheet(
+                report: PicturesMissingReport(picturesInTheCourse: ["Media/a.png", "Media/b.png"], keptFiles: nil), close: {}
+            ),
+            width: SectionVerbSheet.width
+        )
+        // Help is in the corner, and Copy List is beside it.
+        try assertHelp(
+            in: missing, opens: .backups, levelWith: missing.read.element(identifiedAs: "picturesMissingCopyList"),
+            "The missing pictures"
+        )
+
+        let folder: CourseFolderNotOpened = CourseFolderNotOpened(
+            purpose: .deploy, course: "ICS3U", section: 1, folder: "Handouts/Labs"
+        )
+        let notOpened: ShownSheet = try show(
+            CourseFolderNotOpenedSheet(found: folder, courseName: "ICS3U", courseDirectory: URL(fileURLWithPath: "/w/courses/ICS3U")),
+            width: 460
+        )
+        try assertHelp(
+            in: notOpened, opens: .deployFailed, levelWith: notOpened.read.element(identifiedAs: "folderNotOpenedShowInFinder"),
+            "A folder that could not be opened"
+        )
+
+        var kept: [UndoKeptVersion] = []
+        for page in 1...2 {
+            kept.append(UndoKeptVersion(
+                page: "Page \(page)", relativePath: "Page \(page).md", fileURL: URL(fileURLWithPath: "/x/Page \(page).md"),
+                kept: URL(fileURLWithPath: "/x/Page \(page) (kept by Undo).md")
+            ))
+        }
+        let versions: AnotherProgramChangedAPage = try XCTUnwrap(AnotherProgramChangedAPage(keptAfterAButton: kept))
+        let versionsKept: ShownSheet = try show(VersionsKeptSheet(kept: versions, close: {}), width: SectionVerbSheet.width)
+        try assertHelp(
+            in: versionsKept, opens: .undo, levelWith: versionsKept.read.element(identifiedAs: "versionsKeptShowInFinder"),
+            "The versions kept"
+        )
+
+        let waiting: ShownSheet = try show(ObsidianWaitingSheet(courseCode: "ICS3U", cancel: {}), width: 380)
+        try assertHelp(
+            in: waiting, opens: .writeInObsidian, levelWith: waiting.read.element(identifiedAs: "obsidianWaitingCancelButton"),
+            "Waiting for Obsidian"
+        )
+    }
+
+    /// The two questions with the longest buttons still show every word
+    /// beside Help.
+    func testTheLongestButtonsOfAQuestionAreWholeBesideHelp() throws {
+        let restore: FactsQuestion = FactsQuestion(
+            title: "Restore?", message: "", rows: [FactsQuestionRow(label: "Made", value: "Today")],
+            action: OneSectionRestoreWording.restoreSectionButton(section: 12), cancel: "Cancel",
+            otherAction: OneSectionRestoreWording.restoreWholeCourseButton
+        )
+        let websites: FactsQuestion = DeployTokenWording.sitesNotCheckedQuestion(places: ["EXC2O Section 1"], destination: .cloudflare)
+        let asked: [(question: FactsQuestion, page: DialogHelpPage)] = [(restore, .backups), (websites, .deployTokens)]
+        for one in asked {
+            let shown: ShownSheet = try show(
+                FactsQuestionSheet(
+                    question: one.question, identifier: "test", otherGoAhead: {}, helpPage: one.page, goAhead: {}, cancel: {}
+                ),
+                width: FactsQuestionSheet.width
+            )
+            try assertHelp(
+                in: shown, opens: one.page, levelWith: shown.read.element(identifiedAs: "testCancel"), one.question.title
+            )
+            for title in [one.question.cancel, one.question.otherAction ?? "", one.question.action] {
+                let button: AccessibilityTree.Element = try XCTUnwrap(button(named: title, in: shown), title)
+                let needed: NSButton = NSButton(title: title, target: nil, action: nil)
+                needed.controlSize = .large
+                print("DialogHelpButtonTests: \(title) is \(button.frame.width) wide and needs \(needed.fittingSize.width)")
+                XCTAssertGreaterThanOrEqual(button.frame.width, needed.fittingSize.width - 2, "\(title) is cut off")
+                XCTAssertTrue(shown.frame.contains(button.frame), "\(title) is not whole")
+            }
+        }
     }
 
     /// A command's sheet, whose row of buttons changes from step to step.
@@ -607,6 +737,36 @@ final class DialogHelpButtonTests: XCTestCase {
                 in: shown, opens: page, levelWith: shown.read.element(identifiedAs: "testOtherGoAhead"), "The name is taken"
             )
         }
+    }
+
+    /// Every question the app asks hands in its own page, and no question is
+    /// asked that is not listed here.
+    func testEachQuestionHandsInItsOwnPage() throws {
+        let outline: [String: String] = try DialogHelpButtonTests.sheetLines()
+        for question in DialogHelpButtonTests.questions {
+            let code: String = TextFieldStyleScanTests.codeWithoutComments(try DialogHelpButtonTests.source(question.file))
+            let parts: [String] = code.components(separatedBy: "identifier: \(question.identifier),")
+            XCTAssertEqual(parts.count, 2, "\(question.file): \(question.identifier)")
+            // What the question is given, up to what its action does.
+            let given: String = (parts.last ?? "").components(separatedBy: " goAhead: {").first ?? ""
+            guard let page = question.page, let line = question.line else {
+                XCTAssertFalse(given.contains("helpPage:"), "\(question.identifier) has a page: give it its line in the outline")
+                continue
+            }
+            XCTAssertTrue(given.contains("helpPage: \(page),"), "\(question.identifier) does not hand in \(page)")
+            XCTAssertNotNil(outline[line], "the outline no longer has \(line)")
+            let known: DialogHelpPage = try XCTUnwrap(DialogHelpButtonTests.sheetOfLine[line]?.page, line)
+            XCTAssertEqual(".\(known)", page, line)
+        }
+        var asked: Int = 0
+        for file in UserFacingLabelWordsTests.swiftFiles(under: TextFieldStyleScanTests.viewsURL()) {
+            if file.lastPathComponent == "FactsQuestionSheet.swift" {
+                continue
+            }
+            let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: file, encoding: .utf8))
+            asked += DialogHelpButtonTests.timesSaid(" FactsQuestionSheet(", in: code)
+        }
+        XCTAssertEqual(asked, DialogHelpButtonTests.questions.count, "a question is asked that this list does not name")
     }
 
     /// The question is remade as it is presented (`init(answering:)`): its
