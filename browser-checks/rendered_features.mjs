@@ -57,7 +57,7 @@ import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { homedir, tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib/expected_failures.mjs"
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
@@ -204,7 +204,7 @@ function loadEngines() {
     if (engine === "webkit") {
       const path = playwright.webkit.executablePath()
       if (existsSync(path)) engines.webkit = { type: playwright.webkit, launch: {} }
-      else missing.webkit = `Safari's engine (${path.split("/").slice(-2, -1)[0]}) is not in ${join(CACHE, "engines")} (run ./browser-checks/fetch-browsers.sh)`
+      else missing.webkit = `Safari's engine (${basename(dirname(path))}) is not in ${join(CACHE, "engines")} (run ./browser-checks/fetch-browsers.sh)`
     }
   }
   return { engines, missing }

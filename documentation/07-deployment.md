@@ -3217,8 +3217,8 @@ request by request).
 **Windows since #877 (2026-12-23).** `verify-deploy.ps1 -FirstPublish` asks the
 same pages and links again: `Get-CheckedResponse` has the three wants,
 `Check-Engine` and `Check-PageLinks` have the one deadline per call, and the
-page-links program is given its five optional arguments (`false` first on a
-plain run, which still asks once: #762 on Windows is #917). The front page's
+page-links program is given all its optional arguments (`plain` first on a
+plain run since #917, which asks again as below). The front page's
 no-COEP check and the page's CSP check fail on any answer but 200, on every
 run. `-SelfTest` runs the real checks against a copy of `whole.py`. Its cases
 about `Check-Engine`'s deadlines run on time of their own (`Start-NsClock` and
@@ -3359,6 +3359,44 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
 `research/wrangler/2026-10-31-first-upload.md`.
 
 ### Rendered in two browsers, on the deployed sites (#597)
+
+**On Windows (#893, #917; written 2026-12-27, first real run owed).**
+`verify-deploy.ps1` does what this section describes, function by function:
+`Add-RenderedPages` and `Remove-RenderedPages` (the shared planter),
+`Add-RenderTarget`, `Invoke-RenderedSection`, `Check-RenderedHost`,
+`Invoke-SecondDeploys`, `Judge-SecondDeploy`, `Judge-OgImage`,
+`Get-LiveReloadRule` and `Get-PromptRules`. What differs, and why:
+
+- **Edge is the Chromium, and it is required; WebKit is not.** The owner's
+  ruling on #893 (2026-11-14): a Windows release requires Edge; Playwright's
+  WebKit also runs and is reported by name, and a missing copy is a skip until
+  50 runs show it is reliable there. So the checker is given
+  `PLANTOIR_REQUIRE_ENGINES=chromium`, exit 3 passes only when a missing WebKit
+  is the one thing skipped, and the pinned counts are multiplied by the engines
+  that ran. A WebKit that is there and fails a row fails the host.
+- **`browser-checks/fetch-browsers.ps1`** fetches the pinned driver and WebKit
+  with the runtime's own Node and npm into `%LOCALAPPDATA%\Plantoir-dev\browsers`,
+  never into a teacher's runtime. `verify-deploy.ps1` runs it in its preflight.
+- **`-RenderedHere`** is `verify.sh`'s step 6h-r: a folder deploy, every row in
+  Edge and WebKit, then every sabotage. It touches no publishing host and needs no
+  credentials (the driver, a simulation and Google's fonts still come from the
+  network), and it leaves what a killed full run borrowed for the next full run.
+  A changed recipe is built from scratch first (#630). A WebKit that is here
+  must see every sabotage too; one that is not is a skip, by name. For a change to what a site renders.
+- A fixture page that never answers makes the host read `FAILED`, where the
+  mac counts the failure and may still say `checked`.
+- The og:image is fetched after the wait for Cloudflare's production address.
+
+`-SelfTest` has the mac's cases for all of it, with byte-for-byte copies of
+`pages.py` and `checker.py`; `WindowsRenderedTests` in
+`scripts/test_verify_deploy_stop.py` holds the copies, the host list, the order
+of the run and the contract's rules together from either platform. `-FirstPublish` deletes the sites it
+made as the mac's does (`Remove-SitesMade`): a record written while the
+originals were aside, and a name carrying that run's random surname. It stops
+while a record an earlier run moved aside cannot be put back, and it refuses
+the teaching folder, as the mac does. Not on
+Windows, and in neither issue: a section with no front page, a course kept for
+reference, and the recipe asked again at the end.
 
 The owner, 2026-10-19, after #594 (Mermaid drawn as source text on every
 Netlify site for two months, which every gate missed because no check ran a

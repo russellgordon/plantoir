@@ -423,6 +423,149 @@ class WindowsLegTests(unittest.TestCase):
         self.assertIn("public static int HasSecret(string target)", self.text("deploy.ps1"))
 
 
+class WindowsRenderedTests(unittest.TestCase):
+    """verify-deploy.ps1's rendered check, second deploy, sharing card and
+    questions (#893, #917), read and not run: its own -SelfTest runs them."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mac = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        cls.windows = (REPOSITORY / "verify-deploy.ps1").read_text(encoding="utf-8")
+        cls.live = cls.windows[cls.windows.index("if ($SelfTest) { Invoke-SelfTest }"):]
+        cls.rules = json.loads((REPOSITORY / "contracts" / "app-rules.json").read_text(encoding="utf-8"))
+
+    def function(self, name):
+        found = re.search(r"^function " + re.escape(name) + r"\b.*?^\}\n", self.windows, re.M | re.S)
+        self.assertIsNotNone(found, name)
+        return found[0]
+
+    def in_order(self, text, *pieces):
+        places = []
+        for piece in pieces:
+            self.assertIn(piece, text)
+            places.append(text.index(piece))
+        self.assertEqual(places, sorted(places), pieces)
+
+    def test_the_hosts_are_the_macs(self):
+        mac = re.search(r"^RENDER_HOSTS=\(([^)]*)\)", self.mac, re.M)[1].split()
+        windows = re.findall(r"'([^']+)'", re.search(r"^\$script:RenderHosts = @\(([^)]*)\)", self.windows, re.M)[1])
+        self.assertEqual(windows, mac)
+        for host in mac:
+            # One record with an address, one saying why there is none.
+            self.assertEqual(len(re.findall(rf"^ *Add-RenderTarget '{host}' ", self.live, re.M)), 2, host)
+
+    def test_the_stubs_are_the_macs_byte_for_byte(self):
+        for name, variable in (("pages.py", "pagesStub"), ("checker.py", "checkerStub"), ("stub.py", "stub"), ("files.py", "filesStub"), ("whole.py", "wholeStub")):
+            mac = re.search(r"cat >\"\$ST_DIR/" + re.escape(name) + r"\" <<'STUB'\n(.*?)\nSTUB\n", self.mac, re.S)
+            windows = re.search(r"^ *\$" + variable + r" = @'\n(.*?)\n'@\n", self.windows, re.M | re.S)
+            self.assertEqual(windows[1], mac[1], name)
+
+    def test_the_run_is_in_the_macs_order(self):
+        self.in_order(self.live, "Add-RenderedPages\n", '".\\preview.bat', 'Hdr "Destination 3 of 3', "\nInvoke-RenderedSection\n",
+                      "\nInvoke-SecondDeploys\n", 'Hdr "Sharing unit plans', 'Hdr "Pairing 1 of 3', "\nWrite-RenderedResult\n")
+        # Taking the pages out edits the settings, so it comes before the
+        # settings go back, on every exit.
+        self.in_order(self.live[self.live.index("\nfinally {"):], "    Remove-RenderedPages\n", "    Restore-Config\n")
+
+    def test_edge_is_required_and_a_missing_webkit_is_only_a_skip(self):
+        check = self.function("Invoke-RenderedCheck")
+        self.assertIn("$env:PLANTOIR_REQUIRE_ENGINES = 'chromium'\n", check)
+        self.assertIn("$noWebKit.Count -eq $skips.Count", check)
+        self.assertIn("$ran -cnotcontains 'chromium'", check)
+        for name in ("PLANTOIR_REQUIRE_ENGINES", "PLANTOIR_BROWSERS_CACHE", "PLANTOIR_PYTHON"):
+            self.assertIn(name, (REPOSITORY / "browser-checks" / "rendered_features.mjs").read_text(encoding="utf-8"))
+
+    def test_every_leg_judges_its_sharing_card(self):
+        self.assertEqual(self.live.count("        Check-SharingCard "), 6)
+        self.assertEqual(self.live.count("        Check-PageLinks "), 6)
+
+    def test_a_plain_run_asks_again(self):
+        self.assertIn("{ 'true' } else { 'plain' }", self.function("Check-PageLinks"))
+        self.assertIn("$script:NsCallWait, $script:NsPlainFirst)", self.function("Check-PageLinks"))
+        self.assertIn("{ Wait-NsPlainFirst } else { Wait-NsPoll }", self.function("Get-CheckedResponse"))
+
+    def test_the_live_reload_rule_is_the_contracts(self):
+        for name in ("Check-Folder", "Check-Url"):
+            self.assertIn("Judge-LiveReload", self.function(name))
+            self.assertNotIn("ws://localhost", self.function(name))
+        signature = self.rules["buildFreshness"]["previewBuild"]["signature"]
+        self.assertIn('    return [regex]::Escape($signature.scriptTag) + "[$between]*" + [regex]::Escape($signature.client)\n', self.function("Get-LiveReloadRule"))
+        self.assertIn("foreach ($character in $signature.between) {", self.function("Get-LiveReloadRule"))
+        for byte in signature["between"]:
+            self.assertEqual(len(byte), 1)
+        # The pattern as the function builds it finds the client as Quartz writes it.
+        between = "".join("\\u%04x" % ord(byte) for byte in signature["between"])
+        rule = re.escape(signature["scriptTag"]) + f"[{between}]*" + re.escape(signature["client"])
+        self.assertRegex(signature["asQuartzWritesIt"], rule)
+
+    def test_the_questions_come_from_the_contract(self):
+        self.assertIn("$script:PromptRules = @(Get-PromptRules $script:Surname)\n", self.windows)
+        self.assertNotIn("Pattern = 'last name", self.windows)
+        answered = re.search(r"\$replies = @\{([^}]*(?:\{ENTER\}[^}]*)*)\}\n", self.function("Get-PromptRules"))[1]
+        self.assertEqual(sorted(re.findall(r"(\w+) = ", answered)), ["siteName", "siteNameConflict", "teacherSurname"])
+        cases = self.rules["credentialPrompts"]["cases"]
+        self.assertEqual(len([one for one in cases if one["expectRequest"] in ("siteName", "siteNameConflict", "teacherSurname") and one["prompt"].rstrip().endswith(":")]), 4)
+        # What the run is willing to have answered is those four questions.
+        expected = re.findall(r"^    ['\"]\^(.*)\$['\"],?$", re.search(r"\$script:ExpectedQuestions = @\((.*?)\n\)", self.windows, re.S)[1], re.M)
+        self.assertEqual(len(expected), 4)
+
+    def test_a_second_deploy_is_judged_on_every_run(self):
+        self.assertNotIn("FirstPublish", self.function("Invoke-SecondDeploys") + self.function("Judge-SecondDeploy"))
+        self.in_order(self.function("Invoke-SecondDeploys"), "settling before the second deploy", "$settled.ExitCode -ne 0", "a second deploy with nothing changed", "Judge-SecondDeploy")
+
+    def test_rendered_here_reaches_no_publishing_host(self):
+        # Both of these can end in a DELETE.
+        for call in ("Initialize-Plans", "Complete-FirstPublish"):
+            before = self.live[:self.live.index(call)].rstrip().split("\n")
+            self.assertRegex("\n".join(before[-2:]), r"if \([^\n]*-not \$RenderedHere\b")
+        self.assertIn("    if ($RenderedHere) { return }\n    Restore-FirstPublishState\n    Remove-SitesMade\n", self.function("Complete-FirstPublish"))
+        self.assertNotRegex(self.live, r"(?m)^ *(Restore-FirstPublishState|Remove-SitesMade)\b")
+        self.assertIn("if ($RenderedHere -and $FirstPublish) {", self.live)
+        here = self.function("Invoke-RenderedHere")
+        self.assertNotRegex(here, r"--target|Invoke-RenderedSection|Invoke-SecondDeploys|Get-Plans")
+
+    def test_rendered_here_rebuilds_from_scratch_after_a_new_recipe(self):
+        self.in_order(self.function("Invoke-RenderedHere"), "if ($script:MirrorChanged.Count -gt 0) {", "'--full-rebuild', '--build-only'",
+                      "if ($scratch.ExitCode -ne 0) { No ", "'--to-folder'")
+
+    def test_only_a_site_this_run_made_is_deleted(self):
+        delete = self.function("Remove-SitesMade")
+        self.in_order(delete, "foreach ($site in $script:SitesMade)", "-cnotmatch '^vd[a-z]{8}$'", ".Contains($site.Surname)", "Send-SiteDelete ")
+        self.assertEqual(delete.count("Send-SiteDelete "), 1)
+        self.assertEqual(delete.count("            continue\n"), 2)
+        # Sites come from the records alone, and the surname from the sentinel.
+        self.assertEqual(len(re.findall(r"\$script:SitesMade \+= ", self.windows)), 1)
+        self.assertIn("Surname = $surname }", self.function("Restore-FirstPublishState"))
+        self.assertIn("$surname = [string]$said.surname", self.function("Restore-FirstPublishState"))
+        self.assertIn("'vd' + (-join (1..8 ", self.live)
+        # A request to delete is sent in two places: here, and the plans leg's.
+        code = "\n".join(line for line in self.windows.split("\n") if not line.lstrip().startswith("#"))
+        self.assertEqual(code.count("'DELETE'"), 2)
+
+    def test_a_hidden_original_is_never_written_over(self):
+        # Refused before the killed run's sentinel is replaced or a file moves.
+        self.in_order(self.function("Hide-FirstPublishState"), 'if (Test-Path -LiteralPath "$path.verify-deploy-hidden") {\n            return "',
+                      "$script:HideSurname = $script:Surname", "Write-HideSentinel", "Move-Item ")
+        # And no run goes on while one is still hidden.
+        self.in_order(self.live, "    Complete-FirstPublish\n", "    if (Test-AnythingHidden) {\n", "        exit 1\n", "were put back first", "$script:Surname = 'Testing'")
+
+    def test_only_a_record_the_test_wrote_is_taken_away(self):
+        self.in_order(self.function("Restore-FirstPublishState"), "$thereWasNone = $recorded[$path] -eq 'absent'",
+                      "if ((Test-Path -LiteralPath $path) -and ($originalIsSafe -or $thereWasNone)) {", "$script:SitesMade += ", "Remove-Item -LiteralPath $path ")
+
+    def test_the_teaching_folder_is_refused_first(self):
+        self.assertIn("-eq 'Class Websites'", self.function("Test-TeachingFolder"))
+        refusal = self.live[self.live.index("if (Test-TeachingFolder $WorkingFolder) {"):self.live.index('Hdr "Preflight')]
+        self.assertIn("    exit 1\n}\n", refusal)
+
+    def test_the_new_code_is_ascii(self):
+        # Windows PowerShell 5.1 reads a file with no byte-order mark as ANSI.
+        for name in ("verify-deploy.ps1", "browser-checks/fetch-browsers.ps1"):
+            for number, line in enumerate((REPOSITORY / name).read_text(encoding="utf-8").split("\n"), 1):
+                if not line.isascii():
+                    self.assertTrue(line.lstrip().startswith("#") or number < 100, f"{name}:{number}")
+
+
 LEG_HARNESS = r"""
 set -u
 PASS=0; FAIL=0; SKIP=0; MEASURED=(); SITES_MADE=()

@@ -2899,8 +2899,8 @@ from the image on every build.
   measured at the director's gate (`verify-deploy.ps1`'s log) took 69 s, and
   a section's rebuild here takes 12 to 74 s (the measurement below: 74 s the
   first time, 12 s the second). No other figure was measured.
-  `verify-deploy.ps1` asserts "a second deploy builds nothing" only for a
-  course with one web destination.
+  `verify-deploy.ps1` settles each host with one deploy and then asserts that
+  a second builds and uploads nothing, on every run (#917).
 - **Measured on Windows (#799):** a real native build (`preview.ps1
   --build-only`, a course of 21 pages and a picture, the Lenovo above, 74 s the
   first time and 12 s the second) writes NOTHING inside the course: asked at
