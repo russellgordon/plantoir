@@ -29,7 +29,7 @@ public class KeyedAnswerLinesTests
     [Theory]
     [InlineData(Tools, "AssistWording.TheSemesterBegins(", "The semester begins on ", 1)]
     [InlineData(Tools, "AssistWording.AllScheduledDatesHaveConcluded(", " have concluded (last class was on ", 1)]
-    [InlineData(Tools, "AssistWording.YourNextUpcoming(", "Your next ", 1)]
+    [InlineData(Tools, "AssistWording.YourNextUpcoming(", "Your next {", 0)]
     [InlineData(Tools, "AssistWording.PagesAcrossTheDates(", " recorded dates (", 0)]
     [InlineData(Tools, "AssistWording.EveryPageIsAlreadyOnItsDay(", "\"Every page in ", 0)]
     [InlineData(ReDate, "    : AssistWording.PagesRunFrom(count, DateText.Iso(first), first.DayOfWeek.ToString()", "classes run", 0)]
