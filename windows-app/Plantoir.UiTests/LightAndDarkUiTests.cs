@@ -247,7 +247,11 @@ public class LightAndDarkUiTests
         {
             bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
                                           DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
-            if (!drawn) WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
+            if (!drawn)
+            {
+                WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
+                ContrastTheme.IsStillOn();
+            }
             Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's highlight colour");
         }
         WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
@@ -338,13 +342,21 @@ internal static class ContrastTheme
     /// Until the window is filled with the theme's own colour. Windows has the
     /// theme on by now, so a window that never is does not take it.
     /// </summary>
+    /// <remarks>
+    /// The fill is counted exactly, because Plantoir's ordinary dark look is
+    /// within a hair of it: 2.6 million pixels in the theme and 0.12 million in
+    /// the dark look, in the pictures of 2026-12-28.
+    /// </remarks>
     public static void WaitUntilDrawn(DrivenApp app)
     {
-        // The smallest window has over half a million pixels, most of them its fill.
-        bool drawn = Comes(() => WindowPicture.Pixels(app.Window, WindowColour()) > 100_000);
+        IsStillOn();
+        bool drawn = Comes(() => WindowPicture.Pixels(app.Window, WindowColour(), within: 0) > 1_000_000);
         if (!drawn) WindowPicture.IfAsked(app.Window, "window-not-in-the-contrast-theme");
         Assert.True(drawn, "Windows has its contrast theme on, and Plantoir's window is not drawn in it");
     }
+
+    /// <summary>Fails, in words of its own, when the setting is no longer on: what is wrong then is not Plantoir's.</summary>
+    public static void IsStillOn() => Assert.True((Flags() & On) != 0, "Windows' contrast theme went off again");
 
     private static bool Comes(Func<bool> what) => Retry.WhileFalse(what, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
 
