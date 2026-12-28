@@ -248,11 +248,31 @@ public class LightAndDarkUiTests
         try
         {
             using var app = OnASectionWithBothBars();
+            // A sign not yet drawn has none of the four colours either, so each is waited for.
+            foreach (string bar in new[] { "scheduledPublishNotice", "deployAccountNeedNotice" })
+            {
+                bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
+                                              TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                if (!drawn) WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
+                Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's highlight colour");
+            }
             WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
             foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
                 Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
         }
         finally { ContrastTheme.Set(before); }
+    }
+
+    /// <summary>A screen reader moving through the red bar meets its words and its button, and no picture without a name.</summary>
+    [UiFact]
+    public void TheRedBarsPictureIsNotReadOut()
+    {
+        using var app = OnASectionWithBothBars();
+        var bar = app.Find("deployAccountNeedNotice", "the red bar");
+        Assert.True(Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, bar, RedInLight) > 0
+                                           || WindowPicture.PixelsInTheSignOf(app.Window, bar, RedInDark) > 0,
+                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result, "the red circle was never drawn");
+        Assert.Empty(bar.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Image)));
     }
 }
 
@@ -272,6 +292,16 @@ internal static class ContrastTheme
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfo(uint action, uint size, ref HighContrast contrast, uint tell);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetSysColor(int index);
+
+    /// <summary>The theme's highlight colour, which an InfoBar's signs are in (COLOR_HIGHLIGHT; its red is the lowest byte).</summary>
+    public static Color Highlight()
+    {
+        uint colour = GetSysColor(13);
+        return Color.FromArgb((int)(colour & 0xFF), (int)(colour >> 8 & 0xFF), (int)(colour >> 16 & 0xFF));
+    }
 
     public static uint Flags()
     {

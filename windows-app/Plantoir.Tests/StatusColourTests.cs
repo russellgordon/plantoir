@@ -376,8 +376,16 @@ public sealed class StatusColourTests
         Assert.Contains("ShowAsMonochrome = true,", helper);
         Assert.Contains("<Content Include=\"Assets\\BarRedCircle.png\" CopyToOutputDirectory=\"PreserveNewest\" />",
             File.ReadAllText(Path.Combine(App, "Plantoir.csproj")));
-        Assert.DoesNotContain(Files(".cs").Concat(Files(".xaml")), source => Regex.IsMatch(source.Text, @"(new |<)PathIconSource\b"));
+        Assert.DoesNotContain(Files(".cs").Concat(Files(".xaml")), source => MakesAShapeForASign(source.Text));
     }
+
+    /// <summary>However a shape is made for a sign the rule above finds it, and a comment that names one is let be.</summary>
+    [Theory]
+    [InlineData("return new PathIconSource { Data = shape };", true)]
+    [InlineData("PathIconSource sign = new() { Data = shape };", true)]
+    [InlineData("<controls:PathIconSource Data=\"M0,0\" />", true)]
+    [InlineData("    /// Not a <c>PathIconSource</c>.", false)]
+    public void AShapeForASignIsFoundHoweverItIsWritten(string text, bool found) => Assert.Equal(found, MakesAShapeForASign(text));
 
     /// <summary>A circle with the exclamation mark cut out of it: a stroke, a gap and a dot down the middle, and nothing in the corners.</summary>
     [Fact]
@@ -403,6 +411,15 @@ public sealed class StatusColourTests
         Assert.Equal(0, Solid(0, 0));       // a corner
     }
 
+    /// <summary>The red circle's picture is hidden from a screen reader, for every icon the bar makes. In the real window: <c>LightAndDarkUiTests</c>.</summary>
+    [Fact]
+    public void ABarsPictureIsKeptFromScreenReaders()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("InfoBarTemplateSettings.IconElementProperty, (_, _) => KeepItsPictureFromScreenReaders(bar));", helper);
+        Assert.Contains("AutomationProperties.SetAccessibilityView(picture, AccessibilityView.Raw);", helper);
+    }
+
     /// <summary>In a bar's own pair of colours: the one orange and the one red (<see cref="AnInfoBarsSignIsInTheSameTwo"/>), and the system's in a contrast theme.</summary>
     [Fact]
     public void ABarsSignIsInInfoBarsOwnColours()
@@ -413,6 +430,9 @@ public sealed class StatusColourTests
     }
 
     // ---- Functions ---------------------------------------------------------------------
+
+    /// <summary>Whether a line that is not a comment names a PathIconSource.</summary>
+    private static bool MakesAShapeForASign(string text) => Regex.IsMatch(text, @"^(?!\s*//).*\bPathIconSource\b", RegexOptions.Multiline);
 
     /// <summary>A severity that neither warns nor stops, written out. Anything else, a choice between two included, can.</summary>
     private static bool IsQuiet(string severity) => severity.Trim() is "InfoBarSeverity.Informational" or "InfoBarSeverity.Success";

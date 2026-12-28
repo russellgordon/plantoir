@@ -1,6 +1,7 @@
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
@@ -180,6 +181,7 @@ public static class StatusColour
     /// </summary>
     public static void WearItsSign(InfoBar bar)
     {
+        bar.TemplateSettings.RegisterPropertyChangedCallback(InfoBarTemplateSettings.IconElementProperty, (_, _) => KeepItsPictureFromScreenReaders(bar));
         bar.RegisterPropertyChangedCallback(InfoBar.SeverityProperty, (_, _) => DrawItsSign(bar));
         FollowTheTheme(bar, () => DrawItsSign(bar));
     }
@@ -189,6 +191,28 @@ public static class StatusColour
         if (bar.Severity == InfoBarSeverity.Warning) bar.IconSource = Triangle();
         else if (bar.Severity == InfoBarSeverity.Error) bar.IconSource = RedCircle();
         else bar.IconSource = null;
+    }
+
+    /// <summary>
+    /// A screen reader is given the bar's words, not its sign. WinUI hides a
+    /// glyph itself, but a <see cref="BitmapIcon"/> holds an <see cref="Image"/>
+    /// that it does not hide, and that is there once the icon has a size. Asked
+    /// for each icon, since an InfoBar makes a new one whenever it likes.
+    /// </summary>
+    private static void KeepItsPictureFromScreenReaders(InfoBar bar)
+    {
+        if (bar.TemplateSettings.IconElement is not BitmapIcon icon) return;
+        icon.SizeChanged += (_, _) => HidePictures(icon);
+    }
+
+    private static void HidePictures(DependencyObject parent)
+    {
+        for (int at = 0; at < VisualTreeHelper.GetChildrenCount(parent); at++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, at);
+            if (child is Image picture) AutomationProperties.SetAccessibilityView(picture, AccessibilityView.Raw);
+            else HidePictures(child);
+        }
     }
 
     // The brushes are InfoBar's own pair, as the red circle beside a box has:

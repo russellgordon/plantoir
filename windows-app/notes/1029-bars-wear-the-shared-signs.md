@@ -18,3 +18,7 @@ Read live 2026-12-27:
 The red circle was first a `PathIconSource`. `InfoBar.cpp` makes an icon in `OnIconSourcePropertyChanged` and another in `OnApplyTemplate`, both with the source's one `Geometry`; `PathIcon.Data` is marked `RequiresMultipleAssociationCheck`, and `CDependencyObject::VerifyCanAssociate` gives E_INVALIDARG for the second. The section page has a red bar from the start, so every section failed as its page was first drawn. Known to Microsoft as issue 827. A `BitmapIconSource` holds an address, not an object, so any number of icons can be made from it; a `FontIconSource` (the triangle) the same.
 
 `BarRedCircle.png` is 32 by 32 pixels, black, 256 samples a pixel, in a 16-unit box: circle radius 8; stroke x 7.4 to 8.6, y 4.8 to 8.65; dot centre (8, 10.95), radius 0.82.
+
+A `BitmapIcon` holds an `Image`, which WinUI does not hide from a screen reader as it hides a glyph (`icon.cpp`). `StatusColour` hides it in each icon the bar makes, once it has a size.
+
+The picture is 32 pixels, shown at 16: exact at 100% and 200% scaling, a little soft at 250% and more. One of 64 would be sharp there but shrunk to a quarter at 100%, so it stays.

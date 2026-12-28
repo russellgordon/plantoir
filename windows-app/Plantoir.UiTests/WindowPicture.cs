@@ -37,10 +37,33 @@ internal static class WindowPicture
     public static int Pixels(AutomationElement window, System.Drawing.Color colour)
     {
         using var bitmap = Of(window);
-        if (bitmap is null) return 0;
+        return bitmap is null ? 0 : Pixels(bitmap, new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height), colour);
+    }
+
+    /// <summary>
+    /// The same in a bar's sign alone: from the bar's edge to its first words.
+    /// As shares of the window, since the picture and the screen's own places
+    /// may be at different scales.
+    /// </summary>
+    public static int PixelsInTheSignOf(AutomationElement window, AutomationElement bar, System.Drawing.Color colour)
+    {
+        var words = bar.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text));
+        using var bitmap = Of(window);
+        if (words is null || bitmap is null) return 0;
+        var whole = window.BoundingRectangle;
+        var around = bar.BoundingRectangle;
+        int Across(int place) => (int)((long)(place - whole.Left) * bitmap.Width / whole.Width);
+        int Down(int place) => (int)((long)(place - whole.Top) * bitmap.Height / whole.Height);
+        var sign = System.Drawing.Rectangle.FromLTRB(Across(around.Left), Down(around.Top), Across(words.BoundingRectangle.Left), Down(around.Bottom));
+        sign.Intersect(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height));
+        return Pixels(bitmap, sign, colour);
+    }
+
+    private static int Pixels(System.Drawing.Bitmap bitmap, System.Drawing.Rectangle area, System.Drawing.Color colour)
+    {
         int found = 0;
-        for (int y = 0; y < bitmap.Height; y++)
-            for (int x = 0; x < bitmap.Width; x++)
+        for (int y = area.Top; y < area.Bottom; y++)
+            for (int x = area.Left; x < area.Right; x++)
             {
                 var here = bitmap.GetPixel(x, y);
                 if (Math.Abs(here.R - colour.R) <= 6 && Math.Abs(here.G - colour.G) <= 6 && Math.Abs(here.B - colour.B) <= 6) found++;
