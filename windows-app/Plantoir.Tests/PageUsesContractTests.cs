@@ -62,7 +62,7 @@ public sealed class PageUsesContractTests : IDisposable
     public void EveryPageHoldsWhatTheContractSays()
     {
         var cases = Rules["tips"]!["subjectTips"]!["usedInPages"]!["holdsCases"]!.AsArray();
-        Assert.True(cases.Count >= 14, $"{cases.Count} cases");
+        Assert.True(cases.Count >= 16, $"{cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             byte[] page = Bytes((string)one!["page"]!);
