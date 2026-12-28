@@ -170,6 +170,7 @@ public sealed class UndoTrashSeveralTests : IDisposable
         Assert.Equal(2, outcome.NotSent.Count);
         Assert.Equal(First, outcome.NotSent[0].Path);
         Assert.Equal(UndoNotSentCase.NoRecycleBin, outcome.NotSent[0].Case);
+        Assert.Equal(WhyNotInTheRecycleBin.DriveDoesNotUseIt, outcome.NotSent[0].Why);
         Assert.Null(outcome.NotSent[0].Error);
         Assert.Equal(Second, outcome.NotSent[1].Path);
         Assert.Equal(UndoNotSentCase.CallFailed, outcome.NotSent[1].Case);
