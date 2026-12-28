@@ -21,6 +21,33 @@ public class DialogHelpUiTests
         Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
 
+    /// <summary>
+    /// The dialog's Help is seen, left of every other button and level with
+    /// them, and a press opens <paramref name="page"/> with the dialog still
+    /// up. The window it is in comes back to the front afterwards.
+    /// </summary>
+    /// <param name="its">The Settings window, for a dialog of its own; null for the main window.</param>
+    internal static void OpensItsPage(DrivenApp app, AutomationElement dialog, string page, AutomationElement? its = null)
+    {
+        AutomationElement help = Part(dialog, "dialogHelpButton");
+        Assert.Equal(PlantoirHelp.HelpButtonName, help.Name);
+        Assert.False(help.IsOffscreen, "the Help button is not on the screen");
+        var place = help.BoundingRectangle;
+        foreach (string id in new[] { "PrimaryButton", "SecondaryButton", "CloseButton" })
+        {
+            if (dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not { IsOffscreen: false } other) continue;
+            var beside = other.BoundingRectangle;
+            Assert.True(place.Right <= beside.Left, $"Help ({place}) is not left of {id} ({beside})");
+            Assert.InRange(place.Top + place.Height / 2, beside.Top, beside.Bottom);
+        }
+
+        help.AsButton().Invoke();
+
+        PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), $"/Help/{page}.html");
+        Part(dialog, "dialogHelpButton");   // the dialog is still up
+        app.BringToFront(its);
+    }
+
     /// <summary>Class Dates, on its own page and not on Help's contents, which is what F1 opens with no dialog up.</summary>
     [UiFact]
     public void F1InADialogOpensThatDialogsPage()
