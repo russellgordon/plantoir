@@ -487,18 +487,18 @@ public sealed class LinksChecklistDialog
     /// saying (Not Now, or the dialog never got on screen).
     /// </summary>
     /// <param name="show">The caller's way of putting a dialog up (one slot, retries).</param>
-    public static async Task<string?> OfferAsync(string workspacePath, Course course, int section, LinksChecklistOffer offer,
+    public static async Task<LinksChecklistSaid?> OfferAsync(string workspacePath, Course course, int section, LinksChecklistOffer offer,
                                                  string occasion, Func<ContentDialog, Task<ContentDialogResult?>> show,
                                                  Func<bool>? folderMovedMeanwhile = null)
     {
         // never: while a Rename folder holds the course, in any window (#899
         // W8b-19a4c), asked first: nothing is offered or noted.
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renaming)
-            return renaming;
+            return new LinksChecklistSaid(renaming);
         // never: while the course is being deployed.
         if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
-            return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
-                new Dictionary<string, string> { ["course"] = course.Code });
+            return new LinksChecklistSaid(LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
+                new Dictionary<string, string> { ["course"] = course.Code }));
 
         var workspace = new AssistWorkspace(workspacePath, new NoLauncher(), undo: new UndoHistory())
         {
@@ -509,7 +509,7 @@ public sealed class LinksChecklistDialog
 #endif
         };
         var sheet = workspace.OpenLinksChecklist(offer);
-        if (sheet.Rows.Count == 0) return LinksChecklistWording.NothingLeftToPublish;
+        if (sheet.Rows.Count == 0) return new LinksChecklistSaid(LinksChecklistWording.NothingLeftToPublish);
 
         var ui = new LinksChecklistDialog(sheet);
         AssistWorkspace.NoteOffered(sheet, occasion);
@@ -519,7 +519,7 @@ public sealed class LinksChecklistDialog
         // deferral is held across the press (the Rename folder sheet's reason, #899
         // W8b-19a4a: another window's dialog answered meanwhile completes it).
         bool pressed = false;
-        string? said = null;
+        LinksChecklistSaid? said = null;
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? failed = null;
         ui._dialog.PrimaryButtonClick += async (_, args) =>
         {
@@ -603,19 +603,32 @@ public sealed class LinksChecklistDialog
         return null;
     }
 
+    /// <summary>What is said after, in the dialog that follows: the words, then each page left as it was after the triangle (ruling 273.3).</summary>
+    internal static StackPanel WhatWasSaid(LinksChecklistSaid said)
+    {
+        var lines = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = said.Words, TextWrapping = TextWrapping.Wrap } } };
+        foreach (string warning in said.Warnings)
+        {
+            var line = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            StatusColour.Say(line, warning, StatusKind.Warning);
+            lines.Children.Add(line);
+        }
+        return lines;
+    }
+
     /// <summary>
     /// Publish, pressed: asked again at the press (a rename may have begun in another
     /// window, or a deploy, while the checklist was up; nothing is published), then the
     /// safety copy and ONE step, off the UI thread.
     /// </summary>
     /// <returns>What is said once the sheet has closed; or what the sheet says when a page, or the backup, could not be saved (#1068), or only some of the pages were published (#1184).</returns>
-    private static async Task<(string? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp, ChangeLeftPartWay? Left)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
+    private static async Task<(LinksChecklistSaid? Said, SaveThatStopped? Stopped, BackupStopped? NotBackedUp, ChangeLeftPartWay? Left)> PressPublish(string workspacePath, Course course, AssistWorkspace workspace, LinksChecklistSheet sheet)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
-            return (renamingNow, null, null, null);
+            return (new LinksChecklistSaid(renamingNow), null, null, null);
         if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
-            return (LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
-                new Dictionary<string, string> { ["course"] = course.Code }), null, null, null);
+            return (new LinksChecklistSaid(LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
+                new Dictionary<string, string> { ["course"] = course.Code })), null, null, null);
 #if DEBUG
         await Task.Run(() => HoldForTestsUntil(CopyHoldsForTestsUntil));
 #endif
@@ -628,7 +641,7 @@ public sealed class LinksChecklistDialog
         catch (AssistRefusal refusal)
         {
             bool isSaidInTheSheet = refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null;
-            return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);
+            return (isSaidInTheSheet ? null : new LinksChecklistSaid(refusal.ForTheTeacher), refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);
         }
     }
 

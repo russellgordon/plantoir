@@ -46,12 +46,12 @@ public static class StatusColour
         "Worn", typeof(string), typeof(StatusColour), new PropertyMetadata(null));
 
     private const string Nothing = "nothing";
-    private const string OnARow = "warning on a row";
+    private const string WarningOnARow = "warning on a row";
+    private const string BlockingOnARow = "blocking on a row";
 
     // ---- Functions ---------------------------------------------------------------------
 
-    /// <summary>The red now, for a colour that something else draws again as the theme changes. A sentence or a sign goes through <see cref="Wear"/>.</summary>
-    public static Brush Blocking() => (Brush)Application.Current.Resources[BlockingKey];
+    private static Brush Blocking() => (Brush)Application.Current.Resources[BlockingKey];
 
     private static Brush Warning() => (Brush)Application.Current.Resources[WarningKey];
 
@@ -89,12 +89,12 @@ public static class StatusColour
     {
         string? worn = element.GetValue(WornProperty) as string;
         if (worn is null or Nothing) return;
-        if (worn == OnARow && new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        if (worn is WarningOnARow or BlockingOnARow && new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
         {
             element.ClearValue(IconElement.ForegroundProperty);
             return;
         }
-        Brush colour = worn == nameof(StatusKind.Blocking) ? Blocking() : Warning();
+        Brush colour = worn is nameof(StatusKind.Blocking) or BlockingOnARow ? Blocking() : Warning();
         if (element is TextBlock line) line.Foreground = colour;
         else if (element is IconElement sign) sign.Foreground = colour;
         else if (element is Border border) border.BorderBrush = colour;
@@ -163,10 +163,13 @@ public static class StatusColour
     }
 
     /// <summary>
-    /// A warning's triangle on a row that can be selected. In a contrast theme
-    /// it keeps the row's own text colour, which changes as the row is selected.
+    /// A sign on a row that can be selected: a warning's triangle, or the red
+    /// circle. In a contrast theme it keeps the row's own text colour, which
+    /// changes as the row is selected, so there the shape alone tells the two
+    /// apart: the sign is one shape in one colour.
     /// </summary>
-    public static void WearOnARow(IconElement triangle) => Wear(triangle, OnARow);
+    public static void WearOnARow(IconElement sign, StatusKind kind) =>
+        Wear(sign, kind == StatusKind.Blocking ? BlockingOnARow : WarningOnARow);
 
     /// <summary>
     /// A bar across the window wears the same two signs as everything else

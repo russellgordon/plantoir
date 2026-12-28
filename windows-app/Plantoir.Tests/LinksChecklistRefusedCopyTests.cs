@@ -290,7 +290,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         }
         Assert.Equal(1, closing);
         Assert.Contains("refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null", code[caught..], StringComparison.Ordinal);
-        Assert.Contains("return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", code[caught..], StringComparison.Ordinal);
+        Assert.Contains("return (isSaidInTheSheet ? null : new LinksChecklistSaid(refusal.ForTheTeacher), refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", code[caught..], StringComparison.Ordinal);
     }
 
     // MARK: - Functions: helpers

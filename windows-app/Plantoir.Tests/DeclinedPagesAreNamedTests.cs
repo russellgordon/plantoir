@@ -261,7 +261,7 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
         Assert.Equal(new[] { "Watt" }, published.Declined);
         Assert.Empty(published.RememberedUnticked);
         Assert.Empty(published.LeftWithTheirPage);
-        Assert.EndsWith(AssistWording.PagesWhoseSettingsCannotBeAddedTo(new[] { "Watt" }), published.Reply(sheet));
+        Assert.Equal(new[] { AssistWording.PagesWhoseSettingsCannotBeAddedTo(new[] { "Watt" }) }, published.Reply(sheet).Warnings);
         Assert.Contains(ActivityTrail.PageSettingsLeftAsTheyWereLine("publishing pages that links lead to", 1), TrailText);
     }
 

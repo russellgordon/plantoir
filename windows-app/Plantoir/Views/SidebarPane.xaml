@@ -78,6 +78,16 @@
                                               Visibility="{x:Bind MarkWarningVisibility, Mode=OneWay}"
                                               AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
                                               AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
+                                    <!-- A deploy set for later that failed (ruling 278.2): the red
+                                         circle, as one shape with the exclamation mark cut out of
+                                         it, so the shape is there in any one colour. In a contrast
+                                         theme that is the row's own (StatusColour.WearOnARow). The
+                                         cut is wider than in a bar's sign, to be seen at this size. -->
+                                    <PathIcon Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" Loaded="FailureCircle_Loaded"
+                                              Data="F0 M0,6 A6,6 0 1 1 12,6 A6,6 0 1 1 0,6 Z M5.3,2.8 H6.7 V6.9 H5.3 Z M5.15,8.8 A0.85,0.85 0 1 1 6.85,8.8 A0.85,0.85 0 1 1 5.15,8.8 Z"
+                                              Visibility="{x:Bind MarkFailureVisibility, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind MarkWords, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="{x:Bind MarkId, Mode=OneWay}" />
                                     <!-- Glasses, drawn: Segoe Fluent Icons has them (U+EB25) and
                                          Windows 10's Segoe MDL2 Assets does not. In a 12 by 12
                                          box, as its neighbours' font size is. -->

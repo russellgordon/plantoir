@@ -107,6 +107,23 @@ public class LinksChecklistUiTests
         Assert.Contains("publishForSection1: false", page);
     }
 
+    /// <summary>A page made visible while the list was up is left as it was, and said on a line of its own after what was published (ruling 273.3).</summary>
+    [UiFact]
+    public void APageThatChangedMeanwhileIsALineOfItsOwn()
+    {
+        using var app = new DrivenApp(WriteCourseWithAnOffer);
+        app.SelectSection(Code, 1);
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        app.Find(RowId(ClassPlace), "the class's row").AsCheckBox().Toggle();
+        File.WriteAllText(Path.Combine(app.WorkspacePath, "courses", Code, "Concepts", "Worksheet.md"),
+                          "---\npublishForSection1: true\n---\nQuestions.\n", new UTF8Encoding(false));
+        app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
+        // Its Name is the words alone, without the triangle.
+        Until(() => DrivenApp.TextsUnder(app.Window).Contains("Worksheet changed since it was checked, so it was left as it is."),
+              "no line of its own says that the worksheet was left as it is");
+        WindowPicture.IfAsked(app.Window, "links-checklist-left-alone");
+    }
+
     // Only some of the ticked pages published (#1184, ruling 225.G2).
 
     private const string LeftPart = "linksChecklistLeftPartWay";

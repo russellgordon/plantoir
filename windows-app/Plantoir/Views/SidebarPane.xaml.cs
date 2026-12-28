@@ -220,8 +220,12 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 && !MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MarkWarningVisibility => MarkIsAWarning ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
-    public string MarkGlyph => Mark switch
+    /// <summary>A deploy set for later that failed: the red circle, drawn beside the glyphs, and no triangle (ruling 278.2).</summary>
+    public bool MarkIsAFailure => Mark == SectionRowMark.DeployStopped && StoppedDeployFailed;
+    public Visibility MarkFailureVisibility => MarkIsAFailure ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The marks that are glyphs of the icon font; the ring, the glasses and the red circle are drawn beside it.</summary>
+    public string MarkGlyph => MarkIsAFailure ? "" : Mark switch
     {
         SectionRowMark.Deployed => Glyphs.CheckMark,
         SectionRowMark.DeployStopped or SectionRowMark.Problems => Glyphs.Warning,
@@ -268,6 +272,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
         Raise(nameof(MarkWarningVisibility));
+        Raise(nameof(MarkFailureVisibility));
         Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
@@ -287,7 +292,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// half six with the app closed. The sentence itself lives inside the
     /// section; this is only what points at it.</para>
     ///
-    /// <para><b>Failures only.</b> A scheduled publish that WORKED also leaves
+    /// <para><b>Only one that failed or was not started.</b> A scheduled publish that WORKED also leaves
     /// a record and a notice inside the section, and deliberately no badge
     /// here: one beside every section that published fine overnight is a badge
     /// nobody reads by Wednesday
@@ -305,6 +310,25 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             if (_publishStopped == value) return;
             _publishStopped = value;
             Raise(nameof(PublishStopped));
+            RaiseTheMark();
+        }
+    }
+
+    private bool _stoppedDeployFailed;
+    /// <summary>
+    /// Whether the deploy <see cref="PublishStopped"/> tells of failed, as
+    /// against one Plantoir did not start
+    /// (<see cref="ScheduledPublishOutcome.IsAFailure"/>): it chooses the
+    /// mark's shape and its words.
+    /// </summary>
+    public bool StoppedDeployFailed
+    {
+        get => _stoppedDeployFailed;
+        set
+        {
+            if (_stoppedDeployFailed == value) return;
+            _stoppedDeployFailed = value;
+            Raise(nameof(StoppedDeployFailed));
             RaiseTheMark();
         }
     }
@@ -367,24 +391,15 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>A course's row only: its unit plans may still be open (#1087).</summary>
     public Visibility WarningVisibility => PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;
 
-    // The stopped deploy's sentence is the mac's (SidebarView.stoppedPublishTooltip),
-    // word for word since #441 (v1.4.4). It names no date deliberately: the
-    // badge can stand for days if nobody dismisses it, and a hover that said
-    // "on Tuesday" would have to be right about WHICH Tuesday; the section's
-    // own notice carries the date in full. Then markerHelp, when the section's
-    // last build found problems — each sentence that applies, in that order.
-    public const string StoppedPublishWarning =
-        "A deploy that was set to happen on its own did not get through. " +
-        "Open this section to see what happened.";
-
     /// <summary>
-    /// ONE warning for both reasons (#734, <c>sectionMarker.rule</c>; #717 plan
-    /// review, MED 7): a stopped scheduled deploy, and problems the section's
-    /// last build found. It says each sentence that applies.
+    /// ONE mark for both reasons (#734, <c>sectionMarker.rule</c>; #717 plan
+    /// review, MED 7): a stopped scheduled deploy, which says whether it failed
+    /// or was not started (ruling 279), and problems the section's last build
+    /// found. It says each sentence that applies, in that order.
     /// </summary>
     private string WarningWords => string.Join(" ", new[]
     {
-        PublishStopped is not null ? StoppedPublishWarning : "",
+        PublishStopped is not null ? SectionRowMarkWording.Stopped(StoppedDeployFailed) : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
     }.Where(sentence => sentence.Length > 0));
 
@@ -1224,6 +1239,7 @@ public sealed partial class SidebarPane : UserControl
                 outcome is { } result && ScheduledPublishOutcome.NeedsAttention(result.Outcome)
                     ? result.When
                     : null;
+            row.StoppedDeployFailed = outcome is { } ended && ScheduledPublishOutcome.IsAFailure(ended.Outcome);
             // #734: the section's OWN Problems record has a row — from the
             // store's memory, never the disk; the store reads the files at the
             // moments one can have changed and says so (OnProblemsChanged).
@@ -1638,7 +1654,10 @@ public sealed partial class SidebarPane : UserControl
     public void OpenScheduleSheetForCapture(Course course, int section) => AskWhenToDeploy(course, section, null);
 
     /// <summary>A warning's triangle is drawn on a row: the one orange (<see cref="StatusColour.WearOnARow"/>).</summary>
-    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender);
+    private void WarningTriangle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((FontIcon)sender, StatusKind.Warning);
+
+    /// <summary>A failed deploy's circle is drawn on a row: the one red, by the same rule.</summary>
+    private void FailureCircle_Loaded(object sender, RoutedEventArgs e) => StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);
 
     /// <summary>
     /// Ask when to deploy, and set it — both for a brand-new schedule and
@@ -2873,10 +2892,10 @@ public sealed partial class SidebarPane : UserControl
             }
         }
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section) is not { } offer) return;
-        string? said;
+        Plantoir.Core.Assist.LinksChecklistSaid? said;
         if (!Plantoir.Core.Assist.LinksChecklistShowing.IsFresh(course, section))
-            said = Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
-                new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() });
+            said = new Plantoir.Core.Assist.LinksChecklistSaid(Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
+                new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() }));
         else
             said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, Plantoir.Core.Assist.LinksChecklistShowing.FromTheMenu, ShowDialogSafelyAsync,
                                                          () => TheFolderMovedUnderThisConfirmation(folder));
@@ -2886,7 +2905,7 @@ public sealed partial class SidebarPane : UserControl
         await ShowDialogSafelyAsync(new ContentDialog
         {
             Title = Plantoir.Core.Assist.LinksChecklistWording.MenuItem.TrimEnd('\u2026'),
-            Content = new TextBlock { Text = said, TextWrapping = TextWrapping.Wrap },
+            Content = LinksChecklistDialog.WhatWasSaid(said),
             CloseButtonText = "OK",
         });
     }

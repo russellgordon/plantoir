@@ -269,6 +269,7 @@ public sealed partial class TaskProgressView : UserControl
         DestinationChecklist.Visibility = Visibility.Collapsed;
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Visibility = Visibility.Collapsed;
+        MakeTheLineBold(false);
         PhaseText.Text = "Preparing to deploy…";
         _outcomeColour = Secondary;
         ColourTheOutcome();
@@ -348,6 +349,7 @@ public sealed partial class TaskProgressView : UserControl
         {
             OutcomeIcon.Visibility = Visibility.Collapsed;
             OutcomeMark.Visibility = Visibility.Collapsed;
+            MakeTheLineBold(false);
             PhaseText.Text = hasMilestones ? _runner.StepDescription : "Working…";
             Bar.IsIndeterminate = !hasMilestones;
             if (hasMilestones) Bar.Value = _runner.ProgressFraction * 100;
@@ -582,6 +584,7 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeIcon.Glyph = glyph;
         OutcomeIcon.Visibility = Visibility.Visible;
         OutcomeMark.Visibility = Visibility.Collapsed;
+        MakeTheLineBold(false);
         PhaseText.Text = label;
         _outcomeColour = colour;
         ColourTheOutcome();
@@ -589,14 +592,26 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>An outcome that is a problem: the red circle with an exclamation mark, in place of a glyph (ruling 222.8).</summary>
+    /// <summary>
+    /// An outcome that is a problem: the red circle with an exclamation mark, in
+    /// place of a glyph (ruling 222.8), then the words, bold and in the ordinary
+    /// text colour (ruling 278.4), as the share's sheet has them.
+    /// </summary>
     private void OutcomeWentWrong(string label, string? detail)
     {
-        Outcome(label, "", Critical, detail);
+        Outcome(label, "", Primary, detail);
+        MakeTheLineBold(true);
         OutcomeIcon.Visibility = Visibility.Collapsed;
         OutcomeMark.Children.Clear();
         OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));
         OutcomeMark.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The line is one text for every state: bold, and not faded, only while it says that a task ended badly.</summary>
+    private void MakeTheLineBold(bool bold)
+    {
+        PhaseText.FontWeight = bold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        PhaseText.Opacity = bold ? 1 : 0.7;
     }
 
     /// <summary>The colour of the outcome on screen: asked for again as the theme changes.</summary>
@@ -610,7 +625,6 @@ public sealed partial class TaskProgressView : UserControl
 
     /// <summary>"Cancelled" is a state and no problem, so it is in the ordinary text colour (the mac's #1005).</summary>
     private Brush Primary() => (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-    private Brush Critical() => StatusColour.Blocking();
     private Brush Success() => (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
     private Brush Secondary() => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 

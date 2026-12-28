@@ -126,8 +126,8 @@ public sealed class StatusColourTests
 
     /// <summary>
     /// A PC that turns dark in the evening: every colour set in code is set again.
-    /// The helper listens for the change, and no view asks it for a brush to keep,
-    /// but the progress panel, which draws its outcome again itself.
+    /// The helper listens for the change, and no view asks it for a brush to keep.
+    /// The progress panel draws its outcome's ordinary colours again itself.
     /// </summary>
     [Fact]
     public void EveryColourSetInCodeFollowsTheTheme()
@@ -136,12 +136,12 @@ public sealed class StatusColourTests
         Assert.Contains("element.ActualThemeChanged += (_, _) => draw();\n        element.Loaded += (_, _) => draw();\n        draw();", helper);
         Assert.Contains("else FollowTheTheme(element, () => Draw(element));", helper);
         Assert.Contains("Wear(line, kind?.ToString() ?? Nothing);", helper);
-        Assert.Contains("public static void WearOnARow(IconElement triangle) => Wear(triangle, OnARow);", helper);
+        Assert.Contains("public static void WearOnARow(IconElement sign, StatusKind kind) =>\n        Wear(sign, kind == StatusKind.Blocking ? BlockingOnARow : WarningOnARow);", helper);
         Assert.Contains("private static Brush Warning()", helper);
+        Assert.Contains("private static Brush Blocking()", helper);
 
         var brush = new Regex(@"StatusColour\.(Warning|Blocking)(Key)?\b|Status(Warning|Blocking)Brush""\]");
-        Assert.Equal(["TaskProgressView.xaml.cs: private Brush Critical() => StatusColour.Blocking();"],
-            Lines(() => { }).Where(line => line.File.EndsWith(".cs", StringComparison.Ordinal) && brush.IsMatch(line.Line)).Select(line => line.File + ": " + line.Line.Trim()));
+        Assert.Empty(Lines(() => { }).Where(line => line.File.EndsWith(".cs", StringComparison.Ordinal) && brush.IsMatch(line.Line)).Select(line => line.File + ": " + line.Line.Trim()));
 
         string panel = Source("TaskProgressView.xaml.cs");
         Assert.Contains("StatusColour.FollowTheTheme(this, ColourTheOutcome);", panel);
@@ -195,7 +195,8 @@ public sealed class StatusColourTests
     [InlineData("CourseSettingsView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
     [InlineData("TaskProgressView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
     [InlineData("WorkspacePickerView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
-    [InlineData("TaskProgressView.xaml.cs", "private Brush Critical() => StatusColour.Blocking();")]
+    [InlineData("DeployTokenRows.cs", "_panel.SavedTokenIsRefused ? StatusKind.Blocking")]
+    [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);")]
     [InlineData("NewCourseDialog.cs", "StatusColour.Wear(_validationText, StatusKind.Blocking);")]
     [InlineData("PlanShareDialog.cs", "StatusColour.Wear(line, StatusKind.Blocking);")]
     [InlineData("CopyAPageDialog.cs", "StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);")]
@@ -227,12 +228,13 @@ public sealed class StatusColourTests
     [InlineData("CourseSettingsView.xaml.cs", "UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), StatusKind.Warning);")]
     [InlineData("CourseSettingsView.xaml.cs", ".Replace(\"{new}\", interruptedTarget), StatusKind.Warning);")]
     [InlineData("CoverageTabView.cs", "StatusColour.Wear(symbol, StatusKind.Warning);")]
-    [InlineData("DeployTokenRows.cs", "_panel.NeedsAttention(now, TimeZoneInfo.Local) ? StatusKind.Warning : null);")]
+    [InlineData("DeployTokenRows.cs", "_panel.SavedTokenEnds(now, TimeZoneInfo.Local) ? StatusKind.Warning")]
+    [InlineData("LinksChecklistDialog.cs", "StatusColour.Say(line, warning, StatusKind.Warning);")]
     [InlineData("FormBuilders.cs", "StatusColour.Say(caption, text, StatusKind.Warning);")]
     [InlineData("NewCourseDialog.cs", "StatusColour.SayOrHide(_gradeWarningSlot, warning, StatusKind.Warning);")]
     [InlineData("PlanShareBarView.cs", "Glyph = Glyphs.Warning, FontSize = 14, IsTextScaleFactorEnabled = false }, StatusKind.Warning);")]
-    [InlineData("PlanShareTablesView.cs", "StatusColour.WearOnARow(triangle);")]
-    [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((FontIcon)sender);")]
+    [InlineData("PlanShareTablesView.cs", "StatusColour.WearOnARow(triangle, StatusKind.Warning);")]
+    [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((FontIcon)sender, StatusKind.Warning);")]
     [InlineData("StartOfYearSheetView.cs", "StatusColour.Say(warning, sheet.Warnings[i], StatusKind.Warning);")]
     public void WhatTheTeacherCanGoPastIsOrange(string file, string wears) => Assert.Contains(wears, Source(file));
 
@@ -244,6 +246,9 @@ public sealed class StatusColourTests
         Assert.Equal(2, sidebar.Split("Glyph=\"{x:Bind WarningGlyph}\" FontSize=\"12\" Loaded=\"WarningTriangle_Loaded\"").Length - 1);
         Assert.Contains("Visibility=\"{x:Bind MarkWarningVisibility, Mode=OneWay}\"", sidebar);
         Assert.Contains("Raise(nameof(MarkWarningVisibility));", Source("SidebarPane.xaml.cs"));
+        // Beside a section's triangle, and no third one: the red circle of a deploy that failed (ruling 278.2).
+        Assert.Equal(1, sidebar.Split("Loaded=\"FailureCircle_Loaded\"").Length - 1);
+        Assert.Contains("Visibility=\"{x:Bind MarkFailureVisibility, Mode=OneWay}\"", sidebar);
     }
 
     /// <summary>Colour is never the only sign: a caution has its triangle, and a problem beside a row or on a status line the red circle.</summary>

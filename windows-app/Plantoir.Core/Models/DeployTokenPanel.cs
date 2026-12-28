@@ -104,10 +104,12 @@ public sealed class DeployTokenPanel(
     /// <summary>The token works and nothing needs doing.</summary>
     public bool IsConnected(DateTimeOffset now, TimeZoneInfo timeZone) => EndState(now, timeZone) is DeployTokenEndState.None or DeployTokenEndState.Ends;
 
-    /// <summary>Something needs doing: the status line is in the caution colour.</summary>
-    public bool NeedsAttention(DateTimeOffset now, TimeZoneInfo timeZone) =>
-        Status == StatusKind.Answered && _answer!.Answer == "refused"
-        || EndState(now, timeZone) is DeployTokenEndState.EndsSoon or DeployTokenEndState.Ended;
+    /// <summary>The service refuses the saved token: the status line wears the red mark (ruling 278.1).</summary>
+    public bool SavedTokenIsRefused => Status == StatusKind.Answered && _answer!.Answer == "refused";
+
+    /// <summary>The saved token works but ends soon, or is past its end date: the status line wears the triangle.</summary>
+    public bool SavedTokenEnds(DateTimeOffset now, TimeZoneInfo timeZone) =>
+        EndState(now, timeZone) is DeployTokenEndState.EndsSoon or DeployTokenEndState.Ended;
 
     private DeployTokenEndState? EndState(DateTimeOffset now, TimeZoneInfo timeZone) =>
         Status == StatusKind.Answered && _answer!.Answer == "accepted"

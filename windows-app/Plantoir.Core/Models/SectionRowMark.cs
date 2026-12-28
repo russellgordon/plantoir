@@ -57,7 +57,7 @@ public enum SectionRowMark
     /// <summary>A checkmark: a deploy finished, and nobody has been back.</summary>
     Deployed,
 
-    /// <summary>The warning: a deploy set for later did not get through.</summary>
+    /// <summary>The stopped deploy's mark: one set for later failed, or was not started.</summary>
     DeployStopped,
 
     /// <summary>Glasses: its preview is built and open.</summary>
@@ -84,7 +84,7 @@ public static class SectionRowMarks
         return SectionRowMark.None;
     }
 
-    /// <summary>The newer of a finished deploy nobody has seen and one that did not get through; the failure when they are the same moment.</summary>
+    /// <summary>The newer of a finished deploy nobody has seen and one that did not get through; the stopped deploy's mark when they are the same moment.</summary>
     private static SectionRowMark? DeployNews(SectionRowFacts facts)
     {
         if (facts.UnseenDeployAt is not { } finished)
@@ -115,6 +115,17 @@ public static class SectionRowMarkWording
     public const string Deploying = "Deploying";
     public const string BuildingThePreview = "Building the preview";
     public const string PreviewOpen = "Preview is open";
+
+    public const string DeployFailed = "A deploy that was set to happen on its own failed. Open this section to see what happened.";
+    public const string DeployNotStarted = "A deploy that was set to happen on its own was not started. Open this section to see why.";
+
+    /// <summary>
+    /// The stopped deploy's words: one sentence for each of its two marks, so
+    /// that they tell the two apart as the shape does (ruling 279). Neither
+    /// names a date: the mark can stand for days, and the section's own notice
+    /// has the date in full.
+    /// </summary>
+    public static string Stopped(bool failed) => failed ? DeployFailed : DeployNotStarted;
 
     /// <summary>The ring's words; empty for any other mark.</summary>
     public static string Work(SectionRowMark mark) => mark switch

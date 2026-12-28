@@ -340,7 +340,7 @@ public sealed class PlanShareTablesView : UserControl
                 marked.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 marked.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 var triangle = new FontIcon { Glyph = Glyphs.Warning, FontSize = 12 };
-                StatusColour.WearOnARow(triangle);
+                StatusColour.WearOnARow(triangle, StatusKind.Warning);
                 marked.Children.Add(triangle);
                 Grid.SetColumn(words, 1);
                 marked.Children.Add(words);
