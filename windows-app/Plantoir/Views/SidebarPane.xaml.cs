@@ -1741,7 +1741,8 @@ public sealed partial class SidebarPane : UserControl
         body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));
         AutomationProperties.SetName(time, ScheduledDeploy.DeployAtLabel);
         body.Children.Add(time);
-        body.Children.Add(warning);
+        // The circle is there only while the line says the time has passed.
+        body.Children.Add(StatusColour.WithItsMarkWhenItFailed(warning));
         // #739 (the mac's #668): a deploy that happens on its own is the
         // easiest one to forget the cost of, so the SAVED settings' Netlify
         // destination says so here.
@@ -1773,9 +1774,10 @@ public sealed partial class SidebarPane : UserControl
         void Recheck()
         {
             var chosen = Chosen();
+            DateTime now = DateTime.Now;
             string? problem = chosen is null
                 ? "Pick a day."
-                : ScheduledDeploy.Problem(course, number, chosen.Value, DateTime.Now, Workspace.Settings.CloudflareAccountId,
+                : ScheduledDeploy.Problem(course, number, chosen.Value, now, Workspace.Settings.CloudflareAccountId,
                                           DeployTokenStates.Shared.Tokens);
             // #261: what this replaces, said before anything is written — read
             // by task name across the computer, never through a folder filter.
@@ -1783,10 +1785,17 @@ public sealed partial class SidebarPane : UserControl
                                TaskScheduling.MomentItWouldReplace(here, course.Code, number, at, DateTime.Now) is { } was
                 ? AssistWording.ScheduleReplaces(was.ToString("dddd d MMMM, h:mm tt"))
                 : null;
-            // Why it cannot be scheduled stops the teacher; what it replaces does not.
-            StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);
+            // Why it cannot be scheduled YET is a waiting line, grey with no mark;
+            // a time that has passed is red after the circle (rulings 286.2 and
+            // 287.2). What it replaces is a caution.
+            if (problem is null) StatusColour.SayOrHide(warning, replaces, StatusKind.Warning);
+            else
+            {
+                if (chosen is { } picked && ScheduledDeploy.TimeHasPassed(course, picked, now)) StatusColour.SayItFailed(warning, problem);
+                else StatusColour.SayWhyItWaits(warning, problem);
+                warning.Visibility = Visibility.Visible;
+            }
             DialogButtons.EnablePrimary(dialog, problem is null);
-
         }
 
         DateTime? Chosen() => day.Date is { } picked
