@@ -78,8 +78,9 @@ export function hashOf(text) {
 }
 
 // Whether a policy header lets an inline script with this text run. A header
-// can carry several policies joined with ", " (Netlify joins two _headers
-// blocks that way); each must allow it. A policy's script-src-elem, else its
+// can carry several policies joined with ", " (Netlify never makes one of two
+// _headers blocks: it sends the last matching block's alone, measured
+// 2026-12-28, #1230); each must allow it. A policy's script-src-elem, else its
 // script-src, else its default-src governs; with none, inline script runs.
 // 'unsafe-inline' counts only when the list names no hash and no nonce, as
 // CSP Level 3 says.

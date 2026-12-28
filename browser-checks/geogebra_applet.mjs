@@ -133,9 +133,13 @@ function policyFromHeadersFile() {
     return null
   }
   const found = []
+  // The site-wide rule's only: a site with a simulation has a second one, for
+  // static/phet/ alone (#1230).
+  let path = ""
   for (const line of text.split("\n")) {
+    if (line.startsWith("/")) path = line.trim()
     const match = /^\s+Content-Security-Policy:\s*(script-src 'self' 'unsafe-eval'.*)$/.exec(line)
-    if (match) found.push(match[1].trim())
+    if (match && path === "/*") found.push(match[1].trim())
   }
   return found.length === 1 ? found[0] : null
 }

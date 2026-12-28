@@ -7672,10 +7672,10 @@ else
     RENDERED_STATUS=0
     run_check node browser-checks/rendered_features.mjs --site "$RENDERED_SITE" ${PRINT_CHROME:+--chrome "$PRINT_CHROME"} \
       >/tmp/verify_rendered_features.log 2>&1 || RENDERED_STATUS=$?
+    rendered_allowed /tmp/verify_rendered_features.log
     # A checker that died before its DONE line leaves grep nothing to find,
     # which is grep's exit 1; `|| true` keeps that from ending the run under
     # pipefail before the fail line below can say so (#972).
-    rendered_allowed /tmp/verify_rendered_features.log
     RENDERED_DONE="$(grep '^DONE: ' /tmp/verify_rendered_features.log | tail -1 | sed 's/^DONE: //' || true)"
     RENDERED_NOT_RUN="$(grep '^DONE: ' /tmp/verify_rendered_features.log | tail -1 | sed -n 's/.*NOT run in \([^)]*\)).*/\1/p' || true)"
     if [[ "$RENDERED_STATUS" == "3" ]] && ! grep -q '^OK: ' /tmp/verify_rendered_features.log; then

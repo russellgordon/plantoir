@@ -571,11 +571,13 @@ def phet_tracking(site: Path) -> str:
 def phet_isolation(site: Path) -> str:
     headers = site / "_headers"
     text = headers.read_text(encoding="utf-8")
-    changed = re.sub(r"(?m)^/static/phet/\*\n(?:[ \t]+[^\n]*\n)+", "", text)
+    # The isolation rule only: a simulation's policy (#1230) is a second rule
+    # for the same path, and stays.
+    changed = re.sub(r"(?m)^/static/phet/\*\n[ \t]+Cross-Origin-Embedder-Policy:[^\n]*\n", "", text)
     if changed == text:
-        raise SystemExit("sabotage: the site's _headers has no /static/phet/* rule")
+        raise SystemExit("sabotage: the site's _headers has no /static/phet/* isolation rule")
     headers.write_text(changed, encoding="utf-8")
-    return "the /static/phet/* rule taken out of _headers"
+    return "the /static/phet/* isolation rule taken out of _headers"
 
 
 def phet_cropped(site: Path) -> str:

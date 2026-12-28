@@ -57,6 +57,17 @@ and anything a teacher put in static/). Only module specifiers: a
 `fetch("https://...")` is a network request, not a script source, and
 must not widen script-src.
 
+A site that carries a PhET simulation gets a SECOND rule, for static/phet/
+alone (#1230). PhET marks each greyed control in a simulation's hidden list for
+screen readers with onclick="return false", an inline handler the site-wide
+policy refuses, so a click a screen reader sent chose a greyed control. The
+second rule is the site-wide policy plus 'unsafe-hashes' and the hash of
+exactly that text: all it newly lets run is a script that says `return false`,
+and scripts the policy already names, as handlers. 'unsafe-inline' stays out,
+so the badge stays off there too. It has to come AFTER the site-wide rule:
+Netlify sends one policy, the last matching rule's, whichever is the narrower
+(measured 2026-12-28 on a test site, both orders).
+
 Extracted from scripts/deploy.py so both it and website/netlify_deploy.py
 (the plantoir.app marketing site's own Netlify deploy, which is exposed to
 the identical badge) can share one implementation instead of two copies
@@ -172,6 +183,16 @@ MANAGED_MARKER = (
     "# Plantoir: keeps Netlify's own ad badge off. Rewritten on every deploy; "
     "edit the lines outside this block, not these."
 )
+# The same for the second block, a simulation's own (#1230).
+SIMULATION_MARKER = (
+    "# Plantoir: lets a PhET simulation's greyed controls stay off. Rewritten on "
+    "every deploy; edit the lines outside this block, not these."
+)
+SIMULATION_PATH = "/static/phet/*"
+# Each block this module writes: its marker line, and the path line under it.
+_OUR_BLOCKS = {MANAGED_MARKER: "/*", SIMULATION_MARKER: SIMULATION_PATH}
+# The whole of the inline handler PhET sets on a greyed control.
+GREYED_CONTROL_HANDLER = "return false"
 _OUR_POLICY_PREFIX = "  Content-Security-Policy: script-src 'self' 'unsafe-eval'"
 
 
@@ -187,9 +208,9 @@ def _is_our_policy_pair(lines: list[str], index: int) -> bool:
 def _without_our_blocks(text: str) -> str:
     """`text` with every block this module wrote taken out, the rest kept.
 
-    Two shapes are ours. A MARKED block: the marker line, then `/*` and the
-    headers indented under it, of which our policy line (wherever it sits
-    among them) is ours; if the marker is not followed by `/*` at all, only
+    Two shapes are ours. A MARKED block: the marker line, then its path (`/*`, or
+    `/static/phet/*` for a simulation's, #1230) and the headers indented under it, of which our policy line (wherever it sits
+    among them) is ours; if the marker is not followed by its path at all, only
     the marker goes. And an OLD unmarked block, appended before the marker
     existed: a `/*` line, our policy line, and nothing else indented under
     it. Any header somebody else put under a `/*` keeps its `/*`: an
@@ -204,13 +225,14 @@ def _without_our_blocks(text: str) -> str:
     index = 0
     while index < len(lines):
         line = lines[index]
-        if line.rstrip() == MANAGED_MARKER:
+        if line.rstrip() in _OUR_BLOCKS:
+            our_path = _OUR_BLOCKS[line.rstrip()]
             index += 1
-            if index < len(lines) and lines[index].rstrip() == "/*":
-                # Our `/*` and every header indented under it. Our policy
+            if index < len(lines) and lines[index].rstrip() == our_path:
+                # Our path and every header indented under it. Our policy
                 # line goes wherever it sits among them (somebody may have
                 # put a header above it); any other header stays, under its
-                # own `/*`, so it is never left under the path before.
+                # own path, so it is never left under the path before.
                 theirs: list[str] = []
                 after = index + 1
                 while after < len(lines) and lines[after].startswith((" ", "\t")):
@@ -238,6 +260,25 @@ def _without_our_blocks(text: str) -> str:
     return "\n".join(collapsed).rstrip()
 
 
+def _has_a_simulation(public_dir: Path) -> bool:
+    """True when the built site carries a PhET simulation
+    (static/phet/<simulation>/index.html, scripts/phet.py)."""
+    for _ in public_dir.glob("static/phet/*/index.html"):
+        return True
+    return False
+
+
+def _simulation_block(policy_sources: str) -> str:
+    """The rule for a simulation's own files: the site-wide policy, and the
+    one inline handler PhET puts on a greyed control (#1230)."""
+    digest = hashlib.sha256(GREYED_CONTROL_HANDLER.encode("utf-8")).digest()
+    handler_hash = base64.b64encode(digest).decode("ascii")
+    return (
+        f"{SIMULATION_MARKER}\n{SIMULATION_PATH}\n"
+        f"  Content-Security-Policy: {policy_sources} 'unsafe-hashes' 'sha256-{handler_hash}';\n"
+    )
+
+
 def write_netlify_headers_file(public_dir: Path) -> int:
     """
     Write public/_headers with a Content-Security-Policy that covers only
@@ -254,9 +295,10 @@ def write_netlify_headers_file(public_dir: Path) -> int:
 
     Lines somebody else put in an existing _headers are kept. The block this
     function writes is MARKED and REPLACED on every call, never appended
-    again (#462): two `/*` policies would both be enforced, so an old block
-    still holding an old script's hash would block that script the day it
-    changed. Old unmarked blocks from before the marker are recognised by
+    again (#462): Netlify sends the last matching block's policy alone, so an
+    old block left last, holding an old script's hash, would block that script
+    the day it changed. A site with a PhET simulation gets a second marked
+    block after it, for static/phet/ alone (#1230). Old unmarked blocks from before the marker are recognised by
     their exact shape and replaced too. Written with LF line endings, so the
     same site gives the same bytes from a Mac and from Windows.
 
@@ -266,8 +308,12 @@ def write_netlify_headers_file(public_dir: Path) -> int:
     inline scripts the policy had to account for, purely for the deploy log.
     """
     hash_sources, host_sources = _collect_inline_script_policy(public_dir)
-    policy = "script-src 'self' 'unsafe-eval' " + " ".join(hash_sources + host_sources) + ";"
-    block = f"{MANAGED_MARKER}\n/*\n  Content-Security-Policy: {policy}\n"
+    policy_sources = "script-src 'self' 'unsafe-eval' " + " ".join(hash_sources + host_sources)
+    block = f"{MANAGED_MARKER}\n/*\n  Content-Security-Policy: {policy_sources};\n"
+    if _has_a_simulation(public_dir):
+        # After the site-wide rule, never before it: Netlify sends the last
+        # matching rule's policy, alone (#1230).
+        block = f"{block}\n{_simulation_block(policy_sources.rstrip())}"
 
     headers_path = public_dir / "_headers"
     try:
