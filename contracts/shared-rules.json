@@ -67111,8 +67111,7 @@
           "tooLateToRun",
           "courseWasBusy",
           "couldNotRunAsSetNow",
-          "earlierDeployStillWorking",
-          "newVersionWasBeingInstalled"
+          "earlierDeployStillWorking"
         ],
         "ruling": "278.2"
       },

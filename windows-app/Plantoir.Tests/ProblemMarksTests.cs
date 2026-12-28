@@ -159,7 +159,12 @@ public sealed class ProblemMarksTests : IDisposable
             Assert.True(ScheduledPublishOutcome.IsAFailure(kind) == failed.Contains(key), key);
             if (ScheduledPublishOutcome.NeedsAttention(kind)) needAttention.Add(key);
         }
-        Assert.Equal(needAttention.Order(StringComparer.Ordinal), failed.Concat(notStarted).Order(StringComparer.Ordinal));
+        // A kind only a PC has (scheduledPublishStopped.onlyOnWindows.kinds) is not in the shared lists,
+        // which the Mac walks kind by kind; here it is on the not-started side (IsAFailure false, above).
+        var onlyHere = ContractLoader.LoadJson("shared-rules.json")["scheduledPublishStopped"]!["onlyOnWindows"]!["kinds"]!
+            .AsObject().Select(pair => pair.Key).ToList();
+        Assert.Empty(onlyHere.Intersect(failed.Concat(notStarted)));
+        Assert.Equal(needAttention.Order(StringComparer.Ordinal), failed.Concat(notStarted).Concat(onlyHere).Order(StringComparer.Ordinal));
     }
 
     /// <summary>In the list the failed one is the circle and no triangle, and the row is told which it is each time it is read.</summary>
