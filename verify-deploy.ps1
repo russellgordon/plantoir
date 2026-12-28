@@ -66,7 +66,9 @@
     outright is put right by the next run's preflight), and the records this
     run wrote are deleted, so the
     course points at its own sites again. The sites it made are listed in the
-    Result block; nothing deletes them. Without it, the run publishes to the
+    Result block, and deleted at the end through each host's own API, only
+    when the name carries this run's random surname (#917).
+    Without it, the run publishes to the
     sites the section already has and asks nothing.
     A file a brand-new site does not yet serve as its check wants is asked
     for again every 5 s for up to 60 s (#743, the mac's #740). A plain run
@@ -77,8 +79,9 @@
     The rendered check on this PC only (#893, verify.sh's step 6h-r): the
     course's section with the fixture pages is deployed to a folder, opened in
     Edge and in Playwright's WebKit, and then every row is proven red on a
-    copy of it broken one way at a time. No web host is touched and no
-    credentials are needed. For a change to what a site renders.
+    copy of it broken one way at a time. No publishing host is touched and no
+    credentials are needed; the browsers' driver, a simulation and Google's
+    fonts still come from the network. For a change to what a site renders.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File verify-deploy.ps1 `
@@ -988,7 +991,7 @@ function Invoke-SecondDeploys {
 # headers a Netlify publish writes, every row in Edge and in WebKit, then every
 # row proven red on a copy broken one way at a time.
 function Invoke-RenderedHere {
-    Hdr "The rendered check on this PC, no web host (#893)"
+    Hdr "The rendered check on this PC, no publishing host (#893)"
     foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs') {
         $log = Join-Path $work "$test.log"
         $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 300
@@ -996,6 +999,14 @@ function Invoke-RenderedHere {
     }
     New-Item -ItemType Directory -Force -Path $folderTarget | Out-Null
     Set-Destination -Primary 'local_folder' -FolderPath $folderTarget
+    # A changed recipe: from scratch first (#630). Some of build_site's edits
+    # are made only when the scaffold is first copied, and the full run after
+    # this one will find nothing left to mirror.
+    if ($script:MirrorChanged.Count -gt 0) {
+        $scratch = Run-Launcher -Script 'preview.bat' -LauncherArgs @($Course, "$Section", '--full-rebuild', '--build-only') -LogFile (Join-Path $work 'rendered-here-rebuild.log') -TimeoutSeconds 1800
+        if ($scratch.ExitCode -ne 0) { No "the rendered check's site did not build from scratch with this checkout's recipe (exit $($scratch.ExitCode))"; return }
+        Ok "the recipe changed, so the section was rebuilt from scratch with it"
+    }
     $built = Run-Launcher -Script 'deploy.bat' -LauncherArgs @($Course, "$Section", '--to-folder', $folderTarget) -LogFile (Join-Path $work 'rendered-here-deploy.log') -TimeoutSeconds 1800
     $site = Join-Path $folderTarget "section$Section"
     # A build that failed is a failure, never a skip: the rows never ran.
@@ -1027,8 +1038,10 @@ function Invoke-RenderedHere {
     $log = Join-Path $work 'rendered-here-red.log'
     $red = Invoke-RenderedCheck @('--site', $site, '--expect-red', 'all') $log
     $seen = @(Get-LogLines $log '^OK: sabotage ').Count
-    if ($red.Status -eq 0 -and $seen -gt 0) { Ok "the rendered check sees every sabotage: $seen runs, each red for its own reason ($($red.Done))" }
+    # In every engine the rows ran in: a WebKit that is here must see them too.
+    if ($red.Status -eq 0 -and $seen -gt 0 -and $red.Engines -eq $run.Engines) { Ok "the rendered check sees every sabotage: $seen runs, each red for its own reason ($($red.Done))" }
     else { No "the rendered check did not see a sabotage, or saw it for the wrong reason (exit $($red.Status); $($red.Done))"; Write-LogLines $log '^(FAIL|SKIPPED): ' }
+    if ($red.WebKitMissing) { Skipped "the sabotages in Playwright's WebKit: $($red.WebKitMissing)" }
     $script:Measured += "the rendered check on this PC: $($run.Done)"
     $script:Measured += "its sabotages: $($red.Done)"
 }
@@ -1419,6 +1432,14 @@ function Restore-PlansState {
     }
 }
 
+# deploy.ps1's Credential Manager class, cut from it; $false when it is not there.
+function Import-LauncherCredentials([string]$LauncherFile = (Join-Path $PSScriptRoot 'deploy.ps1')) {
+    $launcher = [IO.File]::ReadAllText($LauncherFile) -replace "`r", ''
+    $class = [regex]::Match($launcher, "(?ms)^[ \t]*\`$CredCs = @'\n(.*?)\n'@")
+    if (-not $class.Success) { return $false }
+    if (-not ([Management.Automation.PSTypeName]'CredApi').Type) { Add-Type -TypeDefinition $class.Groups[1].Value -Language CSharp -IgnoreWarnings }
+    return $true
+}
 # deploy.ps1's own Credential Manager class and its own name for a folder, cut
 # from it, so this check cannot keep a password where the launcher would not
 # look. $false when either is no longer found there.
@@ -1427,10 +1448,8 @@ function Initialize-Plans([string]$LauncherFile = (Join-Path $PSScriptRoot 'depl
     $script:PlansMarker = Join-Path $WorkingFolder "courses\$Course\.cloudflare_sites\plans-$($script:PlansYear).json"
     $script:PlansSentinel = Join-Path $WorkingFolder "courses\.verify-deploy-plans.json"
     $launcher = [IO.File]::ReadAllText($LauncherFile) -replace "`r", ''
-    $class = [regex]::Match($launcher, "(?ms)^[ \t]*\`$CredCs = @'\n(.*?)\n'@")
     $folder = [regex]::Match($launcher, "(?ms)^if \(-not \(\[System\.Management\.Automation\.PSTypeName\]'Plantoir\.PathApi'\)\.Type\) \{\n.*?^\`$WORKDIR_ID = [^\n]+")
-    if (-not $class.Success -or -not $folder.Success) { return $false }
-    if (-not ([Management.Automation.PSTypeName]'CredApi').Type) { Add-Type -TypeDefinition $class.Groups[1].Value -Language CSharp -IgnoreWarnings }
+    if (-not $folder.Success -or -not (Import-LauncherCredentials $LauncherFile)) { return $false }
     Push-Location -LiteralPath $WorkingFolder
     try { $id = [string](& ([scriptblock]::Create($folder.Value + "`n`$WORKDIR_ID"))) } finally { Pop-Location }
     if ($id -cnotmatch '^[0-9a-f]{8}$') { return $false }
@@ -1446,6 +1465,124 @@ function Get-PlansCredential([scriptblock]$Ask = { [CredApi]::HasSecret($script:
     if ($answer -eq 1) { return 'kept' }
     if ($null -ne $answer -and $answer -eq 0) { return 'none' }
     return 'no answer'
+}
+
+# ------------------------------- a first publish's own sites (#712, #623, #917)
+# Defined ahead of the self-test, which runs them. What is moved aside, and
+# why no original can be lost, is told where the paths are listed, below.
+$script:HideRecord = @{}
+$script:HideSurname = ''
+$script:SitesMade = @()      # Kind, Name, Id (Netlify's site id, Cloudflare's account id), Surname
+$script:SitesReport = @()    # what the Result block says about each, deleted or not
+function Write-HideSentinel {
+    $entries = @(foreach ($key in $script:HideRecord.Keys) { @{ path = $key; original = $script:HideRecord[$key] } })
+    [IO.File]::WriteAllText($script:Sentinel, (ConvertTo-Json -InputObject @{ surname = $script:HideSurname; entries = $entries } -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+}
+function Test-AnythingHidden {
+    if (Test-Path -LiteralPath $script:Sentinel) { return $true }
+    foreach ($path in $script:FirstPublishState) { if (Test-Path -LiteralPath "$path.verify-deploy-hidden") { return $true } }
+    return $false
+}
+function Restore-FirstPublishState {
+    if (-not (Test-AnythingHidden)) { return }
+    $recorded = @{}
+    # The surname of the run that hid these records - this run's, or a killed
+    # earlier run's - never the current run's guess. '' deletes nothing.
+    $surname = ''
+    if (Test-Path -LiteralPath $script:Sentinel) {
+        try {
+            $said = Get-Content -LiteralPath $script:Sentinel -Raw -Encoding UTF8 | ConvertFrom-Json
+            $surname = [string]$said.surname
+            foreach ($entry in @($said.entries)) { if ($entry.path) { $recorded[[string]$entry.path] = [string]$entry.original } }
+        } catch { }
+    }
+    foreach ($path in $script:FirstPublishState) {
+        $hidden = "$path.verify-deploy-hidden"
+        $originalIsSafe = Test-Path -LiteralPath $hidden
+        $thereWasNone = $recorded[$path] -eq 'absent'
+        if ((Test-Path -LiteralPath $path) -and ($originalIsSafe -or $thereWasNone)) {
+            # What deploy.py wrote for the test's site. Its name, and the id the
+            # host's API deletes it by, are kept; then the record goes.
+            try {
+                $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+                $kind = ''; $id = ''
+                if ($path -like '*\.cloudflare_sites\*') { $kind = 'cloudflare'; $id = [string]$record.account_id }
+                elseif ($path -like '*\.netlify_sites\*' -or $path -like '*\.netlify_site.json') { $kind = 'netlify'; $id = if ($record.site_id) { [string]$record.site_id } else { [string]$record.id } }
+                $known = @($script:SitesMade | Where-Object { $_.Kind -eq $kind -and $_.Name -eq $record.name }).Count -gt 0
+                if ($kind -and $record.name -and -not $known) { $script:SitesMade += @{ Kind = $kind; Name = [string]$record.name; Id = $id; Surname = $surname } }
+            } catch { }
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        }
+        if ($originalIsSafe) {
+            try { Move-Item -LiteralPath $hidden -Destination $path -Force -ErrorAction Stop }
+            catch { Write-Host "  [warn] could not put $path back from $hidden - move it back by hand: $($_.Exception.Message)" -ForegroundColor Yellow; return }
+        } elseif ($recorded[$path] -eq 'hidden') {
+            Write-Host "  [warn] $path was recorded as moved aside but $hidden is not there; left as it is" -ForegroundColor Yellow
+        }
+    }
+    Remove-Item -LiteralPath $script:Sentinel -Force -ErrorAction SilentlyContinue
+    $script:HideRecord = @{}
+    Write-Host "  put the saved surname and the section's own site records back" -ForegroundColor DarkGray
+}
+# Moving them aside happens INSIDE the run's try (below), so the finally that
+# puts them back covers every exit path after it, Ctrl+C included.
+function Hide-FirstPublishState {
+    $script:HideSurname = $script:Surname
+    Write-HideSentinel
+    foreach ($path in $script:FirstPublishState) {
+        if (Test-Path -LiteralPath $path) {
+            try { Move-Item -LiteralPath $path -Destination "$path.verify-deploy-hidden" -Force -ErrorAction Stop }
+            catch { return "could not move $path aside: $($_.Exception.Message)" }
+            $script:HideRecord[$path] = 'hidden'
+        } else {
+            $script:HideRecord[$path] = 'absent'
+        }
+        Write-HideSentinel
+    }
+    return ""
+}
+# Deletes the sites a first publish made, through each host's own API: the twin
+# of verify-deploy.sh's delete_sites_made, by its test. Only a site whose record
+# deploy.py wrote while the originals were hidden (collected by the restore
+# above) AND whose name carries the random surname of the run that hid them is
+# ever touched: never the section's own, and never one found by listing an
+# account. A surname or an id that is not of the shape this script and the
+# hosts make sends nothing. The token goes on the request inside this process.
+function Send-SiteDelete([string]$Kind, [string]$Url) {
+    if (-not (Import-LauncherCredentials)) { return 0 }
+    $token = [CredApi]::ReadSecret("containerized-quartz-$Kind")
+    if (-not $token) { return 0 }
+    $said = Get-PlansAnswer -Url $Url -Bearer $token -Method 'DELETE'
+    $token = $null
+    return $said.Code
+}
+function Remove-SitesMade {
+    $labels = @{ netlify = 'Netlify site'; cloudflare = 'Cloudflare Pages project' }
+    foreach ($site in $script:SitesMade) {
+        $what = "$($labels[$site.Kind]) $($site.Name)"
+        if ($site.Surname -cnotmatch '^vd[a-z]{8}$') {
+            $script:SitesReport += "${what}: NOT deleted (the run that made it left no surname to check it against) - delete it by hand if it is a test site"
+            continue
+        }
+        if (-not $site.Name.ToLowerInvariant().Contains($site.Surname)) {
+            $script:SitesReport += "${what}: NOT deleted (its name does not carry the surname $($site.Surname) of the run that made it)"
+            continue
+        }
+        $url = ''
+        if ($site.Kind -eq 'netlify' -and $site.Id -match '^[0-9a-f-]{36}$') { $url = "https://api.netlify.com/api/v1/sites/$($site.Id)" }
+        if ($site.Kind -eq 'cloudflare' -and $site.Id -match '^[0-9a-f]{32}$' -and $site.Name -match '^[a-z0-9-]+$') { $url = "https://api.cloudflare.com/client/v4/accounts/$($site.Id)/pages/projects/$($site.Name)" }
+        $code = if ($url) { Send-SiteDelete $site.Kind $url } else { 0 }
+        if ($code -ge 200 -and $code -lt 300) { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), and DELETED (HTTP $code)" }
+        else { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), NOT deleted (HTTP $(if ($code) { $code } else { 'none' })) - delete it by hand" }
+    }
+    $script:SitesMade = @()
+}
+# Both, on every way out. Never by -RenderedHere, which reaches no publishing
+# host: what a killed first publish left stays for the next full run.
+function Complete-FirstPublish {
+    if ($RenderedHere) { return }
+    Restore-FirstPublishState
+    Remove-SitesMade
 }
 
 # ----------------------------------------------------------------- self-test
@@ -2104,6 +2241,10 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         Reset-Plan; Set-PlanStep 1 1 @('FAIL: engine [chromium]: required by PLANTOIR_REQUIRE_ENGINES and not here: no Edge', 'DONE: 0 OK, 1 FAIL in 0 s (stub)', 'ENGINES: webkit')
         $case = Measure-Rendered $only 'x'
         if ($case.Netlify -like 'Netlify: FAILED*') { Ok "an Edge that is not on this PC fails the host" } else { No "a missing Edge: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 1 (@('FAIL: quiz [chromium]: the answer did not show') + $noWebKit)
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED*' -and ($case.Failures -join ' ') -like '*a row FAILED*') { Ok "a missing WebKit beside a row that failed in Edge is still the host's failure" }
+        else { No "a missing WebKit and a failed row: $($case.Words)" }
         Reset-Plan; Set-PlanStep 1 0 (Get-GoodLines 'webkit')
         $case = Measure-Rendered $only 'x'
         if ($case.Netlify -like 'Netlify: FAILED*') { Ok "a checker that passed without saying it ran in Edge fails the host" } else { No "a run not in Edge: $($case.Words)" }
@@ -2281,6 +2422,49 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
             if ($reply -ceq $c[1]) { Ok $c[2] } else { No "$($c[2]): '$reply' would be typed" }
         }
         $WorkingFolder = $folderBefore
+
+        Hdr "Self-test - a first publish's own sites, deleted by name only (#917, the mac's #712)"
+        $fp = Join-Path $st 'first-publish'
+        $script:Sentinel = Join-Path $fp 'sentinel.json'
+        $netlifyRecord = Join-Path $fp '.netlify_sites\section1.json'; $cloudflareRecord = Join-Path $fp '.cloudflare_sites\section1.json'
+        $script:FirstPublishState = @((Join-Path $fp 'profile.json'), $netlifyRecord, $cloudflareRecord)
+        $siteId = '01234567-89ab-cdef-0123-456789abcdef'; $accountId = '0123456789abcdef0123456789abcdef'
+        $surnameBefore = $script:Surname
+        $mine = 'ics3u-s1-2026-vdabcdefgh'
+        $deleteNetlify = "netlify https://api.netlify.com/api/v1/sites/$siteId"
+        $deleteCloudflare = "cloudflare https://api.cloudflare.com/client/v4/accounts/$accountId/pages/projects/$mine"
+        # Name of the site made, the hosts' answer, who puts things back, the
+        # requests wanted, and what the report says.
+        foreach ($c in @(
+            @($mine, 204, 'this run', @($deleteNetlify, $deleteCloudflare), 'and DELETED (HTTP 204)', "both sites this run made are deleted, by their own ids, and nothing else is asked for"),
+            @($mine, 204, 'the next run', @($deleteNetlify, $deleteCloudflare), 'and DELETED (HTTP 204)', "a killed run's sites are matched against ITS surname, kept in the sentinel"),
+            @($mine, 403, 'this run', @($deleteNetlify, $deleteCloudflare), 'NOT deleted (HTTP 403) - delete it by hand', "a host that refuses is said, never taken as deleted"),
+            @('ics3u-s1-2026-teacher', 204, 'this run', @(), 'its name does not carry the surname vdabcdefgh', "a site whose name does not carry the run's surname is never touched"),
+            @($mine, 204, 'a sentinel with no surname', @(), 'left no surname to check it against', "with no surname to check against, nothing is deleted"),
+            @("$mine/../own", 204, 'this run', @($deleteNetlify), 'NOT deleted (HTTP none)', "a Cloudflare name that is not a project's name sends nothing")
+        )) {
+            if (Test-Path -LiteralPath $fp) { Remove-Item -LiteralPath $fp -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $netlifyRecord), (Split-Path -Parent $cloudflareRecord) | Out-Null
+            [IO.File]::WriteAllText($netlifyRecord, '{"name": "own-testing", "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"}', $noBom)
+            [IO.File]::WriteAllText($cloudflareRecord, '{"name": "own-testing", "account_id": "ffffffffffffffffffffffffffffffff"}', $noBom)
+            $script:HideRecord = @{}; $script:SitesMade = @(); $script:SitesReport = @(); $script:Asked = @()
+            $script:Surname = 'vdabcdefgh'
+            $problem = Hide-FirstPublishState
+            [IO.File]::WriteAllText($netlifyRecord, "{`"name`": `"$($c[0])`", `"id`": `"$siteId`"}", $noBom)
+            [IO.File]::WriteAllText($cloudflareRecord, "{`"name`": `"$($c[0])`", `"account_id`": `"$accountId`"}", $noBom)
+            if ($c[2] -ne 'this run') { $script:HideRecord = @{}; $script:HideSurname = ''; $script:Surname = 'Testing' }
+            if ($c[2] -eq 'a sentinel with no surname') { [IO.File]::WriteAllText($script:Sentinel, [IO.File]::ReadAllText($script:Sentinel).Replace('vdabcdefgh', ''), $noBom) }
+            & {
+                function Send-SiteDelete([string]$Kind, [string]$Url) { $script:Asked += "$Kind $Url"; return $c[1] }
+                Complete-FirstPublish
+                Complete-FirstPublish   # the finally's second call changes nothing
+            }
+            $ownBack = [IO.File]::ReadAllText($netlifyRecord).Contains('own-testing') -and [IO.File]::ReadAllText($cloudflareRecord).Contains('own-testing') -and -not (Test-Path -LiteralPath $script:Sentinel)
+            if (-not $problem -and $ownBack -and ($script:Asked -join ' | ') -ceq ($c[3] -join ' | ') -and $script:SitesReport.Count -eq 2 -and ($script:SitesReport -join ' ').Contains($c[4])) { Ok $c[5] }
+            else { No "$($c[5]): own records back $ownBack, asked: $($script:Asked -join ' | ') said: $($script:SitesReport -join ' | ') $problem" }
+        }
+        $script:Surname = $surnameBefore
+        $script:HideRecord = @{}; $script:HideSurname = ''; $script:SitesReport = @()
 
         # ---- the unit plans leg (#824): its real functions, a stand-in
         # launcher and a stand-in Cloudflare. The stop cases are those of
@@ -2559,6 +2743,10 @@ server.serve_forever()
     exit 0
 }
 if ($SelfTest) { Invoke-SelfTest }
+if ($RenderedHere -and $FirstPublish) {
+    Write-Host "-RenderedHere reaches no publishing host, so it cannot go with -FirstPublish." -ForegroundColor Red
+    exit 1
+}
 
 # ------------------------------------------------------------------ preflight
 Hdr "Preflight - refuse clearly rather than half-running"
@@ -2741,71 +2929,11 @@ $script:FirstPublishState = @(
     (Join-Path $WorkingFolder "courses\$Course\section$Section\.netlify_site.json")
 )
 $script:Sentinel = Join-Path $WorkingFolder "courses\.verify-deploy-first-publish.json"
-$script:SitesWritten = @()
-$script:HideRecord = @{}
-function Write-HideSentinel {
-    $entries = @(foreach ($key in $script:HideRecord.Keys) { @{ path = $key; original = $script:HideRecord[$key] } })
-    [IO.File]::WriteAllText($script:Sentinel, (ConvertTo-Json -InputObject @{ entries = $entries } -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
-}
-function Test-AnythingHidden {
-    if (Test-Path -LiteralPath $script:Sentinel) { return $true }
-    foreach ($path in $script:FirstPublishState) { if (Test-Path -LiteralPath "$path.verify-deploy-hidden") { return $true } }
-    return $false
-}
-function Restore-FirstPublishState {
-    if (-not (Test-AnythingHidden)) { return }
-    $recorded = @{}
-    if (Test-Path -LiteralPath $script:Sentinel) {
-        try {
-            $said = Get-Content -LiteralPath $script:Sentinel -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($entry in @($said.entries)) { if ($entry.path) { $recorded[[string]$entry.path] = [string]$entry.original } }
-        } catch { }
-    }
-    foreach ($path in $script:FirstPublishState) {
-        $hidden = "$path.verify-deploy-hidden"
-        $originalIsSafe = Test-Path -LiteralPath $hidden
-        $thereWasNone = $recorded[$path] -eq 'absent'
-        if ((Test-Path -LiteralPath $path) -and ($originalIsSafe -or $thereWasNone)) {
-            # What deploy.py wrote for the test's site. Its name is kept for
-            # the Result block, then the record goes.
-            try {
-                $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
-                $kind = if ($path -like '*cloudflare_sites*') { 'Cloudflare Pages project' } elseif ($path -like '*netlify*') { 'Netlify site' } else { '' }
-                if ($kind -and $record.name) { $script:SitesWritten += "$kind $($record.name)" }
-            } catch { }
-            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-        }
-        if ($originalIsSafe) {
-            try { Move-Item -LiteralPath $hidden -Destination $path -Force -ErrorAction Stop }
-            catch { Write-Host "  [warn] could not put $path back from $hidden - move it back by hand: $($_.Exception.Message)" -ForegroundColor Yellow; return }
-        } elseif ($recorded[$path] -eq 'hidden') {
-            Write-Host "  [warn] $path was recorded as moved aside but $hidden is not there; left as it is" -ForegroundColor Yellow
-        }
-    }
-    Remove-Item -LiteralPath $script:Sentinel -Force -ErrorAction SilentlyContinue
-    $script:HideRecord = @{}
-    Write-Host "  put the saved surname and the section's own site records back" -ForegroundColor DarkGray
-}
-# Moving them aside happens INSIDE the run's try (below), so the finally that
-# puts them back covers every exit path after it, Ctrl+C included.
-function Hide-FirstPublishState {
-    Write-HideSentinel
-    foreach ($path in $script:FirstPublishState) {
-        if (Test-Path -LiteralPath $path) {
-            try { Move-Item -LiteralPath $path -Destination "$path.verify-deploy-hidden" -Force -ErrorAction Stop }
-            catch { return "could not move $path aside: $($_.Exception.Message)" }
-            $script:HideRecord[$path] = 'hidden'
-        } else {
-            $script:HideRecord[$path] = 'absent'
-        }
-        Write-HideSentinel
-    }
-    return ""
-}
-if (Test-AnythingHidden) {
-    Restore-FirstPublishState
+if (-not $RenderedHere -and (Test-AnythingHidden)) {
+    Complete-FirstPublish
     Ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
-    $script:SitesWritten = @()
+    foreach ($line in $script:SitesReport) { Write-Host "    $line" }
+    $script:SitesReport = @()
 }
 $script:Surname = 'Testing'
 if ($FirstPublish) {
@@ -2916,7 +3044,8 @@ if ($haveCloudflare) { Ok "Cloudflare credentials present" } else { Skipped "no 
 
 # The unit plans leg's names, and what a run killed half way through it left.
 $plansReady = $false
-if ($haveCloudflare) {
+# Never by -RenderedHere: putting it back can delete the leg's own site.
+if ($haveCloudflare -and -not $RenderedHere) {
     $plansReady = Initialize-Plans
     if ($plansReady -and (Test-Path -LiteralPath $script:PlansSentinel)) {
         Restore-PlansState
@@ -3198,7 +3327,7 @@ function Check-ServedCase([string]$What, [string]$Site) {
 # preflight.
 
 # Every address a publish answered at, for the Result block: a FIRST-publish
-# run creates them, and nothing deletes them.
+# run creates them, and deletes them at its end (Remove-SitesMade).
 $script:SitesUsed = @()
 function Note-Site([string]$Url) { if ($Url -and $script:SitesUsed -notcontains $Url) { $script:SitesUsed += $Url } }
 
@@ -3341,7 +3470,7 @@ if ($FirstPublish) {
     $hideProblem = Hide-FirstPublishState
     if ($hideProblem) {
         No "FIRST publish: $hideProblem - refusing to publish, and putting back what was moved"
-        Restore-FirstPublishState
+        Complete-FirstPublish
         $script:ReachedTheEnd = $true
         exit 1
     }
@@ -3370,7 +3499,7 @@ if ($RenderedHere) {
     Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' })"
     Write-Host "  logs: $work"
     foreach ($f in $script:Failures) { Write-Host "    - $f" -ForegroundColor Red }
-    Write-Host "  RENDERED HERE ONLY: no web host was touched, so nothing about publishing was proved"
+    Write-Host "  RENDERED HERE ONLY: no publishing host was touched, so nothing about publishing was proved"
     if ($script:Fail -gt 0) { exit 1 }
     exit 0
 }
@@ -3874,10 +4003,10 @@ if ($haveNetlify -and $haveCloudflare) {
 
 # ------------------------------------------------------------------ finishing
 $script:ReachedTheEnd = $true
-# Put a first publish's surname and records back BEFORE the Result block, so
+# Put a first publish's surname and records back, and delete the sites it made, BEFORE the Result block, so
 # the names of the sites it made can be listed in it. The finally below does
 # it again, harmlessly, on every other exit path.
-Restore-FirstPublishState
+Complete-FirstPublish
 Hdr "Result"
 Write-Host "  $($script:Pass) passed, $($script:Fail) failed, $($script:Skip) skipped"
 Write-RenderedResult
@@ -3889,10 +4018,10 @@ if ($script:Measured.Count -gt 0) {
 Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' }); $($script:MirrorChanged.Count) file(s) mirrored into the folder"
 Write-Host "  runtime: $($script:Runtime)"
 if ($script:SitesUsed.Count -gt 0) {
-    Write-Host "  published to$(if ($FirstPublish) { ' (CREATED by this first-publish run; nothing deletes them)' }):"
+    Write-Host "  published to$(if ($FirstPublish) { ' (the sites this first-publish run made, deleted at its end as said below)' }):"
     foreach ($site in $script:SitesUsed) { Write-Host "    $site" }
 }
-foreach ($site in $script:SitesWritten) { Write-Host "    record removed from the course: $site" }
+foreach ($line in $script:SitesReport) { Write-Host "    $line" }
 Write-Host "  logs: $work"
 if ($script:Fail -gt 0) {
     Write-Host "  Failures:" -ForegroundColor Red
@@ -3905,7 +4034,9 @@ exit 0
 }
 finally {
     if ($script:PlansState) { Restore-PlansState }
-    Restore-FirstPublishState
+    $reported = $script:SitesReport.Count
+    Complete-FirstPublish
+    foreach ($line in @($script:SitesReport | Select-Object -Skip $reported)) { Write-Host "  $line" }
     # Before the settings go back: taking the pages out edits the settings too.
     Remove-RenderedPages
     Restore-Config

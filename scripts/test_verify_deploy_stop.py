@@ -489,8 +489,8 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertIn("Judge-LiveReload", self.function(name))
             self.assertNotIn("ws://localhost", self.function(name))
         signature = self.rules["buildFreshness"]["previewBuild"]["signature"]
-        for key in ("scriptTag", "client", "between"):
-            self.assertIn(f"$signature.{key}", self.function("Get-LiveReloadRule"))
+        self.assertIn('    return [regex]::Escape($signature.scriptTag) + "[$between]*" + [regex]::Escape($signature.client)\n', self.function("Get-LiveReloadRule"))
+        self.assertIn("foreach ($character in $signature.between) {", self.function("Get-LiveReloadRule"))
         for byte in signature["between"]:
             self.assertEqual(len(byte), 1)
         # The pattern as the function builds it finds the client as Quartz writes it.
@@ -512,6 +512,35 @@ class WindowsRenderedTests(unittest.TestCase):
     def test_a_second_deploy_is_judged_on_every_run(self):
         self.assertNotIn("FirstPublish", self.function("Invoke-SecondDeploys") + self.function("Judge-SecondDeploy"))
         self.in_order(self.function("Invoke-SecondDeploys"), "settling before the second deploy", "$settled.ExitCode -ne 0", "a second deploy with nothing changed", "Judge-SecondDeploy")
+
+    def test_rendered_here_reaches_no_publishing_host(self):
+        # Both of these can end in a DELETE.
+        for call in ("Initialize-Plans", "Complete-FirstPublish"):
+            before = self.live[:self.live.index(call)].rstrip().split("\n")
+            self.assertRegex("\n".join(before[-2:]), r"if \([^\n]*-not \$RenderedHere\b")
+        self.assertIn("    if ($RenderedHere) { return }\n    Restore-FirstPublishState\n    Remove-SitesMade\n", self.function("Complete-FirstPublish"))
+        self.assertNotRegex(self.live, r"(?m)^ *(Restore-FirstPublishState|Remove-SitesMade)\b")
+        self.assertIn("if ($RenderedHere -and $FirstPublish) {", self.live)
+        here = self.function("Invoke-RenderedHere")
+        self.assertNotRegex(here, r"--target|Invoke-RenderedSection|Invoke-SecondDeploys|Get-Plans")
+
+    def test_rendered_here_rebuilds_from_scratch_after_a_new_recipe(self):
+        self.in_order(self.function("Invoke-RenderedHere"), "if ($script:MirrorChanged.Count -gt 0) {", "'--full-rebuild', '--build-only'",
+                      "if ($scratch.ExitCode -ne 0) { No ", "'--to-folder'")
+
+    def test_only_a_site_this_run_made_is_deleted(self):
+        delete = self.function("Remove-SitesMade")
+        self.in_order(delete, "foreach ($site in $script:SitesMade)", "-cnotmatch '^vd[a-z]{8}$'", ".Contains($site.Surname)", "Send-SiteDelete ")
+        self.assertEqual(delete.count("Send-SiteDelete "), 1)
+        self.assertEqual(delete.count("            continue\n"), 2)
+        # Sites come from the records alone, and the surname from the sentinel.
+        self.assertEqual(len(re.findall(r"\$script:SitesMade \+= ", self.windows)), 1)
+        self.assertIn("Surname = $surname }", self.function("Restore-FirstPublishState"))
+        self.assertIn("$surname = [string]$said.surname", self.function("Restore-FirstPublishState"))
+        self.assertIn("'vd' + (-join (1..8 ", self.live)
+        # A request to delete is sent in two places: here, and the plans leg's.
+        code = "\n".join(line for line in self.windows.split("\n") if not line.lstrip().startswith("#"))
+        self.assertEqual(code.count("'DELETE'"), 2)
 
     def test_the_new_code_is_ascii(self):
         # Windows PowerShell 5.1 reads a file with no byte-order mark as ANSI.

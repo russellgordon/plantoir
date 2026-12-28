@@ -3378,8 +3378,11 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
   with the runtime's own Node and npm into `%LOCALAPPDATA%\Plantoir-dev\browsers`,
   never into a teacher's runtime. `verify-deploy.ps1` runs it in its preflight.
 - **`-RenderedHere`** is `verify.sh`'s step 6h-r: a folder deploy, every row in
-  Edge and WebKit, then every sabotage. It touches no web host and needs no
-  credentials. For a change to what a site renders.
+  Edge and WebKit, then every sabotage. It touches no publishing host and needs no
+  credentials (the driver, a simulation and Google's fonts still come from the
+  network), and it leaves what a killed full run borrowed for the next full run.
+  A changed recipe is built from scratch first (#630). A WebKit that is here
+  must see every sabotage too; one that is not is a skip, by name. For a change to what a site renders.
 - A fixture page that never answers makes the host read `FAILED`, where the
   mac counts the failure and may still say `checked`.
 - The og:image is fetched after the wait for Cloudflare's production address.
@@ -3387,9 +3390,10 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
 `-SelfTest` has the mac's cases for all of it, with byte-for-byte copies of
 `pages.py` and `checker.py`; `WindowsRenderedTests` in
 `scripts/test_verify_deploy_stop.py` holds the copies, the host list, the order
-of the run and the contract's rules together from either platform. Not on
-Windows, and in neither issue: deleting the sites a first publish made (the
-Result block names them), a section with no front page, a course kept for
+of the run and the contract's rules together from either platform. `-FirstPublish` deletes the sites it
+made as the mac's does (`Remove-SitesMade`): a record written while the
+originals were aside, and a name carrying that run's random surname. Not on
+Windows, and in neither issue: a section with no front page, a course kept for
 reference, and the recipe asked again at the end.
 
 The owner, 2026-10-19, after #594 (Mermaid drawn as source text on every
