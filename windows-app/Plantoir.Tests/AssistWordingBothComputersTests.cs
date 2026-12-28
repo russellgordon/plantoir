@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Plantoir.Core.Assist;
 using Xunit;
 
@@ -62,6 +63,37 @@ public class AssistWordingBothComputersTests : IDisposable
         string said = Tools().CheckSection("ICS4Y", 1).Detail();
         Assert.Contains("This working folder has no courses in it yet. Add one in Plantoir, and it will appear here.", said);
         Assert.DoesNotContain("no course called", said);
+    }
+
+    [Fact]
+    public void ADateThatCannotBeReadShowsWhatToWrite()
+    {
+        Course("ICS3U");
+        Assert.Contains("“someday” isn’t a date date can use. Give it as YYYY-MM-DD, for example 2026-09-15.",
+                        Tools().PlanPublishClassOn("ICS3U", 1, "someday").Detail());
+    }
+
+    [Fact]
+    public void AVisiblePageNothingLinksToIsListedUnderTheHeading()
+    {
+        Course("ICS3U");
+        string concepts = Path.Combine(_folder, "courses", "ICS3U", "Concepts");
+        Directory.CreateDirectory(concepts);
+        File.WriteAllText(Path.Combine(concepts, "Loops.md"), "---\npublishForSection1: true\n---\nAbout loops.\n");
+        Assert.Contains("1 visible page is linked from nowhere. Students can still reach these through the site’s explorer, " +
+                        "and no publish or hide rule that follows links will ever touch them:",
+                        Tools().CheckSection("ICS3U", 1).Detail());
+    }
+
+    /// <summary>At the plan and at the act, which look for the unit's pages separately.</summary>
+    [Fact]
+    public async Task AUnitWithNoClassPagesIsSaidPlainly()
+    {
+        Course("ICS3U");
+        const string expected = "I can’t find any class pages in Unit 9 of ICS3U Section 1.";
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher());
+        Assert.Equal(expected, workspace.PlanWholeUnit("ICS3U", 1, 9, publishing: false).ErrorMessage);
+        Assert.Equal(expected, (await workspace.ApplyWholeUnit("ICS3U", 1, 9, publishing: false, preview: false)).Message);
     }
 
     [Fact]

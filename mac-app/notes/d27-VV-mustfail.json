@@ -130,5 +130,60 @@
    "AssistContractTests"
   ],
   "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistPublishPlan.swift",
+  "find": "return AssistWording.unreadableDate(raw, for: which)",
+  "replace": "return \"“\\(raw)” is not a date.\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testATimeAndADateThatCannotBeRead",
+  "what": "the unreadable date is typed at its place again"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "lines.append(AssistWording.visiblePagesLinkedFromNowhere(orphans.count))",
+  "replace": "lines.append(\"\\(orphans.count) visible pages have no links to them:\")",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testAStrandedPageIsStillReported",
+  "what": "the heading over stranded pages is typed at its place again"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistPublishPlan.swift",
+  "find": "return AssistWording.unreadableTime(raw)",
+  "replace": "return \"“\\(raw)” is not a time.\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testATimeAndADateThatCannotBeRead",
+  "what": "the unreadable time is typed at its place again"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistPublishPlan.swift",
+  "find": "return AssistWording.noSuchCourse(code, courses: courses)",
+  "replace": "return \"No course is called \\(code).\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testACourseThatIsNotHereListsTheCoursesThatAre",
+  "what": "a course that is not here is said in other words at its place"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "AssistWording.scheduleDeployCard(code + sectionWords, to: destination, at: when)",
+  "replace": "\"Set a deploy of \\(code) to \\(destination) at \\(when).\"",
+  "classes": [
+   "AssistSettingsFreshnessTests"
+  ],
+  "mustFail": "testTheCardAndTheAnswerNeverAskForACable",
+  "what": "the card is typed in the runner again"
  }
 ]

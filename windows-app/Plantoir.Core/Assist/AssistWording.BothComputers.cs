@@ -25,7 +25,8 @@ public static partial class AssistWording
     /// <summary><c>platformWording.assistantSettings.windows</c>: a Mac says "Plantoir" for "File".</summary>
     private const string AssistantSettingsOnThisPlatform = "File ▸ Settings ▸ Assistant";
 
-    // The three below are the contract's text, placeholders and all.
+    // The three below are the contract's text, placeholders and all
+    // (`{place}` is the contract's `{course} Section {section}`).
     private const string ScheduledDeployNeedsTheComputerAwakeContract =
         "This {machine} has to be {awakeThen} Plantoir cannot wake it up. To cancel the deploy, ask me.";
 

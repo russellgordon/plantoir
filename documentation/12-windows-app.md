@@ -11246,7 +11246,7 @@ and the empty pane's "New Course…" came with 2A.
   class-dates card's **Enter Class Dates** / **Not Now** — moved to the
   trailing end, commit button first as Windows orders a pair — and **Save and
   Continue**. The assistant's one-time reminder now says where: "…in File ▸
-  Settings, under Assistant."
+  Settings ▸ Assistant."
 - **Nothing below 12 effective pixels.** Why 12 and not a conversion: 12 is
   Fluent's **Caption**, the smallest style in Windows' type ramp and the size
   the app's captions already use. Points on the mac are logical pixels (body
