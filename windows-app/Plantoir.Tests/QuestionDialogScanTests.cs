@@ -543,6 +543,7 @@ public class QuestionDialogScanTests
     [InlineData("Views/HideStoppedAtDeployDialog.cs", "internal static ContentDialog Make(", "Title = stopped.Title,")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     [InlineData("Views/CourseSettingsView.Connections.cs", "private async Task ChangeTheConnections(", "Title = said.Title,")]
+    [InlineData("Views/CourseSettingsView.LeftPartWay.cs", "private async Task<SaveThatStopped?> SayTheChangeLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {
         string drawn = Drawn(file, signature);

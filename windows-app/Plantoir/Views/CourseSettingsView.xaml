@@ -12,6 +12,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -34,9 +35,32 @@
             </Button>
         </Grid>
 
+        <!-- #1070 (ruling 240.1): only some of a change of the whole course was
+             made. The section page's own line, above the tabs, so it is seen on
+             either; its buttons and words are the same, set in code. -->
+        <Grid x:Name="ChangeLeftPartWayNotice" Grid.Row="1" Margin="12,8,12,0" Padding="16,8" ColumnSpacing="8" Visibility="Collapsed"
+              Background="{ThemeResource InfoBarWarningSeverityBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}"
+              BorderBrush="{ThemeResource InfoBarBorderBrush}" BorderThickness="{ThemeResource InfoBarBorderThickness}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                      Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}" />
+            <TextBlock x:Name="ChangeLeftPartWayText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="changeLeftPartWayNotice" />
+            <Button x:Name="ChangeLeftPartWayFinish" Grid.Column="2" Style="{ThemeResource AccentButtonStyle}"
+                    Click="ChangeLeftPartWayFinish_Click"
+                    AutomationProperties.AutomationId="changeLeftPartWayFinish" />
+            <Button x:Name="ChangeLeftPartWayPutBack" Grid.Column="3" Click="ChangeLeftPartWayPutBack_Click"
+                    AutomationProperties.AutomationId="changeLeftPartWayPutBack" />
+        </Grid>
+
         <!-- The section page's bar for the same job (unitPlanning.tab.rejected:
              not a TabView). Its words are the contract's, set in code. -->
-        <SelectorBar x:Name="CourseTabs" Grid.Row="1" Margin="8,4,8,0" Visibility="Collapsed"
+        <SelectorBar x:Name="CourseTabs" Grid.Row="2" Margin="8,4,8,0" Visibility="Collapsed"
                      SelectionChanged="CourseTabs_SelectionChanged"
                      AutomationProperties.AutomationId="courseTabs">
             <SelectorBarItem x:Name="SettingsTabItem" IsSelected="True"
@@ -47,7 +71,7 @@
 
         <!-- The chosen tab: the settings, or the Planning tab, added in code
              the first time it is chosen. -->
-        <Grid x:Name="TabArea" Grid.Row="2" MinHeight="0">
+        <Grid x:Name="TabArea" Grid.Row="3" MinHeight="0">
             <Grid x:Name="SettingsArea">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

@@ -121,7 +121,8 @@ internal static class ChangeLeftPartWayDialog
     /// <summary>
     /// Told once, at launch: a section whose change was settled is shown as its
     /// pages are now. A preview that runs is built again, and one the change
-    /// stopped is started (the mac's <c>showTheSectionAsItIsNow</c>).
+    /// stopped is started (the mac's <c>showTheSectionAsItIsNow</c>). After a
+    /// change of the whole course every window reads its settings again (#1070).
     /// </summary>
     internal static void ShowTheSectionsFrom(DispatcherQueue uiThread)
     {
@@ -129,6 +130,12 @@ internal static class ChangeLeftPartWayDialog
         {
             uiThread.TryEnqueue(() =>
             {
+                if (change.IsOfTheWholeCourse)
+                {
+                    _ = ViewModels.WorkspaceViewModel.OtherCopiesReread(
+                        System.IO.Path.Combine(change.Folder, "courses", change.CourseCode, "course_config.json"), written: null);
+                    return;
+                }
                 if (App.WindowFor(change.Folder) is not { } window) return;
                 if (IsPreviewing(change)) _ = window.RebuildPreviewFor(change.CourseCode, change.Section);
                 else if (change.PreviewWasStopped) window.ShowPreviewFor(change.CourseCode, change.Section);

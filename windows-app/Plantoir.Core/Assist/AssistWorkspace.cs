@@ -6574,6 +6574,14 @@ public sealed partial class AssistWorkspace
     /// <summary>What a Debug build's window tells its own server: the file of <see cref="StopsPartWayForUiTestsUntil"/>.</summary>
     public const string StopsPartWayVariable = "PLANTOIR_STOPS_PART_WAY_FOR_TESTS_UNTIL";
 
+    /// <summary>
+    /// The same for a change of a whole course's Curriculum connections (#1070),
+    /// which no workspace makes. Called only by the app's
+    /// <c>--connections-change-stops-part-way-for-tests</c>, in a Debug build.
+    /// </summary>
+    public static void AWholeCoursesChangeStopsPartWayForUiTests() =>
+        UndoLists.Current.OutsideUndo.Seams = SeamsThatStopPartWay(letGo => ChangesLeftPartWay.AButtonIsPressedForTests = letGo);
+
     /// <param name="whenToLetGo">Given what lets the held files go, once and for all.</param>
     /// <param name="anotherProgramSaves">A file whose content is saved into the first page, in place, once; none when it is not there.</param>
     private static UndoSeams SeamsThatStopPartWay(Action<Action> whenToLetGo, string? anotherProgramSaves = null)

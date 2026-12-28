@@ -21,6 +21,9 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     /// Pages a test locked or shut, put right before their folder goes.
     private var pagesToPutRight: [URL] = []
 
+    /// Another program's leases a case wrote, taken away before the next.
+    private var leasesToEnd: [URL] = []
+
     /// Folders a test shut, opened again before their folder goes.
     private var foldersToOpen: [URL] = []
 
@@ -716,12 +719,8 @@ final class CurriculumConnectionChangeTests: XCTestCase {
         let course: Course = try aListedCourse()
         UndoUITestSeam.installIfAsked(arguments: [RealHome.stateDirectoryFlag, "/x", UndoUITestSeam.flag, "Testing.md"])
         let buttons: CurriculumConnectionChoice = choice(for: course)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("another program's version was passed over with nothing said")
-        } catch JournaledStepError.leftPartWay {
-        }
-        XCTAssertNil(buttons.stopped)
+        try await press(.folded, buttons)
+        XCTAssertNotNil(buttons.stopped?.leftPartWay, "another program's version was passed over with nothing said")
         XCTAssertNil(try setting(of: course))
         XCTAssertEqual(buttons.chosen, .listed)
         var versionsKept: Int = 0
@@ -753,13 +752,11 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             return index == 0
         }
         let buttons: CurriculumConnectionChoice = choice(for: course)
-        do {
-            try await press(.folded, buttons)
-            XCTFail("the half-changed course was not told: \(buttons.stopped?.title ?? "nothing said")")
-        } catch JournaledStepError.leftPartWay {
-        }
+        try await press(.folded, buttons)
+        XCTAssertNotNil(
+            buttons.stopped?.leftPartWay, "the half-changed course was not told: \(buttons.stopped?.title ?? "nothing said")"
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: leaseURL.path), "no preview began, so this proves nothing")
-        XCTAssertNil(buttons.stopped)
         XCTAssertNil(try setting(of: course))
 
         // The way clear, Try Again puts it back and makes the change.
@@ -846,6 +843,10 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             ))
         case "keptForReference":
             course.configuration.keptForReference = true
+        case "anotherProgram":
+            let lease: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: "build", course: course.code)
+            try lease.held.write(to: lease.url)
+            leasesToEnd.append(lease.url)
         default:
             XCTFail("nothing here puts this in the way: " + thing)
         }
@@ -856,7 +857,13 @@ final class CurriculumConnectionChangeTests: XCTestCase {
     /// way.
     func testEveryReasonTheButtonsAreGreyed() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try whyGreyed()["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 15, "courseSettings.whyGreyed.cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 17, "courseSettings.whyGreyed.cases has shrunk")
+        let watchers: LeaseWatchers = LeaseWatchers()
+        watchers.follow([root])
+        defer {
+            watchers.follow([])
+        }
+        let watcher: LeaseWatcher = try XCTUnwrap(watchers.watcher(forFolder: root))
         for testCase in cases where isOnThisPlatform(testCase) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let inTheWay: [String] = try XCTUnwrap(testCase["inTheWay"] as? [String])
@@ -867,18 +874,27 @@ final class CurriculumConnectionChangeTests: XCTestCase {
                 PreviewLeases.reset()
             }
             let course: Course = try aListedCourse()
-            let buttons: CurriculumConnectionChoice = choice(for: course)
+            let buttons: CurriculumConnectionChoice = CurriculumConnectionChoice(
+                course: course, leaseWatchers: watchers, whenSettingsAreWritten: {
+                }
+            )
             for thing in inTheWay {
                 try put(thing, inTheWayOf: course)
             }
+            watcher.reread()
             XCTAssertEqual(buttons.whyGreyed, testCase["line"] as? String, name)
             XCTAssertEqual(buttons.isGreyed, !inTheWay.isEmpty, name)
+            for lease in leasesToEnd {
+                try FileManager.default.removeItem(at: lease)
+            }
+            leasesToEnd = []
+            watcher.reread()
         }
     }
 
     /// A preview, a deploy or a copy is said whichever program makes it, a
     /// copy greys the buttons too, and another program's build alone is
-    /// greyed with no line. One made here and one made elsewhere are both.
+    /// said as its work (ruling 240.2). One made here and one made elsewhere are both.
     func testAnotherProgramsWorkIsSaidInTheSameWords() throws {
         let course: Course = try aListedCourse()
         let watchers: LeaseWatchers = LeaseWatchers()
@@ -892,11 +908,11 @@ final class CurriculumConnectionChangeTests: XCTestCase {
             course: course, leaseWatchers: watchers, whenSettingsAreWritten: {
             }
         )
-        let lines: [String: String?] = [
+        let lines: [String: String] = [
             "preview": CourseActivity.availableOncePreviewCompleted,
             "publish": CourseActivity.availableOnceDeployCompleted,
             "copy": CourseActivity.availableOnceTheCopyIsSaved,
-            "build": nil,
+            "build": CourseActivity.availableOnceAnotherProgramHasFinished,
         ]
         for (kind, line) in lines {
             let lease: (url: URL, held: Data) = try leaseOfAnotherProgram(kind: kind, course: "TST1O")

@@ -606,6 +606,8 @@ class WhyTheChoicesAreGreyTests(unittest.TestCase):
         for cause in ("preview", "deploy"):
             if cause in in_the_way:
                 return wording[cause]
+        if "anotherProgram" in in_the_way:
+            return wording["anotherProgram"]
         return None
 
     def test_every_case_on_each_platform(self):
@@ -682,7 +684,18 @@ class TheRuledWordsTests(unittest.TestCase):
                           "previewAndDeploy": {"mac": "Available once preview and deploy completed",
                                                "windows": "Available once preview and deploy complete"},
                           "preview": "Available once preview completed",
-                          "deploy": "Available once deploy completed"})
+                          "deploy": "Available once deploy completed",
+                          "anotherProgram": "Available once another program has finished with this course"})  # 240.2
+        left = forms()["courseChange"]["leftPartWay"]
+        self.assertEqual(left["titles"],  # 239, page twenty-five's note
+                         {"folded": "Only some of the curriculum connections were folded into a box.",
+                          "listed": "Only some of the curriculum connections were listed in full."})
+        self.assertEqual(left["line"]["buttons"],  # 240.1
+                         {"mac": ["putEverythingBackButton", "finishButton"],
+                          "windows": ["finishButton", "putEverythingBackButton"]})
+        built = contracts.section("shared-rules", "undo", "savesOfSeveralPages")["whenPuttingBackFails"]["wording"]
+        for key in left["rows"] + left["line"]["buttons"]["mac"]:
+            self.assertIn(key, built)
         self.assertEqual(forms()["assistant"]["onAClassPage"],  # 145
                          "Curriculum connections go on the activities a class page links to, not on the class page "
                          "itself, so nothing was added.")

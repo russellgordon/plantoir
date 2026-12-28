@@ -327,6 +327,10 @@ public partial class App : Application
             Environment.SetEnvironmentVariable(Plantoir.Core.Assist.AssistWorkspace.StopsPartWayVariable, stopsUntil);
             Plantoir.Core.Assist.ChangesLeftPartWay.AButtonIsPressedForTests = () => System.IO.File.WriteAllText(stopsUntil, "");
         }
+        // #1070: the change of a course's Curriculum connections stops part way, until a button is pressed.
+        if (Environment.GetCommandLineArgs().Contains("--connections-change-stops-part-way-for-tests")
+            || (args.Arguments ?? "").Contains("--connections-change-stops-part-way-for-tests", StringComparison.Ordinal))
+            Plantoir.Core.Assist.AssistWorkspace.AWholeCoursesChangeStopsPartWayForUiTests();
         // #912 C: Get Ready's Go holds once marked, before it changes anything, until this file exists.
         string goRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--start-of-year-go-holds-for-tests");
         if (goRelease.Length > 0) Plantoir.Core.Models.StartOfYearGoing.HoldsForTestsUntil = goRelease;

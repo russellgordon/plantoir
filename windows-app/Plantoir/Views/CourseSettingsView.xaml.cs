@@ -143,6 +143,7 @@ public sealed partial class CourseSettingsView : UserControl
         _lookSharedFolders?.Invoke();
         _lookPerSectionFolders?.Invoke();
         _planning?.ShowWhetherTheFolderIsThere();
+        ShowTheChangeLeftPartWay();
     }
 
     private void OnTheFoldersDriveLookedAt() => DispatcherQueue.TryEnqueue(() =>

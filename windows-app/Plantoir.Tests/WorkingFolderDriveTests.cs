@@ -131,6 +131,7 @@ public sealed class WorkingFolderDriveTests
     [InlineData("ReferenceSummaryView.cs", "_setYear.IsEnabled = !WorkingFolderDrive.IsAway(_window.Workspace.WorkspacePath);", 1)]          // Set School Year…
     [InlineData("SectionDetailView.Coverage.cs", "|| ThisSectionIsBeingUndone || TheFolderIsAway, why);", 1)]                                // Make the Map (Again)
     [InlineData("SectionDetailView.LeftPartWay.cs", "CanBeSettledNow(change) && !TheFolderIsAway;", 1)]                                      // Finish, Put Everything Back
+    [InlineData("CourseSettingsView.LeftPartWay.cs", "CanBeSettledNow(now) && !TheFolderIsAway;", 1)]                                        // the same two, on the course's page
     [InlineData("SectionProblemsView.cs", "button.IsEnabled = state.CanPress(assistant) && !TheFolderIsAway;", 1)]                           // Fix with…
     [InlineData("SectionProblemsView.cs", "repair.IsEnabled = !TheFolderIsAway;", 2)]                                                        // a row's repair, made and followed
     [InlineData("CourseSettingsView.xaml.cs", "_renameUnitWordButton.IsEnabled = waits is null && !_renamingUnitWord && !TheFolderIsAway;", 1)]

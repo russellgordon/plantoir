@@ -28,6 +28,9 @@ public sealed class CurriculumConnectionsChoice
     /// <summary>Who holds a file; Windows' own answer when null.</summary>
     internal IProgramUsingAFile? Programs { get; init; }
 
+    /// <summary>The changes left part way after Not Now: the app's, or a test's own.</summary>
+    internal ChangesLeftPartWay Changes { get; init; } = ChangesLeftPartWay.Current;
+
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>A press of one of the buttons is changing the course now.</summary>
@@ -50,9 +53,9 @@ public sealed class CurriculumConnectionsChoice
 
     /// <summary>
     /// The one line under the buttons while they are greyed (ruling 238.5;
-    /// <c>courseSettings.whyGreyed</c>); null while they are not, and for what
-    /// no line is ruled for: this change itself, an Undo, a course kept for
-    /// reference, and any other work of another program.
+    /// <c>courseSettings.whyGreyed</c>), any other work of another program last
+    /// (ruling 240.2); null while they are not, and for what no line is ruled
+    /// for: this change itself, an Undo, and a course kept for reference.
     /// </summary>
     public string? WhyGreyed
     {
@@ -63,6 +66,10 @@ public sealed class CurriculumConnectionsChoice
                 ? CourseActivity.WhyAWholeCourseChangeWaits(workingFolder, _course.Code) : null;
         }
     }
+
+    /// <summary>This course's change left part way after Not Now, for the line at the top of its page (ruling 240.1); null when there is none. The buttons are not greyed for it.</summary>
+    public ChangeLeftPartWay? LeftPartWay => HowITeachSettingsRow.WorkingFolderOf(_course.DirectoryPath) is { } workingFolder
+        ? Changes.ChangeOf(workingFolder, _course.Code, section: null) : null;
 
     // ---- Events ----------------------------------------------------------------------
 
@@ -86,7 +93,9 @@ public sealed class CurriculumConnectionsChoice
     /// Null when it worked, about which nothing is said, or when that button is
     /// on already; otherwise the message, with <see cref="Form"/> back at the
     /// form the course still has. Its Try Again presses the same button again.
+    /// One left part way before this press is put back first, or it stands.
     /// </summary>
+    /// <exception cref="CurriculumConnectionsLeftPartWayException">Only some of the change was made, or an earlier one still cannot be put back: what is said of it.</exception>
     public async Task<SaveThatStopped?> ChooseAsync(CurriculumConnectionForm chosen)
     {
         if (_beingMade is not null || chosen == Form) return null;
@@ -95,7 +104,17 @@ public sealed class CurriculumConnectionsChoice
         {
             Changed?.Invoke();
             await _whenTheSettingsAreWritten();
-            return await CurriculumConnectionChange.MakeAsync(_course, chosen, Patience, Lists, Programs);
+            ChangeLeftPartWay? leftBefore = LeftPartWay;
+            SaveThatStopped? stopped;
+            try { stopped = await CurriculumConnectionChange.MakeAsync(_course, chosen, Patience, Lists, Programs); }
+            catch (ChangeOutsideUndoNotPutBackException) when (leftBefore is not null)
+            {
+                throw new CurriculumConnectionsLeftPartWayException(await Task.Run(leftBefore.AsItStandsNow));
+            }
+            // Put back on this press's way, before the press stopped too: only this one is left.
+            catch (CurriculumConnectionsLeftPartWayException) when (leftBefore is not null) { await Changes.TryNow(leftBefore); throw; }
+            if (leftBefore is not null) await Changes.TryNow(leftBefore);
+            return stopped;
         }
         finally
         {

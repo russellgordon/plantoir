@@ -13564,14 +13564,28 @@ nothing for Narrator). The page owns the `CurriculumConnectionsChoice`
   expectations in the coverage map's order, read off the window's thread, again
   when the form is drawn and when the window comes to the front.
 - *A stop* is shown over the window in its turn (`DialogGate.ShowInTurnAsync`),
-  never over the form, which is away while Planning shows. A change left part
-  way says nothing yet: its title is owed (`connectionForms.owed`).
+  never over the form, which is away while Planning shows.
+- *A change left part way* (page twenty-five's note, ruling 240.1) is the section's
+  own message with a title of its own and its pages counted
+  (`CourseSettingsView.LeftPartWay.cs`; thrown to it as
+  `CurriculumConnectionsLeftPartWayException`). After Not Now its line stands at the
+  top of the course's page, above the tabs, and on no section's: the state is
+  `ChangesLeftPartWay`, asked with no section. Once it is settled, by a button or by
+  Plantoir's own try, every window reads the course's settings again
+  (`ChangeLeftPartWayDialog.ShowTheSectionsFrom`). The choices are not greyed for the
+  line: a press puts the pages back first, and the line goes with it. While the
+  line's buttons grey, the keyboard waits on the chosen tab, or on the course's name
+  when there are no tabs.
+- *Another program at work* in any other way than a preview, a deploy or a copy has
+  the last of the lines (ruling 240.2). Its lease is `build`, which other changes of
+  a course are recorded as too, so the line does not say what the work is.
 - *The keyboard* goes to the information button beside the label before the buttons
   grey, and back to the chosen one when the change was theirs (`KeyboardWhileGreyed`).
   WinUI's `RadioButtons` chooses a button from inside `GettingFocus`, when the
   keyboard cannot be moved again, so the press is queued behind that.
 Tests: `CurriculumConnectionChangeTests`, `CurriculumConnectionExampleTests`,
-and, in the window, `CurriculumConnectionsSettingsUiTests`.
+and, in the window, `CurriculumConnectionsSettingsUiTests` and
+`CourseChangeLeftPartWayUiTests`.
 
 **Testing.** `FolderScaffoldContractTests` (all 7 `foldersAddedLater.cases`
 as bytes, the 15 `titleQuoting.cases`, the 6 `frontPages` cases twice each

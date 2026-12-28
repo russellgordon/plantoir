@@ -628,7 +628,7 @@ public sealed class StatusColourTests
     public void ABarThatCanWarnIsFoundHoweverItIsWritten(string code, string? name) =>
         Assert.Equal(name is null ? Array.Empty<string>() : new[] { name }, BarsMadeInCodeThatCanWarn(code).ToArray());
 
-    /// <summary>The two warning lines drawn in an InfoBar's colours, which are not InfoBars, have the triangle too.</summary>
+    /// <summary>The three warning lines drawn in an InfoBar's colours, which are not InfoBars, have the triangle too.</summary>
     [Fact]
     public void EachWarningLineDrawnLikeABarHasTheTriangle()
     {
@@ -640,7 +640,7 @@ public sealed class StatusColourTests
                 Assert.Contains("Glyph=\"&#xE7BA;\"", line.Groups[1].Value);
                 Assert.Contains("InfoBarWarningSeverityIconBackground", line.Groups[1].Value);
             }
-        Assert.Equal(2, lines);
+        Assert.Equal(3, lines);
     }
 
     /// <summary>The sign goes with what the bar says now: set again when its severity changes, and when the PC changes between light and dark.</summary>
