@@ -148,6 +148,7 @@ RENDER_HOSTS=(netlify cloudflare)
 RENDER_TARGETS=()   # "host|address ending in /|failures in its leg before the browser check"
 RENDER_RESULTS=()   # one line per host for the Result block: checked, FAILED or NOT REACHED
 RENDER_EXPECTED=()  # the expected failures, by host and engine (thirdPartyHostsToday, #566)
+RENDER_ALLOWED=()   # what the owner let the check leave out, by name (allowedByRuling)
 RENDER_BY_DESIGN=()  # what a site's policy refuses on purpose, by host and engine (refusedByDesign)
 # The checker itself; the self-test puts a stub in its place.
 RENDERED_CHECKER=(node "$SCRIPT_REPO/browser-checks/rendered_features.mjs")
@@ -802,6 +803,14 @@ rendered_one() {  # rendered_one <host> <label> <address ending in /> <failures 
       ?*) RENDER_EXPECTED+=("$label ${line#EXPECTED: }") ;;
     esac
   done < <(grep '^EXPECTED: ' "$log")
+  # What the owner let the check leave out (rendered_rows.json ->
+  # allowedByRuling, ruling 288): said by name every time. On a Mac that is
+  # one console line of a simulation's and never a skip: the skips are a PC's.
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    RENDER_ALLOWED+=("$label ${line#ALLOWED: }")
+    echo "       allowed: ${line#ALLOWED: }"
+  done < <(grep '^ALLOWED: ' "$log")
   # A wait for a page's own index that reached its ceiling is never silent
   # (597b fix review, d2): each is measured, with its count, in the Result
   # block, whatever the row then said.
@@ -831,6 +840,10 @@ rendered_one() {  # rendered_one <host> <label> <address ending in /> <failures 
   by_design_allowed=$(python3 -c 'import json,sys; print(sum(2 for entry in json.load(open(sys.argv[1])).get("refusedByDesign", []) if sys.argv[2] in entry["hosts"]))' "$SCRIPT_REPO/browser-checks/rendered_rows.json" "$host" 2>/dev/null)
   if [ "$status" -eq 0 ] && [ "$by_design_here" -gt "${by_design_allowed:-0}" ]; then
     no "$label, rendered: $by_design_here refusal line(s) set aside as by design, where rendered_rows.json -> refusedByDesign allows ${by_design_allowed:-0} on this host"
+    status=1
+  fi
+  if [ "$status" -eq 0 ] && grep -q '^ALLOWED: .*: skipped, allowed by ruling ' "$log"; then
+    no "$label, rendered: the check skipped something a ruling allows on a PC only, and a Mac skips nothing"
     status=1
   fi
   if [ "$status" -eq 0 ]; then
@@ -887,6 +900,10 @@ print_rendered_result() {
   if [ "${#RENDER_BY_DESIGN[@]}" -gt 0 ]; then
     echo "  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): ${#RENDER_BY_DESIGN[@]}"
     for line in "${RENDER_BY_DESIGN[@]}"; do echo "    $line"; done
+  fi
+  if [ "${#RENDER_ALLOWED[@]}" -gt 0 ]; then
+    echo "  Left out because the owner allowed it, each by name (browser-checks/rendered_rows.json -> allowedByRuling): ${#RENDER_ALLOWED[@]}"
+    for line in "${RENDER_ALLOWED[@]}"; do echo "    $line"; done
   fi
   if [ "${#SECOND_DEPLOY_RESULTS[@]}" -gt 0 ]; then
     echo "  A second deploy with nothing changed, per host (#892):"
@@ -1718,6 +1735,12 @@ READ
   else
     no "a refused frame's console line: $(grep -v '^OK: ' "$ST_DIR/refusals.txt" | head -3)"
   fi
+  # What the owner let the check leave out, and nothing beside it (ruling 288).
+  if node "$SCRIPT_REPO/browser-checks/lib/test_allowed_by_ruling.mjs" >"$ST_DIR/allowed.txt" 2>&1; then
+    ok "what the owner let the check leave out: $(grep -c '^OK: ' "$ST_DIR/allowed.txt") cases, the skips in WebKit on a PC only, a simulation's one line and no other (browser-checks/lib/test_allowed_by_ruling.mjs)"
+  else
+    no "what the owner let the check leave out: $(grep -v '^OK: ' "$ST_DIR/allowed.txt" | head -3)"
+  fi
   # A site whose fixture pages answer 200, or 404 for one of them for the
   # first K requests; and a stub in the checker's place that says what its
   # plan says, call by call, and writes down how it was called.
@@ -1789,7 +1812,7 @@ STUB
     "DONE: 41 OK, 0 FAIL, 0 SKIPPED, 4 EXPECTED in 70 s (stub; ran in chromium and webkit)")
   # rs_run: the real rendered section over RS_TARGETS, then its Result lines.
   rs_run() {
-    ( MEASURED=(); NS_LEG=0; RENDER_RESULTS=(); RENDER_EXPECTED=(); RENDER_BY_DESIGN=()
+    ( MEASURED=(); NS_LEG=0; RENDER_RESULTS=(); RENDER_EXPECTED=(); RENDER_BY_DESIGN=(); RENDER_ALLOWED=()
       RENDER_TARGETS=(${RS_TARGETS[@]+"${RS_TARGETS[@]}"})
       RENDERED_CHECKER=(python3 -I "$ST_DIR/checker.py" "$ST_DIR/plan")
       [ -n "${RS_WHY:-}" ] && RENDER_WHY_cloudflare="$RS_WHY"
@@ -1925,6 +1948,26 @@ STUB
     ok "a wait for a page's own index that reached its ceiling is in the Result block, with the page, the row and the count"
   else
     no "an index wait that reached its ceiling was dropped: $(printf '%s\n' "$out" | grep -E 'MEASURED|checked' | head -3)"
+  fi
+  # A simulation's one line set aside by ruling 288.3 is named and counted; a
+  # row skipped by a ruling that holds on a PC only fails a Mac's run.
+  plan_reset; plan_step 1 0 'ALLOWED: clean page [chromium]: Simulation: 1 line(s) "Permissions policy violation: unload is not allowed in this document." from a simulation set aside, allowed by ruling 288.3' "${GOOD_LINES[@]}"
+  RS_TARGETS=("netlify|$PS_URL|0")
+  out=$(rs_run)
+  if printf '%s\n' "$out" | grep -q '^    Netlify: checked' \
+     && printf '%s\n' "$out" | grep -q '^  Left out because the owner allowed it, each by name .*: 1$' \
+     && printf '%s\n' "$out" | grep -q '^    Netlify clean page \[chromium\]: Simulation: 1 line(s) .*allowed by ruling 288.3$'; then
+    ok "a simulation's line set aside by ruling 288.3: checked, named and counted in the Result block"
+  else
+    no "a line set aside by ruling: $(printf '%s\n' "$out" | grep -E '❌|checked|allowed' | head -3)"
+  fi
+  plan_reset; plan_step 1 0 "ALLOWED: phet [webkit]: skipped, allowed by ruling 288.1: left to Edge on a PC" "${GOOD_LINES[@]}"
+  out=$(rs_run)
+  if printf '%s\n' "$out" | grep -q "❌ Netlify, rendered: the check skipped something a ruling allows on a PC only" \
+     && ! printf '%s\n' "$out" | grep -q 'Netlify: checked'; then
+    ok "a row skipped by a PC's ruling fails a Mac's run"
+  else
+    no "a PC's skip on a Mac: $(printf '%s\n' "$out" | grep -E '❌|checked' | head -3)"
   fi
   plan_reset; plan_step 1 0 "${BADGE_LINES[@]}" "EXPECTED: clean page [webkit]: Netlify's own badge script $BADGE_LINE"
   RS_TARGETS=("netlify|$PS_URL|0")

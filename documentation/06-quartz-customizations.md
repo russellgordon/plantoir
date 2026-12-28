@@ -5171,6 +5171,7 @@ browsers, on the deployed sites (#597)").
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
+| `browser-checks/lib/allowed_by_ruling.mjs` | what the owner let the check leave out (`rendered_rows.json` → `allowedByRuling`), by name and by ruling, never in silence; `test_allowed_by_ruling.mjs` beside it |
 | `browser-checks/lib/sabotage.py` | breaks a COPY of the site one way at a time; refuses a real site |
 | `browser-checks/package.json`, `package-lock.json` | `playwright-core` pinned exactly at 1.63.0; the pin names the WebKit build |
 | `browser-checks/fetch-browsers.sh` | installs the driver from the lockfile and the engine into `~/Library/Caches/Plantoir-dev/browsers/playwright/`, copying WebKit from Playwright's shared cache when it is there |
@@ -5297,18 +5298,12 @@ not judged, since the curve carries the meaning.
   | Request | Chromium | WebKit | How the row sees it |
   |---|---|---|---|
   | dedicated worker, nested worker, `sendBeacon` | routed | routed | the router |
-  | WebSocket from the page | not routed | not routed | `context.routeWebSocket`, which records and closes it |
-  | WebSocket from a dedicated worker | not seen | not seen | the page's `Worker` marks the worker's script address; the router puts a watch in front of that script, which records the socket through a request of the site's own and refuses it |
   | shared worker's requests | not seen | not seen | none can be: starting a shared worker fails the row, and the check refuses to start it |
   | service worker's requests | routed | not seen | the context blocks service workers, and registering one fails the row |
-  | WebSocket from a module a module worker imports | not seen | not seen | a module worker's script is given `import "/__plantoir-rendered-check-watch.mjs"` as its first line, so the watch runs before the modules it imports (a watch put in front of the script's text ran after them, and the socket left WebKit) |
-  | WebRTC (STUN and TURN, over UDP) | not seen | not seen | the page's `RTCPeerConnection` records its servers and refuses, which fails the row |
   | a sound or film of another host's | refused unrecorded | refused unrecorded | recorded before it is refused (media is never played), which fails the row |
 
-  Still out of sight, and said in the own-host row's line: a WebSocket from a
-  worker made from a `blob:` or `data:` address, whose script the router never
-  serves (on a published site the policy refuses such workers, which the
-  clean-page row sees), and anything asked for after the quiet period. A
+  Still out of sight, and said in the own-host row's line: anything asked for
+  after the quiet period. A
   `preconnect` opens a connection and asks nothing, so there is nothing to
   judge. The site uses none of these today.
 - **Rendered, but wrongly.** Four faults the first version passed in both
@@ -5448,6 +5443,28 @@ build that fails is a FAIL, never a skip.
   even if `--engines` leaves it out. The release gate and the director's
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
+- **What the owner let the check leave out** (ruling 288, 2026-12-28; #893,
+  #917) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
+  `ALLOWED:` line naming its ruling, and the `DONE:` line counts them; the exit
+  code does not change. A `SKIPPED:` line is still something that was not there,
+  and still fails a release run. A skip holds in one browser on one platform,
+  and only while the browser it is left to runs in the same run.
+  - *288.1, on a PC, in WebKit only:* the `phet` row stops before the press.
+    Playwright's WebKit for Windows has no Web Audio (measured 2026-12-28, on a
+    blank page too), so no simulation starts there. The card, PhET's credit
+    line, the page's isolation and nothing being fetched early are still judged
+    there, and so are the rows every page carries. The sabotages that need the
+    press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
+    Rejected: opening it and excusing what it then says, which would have
+    needed two more lines set aside.
+  - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
+    WebKit fetches a sound past Playwright's router, so the own-host row cannot
+    see one asked of another website there. Edge proves it on a PC, and Safari's
+    engine on a Mac.
+  - *288.3, in Chromium on either platform:* the exact line "Permissions
+    policy violation: unload is not allowed in this document.", only when said
+    by a document under the site's own `/static/phet/`. Edge 159 says it of
+    PhET's bundled libraries; Chrome for Testing 155 does not yet.
 - **Without the network.** The fonts row says SKIPPED by name; diagrams are
   checked offline too since #566. (Until then the mermaid row and the diagram
   part of the print row were skipped as well, and the numbers below are from

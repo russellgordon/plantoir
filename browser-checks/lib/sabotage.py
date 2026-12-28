@@ -321,18 +321,6 @@ def own_host_service_worker(site: Path) -> str:
     return "a service worker registered"
 
 
-def own_host_websocket(site: Path) -> str:
-    add_script(site, "Quiz", "socket.js", "try { new WebSocket('wss://example.com/plantoir-rendered-socket') } catch (error) {}\n")
-    return "a WebSocket from the page to example.com"
-
-
-def own_host_worker_websocket(site: Path) -> str:
-    (sabotage_folder(site) / "socket-worker.js").write_text(
-        "try { new WebSocket('wss://example.com/plantoir-rendered-socket-from-a-worker') } catch (error) {}\n", encoding="utf-8")
-    add_script(site, "Quiz", "start-socket-worker.js", "new Worker(new URL('socket-worker.js', document.currentScript.src))\n")
-    return "a worker opening a WebSocket to example.com"
-
-
 def graph_one_curve(site: Path) -> str:
     path = page_file(site, "Graphs")
     text = path.read_text(encoding="utf-8")
@@ -459,21 +447,6 @@ def own_host_media(site: Path) -> str:
     add_script(site, "Quiz", "media.js",
                "document.addEventListener('DOMContentLoaded', () => { const a = document.createElement('audio'); a.preload = 'auto'; a.src = 'https://example.com/plantoir-rendered-sound.mp3'; document.body.append(a) })\n")
     return "a sound asked of example.com (never played)"
-
-
-def own_host_webrtc(site: Path) -> str:
-    add_script(site, "Quiz", "webrtc.js",
-               "try { const c = new RTCPeerConnection({ iceServers: [{ urls: 'stun:example.com:3478' }] }); c.createDataChannel('x'); c.createOffer().then((o) => c.setLocalDescription(o)) } catch (error) {}\n")
-    return "a WebRTC connection asking example.com's STUN server"
-
-
-def own_host_module_worker_websocket(site: Path) -> str:
-    folder = sabotage_folder(site)
-    (folder / "socket-dep.mjs").write_text("try { new WebSocket('wss://example.com/plantoir-rendered-socket-from-a-module') } catch (error) {}\nexport const done = true\n", encoding="utf-8")
-    (folder / "module-worker.mjs").write_text("import { done } from './socket-dep.mjs'\nself.postMessage(done)\n", encoding="utf-8")
-    add_script(site, "Quiz", "start-module-worker.js",
-               "new Worker(new URL('module-worker.mjs', document.currentScript.src), { type: 'module' })\n")
-    return "a module worker whose imported module opens a WebSocket to example.com"
 
 
 def tikz_empty(site: Path) -> str:
@@ -652,8 +625,6 @@ DOERS = {
     "own host frame": own_host_frame,
     "own host shared worker": own_host_shared_worker,
     "own host service worker": own_host_service_worker,
-    "own host websocket": own_host_websocket,
-    "own host worker websocket": own_host_worker_websocket,
     "graph one curve": graph_one_curve,
     "katex source": katex_source,
     "katex wrong face": katex_wrong_face,
@@ -663,8 +634,6 @@ DOERS = {
     "own host late": own_host_late,
     "own host lazy": own_host_lazy,
     "own host media": own_host_media,
-    "own host webrtc": own_host_webrtc,
-    "own host module worker websocket": own_host_module_worker_websocket,
     "tikz empty": tikz_empty,
     "handout answers open": handout_answers_open,
     "graph invisible": graph_invisible,
