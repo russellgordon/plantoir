@@ -26,6 +26,7 @@ from pathlib import Path
 
 import markdown_code
 import page_features
+import plots
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 
@@ -144,6 +145,8 @@ def held_by(page):
             held.add("addAScienceSimulation")
         if language == "mermaid" and fence["body"].split()[:1] == ["timeline"]:
             held.add("drawATimeline")
+    if plots.plots_on_page(page):
+        held.add("showAStatisticalPlot")
     for _ in markdown_code.matches_outside_code(re.compile(r"\\ce\{"), page):
         held.add("writeChemicalFormulas")
     video = re.compile(r"!\[[^\]]*\]\(https?://(?:www\.|player\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/")

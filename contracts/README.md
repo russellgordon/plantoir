@@ -2147,6 +2147,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **#1194, subject tips (2026-12-25)** adds seven lists, AUTHORED: `shared-rules.json` → `tips.subjectTips.tips` (11), `.whichCourse.cases` (51), `.place.cases` (13), `.cases` (19), `.showingCases` (7), `.usedInPages.holdsCases` (14) and `.usedInPages.countsCases` (6). No row of `activityTrail.mustRecord`. Added by hand, not re-taken with the walker.
 
+**#1194, the tip about statistical plots (2026-12-27)** takes `waitsFor` off `showAStatisticalPlot`, now that plots (#1093) and their page of Help are both there; three tips still wait (#487, #691, #679). One case more in `.place.cases` (14) and two in `.usedInPages.holdsCases` (16). No words change.
+
 **#1194, piece S (2026-12-25)** adds four lists, AUTHORED: `file-formats.json` → `pagesAsTheyCame.digestCases` (35), `.readingCases` (9), `.addingCases` (6) and `.asItCameCases` (9). No row of `activityTrail.mustRecord`: the record is kept without a word to the teacher. Added by hand, not re-taken with the walker.
 
 **Added 2026-12-24 for #1068 (ruling 218.4)** on `issue/1068-218-b`: one list more, AUTHORED, `publishedFreshness.filesCountedUnderRule3.cases` (12); `publishedFreshness.stampRuleCases.cases` 6 → 18. The walker reads **770** here.
