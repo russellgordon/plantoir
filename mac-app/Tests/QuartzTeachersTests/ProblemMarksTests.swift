@@ -70,7 +70,7 @@ final class ProblemMarksTests: XCTestCase {
     func testEveryKindWearsOneOfThem() throws {
         let marks: [String: Any] = try XCTUnwrap(rules()["marks"] as? [String: Any])
         let rows: [String: [String: Any]] = try kinds()
-        XCTAssertGreaterThanOrEqual(rows.count, 16)
+        XCTAssertGreaterThanOrEqual(rows.count, 19)
         for (name, row) in rows {
             XCTAssertNotNil(marks[try XCTUnwrap(row["mark"] as? String)], name)
         }
@@ -227,6 +227,35 @@ final class ProblemMarksTests: XCTestCase {
         try assertTheMark(
             "Image(systemName: StatusColour.warning.symbolName)", wears: "StatusColour.warning.style", in: source
         )
+    }
+
+    // MARK: - Tests: a whole part of Plantoir that cannot be shown (288.5)
+
+    /// Unit Plans and The Map wear the red circle, from the one view that
+    /// draws both. Help's message is a PC's: a Mac has no Help window of its
+    /// own (`plantoirHelp`).
+    func testAPartThatCannotBeShownWearsTheRedCircle() throws {
+        XCTAssertEqual(try mark(of: "unitPlansCannotBeShown"), .blocking)
+        XCTAssertEqual(try mark(of: "mapCannotBeShown"), .blocking)
+        let help: [String: Any] = try XCTUnwrap(try kinds()["helpCannotBeShown"])
+        XCTAssertEqual(help["appliesOn"] as? [String], ["windows"])
+        let shared: String = try AccessibilityNamesTests.source("Views/Helpers/CannotBeShownView.swift")
+        try assertTheMark(
+            "Image(systemName: StatusColour.blocking.filledSymbolName)", wears: "StatusColour.blocking.style", in: shared
+        )
+        XCTAssertFalse(shared.contains("exclamationmark"))
+    }
+
+    /// Both tabs ask for that view, and a tab where nothing is wrong keeps
+    /// its own picture.
+    func testBothTabsAskForTheOneViewAndAnEmptyTabKeepsItsPicture() throws {
+        let planning: String = try AccessibilityNamesTests.source("Views/Planning/PlanningTabView.swift")
+        XCTAssertTrue(planning.contains("CannotBeShownView(\n                    title: PlanningWording.cannotShowTitle,"))
+        XCTAssertTrue(planning.contains("Label(PlanningWording.emptyTitle, systemImage: \"calendar\")"))
+        XCTAssertFalse(planning.contains("exclamationmark"))
+        let coverage: String = try AccessibilityNamesTests.source("Views/Section/CoverageTabView.swift")
+        XCTAssertTrue(coverage.contains("CannotBeShownView(\n                    title: CoverageTabWording.cannotShowTitle,"))
+        XCTAssertTrue(coverage.contains("Label(CoverageTabWording.emptyTitle, systemImage: \"map\")"))
     }
 
     // MARK: - Functions

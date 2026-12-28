@@ -2101,7 +2101,10 @@ that could not be got ready, the assistant's own failures, and a scheduled
 deploy that FAILED (`ScheduledPublishOutcome.Kind.isAFailure`), in the section
 and in the sidebar; one that Plantoir did not start keeps the triangle. A
 deployed folder that has gone wears the “i”, and a change left part way the
-triangle. The line that says a deploy, a preview or a new course ended badly is
+triangle. "Unit Plans Can’t Be Shown" and "The Map Can’t Be Shown" wear the red
+mark above their title, both from `CannotBeShownView` (ruling 288.5, #1229); an
+empty tab where nothing is wrong keeps its own picture (the calendar, the map).
+The line that says a deploy, a preview or a new course ended badly is
 `EndedBadlyLine`: bold, in the ordinary colour, after the red mark, as a
 share's is. `ProblemMarksTests` reads the contract's rows; `OneRedMarkTests`
 draws the line.

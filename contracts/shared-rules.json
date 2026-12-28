@@ -67163,7 +67163,7 @@
       }
     },
     "onASelectedRow": "On a Mac a mark on a selected row takes the row's own text colour; on Windows a mark on any row does so in a contrast theme, and keeps its colour otherwise. The shape still tells.",
-    "kindsHow": "One row for each kind of problem these rulings name, and for the near neighbours page thirty-two says keep their triangle. `mark` is a key of `marks`. `says` is where its words are: a contract key, or the words themselves. `outcomes` are keys of scheduledPublishStopped.kinds. Not every mark in the app is listed; a new kind of problem takes its mark from `rule`. An alert has no mark of its own (problemMessages), a box that refuses what was typed is savingSettings.refusedEntry, and a place in the list a deploy goes to has a tick or a cross (ruling 223.14).",
+    "kindsHow": "One row for each kind of problem these rulings name, and for the near neighbours page thirty-two says keep their triangle. `mark` is a key of `marks`. `says` is where its words are: a contract key, or the words themselves. `outcomes` are keys of scheduledPublishStopped.kinds. Not every mark in the app is listed; a new kind of problem takes its mark from `rule`. The three of ruling 288.5 (Russell, 2026-12-28; page thirty-seven, 3b) say that a whole part of Plantoir cannot be shown: the message fills the tab or the window, and its mark is centred above its title, alike in all three. An empty page where nothing is wrong (No Unit Plans Yet, No Coverage Map Yet) never has a mark. An alert has no mark of its own (problemMessages), a box that refuses what was typed is savingSettings.refusedEntry, and a place in the list a deploy goes to has a tick or a cross (ruling 223.14).",
     "kinds": [
       {
         "kind": "deployNeedsTheAccount",
@@ -67291,6 +67291,30 @@
         "where": "the section",
         "says": "undo.savesOfSeveralPages.whenPuttingBackFails.wording",
         "ruling": "278.5"
+      },
+      {
+        "kind": "unitPlansCannotBeShown",
+        "mark": "moreSerious",
+        "where": "Planning, above the title of the message in place of the plans",
+        "says": "unitPlanning.tab.words: cannotShowTitle, cannotShowDescription",
+        "ruling": "288.5"
+      },
+      {
+        "kind": "mapCannotBeShown",
+        "mark": "moreSerious",
+        "where": "Coverage, above the title of the message in place of the map",
+        "says": "coverageTab.tab.words: cannotShowTitle, cannotShowDescription",
+        "ruling": "288.5"
+      },
+      {
+        "kind": "helpCannotBeShown",
+        "mark": "moreSerious",
+        "where": "the Help window, above the title of the message in place of the page",
+        "says": "plantoirHelp.whenHelpCannotBeShown.words",
+        "appliesOn": [
+          "windows"
+        ],
+        "ruling": "288.5"
       }
     ],
     "resultLine": {
@@ -67944,7 +67968,7 @@
       "appliesOn": [
         "windows"
       ],
-      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. No red or yellow mark (ruling 274.1, page thirty-one, drawing 1a). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
+      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. The red circle with an exclamation mark is above the title (problemMarks.kinds, helpCannotBeShown; ruling 288.5, which changes ruling 274.1's drawing, where there was no mark). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
       "openInBrowser": "Opens the installed file of the page last asked for in the teacher's default web browser, asked by name as the Planning tab's button does (unitPlanning.tab.openInBrowser). A file address carries no search, so after a search it is the contents page. When the browser does not take the page, an alert says unitPlanning.tab.words' openInBrowserCouldNotOpenTitle with openInBrowserNoBrowser when no browser is set, and openInBrowserCouldNotOpen otherwise.",
       "words": {
         "cannotShowTitle": "Help Can’t Be Shown",

@@ -12737,7 +12737,10 @@ What Windows owed:
   The line that says a deploy, a preview or a new course ended badly is bold and in
   the ordinary colour after the red circle (`TaskProgressView.OutcomeWentWrong`),
   as the share's is. After Links to Hidden Pages each page left as it was is a line
-  of its own with the triangle (`LinksChecklistSaid.Warnings`). `ProblemMarksTests`
+  of its own with the triangle (`LinksChecklistSaid.Warnings`). A message that says
+  a whole part of Plantoir cannot be shown (Unit Plans, The Map, Help) has the circle
+  above its title, 40 across, from `StatusColour.MarkAboveATitle` (ruling 288.5,
+  #1229); an empty tab where nothing is wrong has none. `ProblemMarksTests`
   has a place for every kind the contract names, and fails for one it lacks.
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
@@ -17478,7 +17481,8 @@ anchor). One window for the app, brought forward when asked again.
 
 - **When it cannot be shown** (ruling 274.1; `shared-rules.json` →
   `plantoirHelp.whenHelpCannotBeShown`) the window stays, with a title, two
-  sentences and Open in Browser in the page's place, and no mark (ruling 274.1, page thirty-one, drawing 1a).
+  sentences and Open in Browser in the page's place, and the red circle above the
+  title (ruling 288.5, in place of 274.1's drawing without one).
   The button hands the installed file of the page asked for to the teacher's
   browser, asked by name as the Planning tab's button does
   (`HelpBook.OpenInTheBrowser`, `WindowsDefaultBrowser`). A browser can show

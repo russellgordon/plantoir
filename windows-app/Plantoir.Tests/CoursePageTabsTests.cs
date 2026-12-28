@@ -97,8 +97,8 @@ public class CoursePageTabsTests
         Assert.Contains("PlanningTab.AfterALook(_chosen, _justChosen, _pageOnScreen, _goOnWith, look, planning,", Planning);
         Assert.Contains("foreach (PlanningTab.Choice choice in _look.Choices)", Planning);
         Assert.Contains("PlanningTab.TitleFor(choice, _look.Plans)", Planning);
-        Assert.Contains("Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, \"planningEmpty\")", Planning);
-        Assert.Contains("Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, \"planningCannotShow\")", Planning);
+        Assert.Contains("_empty = Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, \"planningEmpty\")", Planning);
+        Assert.Contains("_cannotShow = CannotBeShown(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, \"planningCannotShow\")", Planning);
         // Two windows' lists never share a group, so neither takes the other's tick.
         Assert.Contains("\"planningUnits-\" + Guid.NewGuid()", Planning);
         Assert.DoesNotContain("DispatcherTimer", Planning);
