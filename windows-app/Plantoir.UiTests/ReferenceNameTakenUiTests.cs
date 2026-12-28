@@ -245,6 +245,8 @@ public class ReferenceNameTakenUiTests
         SwapTheOldOneForAnother(app, () => Answer(app, "PrimaryButton", "ICS3U 2"));
         Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.NotTheCourseInTheWay("ICS3U")),
             "the dialog does not say the course is no longer in the way");
+        // It failed, so the red circle is before it (ruling 282.2).
+        Assert.True(Becomes(() => LineMark.Before(app, app.Find("keepACopyProblem", "why it was not replaced")) is not null), "no red circle before what failed");
         Assert.Equal(2, CoursesHere(app));
         Assert.False(HasABackup(app));
 

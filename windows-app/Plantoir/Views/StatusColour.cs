@@ -21,9 +21,11 @@ public enum StatusKind
 /// <summary>
 /// The one orange and the one red (#1029, the mac's <c>StatusColour</c>, #994).
 /// Red blocks, orange warns (Russell, 2026-11-18). A caution always carries its
-/// triangle. A problem that stops carries the red circle beside a row of a list
-/// and on a status line, and no sign in a sheet still being filled in
-/// (<c>shared-rules.json</c> → <c>savingSettings.refusedEntry.notMarked</c>).
+/// triangle. A problem that stops carries the red circle: beside a row of a list,
+/// on a status line, and before a line that says something failed in a sheet
+/// still being filled in (ruling 282.2; <c>shared-rules.json</c> →
+/// <c>savingSettings.refusedEntry.notMarked</c>). What a box refuses has it in the
+/// box, and none before its sentence (<see cref="RefusedEntry"/>).
 ///
 /// <para>The values are App.xaml's, for light and dark, and the system's own
 /// text colour in a contrast theme. No view names a system caution or critical
@@ -48,6 +50,7 @@ public static class StatusColour
 
     private const string Nothing = "nothing";
     private const string WhyItWaits = "why it waits";
+    private const string ItFailed = "it failed";
     private const string WarningOnARow = "warning on a row";
     private const string BlockingOnARow = "blocking on a row";
 
@@ -101,7 +104,7 @@ public static class StatusColour
             quiet.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
             return;
         }
-        Brush colour = worn is nameof(StatusKind.Blocking) or BlockingOnARow ? Blocking() : Warning();
+        Brush colour = worn is nameof(StatusKind.Blocking) or BlockingOnARow or ItFailed ? Blocking() : Warning();
         if (element is TextBlock line) line.Foreground = colour;
         else if (element is IconElement sign) sign.Foreground = colour;
         else if (element is Border border) border.BorderBrush = colour;
@@ -149,9 +152,42 @@ public static class StatusColour
     }
 
     /// <summary>
-    /// A problem beside a row of a list or on a status line: the red circle
-    /// before <paramref name="line"/>, there exactly while the line is.
-    /// <paramref name="line"/> is not yet in any panel.
+    /// Puts <paramref name="words"/> in <paramref name="line"/> as what failed:
+    /// in red, after the circle that <see cref="WithItsMarkWhenItFailed"/> put
+    /// before the line (ruling 282.2).
+    /// </summary>
+    public static void SayItFailed(TextBlock line, string words)
+    {
+        line.Text = words;
+        line.ClearValue(AutomationProperties.NameProperty);
+        WearThatItFailed(line);
+    }
+
+    /// <summary>The same, for a line that is given its words another way.</summary>
+    public static void WearThatItFailed(TextBlock line) => Wear(line, ItFailed);
+
+    /// <summary>
+    /// For a line that says what failed at one time and something else at
+    /// another: the circle is before it only while it says what failed, and
+    /// otherwise takes no room. <paramref name="line"/> is not yet in any panel.
+    /// </summary>
+    public static Grid WithItsMarkWhenItFailed(TextBlock line)
+    {
+        Grid row = WithItsMark(line);
+        var mark = (FrameworkElement)row.Children[0];
+        // The gap goes with the circle.
+        row.ColumnSpacing = 0;
+        mark.Margin = new Thickness(0, 2, 8, 0);
+        void ShowOrHide() => mark.Visibility = line.GetValue(WornProperty) is ItFailed ? Visibility.Visible : Visibility.Collapsed;
+        line.RegisterPropertyChangedCallback(WornProperty, (_, _) => ShowOrHide());
+        ShowOrHide();
+        return row;
+    }
+
+    /// <summary>
+    /// A problem beside a row of a list, on a status line, or in a sheet where
+    /// something failed: the red circle before <paramref name="line"/>, there
+    /// exactly while the line is. <paramref name="line"/> is not yet in any panel.
     /// </summary>
     public static Grid WithItsMark(TextBlock line)
     {
@@ -174,7 +210,7 @@ public static class StatusColour
         row.Visibility = line.Visibility;
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid mark = RefusedEntry.Mark(MarkSize);
+        Grid mark = RefusedEntry.Mark(MarkSize, "lineMark");
         mark.VerticalAlignment = VerticalAlignment.Top;
         mark.Margin = new Thickness(0, 2, 0, 0);
         Grid.SetColumn(line, 1);

@@ -12726,7 +12726,15 @@ What Windows owed:
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
   and Copy a Page's, through `StatusColour.SayWhyItWaits`, with no sign, as on the
-  Mac. An Add that failed is said in the same place in red.
+  Mac. An Add that failed is said in the same place in red, after the red circle.
+- **A line that says something failed has the red circle before it** (ruling
+  282.2, `savingSettings.refusedEntry.notMarked`), in a sheet still being filled
+  in as on a status line: `StatusColour.WithItsMark(line)` for a line that says
+  only that, and `WithItsMarkWhenItFailed(line)` for one that says other things
+  too (Add Section, New Course, Class Dates, a pasted token), whose circle is
+  there only while the line was given its words by `SayItFailed` or
+  `WearThatItFailed`. What a marked box says has none. The circle keeps its size
+  at every Windows text size, and Narrator does not read it.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

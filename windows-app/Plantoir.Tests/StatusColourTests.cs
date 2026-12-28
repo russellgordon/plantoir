@@ -188,7 +188,7 @@ public sealed class StatusColourTests
 
     /// <summary>What stops the teacher is red.</summary>
     [Theory]
-    [InlineData("AddSectionDialog.cs", "StatusColour.Say(_warningSlot, error.Message, StatusKind.Blocking);")]
+    [InlineData("AddSectionDialog.cs", "StatusColour.SayItFailed(_warningSlot, error.Message);")]
     [InlineData("AssistantSettingsPane.cs", "StatusColour.Say(failure, reason, StatusKind.Blocking);")]
     [InlineData("CourseSettingsView.xaml.cs", "StatusColour.SayOrHide(howITeachProblem, problem, StatusKind.Blocking);")]
     [InlineData("CourseSettingsView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
@@ -196,11 +196,11 @@ public sealed class StatusColourTests
     [InlineData("WorkspacePickerView.xaml", "Foreground=\"{ThemeResource StatusBlockingBrush}\"")]
     [InlineData("DeployTokenRows.cs", "_panel.SavedTokenIsRefused ? StatusKind.Blocking")]
     [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);")]
-    [InlineData("NewCourseDialog.cs", "StatusColour.Wear(_validationText, StatusKind.Blocking);")]
+    [InlineData("NewCourseDialog.cs", "else StatusColour.SayItFailed(_validationText, message);")]
     [InlineData("PlanShareDialog.cs", "StatusColour.Wear(line, StatusKind.Blocking);")]
     [InlineData("RefusedEntry.cs", "_outline = StatusColour.Wear(new Border {")]
     [InlineData("RefusedEntry.cs", "StatusColour.Wear(sentence, StatusKind.Blocking);")]
-    [InlineData("SectionScheduleDialog.cs", "private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);")]
+    [InlineData("SectionScheduleDialog.cs", "Say(words, StatusKind.Blocking);\n        StatusColour.WearThatItFailed(_statusBlock);")]
     [InlineData("SidebarPane.xaml.cs", "StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);")]
     [InlineData("SidebarPane.Reference.cs", "var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
     [InlineData("SidebarPane.Reference.cs", "Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);")]
@@ -211,7 +211,7 @@ public sealed class StatusColourTests
     /// A line that only says why the button is greyed is in the quiet grey, with
     /// no sign (ruling 281.3): Add Section's and Copy a Page's. What it says is
     /// the line's own text, so a screen reader reads it. An Add that failed
-    /// stays red, in the same place.
+    /// stays red, in the same place, and has the red circle.
     /// </summary>
     [Fact]
     public void WhyAButtonWaitsIsGreyWithNoSign()
@@ -228,7 +228,8 @@ public sealed class StatusColourTests
 
         string addSection = Source("AddSectionDialog.cs");
         Assert.Contains("StatusColour.SayWhyItWaits(_warningSlot, waits ?? \" \");", addSection);
-        Assert.Equal(1, addSection.Split("StatusKind.Blocking").Length - 1);   // the Add that failed
+        Assert.DoesNotContain("StatusKind.Blocking", addSection);
+        Assert.Equal(1, addSection.Split("StatusColour.SayItFailed(").Length - 1);   // the Add that failed
 
         string copyAPage = Source("CopyAPageDialog.cs");
         Assert.Contains("StatusColour.SayWhyItWaits(_askNote, waits ?? \"\");\n        _askNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;", copyAPage);
@@ -238,6 +239,59 @@ public sealed class StatusColourTests
         Assert.Contains("in the grey of the quiet text beside it, with NO sign, on both computers", waitingLine["rule"]!.ToString());
         Assert.All(waitingLine["lines"]!.AsArray(), line => Assert.Matches("^(Add Section|Copy a Page): ", line!.ToString()));
     }
+
+    /// <summary>
+    /// Ruling 282.2: a line that says something failed, in a sheet still being
+    /// filled in, has the red circle before it, and the contract says so. A new
+    /// such line is added here.
+    /// </summary>
+    [Theory]
+    [InlineData("CopyPageStoppedPanel.cs", 1, "Children.Add(StatusColour.WithItsMark(_sentence));")]
+    [InlineData("CourseSettingsView.xaml.cs", 2, "body.Children.Add(StatusColour.WithItsMark(problem));")]
+    [InlineData("SidebarPane.ReferenceGroups.cs", 1, "Children = { nameEntry, StatusColour.WithItsMark(problem) } },")]
+    [InlineData("SidebarPane.Reference.cs", 1, "Children = { picker, StatusColour.WithItsMark(warning) } },")]
+    [InlineData("SidebarPane.Reference.cs", 1, "picker, nameEntry, StatusColour.WithItsMark(warning), notes },")]
+    [InlineData("AddSectionDialog.cs", 1, "panel.Children.Add(StatusColour.WithItsMarkWhenItFailed(_warningSlot));")]
+    [InlineData("NewCourseDialog.cs", 1, "_root.Children.Add(StatusColour.WithItsMarkWhenItFailed(_validationText));")]
+    [InlineData("SectionScheduleDialog.cs", 1, "answer.Children.Add(StatusColour.WithItsMarkWhenItFailed(_statusBlock));")]
+    [InlineData("DeployTokenRows.cs", 1, "{ entry, StatusColour.WithItsMarkWhenItFailed(problem), busy }")]
+    public void ALineThatSaysSomethingFailedHasTheCircle(string file, int times, string drawn)
+    {
+        Assert.Equal(times, Source(file).Split(drawn).Length - 1);
+        string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
+        Assert.Contains("a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2", notMarked);
+        Assert.Contains("With no sign, as before: the sentence of a refused entry", notMarked);
+    }
+
+    /// <summary>
+    /// A line that says one thing or another has the circle only while it says
+    /// what failed: not while it says why a button waits, and not when it says
+    /// again what a marked box says. The circle goes with what the line wears.
+    /// </summary>
+    [Fact]
+    public void ALineThatIsEitherHasTheCircleOnlyWhileItSaysWhatFailed()
+    {
+        string helper = Source("StatusColour.cs");
+        Assert.Contains("void ShowOrHide() => mark.Visibility = line.GetValue(WornProperty) is ItFailed ? Visibility.Visible : Visibility.Collapsed;\n        line.RegisterPropertyChangedCallback(WornProperty, (_, _) => ShowOrHide());\n        ShowOrHide();", helper);
+        Assert.Contains("public static void WearThatItFailed(TextBlock line) => Wear(line, ItFailed);", helper);
+        Assert.Contains("worn is nameof(StatusKind.Blocking) or BlockingOnARow or ItFailed ? Blocking() : Warning();", helper);
+
+        string wizard = Source("NewCourseDialog.cs");
+        Assert.Contains("if (aBoxIsMarkedForIt) StatusColour.Say(_validationText, message, StatusKind.Blocking);\n        else StatusColour.SayItFailed(_validationText, message);", wizard);
+        Assert.Contains("ShowValidation(codeProblem, aBoxIsMarkedForIt: true);", wizard);
+        Assert.Contains("ShowValidation(problem, aBoxIsMarkedForIt: true);", wizard);
+        Assert.Equal(2, wizard.Split("aBoxIsMarkedForIt: true").Length - 1);
+
+        Assert.Contains("if (_panel.SheetProblemIsTheToken) StatusColour.Wear(problem, StatusKind.Blocking);\n            else StatusColour.WearThatItFailed(problem);\n            RefusedEntry.Say(problem, _panel.SheetProblem);", Source("DeployTokenRows.cs"));
+        // What a box refuses: its own sentence is never given a circle.
+        Assert.DoesNotContain("WithItsMark", Source("RefusedEntry.cs"));
+        Assert.DoesNotContain("WithItsMark(_refusal)", Source("AddSectionDialog.cs"));
+    }
+
+    /// <summary>The circle is a square of one size, so Windows' larger text must not make its two glyphs outgrow it.</summary>
+    [Fact]
+    public void TheCircleIsWholeAtEveryTextSize() =>
+        Assert.Contains("FontSize = size,\n            // Of its own size at every size of Windows' text, or the square it is drawn in would cut it off.\n            IsTextScaleFactorEnabled = false,", Source("RefusedEntry.cs"));
 
     /// <summary>The two rename sheets, and the two sheets of a course kept for reference, each have one.</summary>
     [Fact]
@@ -288,7 +342,7 @@ public sealed class StatusColourTests
         string helper = Source("StatusColour.cs");
         Assert.Contains("new Run { Text = Glyphs.Warning,", helper);
         Assert.Contains("AutomationProperties.SetName(line, words);", helper);
-        Assert.Contains("Grid mark = RefusedEntry.Mark(MarkSize);", helper);
+        Assert.Contains("Grid mark = RefusedEntry.Mark(MarkSize, \"lineMark\");", helper);
         // Centred as its sentence is, so the circle stands beside a short one.
         Assert.Contains("TextAlignment=\"Center\" HorizontalAlignment=\"Center\"", Source("WorkspacePickerView.xaml"));
         foreach (var (file, marked) in new[]

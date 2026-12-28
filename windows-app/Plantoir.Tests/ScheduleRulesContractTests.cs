@@ -254,7 +254,7 @@ public class ScheduleRulesContractTests
         // Every sentence goes through Say, which takes the rows away.
         Assert.Equal(2, dialog.Split("StatusColour.Say(_statusBlock, ").Length);
         Assert.Contains("        _planRows.Children.Clear();\n        _planRows.Visibility = Visibility.Collapsed;\n        StatusColour.Say(_statusBlock, words, kind);", dialog);
-        Assert.Contains("answer.Children.Add(_statusBlock);\n        answer.Children.Add(_planRows);\n", dialog);
+        Assert.Contains("answer.Children.Add(StatusColour.WithItsMarkWhenItFailed(_statusBlock));\n        answer.Children.Add(_planRows);\n", dialog);
         Assert.Contains("new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };", dialog);
     }
 

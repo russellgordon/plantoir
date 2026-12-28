@@ -320,7 +320,7 @@ public sealed partial class SidebarPane
         var dialog = new ContentDialog
         {
             Title = $"Which school year was {shown} taught in?",
-            Content = new StackPanel { Spacing = 8, Children = { picker, warning } },
+            Content = new StackPanel { Spacing = 8, Children = { picker, StatusColour.WithItsMark(warning) } },
             PrimaryButtonText = "Set School Year",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -415,7 +415,7 @@ public sealed partial class SidebarPane
             Content = new StackPanel
             {
                 Spacing = 10,
-                Children = { FormBuilders.DialogExplanation(ReferenceCourse.CopyIsASnapshot(shown)), picker, nameEntry, warning, notes },
+                Children = { FormBuilders.DialogExplanation(ReferenceCourse.CopyIsASnapshot(shown)), picker, nameEntry, StatusColour.WithItsMark(warning), notes },
             },
             PrimaryButtonText = "Keep a Copy",
             CloseButtonText = "Cancel",

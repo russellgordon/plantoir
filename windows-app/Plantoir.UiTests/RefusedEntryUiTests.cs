@@ -113,6 +113,8 @@ public sealed class RefusedEntryUiTests
         Assert.True(Words(typedIn).Right <= sign.Left, "the mark covers the number");
         // The box with the keyboard says why, not only the control round it.
         Assert.Equal(SectionAdder.EntryProblem("1", new[] { 1 }, Code), typedIn.Properties.HelpText.ValueOrDefault);
+        // The box wears the one mark, so its sentence has none before it (rulings 206, 207 and 282.2).
+        Assert.Null(LineMark.Before(app, app.Find("addSectionRefused", "why the number is refused")));
 
         // Emptied (entryProblems, ""): no mark and no sentence, and nothing to add.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);

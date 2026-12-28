@@ -387,7 +387,6 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(_codeBox, "newCourseCodeBox");
         AutomationProperties.SetAutomationId(_nameBox, "newCourseNameBox");
         AutomationProperties.SetAutomationId(_sectionsBox, "newCourseSectionsBox");
-        StatusColour.Wear(_validationText, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(_validationText, "newCourseValidation");
         AutomationProperties.SetAutomationId(_suggestionsRow, "newCourseSuggestions");
 
@@ -408,7 +407,7 @@ public sealed class NewCourseDialog : ContentDialog
         };
         _progress.HorizontalAlignment = HorizontalAlignment.Stretch;
         _root.Children.Add(_formScroll);
-        _root.Children.Add(_validationText);
+        _root.Children.Add(StatusColour.WithItsMarkWhenItFailed(_validationText));
         Content = _root;
         RefreshCreateEnabled();
     }
@@ -1868,8 +1867,8 @@ public sealed class NewCourseDialog : ContentDialog
         ClearValidation();
         string code = CourseCodeValidator.Normalize(_codeBox.Text);
         if (code.Length == 0) { ShowValidation("Enter a course code."); return; }
-        if (CourseCodeProblem() is { } codeProblem) { ShowValidation(codeProblem); return; }
-        if (SectionNumbersProblem(_sectionsBox.Text) is { } problem) { ShowValidation(problem); return; }
+        if (CourseCodeProblem() is { } codeProblem) { ShowValidation(codeProblem, aBoxIsMarkedForIt: true); return; }
+        if (SectionNumbersProblem(_sectionsBox.Text) is { } problem) { ShowValidation(problem, aBoxIsMarkedForIt: true); return; }
         if (_window.Workspace.WorkspacePath is not { } workspacePath)
         { ShowValidation("No working folder is selected."); return; }
         // Asked BEFORE the progress view replaces the form (#473): a refusal
@@ -1969,9 +1968,11 @@ public sealed class NewCourseDialog : ContentDialog
         _validationText.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowValidation(string message)
+    /// <summary>Why nothing was made, after the red circle (ruling 282.2). What a marked box says already is said again with no sign: the box wears the one mark.</summary>
+    private void ShowValidation(string message, bool aBoxIsMarkedForIt = false)
     {
-        _validationText.Text = message;
+        if (aBoxIsMarkedForIt) StatusColour.Say(_validationText, message, StatusKind.Blocking);
+        else StatusColour.SayItFailed(_validationText, message);
         _validationText.Visibility = Visibility.Visible;
     }
 

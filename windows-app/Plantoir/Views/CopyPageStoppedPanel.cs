@@ -13,8 +13,8 @@ namespace Plantoir.Views;
 /// <summary>
 /// What a full disk stopped, above Copy a Page's Copy and Cancel (ruling
 /// 222.1; the mac's <c>CopyPageStoppedView</c>): a table with one row per page,
-/// as <see cref="PicturesMissingDialog"/> lists pictures, and under it, in red,
-/// the sentence that says the disk is full. The table shows
+/// as <see cref="PicturesMissingDialog"/> lists pictures, and under it, in red
+/// after the red circle (ruling 282.2), the sentence that says the disk is full. The table shows
 /// <see cref="CopyStoppedByAFullDisk.RowsBeforeItScrolls"/> rows and then
 /// scrolls inside itself, so the sentence and the buttons stay in sight.
 /// With one page there is no table; with nothing to say, nothing is there.
@@ -75,7 +75,7 @@ internal sealed class CopyPageStoppedPanel : StackPanel
         if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var stroke) && stroke is Brush brush)
             _table.BorderBrush = brush;
         Children.Add(_table);
-        Children.Add(_sentence);
+        Children.Add(StatusColour.WithItsMark(_sentence));
 
         // Put back on the dialog after "Saving a copy…", the sentence is given
         // its words before it is on the screen: a screen reader hears it as it arrives.

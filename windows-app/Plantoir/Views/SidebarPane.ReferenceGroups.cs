@@ -140,7 +140,7 @@ public sealed partial class SidebarPane
         var dialog = new ContentDialog
         {
             Title = Said(renaming is null ? "newGroupTitle" : "renameGroupTitle"),
-            Content = new StackPanel { Spacing = 8, Children = { nameEntry, problem } },
+            Content = new StackPanel { Spacing = 8, Children = { nameEntry, StatusColour.WithItsMark(problem) } },
             PrimaryButtonText = Said(renaming is null ? "createButton" : "renameButton"),
             CloseButtonText = Said("cancelButton"),
             DefaultButton = ContentDialogButton.Primary,

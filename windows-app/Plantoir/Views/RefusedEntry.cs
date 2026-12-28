@@ -14,8 +14,9 @@ namespace Plantoir.Views;
 /// <c>savingSettings.refusedEntry</c>): a red outline, a red exclamation mark
 /// in a circle at its trailing end, and under it the sentence that says why,
 /// in the same red with no sign of its own. This is the only place it is
-/// drawn: a box is put in one of these, and told <see cref="Show"/>; a status
-/// line that went wrong asks for the circle alone (<see cref="Mark"/>, ruling 222.8).
+/// drawn: a box is put in one of these, and told <see cref="Show"/>; a line
+/// that says something failed asks for the circle alone (<see cref="Mark"/>,
+/// rulings 222.8 and 282.2), through <see cref="StatusColour"/>.
 /// </summary>
 /// <remarks>
 /// <para>The circle and the mark are the two glyphs WinUI's own InfoBar is
@@ -225,6 +226,8 @@ public sealed class RefusedEntry : Grid
             Text = glyph,
             FontFamily = (FontFamily)Application.Current.Resources["SymbolThemeFontFamily"],
             FontSize = size,
+            // Of its own size at every size of Windows' text, or the square it is drawn in would cut it off.
+            IsTextScaleFactorEnabled = false,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };

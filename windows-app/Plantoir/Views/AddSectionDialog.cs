@@ -32,7 +32,7 @@ public sealed class AddSectionDialog : ContentDialog
         ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
     };
     private readonly RefusedEntry _numberEntry;
-    /// <summary>What no other number would put right: a change of the course under way, in grey (ruling 281.3), or an Add that failed, in red.</summary>
+    /// <summary>What no other number would put right: a change of the course under way, in grey (ruling 281.3), or an Add that failed, in red after the red circle (ruling 282.2).</summary>
     private readonly TextBlock _warningSlot = new()
     {
         FontSize = 12,
@@ -73,7 +73,7 @@ public sealed class AddSectionDialog : ContentDialog
         panel.Children.Add(FormBuilders.DialogExplanation(existingSentence));
         panel.Children.Add(numberRow);
         panel.Children.Add(_refusal);
-        panel.Children.Add(_warningSlot);
+        panel.Children.Add(StatusColour.WithItsMarkWhenItFailed(_warningSlot));
         Content = panel;
         _refusal.MinHeight = _warningSlot.MinHeight;
         RefreshValidation();
@@ -126,7 +126,7 @@ public sealed class AddSectionDialog : ContentDialog
         }
         catch (SectionAdder.SectionAddException error)
         {
-            StatusColour.Say(_warningSlot, error.Message, StatusKind.Blocking);
+            StatusColour.SayItFailed(_warningSlot, error.Message);
             _warningSlot.Visibility = Visibility.Visible;
             args.Cancel = true;   // stay open: a chance to correct
         }

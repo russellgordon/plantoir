@@ -75,6 +75,8 @@ public sealed class CopyAPageFullDiskUiTests
                 ["copyingAPageBetweenCourses"]!["whenTheDiskIsFull"]!["sentences"]!["windows"]!.ToString().Split("{page}")[1];
             AutomationElement sentence = app.Find("copyPageProblem", "the sentence");
             Assert.EndsWith(ends, sentence.Name);
+            // The copy failed, so the red circle is before the sentence (ruling 282.2).
+            Assert.True(Becomes(() => LineMark.Before(app, app.Find("copyPageProblem", "the sentence")) is not null), "no red circle before the sentence");
             Assert.True(HasNoTick(app, "Linked 1"), "the ticks were lost");
             AutomationElement copy = app.Find(CopyAPageDialogIds.Primary, "Copy");
             AutomationElement cancel = app.Find(CopyAPageDialogIds.Close, "Cancel");

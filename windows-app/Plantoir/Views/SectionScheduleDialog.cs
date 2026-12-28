@@ -410,7 +410,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         // so past MostOfAnAnswer it scrolls too.
         AutomationProperties.SetAutomationId(_statusBlock, "sectionSchedulePlan");
         var answer = new StackPanel();
-        answer.Children.Add(_statusBlock);
+        answer.Children.Add(StatusColour.WithItsMarkWhenItFailed(_statusBlock));
         answer.Children.Add(_planRows);
         var statusScroller = new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };
         AutomationProperties.SetAutomationId(statusScroller, "sectionSchedulePlanScroller");
@@ -661,8 +661,12 @@ public sealed class SectionScheduleDialog : ContentDialog
         _statusBlock.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>A sentence where the rows would be: why the dates cannot be read or remembered.</summary>
-    private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);
+    /// <summary>A sentence where the rows would be: why the dates cannot be read or remembered, after the red circle (ruling 282.2).</summary>
+    private void SayWhatIsWrong(string words)
+    {
+        Say(words, StatusKind.Blocking);
+        StatusColour.WearThatItFailed(_statusBlock);
+    }
 
     /// <summary>Neither the rows nor a sentence.</summary>
     private void SayNothing() => Say("", null);

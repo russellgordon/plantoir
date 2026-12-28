@@ -196,7 +196,7 @@ public sealed class ProblemMarksTests : IDisposable
         Assert.Contains("=> StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);", View("SidebarPane.xaml.cs"));
         string helper = View("StatusColour.cs");
         Assert.Contains("if (worn is WarningOnARow or BlockingOnARow && new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)\n        {\n            element.ClearValue(IconElement.ForegroundProperty);", helper);
-        Assert.Contains("worn is nameof(StatusKind.Blocking) or BlockingOnARow ? Blocking() : Warning();", helper);
+        Assert.Contains("worn is nameof(StatusKind.Blocking) or BlockingOnARow or ItFailed ? Blocking() : Warning();", helper);
     }
 
     // ---- The token's status line in Settings (278.1) -----------------------------------

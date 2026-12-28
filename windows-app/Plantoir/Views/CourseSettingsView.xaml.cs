@@ -926,7 +926,7 @@ public sealed partial class CourseSettingsView : UserControl
         }
         body.Children.Add(entry);
         body.Children.Add(planRows);
-        body.Children.Add(problem);
+        body.Children.Add(StatusColour.WithItsMark(problem));   // what failed (ruling 282.2)
 
         var dialog = new ContentDialog
         {
@@ -1145,7 +1145,7 @@ public sealed partial class CourseSettingsView : UserControl
         }
         body.Children.Add(entry);
         body.Children.Add(explanation);
-        body.Children.Add(problem);
+        body.Children.Add(StatusColour.WithItsMark(problem));   // what failed (ruling 282.2)
         // While the rename runs (#899 W8b-19b3, the mac's ring between Cancel
         // and Rename, named renamingSpinnerLabel): a real indeterminate
         // ProgressRing, shown only then. A ContentDialog's button row takes no

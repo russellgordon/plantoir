@@ -182,7 +182,7 @@ public sealed class DeployTokenRows
         // Greyed with the box while a token is checked, or the focus would move
         // to a link and Enter would open the browser.
         var links = content.Children.OfType<HyperlinkButton>().ToList();
-        foreach (UIElement part in new UIElement[] { entry, problem, busy }) content.Children.Add(part);
+        foreach (UIElement part in new UIElement[] { entry, StatusColour.WithItsMarkWhenItFailed(problem), busy }) content.Children.Add(part);
 
         var dialog = new ContentDialog
         {
@@ -203,6 +203,9 @@ public sealed class DeployTokenRows
             ring.IsActive = saving;
             busy.Visibility = Shown(saving);
             entry.Show(_panel.SheetProblemIsTheToken ? _panel.SheetProblem : null);
+            // A token turned away is marked in its box; what failed has the circle before its line (ruling 282.2).
+            if (_panel.SheetProblemIsTheToken) StatusColour.Wear(problem, StatusKind.Blocking);
+            else StatusColour.WearThatItFailed(problem);
             RefusedEntry.Say(problem, _panel.SheetProblem);
             DialogButtons.EnablePrimary(dialog, !saving && box.Password.Trim().Length > 0);
             DialogButtons.EnableClose(dialog, !saving);
