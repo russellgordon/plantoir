@@ -27,8 +27,12 @@ public static class DialogHelpPages
         "sheet: CredentialRequestSheet (teacherSurname)", "sheet: CredentialRequestSheet (siteName)",
         "sheet: CredentialRequestSheet (siteNameConflict)");
     public static readonly DialogHelpPage DeployTokens = new("deploy-tokens",
-        "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)");
-    public static readonly DialogHelpPage SetUpAssistant = new(AssistantSetUp.HelpAnchor, "sheet: the set-up sheet (#855)");
+        "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)",
+        "sheet: FactsQuestionSheet (a new token and the class websites)", "sheet: FactsQuestionSheet (removing a token)");
+    public static readonly DialogHelpPage SetUpAssistant = new(AssistantSetUp.HelpAnchor,
+        "sheet: the set-up sheet (#855)", "sheet: FactsQuestionSheet (removing an outside assistant)");
+    public static readonly DialogHelpPage LocalAssistant = new("local-assistant",
+        "sheet: FactsQuestionSheet (removing a local assistant)");
 
     public static readonly DialogHelpPage AddClass = new("add-next-class",
         "sheet: SectionVerbSheet (.addClass: the ways, then the answer or the copy's plan)");
@@ -51,7 +55,11 @@ public static class DialogHelpPages
     public static readonly DialogHelpPage AddSection = new("add-section", "sheet: AddSectionSheet");
     public static readonly DialogHelpPage RenameCourse = new("rename-remove",
         "dialog: the Windows app's Rename dialog (the Mac renames in the sidebar's row)");
-    public static readonly DialogHelpPage Backups = new("backups", "sheet: AllBackupsView");
+    public static readonly DialogHelpPage Backups = new("backups",
+        "sheet: AllBackupsView", "sheet: FactsQuestionSheet (restoring a backup)", "sheet: PicturesMissingSheet");
+    public static readonly DialogHelpPage Undo = new("undo", "sheet: VersionsKeptSheet");
+    public static readonly DialogHelpPage DeployFailed = new("deploy-failed", "sheet: CourseFolderNotOpenedSheet");
+    public static readonly DialogHelpPage WriteInObsidian = new("write-in-obsidian", "sheet: ObsidianWaitingSheet");
     public static readonly DialogHelpPage CourseFolders = new("course-folders", "sheet: StringListEditorView renameSheet");
     public static readonly DialogHelpPage SpecialFolders = new("special-folders", "sheet: SpecialFoldersHelpView");
     public static readonly DialogHelpPage UnitWord = new("unit-word", "sheet: UnitWordRenameSheet");
@@ -74,7 +82,8 @@ public static class DialogHelpPages
         "alert: what to include (NSAlert, ProblemReportCommands.askWhatToInclude)",
         "alert: nothing to report yet (NSAlert)", "alert: the report could not be saved (NSAlert)");
     public static readonly DialogHelpPage ReviseWith = new("revise-with", "sheet: AgentGuidanceSheet");
-    public static readonly DialogHelpPage SharePlan = new("share-plan", "sheet: PlanShareSheet");
+    public static readonly DialogHelpPage SharePlan = new("share-plan",
+        "sheet: PlanShareSheet", "sheet: FactsQuestionSheet (stopping a share)");
 
     // MARK: - Functions
 

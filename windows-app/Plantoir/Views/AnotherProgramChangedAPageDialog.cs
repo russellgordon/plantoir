@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Views;
 
@@ -26,6 +27,8 @@ internal static class AnotherProgramChangedAPageDialog
         StackPanel body = Body(said, Identifier, out PageListTable? table);
         var dialog = new ContentDialog { Content = body };
         AutomationProperties.SetAutomationId(dialog, Identifier + "Dialog");
+        // Several versions are the mac's sheet with Help; one is its alert, which has no page.
+        if (said.IsSaidInATable) DialogHelp.Give(dialog, DialogHelpPages.Undo);
         SetTheButtons(dialog, said);
         if (table is not null) ReturnIsOk(table, dialog.Hide);
         dialog.PrimaryButtonClick += async (_, args) =>

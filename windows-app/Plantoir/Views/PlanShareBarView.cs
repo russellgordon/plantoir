@@ -410,6 +410,7 @@ public sealed class PlanShareBarView : UserControl
     {
         if (IsBusy || DialogGate.IsOpen(XamlRoot)) return;
         var dialog = FactsQuestionDialog.Make(PlanSharing.StopQuestion(marker.YearLabel, marker.Address), "planShareStopQuestion");
+        DialogHelp.Give(dialog, DialogHelpPages.SharePlan);
         dialog.XamlRoot = XamlRoot;
         if (await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary) Stop(marker, ticks);
     }

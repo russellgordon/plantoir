@@ -477,6 +477,7 @@ public sealed class AssistantSettingsPane
         if (root is null || DialogGate.IsOpen(root)) return;
         var dialog = FactsQuestionDialog.Make(
             AssistModelRemovalWording.RemovalQuestion(tier, FormatBytes(tier.DownloadBytes())), "assistantRemoveQuestion");
+        DialogHelp.Give(dialog, DialogHelpPages.LocalAssistant);
         dialog.XamlRoot = root;
         try
         {

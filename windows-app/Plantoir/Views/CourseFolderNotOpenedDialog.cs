@@ -35,6 +35,7 @@ internal static class CourseFolderNotOpenedDialog
             DefaultButton = ContentDialogButton.Close,
         };
         AutomationProperties.SetAutomationId(dialog, "folderNotOpenedDialog");
+        DialogHelp.Give(dialog, DialogHelpPages.DeployFailed);
         dialog.PrimaryButtonClick += (_, args) =>
         {
             args.Cancel = true;

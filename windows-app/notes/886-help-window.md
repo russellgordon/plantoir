@@ -170,6 +170,13 @@ Every place, and the page it opens:
 | Add Class; Publish Pages and Hide Pages; Publish Class for a Date | add-next-class; publish-pages; publish-class-for-date |
 | Publish Linked Pages; a refused Rebuild Preview | links-checklist; preview |
 | Roll Over to a New Class; All Backups; Rename a course | roll-over; backups; rename-remove |
+| Restoring a backup (both questions); the pictures a restore could not find | backups |
+| Settings, Deploying: a new token and the class websites; removing a token | deploy-tokens |
+| Settings, Other Assistants: removing one; Settings, Assistant: removing a download | set-up-assistant; local-assistant |
+| Stopping a share | share-plan |
+| A course folder that could not be opened | deploy-failed |
+| Another program's versions of several pages, kept (one version is an alert on the Mac, with no page) | undo |
+| Waiting for Obsidian to close | write-in-obsidian |
 | Classes dated later, at Deploy, and what its hide said | later-classes |
 | Schedule a deploy; Class Dates; Re-date Classes; Make Room | schedule-deploy; class-dates; redate; make-room |
 | Get Ready for the Start of the Year | start-of-year |
@@ -196,6 +203,8 @@ The review of D9c (one medium, four lows): labels wrap in every dialog with Help
 Its confirmation (one medium): Help is a tab stop always, and each answer puts the focus on its own button, in section commands, Copy a Page and New Course. Microsoft, Keyboard interactions: "All interactive controls should have tab stops (unless they are in a group)".
 
 The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
+
+The ten lines the Mac's half of #886 added to the outline (piece LL, 2026-12-27) have their buttons here too, WRITTEN, not built; none is Mac only. The six alerts (updates, quitting, the report) had theirs already. Proof list: `vm-tools/guest/d27-886-alerts-and-sheets-win-proof.json`. Looks owed in a VM, since no window test reaches them: the token's two questions, several versions kept, and the wait for Obsidian (Help beside its one button; it still goes by itself while Help is open).
 
 Left of D9c, now ruled (274.2) and built below: the Settings panes.
 
