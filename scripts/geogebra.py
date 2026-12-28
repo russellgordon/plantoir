@@ -70,6 +70,7 @@ from pathlib import Path, PurePosixPath
 
 import contracts
 import figures
+import https_trust
 import markdown_code
 import page_features
 import site_health
@@ -504,7 +505,7 @@ class MaterialFetcher:
         self.timeout = timeout or fetch["requestSeconds"]
         self.largest = largest_bytes or int(rules("files", "largestFileMegabytes")) * 1024 * 1024
         self.requests = 0
-        self.opener = urllib.request.build_opener(_SameHostsOnly(self.hosts, self.schemes))
+        self.opener = https_trust.opener(_SameHostsOnly(self.hosts, self.schemes))
 
     def _allowed(self, url: str) -> bool:
         address = urllib.parse.urlsplit(url)

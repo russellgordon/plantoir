@@ -4642,7 +4642,9 @@ entry 290) in favour of a **native runtime**: `windows-app/Vendor/fetch-runtime.
 fetches pinned, portable pieces — Node 22.23.4 (zip, no installer; Node 20
 until #675), Python 3.14.10 (3.11.9 until #764, below)
 (the embeddable distribution plus `python-frontmatter==1.3.0`,
-`PyYAML==6.0.3` and `Pillow==12.3.0`, pinned there since 2026-09-19 and held
+`PyYAML==6.0.3` and `Pillow==12.3.0`, and `truststore==0.10.5` since #1228
+("Windows checks the certificates", below); the first three pinned there since
+2026-09-19 and held
 against `contracts/toolchain.json` → `pins` by
 `ToolchainContractTests.TheWindowsRuntimeRecipeCarriesTheSamePins`; PyYAML is
 named explicitly because it is what decides whether a teacher's `publish: no`
@@ -14713,6 +14715,46 @@ the tag and the line from here on. The settings preview takes a font's file from
 `FontCatalog.BundledFile`, which answers only for the names in
 `socialCardFonts.fonts`. The full record is
 [02 → Pillow's Brotli (#766)](02-docker-image.md#pillows-brotli-766).
+
+## Windows checks the certificates (#1228, v2.0.0)
+
+**What happened.** On 2026-12-28 a real build in a little-used Windows 11 VM
+stopped: the runtime's Python refused geogebra.org and PhET with
+`CERTIFICATE_VERIFY_FAILED ... unable to get local issuer certificate`, while
+the computer was online. Python had loaded 18 root certificates. After
+`curl.exe`, which uses Windows' own check, had asked the same hosts, it loaded
+20 and could fetch from both.
+
+**Why.** Windows trusts more roots than it holds: it fetches one from Windows
+Update when its own chain engine (`CertGetCertificateChain`) first meets a
+site that needs it. Python's default context copies the roots already in the
+Windows store (`ssl.enum_certificates`) and OpenSSL checks against that copy,
+so nothing asks Windows for the missing one.
+
+**What landed.** `scripts/https_trust.py` is the one place any script opens a
+web address (`open_address`, `opener`). On Windows it uses the `truststore`
+package's context (0.10.5, MIT), carried in `runtime\python`: Python makes the
+connection, and before anything is sent Windows' chain engine checks the
+certificate and the site's name. Elsewhere it is `urllib` unchanged; the image
+does not carry the package. It covers a sketch, a simulation, Swift's tools,
+Netlify, Cloudflare and the shared plans' watch. There is no fallback: a runtime
+without the package fails, so the manifest records it (`pythonPackages`) and
+both `fetch-runtime.ps1` and the app's build refuse one without it.
+`scripts/test_https_trust.py` fails for a script that opens an address of its
+own and for anything that turns the check off.
+
+**Inside the package.** It lets OpenSSL finish the handshake unchecked, then
+asks Windows and closes the connection on a refusal, all before the connection
+is handed back. That is why it is a pinned, unmodified package and never a copy
+in `scripts/`. It asks for no revocation check, as Python did not. While it
+connects, the context's own check is off, so one context is never shared between
+threads: `https_trust.py` makes a new one for each address and each opener.
+
+**Rejected.** Having Windows look at the site first and then checking with
+Python as before: two connections for each host, our own code against
+`crypt32.dll`, and still Python's answer rather than Windows'. A list of roots
+of our own (certifi): it would not hold a school's own root and would go out of
+date. Fetching with `curl.exe`; a retry; turning the check off.
 
 ## Python 3.14.10 in the runtime: a supported OpenSSL (#764, Windows 1.9.3)
 

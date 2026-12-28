@@ -27,6 +27,7 @@ import toolchain_paths
 import custom_domains
 import reference_course
 import contracts
+import https_trust
 import isolation_headers
 import machine_line
 import netlify_paths
@@ -600,7 +601,7 @@ def netlify_api(method: str, path: str, token: str, payload: dict | None = None,
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data=body, timeout=timeout) as resp:
+        with https_trust.open_address(req, data=body, timeout=timeout) as resp:
             raw = resp.read()
             if not raw:
                 return {}
@@ -797,7 +798,7 @@ def cloudflare_api(method: str, path: str, token: str, payload: dict | None = No
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data=body, timeout=timeout) as resp:
+        with https_trust.open_address(req, data=body, timeout=timeout) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as e:
         raw = e.read()

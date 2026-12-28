@@ -467,7 +467,7 @@ class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
     def test_the_time_limit_reaches_the_connection(self):
         given: list = []
 
-        def fake_open(request, data=None, timeout=None):
+        def fake_open(request, data=None, timeout=None, context=None):
             given.append(timeout)
             return io.BytesIO(b'{"success": true, "result": {}}')
 
