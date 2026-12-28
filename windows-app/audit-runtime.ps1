@@ -16,8 +16,9 @@ lockfile, output that is not JSON). Exit 2: SKIPPED, the advisory database
 did not answer - and then no tree counts as audited until every tree can be,
 never a pass.
 
-The eight trees, as npmAudit.trees[].windowsRuntime names them:
-  quartz, tikz-engine   their own lockfiles, `npm audit --package-lock-only`.
+The nine trees, as npmAudit.trees[].windowsRuntime names them:
+  quartz, tikz-engine,  their own lockfiles, `npm audit --package-lock-only`.
+  music-engine          (music-engine since #679)
   wrangler              the lockfile npm wrote beside its prefix install
                         (runtime\wrangler\package-lock.json). NOT verify.sh's
                         copy-into-an-empty-project: in the image wrangler is
@@ -119,7 +120,8 @@ def synthesise(folder, name, version):
 
 NO_LOCKFILE = json.dumps({"plantoir": "no-lockfile"})
 outputs = {}
-for tree, place in (("quartz", runtime / "quartz"), ("tikz-engine", runtime / "vendor" / "tikz-engine")):
+for tree, place in (("quartz", runtime / "quartz"), ("tikz-engine", runtime / "vendor" / "tikz-engine"),
+                    ("music-engine", runtime / "vendor" / "music-engine")):
     outputs[tree] = audit_here(place) if (place / "package-lock.json").is_file() else NO_LOCKFILE
 
 wrangler = runtime / "wrangler"

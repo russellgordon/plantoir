@@ -1830,6 +1830,11 @@
         "expect" : null,
         "output" : "Cloudflare API error 429: Too many requests",
         "why" : "GitHub #482. The rate-limit sentence names NETLIFY, so it must not be said about a Cloudflare 429: that falls back to the raw output until Cloudflare has a sentence of its own. Matching 'API error 429' without the name was rejected for exactly this case."
+      },
+      {
+        "expect" : "AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again. Not downloaded yet: “flute” on “Unit 1/Scales”; “acoustic grand piano” on “Unit 1/Scales”; “flute” on “Unit 2/Rounds”.",
+        "output" : "❌ AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again.\n   “flute” on “Unit 1/Scales”\n   “acoustic grand piano” on “Unit 1/Scales”\n   “flute” on “Unit 2/Rounds”\nPLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":2,\"reason\":\"offline\"}",
+        "why" : "#679 keptDownloads.stop, kind sounds, offline (plan review MUST 4): a build that stopped because a tune with Play on a page needs a sound this computer has not downloaded and could not download now, two sounds on two pages (flute twice). The same generic markers and template as PhET's stop (FailureExplainer.keptDownloadsStopExplanation): the first line LIFTED, then which sound on which page, from the indented lines; the marker line under them is the trail's and is never read here. The output is what scripts/music.stop_lines prints, generated 2026-11-14."
       }
     ],
     "note" : "A failed task's raw output is written for whoever wrote the tools — API codes, hostnames, stack traces. This turns the ones we recognise into a sentence a teacher can act on. Both apps read the SAME output from the same shared scripts, so both must recognise the same things and say the same words. When nothing is recognised, say NOTHING and show the raw output: an honest fallback beats a confident guess."

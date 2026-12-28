@@ -10556,7 +10556,7 @@
     "repair": {
       "note": "What Plantoir offers to put right, and what it says afterwards. Only two of the checks are repairable, and the line is the point: a fix must restore the FEATURE, not merely satisfy the check.",
       "neverOffered": {
-        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady"],
+        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
         "why": "Recreating an empty curriculum folder would silence \"the curriculum map could not be built\" and leave the map missing, because the folder only counts once it holds a page named for an expectation code. A button that makes a warning go away without fixing anything is worse than no button: the teacher then believes it is dealt with. Decide from the check's NAME, not from the `fixable` flag alone — the flag means \"this kind of thing is repairable\", while what has to be true is that THIS app has a repair for it. linksIntoHiddenPages stays in this list because the list is about the ALERT's repair button, and that button is still never offered for it; what #379 reversed is the REASON #333 gave here - see reversed.",
         "reversed": {
           "check": "linksIntoHiddenPages",
@@ -11161,6 +11161,60 @@
             ],
             "sentence": "2 science simulations in SPH3U Section 2 can’t be shown.",
             "detail": "Students see the block’s lines as you wrote them, instead of the simulation, until it is fixed in your notes: “Motion”, simulation 1, line 4: screens: needs the screens' numbers, such as 1, 2, not “first”; “Motion”, simulation 2: there is no sim: line - add one with the simulation's name from its address on phet.colorado.edu, such as gas-properties."
+          }
+        ]
+      },
+      {
+        "name": "musicTunesNotRight",
+        "sentence": "A tune on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} problems with tunes in {course} Section {section} need fixing.",
+        "detail": "Until they are fixed in your notes, students see each tune as described: {tunes}.",
+        "tuneLine": "“{page}”, tune {block}, line {line}: {reason}",
+        "tuneLineNoLine": "“{page}”, tune {block}: {reason}",
+        "andMore": "and {count} more",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's music fences from 1; {line} is the line in the teacher's own file (the setting's line, abcjs's line mapped back through musicFences.lines, the %% line, else the opening fence's line) and tuneLineNoLine is used when it cannot be found; {reason} is musicFences.words.reasons[reason] filled with the problem's {value}, {near}, {said}, {more} and {name} (unknownSound with close names says unknownSoundNear; abcSaid with more says abcSaidMore). `sentence` when there is ONE problem and `sentenceForSeveral` otherwise. `detail` names at most ten, joined with \"; \", then `andMore`. Every value is filled in ONE pass. ONE finding per section build.",
+        "why": "#679: a tune whose notation abcjs reads with a problem is still drawn as abcjs draws it (as the Obsidian plugin shows it), and one it cannot draw at all stays the plain code block it was; either way the teacher, who previews in the app and never reads the build's console, is told where. Each reason sentence says what students see. A sound that could not be DOWNLOADED is never a finding: the build stops instead (keptDownloads.stop). The notes (musicFences.words.notes) are only `plantoir: note:` lines.",
+        "cases": [
+          {
+            "name": "one misspelt sound",
+            "course": "AMU1O",
+            "section": 1,
+            "tunes": [
+              {
+                "page": "Unit 1/Scales",
+                "block": 1,
+                "line": 4,
+                "reason": "unknownSound",
+                "value": "flut",
+                "near": "flute"
+              }
+            ],
+            "sentence": "A tune on “Unit 1/Scales” in AMU1O Section 1 needs fixing.",
+            "detail": "Until they are fixed in your notes, students see each tune as described: “Unit 1/Scales”, tune 1, line 4: there is no sound called “flut” (the closest: flute)."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "AMU2O",
+            "section": 2,
+            "tunes": [
+              {
+                "page": "Rhythm",
+                "block": 1,
+                "line": 9,
+                "reason": "abcSaid",
+                "said": "Expected ']' to end the chords",
+                "more": 2
+              },
+              {
+                "page": "Rhythm",
+                "block": 2,
+                "line": null,
+                "reason": "emptyTune"
+              }
+            ],
+            "sentence": "2 problems with tunes in AMU2O Section 2 need fixing.",
+            "detail": "Until they are fixed in your notes, students see each tune as described: “Rhythm”, tune 1, line 9: the notation has a problem: Expected ']' to end the chords (and 2 more); “Rhythm”, tune 2: there is no tune in the block, so students see it as text."
           }
         ]
       }
@@ -39180,13 +39234,20 @@
         "source": "PhET",
         "issue": "#674",
         "fences": "phetFences"
+      },
+      "sounds": {
+        "one": "a sound",
+        "several": "sounds",
+        "source": "GitHub",
+        "issue": "#679",
+        "fences": "musicFences"
       }
     },
     "entries": {
       "rule": "`<kind>/<name>/<version>/` holding the files and `record`, which names each file's SHA-256 and size, where it came from, when (downloadedAt) and what the kind keeps about it (`about`). Written into a hidden folder beside it (`.<version>.<process>.<thread>.tmp`) and RENAMED into place, so two sections built at once never read half of one; when the name is already there the second build throws its own copy away and uses the first's. A name or version is lower-case letters, digits, dots, dashes and underscores, at most 80 characters, so no download can name a path outside the folder.",
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
-      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
+      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> fluidR3Sounds), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
       "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. The one time a newer version is looked for is when a teacher starts a new year with the course (newYearLook)."
     },
     "prune": {
@@ -39345,6 +39406,16 @@
           "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
           "event": "files for the site could not be downloaded",
           "sentence": "could not download a science simulation for the site, so it was not built: something on this computer went wrong while making it ready"
+        },
+        {
+          "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"downloaded\":2,\"bytes\":5254372,\"seconds\":0.9}",
+          "event": "files for the site downloaded",
+          "sentence": "downloaded 2 sounds for the site (5.3 MB in 0.9 s), kept on this computer for later builds"
+        },
+        {
+          "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":1,\"reason\":\"offline\"}",
+          "event": "files for the site could not be downloaded",
+          "sentence": "could not download a sound for the site, so it was not built: no internet connection, or the download stopped"
         },
         {
           "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"newer\",\"course\":\"SCH3U\",\"section\":2,\"downloaded\":4,\"bytes\":8000000,\"seconds\":2.0}",
@@ -39564,7 +39635,7 @@
       ],
       "why": "Russell's ruling on #674, 2026-11-13: a build with no internet and a simulation not yet downloaded stops, naming the page and the simulation; no stand-in card. A damaged download stops too, because the alternative is the same site with the simulation missing; a captive portal's sign-in page answered in place of the file is the likeliest cause, and the sentence says so in plain words."
     },
-    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
+    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation. Done by #679 (scripts/music.py, KeptDownloadsReport.kindWords) as written here.",
     "knownLimits": [
       "A newer PhET version reaches a site only after a Roll Over or a restore from Archived (newYearLook), or once the kept one's folder under .downloaded is removed by hand.",
       "One copy serves the working folder, so a newer version one course's look brought in is what every other course's next build uses.",
@@ -40404,6 +40475,792 @@
       "A simulation's sounds play after a student touches it; nothing turns them off (it is part of the simulation, and not ruled on).",
       "Obsidian shows the block as a code block (no Obsidian plugin reads ```phet).",
       "Every simulation a site carries adds its inline scripts' hashes to the policy a Netlify publish sends with every file (scripts/netlify_badge.py): 22 for gas-properties, 20 for projectile-motion, none shared, about 1 KB a simulation (measured 2026-11-13). Measured 2026-11-14 on a credentialed test site: a site of 20 stand-in simulations carrying 421 script hashes wrote one policy line of 22,766 characters, Netlify took the deploy and sent that line whole, once, with each of three answers checked (documentation/07). That says a line of that length is served whole; it does not say where Netlify's limit lies."
+    ]
+  },
+  "musicFences": {
+    "rule": "#679 (v2.0.0): a tune in ABC notation written in a ```abc (or ```music-abc) fence on a page students can see is DRAWN when the site is built, by abcjs (support/music/plantoir-music.mjs, the engine the Obsidian plugin \"ABC Music Notation\" also uses), so students see the notation with no script and it prints; under it a Play button plays the tune in the browser from the site's own copy of abcjs and of the sounds it names, each note lit as it sounds. Russell's rulings on #679 (2026-11-13): a Play button, and every one of the 128 General MIDI sounds of the sound set abcjs uses, a site carrying only the sounds its tunes need, downloaded on the teacher's computer the first time and kept (keptDownloads, kind `sounds`), and a build that cannot download one STOPS (keptDownloads.stop). Python prepares and Quartz places (scripts/music.py; support/quartz/plugins/transformers/plantoirMusic.ts; support/quartz/components/scripts/music.inline.ts).",
+    "fences": {
+      "languages": [
+        "abc",
+        "music-abc"
+      ],
+      "rule": "The info string's first word, exactly: `abc` and `music-abc`, the two names the Obsidian plugin registers (its main.ts, read 2026-11-13). Backticks or tildes, at any quote depth, in a list item, with spaces between the fence and its language (``` abc), all read by markdown_code.fenced_blocks_the_site_shows, as phetFences.fences; `ABC` is not a tune. A fence opened after a second container on a list marker's line is left as code, as figures leave theirs. The page is found by the word `abc` anywhere in it (#674's lesson: an opener-shaped scan missed ``` abc).",
+      "cases": [
+        {
+          "name": "backticks",
+          "page": "Intro\n\n```abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 3,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "the plugin's second name, with tildes",
+          "page": "~~~music-abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n~~~\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "music-abc"
+            }
+          ]
+        },
+        {
+          "name": "a space before the language",
+          "page": "``` abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "capitals are not a tune",
+          "page": "```ABC\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": []
+        },
+        {
+          "name": "in a folded callout",
+          "page": "> [!example]- A scale\n> ```abc\n> X:1\n> K:G\n> G A B c|]\n> ```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 2,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "two on a page",
+          "page": "```abc\nX:1\nK:G\nG2|]\n```\n\nText.\n\n```abc\nX:2\nK:D\nD2|]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "abc"
+            },
+            {
+              "block": 2,
+              "line": 9,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "inside an HTML comment (#937)",
+          "page": "Intro.\n\n<!--\n```abc\nX:1\nK:G\nG2|]\n```\n-->\n",
+          "tunes": []
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```abc\nX:1\nK:G\nG2|]\n```\n</div>\n",
+          "tunes": []
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```abc\n    X:1\n    K:G\n    G2|]\n    ```\n",
+          "tunes": []
+        }
+      ]
+    },
+    "settings": {
+      "known": [
+        "alt",
+        "play",
+        "sound",
+        "chords"
+      ],
+      "playOff": [
+        "no",
+        "false",
+        "off"
+      ],
+      "rule": "Plantoir's settings are `%` comment lines (one `%`, never two) at the TOP of the fence, before its first line of ABC, so ABC and the Obsidian plugin read them as comments and a page means the same in Obsidian: `% alt:` (what a screen reader reads, in place of the drawing), `% play: no` (no Play button: a theory example), `% sound:` (the whole tune's sound), `% sound V:<voice>:` (one voice's), `% chords:` (the sound chord symbols play in, else the tune's). A known setting written after the tune has begun is an ABC comment and a note says so; any other `%` line is the teacher's own comment and nothing is said. Values are trimmed; `play` is off only for playOff, case-blind.",
+      "cases": [
+        {
+          "name": "nothing set",
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "alt and a sound",
+          "body": "% alt: The G major scale, one octave up.\n% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": "The G major scale, one octave up.",
+            "play": true,
+            "sound": "flute",
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "play: no, any case",
+          "body": "% play: No\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": false,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "a sound for one voice, and chords",
+          "body": "% sound V:2: cello\n% chords: acoustic guitar nylon\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {
+              "2": "cello"
+            },
+            "chords": "acoustic guitar nylon"
+          },
+          "notes": []
+        },
+        {
+          "name": "a setting after the tune has begun is a comment",
+          "body": "X:1\n% sound: flute\nK:G\nG2|]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": [
+            {
+              "reason": "settingAfterTheTune",
+              "blockLine": 2,
+              "name": "sound"
+            }
+          ]
+        },
+        {
+          "name": "a teacher's own comment is not a setting",
+          "body": "% from the Grade 9 warm-up\n% sound: violin\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": "violin",
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "two percent signs are never a setting",
+          "body": "%% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        }
+      ]
+    },
+    "sounds": {
+      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. Drums are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays in piano.",
+      "names": [
+        "acoustic_grand_piano",
+        "bright_acoustic_piano",
+        "electric_grand_piano",
+        "honkytonk_piano",
+        "electric_piano_1",
+        "electric_piano_2",
+        "harpsichord",
+        "clavinet",
+        "celesta",
+        "glockenspiel",
+        "music_box",
+        "vibraphone",
+        "marimba",
+        "xylophone",
+        "tubular_bells",
+        "dulcimer",
+        "drawbar_organ",
+        "percussive_organ",
+        "rock_organ",
+        "church_organ",
+        "reed_organ",
+        "accordion",
+        "harmonica",
+        "tango_accordion",
+        "acoustic_guitar_nylon",
+        "acoustic_guitar_steel",
+        "electric_guitar_jazz",
+        "electric_guitar_clean",
+        "electric_guitar_muted",
+        "overdriven_guitar",
+        "distortion_guitar",
+        "guitar_harmonics",
+        "acoustic_bass",
+        "electric_bass_finger",
+        "electric_bass_pick",
+        "fretless_bass",
+        "slap_bass_1",
+        "slap_bass_2",
+        "synth_bass_1",
+        "synth_bass_2",
+        "violin",
+        "viola",
+        "cello",
+        "contrabass",
+        "tremolo_strings",
+        "pizzicato_strings",
+        "orchestral_harp",
+        "timpani",
+        "string_ensemble_1",
+        "string_ensemble_2",
+        "synth_strings_1",
+        "synth_strings_2",
+        "choir_aahs",
+        "voice_oohs",
+        "synth_choir",
+        "orchestra_hit",
+        "trumpet",
+        "trombone",
+        "tuba",
+        "muted_trumpet",
+        "french_horn",
+        "brass_section",
+        "synth_brass_1",
+        "synth_brass_2",
+        "soprano_sax",
+        "alto_sax",
+        "tenor_sax",
+        "baritone_sax",
+        "oboe",
+        "english_horn",
+        "bassoon",
+        "clarinet",
+        "piccolo",
+        "flute",
+        "recorder",
+        "pan_flute",
+        "blown_bottle",
+        "shakuhachi",
+        "whistle",
+        "ocarina",
+        "lead_1_square",
+        "lead_2_sawtooth",
+        "lead_3_calliope",
+        "lead_4_chiff",
+        "lead_5_charang",
+        "lead_6_voice",
+        "lead_7_fifths",
+        "lead_8_bass_lead",
+        "pad_1_new_age",
+        "pad_2_warm",
+        "pad_3_polysynth",
+        "pad_4_choir",
+        "pad_5_bowed",
+        "pad_6_metallic",
+        "pad_7_halo",
+        "pad_8_sweep",
+        "fx_1_rain",
+        "fx_2_soundtrack",
+        "fx_3_crystal",
+        "fx_4_atmosphere",
+        "fx_5_brightness",
+        "fx_6_goblins",
+        "fx_7_echoes",
+        "fx_8_scifi",
+        "sitar",
+        "banjo",
+        "shamisen",
+        "koto",
+        "kalimba",
+        "bagpipe",
+        "fiddle",
+        "shanai",
+        "tinkle_bell",
+        "agogo",
+        "steel_drums",
+        "woodblock",
+        "taiko_drum",
+        "melodic_tom",
+        "synth_drum",
+        "reverse_cymbal",
+        "guitar_fret_noise",
+        "breath_noise",
+        "seashore",
+        "bird_tweet",
+        "telephone_ring",
+        "helicopter",
+        "applause",
+        "gunshot"
+      ],
+      "aliases": {
+        "piano": "acoustic_grand_piano",
+        "guitar": "acoustic_guitar_nylon",
+        "nylon guitar": "acoustic_guitar_nylon",
+        "steel guitar": "acoustic_guitar_steel",
+        "bass": "acoustic_bass",
+        "organ": "church_organ",
+        "strings": "string_ensemble_1",
+        "choir": "choir_aahs"
+      },
+      "directive": {
+        "program": "%%MIDI program {program}",
+        "chordprog": "%%MIDI chordprog {program}",
+        "bassprog": "%%MIDI bassprog {program}"
+      },
+      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header and after each V: line of the body (the voice's own sound, else the tune's); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
+      "cases": [
+        {
+          "value": "flute",
+          "program": 73
+        },
+        {
+          "value": "Acoustic_Grand_Piano",
+          "program": 0
+        },
+        {
+          "value": "acoustic-guitar-nylon",
+          "program": 24
+        },
+        {
+          "value": "piano",
+          "program": 0
+        },
+        {
+          "value": "nylon guitar",
+          "program": 24
+        },
+        {
+          "value": "1",
+          "program": 0
+        },
+        {
+          "value": "74",
+          "program": 73
+        },
+        {
+          "value": "128",
+          "program": 127
+        },
+        {
+          "value": "0",
+          "program": null
+        },
+        {
+          "value": "129",
+          "program": null
+        },
+        {
+          "value": "flut",
+          "program": null,
+          "near": "flute"
+        },
+        {
+          "value": "",
+          "program": null
+        }
+      ],
+      "emitted": [
+        {
+          "name": "no sound named: the tune unchanged",
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "abc": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "problems": []
+        },
+        {
+          "name": "the whole tune, chords following it",
+          "body": "% sound: flute\nX:1\nM:4/4\nK:G\n\"G\"G A B c|]\n",
+          "abc": "% sound: flute\nX:1\nM:4/4\nK:G\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n\"G\"G A B c|]\n",
+          "problems": []
+        },
+        {
+          "name": "chords in a sound of their own",
+          "body": "% sound: flute\n% chords: piano\nX:1\nK:G\n\"G\"G2|]\n",
+          "abc": "% sound: flute\n% chords: piano\nX:1\nK:G\n%%MIDI program 73\n%%MIDI chordprog 0\n%%MIDI bassprog 0\n\"G\"G2|]\n",
+          "problems": []
+        },
+        {
+          "name": "a sound per voice",
+          "body": "% sound V:1: violin\n% sound V:2: cello\nX:1\nK:G\nV:1\nG2|]\nV:2\nG,2|]\n",
+          "abc": "% sound V:1: violin\n% sound V:2: cello\nX:1\nK:G\nV:1\n%%MIDI program 40\nG2|]\nV:2\n%%MIDI program 42\nG,2|]\n",
+          "problems": []
+        },
+        {
+          "name": "an unknown sound",
+          "body": "% sound: flut\nX:1\nK:G\nG2|]\n",
+          "abc": "% sound: flut\nX:1\nK:G\nG2|]\n",
+          "problems": [
+            {
+              "reason": "unknownSound",
+              "blockLine": 1,
+              "value": "flut",
+              "near": "flute, pan flute"
+            }
+          ]
+        }
+      ],
+      "needed": {
+        "rule": "Which sounds a tune needs is abcjs's OWN answer for the tune as emitted (setUpAudio's tracks, in the helper), never a reading of the setting lines: chord symbols play on chordprog, so a flute tune with chords and no `% chords:` would need piano too if the build did not write chordprog (plan review M2, measured: `%%MIDI program 73` alone with chord symbols gives [0, 73]). That set decides what is downloaded and what the site carries.",
+        "cases": [
+          {
+            "name": "piano by default",
+            "abc": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+            "programs": [
+              0
+            ]
+          },
+          {
+            "name": "flute with chord symbols, chords following it",
+            "abc": "X:1\nM:4/4\nK:G\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n\"G\"G A B c|]\n",
+            "programs": [
+              73
+            ]
+          },
+          {
+            "name": "flute with chord symbols and no chordprog needs piano too",
+            "abc": "X:1\nM:4/4\nK:G\n%%MIDI program 73\n\"G\"G A B c|]\n",
+            "programs": [
+              0,
+              73
+            ]
+          },
+          {
+            "name": "two voices",
+            "abc": "X:1\nK:G\nV:1\n%%MIDI program 40\nG A B c|]\nV:2\n%%MIDI program 42\nG, A, B, C|]\n",
+            "programs": [
+              40,
+              42
+            ]
+          }
+        ]
+      }
+    },
+    "percentPercent": {
+      "rule": "A line inside a music fence that holds `%%` is a folder problem (percentPercentLine), naming its line in the teacher's file, and the tune is drawn as the SITE reads it: Quartz removes everything between two `%%` on a page (Obsidian does not), so a tune copied from the web with `%%MIDI` lines looks right in Obsidian and loses lines on the site. The sentence points at `% sound:` (plan review item 7). Read from the RAW file, so a pair the site removed whole is still reported; the first such line of each tune is named.",
+      "cases": [
+        {
+          "name": "a copied MIDI line",
+          "page": "```abc\nX:1\nT:Copied\nK:G\n%%MIDI program 73\nG A B c|]\n```\n",
+          "lines": [
+            5
+          ]
+        },
+        {
+          "name": "a pair inside one tune",
+          "page": "```abc\nX:1\n%%MIDI program 73\nK:G\n%%MIDI program 74\nG2|]\n```\n",
+          "lines": [
+            3,
+            5
+          ]
+        },
+        {
+          "name": "none",
+          "page": "```abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "lines": []
+        }
+      ]
+    },
+    "describe": {
+      "rule": "What a screen reader reads in place of the drawing (the figure's caption, hidden on screen): `% alt:` when the tune has one, else a sentence made from its own T:, K: and M: lines (words.site.describe*), the key in words (`F#m` is F sharp minor; a mode by its name), the metre as written (`C` is 4/4, `C|` is 2/2). The Play button carries its own label.",
+      "cases": [
+        {
+          "body": "% alt: The G major scale.\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "alt": "The G major scale."
+        },
+        {
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "alt": "Music: G major scale, in G major, 4/4 time."
+        },
+        {
+          "body": "X:1\nM:C\nK:F#m\nF2|]\n",
+          "alt": "Music in F sharp minor, 4/4 time."
+        },
+        {
+          "body": "X:1\nT:A tune in Dorian\nK:Ador\nA2|]\n",
+          "alt": "Music: A tune in Dorian, in A Dorian."
+        },
+        {
+          "body": "X:1\nT:Free time\nK:none\nG2|]\n",
+          "alt": "Music: Free time."
+        },
+        {
+          "body": "X:1\nM:6/8\nK:Bb\nB2|]\n",
+          "alt": "Music in B flat major, 6/8 time."
+        }
+      ]
+    },
+    "lines": {
+      "rule": "abcjs names each problem by the line and column of the tune it was handed (`Music Line:3:10: ...`). The build maps that line back through the lines it added (sounds.directiveRule) to the fence's own line, and then to the teacher's file (the fence's opening line plus that line), and names the FIRST problem with the number of others. A tune abcjs reads with a problem is still drawn as abcjs draws it, as the Obsidian plugin shows it.",
+      "cases": [
+        {
+          "name": "a line after an added directive",
+          "body": "% sound: flute\nX:1\nK:G\nG A [B c|]\n",
+          "openingLine": 10,
+          "abcjsLine": 7,
+          "pageLine": 14
+        },
+        {
+          "name": "a line in the header",
+          "body": "X:1\nT:t\nK:G\nG2|]\n",
+          "openingLine": 3,
+          "abcjsLine": 2,
+          "pageLine": 5
+        }
+      ]
+    },
+    "drawing": {
+      "options": {
+        "add_classes": true,
+        "responsive": "resize"
+      },
+      "rule": "The SAME options at build time and when the loader draws the tune again on a press of Play (so the notes it lights are the ones on the page), and getBBox answering no size in both (the build's DOM, linkedom, has none; the loader sets it for the length of its call), so abcjs estimates every text width the same way. `responsive: resize` makes the drawing the content's width at any screen size; `add_classes` gives each note the class the highlight and the rendered check find (abcjs-note).",
+      "measured": "2026-11-14, abcjs 6.7.2 under linkedom 0.18.15 (Node 22.6.0) against headless Chromium 155 and WebKit 2359: four tunes (a scale with words, eight bars with chord symbols, first and second endings, two voices) drew identically in all three once attribute order and the spelling of inline styles are set aside (canonical XML). Without the getBBox rule the browser measures text and the drawing moves on the press. Drawing takes 2 to 17 ms a tune after the helper starts.",
+      "rejected": [
+        "jsdom 27 (the planner's 25 drew too): it needs a newer Node than the image's for require of ES modules, and is 4.4 MB to linkedom's 2.8 MB.",
+        "Drawing in the browser only (the functionplot pattern): every student downloads 512 KB of abcjs to see a still picture, and nothing is checked at build time.",
+        "A drawing cache like .figure-cache: a tune draws in milliseconds, so a cache would add a folder and its failure modes to save less than a second."
+      ],
+      "wrap": {
+        "options": {
+          "add_classes": true,
+          "responsive": "resize",
+          "staffwidth": 740,
+          "wrap": {
+            "minSpacing": 1.8,
+            "maxSpacing": 2.7,
+            "preferredMeasuresPerLine": 4
+          }
+        },
+        "widerThan": 780,
+        "rule": "A tune is drawn with `options` first, so the teacher's own line breaks are kept. abcjs fits each line of the tune to its staff by closing the notes up (a drawing 770 wide, at the default staff width of 740), and a line it cannot fit is drawn wider, which `responsive: resize` then shrinks to the page: a tune written on one long line came out 7 px tall (240 bars, #679's implementation review). So when the drawing is wider than `widerThan`, the build draws the tune again with `wrap.options`, abcjs's own line breaking (`staffwidth` and `wrap`: about four bars a line, broken only at bar lines), and that is the drawing students see. The options a tune was drawn with go into the page with it (the figure's data-music), so the loader draws it again on a press of Play with exactly those, and the drawing does not move. The decision is the build's (scripts/music.py, `layout_of`), from the width the helper answers; `cases` pin it.",
+        "measured": "2026-11-14, abcjs 6.7.2 under linkedom 0.18.15 (Node 22.6.0), and the same drawing in headless Chromium 155 and WebKit 2359: a line of quarter notes fits its staff up to 9 bars (770), is 771 to 772 at 10 to 11 bars and 800 at 12, 1,027 at 16 and 13,723 at 240; eighth notes overflow from 7 bars. With `wrap.options` the 240 bars are drawn on 61 staff lines, 770 wide, 4,952 px tall at a print width of 672 px (7 in) in both engines, where the drawing without it was 7 px tall; two voices of 20 bars go from 1,303 wide to six staff lines at 770. A tune of 8 bars written two to a line is drawn as written (770 wide, so `wrap.options` is never used): wrapping it would have joined its lines four bars to a line. In both engines the wrapped drawings of five tunes (240 bars on a line, 16 bars with chord symbols and words, two voices, eight bars two to a line, 160 notes with no bar line) are identical to the build's once attribute order and the spelling of inline styles are set aside (canonical XML), at 743 px and at 360 px wide. Drawing 240 bars with `wrap.options` took 34 ms.",
+        "rejected": [
+          "`wrap.options` for every tune: abcjs then reflows every tune to its own idea of a line, so a tune a teacher set out two bars to a line, a phrase to a line, or with words under each line, would be drawn differently from what was written (measured: eight bars two to a line joined into two lines of four).",
+          "A note when a line holds more than about twelve bars, and nothing else (the review's second option): it tells the teacher, but students still see the sliver until the teacher rewrites the tune.",
+          "A staff width taken from the reader's screen: the build draws once, for every reader, and the loader's drawing on a press must be the build's, so the width is fixed and the page shrinks the drawing to fit, as it shrinks every tune."
+        ]
+      },
+      "readable": {
+        "widerThan": 1000,
+        "rule": "A drawing still wider than `widerThan` after `wrap.options` (a long stretch with no bar line, which abcjs breaks only at bar lines) is shown below about three-quarters of its size on a page as wide as its staff, so it is a folder problem (tooLongToRead) naming the tune, and the tune is still drawn. Measured: 160 notes with no bar line stay 1,793 wide with `wrap.options` and are drawn 55 px tall at a print width of 672 px.",
+        "cases": [
+          {
+            "name": "a tune that fits its staff is drawn as written",
+            "width": 770,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": null
+          },
+          {
+            "name": "ten bars of quarter notes, 1 px over: drawn as written",
+            "width": 771,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": null
+          },
+          {
+            "name": "twelve bars on a line is drawn again with wrap",
+            "width": 800,
+            "wrappedWidth": 770,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "240 bars on one line, the review's case",
+            "width": 13723,
+            "wrappedWidth": 770,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "no bar lines: wrap cannot break it, so it is a problem",
+            "width": 1793,
+            "wrappedWidth": 1793,
+            "drawnWith": "wrap",
+            "problem": "tooLongToRead"
+          },
+          {
+            "name": "a long bar a little over after wrap is still readable",
+            "width": 1300,
+            "wrappedWidth": 990,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "wrap could not draw it: the first drawing is kept, and judged",
+            "width": 13723,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": "tooLongToRead"
+          }
+        ]
+      }
+    },
+    "download": {
+      "hosts": [
+        "raw.githubusercontent.com"
+      ],
+      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its address, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "decoded": "Measured 2026-11-14: all 129 files (319,286,148 bytes) decode in 0.85 s into 11,352 notes, 239,159,247 bytes; every note of acoustic_grand_piano (88) and flute (88) is byte for byte the sound set's own per-note file at the same commit.",
+      "names": "abcjs asks for `lead_8_bass_lead`, which the sound set spells `lead_8_bass__lead` (two underscores; measured 2026-11-14: the single-underscore address answers 404). The pin's `file` carries the sound set's spelling and the site carries abcjs's, so that sound plays, as it does not from the sound set's own site.",
+      "sizes": "A sound adds 0.62 to 2.25 MB to a site that uses it (decoded notes, median 1.97 MB); piano is 1,971,564 bytes in 88 notes. The kept copy is 0.82 to 3.0 MB (base64)."
+    },
+    "siteCarries": {
+      "rule": "`static/abcjs/` (abcjs-basic-min.js, 511,968 bytes, its LICENSE.md, a README.txt naming the engine, the sounds' credit and licence, and the sounds carried, and `sounds/<name>-mp3/` for each sound a tune with Play needs) ONLY when a page students can see has a tune with Play that was drawn; a site whose tunes all say `% play: no` carries the drawings and nothing else; a site with no tune carries nothing and its pages are byte for byte as before.",
+      "cases": [
+        {
+          "name": "no tune",
+          "pages": [],
+          "carries": false
+        },
+        {
+          "name": "a tune with Play",
+          "pages": [
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": true,
+          "sounds": [
+            "acoustic_grand_piano"
+          ]
+        },
+        {
+          "name": "only play: no",
+          "pages": [
+            {
+              "body": "% play: no\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "only on a hidden page",
+          "pages": [
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a tune only in a quiz's choice",
+          "pages": [
+            {
+              "page": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   ```abc\n>   % sound: trumpet\n>   X:1\n>   L:1/4\n>   K:D\n>   [DFA]4 |]\n>   ```\n> - [ ] Not this one\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a tune on a percussion clef",
+          "pages": [
+            {
+              "body": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nc c c c |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a flute tune and a piano tune",
+          "pages": [
+            {
+              "body": "% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            },
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": true,
+          "sounds": [
+            "acoustic_grand_piano",
+            "flute"
+          ]
+        }
+      ]
+    },
+    "stop": {
+      "rule": "keptDownloads.stop, kind `sounds`, item the sound in plain words (`flute`, `acoustic guitar nylon`) on each page whose tune with Play needs it. A preview, a deploy and a scheduled deploy stop alike. A fault in the pass itself stops too when a page students can see has a tune with Play (passFails).",
+      "passFails": "As phetFences.stop.passFails: carrying on would make a site with a Play button that plays nothing. Its items name each tune's own `% sound:`, else piano, since without drawing nothing better can be told."
+    },
+    "quizzes": "As phetFences.quizzes, for the same reason: a tune works in a self-check question's QUESTION (before the choices) and in its EXPLANATION, with Play, and is REFUSED in a CHOICE (quizCallouts.words.problems.tuneInAChoice, in quizCallouts.recognise.order straight after simulationInAChoice), found by quizzes.py (an ```abc, ```music-abc, ~~~abc or ~~~music-abc fence opened inside an item of the quiz's boxed list, a callout in the item included) and by the site (quizRules.QuizModel.tuneInAChoice: a plantoirMusic node, or a music code block the build could not draw, inside an item of the first boxed list), whether or not the tune itself can be drawn, so the two agree. A choice is a click target (geogebraFences.quizzes.whyNotInAChoice): a press on Play would also pick the answer. The tune in a refused quiz is still drawn, and never with Play: the build reads it as `% play: no` (music.tunes_in_quiz_choices, by the quiz reader's own lines), so no sound is downloaded for it and it never stops a build that has no internet, and the transformer still leaves the controls out of any tune inside a .plantoir-quiz-choice. The cases are quizCallouts.recognise's aTuneInAChoice, aTuneInACalloutInAChoice and aTuneInTheQuestionWithNoPlay (`% play: no` there, so verify.sh's Quiz Fixture build needs no sound), and musicFences.siteCarries' a tune only in a quiz's choice.",
+    "print": "The drawing prints, black on white; the Play controls and the credit line do not.",
+    "darkMode": "The drawing is fill and stroke currentColor (measured), so it takes the page's text colour in either colour scheme; Quartz's own rule colours svg <text> with the page's grey, which is kept.",
+    "credit": {
+      "sentence": "Sounds: Fluid R3 GM, CC BY 3.0 US.",
+      "licenceName": "CC BY 3.0 US",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+      "sourceUrl": "https://github.com/paulrosen/midi-js-soundfonts",
+      "rule": "Under every tune's Play controls, small, a link on the licence's name (plan review item 6: CC BY 3.0 asks for credit reasonable to the medium, and a README in a folder is never seen). The licence is the one the sound set's own README names and links for Fluid R3 GM at the pinned commit: \"Creative Commons Attribution 3.0 license\", linked to creativecommons.org/licenses/by/3.0/us/, the United States port of version 3.0 (read 2026-11-14; the first build linked the unported /by/3.0/, which the source does not name, #679's implementation review). The README names no author, so none is credited. The README.txt in static/abcjs/ carries the source and its commit; THIRD_PARTY_LICENSES.md records both licences (the sound set's README says CC BY 3.0 US; its repository's LICENSE says MIT)."
+    },
+    "engine": {
+      "version": "6.7.2",
+      "licence": "MIT"
+    },
+    "words": {
+      "site": {
+        "play": "Play",
+        "stop": "Stop",
+        "playLabel": "Play {title}",
+        "stopLabel": "Stop {title}",
+        "gettingReady": "Getting the sounds ready…",
+        "couldNotPlay": "This tune could not be played. Reload the page and press Play again.",
+        "untitledTune": "the tune",
+        "describeTitled": "Music: {title}",
+        "describeUntitled": "Music",
+        "describeKey": "in {key}",
+        "describeMeter": "{meter} time"
+      },
+      "reasons": {
+        "percentPercentLine": "a line with %% is read by the site as the start or end of a hidden note, so the site leaves out what lies between two of them; name a sound with % sound: flute (one %) at the top of the tune instead of %%MIDI program",
+        "unknownSound": "there is no sound called “{value}”; name one from the General MIDI list, such as flute or acoustic grand piano",
+        "unknownSoundNear": "there is no sound called “{value}” (the closest: {near})",
+        "abcSaid": "the notation has a problem: {said}",
+        "abcSaidMore": "the notation has a problem: {said} (and {more} more)",
+        "noKey": "there is no K: line, so the tune is drawn in C major; add one after the header, such as K:G",
+        "emptyTune": "there is no tune in the block, so students see it as text",
+        "engineMissing": "this copy of Plantoir cannot draw tunes, so students see the block as text",
+        "drawingStopped": "the tune could not be drawn, so students see the block as text",
+        "tooLongToRead": "a stretch of this tune with no bar line is too long for one line of the page, so students see it too small to read; add bar lines (|) to it",
+        "tuneNotDrawn": "the tune could not be drawn, so students see the block as text",
+        "settingAfterTheTune": "% {name}: is read as a setting only at the top of the block, before the tune begins; here it is an ABC comment",
+        "moreThanOneTune": "the block holds more than one tune (an X: line each), and only the first is drawn; put each tune in a block of its own"
+      },
+      "notes": [
+        "settingAfterTheTune",
+        "moreThanOneTune"
+      ]
+    },
+    "knownLimits": [
+      "Drums are not offered. abcjs reaches its drum kit two ways: through %%MIDI drum lines, which Quartz removes from a page (plan review item 8), and through a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`), whose notes it plays on a drum kit that is none of the 128 pinned sounds. A tune with a percussion clef in any voice is therefore drawn with NO Play button, as `% play: no` draws it.",
+      "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
+      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
+      "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",
+      "Obsidian shows a tune only with the community plugin \"ABC Music Notation\" installed (Plantoir does not add it: it is AGPL-3.0), and that plugin plays its own default sound, not the `% sound:` named, and draws %% lines the site leaves out.",
+      "The kept sounds belong to one working folder on one computer (keptDownloads.knownLimits): after moving the working folder or changing computers the next build that plays a tune needs the internet.",
+      "The first press of Play on an iPad must come from the student's own tap (Safari's rule for sound); it does, since Play is a button, but it is not measured on a device."
     ]
   },
   "previewStartPage": {
@@ -43126,6 +43983,7 @@
         "choicesAndAnswer",
         "sketchInAChoice",
         "simulationInAChoice",
+        "tuneInAChoice",
         "oneChoice",
         "noCorrectChoice",
         "noAnswerLine",
@@ -43736,6 +44594,43 @@
           "quizzes": [
             {
               "problem": "simulationInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInAChoice",
+          "markdown": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   ```abc\n>   % alt: The notes D, F sharp and A together, in a choice.\n>   X:1\n>   L:1/4\n>   K:D\n>   [DFA]4 |]\n>   ```\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "tuneInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInACalloutInAChoice",
+          "markdown": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   > [!note] The chord\n>   > ~~~music-abc\n>   > % alt: The notes D, F sharp and A together, in a note in a choice.\n>   > X:1\n>   > L:1/4\n>   > K:D\n>   > [DFA]4 |]\n>   > ~~~\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "tuneInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInTheQuestionWithNoPlay",
+          "markdown": "> [!quiz] Which chord is drawn here?\n> ```abc\n> % alt: The notes D, F sharp and A together, in a question.\n> % play: no\n> X:1\n> L:1/4\n> K:D\n> [DFA]4 |]\n> ```\n> - [x] D major\n> - [ ] G major\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
               "line": 1
             }
           ],
@@ -44497,6 +45392,7 @@
         "unknownOption": "“{option}” is not a quiz setting - the only one is shuffle",
         "sketchInAChoice": "a GeoGebra sketch sits inside one of its choices, where dragging the sketch would pick that choice - put the sketch in the question, above the choices, or in its explanation",
         "simulationInAChoice": "a PhET simulation sits inside one of its choices, where a tap on the simulation would pick that choice - put the simulation in the question, above the choices, or in its explanation",
+        "tuneInAChoice": "a tune sits inside one of its choices, where a press on its Play button would pick that choice - put the tune in the question, above the choices, or in its explanation",
         "choicesInHtml": "a line of HTML sits between the question and its choices, so the choices read as HTML - leave an empty `>` line after the HTML, or take it out",
       "notAtTopLevel": "it is inside a list or another callout - a quiz works only on its own, starting at the left edge of the page",
         "readDifferently": "the site and the folder check read this question differently - preview the site again, and if this line comes back, rewrite it from one of the patterns in the plantoir-quizzes skill"
@@ -48627,6 +49523,7 @@
       {"kind": "quizzesReadDifferently", "label": "Self-check question", "scope": "page", "from": "site", "facts": "quiz_disagreements", "identity": ["page", "n"], "page": "page", "item": "quizzes"},
       {"kind": "geogebraSketchesNotReady", "label": "GeoGebra sketch", "scope": "page", "from": "build", "facts": "geogebra_problems", "identity": ["page", "key"], "page": "page", "item": "sketches"},
       {"kind": "phetSimulationsNotReady", "label": "Science simulation", "scope": "page", "from": "build", "facts": "phet_problems", "identity": ["page", "key"], "page": "page", "item": "simulations"},
+      {"kind": "musicTunesNotRight", "label": "Music", "scope": "page", "from": "build", "facts": "music_problems", "identity": ["page", "key"], "page": "page", "item": "tunes"},
       {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]}
     ],
     "theFrontPage": {
@@ -48671,12 +49568,13 @@
     },
     "rowState": {
       "rule": "A row is `current`, or `fixedInTheSource` when ALL of these hold (#717 ruling 11): (1) the row's kind is in clearsAcrossSections; (2) the row's reason is not in notAboutThePage for its kind; (3) of the course's OTHER sections, take the records whose pagesShown holds the row's page, and of those the LATEST alone - never any clean one (implementation review L1: Section 2 clean at 10:00 proves nothing once Section 3 has broken it again at 11:00); (4) that record is later than this one; (5) that record has NO row of the same kind on that page - not merely no row with this id, because the id of a renumbered fence is not the id of the fence it was (plan review, MED 5); (6) for a kind whose `from` is site, that record's siteSaidComplete is true. A fixedInTheSource row stays in the table, says words.fixedInTheSource instead of its item, and keeps the section's marker on: that section's deployed site still carries the broken page until its OWN next build.",
-      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady"],
+      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
       "clearsAcrossSectionsWhy": "The kinds that depend on the page alone. NOT linksIntoHiddenPages, which depends on what THIS section hides; not the whole-section or whole-course kinds; not a deploy's refusal.",
       "notAboutThePage": {
         "figuresCouldNotBeDrawn": ["tookTooLong", "engineMissing", "graphEngineMissing", "drawingEnded"],
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
-        "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"]
+        "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
+        "musicTunesNotRight": ["engineMissing", "drawingStopped"]
       },
       "notAboutThePageWhy": "Reasons that say something about the machine the build ran on - a busy machine, an engine or Swift not there yet, geogebra.org out of reach - rather than about the page (plan review, MED 5). Section 1 timing out and section 2 drawing the same fence proves nothing was edited. figures.py does not cache tookTooLong, engineMissing or (#718) drawingEnded for the same reason.",
       "cases": [

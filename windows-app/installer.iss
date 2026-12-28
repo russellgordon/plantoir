@@ -85,7 +85,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Node could resolve it. So the folder is emptied before [Files] puts the
 ; current tree back. (runtime\quartz\node_modules has always had the same
 ; exposure; its tree has not changed since Quartz v4.5.0 was pinned, and was
-; still identical on Node 22, #675.) runtime\node is emptied for the same
+; still identical on Node 22, #675.) The music engine's (#679) is the same.
+; runtime\node is emptied for the same
 ; reason since #675: Node 20.18.1 -> 22.23.4 replaces node.exe and the npm it
 ; carries (10.9.9 now), and the files an older npm had that the new one does not
 ; would otherwise stay inside it, for Node to resolve. And
@@ -115,6 +116,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; new ones.
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\runtime\vendor\tikz-engine\node_modules"
+Type: filesandordirs; Name: "{app}\runtime\vendor\music-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\node"
 Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"

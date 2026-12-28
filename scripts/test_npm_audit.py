@@ -319,6 +319,19 @@ class MovedPackagesTests(unittest.TestCase):
                     found.append(entry["version"])
             self.assertEqual(found, [version], name)
 
+    def test_the_music_lockfile_holds_the_moved_package(self) -> None:
+        # #679: linkedom's htmlparser2 asks for domutils 3, which had six
+        # advisories in December 2026; linkedom's own copy was 4.1.2 already.
+        music = npm_audit.REPOSITORY / "support" / "music"
+        package = json.loads((music / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((music / "package-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual(package.get("overrides"), {"htmlparser2": {"domutils": "4.1.2"}})
+        found = []
+        for place, entry in lock["packages"].items():
+            if place.endswith("node_modules/domutils"):
+                found.append(entry["version"])
+        self.assertEqual(found, ["4.1.2"])
+
     def windows_text(self, *parts: str) -> str:
         return npm_audit.REPOSITORY.joinpath("windows-app", *parts).read_text(encoding="utf-8-sig")
 
@@ -347,6 +360,28 @@ class MovedPackagesTests(unittest.TestCase):
         self.assertRegex(pins, r"(?m)^    tikzLockfile\s*=\s*\$TikzLockfileSha256$")
         self.assertRegex(recipe, r"(?m)^if \(\$tikzLockfileFound -ne \$TikzLockfileSha256\) \{\n    throw ")
         self.assert_the_build_refuses("TikzLockfile", "tikzLockfile", digest)
+
+    def test_windows_records_the_music_lockfile_and_refuses_a_runtime_from_another(self) -> None:
+        lockfile = (npm_audit.REPOSITORY / "support" / "music" / "package-lock.json").read_bytes()
+        digest = hashlib.sha256(lockfile.replace(b"\r\n", b"\n")).hexdigest()
+        recipe = self.windows_text("Vendor", "fetch-runtime.ps1")
+        self.assertIn(f'\n$MusicLockfileSha256 = "{digest}"\n', recipe)
+        pins = re.search(r"(?ms)^\$VendorPins\s*=\s*\[ordered\]@\{(.*?)^\}", recipe).group(1)
+        self.assertRegex(pins, r"(?m)^    musicLockfile\s*=\s*\$MusicLockfileSha256$")
+        self.assertRegex(recipe, r"(?m)^if \(\$musicLockfileFound -ne \$MusicLockfileSha256\) \{\n    throw ")
+        self.assert_the_build_refuses("MusicLockfile", "musicLockfile", digest)
+        # The one file a site carries is checked against the contract's hash.
+        toolchain = json.loads(npm_audit.CONTRACT.read_text(encoding="utf-8"))
+        for pin in toolchain["pins"]:
+            if pin["pin"] == "abcjs":
+                self.assertIn(f'$AbcjsJsSha256         = "{pin["fileSha256"]}"', recipe)
+
+    def test_windows_audits_every_tree_the_contract_names(self) -> None:
+        audit = self.windows_text("audit-runtime.ps1")
+        toolchain = json.loads(npm_audit.CONTRACT.read_text(encoding="utf-8"))
+        for entry in toolchain["npmAudit"]["trees"]:
+            named = f'("{entry["tree"]}", runtime' in audit or f'outputs["{entry["tree"]}"]' in audit
+            self.assertTrue(named, entry["tree"])
 
     def assert_the_build_refuses(self, name: str, key: str, value: str) -> None:
         """Plantoir.csproj holds the value, and its pattern, as MSBuild would
@@ -377,13 +412,13 @@ class RealContractTests(unittest.TestCase):
     def test_the_list_is_well_formed(self) -> None:
         self.assertEqual(npm_audit.contract_problems(self.npm_audit, self.toolchain["pins"]), [])
 
-    def test_it_names_the_eight_trees_and_where_windows_keeps_each(self) -> None:
+    def test_it_names_the_nine_trees_and_where_windows_keeps_each(self) -> None:
         names: list[str] = []
         for entry in self.npm_audit["trees"]:
             names.append(entry["tree"])
             self.assertTrue(entry.get("windowsRuntime", "").startswith("runtime\\"), entry["tree"])
-        self.assertEqual(names, ["quartz", "tikz-engine", "wrangler", "pagedjs", "function-plot", "mermaid",
-                                 "vega", "vega-lite"])
+        self.assertEqual(names, ["quartz", "tikz-engine", "music-engine", "wrangler", "pagedjs", "function-plot",
+                                 "mermaid", "vega", "vega-lite"])
 
     def test_it_fails_on_high_and_critical(self) -> None:
         self.assertEqual(self.npm_audit["failsOn"], ["high", "critical"])
@@ -400,7 +435,9 @@ class RealContractTests(unittest.TestCase):
         audits = {"quartz": load("quartz-trimmed.json"), "wrangler": load("wrangler-clean.json"),
                   "tikz-engine": load("tikz-engine-clean.json"), "pagedjs": load("tikz-engine-clean.json"),
                   "function-plot": load("tikz-engine-clean.json"), "mermaid": load("tikz-engine-clean.json"),
-                  "vega": load("tikz-engine-clean.json"), "vega-lite": load("tikz-engine-clean.json")}
+                  "vega": load("tikz-engine-clean.json"), "vega-lite": load("tikz-engine-clean.json"),
+                  # #679: no advisory on 2026-12-28, domutils overridden.
+                  "music-engine": load("tikz-engine-clean.json")}
         report = npm_audit.compare(audits, self.npm_audit)
         self.assertEqual(report["blocking"], [])
         self.assertEqual(report["failed_trees"], [])

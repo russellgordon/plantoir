@@ -595,6 +595,59 @@ def phet_credit(site: Path) -> str:
     return f"{count} credit line(s) taken out"
 
 
+def music_drawing_gone(site: Path) -> str:
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<div[^>]*class="abcjs-container pl-music-drawing"[^>]*>.*?</svg></div>', "", text,
+                             flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Music page has no drawn tune")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} tune drawing(s) taken out"
+
+
+def music_credit(site: Path) -> str:
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<p class="pl-music-credit">.*?</p>', "", text, flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Music page has no credit line")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} credit line(s) taken out"
+
+
+def music_long_line(site: Path) -> str:
+    """The long tune drawn as a sliver again: its container's height cut to
+    a tenth, the shape a tune on one long line had before the build broke
+    it into lines (musicFences.drawing.wrap)."""
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(r'(<div(?=[^>]*class="abcjs-container pl-music-drawing")[^>]*?padding-bottom:\s*)([0-9.]+)(%'
+                         r'(?:(?!</figure>).)*?plantoir-rendered-music-long)', re.DOTALL)
+    found = pattern.search(text)
+    if found is None:
+        raise SystemExit("sabotage: the Music page has no long tune drawn in a sized container")
+    shrunk = f"{float(found.group(2)) / 10:.3f}"
+    path.write_text(text[:found.start(2)] + shrunk + text[found.end(2):], encoding="utf-8")
+    return f"the long tune's drawing cut from {found.group(2)}% to {shrunk}% of its width tall"
+
+
+def music_engine(site: Path) -> str:
+    engine = site / "static" / "abcjs" / "abcjs-basic-min.js"
+    if not engine.is_file():
+        raise SystemExit("sabotage: the site carries no static/abcjs/abcjs-basic-min.js")
+    engine.unlink()
+    return "static/abcjs/abcjs-basic-min.js taken out"
+
+
+def music_sound_missing(site: Path) -> str:
+    folder = site / "static" / "abcjs" / "sounds" / "flute-mp3"
+    if not folder.is_dir():
+        raise SystemExit("sabotage: the site carries no static/abcjs/sounds/flute-mp3/")
+    shutil.rmtree(folder)
+    return "static/abcjs/sounds/flute-mp3/ taken out"
+
+
 def cold_visit(site: Path) -> str:
     if not (site / "index.css").is_file():
         raise SystemExit("sabotage: the site has no index.css")
@@ -656,6 +709,11 @@ DOERS = {
     "phet isolation": phet_isolation,
     "phet cropped": phet_cropped,
     "phet credit": phet_credit,
+    "music drawing gone": music_drawing_gone,
+    "music credit": music_credit,
+    "music long line": music_long_line,
+    "music engine": music_engine,
+    "music sound missing": music_sound_missing,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
     "own host off its pin": own_host_off_its_pin,

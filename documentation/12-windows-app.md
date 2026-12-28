@@ -14379,6 +14379,16 @@ Mac on 2026-12-23, in containers, with five hand-made manifests: the fetch
 script's own decision under PowerShell 7.4 and the target alone under .NET 9's
 MSBuild. Not yet run on Windows, nor under Windows PowerShell 5.1.
 
+The music engine (#679) is held the same way: `runtime\vendor\music-engine`
+comes from `support\music\package-lock.json`, the manifest records `abcjs`,
+`linkedom` and `musicLockfile` (`$MusicLockfileSha256`), and a runtime without
+them, or from another lockfile, re-fetches `runtime\vendor` alone and stops
+the build until it has. The installer empties its `node_modules` on an
+upgrade, and `audit-runtime.ps1` audits it. Everything in it comes from
+`registry.npmjs.org`, by the lockfile's integrity hashes. The sounds are not
+in the runtime: each is downloaded when a tune first needs it. Written on the
+Mac 2026-12-28; not yet run on Windows.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.
