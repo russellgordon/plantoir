@@ -70,6 +70,7 @@ public class PicturesMissingDialogUiTests
             return dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name == "Restore" ? dialog : null;
         }, Patience).Result;
         Assert.True(question is not null, "Restore… did not ask the whole-course question");
+        DialogHelpUiTests.OpensItsPage(app, question!, "backups");
         question!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
     }
 
@@ -123,6 +124,7 @@ public class PicturesMissingDialogUiTests
         Assert.True(Retry.WhileFalse(() => ClipboardText() == "unit 2/graph.png", Patience).Result,
             "Copy List did not put the row on the clipboard; it holds: " + ClipboardText());
         Assert.True(app.OpenDialog()?.Name == title, "Copy List closed the dialog");
+        DialogHelpUiTests.OpensItsPage(app, dialog, "backups");
 
         ok.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "OK did not close the dialog");

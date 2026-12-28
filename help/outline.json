@@ -721,7 +721,9 @@
      "batch": "W2",
      "waitsOn": [],
      "revisitAfter": [],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: ObsidianWaitingSheet"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -1450,7 +1452,9 @@
       "#957"
      ],
      "opensFrom": [
-      "sheet: SectionVerbSheet (.rollOver)"
+      "sheet: SectionVerbSheet (.rollOver)",
+      "alert: delete the new website too (NSAlert, EditUndoCommandsModel.newWebsiteQuestion)",
+      "alert: the new website was not deleted (NSAlert, EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -2290,7 +2294,9 @@
      "revisitAfter": [],
      "opensFrom": [
       "settings: Settings > Deploying pane (after #696)",
-      "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)"
+      "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)",
+      "sheet: FactsQuestionSheet (a new token and the class websites)",
+      "sheet: FactsQuestionSheet (removing a token)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4271,7 +4277,9 @@
      ],
      "opensFrom": [
       "settings: Settings > Backups pane",
-      "sheet: AllBackupsView"
+      "sheet: AllBackupsView",
+      "sheet: FactsQuestionSheet (restoring a backup)",
+      "sheet: PicturesMissingSheet"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4383,7 +4391,11 @@
      "batch": "help-v2-5",
      "waitsOn": [],
      "revisitAfter": [],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: VersionsKeptSheet",
+      "alert: close Obsidian before Undo or Redo (NSAlert, EditUndoCommandsModel.askToCloseObsidian)",
+      "alert: Undo or Redo could not go ahead (NSAlert, EditUndoCommandsModel.sayOnce)"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -4576,7 +4588,9 @@
      "revisitAfter": [
       "#696"
      ],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: CourseFolderNotOpenedSheet"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -4751,7 +4765,8 @@
      "opensFrom": [
       "alert: what to include (NSAlert, ProblemReportCommands.askWhatToInclude)",
       "alert: nothing to report yet (NSAlert)",
-      "alert: the report could not be saved (NSAlert)"
+      "alert: the report could not be saved (NSAlert)",
+      "alert: the report is saved (NSAlert, ProblemReportCommands.showSaved)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4907,7 +4922,8 @@
      "opensFrom": [
       "sheet: the set-up sheet (#855)",
       "settings: the assistants pane (#855)",
-      "menu: Course or Section > Revise With > Set Up an Assistant… (#855; in the Help menu too until #990)"
+      "menu: Course or Section > Revise With > Set Up an Assistant… (#855; in the Help menu too until #990)",
+      "sheet: FactsQuestionSheet (removing an outside assistant)"
      ],
      "assistant": true,
      "needsPictures": true,
@@ -5015,7 +5031,8 @@
       "#855"
      ],
      "opensFrom": [
-      "settings: Settings > Assistant pane"
+      "settings: Settings > Assistant pane",
+      "sheet: FactsQuestionSheet (removing a local assistant)"
      ],
      "assistant": true,
      "needsPictures": true,
@@ -5212,7 +5229,8 @@
       "#863"
      ],
      "opensFrom": [
-      "sheet: PlanShareSheet"
+      "sheet: PlanShareSheet",
+      "sheet: FactsQuestionSheet (stopping a share)"
      ],
      "assistant": true,
      "needsPictures": true,

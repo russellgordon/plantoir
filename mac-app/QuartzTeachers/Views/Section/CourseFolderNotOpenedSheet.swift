@@ -24,6 +24,7 @@ struct CourseFolderNotOpenedSheet: View {
             Text(found.advice)
                 .accessibilityIdentifier("folderNotOpenedAdvice")
             HStack {
+                DialogHelpButton(.deployFailed)
                 Spacer()
                 // The sheet stays open: its second paragraph is what to do
                 // once the Finder shows the folder.

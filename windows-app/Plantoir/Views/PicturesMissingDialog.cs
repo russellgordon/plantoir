@@ -14,9 +14,9 @@ namespace Plantoir.Views;
 /// <c>backups.restoreWholeCourse.wording</c>): <c>picturesMissingTitle</c>,
 /// the two paragraphs of <c>picturesMissing</c>, the kept-files paragraph when
 /// files were kept, a read-only list with one column headed
-/// <c>picturesMissingColumn</c> and one row per picture, Copy List at the
-/// bottom left (puts every row on the clipboard, one per line, and leaves the
-/// dialog open) and OK, the default, at the bottom right. Escape closes it as
+/// <c>picturesMissingColumn</c> and one row per picture, Help in the bottom
+/// left corner (#886), then Copy List (puts every row on the clipboard, one
+/// per line, and leaves the dialog open) and OK, the default, at the bottom right. Escape closes it as
 /// OK does. When another program holds the clipboard, Copy List is greyed
 /// while it tries again for a moment and then shows nothing (#912 n7w2;
 /// Russell, round 11 M4: "Just make this one dialog … SHOW NOTHING"). The list is the house's one table
@@ -48,6 +48,7 @@ internal static class PicturesMissingDialog
             CloseButtonText = "OK",
             DefaultButton = ContentDialogButton.Close,
         };
+        DialogHelp.Give(dialog, DialogHelpPages.Backups);
         dialog.SecondaryButtonClick += async (sender, args) =>
         {
             // Copy List copies and never closes the dialog (set before the first await, as

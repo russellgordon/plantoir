@@ -9862,16 +9862,28 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   dismissal buttons and vertically aligned with them". Where Cancel is at the
   left itself (Roll Over, the New Course wizard, Share Unit Plans) Help comes
   before it. A question whose buttons fill the row (`FactsQuestionSheet`) has
-  Help before them, and they share what is left. All Backups is a pane of the
+  Help before them, and they share what is left; each question hands in its
+  page, and one Help has no page about (deleting a website left behind at Roll
+  Over) has no button. Beside Copy List, in the missing pictures' sheet, Help
+  has the corner. All Backups is a pane of the
   window with nothing to dismiss: Help is at its lower left, level with
   Delete. Which page is `DialogHelpPage`, held both ways by
   `DialogHelpButtonTests` to the "sheet:" lines of `help/outline.json`, the
   list the Windows app reads too: a sheet named there with no button fails.
   Add Section's reason for waiting is above the row, since the sheet is 320
   points wide. Rejected: the button given by `sheetTitle`, which cannot put it
-  level with a row each sheet draws for itself. A system alert is not one of
-  these: SwiftUI's `.alert` cannot carry a Help button, and an `NSAlert` does
-  it through `showsHelp`.
+  level with a row each sheet draws for itself. A SwiftUI
+  `.alert` cannot carry a Help button.
+- **An `NSAlert` Help has a page about has the system's Help button** (#886):
+  `wearHelp(opening:)` beside `wearLook(of:)`. HIG, Alerts ▸ macOS: "Include a
+  Help button that opens your help documentation". macOS places it, at the top
+  right. An alert keeps its delegate weakly, so `AlertHelp` keeps one for each
+  page for as long as the app runs, which also serves the update notice, a
+  window with no modal run. The alerts are the "alert:" lines of
+  `help/outline.json`, held by `DialogHelpButtonTests`, which also fails for
+  an `NSAlert` that has neither the button nor a reason for none. Rejected:
+  `helpAnchor` alone, which opens nothing until the Help book is in the app;
+  and a delegate held by each caller, which one of them would forget.
 - **One name per command.** The rows' Revise items sit in a **Revise With ▸**
   submenu titled as the menu bar's (Claude…, Codex…, Local AI Assistant…;
   Russell: yes, at the cost of one level); **Rename** (no ellipsis — it edits

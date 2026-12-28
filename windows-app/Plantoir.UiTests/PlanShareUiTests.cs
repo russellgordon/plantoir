@@ -77,6 +77,7 @@ public class PlanShareUiTests
         Assert.Contains(PlanSharingWording.StopMessage, DrivenApp.TextsUnder(question!));
         AutomationElement cancel = question!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
         Assert.True(Retry.WhileFalse(() => cancel.Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the focus is not on Cancel");
+        DialogHelpUiTests.OpensItsPage(app, question, "share-plan");
         cancel.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Cancel did not close the question");
     });

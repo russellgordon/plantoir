@@ -66,7 +66,9 @@ public class AssistantRemoveQuestionUiTests
         Assert.True(Retry.WhileFalse(() => QuestionIn(settings) is null, Patience).Result, "Escape left the question up");
         Assert.True(File.Exists(download), "Escape on the question deleted the download");
 
-        Ask(settings).FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        question = Ask(settings);
+        DialogHelpUiTests.OpensItsPage(app, question, "local-assistant", settings);
+        question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => !File.Exists(download), Patience).Result, "Remove did not delete the download");
     }
 }

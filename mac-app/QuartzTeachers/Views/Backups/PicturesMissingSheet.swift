@@ -5,7 +5,7 @@ import SwiftUI
 /// pictures (#785 pm-3), in the shape of the Section menu's plan sheet
 /// (`SectionVerbSheet`): Russell's title and message, the kept-files
 /// paragraph when the restore also kept files, a read-only table with one
-/// row per missing picture, Copy List at the bottom left and OK, the
+/// row per missing picture, Help and Copy List at the bottom left and OK, the
 /// default, at the bottom right. No sentence in it names a picture.
 struct PicturesMissingSheet: View {
 
@@ -80,10 +80,11 @@ struct PicturesMissingSheet: View {
         .accessibilityIdentifier("picturesMissingTable")
     }
 
-    /// Copy List at the leading edge, before the `Spacer`; OK, the default,
+    /// Help at the leading edge, then Copy List, before the `Spacer`; OK, the default,
     /// at the trailing edge. Copy List does not close the dialog.
     var buttons: some View {
         HStack {
+            DialogHelpButton(.backups)
             Button(RestoreWholeCourseWording.copyListButton) {
                 PicturesMissingSheet.copy(report.listToCopy)
             }

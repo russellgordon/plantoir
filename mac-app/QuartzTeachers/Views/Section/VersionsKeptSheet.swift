@@ -78,7 +78,12 @@ struct VersionsKeptSheet: View {
                 VersionsKeptStep(kept: kept)
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            VersionsKeptButtons(kept: kept, close: close)
+            // Help is this sheet's: in a command's sheet the same two
+            // buttons are beside that sheet's own.
+            HStack {
+                DialogHelpButton(.undo)
+                VersionsKeptButtons(kept: kept, close: close)
+            }
         }
         .padding([.horizontal, .bottom], 20)
         .sheetTitle(kept.title)

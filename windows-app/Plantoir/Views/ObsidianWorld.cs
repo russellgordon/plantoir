@@ -198,6 +198,7 @@ public sealed class ObsidianWorld : IObsidianWorld
             CloseButtonText = ObsidianWaitingWording.Cancel,
         };
         AutomationProperties.SetAutomationId(dialog, "obsidianWaiting");
+        DialogHelp.Give(dialog, DialogHelpPages.WriteInObsidian);
         // Obsidian may close while the dialog is still coming up, when hiding it does nothing.
         dialog.Opened += (_, _) => { if (goesByItself.IsCancellationRequested) dialog.Hide(); };
         using var goes = goesByItself.Register(() => { try { dialog.Hide(); } catch { /* its window has closed, and the dialog with it */ } });

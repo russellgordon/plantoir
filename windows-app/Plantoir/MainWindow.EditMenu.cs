@@ -483,6 +483,7 @@ public sealed partial class MainWindow
             };
             DialogButtons.AskWithNoDefault(dialog);
             AutomationProperties.SetAutomationId(dialog, "undoRollOverNewWebsite");
+            DialogHelp.Give(dialog, DialogHelpPages.RollOver);
             try
             {
                 return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
@@ -508,6 +509,7 @@ public sealed partial class MainWindow
                 XamlRoot = root,
             };
             AutomationProperties.SetAutomationId(dialog, "undoRollOverNewWebsiteNotDeleted");
+            DialogHelp.Give(dialog, DialogHelpPages.RollOver);
             try
             {
                 return await dialog.ShowAsync() == ContentDialogResult.Primary;
@@ -615,6 +617,7 @@ public sealed partial class MainWindow
             XamlRoot = root,
         };
         AutomationProperties.SetAutomationId(dialog, "editUndoObsidianQuestion");
+        DialogHelp.Give(dialog, DialogHelpPages.Undo);
         try
         {
             return await dialog.ShowAsync() == ContentDialogResult.Primary ? UndoObsidianAnswer.GoAhead : UndoObsidianAnswer.Cancel;
@@ -644,6 +647,7 @@ public sealed partial class MainWindow
             XamlRoot = root,
         };
         AutomationProperties.SetAutomationId(dialog, "editUndoRefused");
+        DialogHelp.Give(dialog, DialogHelpPages.Undo);
         try { await dialog.ShowAsync(); }
         catch (Exception ex) { App.LogDiagnostic($"Edit menu refusal could not be shown: {ex.Message}"); }
     }

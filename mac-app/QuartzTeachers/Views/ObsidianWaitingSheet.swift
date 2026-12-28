@@ -28,6 +28,7 @@ struct ObsidianWaitingSheet: View {
                     .accessibilityIdentifier("obsidianWaitingMessage")
             }
             HStack {
+                DialogHelpButton(.writeInObsidian)
                 Spacer()
                 Button(ObsidianWaitingWording.cancel, role: .cancel, action: cancel)
                     .keyboardShortcut(.cancelAction)

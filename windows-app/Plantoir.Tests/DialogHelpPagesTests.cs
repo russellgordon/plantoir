@@ -31,21 +31,35 @@ public class DialogHelpPagesTests
     /// <summary>Each dialog, by words of its own beside the call, and the page it is given there.</summary>
     private static readonly (string File, string Beside, string Page)[] Given =
     [
+        ("MainWindow.EditMenu.cs", "\"undoRollOverNewWebsite\"", "RollOver"),
+        ("MainWindow.EditMenu.cs", "\"undoRollOverNewWebsiteNotDeleted\"", "RollOver"),
+        ("MainWindow.EditMenu.cs", "\"editUndoObsidianQuestion\"", "Undo"),
+        ("MainWindow.EditMenu.cs", "\"editUndoRefused\"", "Undo"),
         ("MainWindow.Guidance.cs", "\"guidanceAskDialog\"", "ReviseWith"),
         ("MainWindow.xaml.cs", "DialogButtons.AskWithNoDefault(dialog);\n                                AutomationProperties.SetAutomationId(dialog, \"quitQuestionDialog\");", "Quitting"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.Title(offer?.Ending),", "Report"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.CouldNotBeSavedTitle,", "Report"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.NothingToReportYetTitle,", "Report"),
+        ("MainWindow.xaml.cs", "Title = ReportOffer.SavedTitle,", "Report"),
         ("Services/UpdatePrompts.cs", "public Task ShowHeldAsync(", "Updates"),
         ("Services/UpdatePrompts.cs", "public Task ShowNeedsAdministratorAsync(", "Updates"),
         ("Views/AddSectionDialog.cs", "PrimaryButtonText = \"Add Section\";", "AddSection"),
+        ("Views/AnotherProgramChangedAPageDialog.cs", "Identifier + \"Dialog\"", "Undo"),
+        ("Views/AssistantSettingsPane.cs", "\"assistantRemoveQuestion\"", "LocalAssistant"),
         ("Views/CopyAPageDialog.cs", "Title = Say(\"sheetTitle\"", "CopyAPage"),
+        ("Views/CourseFolderNotOpenedDialog.cs", "\"folderNotOpenedDialog\"", "DeployFailed"),
         ("Views/CourseSettingsView.xaml.cs", "\"renameUnitWordDialog\"", "UnitWord"),
         ("Views/CourseSettingsView.xaml.cs", "\"renameFolderDialog\"", "CourseFolders"),
         ("Views/DeployTokenRows.cs", "_id + \"TokenWindow\"", "DeployTokens"),
+        ("Views/DeployTokenRows.cs", "_id + \"TokenWebsites\"", "DeployTokens"),
+        ("Views/DeployTokenRows.cs", "_id + \"RemoveToken\"", "DeployTokens"),
         ("Views/LinksChecklistDialog.cs", "LinksChecklistWording.SheetTitle", "LinksChecklist"),
         ("Views/NewCourseDialog.cs", "_cameForReference = forReference;", "ImportForReference : DialogHelpPages.NewCourse"),
+        ("Views/ObsidianWorld.cs", "\"obsidianWaiting\"", "WriteInObsidian"),
         ("Views/OtherAssistantsSettingsPane.cs", "\"assistantSetUpConfirmation\"", "SetUpAssistant"),
+        ("Views/OtherAssistantsSettingsPane.cs", "\"otherAssistantRemoveQuestion\"", "SetUpAssistant"),
+        ("Views/PicturesMissingDialog.cs", "Title = report.Title,", "Backups"),
+        ("Views/PlanShareBarView.cs", "\"planShareStopQuestion\"", "SharePlan"),
         ("Views/PlanShareDialog.cs", "\"planShareDialog\"", "SharePlan"),
         ("Views/SectionDetailView.xaml.cs", "PrimaryButtonText = AssistWording.DeployTickedButton,", "LaterClasses"),
         ("Views/SectionDetailView.xaml.cs", "Text = hid.Said,", "LaterClasses"),
@@ -62,6 +76,8 @@ public class DialogHelpPagesTests
         ("Views/SpecialFoldersHelpDialog.cs", "\"specialFoldersHelpDialog\"", "SpecialFolders"),
         ("Views/SidebarPane.xaml.cs", "Title = \"All Backups\",", "Backups"),
         ("Views/SidebarPane.xaml.cs", "Title = $\"Rename {course.Code}\",", "RenameCourse"),
+        ("Views/SidebarPane.xaml.cs", "OneSectionRestoreWording.Question(item.CourseCode, section,", "Backups"),
+        ("Views/SidebarPane.xaml.cs", "RestoreWholeCourseWording.Question(item.CourseCode, item.Maker,", "Backups"),
         ("Views/StartOfYearDialog.cs", "\"startOfYearDialog\"", "StartOfYear"),
         ("Views/TaskProgressView.xaml.cs", "Title = req.Title,", "ForCredential(req.Name)"),
     ];
@@ -199,6 +215,14 @@ public class DialogHelpPagesTests
             if (!file.EndsWith("DialogHelp.cs", StringComparison.Ordinal)) givings += AGiving.Matches(File.ReadAllText(file)).Count;
         Assert.Equal(Given.Length, givings);
     }
+
+    /// <summary>
+    /// Help belongs to the table of several versions kept, which is the
+    /// outline's sheet; one version is an alert there and has no page.
+    /// </summary>
+    [Fact]
+    public void OnlySeveralVersionsKeptHaveHelp() =>
+        Assert.Contains("if (said.IsSaidInATable) DialogHelp.Give(dialog, DialogHelpPages.Undo);", Source("Views/AnotherProgramChangedAPageDialog.cs"));
 
     /// <summary>One visible button, named "Help", that a click and F1 press alike, and that opens Help's own window.</summary>
     [Fact]

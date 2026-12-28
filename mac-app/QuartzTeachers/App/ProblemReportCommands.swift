@@ -175,16 +175,7 @@ enum ProblemReportPresenter {
     /// described rather than offered, because a list of nine checkboxes is a
     /// list nobody reads.
     static func askWhatToInclude(offeringAssistantPrompts: Bool, after run: EndedByItself.EndedRun? = nil) -> Bool? {
-        let alert: NSAlert = NSAlert()
-        alert.wearLook(of: .sendAReport)
-        alert.messageText = title(after: run)
-        alert.informativeText = informativeText(after: run)
-        alert.addButton(withTitle: saveReportButton)
-        let backOut: NSButton = alert.addButton(withTitle: run == nil ? cancelButton : notNowButton)
-        // NSAlert gives Escape only to a button titled Cancel; Not Now backs
-        // out the same way (#1084 review, L2).
-        backOut.keyEquivalent = "\u{1b}"
-
+        let alert: NSAlert = whatToIncludeAlert(after: run)
         var includePrompts: NSButton?
         if offeringAssistantPrompts {
             let checkbox: NSButton = NSButton(
@@ -203,14 +194,25 @@ enum ProblemReportPresenter {
         return includePrompts?.state == .on
     }
 
+    /// The first dialog, built but not shown, without its checkbox.
+    static func whatToIncludeAlert(after run: EndedByItself.EndedRun?) -> NSAlert {
+        let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .sendAReport)
+        alert.wearHelp(opening: .report)
+        alert.messageText = title(after: run)
+        alert.informativeText = informativeText(after: run)
+        alert.addButton(withTitle: saveReportButton)
+        let backOut: NSButton = alert.addButton(withTitle: run == nil ? cancelButton : notNowButton)
+        // NSAlert gives Escape only to a button titled Cancel; Not Now backs
+        // out the same way (#1084 review, L2).
+        backOut.keyEquivalent = "\u{1b}"
+        return alert
+    }
+
     /// The second dialog (#1084): it stays until Done. Show in Finder shows
     /// the report and leaves the dialog, and its address, where they are.
     static func showSaved(_ destination: URL) {
-        let alert: NSAlert = NSAlert()
-        alert.wearLook(of: .reportIsSaved)
-        alert.messageText = savedTitle
-        alert.informativeText = savedText(fileName: destination.lastPathComponent)
-        alert.addButton(withTitle: doneButton)
+        let alert: NSAlert = savedAlert(destination)
         let showButton: NSButton = alert.addButton(withTitle: showInFinderButton)
         let shower: FinderShower = FinderShower(destination: destination)
         showButton.target = shower
@@ -219,6 +221,18 @@ enum ProblemReportPresenter {
         withExtendedLifetime(shower) {
             _ = alert.runModal()
         }
+    }
+
+    /// The second dialog, built but not shown, without Show in Finder and
+    /// the address.
+    static func savedAlert(_ destination: URL) -> NSAlert {
+        let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .reportIsSaved)
+        alert.wearHelp(opening: .report)
+        alert.messageText = savedTitle
+        alert.informativeText = savedText(fileName: destination.lastPathComponent)
+        alert.addButton(withTitle: doneButton)
+        return alert
     }
 
     /// "the LOCAL AI assistant", not "the assistant".
@@ -347,8 +361,13 @@ enum ProblemReportPresenter {
 
     /// Nothing has happened yet worth reporting.
     static func showNothingYet() {
+        nothingYetAlert().runModal()
+    }
+
+    static func nothingYetAlert() -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .nothingToReportYet)
+        alert.wearHelp(opening: .report)
         alert.messageText = nothingToReportYetTitle
         alert.informativeText = """
             Plantoir keeps a note of the things it does for you, and it has not \
@@ -356,20 +375,25 @@ enum ProblemReportPresenter {
             report — it will have what happened in it.
             """
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        return alert
     }
 
     /// The save itself failed.
     static func showCouldNotSave() {
+        couldNotSaveAlert().runModal()
+    }
+
+    static func couldNotSaveAlert() -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .reportCouldNotBeSaved)
+        alert.wearHelp(opening: .report)
         alert.messageText = couldNotBeSavedTitle
         alert.informativeText = """
             Nothing was written. Try saving it somewhere else — your Desktop is \
             usually a safe choice.
             """
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        return alert
     }
 }
 

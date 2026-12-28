@@ -67,6 +67,7 @@ public class CourseFolderNotOpenedUiTests
                         "Show in File Explorer opened nothing");
             Assert.Equal("reveal\t" + closed + "\n", File.ReadAllText(records));
             Assert.NotNull(app.OpenDialog());   // left open: its second paragraph is what to do there
+            DialogHelpUiTests.OpensItsPage(app, previews, "deploy-failed");
             MenuBar.CloseDialog(app);
 
             app.Find("deployButton", "the Deploy button").AsButton().Invoke();

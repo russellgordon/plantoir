@@ -523,6 +523,7 @@ extension AppDelegate {
         let changesAPassword: Bool = QuitConfirmation.aPasswordIsChanging()
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: changesAPassword ? .quitWhileAPasswordIsChanging : .quitWhileWorkIsUnderWay)
+        alert.wearHelp(opening: .quitting)
         alert.messageText = QuitConfirmation.title(about: workUnderWay)
         alert.informativeText = QuitConfirmation.explanation()
         // A row for each thing when several kinds of work are under way

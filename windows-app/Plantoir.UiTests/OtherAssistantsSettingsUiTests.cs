@@ -142,6 +142,7 @@ public class OtherAssistantsSettingsUiTests : IDisposable
                     "Escape left the question up");
         Assert.True(File.Exists(program), "Escape removed it");
         PressToAsk(app, settings, "otherAssistantRemove-claude", "otherAssistantRemoveQuestionRow0");
+        DialogHelpUiTests.OpensItsPage(app, settings, "set-up-assistant", settings);
         Press(app, settings, "PrimaryButton");
         WaitForLine(settings, AssistantSetUpWording.NotSetUp);
         Assert.False(File.Exists(program), "Remove left the program");

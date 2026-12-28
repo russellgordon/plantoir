@@ -160,7 +160,9 @@ public class RestoreSectionDialogUiTests
     public void RestoreSectionPutsBackThatSectionAlone()
     {
         using var app = TwoSectionsChangedSince(out var backupName);
-        OpenTheRestoreQuestion(app, backupName()).FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        AutomationElement question = OpenTheRestoreQuestion(app, backupName());
+        DialogHelpUiTests.OpensItsPage(app, question, "backups");
+        question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
 
         var done = Retry.WhileNull(() => app.OpenDialog() is { } dialog && dialog.Name == OneSectionRestoreWording.DoneTitle(1, Code) ? dialog : null,
                                    TimeSpan.FromSeconds(60)).Result;

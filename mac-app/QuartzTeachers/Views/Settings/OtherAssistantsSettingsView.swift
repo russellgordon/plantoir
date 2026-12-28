@@ -56,6 +56,7 @@ struct OtherAssistantsSettingsView: View {
             FactsQuestionSheet(
                 question: AssistantSetUpWording.removalQuestion(for: choice.agent),
                 identifier: "otherAssistantRemove",
+                helpPage: .setUpAssistant,
                 goAhead: {
                     removing = nil
                     centre.remove(choice.agent)

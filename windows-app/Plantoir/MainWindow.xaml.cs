@@ -2562,6 +2562,7 @@ public sealed partial class MainWindow : Window
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = Content.XamlRoot,
         };
+        DialogHelp.Give(savedDialog, DialogHelpPages.Report);
         // Show in File Explorer leaves the dialog open: it stays until Done.
         savedDialog.PrimaryButtonClick += (_, args) =>
         {

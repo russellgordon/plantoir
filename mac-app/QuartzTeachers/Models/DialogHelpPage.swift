@@ -1,9 +1,9 @@
 import Foundation
 
-/// The page of Help each sheet's Help button opens (#886). The raw value is
-/// the page's id in `help/outline.json`, whose `opensFrom` lines give each
-/// sheet its page: the one list the Windows app reads too
-/// (`DialogHelpPages`). `DialogHelpButtonTests` holds the sheets to it.
+/// The page of Help each sheet's, and each `NSAlert`'s, Help button opens
+/// (#886). The raw value is the page's id in `help/outline.json`, whose
+/// `opensFrom` lines give each its page: the one list the Windows app reads too
+/// (`DialogHelpPages`). `DialogHelpButtonTests` holds them to it.
 nonisolated enum DialogHelpPage: String, CaseIterable {
     case addNextClass = "add-next-class"
     case addSection = "add-section"
@@ -12,20 +12,24 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
     case cloudflare
     case copyAPage = "copy-a-page"
     case courseFolders = "course-folders"
+    case deployFailed = "deploy-failed"
     case deployTokens = "deploy-tokens"
     case importForReference = "import-for-reference"
     case keepForReference = "keep-for-reference"
     case laterClasses = "later-classes"
     case linksChecklist = "links-checklist"
+    case localAssistant = "local-assistant"
     case makeRoom = "make-room"
     case netlify
     case newCourse = "new-course"
     case preview
     case publishClassForDate = "publish-class-for-date"
     case publishPages = "publish-pages"
+    case quitting
     case reDate = "redate"
     case referenceGroups = "reference-groups"
     case replaceReferenceCourse = "replace-reference-course"
+    case report
     case reviseWith = "revise-with"
     case rollOver = "roll-over"
     case scheduleDeploy = "schedule-deploy"
@@ -35,7 +39,10 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
     case siteAddress = "site-address"
     case specialFolders = "special-folders"
     case startOfYear = "start-of-year"
+    case undo
     case unitWord = "unit-word"
+    case updates
+    case writeInObsidian = "write-in-obsidian"
 
     // MARK: - Functions
 

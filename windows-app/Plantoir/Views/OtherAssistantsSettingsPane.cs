@@ -93,7 +93,7 @@ public sealed class OtherAssistantsSettingsPane
                 if (await SaysToAsync(Confirmation(agent))) await _presses.SetUpAsync(agent);
                 break;
             case AssistantSetUpButton.Remove:
-                if (await SaysToAsync(FactsQuestionDialog.Make(AssistantSetUpPane.RemoveQuestion(agent), "otherAssistantRemoveQuestion")))
+                if (await SaysToAsync(RemoveQuestion(agent)))
                     await _presses.RemoveAsync(agent);
                 break;
             case AssistantSetUpButton.ShowMeHow:
@@ -103,6 +103,13 @@ public sealed class OtherAssistantsSettingsPane
                 await _presses.PressAsync(button, agent);
                 break;
         }
+    }
+
+    private static ContentDialog RemoveQuestion(AssistantSetUpAgent agent)
+    {
+        ContentDialog dialog = FactsQuestionDialog.Make(AssistantSetUpPane.RemoveQuestion(agent), "otherAssistantRemoveQuestion");
+        DialogHelp.Give(dialog, DialogHelpPages.SetUpAssistant);
+        return dialog;
     }
 
     private async Task<bool> SaysToAsync(ContentDialog dialog)

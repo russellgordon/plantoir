@@ -2406,6 +2406,7 @@ public sealed partial class SidebarPane : UserControl
                     item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription,
                     Workspace.ClassNounOf(item.CourseCode)),
                 RestoreQuestionIdentifier);
+            DialogHelp.Give(question, DialogHelpPages.Backups);
             var answer = await ShowDialogSafelyAsync(question);
             RestoreChoice chosen = RestoreChoice.Nothing;
             if (answer == ContentDialogResult.Primary) chosen = RestoreChoice.OneSection;
@@ -2421,6 +2422,7 @@ public sealed partial class SidebarPane : UserControl
             RestoreWholeCourseWording.Question(item.CourseCode, item.Maker, Workspace.ClassNounOf(item.CourseCode),
                 item.WhenDescription, whatHappens),
             RestoreQuestionIdentifier);
+        DialogHelp.Give(dialog, DialogHelpPages.Backups);
         if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return nothing;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return nothing;
         return (RestoreChoice.WholeCourse, 0, null);

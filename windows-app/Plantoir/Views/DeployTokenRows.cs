@@ -141,6 +141,7 @@ public sealed class DeployTokenRows
                 await ShowTheBoxAsync(atOnce);
                 if (_panel.Question is not { } question) return;
                 var dialog = FactsQuestionDialog.Make(question, _id + "TokenWebsites");
+                DialogHelp.Give(dialog, DialogHelpPages.DeployTokens);
                 bool canTryAgain = _panel.TheGoAheadChangesNothing;
                 if (canTryAgain) DialogButtons.GoAheadChangesNothing(dialog);
                 dialog.XamlRoot = Root.XamlRoot;
@@ -278,6 +279,7 @@ public sealed class DeployTokenRows
         try
         {
             var dialog = FactsQuestionDialog.Make(DeployTokenWording.RemoveQuestion(_panel.Destination), _id + "RemoveToken");
+            DialogHelp.Give(dialog, DialogHelpPages.DeployTokens);
             dialog.XamlRoot = Root.XamlRoot;
             if (await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary) await _panel.RemoveAsync();
         }

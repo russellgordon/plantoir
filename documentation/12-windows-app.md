@@ -17470,7 +17470,8 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
 Rejected: a copy of ContentDialog's whole template with a fourth button, which
 would stop following WinUI's; Help as a link in the content, which scrolls out
 of sight; one F1 handler on each window, which is a key with nothing to see.
-Tests: `DialogHelpPagesTests`, `DialogHelpUiTests`.
+Tests: `DialogHelpPagesTests`, `DialogHelpUiTests`, whose `OpensItsPage` the
+window tests of other dialogs call to check their Help and press it.
 
 ### 886f: a Help button on each pane of Settings (rulings 274.2 and 271)
 
