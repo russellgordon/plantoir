@@ -409,7 +409,7 @@ final class NextClassTests: XCTestCase {
             "read_remembered_timetable", arguments: ["course": "ICS3U", "section": 1]
         ))
         XCTAssertFalse(outcome.shouldContinue, "A read finishes turn immediately without looping into LLM.")
-        XCTAssertTrue(outcome.summary.contains("don't know when"), outcome.summary)
+        XCTAssertTrue(outcome.summary.contains("don’t know when"), outcome.summary)
         XCTAssertFalse(outcome.detail.contains("remember_timetable"),
                        "That tool is off the local surface; naming it is a remedy the model cannot reach")
         // ASKS rather than opening. The sheet used to appear on top of the
