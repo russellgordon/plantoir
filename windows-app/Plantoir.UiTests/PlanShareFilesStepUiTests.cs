@@ -79,7 +79,8 @@ public class PlanShareFilesStepUiTests
     /// <summary>What does not lie whole between the dialog's edges and above its buttons, or "".</summary>
     private static string WhatIsCut(AutomationElement step)
     {
-        var first = BoxOf(step, "PrimaryButton");
+        // The row of buttons begins with Help (#886).
+        var first = BoxOf(step, "dialogHelpButton");
         var last = BoxOf(step, "CloseButton");
         var cut = new List<string>();
         foreach (string part in Parts)
@@ -153,17 +154,20 @@ public class PlanShareFilesStepUiTests
 
     // MARK: - The keys
 
-    private static void PressTheKeyToNotShared(DrivenApp app)
+    // The arrow keys' own scan codes: with the extended flag, as a keyboard sends them. By its virtual
+    // key alone FlaUI's arrow is the number pad's, and with Num Lock on Windows lets go of Shift for that.
+    private const ushort RightArrow = 0x4D;
+    private const ushort LeftArrow = 0x4B;
+
+    private static void PressControlShiftAnd(DrivenApp app, ushort arrow)
     {
         CopyAPageEscapeUiTests.Front(app);
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.RIGHT);
+        using (Keyboard.Pressing(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT)) Keyboard.TypeScanCode(arrow, isExtendedKey: true);
     }
 
-    private static void PressTheKeyToShared(DrivenApp app)
-    {
-        CopyAPageEscapeUiTests.Front(app);
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.LEFT);
-    }
+    private static void PressTheKeyToNotShared(DrivenApp app) => PressControlShiftAnd(app, RightArrow);
+
+    private static void PressTheKeyToShared(DrivenApp app) => PressControlShiftAnd(app, LeftArrow);
 
     /// <summary>The names in a table, first cell of each row, as they are read out.</summary>
     private static string NamesIn(DrivenApp app, string table)

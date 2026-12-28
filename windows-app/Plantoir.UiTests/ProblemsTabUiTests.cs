@@ -582,6 +582,10 @@ public class ProblemsTabUiTests
             row["page"] = place;
             row["item"] = item;
             Seed(workspace, Code, 1, record.ToJsonString());
+            // Its line was answered: arriving over the tabs, it would move them from under the click.
+            var kept = ProblemsAcknowledgements.Read(workspace);
+            kept.RememberAnswered("ALERT-FRONT", Code, 1);
+            kept.Write(workspace);
         });
         app.SelectSection(Code, 1);
         app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));

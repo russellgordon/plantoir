@@ -199,7 +199,8 @@ public class CoverageTabUiTests
     /// <summary>
     /// Ruling 269.6: a folder taken out of the website in Course Settings, and
     /// straight on to the section, brings the line about settings, drawn as a
-    /// caution; Undo, chosen with the tab showing, takes it away again.
+    /// caution; Undo, chosen with the tab showing, puts the folder back and shows
+    /// the course's settings, and the line is gone from the section's map.
     /// </summary>
     [UiFact]
     public void AFolderTakenOutOfTheWebsite_IsSaidOnTheMap_AndUndoTakesTheLineAway()
@@ -224,6 +225,10 @@ public class CoverageTabUiTests
         Assert.True(Retry.WhileFalse(() => Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
 
         EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");
+        // An Undo shows where its step was made (UndoResultShown): here the course's settings.
+        app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts, put back");
+        app.SelectSection(Code, 1);
+        if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
         Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf") && Caution() == "", Patience).Result, $"after Undo the caution reads \"{Caution()}\"");
     }
 

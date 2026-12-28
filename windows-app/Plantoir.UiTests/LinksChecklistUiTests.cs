@@ -118,8 +118,8 @@ public class LinksChecklistUiTests
         File.WriteAllText(Path.Combine(app.WorkspacePath, "courses", Code, "Concepts", "Worksheet.md"),
                           "---\npublishForSection1: true\n---\nQuestions.\n", new UTF8Encoding(false));
         app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
-        // Its Name is the words alone, without the triangle.
-        Until(() => DrivenApp.TextsUnder(app.Window).Contains("Worksheet changed since it was checked, so it was left as it is."),
+        // Its Name is the words alone, without the triangle; the page's name is in quotation marks, as on the Mac.
+        Until(() => DrivenApp.TextsUnder(app.Window).Contains("“Worksheet” changed since it was checked, so it was left as it is."),
               "no line of its own says that the worksheet was left as it is");
         WindowPicture.IfAsked(app.Window, "links-checklist-left-alone");
     }
