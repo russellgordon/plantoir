@@ -67,7 +67,7 @@ public sealed class ReDatePlan
 
         if (ChangesNothing)
         {
-            lines.Add("Every page is already on the day it should be.");
+            lines.Add(AssistWording.ReDatePlanChangesNothing);
             return string.Join("\n", lines);
         }
 
@@ -91,14 +91,13 @@ public sealed class ReDatePlan
 
         var moves = EveryMove;
 
-        string word = moves.Count == 1 ? "page" : "pages";
-        lines.Add($"{moves.Count} {word} would move:");
+        lines.Add(AssistWording.ReDatePagesWouldMove(moves.Count));
         int listed = 0;
         foreach (var move in moves)
         {
             if (listed == mostListed)
             {
-                lines.Add($"…and {moves.Count - listed} more.");
+                lines.Add(AssistWording.AndSoManyMore(moves.Count - listed));
                 break;
             }
             switch (move.Reason)
@@ -111,11 +110,11 @@ public sealed class ReDatePlan
                     }
                     else
                     {
-                        lines.Add($"“{move.Title}” moves to {DateText.Iso(move.To)}.");
+                        lines.Add(AssistWording.MovesToADay(move.Title, DateText.Iso(move.To)));
                     }
                     break;
                 case ReDateReason.BroughtBy:
-                    lines.Add($"“{move.Title}” moves to {DateText.Iso(move.To)}, with “{move.ClassTitle}”.");
+                    lines.Add(AssistWording.MovesToADayWithItsClass(move.Title, DateText.Iso(move.To), move.ClassTitle ?? ""));
                     break;
                 case ReDateReason.YearRound:
                     lines.Add(meeting ? AssistWording.MovesToTheFirstDayForAMeeting(move.Title, DateText.Iso(move.To))
@@ -126,14 +125,11 @@ public sealed class ReDatePlan
         }
 
         lines.Add("");
-        lines.Add(CurriculumPagesAreLeftAlone);
+        lines.Add(AssistWording.CurriculumPagesAreLeftAlone);
         return string.Join("\n", lines);
     }
 
     // ---- Said by the card and by the table ----------------------------------------
-
-    private const string CurriculumPagesAreLeftAlone =
-        "Curriculum pages are left alone — Plantoir dates those itself every time it builds the site.";
 
     /// <summary>How many classes there are, and the first and last day they run on.</summary>
     private (int Count, DateOnly First, DateOnly Last) ClassesAndTheirDays =>
@@ -147,7 +143,7 @@ public sealed class ReDatePlan
         get
         {
             int spare = SpareDates > 0 ? SpareDates : UnusedMeetings;
-            return spare > 0 ? $"{spare} recorded {(spare == 1 ? "date is" : "dates are")} left over at the end." : null;
+            return spare > 0 ? AssistWording.RecordedDatesLeftOver(spare) : null;
         }
     }
 
@@ -190,7 +186,7 @@ public sealed class ReDatePlan
                 move.From is { } now ? DateText.Iso(now) : AssistWording.MenuNoDateNow,
                 DateText.Iso(move.To), Why(move, meeting)))
             .ToList();
-        return new ReDateTable(sentences, rows, CurriculumPagesAreLeftAlone);
+        return new ReDateTable(sentences, rows, AssistWording.CurriculumPagesAreLeftAlone);
     }
 
     private static int PlaceOnItsDay(ReDateReason reason) => reason switch

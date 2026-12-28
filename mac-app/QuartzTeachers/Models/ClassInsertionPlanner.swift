@@ -43,13 +43,13 @@ enum ClassInsertionPlanner {
         func sentence(noun: ClassNoun) -> String {
             switch self {
             case .unitOutOfRange, .dayOutOfRange:
-                return "Unit and day numbers start at 1."
+                return AssistWording.unitAndDayNumbersStartAtOne
             case .countOutOfRange:
                 return AssistWording.askForAtLeastOneClass(noun: noun)
             case .noTimetable(let code, let number):
                 return AssistWording.cannotMoveClassesWithoutDates(code: code, number: number, noun: noun)
             case .noNumberedClasses(let code, let number, let shape):
-                return "\(code) Section \(number) has no pages named “\(shape)”, so there is nothing to make room in."
+                return AssistWording.noPagesToMakeRoomIn("\(code) Section \(number)", shape: shape)
             case .wouldNotFit(let reason):
                 return reason
             case .wrongCourse(let planned, let given):
@@ -336,7 +336,7 @@ enum ClassInsertionPlanner {
             throw Problem.wrongCourse(plan.courseCode, course.code)
         }
         if plan.changesNothing {
-            return ClassChangeOutcome(message: "Nothing needed moving.")
+            return ClassChangeOutcome(message: AssistWording.nothingNeededMoving)
         }
         if plan.added.isEmpty {
             throw Problem.wouldNotFit(plan.problems.joined(separator: " "))
@@ -503,7 +503,9 @@ enum ClassInsertionPlanner {
         if !created.isEmpty {
             message = AssistWording.madeRoom(count: created.count, at: plan.positionTitle) + " "
         }
-        message += "Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s")."
+        message += AssistWording.madeRoomByRenamingAndMoving(
+            renamed: renamed.count, moved: moved, links: linksRewritten
+        )
         if !created.isEmpty && !forACopy {
             message += " " + AssistWording.madeRoomNewPagesAreHidden(count: created.count)
         }
@@ -1028,7 +1030,7 @@ struct ClassInsertionPlan {
         var lines: [String] = []
 
         if changesNothing {
-            lines.append("Nothing would change in \(courseCode) Section \(sectionNumber).")
+            lines.append(AssistWording.makeRoomWouldChangeNothing("\(courseCode) Section \(sectionNumber)"))
             for problem in PlanProblem.sentences(plannedProblems, noun: noun) {
                 lines.append("• " + problem)
             }
@@ -1048,7 +1050,7 @@ struct ClassInsertionPlan {
 
         if !renames.isEmpty {
             lines.append("")
-            lines.append("Renamed — \(renames.count) page\(renames.count == 1 ? "" : "s"):")
+            lines.append(AssistWording.makeRoomPlanRenamed(renames.count))
             var shown: Int = 0
             for rename in renames {
                 if shown >= ClassInsertionPlan.mostShown {
@@ -1058,16 +1060,16 @@ struct ClassInsertionPlan {
                 shown += 1
             }
             if renames.count > ClassInsertionPlan.mostShown {
-                lines.append("  …and \(renames.count - ClassInsertionPlan.mostShown) more.")
+                lines.append("  " + AssistWording.andSoManyMore(renames.count - ClassInsertionPlan.mostShown))
             }
 
             // The number that matters most, and the one a teacher cannot check
             // for themselves without opening every page in the course.
             lines.append("")
             if linksToRewrite == 0 {
-                lines.append("No links point at any of those names, so nothing else needs changing.")
+                lines.append(AssistWording.makeRoomPlanNoLinks)
             } else {
-                lines.append("\(linksToRewrite) link\(linksToRewrite == 1 ? "" : "s") point\(linksToRewrite == 1 ? "s" : "") at those names and would be updated to match.")
+                lines.append(AssistWording.makeRoomPlanLinks(linksToRewrite))
             }
         }
 
@@ -1084,7 +1086,7 @@ struct ClassInsertionPlan {
                 shown += 1
             }
             if moves.count > ClassInsertionPlan.mostShown {
-                lines.append("  …and \(moves.count - ClassInsertionPlan.mostShown) more.")
+                lines.append("  " + AssistWording.andSoManyMore(moves.count - ClassInsertionPlan.mostShown))
             }
         }
 

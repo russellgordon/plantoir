@@ -413,7 +413,7 @@ public sealed partial class AssistWorkspace
         const int mostListed = 15;
         var lines = new List<string>();
         foreach (string path in paths.Take(mostListed)) lines.Add("  " + Relative(path));
-        if (paths.Count > mostListed) lines.Add($"  …and {paths.Count - mostListed} more.");
+        if (paths.Count > mostListed) lines.Add("  " + AssistWording.AndSoManyMore(paths.Count - mostListed));
         return string.Join("\n", lines);
     }
 

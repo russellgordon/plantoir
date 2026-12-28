@@ -261,8 +261,7 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// Addressed to whatever is reading a plan on a surface with no Go and
     /// Cancel of its own — which means Claude Code over MCP, and never the
     /// teacher.
-    static let askBeforeGoingAhead: String =
-        "Nothing has been changed. Show this to the teacher and ask before going ahead."
+    static let askBeforeGoingAhead: String = AssistWording.askBeforeGoingAhead
 
     /// A read answered IN FULL, in code: the teacher has the answer, and the
     /// turn is over (#167).
