@@ -3392,7 +3392,9 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
 `scripts/test_verify_deploy_stop.py` holds the copies, the host list, the order
 of the run and the contract's rules together from either platform. `-FirstPublish` deletes the sites it
 made as the mac's does (`Remove-SitesMade`): a record written while the
-originals were aside, and a name carrying that run's random surname. Not on
+originals were aside, and a name carrying that run's random surname. It stops
+while a record an earlier run moved aside cannot be put back, and it refuses
+the teaching folder, as the mac does. Not on
 Windows, and in neither issue: a section with no front page, a course kept for
 reference, and the recipe asked again at the end.
 

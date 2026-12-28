@@ -542,6 +542,22 @@ class WindowsRenderedTests(unittest.TestCase):
         code = "\n".join(line for line in self.windows.split("\n") if not line.lstrip().startswith("#"))
         self.assertEqual(code.count("'DELETE'"), 2)
 
+    def test_a_hidden_original_is_never_written_over(self):
+        # Refused before the killed run's sentinel is replaced or a file moves.
+        self.in_order(self.function("Hide-FirstPublishState"), 'if (Test-Path -LiteralPath "$path.verify-deploy-hidden") {\n            return "',
+                      "$script:HideSurname = $script:Surname", "Write-HideSentinel", "Move-Item ")
+        # And no run goes on while one is still hidden.
+        self.in_order(self.live, "    Complete-FirstPublish\n", "    if (Test-AnythingHidden) {\n", "        exit 1\n", "were put back first", "$script:Surname = 'Testing'")
+
+    def test_only_a_record_the_test_wrote_is_taken_away(self):
+        self.in_order(self.function("Restore-FirstPublishState"), "$thereWasNone = $recorded[$path] -eq 'absent'",
+                      "if ((Test-Path -LiteralPath $path) -and ($originalIsSafe -or $thereWasNone)) {", "$script:SitesMade += ", "Remove-Item -LiteralPath $path ")
+
+    def test_the_teaching_folder_is_refused_first(self):
+        self.assertIn("-eq 'Class Websites'", self.function("Test-TeachingFolder"))
+        refusal = self.live[self.live.index("if (Test-TeachingFolder $WorkingFolder) {"):self.live.index('Hdr "Preflight')]
+        self.assertIn("    exit 1\n}\n", refusal)
+
     def test_the_new_code_is_ascii(self):
         # Windows PowerShell 5.1 reads a file with no byte-order mark as ANSI.
         for name in ("verify-deploy.ps1", "browser-checks/fetch-browsers.ps1"):

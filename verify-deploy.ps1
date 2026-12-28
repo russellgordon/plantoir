@@ -1527,6 +1527,14 @@ function Restore-FirstPublishState {
 # Moving them aside happens INSIDE the run's try (below), so the finally that
 # puts them back covers every exit path after it, Ctrl+C included.
 function Hide-FirstPublishState {
+    # A hidden original already there is the only copy of the course's own
+    # record: refused before anything is moved, and before the sentinel of the
+    # run that hid it is written over.
+    foreach ($path in $script:FirstPublishState) {
+        if (Test-Path -LiteralPath "$path.verify-deploy-hidden") {
+            return "$path.verify-deploy-hidden is still there from a run that was stopped, and it is the section's own record (close whatever is using it, then run this again: the preflight puts it back)"
+        }
+    }
     $script:HideSurname = $script:Surname
     Write-HideSentinel
     foreach ($path in $script:FirstPublishState) {
@@ -1576,6 +1584,11 @@ function Remove-SitesMade {
         else { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), NOT deleted (HTTP $(if ($code) { $code } else { 'none' })) - delete it by hand" }
     }
     $script:SitesMade = @()
+}
+# The teacher's own folder, by its name wherever it stands (the mac's refusal).
+function Test-TeachingFolder([string]$Folder) {
+    $full = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder))
+    return (Split-Path -Leaf $full.TrimEnd('\', '/')) -eq 'Class Websites'
 }
 # Both, on every way out. Never by -RenderedHere, which reaches no publishing
 # host: what a killed first publish left stays for the next full run.
@@ -2463,6 +2476,34 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
             if (-not $problem -and $ownBack -and ($script:Asked -join ' | ') -ceq ($c[3] -join ' | ') -and $script:SitesReport.Count -eq 2 -and ($script:SitesReport -join ' ').Contains($c[4])) { Ok $c[5] }
             else { No "$($c[5]): own records back $ownBack, asked: $($script:Asked -join ' | ') said: $($script:SitesReport -join ' | ') $problem" }
         }
+        # The own records at their paths, and a sentinel that says nothing of
+        # them (a kill before the first move): neither is taken for the test's.
+        $ownNetlify = '{"name": "own-testing", "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"}'
+        $ownCloudflare = '{"name": "own-testing", "account_id": "ffffffffffffffffffffffffffffffff"}'
+        [IO.File]::WriteAllText($netlifyRecord, $ownNetlify, $noBom)
+        [IO.File]::WriteAllText($cloudflareRecord, $ownCloudflare, $noBom)
+        [IO.File]::WriteAllText($script:Sentinel, '{"surname": "vdabcdefgh", "entries": []}', $noBom)
+        $script:HideRecord = @{}; $script:SitesMade = @(); $script:SitesReport = @(); $script:Asked = @()
+        & {
+            function Send-SiteDelete([string]$Kind, [string]$Url) { $script:Asked += "$Kind $Url"; return 204 }
+            Complete-FirstPublish
+        }
+        $bothThere = (Test-Path -LiteralPath $netlifyRecord) -and (Test-Path -LiteralPath $cloudflareRecord) -and [IO.File]::ReadAllText($netlifyRecord) -ceq $ownNetlify -and [IO.File]::ReadAllText($cloudflareRecord) -ceq $ownCloudflare
+        if ($bothThere -and $script:Asked.Count -eq 0 -and $script:SitesReport.Count -eq 0) { Ok "a run killed before its first move: the section's own records stay, and nothing is asked for" }
+        else { No "a run killed before its first move: own records there $bothThere, asked: $($script:Asked -join ' | ') said: $($script:SitesReport -join ' | ')" }
+        # A hidden original a failed put-back left, and another first publish.
+        $killed = '{"surname": "vdabcdefgh", "entries": []}'
+        [IO.File]::WriteAllText("$cloudflareRecord.verify-deploy-hidden", $ownCloudflare, $noBom)
+        [IO.File]::WriteAllText($cloudflareRecord, '{"name": "made-by-the-killed-run"}', $noBom)
+        [IO.File]::WriteAllText($script:Sentinel, $killed, $noBom)
+        $script:Surname = 'vdzzzzzzzz'
+        $problem = Hide-FirstPublishState
+        $untouched = [IO.File]::ReadAllText("$cloudflareRecord.verify-deploy-hidden") -ceq $ownCloudflare -and [IO.File]::ReadAllText($script:Sentinel) -ceq $killed -and (Test-Path -LiteralPath $netlifyRecord)
+        if ("$problem" -like '*is still there from a run that was stopped*run this again*' -and $untouched) { Ok "a hidden original already there: a first publish is refused before anything moves" }
+        else { No "a hidden original already there: untouched $untouched, said: $problem" }
+        foreach ($c in @(@('C:\Users\someone\Desktop\Class Websites', $true), @('C:\Users\someone\OneDrive\Desktop\class websites\', $true), @('C:\Users\someone\Desktop\plantoir-deploy-verify', $false))) {
+            if ((Test-TeachingFolder $c[0]) -eq $c[1]) { Ok "the teaching folder is refused, a test folder is not: $($c[0])" } else { No "the teaching folder's test is wrong about $($c[0])" }
+        }
         $script:Surname = $surnameBefore
         $script:HideRecord = @{}; $script:HideSurname = ''; $script:SitesReport = @()
 
@@ -2748,6 +2789,11 @@ if ($RenderedHere -and $FirstPublish) {
     exit 1
 }
 
+if (Test-TeachingFolder $WorkingFolder) {
+    Write-Host "$WorkingFolder is the teaching folder (Class Websites); run this against a test folder." -ForegroundColor Red
+    exit 1
+}
+
 # ------------------------------------------------------------------ preflight
 Hdr "Preflight - refuse clearly rather than half-running"
 
@@ -2931,8 +2977,13 @@ $script:FirstPublishState = @(
 $script:Sentinel = Join-Path $WorkingFolder "courses\.verify-deploy-first-publish.json"
 if (-not $RenderedHere -and (Test-AnythingHidden)) {
     Complete-FirstPublish
-    Ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
     foreach ($line in $script:SitesReport) { Write-Host "    $line" }
+    if (Test-AnythingHidden) {
+        Write-Host "A FIRST-publish run before this one was stopped half way, and the section's own records could not all be put back." -ForegroundColor Red
+        Write-Host "Nothing was published. Close whatever is using the file named above, then run this again." -ForegroundColor Red
+        exit 1
+    }
+    Ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
     $script:SitesReport = @()
 }
 $script:Surname = 'Testing'
@@ -4018,7 +4069,7 @@ if ($script:Measured.Count -gt 0) {
 Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' }); $($script:MirrorChanged.Count) file(s) mirrored into the folder"
 Write-Host "  runtime: $($script:Runtime)"
 if ($script:SitesUsed.Count -gt 0) {
-    Write-Host "  published to$(if ($FirstPublish) { ' (the sites this first-publish run made, deleted at its end as said below)' }):"
+    Write-Host "  published to$(if ($FirstPublish) { ' (the sites this first-publish run made; what became of each is below)' }):"
     foreach ($site in $script:SitesUsed) { Write-Host "    $site" }
 }
 foreach ($line in $script:SitesReport) { Write-Host "    $line" }
