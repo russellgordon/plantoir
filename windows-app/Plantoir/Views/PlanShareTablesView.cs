@@ -368,6 +368,9 @@ public sealed class PlanShareTablesView : UserControl
             };
             AutomationProperties.SetAcceleratorKey(move, key);
             var menu = new MenuFlyout { Items = { move } };
+            // As File Explorer: a right-click on a row that is not chosen chooses it alone. As the menu
+            // opens: WinUI shows a row's menu before the row's ContextRequested, which then never comes.
+            menu.Opening += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
             move.Click += (_, _) =>
             {
                 // WinUI raises this before it closes the menu, which still has the keyboard.
@@ -377,8 +380,8 @@ public sealed class PlanShareTablesView : UserControl
             };
             row.ContextFlyout = menu;
         }
-        // As File Explorer: a right-click on a row that is not chosen chooses it alone.
-        row.ContextRequested += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
+        // The same for a row that has no menu.
+        else row.ContextRequested += (_, _) => { if (!row.IsSelected) table.Rows.SelectedItem = row; };
         return row;
     }
 

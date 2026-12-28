@@ -219,48 +219,51 @@ public class LightAndDarkUiTests
     [ThemeFact]
     public void InAContrastThemeTheListsCircleHasTheRowsOwnColour()
     {
-        uint before = ContrastTheme.Flags();
-        ContrastTheme.Set(before | ContrastTheme.On);
-        try
+        using IDisposable theme = ContrastTheme.TurnOn();
+        using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.DidNotFinish);
+        ContrastTheme.WaitUntilDrawn(app);
+        void LooksRight(string name)
         {
-            using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.DidNotFinish);
-            void LooksRight(string name)
-            {
-                WindowPicture.IfAsked(app.Window, name);
-                Assert.True(SaysTheDeployStopped(app, ScheduledPublishOutcome.Kind.DidNotFinish), "the row no longer says so");
-                foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
-                    Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
-            }
-            LooksRight("list-circle-in-a-contrast-theme");
-            app.SelectSection(Code, 1);
-            app.Find("scheduledPublishNotice", "the section's bar");
-            LooksRight("list-circle-on-a-selected-row-in-a-contrast-theme");
-        }
-        finally { ContrastTheme.Set(before); }
-    }
-
-    /// <summary>With a contrast theme on, the signs are in the theme's own colours: none of Plantoir's four is in the window.</summary>
-    [ThemeFact]
-    public void InAContrastThemeTheBarsSignsAreInTheSystemsColours()
-    {
-        uint before = ContrastTheme.Flags();
-        ContrastTheme.Set(before | ContrastTheme.On);
-        try
-        {
-            using var app = OnASectionWithBothBars();
-            // A sign not yet drawn has none of the four colours either, so each is waited for.
-            foreach (string bar in new[] { "scheduledPublishNotice", "deployAccountNeedNotice" })
-            {
-                bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
-                                              DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
-                if (!drawn) WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
-                Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's highlight colour");
-            }
-            WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
+            WindowPicture.IfAsked(app.Window, name);
+            Assert.True(SaysTheDeployStopped(app, ScheduledPublishOutcome.Kind.DidNotFinish), "the row no longer says so");
             foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
                 Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
         }
-        finally { ContrastTheme.Set(before); }
+        LooksRight("list-circle-in-a-contrast-theme");
+        app.SelectSection(Code, 1);
+        app.Find("scheduledPublishNotice", "the section's bar");
+        LooksRight("list-circle-on-a-selected-row-in-a-contrast-theme");
+    }
+
+    /// <summary>
+    /// With a contrast theme on, each sign is in one of the theme's own colours,
+    /// and none of Plantoir's four is in the window. Both signs ask for WinUI's
+    /// highlight. The red bar's circle is a picture and is drawn in it. The
+    /// orange bar's triangle is a glyph, and in a contrast theme WinUI draws text
+    /// in the window-text colour, whatever its brush.
+    /// </summary>
+    [ThemeFact]
+    public void InAContrastThemeTheBarsSignsAreInTheSystemsColours()
+    {
+        using IDisposable theme = ContrastTheme.TurnOn();
+        using var app = OnASectionWithBothBars();
+        ContrastTheme.WaitUntilDrawn(app);
+        // A sign not yet drawn has none of the four colours either, so each is waited for.
+        foreach (string bar in new[] { "scheduledPublishNotice", "deployAccountNeedNotice" })
+        {
+            bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.WindowText()) > 0
+                                                || WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
+                                          DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
+            if (!drawn)
+            {
+                WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
+                ContrastTheme.IsStillOn();
+            }
+            Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's window-text or highlight colour");
+        }
+        WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
+        foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
+            Assert.Equal(0, WindowPicture.Pixels(app.Window, own));
     }
 
     /// <summary>A screen reader moving through the red bar meets its words and its button, and no picture without a name.</summary>
@@ -276,11 +279,17 @@ public class LightAndDarkUiTests
     }
 }
 
-/// <summary>Turns the computer's contrast theme on and off, as Settings does.</summary>
+/// <summary>
+/// Turns the computer's contrast theme on and off, as Settings does, and waits
+/// for Windows each time: it can draw the theme after the setting is written.
+/// Two tests that each turn it on run one after the other. With no wait between
+/// the first's "off" and the second's "on", the second's pictures showed the
+/// ordinary look (2026-12-28).
+/// </summary>
 internal static class ContrastTheme
 {
     /// <summary>HCF_HIGHCONTRASTON.</summary>
-    public const uint On = 1;
+    private const uint On = 1;
 
     private const uint Read = 0x0042;    // SPI_GETHIGHCONTRAST
     private const uint Write = 0x0043;   // SPI_SETHIGHCONTRAST
@@ -296,21 +305,96 @@ internal static class ContrastTheme
     [DllImport("user32.dll")]
     private static extern uint GetSysColor(int index);
 
-    /// <summary>The theme's highlight colour, which an InfoBar's signs are in (COLOR_HIGHLIGHT; its red is the lowest byte).</summary>
-    public static Color Highlight()
+    /// <summary>The theme's highlight colour, which an InfoBar's signs ask for (COLOR_HIGHLIGHT).</summary>
+    public static Color Highlight() => SystemColour(13);
+
+    /// <summary>The theme's colour for words, which a sign that is a glyph is drawn in (COLOR_WINDOWTEXT).</summary>
+    public static Color WindowText() => SystemColour(8);
+
+    /// <summary>What a window is filled with in the theme (COLOR_WINDOW).</summary>
+    private static Color WindowColour() => SystemColour(5);
+
+    /// <summary>One of Windows' colours as they are now; its red is the lowest byte.</summary>
+    private static Color SystemColour(int index)
     {
-        uint colour = GetSysColor(13);
+        uint colour = GetSysColor(index);
         return Color.FromArgb((int)(colour & 0xFF), (int)(colour >> 8 & 0xFF), (int)(colour >> 16 & 0xFF));
     }
 
-    public static uint Flags()
+    /// <summary>The window's fill, its words' colour and the highlight: a contrast theme brings its own.</summary>
+    private static string Colours() => $"{WindowColour()} {WindowText()} {Highlight()}";
+
+    /// <summary>
+    /// The contrast theme on, once Windows says that it is and its colours have
+    /// come. Disposing puts back what was there, and waits for that too, so the
+    /// next test starts from the ordinary look.
+    /// </summary>
+    public static IDisposable TurnOn()
+    {
+        uint before = Flags();
+        Assert.True((before & On) == 0, "a contrast theme is on already, so this test cannot turn one on");
+        var putBack = new PutBack(before, Colours());
+        try
+        {
+            Set(before | On);
+            Assert.True(Comes(() => (Flags() & On) != 0 && Colours() != putBack.Colours),
+                        $"Windows never drew its contrast theme: the setting reads {Flags()}, and the colours are {Colours()}, as before");
+            return putBack;
+        }
+        catch
+        {
+            putBack.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Until the window is filled with the theme's own colour. Windows has the
+    /// theme on by now, so a window that never is does not take it.
+    /// </summary>
+    /// <remarks>
+    /// The fill is counted exactly, because Plantoir's ordinary dark look is
+    /// within a hair of it: 2.6 million pixels in the theme and 0.12 million in
+    /// the dark look, in the pictures of 2026-12-28.
+    /// </remarks>
+    public static void WaitUntilDrawn(DrivenApp app)
+    {
+        IsStillOn();
+        bool drawn = Comes(() => WindowPicture.Pixels(app.Window, WindowColour(), within: 0) > 1_000_000);
+        if (!drawn) WindowPicture.IfAsked(app.Window, "window-not-in-the-contrast-theme");
+        Assert.True(drawn, "Windows has its contrast theme on, and Plantoir's window is not drawn in it");
+    }
+
+    /// <summary>Fails, in words of its own, when the setting is no longer on: what is wrong then is not Plantoir's.</summary>
+    public static void IsStillOn() => Assert.True((Flags() & On) != 0, "Windows' contrast theme went off again");
+
+    private static bool Comes(Func<bool> what) => Retry.WhileFalse(what, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
+
+    private sealed class PutBack(uint flags, string colours) : IDisposable
+    {
+        public string Colours { get; } = colours;
+
+        public void Dispose()
+        {
+            // Said and not thrown: it would take the place of the test's own failure.
+            try
+            {
+                Set(flags);
+                if (!Comes(() => (Flags() & On) == 0 && ContrastTheme.Colours() == Colours))
+                    Console.WriteLine($"The contrast theme did not go away: the setting reads {Flags()}, and the colours are {ContrastTheme.Colours()}.");
+            }
+            catch (Exception problem) { Console.WriteLine("The contrast theme could not be put back: " + problem.Message); }
+        }
+    }
+
+    private static uint Flags()
     {
         var contrast = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>() };
         Assert.True(SystemParametersInfo(Read, contrast.Size, ref contrast, 0), "the contrast theme could not be read");
         return contrast.Flags;
     }
 
-    public static void Set(uint flags)
+    private static void Set(uint flags)
     {
         IntPtr scheme = Marshal.StringToHGlobalUni("High Contrast Black");
         try
