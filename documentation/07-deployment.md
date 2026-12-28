@@ -3329,8 +3329,12 @@ RENAMED to `<path>.verify-deploy-hidden`, a sentinel
 each path was hidden or absent, and the restore deletes a record only when
 its original is safe beside it or there never was one — so a failed move can
 never cost the course its real records, and a run killed outright is put right
-by the next run's preflight. The surname is `Testing` plus six random
-letters. **Unlike Windows, it deletes the two sites it made** at the end, via
+by the next run's preflight. When a record cannot be put back, that preflight
+stops the run, plain or first, and hiding refuses while a hidden original is
+there: going on moved the killed run's record over a later path's original
+(found in the review of Windows' half, 2026-12-27; `FirstPublishStateTests` in
+`scripts/test_verify_deploy_stop.py`). The surname is `Testing` plus six random
+letters. **It deletes the two sites it made** at the end, via
 Netlify's `DELETE /api/v1/sites/{id}` and Cloudflare's `DELETE
 /accounts/{id}/pages/projects/{name}` (the token on curl's stdin, never a
 command line), and only a site whose name carries the surname of the run

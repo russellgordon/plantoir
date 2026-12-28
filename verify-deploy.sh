@@ -2340,6 +2340,7 @@ RUNNER_PAGE="$WORKING_FOLDER/courses/$COURSE/section$SECTION/Runner Deploy Check
 # alone, and a hidden original is always moved back. So a run killed half way
 # is put right by the NEXT run's preflight, and no failure on the way can
 # cost the course its real records (Windows' Opus review of the same code).
+# BEGIN first_publish_state
 FIRST_PUBLISH_STATE=(
   "$WORKING_FOLDER/courses/.internal/profile.json"
   "$WORKING_FOLDER/courses/_secrets/profile.json"
@@ -2420,6 +2421,15 @@ PY2
 }
 hide_first_publish_state() {
   local path
+  # A hidden original already there is the only copy of the course's own
+  # record: refused before anything is moved, and before the sentinel of the
+  # run that hid it is written over.
+  for path in "${FIRST_PUBLISH_STATE[@]}"; do
+    if [ -e "$path.verify-deploy-hidden" ]; then
+      echo "$path.verify-deploy-hidden is still there from a run that was stopped, and it is the section's own record (move it back by hand, then run this again)"
+      return 1
+    fi
+  done
   printf 'surname\t%s\n' "$SURNAME" >"$FIRST_PUBLISH_SENTINEL" \
     || { echo "could not write $FIRST_PUBLISH_SENTINEL"; return 1; }
   for path in "${FIRST_PUBLISH_STATE[@]}"; do
@@ -2432,6 +2442,7 @@ hide_first_publish_state() {
   done
   return 0
 }
+# END first_publish_state
 # Deletes the sites a first publish made, through each host's own API, so a
 # release's first-publish run leaves nothing on the accounts. Only a site whose
 # record deploy.py wrote while the originals were hidden (collected by the
@@ -2538,12 +2549,18 @@ else
 fi
 CF_ACCOUNT=$(security find-generic-password -s "containerized-quartz-cloudflare-account" -w 2>/dev/null || echo "")
 
+# BEGIN first_publish_preflight
 if first_publish_anything_hidden; then
   restore_first_publish_state
   delete_sites_made
-  ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
   for line in ${SITES_REPORT[@]+"${SITES_REPORT[@]}"}; do echo "    $line"; done
   SITES_REPORT=()
+  if first_publish_anything_hidden; then
+    echo "  ❌ A FIRST-publish run before this one was stopped half way, and the section's own records could not all be put back."
+    echo "     Nothing was published. Move the file named above back by hand, then run this again."
+    exit 1
+  fi
+  ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
 fi
 if [ "$FIRST_PUBLISH" = true ]; then
   HIDE_PROBLEM=$(hide_first_publish_state) || {
@@ -2552,6 +2569,7 @@ if [ "$FIRST_PUBLISH" = true ]; then
   }
   ok "FIRST publish: the surname and the section's site records are moved aside; deploy.py will be told '$SURNAME'"
 fi
+# END first_publish_preflight
 
 # ------------------------------------- the recipe the launchers run (#665)
 # The checks read THIS checkout's contracts/ (check_engine_folder), but the
