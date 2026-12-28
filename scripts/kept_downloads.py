@@ -34,8 +34,9 @@ This module is that ONE rule for every such kind, so #679 uses it unchanged:
   checked and kept, and from then on that copy is what every build uses. An
   entry whose files no longer match is thrown away and counts as not
   downloaded.
-* **Kept for ever, pruned when unused.** Every build that uses an entry
-  touches its kept.json; an entry unused for figures.PRUNE_DAYS (90) goes.
+* **Never refreshed, pruned when unused.** Every build that uses an entry
+  touches its kept.json; an entry unused for more than PRUNE_DAYS (400, a
+  little over a year, #1232) goes.
   Nothing is ever downloaded again on its own: a site must not change under
   a teacher mid-unit, and a build must not need the internet once it has
   what it needs.
@@ -67,13 +68,18 @@ import urllib.request
 from pathlib import Path
 
 import contracts
-import figures
 import https_trust
 import site_health
 
 FOLDER = ".downloaded"
 RECORD = "kept.json"
 MARKER = "PLANTOIR_DOWNLOADED:"
+# An entry no build has used for more than this many days is removed
+# (keptDownloads.prune.days, which a test pins this to): a little over a
+# year, so neither a summer nor a simulation used once each school year
+# needs the internet again (#1232). Longer than figures.PRUNE_DAYS
+# (diagrams and GeoGebra's copies) by ruling 292.1.
+PRUNE_DAYS = 400
 # The name of an entry or a version: what a kind may use as a folder name.
 _SAFE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 
@@ -331,7 +337,7 @@ class Store:
         return self.get(name, version)
 
     def prune(self, now=None) -> list:
-        """Every entry unused for figures.PRUNE_DAYS goes, and a hidden
+        """Every entry unused for more than PRUNE_DAYS goes, and a hidden
         half-written folder older than a day. Answers what went."""
         if self.root is None:
             return []
@@ -354,7 +360,7 @@ class Store:
                         continue
                     record = version / RECORD
                     stamp = record.stat().st_mtime if record.is_file() else version.stat().st_mtime
-                    if now - stamp > figures.PRUNE_DAYS * 86400:
+                    if now - stamp > PRUNE_DAYS * 86400:
                         shutil.rmtree(version, ignore_errors=True)
                         gone.append(f"{name.name}/{version.name}")
                 except OSError:
