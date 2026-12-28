@@ -307,13 +307,12 @@ nonisolated enum SettingsPane: String, CaseIterable, Sendable {
     }
 
     /// The Help page this pane's Help button opens (#886, ruling 274.2), by
-    /// the "settings:" lines of `help/outline.json`, or nil while that page
-    /// is not written (General's, `tips`).
+    /// the "settings:" lines of `help/outline.json`; General's is `tips`.
     /// `SettingsHelpButtonTests` holds the two to each other.
     var helpPage: String? {
         switch self {
         case .general:
-            return nil
+            return "tips"
         case .assistant:
             return "local-assistant"
         case .preview:

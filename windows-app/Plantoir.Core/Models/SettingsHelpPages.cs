@@ -9,6 +9,7 @@ public static class SettingsHelpPages
 {
     // MARK: - Stored properties
 
+    public static readonly DialogHelpPage General = new("tips", "settings: the tips switch (#851)");
     public static readonly DialogHelpPage Assistant = new("local-assistant", "settings: Settings > Assistant pane");
     public static readonly DialogHelpPage Preview = new("preview", "settings: Settings > Preview pane");
     public static readonly DialogHelpPage Obsidian = new("obsidian-addons", "settings: Settings > Obsidian pane");
@@ -20,10 +21,11 @@ public static class SettingsHelpPages
 
     /// <summary>
     /// The page for a pane, by the name <c>AppSettings.LastSettingsSection</c>
-    /// keeps; null for one whose page is not written (General: <c>tips</c>).
+    /// keeps; null for a name that is no pane's.
     /// </summary>
     public static DialogHelpPage? For(string pane) => pane switch
     {
+        "general" => General,
         "assistant" => Assistant,
         "preview" => Preview,
         "obsidian" => Obsidian,

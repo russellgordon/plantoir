@@ -4809,8 +4809,7 @@ brought to match in stage 3.
   while a tall pane scrolls; it is the `HelpLink` and `PlantoirHelpPage.open`
   a sheet's Help button is. Which page is `SettingsPane.helpPage`, held both
   ways to the "settings:" lines of `help/outline.json`, the list the Windows
-  app reads too. General has none until its page (`tips`) is written; the day
-  it is, `SettingsHelpButtonTests` fails until the pane names it. The heights
+  app reads too; General's is `tips`. The heights
   above are the panes' without the button. HIG, Buttons ▸ Help buttons:
   "Settings window or pane: Lower-left or lower-right corner"; "Include no
   more than one help button per window." Rejected: a button in each pane's own

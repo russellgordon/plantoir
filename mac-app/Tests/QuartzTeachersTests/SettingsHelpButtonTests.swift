@@ -3,8 +3,8 @@ import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
-/// Every pane of Settings whose Help page is written has one round Help
-/// button at its lower right, and it opens the page about that pane (#886,
+/// Every pane of Settings has one round Help button at its lower right, and
+/// it opens the page about that pane (#886,
 /// rulings 274.2 and 271). Which page is `help/outline.json`'s
 /// (`opensFrom`), the list the Windows app reads too.
 @MainActor
@@ -150,19 +150,20 @@ final class SettingsHelpButtonTests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The panes and the outline's "settings:" lines agree, both ways. A
-    /// pane goes without only while its page is not written: the day General's
-    /// page (`tips`) lands this fails until `SettingsPane.helpPage` names it.
+    /// The panes and the outline's "settings:" lines agree, both ways, and
+    /// each page is written.
     func testEachPaneOpensThePageTheOutlineGivesIt() throws {
         let owed: [SettingsPane: String] = try SettingsHelpButtonTests.pagesInTheOutline()
         for pane in SettingsPane.allCases {
             let page: String = try XCTUnwrap(owed[pane], "the outline has no page for \(pane)")
-            if SettingsHelpButtonTests.isWritten(page) {
-                XCTAssertEqual(pane.helpPage, page, "\(pane)'s page is written: its button must open it")
-            } else {
-                XCTAssertNil(pane.helpPage, "\(pane)'s page \(page) is not written, so there is nothing to open")
-            }
+            XCTAssertEqual(pane.helpPage, page, "\(pane)'s button does not open its page")
+            XCTAssertTrue(SettingsHelpButtonTests.isWritten(page), "\(pane)'s page \(page) is not written")
         }
+    }
+
+    /// General's button opens the page about tips, as on Windows.
+    func testGeneralOpensThePageAboutTips() {
+        XCTAssertEqual(SettingsPane.general.helpPage, "tips")
     }
 
     /// The Settings window makes each pane through `settingsPane`, with its
@@ -184,16 +185,12 @@ final class SettingsHelpButtonTests: XCTestCase {
         XCTAssertTrue(button.contains("openPage: @escaping @MainActor (String) -> Void = PlantoirHelpPage.open(anchor:)"))
     }
 
-    /// One button in every pane that has a page, at the lower right, with a
-    /// name VoiceOver reads once, pressed as VoiceOver and Full Keyboard
-    /// Access press it; and none in a pane that has no page.
+    /// One button in every pane, at the lower right, with a name VoiceOver
+    /// reads once, pressed as VoiceOver and Full Keyboard Access press it.
     func testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage() throws {
         for pane in SettingsPane.allCases {
+            let page: String = try XCTUnwrap(pane.helpPage, "\(pane) has no page")
             let shown: ShownPane = try show(pane)
-            guard let page = pane.helpPage else {
-                XCTAssertEqual(shown.buttons.count, 0, "\(pane) has no page and has a Help button")
-                continue
-            }
             XCTAssertEqual(shown.buttons.count, 1, "\(pane) does not have one Help button")
             guard let button = shown.buttons.first else {
                 continue

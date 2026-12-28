@@ -213,7 +213,7 @@ For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 
 | Pane | Page | The outline's line |
 |---|---|---|
-| General | none: `tips` is not written | settings: the tips switch (#851) |
+| General | tips | was there |
 | Assistant | local-assistant | was there |
 | Preview | preview | was there |
 | Obsidian | obsidian-addons | was there |
@@ -221,9 +221,7 @@ For a VM (`vm-tools/guest/d27-886-help-buttons-win-proof.json`), looks owed:
 | Backups | backups | added |
 | Other Assistants | set-up-assistant | was there |
 
-**Owed:** General's button, with the page `tips`. The day `help/pages/tips.md` lands, `SettingsHelpPagesTests` fails until `SettingsHelpPages` has the pane.
-
-**What the Mac needs:** the same button at the lower right of each pane of its Settings, opening the page in the table, by the outline's "settings:" lines; General waits there too. Nothing of 274.1: the Mac has no Help window of its own, and `plantoirHelp.whenHelpCannotBeShown` says so.
+**What the Mac needs:** the same button at the lower right of each pane of its Settings, opening the page in the table, by the outline's "settings:" lines. Nothing of 274.1: the Mac has no Help window of its own, and `plantoirHelp.whenHelpCannotBeShown` says so.
 
 Read live, 2026-12-27:
 - HIG, Buttons, Help buttons: "When possible, open the help topic that’s related to the current context. For example, the help button in the Rules pane of Mail settings opens the Mail User Guide to a help topic that explains how to change these settings."; the place, for "Settings window or pane": "Lower-left or lower-right corner"; "Use a help button within a view, not in the window frame."
@@ -234,7 +232,7 @@ For a VM (`vm-tools/guest/d27-886-cannot-show-and-settings-win-proof.json`), loo
 1. The words and the button in the Help window: light, dark, a contrast theme; the window at its smallest with Windows' largest text (it scrolls). Set `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to an empty folder before starting Plantoir.
 2. Open in Browser pressed for real, outside a test run: Edge shows the page with its look, its links work, and a search typed after `index.html?q=` works. This is what decides 1a.
 3. Narrator as the words appear: the two sentences, then "Open in Browser, button". A search while they show: they stay.
-4. Each pane of Settings: the "?" at the lower right, clear of the scroll bar, not over the pane's last row at the window's smallest size; light, dark, contrast. General has none.
+4. Each pane of Settings: the "?" at the lower right, clear of the scroll bar, not over the pane's last row at the window's smallest size; light, dark, contrast.
 5. Tab in Settings: the list, the pane, Help last. Enter and Space open the page; F1 from the list and from a field. With the token dialog up, F1 opens the dialog's page once.
 
 The review of D9e (one medium, four lows): the outcome is the view's `NavigationCompleted`, so a page that is missing or did not load ends in the words too; the view is made inside the `try`; the line is about the page the app asked for, whatever is searched for meanwhile. Microsoft, `CoreWebView2.Navigate`: "this operation starts a navigation and the corresponding NavigationStarting event is raised sometime after Navigate runs." Its confirmation (one high): the app's own load is told by its page. Microsoft, `IsUserInitiated`: "Navigations initiated via WebView2 APIs are considered as user initiated."
