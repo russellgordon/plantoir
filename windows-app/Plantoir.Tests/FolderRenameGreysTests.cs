@@ -350,10 +350,25 @@ public sealed class FolderRenameGreysTests : IDisposable
             using (CourseActivity.BeginUnitWordRename(_folder, "ICS3U"))
                 Assert.Equal("Available once the Unit word has been renamed", Why());
         }
-        // Another program's copy, which only its lease tells of.
-        using (WorkLease.Take(_folder, "ICS3U", WorkLease.Copying)) Assert.Equal(copy, Why());
-
         Assert.Null(Why());
+
+        // Another program's copy, which only its lease tells of. The lease is
+        // another process's: one of this process's own is never in its way.
+        using var other = StrangerProcess.Start();
+        try
+        {
+            string activity = Path.Combine(Workspace.CoursesDirectory(_folder), ".internal", "activity");
+            Directory.CreateDirectory(activity);
+            string lease = Path.Combine(activity, $"ICS3U.{WorkLease.Copying}.{other.Id}.lease");
+            File.WriteAllText(lease, $"{other.Id}\n{other.ProcessName}\n2026-10-01T10:29:00.0000000Z\n");
+            Assert.Equal(copy, Why());
+            File.Delete(lease);
+            Assert.Null(Why());
+        }
+        finally
+        {
+            try { other.Kill(); other.WaitForExit(); } catch { }
+        }
         using (CourseActivity.BeginFolderRename(_folder, "MPM2D")) Assert.Null(Why());
     }
 

@@ -412,9 +412,10 @@ public class QuestionDialogScanTests
 
     /// <summary>
     /// The Rename dialog for the word for a unit says its facts in rows that
-    /// follow the box, and in no paragraph (ruling 225.1): the only line of
-    /// its own is an interrupted rename's, and what is typed changes the rows
-    /// where they stand. Nothing moves as she types: the dialog has one width,
+    /// follow the box, and in no paragraph (ruling 225.1): the only lines of
+    /// their own are an interrupted rename's and, under what failed with its
+    /// circle (ruling 282.2), what a rename under way is doing. What is typed
+    /// changes the rows where they stand. Nothing moves as she types: the dialog has one width,
     /// and the refusal has its room whether or not it is said.
     /// </summary>
     [Fact]
@@ -425,9 +426,15 @@ public class QuestionDialogScanTests
         int shown = rename.IndexOf("var dialog = new ContentDialog", StringComparison.Ordinal);
         Assert.True(made >= 0 && shown > made, "the dialog is not made as it was");
         string body = rename[made..shown];
-        Assert.Single(Regex.Matches(body, "new TextBlock"));
+        Assert.Equal(2, Regex.Matches(body, "new TextBlock").Count);
+        Assert.Contains("var interrupted = new TextBlock", body);
         Assert.Contains("UnitWordRenameWording.InterruptedRename(", body);
-        Assert.Matches(@"body\.Children\.Add\(entry\);\s*body\.Children\.Add\(planRows\);\s*body\.Children\.Add\(problem\);", body);
+        // Not there until Rename is pressed, so it moves nothing as she types.
+        Assert.Contains("var whatItIsDoing = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };", body);
+        Assert.Contains("StatusColour.SayWhyItWaits(whatItIsDoing, UnitWordRenameWording.LookingOver);", body);
+        Assert.Matches(@"body\.Children\.Add\(entry\);\s*body\.Children\.Add\(planRows\);\s*body\.Children\.Add\(StatusColour\.WithItsMark\(problem\)\);", body);
+        Assert.True(body.IndexOf("body.Children.Add(whatItIsDoing);", StringComparison.Ordinal) > body.IndexOf("body.Children.Add(StatusColour.WithItsMark(problem));", StringComparison.Ordinal),
+                    "what a rename is doing is not said under what failed");
         Assert.Contains("FactsQuestionDialog.SayAgain(planRows, UnitWordRenameWording.Rows(survey, oldWord, field.Text));", Between(rename, "void Recheck()", "field.TextChanged += (_, _) => Recheck();"));
         Assert.Contains("dialog.Resources[\"ContentDialogMinWidth\"] = FactsQuestionDialog.Width;", rename);
         Assert.Contains("dialog.Resources[\"ContentDialogMaxWidth\"] = FactsQuestionDialog.Width;", rename);
