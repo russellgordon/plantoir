@@ -405,9 +405,12 @@ public sealed class DrivenApp : IDisposable
     /// <param name="hasAgreed">False: this teacher has not agreed to the
     /// Licence Agreement (#1018), so <see cref="Window"/> is that step, and no
     /// other window is waited for.</param>
+    /// <param name="opensAt">The control that says the app is open, when
+    /// <paramref name="extraArguments"/> opens a window that is not the main
+    /// one (#1220, a staged scene): <see cref="Window"/> is that window.</param>
     public DrivenApp(Action<string> buildCourses, Action<string>? beforeLaunch = null, bool waitUntilReady = true,
                      bool restoreWindows = false, IEnumerable<string>? extraArguments = null, bool opensAFolder = true,
-                     bool isAWorkingFolder = true, bool hasAgreed = true)
+                     bool isAWorkingFolder = true, bool hasAgreed = true, string? opensAt = null)
     {
         _test = HeldKeys.CallingTest();
         // A key left down by whatever ran before (a run that crashed, a
@@ -558,6 +561,11 @@ public sealed class DrivenApp : IDisposable
             if (!hasAgreed)
             {
                 _ = Find("licenceAgreementContinue", "the Licence Agreement step");
+                return;
+            }
+            if (opensAt is not null)
+            {
+                _ = Find(opensAt, "the window this run opens");
                 return;
             }
             bool showsTheCourses = opensAFolder && isAWorkingFolder;
