@@ -186,7 +186,9 @@ Every place, and the page it opens:
 | Copy a Page; New Group and Rename Group; a reference course's name is taken | copy-a-page; reference-groups; replace-reference-course |
 | An update held back; an update that needs an administrator | updates |
 | Quitting while work is under way (both forms) | quitting |
-| Report a Problem: what to include, nothing to report, could not be saved | report |
+| Report a Problem: what to include, nothing to report, could not be saved, saved | report |
+| After Undo of a roll-over: delete the new website too; it was not deleted | roll-over |
+| Close Obsidian before Undo or Redo; Undo or Redo could not go ahead | undo |
 | The question about a guidance file (Revise With) | revise-with |
 | Share unit plans, at every step | share-plan |
 
@@ -204,7 +206,7 @@ Its confirmation (one medium): Help is a tab stop always, and each answer puts t
 
 The second confirmation (one medium): an answer that comes while another window is in front moves the focus only when the dialog's window comes back, or WinUI would bring Plantoir over the Help being read.
 
-The ten lines the Mac's half of #886 added to the outline (piece LL, 2026-12-27) have their buttons here too, WRITTEN, not built; none is Mac only. The six alerts (updates, quitting, the report) had theirs already. Proof list: `vm-tools/guest/d27-886-alerts-and-sheets-win-proof.json`. Looks owed in a VM, since no window test reaches them: the token's two questions, several versions kept, and the wait for Obsidian (Help beside its one button; it still goes by itself while Help is open).
+The ten lines the Mac's half of #886 added to the outline (piece LL, 2026-12-27) have their buttons here too, WRITTEN, not built; none is Mac only. Six alerts (updates, quitting, the report) had theirs already; the five the Mac added after its review (two after Undo of a roll-over, two of Undo and Redo, the report saved) have them now. Proof list: `vm-tools/guest/d27-886-alerts-and-sheets-win-proof.json`. Looks owed in a VM, since no window test reaches them: those five; the token's two questions, several versions kept, and the wait for Obsidian (Help beside its one button; it still goes by itself while Help is open).
 
 Left of D9c, now ruled (274.2) and built below: the Settings panes.
 

@@ -31,11 +31,16 @@ public class DialogHelpPagesTests
     /// <summary>Each dialog, by words of its own beside the call, and the page it is given there.</summary>
     private static readonly (string File, string Beside, string Page)[] Given =
     [
+        ("MainWindow.EditMenu.cs", "\"undoRollOverNewWebsite\"", "RollOver"),
+        ("MainWindow.EditMenu.cs", "\"undoRollOverNewWebsiteNotDeleted\"", "RollOver"),
+        ("MainWindow.EditMenu.cs", "\"editUndoObsidianQuestion\"", "Undo"),
+        ("MainWindow.EditMenu.cs", "\"editUndoRefused\"", "Undo"),
         ("MainWindow.Guidance.cs", "\"guidanceAskDialog\"", "ReviseWith"),
         ("MainWindow.xaml.cs", "DialogButtons.AskWithNoDefault(dialog);\n                                AutomationProperties.SetAutomationId(dialog, \"quitQuestionDialog\");", "Quitting"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.Title(offer?.Ending),", "Report"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.CouldNotBeSavedTitle,", "Report"),
         ("MainWindow.xaml.cs", "Title = ReportOffer.NothingToReportYetTitle,", "Report"),
+        ("MainWindow.xaml.cs", "Title = ReportOffer.SavedTitle,", "Report"),
         ("Services/UpdatePrompts.cs", "public Task ShowHeldAsync(", "Updates"),
         ("Services/UpdatePrompts.cs", "public Task ShowNeedsAdministratorAsync(", "Updates"),
         ("Views/AddSectionDialog.cs", "PrimaryButtonText = \"Add Section\";", "AddSection"),
