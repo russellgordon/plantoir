@@ -88,9 +88,10 @@ public class CoverageTabUiTests
         File.WriteAllText(about, record.ToJsonString(), Utf8);
     }
 
+    /// <summary>On the screen, and laid out: on a page just made an element is in the tree, and not marked off screen, while its box is still empty.</summary>
     private static bool Showing(DrivenApp app, string id)
     {
-        try { return app.FindOrNull(id, TimeSpan.FromMilliseconds(200)) is { } found && !found.IsOffscreen; }
+        try { return app.FindOrNull(id, TimeSpan.FromMilliseconds(200)) is { } found && !found.IsOffscreen && !found.BoundingRectangle.IsEmpty; }
         catch { return false; }
     }
 
@@ -199,7 +200,8 @@ public class CoverageTabUiTests
     /// <summary>
     /// Ruling 269.6: a folder taken out of the website in Course Settings, and
     /// straight on to the section, brings the line about settings, drawn as a
-    /// caution; Undo, chosen with the tab showing, takes it away again.
+    /// caution; Undo, chosen with the tab showing, puts the folder back and shows
+    /// the course's settings, and the line is gone from the section's map.
     /// </summary>
     [UiFact]
     public void AFolderTakenOutOfTheWebsite_IsSaidOnTheMap_AndUndoTakesTheLineAway()
@@ -219,11 +221,17 @@ public class CoverageTabUiTests
         app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts").AsListBoxItem().Select();
         app.Find("remove:Shared folders (all sections)", "the minus under the shared folders").AsButton().Invoke();
         app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
         if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
         string expected = CoverageTabWording.Sentence("cautionLabel") + ": " + CoverageTabWording.Sentence("settingsChangedSince");
         Assert.True(Retry.WhileFalse(() => Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
 
         EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");
+        // An Undo shows where its step was made (UndoResultShown): here the course's settings.
+        app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts, put back");
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
         Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf") && Caution() == "", Patience).Result, $"after Undo the caution reads \"{Caution()}\"");
     }
 

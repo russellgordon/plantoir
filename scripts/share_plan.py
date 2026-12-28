@@ -57,6 +57,7 @@ from pathlib import Path
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy  # noqa: E402
+import https_trust  # noqa: E402
 import machine_line  # noqa: E402
 import reference_course  # noqa: E402
 import stop_preview  # noqa: E402
@@ -173,7 +174,7 @@ def fetch_address(url: str, credential: str | None = None):
     request.add_header("Cache-Control", "no-cache")
     if credential is not None:
         request.add_header("Authorization", "Basic " + credential)
-    opener = urllib.request.build_opener(_NoRedirect)
+    opener = https_trust.opener(_NoRedirect)
     try:
         with opener.open(request, timeout=15) as answer:
             headers = _lower(answer.headers)

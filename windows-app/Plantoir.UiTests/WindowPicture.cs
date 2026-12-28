@@ -33,15 +33,17 @@ internal static class WindowPicture
         bitmap?.Save(Path.Combine(folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
     }
 
-    /// <summary>How many of the window's pixels are <paramref name="colour"/>, within a hair of it.</summary>
-    public static int Pixels(AutomationElement window, System.Drawing.Color colour)
+    /// <summary>How many of the window's pixels are <paramref name="colour"/>, within a hair of it, or exactly with 0 for <paramref name="within"/>.</summary>
+    public static int Pixels(AutomationElement window, System.Drawing.Color colour, int within = Hair)
     {
         using var bitmap = Of(window);
-        return bitmap is null ? 0 : Pixels(bitmap, new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height), colour);
+        return bitmap is null ? 0 : Pixels(bitmap, new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height), colour, within);
     }
 
     /// <summary>
-    /// The same in a bar's sign alone: from the bar's edge to its first words.
+    /// The same in a bar's sign alone: from inside the bar's edge to its first
+    /// words. The edge is left out because a contrast theme draws it in the
+    /// window-text colour, which would pass for a sign.
     /// As shares of the window, since the picture and the screen's own places
     /// may be at different scales.
     /// </summary>
@@ -55,18 +57,22 @@ internal static class WindowPicture
         int Across(int place) => (int)((long)(place - whole.Left) * bitmap.Width / whole.Width);
         int Down(int place) => (int)((long)(place - whole.Top) * bitmap.Height / whole.Height);
         var sign = System.Drawing.Rectangle.FromLTRB(Across(around.Left), Down(around.Top), Across(words.BoundingRectangle.Left), Down(around.Bottom));
+        int edge = sign.Width / 6;   // half way to the sign, well past the edge
+        sign.Inflate(-edge, -edge);
         sign.Intersect(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height));
         return Pixels(bitmap, sign, colour);
     }
 
-    private static int Pixels(System.Drawing.Bitmap bitmap, System.Drawing.Rectangle area, System.Drawing.Color colour)
+    private const int Hair = 6;
+
+    private static int Pixels(System.Drawing.Bitmap bitmap, System.Drawing.Rectangle area, System.Drawing.Color colour, int within = Hair)
     {
         int found = 0;
         for (int y = area.Top; y < area.Bottom; y++)
             for (int x = area.Left; x < area.Right; x++)
             {
                 var here = bitmap.GetPixel(x, y);
-                if (Math.Abs(here.R - colour.R) <= 6 && Math.Abs(here.G - colour.G) <= 6 && Math.Abs(here.B - colour.B) <= 6) found++;
+                if (Math.Abs(here.R - colour.R) <= within && Math.Abs(here.G - colour.G) <= within && Math.Abs(here.B - colour.B) <= within) found++;
             }
         return found;
     }

@@ -275,6 +275,13 @@ extra packages); without them the suite does not match the development PC:
   Without it `scripts/test_site_files.py`'s
   `test_media_reached_through_a_link_is_read` fails with WinError 1314.
 
+**A runtime fetched before #1228 must be fetched again in full.** The build
+refuses it ("does not carry Python's packages as pinned, truststore 0.10.5"),
+and so does `fetch-runtime.ps1`: delete `windows-app\Vendor\runtime` and
+re-run it (about 600 MB). With no runtime fetched at all, the shared tests that
+open an address need `truststore` for the `python` on PATH
+(`python -m pip install truststore==0.10.5`).
+
 **A runtime fetched before #1010 needs `fetch-runtime.ps1` once more.** The
 build refuses it ("does not carry the Visual C++ runtime 14.52.37029.0 ...
 beside node.exe", or, for a runtime that has the `node.exe` copy only, "not

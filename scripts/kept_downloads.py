@@ -68,6 +68,7 @@ from pathlib import Path
 
 import contracts
 import figures
+import https_trust
 import site_health
 
 FOLDER = ".downloaded"
@@ -152,7 +153,7 @@ class Fetcher:
         self.largest = largest_bytes or int(asking["largestFileMegabytes"]) * 1024 * 1024
         self.requests = 0
         self.received = 0
-        self.opener = urllib.request.build_opener(_OwnHostsOnly(self.hosts, self.schemes))
+        self.opener = https_trust.opener(_OwnHostsOnly(self.hosts, self.schemes))
 
     def allowed(self, url: str) -> bool:
         address = urllib.parse.urlsplit(url)

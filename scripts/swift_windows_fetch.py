@@ -64,6 +64,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import contracts  # noqa: E402
+import https_trust  # noqa: E402
 
 READY = 0
 NO_ROOM = 10
@@ -295,7 +296,7 @@ def download(url: str, destination: Path, total: int, say=print, progress=None, 
     request = urllib.request.Request(url, headers={"User-Agent": "Plantoir"})
     if have:
         request.add_header("Range", f"bytes={have}-")
-    opener = opener or urllib.request.urlopen
+    opener = opener or https_trust.open_address
     try:
         with opener(request, timeout=60) as response:
             status = getattr(response, "status", 200)

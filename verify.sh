@@ -1133,6 +1133,15 @@ else
   fail "GeoGebra sketches: the fences, settings, commands, files, keys, gate or folder problem (scripts/test_geogebra.py, #578)"
   cat /tmp/verify_geogebra_test.log
 fi
+# Every https address a script opens is opened through https_trust.py, which on
+# Windows has Windows check the certificate and here is urllib unchanged, and
+# nothing turns the check off (#1228). Stdlib only; no network.
+if (cd scripts && python3 "$(ran_by_name test_https_trust.py)") >/tmp/verify_https_trust_test.log 2>&1; then
+  pass "web addresses: every script opens one through the one shared place, where Windows checks the certificate on Windows and nothing changes elsewhere, and nothing turns the check off (scripts/test_https_trust.py, #1228)"
+else
+  fail "web addresses: a script opens one of its own, or the certificate check is not what it must be (scripts/test_https_trust.py, #1228)"
+  cat /tmp/verify_https_trust_test.log
+fi
 # GeoGebra's and PhET's own frames, pasted (#1207): every pastedFrames case,
 # and that the sketch and simulation passes take the blocks from there.
 if (cd scripts && python3 "$(ran_by_name test_pasted_frames.py)") >/tmp/verify_pasted_frames_test.log 2>&1; then
@@ -2655,6 +2664,8 @@ check_baked scripts/plot_words.py         /opt/scripts/plot_words.py
 # PhET simulations (#674): the pass, and the folder every download is kept in.
 check_baked scripts/phet.py               /opt/scripts/phet.py
 check_baked scripts/kept_downloads.py     /opt/scripts/kept_downloads.py
+# The one place a script opens a web address (#1228).
+check_baked scripts/https_trust.py        /opt/scripts/https_trust.py
 # Pasted GeoGebra and PhET frames (#1207).
 check_baked scripts/pasted_frames.py      /opt/scripts/pasted_frames.py
 # Runnable Swift (#493): plan and prepare; and (in the loop) the Swift image's
