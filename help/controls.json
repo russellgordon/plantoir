@@ -3509,10 +3509,17 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
+  "problemsTabKindMusic": {
+   "label": "Music",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[16].label"
+   },
+   "windows": null
+  },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",
    "mac": {
-    "say": "shared-rules#sectionProblems.kinds[16].label"
+    "say": "shared-rules#sectionProblems.kinds[17].label"
    },
    "windows": {
     "label": "File too large",
