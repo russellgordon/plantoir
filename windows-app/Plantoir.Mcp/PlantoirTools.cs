@@ -2296,7 +2296,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (result.Answer == UndoAnswer.NothingToUndo)
             return Answering(nothingToUndo);
         // #355: an undo of getting a section ready leaves its own line.
-        AssistWorkspace.NoteIfItUndidAStartOfYear(result, StartOfYearAskedFrom.AnOutsideAssistant);
+        AssistWorkspace.NoteIfItUndidAStartOfYear(result);
         // #1175: what the change left on the front page is forgotten with it.
         workspace.TheFrontPageAfterAnUndo(result);
 

@@ -431,31 +431,26 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// Writes <c>start of the year change undone</c> when an undo took back a
-    /// start-of-year change — the assistant's "undo that" or an outside
-    /// assistant's <c>undo_last_change</c>. Recognised by the description the
+    /// Writes <c>start of the year change undone</c> when an outside
+    /// assistant's <c>undo_last_change</c> took back a start-of-year change
+    /// (Edit ▸ Undo writes its own line, as for any step). Recognised by the description the
     /// write recorded; any other undo writes nothing here.
     /// </summary>
-    public static void NoteIfItUndidAStartOfYear(UndoResult result, StartOfYearAskedFrom from)
+    public static void NoteIfItUndidAStartOfYear(UndoResult result)
     {
         var match = System.Text.RegularExpressions.Regex.Match(result.Description,
             "^got (?<course>.+) Section (?<section>[0-9]+) ready for the start of the year$");
         if (!match.Success) return;
         NoteStartOfYearUndone(match.Groups["course"].Value, int.Parse(match.Groups["section"].Value),
-            from, result.Restored.Count, result.Skipped.Count);
+            result.Restored.Count, result.Skipped.Count);
     }
 
-    /// <summary>The trail line for an undo of getting ready, from wherever it was undone.</summary>
-    public static void NoteStartOfYearUndone(string course, int section, StartOfYearAskedFrom from, int putBack, int leftAsTheyAre)
+    /// <summary>The trail line for an outside assistant's undo of getting ready.</summary>
+    private static void NoteStartOfYearUndone(string course, int section, int putBack, int leftAsTheyAre)
     {
-        string where = from switch
-        {
-            StartOfYearAskedFrom.TheApp => "from the app's undo sheet",
-            StartOfYearAskedFrom.TheAssistant => "from the assistant",
-            _ => "from an outside assistant's undo_last_change",
-        };
         ActivityTrail.Note(ActivityTrail.Event.StartOfYearChangeUndone,
-            $"undid getting ready for the start of the year {where} — {StartOfYearWording.PagesCounted(putBack)} put back, " +
+            "undid getting ready for the start of the year from an outside assistant's undo_last_change — " +
+            $"{StartOfYearWording.PagesCounted(putBack)} put back, " +
             $"{leftAsTheyAre} left as they are because they had changed since", course, section);
     }
 

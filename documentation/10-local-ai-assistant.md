@@ -9328,8 +9328,8 @@ plan code, or every attempt is refused.
 - **The assistant window's** "undo that" is that same Edit > Undo, on the
   window's working folder (#899 u7-16), so it is not a store of its own.
 
-Each undo writes `start of the year change undone` with the counts put back and
-left.
+`undo_last_change` writes `start of the year change undone`, with the counts put
+back and left. Edit > Undo writes `undid or redid a change`, as for any step.
 
 ### Afterwards: publishing a class needs its pages with it
 
