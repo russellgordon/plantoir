@@ -276,7 +276,8 @@ public sealed class CourseFolderNotOpenedTests : IDisposable
         Assert.Contains(Asks, Body("    private void OnDeployRunChanged("));
         string says = Body("    private async Task SayAFolderThatCouldNotBeOpenedAsync(");
         Assert.Contains("ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()", says);
-        Assert.Contains("await DialogGate.WhenFreeAsync(", says);
+        Assert.Contains("await DialogGate.ShowInTurnAsync(MarkedAndMade,", says);   // its turn, in the window's one line (#1022)
+        Assert.DoesNotContain("WhenFreeAsync", says);
         Assert.Contains("CourseFolderNotOpenedDialog.Make(", says);
         Assert.DoesNotContain("Task.Delay", says);
     }
