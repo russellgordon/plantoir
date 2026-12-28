@@ -1,0 +1,38 @@
+[
+ {
+  "row": 1,
+  "what": "a unit's summary in other words than the contract's",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift",
+  "find": "\\(publishing ? \"publishing\" : \"hiding\") \\(unit) would do.\"",
+  "replace": "\\(publishing ? \"publishing\" : \"unpublishing\") \\(unit) would do.\"",
+  "classes": ["AssistContractTests"],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 2,
+  "what": "a unit's summary typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "AssistWording.workedOutAUnit(\"\\(unitWord) \\(unit)\", publishing: publishing),",
+  "replace": "\"Worked out what \\(publishing ? \"publishing\" : \"unpublishing\") \\(unitWord) \\(unit) would do.\",",
+  "classes": ["AssistToolRunnerTests"],
+  "mustFail": "testAPlanSaysPublishedAndHidden"
+ },
+ {
+  "row": 3,
+  "what": "the summary for hiding pages typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "                AssistWording.workedOutHidingPages,",
+  "replace": "                \"Worked out what unpublishing those pages would do.\",",
+  "classes": ["AssistToolRunnerTests"],
+  "mustFail": "testAPlanSaysPublishedAndHidden"
+ },
+ {
+  "row": 4,
+  "what": "the line about the preview typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "detail += \"\\n\\n\" + AssistWording.previewNotRebuiltForAHiddenPage",
+  "replace": "detail += \"\\n\\nThe preview was not rebuilt, because an unpublished page does not appear on the site.\"",
+  "classes": ["NextClassTests"],
+  "mustFail": "testTheAnswerAfterAddingClassesSaysHiddenOnce"
+ }
+]

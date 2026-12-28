@@ -260,6 +260,9 @@ enum AssistContract {
             "planHidingAUnit": AssistWording.planForAUnit(
                 course: course, section: section, unit: "Unit 4", publishing: false
             ),
+            "workedOutPublishingAUnit": AssistWording.workedOutAUnit("Unit 4", publishing: true),
+            "workedOutHidingAUnit": AssistWording.workedOutAUnit("Unit 4", publishing: false),
+            "workedOutHidingPages": AssistWording.workedOutHidingPages,
             "planClassesWouldBePublished": AssistWording.planClassesInAUnit(
                 count: 3, startingWith: "Unit 4, Day 3", publishing: true
             ),
@@ -476,6 +479,7 @@ enum AssistContract {
             "startOfYearNeedsABackup": AssistWording.startOfYearNeedsABackup(course: course),
             "undoDoesNotReachTheLiveSite": AssistWording.undoDoesNotReachTheLiveSite,
             "aCreatedPageCanBeTakenBack": AssistWording.aCreatedPageCanBeTakenBack,
+            "previewNotRebuiltForAHiddenPage": AssistWording.previewNotRebuiltForAHiddenPage,
             // Duplicating a class. The date is a LITERAL rather than a
             // placeholder: Windows formats a real date before its own
             // sentence ever sees it, so "{date}" is a shape that side cannot

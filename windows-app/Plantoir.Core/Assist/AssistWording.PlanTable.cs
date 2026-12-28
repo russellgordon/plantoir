@@ -53,6 +53,14 @@ public static partial class AssistWording
     public static string PlanHidingAUnit(string course, string section, string unit) =>
         $"{course} Section {section}: hiding {unit}.";
 
+    /// <summary>The one-line summary that goes with a plan to publish a whole unit (#1001).</summary>
+    public static string WorkedOutPublishingAUnit(string unit) =>
+        $"Worked out what publishing {unit} would do.";
+
+    /// <summary>The one-line summary that goes with a plan to hide a whole unit (#1001).</summary>
+    public static string WorkedOutHidingAUnit(string unit) =>
+        $"Worked out what hiding {unit} would do.";
+
     /// <summary>How many of a unit's classes would be published, and the one it starts at (ruling 223.12).</summary>
     public static string PlanClassesWouldBePublished(int count, string startingAt) =>
         $"{count} {(count == 1 ? "class" : "classes")} would be published, starting at “{startingAt}”.";
