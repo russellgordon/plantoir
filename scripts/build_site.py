@@ -2678,7 +2678,8 @@ def _prepare_phet(content_root: Path, output_dir: Path, course_dir: Path, config
         kept_root = kept_downloads.root_for(course_dir)
         return phet.prepare(pages, output_dir, kept_root,
                             course_locale=(config.get("locale") or "en-US"),
-                            course=course_code, section=section_number)
+                            course=course_code, section=section_number,
+                            look=kept_downloads.NewYearLook(course_dir, section_number, kept_root))
     except Exception as error:
         # The plain reason only (a full disk says so in the system's own
         # words), never a path and never Python's name for the fault: the

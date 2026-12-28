@@ -226,6 +226,70 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
         }
     }
 
+    /// `shared-rules.json` → `keptDownloads.newYearLook.signs.restored`: where
+    /// the course's next build reads that it came back from Archived (#1232).
+    func newYearMark(_ courseFolder: String = "ICS3U") throws -> URL {
+        let shared: [String: Any] = try RestoreFromArchivedOverACourseTests.contract("shared-rules.json")
+        let downloads: [String: Any] = try XCTUnwrap(shared["keptDownloads"] as? [String: Any])
+        let look: [String: Any] = try XCTUnwrap(downloads["newYearLook"] as? [String: Any])
+        let signs: [String: Any] = try XCTUnwrap(look["signs"] as? [String: Any])
+        let kept: String = BuildOutputLocation.buildsFolder(forWorkingFolder: root)
+            .appendingPathComponent(BuildOutputLocation.keptDownloadsFolderName).path
+        let path: String = try XCTUnwrap(signs["restored"] as? String)
+            .replacingOccurrences(of: "{.downloaded}", with: kept)
+            .replacingOccurrences(of: "{course folder}", with: courseFolder)
+        return URL(fileURLWithPath: path)
+    }
+
+    func checkTheNewYearMark() throws {
+        let data: Data = try Data(contentsOf: try newYearMark())
+        let mark: [String: String] = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: String])
+        let moment: String = try XCTUnwrap(mark["restoredAt"])
+        XCTAssertNotNil(moment.wholeMatch(of: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/), moment)
+    }
+
+    func testACourseAddedFromArchivedIsMarkedForANewYearsLook() async throws {
+        try makeCourse(saying: "then")
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.course("ICS3U"), in: workspace)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path))
+
+        await pressRestore(try XCTUnwrap(workspace.archivedItems.first), in: workspace)
+
+        try checkTheNewYearMark()
+    }
+
+    func testACourseRestoredOverTheOneThereIsMarkedForANewYearsLook() async throws {
+        let made = try await archivedThenMadeAgain()
+        await pressRestore(made.item, in: made.workspace)
+        try checkTheNewYearMark()
+    }
+
+    func testASectionAndACourseKeptForReferenceAreNotMarked() async throws {
+        // The course first, whose mark is there to be taken away: so what is
+        // missing afterwards was not written, not merely looked for in vain.
+        let course = try await archivedThenMadeAgain()
+        await pressRestore(course.item, in: course.workspace)
+        try checkTheNewYearMark()
+        try FileManager.default.removeItem(at: try newYearMark())
+
+        try await remove(.section("ICS3U", 1), in: course.workspace)
+        var archivedSection: ArchivedItem? = nil
+        for item in course.workspace.archivedItems where item.sectionNumber == 1 {
+            archivedSection = item
+        }
+        try makeCourse(saying: "now")
+        course.workspace.reloadCourses()
+        await pressRestore(try XCTUnwrap(archivedSection), in: course.workspace)
+        XCTAssertNil(course.workspace.restoreProblem)
+        XCTAssertEqual(text(dayOne), "then 1\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path), "a section")
+
+        try makeCourse(saying: "kept", referenceYear: 2025)
+        BuildOutputLocation.markRestoredFromArchived(forWorkingFolder: root, courseFolder: "ICS3U")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path), "a course kept for reference")
+    }
+
     /// A folder named ICS3U with no settings, so the sidebar lists no course.
     func makeAFolderThatIsNoCourse() throws {
         try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)

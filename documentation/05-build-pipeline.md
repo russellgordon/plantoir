@@ -4288,19 +4288,39 @@ and `scripts/test_phet.py` runs every case.
    checksum (measured: no header, no file), so a simulation is pinned by the
    version PhET's metadata names and the SHA-256 of what was checked and
    kept; from then on every build uses that copy byte for byte.
-4. **Never refreshed on its own; pruned when unused.** A site must not
+4. **Never refreshed on its own; never removed for being unused.** A site must not
    change under a teacher mid-unit, and a build must not need the internet
-   once it has what its pages use. Every build that uses an entry touches
-   its `kept.json`; one untouched for more than 400 days
-   (`kept_downloads.PRUNE_DAYS`) goes. It was 90 days until #1232 (ruling
-   292.1), which cost a course left from June to late September its copies;
-   400 is a year and five weeks, so neither a summer nor a simulation
-   used once each school year needs PhET again. Diagrams, GeoGebra's copies
-   and compiled Swift keep their own 90 days. Known limits: a newer
-   PhET version reaches a site only after the kept one is pruned or its
-   folder removed by hand; a course left unbuilt for more than 400 days needs
-   the internet for its next build, and may get
-   a newer version; and the copies belong to ONE working folder on ONE
+   once it has what its pages use. An entry is kept however long it goes
+   unused (#1232, ruling 295.1). It was removed after 90 days before that,
+   which cost a course left from June to late September its copies, to give
+   back about 3.4 MB for each simulation. `Store.prune`, at the start of a
+   build, removes only a hidden half-written folder older than a day, and
+   the versions a newer one took the place of more than a day ago.
+   Diagrams, GeoGebra's copies and compiled Swift keep their own 90 days.
+   **A new year is the one time a newer version is looked for**
+   (`keptDownloads.newYearLook`, rulings 295.2 and 295.3): after a
+   section's Roll Over, or after its course is restored from Archived, PhET's
+   metadata is asked once about each kept simulation, at the first build
+   that shows it and that PhET answers. It is remembered for each
+   simulation, not for the section, because Get Ready hides the later
+   classes, so a build in September shows only a few of them. A higher
+   version is downloaded, checked as a first download is, kept and used. If PhET does not answer within 5 seconds
+   (`newYearLook.requestSeconds`; a first download keeps its 30), that build
+   asks about no other, and the next build asks again. If it does not
+   answer or the file fails its checks, the kept copy serves and nothing is
+   said. `kept_downloads.NewYearLook` reads two signs. Roll Over is each
+   app's own code, but both write
+   `.publish_state/section<N>.published-pages.previous-<date>` in its step,
+   so that folder is the sign and neither app does anything more. A restore
+   leaves nothing a build could read, so both apps write
+   `.downloaded/.looks/restored/<course folder>.json`
+   (`BuildOutputLocation.markRestoredFromArchived`), outside the working
+   folder so that Undo finds the course as the restore left it. What a
+   section has looked at is in `.looks/looked/`.
+   Known limits: at any other time a newer PhET version reaches a site only
+   after the kept one's folder is removed by hand; a copy serves the whole
+   working folder, so one course's newer version is every course's; a
+   section never deployed leaves no sign when it is rolled over; and the copies belong to ONE working folder on ONE
    computer, since the builds folder is named by a hash of the working
    folder's path, so a working folder moved or renamed, copied to a new
    computer, or opened on the other platform starts with nothing kept, and

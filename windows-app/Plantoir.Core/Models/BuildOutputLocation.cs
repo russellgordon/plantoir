@@ -617,6 +617,34 @@ public static class BuildOutputLocation
         }
     }
 
+    /// <summary>
+    /// Where a restore from Archived says it happened, for the course's next
+    /// build to read (<c>shared-rules.json</c> →
+    /// <c>keptDownloads.newYearLook.signs.restored</c>). Outside the working
+    /// folder, so Undo finds the course as the restore left it.
+    /// </summary>
+    public static string RestoredFromArchivedMark(string buildsRoot, string courseFolder) =>
+        Path.Combine(buildsRoot, ".downloaded", ".looks", "restored", courseFolder + ".json");
+
+    /// <summary>
+    /// Says that a whole course came back from Archived, one way a teacher
+    /// starts a new year: its next builds look for newer versions of the
+    /// simulations it keeps (#1232, the mac's
+    /// <c>markRestoredFromArchived</c>). Best-effort: the restore has
+    /// succeeded, and without the mark the kept copies still serve.
+    /// </summary>
+    public static void MarkRestoredFromArchived(string buildsRoot, string courseFolder, DateTime moment)
+    {
+        string mark = RestoredFromArchivedMark(buildsRoot, courseFolder);
+        string at = moment.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(mark)!);
+            File.WriteAllText(mark, new System.Text.Json.Nodes.JsonObject { ["restoredAt"] = at }.ToJsonString());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { /* see the summary */ }
+    }
+
     /// <summary>How a preview's report file is named (<c>Scripting.PreflightReport.FilePrefix</c>).</summary>
     private const string PreflightReportFilePrefix = ".preflight-changes-";
 

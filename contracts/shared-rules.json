@@ -39187,11 +39187,10 @@
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
       "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
-      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. A newer version reaches a site only after the kept one is pruned or the folder is removed (knownLimits)."
+      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. The one time a newer version is looked for is when a teacher starts a new year with the course (newYearLook)."
     },
     "prune": {
-      "days": 400,
-      "rule": "Every build that uses an entry touches its record; an entry whose record is untouched for more than `days` (kept_downloads.PRUNE_DAYS) goes, and so does a hidden half-written folder older than a day. A little over a year (#1232, ruling 292.1), so a course left unbuilt over a summer, or a simulation used once each school year, does not need PhET again. Diagrams and GeoGebra's copies keep their own, shorter figure (figures.PRUNE_DAYS: figureFences.cache.pruneDays, geogebraFences.cache.pruneDays).",
+      "rule": "No entry goes for being unused, however long (#1232, ruling 295.1): a simulation a teacher has used once is on their computer for good, so nothing of theirs waits on PhET a second time. At the start of a build a hidden half-written folder older than a day goes, and so do the older versions of a name whose newest version was kept more than a day ago and still matches its record (newYearLook): a day, so another section's build that is copying from the older one is never cut off. Diagrams, GeoGebra's copies and compiled Swift keep their own figure (figureFences.cache.pruneDays, geogebraFences.cache.pruneDays, runnable Swift's cache.pruneDays).",
       "cases": [
         {
           "name": "used yesterday",
@@ -39199,24 +39198,88 @@
           "kept": true
         },
         {
-          "name": "unused for 91 days, a summer",
-          "daysSinceUsed": 91,
-          "kept": true
-        },
-        {
-          "name": "unused for 366 days, used once each school year",
-          "daysSinceUsed": 366,
-          "kept": true
-        },
-        {
-          "name": "unused for 399 days",
-          "daysSinceUsed": 399,
-          "kept": true
-        },
-        {
           "name": "unused for 401 days",
           "daysSinceUsed": 401,
-          "kept": false
+          "kept": true
+        },
+        {
+          "name": "unused for 3,000 days",
+          "daysSinceUsed": 3000,
+          "kept": true
+        }
+      ]
+    },
+    "newYearLook": {
+      "requestSeconds": 5,
+      "rule": "#1232, rulings 295.2 and 295.3. A teacher starts a new year with a course in two ways: Roll Over, and restoring the course from Archived. After either, each simulation this computer already keeps is looked up ONCE for the section, at the first build that shows it and that PhET answers: PhET's metadata names the current version, and when its number is higher than the kept one it is downloaded, checked exactly as a first download is, kept, and used. When PhET does not answer, or the newer file fails its checks or cannot be kept, the kept copy is used and NOTHING is said: no problem, no note, no stop. After the first request PhET does not answer, that build asks for no other newer version. Any other build asks PhET nothing about a simulation it keeps. A simulation PhET did not answer about is asked about again at the section's next build. The look waits `requestSeconds` for an answer, not asking.requestSeconds, so a school that blocks PhET costs a build one short wait.",
+      "signs": {
+        "rolledOver": "{course}/.publish_state/section{section}.published-pages.previous-*",
+        "rolledOverWhy": "Roll Over is each app's own code, with no shared script, but both write this folder in the rollover's own step (file-formats.json -> publishedPagesRecord.releasedWhenASectionRollsOver), and its undo takes it away again. The newest name is what is remembered. A section never deployed has none, so its rollover is not seen.",
+        "restored": "{.downloaded}/.looks/restored/{course folder}.json",
+        "restoredWrittenBy": "Both apps, once a WHOLE course that is not kept for reference is back from Archived: {\"restoredAt\": \"yyyy-MM-ddTHH:mm:ssZ\"} (UTC). Outside the working folder, so the restore's Undo finds the course as the restore left it. A mark that cannot be written is let go: the restore has succeeded, and the kept copies still serve. Restoring one section, and restoring from a backup, write none.",
+        "looked": "{.downloaded}/.looks/looked/{course folder}-section{section}.json",
+        "lookedWrittenBy": "The build, after the look: the two signs as it found them, and `answered`, the simulations PhET has answered about since. A sign newer than the one remembered makes every simulation due a look; until then, those not in `answered` are."
+      },
+      "cases": [
+        {
+          "name": "neither rolled over nor restored: no look",
+          "before": {},
+          "after": {},
+          "due": false
+        },
+        {
+          "name": "rolled over",
+          "before": {},
+          "after": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "due": true
+        },
+        {
+          "name": "rolled over last year and looked then: no look",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "due": false
+        },
+        {
+          "name": "rolled over again a year later",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {
+            "rolledOver": "2028-08-29_090000"
+          },
+          "due": true
+        },
+        {
+          "name": "restored from Archived",
+          "before": {},
+          "after": {
+            "restored": "2027-08-30T14:15:00Z"
+          },
+          "due": true
+        },
+        {
+          "name": "restored from Archived again",
+          "before": {
+            "restored": "2027-08-30T14:15:00Z"
+          },
+          "after": {
+            "restored": "2028-08-29T13:00:00Z"
+          },
+          "due": true
+        },
+        {
+          "name": "the rollover was undone: no look",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {},
+          "due": false
         }
       ]
     },
@@ -39503,8 +39566,8 @@
     },
     "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
     "knownLimits": [
-      "A kept entry is never refreshed: a newer PhET version reaches a site only once the kept one is unused for more than 400 days, or its folder under .downloaded is removed by hand.",
-      "A course left unbuilt for more than 400 days loses its kept copies, so its next build needs the internet, and may get a newer version.",
+      "A newer PhET version reaches a site only after a Roll Over or a restore from Archived (newYearLook), or once the kept one's folder under .downloaded is removed by hand.",
+      "One copy serves the working folder, so a newer version one course's look brought in is what every other course's next build uses.",
       "A scheduled deploy that meets a simulation for the first time with no internet stops at its hour with nobody there: preview once after adding a simulation, before scheduling.",
       "The kept copies belong to one working folder on one computer: the builds folder is named by a hash of the working folder's path. A working folder moved or renamed, copied to a new computer, or opened on the other platform starts with nothing kept, so its next build that shows a simulation needs the internet, or stops (implementation review, 2026-11-13). Help says to preview once with the internet after moving a working folder or changing computers.",
       "The stop's first line after a fault in the pass itself (notReady) is followed by the same `Not downloaded yet:` in the apps' sentence (stop.explained), though the copy may be kept and only the site's own files could not be written."

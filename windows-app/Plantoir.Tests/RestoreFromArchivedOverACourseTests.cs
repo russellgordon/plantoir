@@ -465,6 +465,51 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         ReferenceLock.Clear(place);
     }
 
+    // ---- The mark a new year's look for simulations reads (#1232) ----------------------
+
+    /// <summary><c>shared-rules.json</c>, <c>keptDownloads.newYearLook.signs.restored</c>: where the course's next build reads that it came back from Archived.</summary>
+    private string NewYearMark(string courseFolder = Code) =>
+        ContractLoader.LoadJson("shared-rules.json")["keptDownloads"]!["newYearLook"]!["signs"]!["restored"]!.GetValue<string>()
+            .Replace("{.downloaded}", Path.Combine(BuildOutputLocation.BuildsRootFor(Folder), ".downloaded"))
+            .Replace("{course folder}", courseFolder)
+            .Replace('/', Path.DirectorySeparatorChar);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACourseBackFromArchivedIsMarkedForANewYearsLook(bool oneIsThere)
+    {
+        ArchivedItem item = ArchiveIt(andMakeItAgain: oneIsThere);
+        Assert.False(File.Exists(NewYearMark()));
+        await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+        string moment = JsonNode.Parse(File.ReadAllText(NewYearMark()))!["restoredAt"]!.GetValue<string>();
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", moment);
+    }
+
+    [Fact]
+    public async Task ASectionBackFromArchivedIsNotMarked()
+    {
+        // The course first, whose mark is there to be taken away: so what is
+        // missing afterwards was not written, not merely looked for in vain.
+        await CourseRestorer.RestoreFromArchived(ArchiveIt(), Courses, TheCourses());
+        Assert.True(File.Exists(NewYearMark()));
+        File.Delete(NewYearMark());
+
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
+        await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+        Assert.Equal(Archived, Contents());
+        Assert.False(File.Exists(NewYearMark()));
+    }
+
+    [Fact]
+    public async Task ACourseKeptForReferenceBackFromArchivedIsNotMarked()
+    {
+        ArchivedItem item = AReferenceCourseInArchived("ICS3U", "ICS3U-2025", 2025);
+        CourseRestorer.FromArchived back = await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+        Assert.False(File.Exists(NewYearMark(back.CourseCode)));
+        ReferenceLock.Clear(Path.Combine(Courses, back.CourseCode));
+    }
+
     /// <summary>The line names both archives: the one used up and the one made of the course first.</summary>
     [Fact]
     public async Task TheTrailNamesTheArchiveMadeOfTheCourseFirst()
