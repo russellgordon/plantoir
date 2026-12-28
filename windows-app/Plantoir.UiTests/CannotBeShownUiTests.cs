@@ -49,6 +49,25 @@ public sealed class CannotBeShownUiTests
     internal static bool HasTheCircleAbove(AutomationElement window, AutomationElement title) =>
         Retry.WhileFalse(() => RedAbove(window, title) > 0, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
 
+    /// <summary>
+    /// Whether the circle is among the parts that <paramref name="title"/> stands
+    /// with, drawn yet or not: one put away is in no view. Narrator passes over
+    /// it, so it is found in the raw view alone.
+    /// </summary>
+    private static bool TheCircleIsWith(DrivenApp app, AutomationElement title)
+    {
+        var walker = app.Window.Automation.TreeWalkerFactory.GetRawViewWalker();
+        AutomationElement around = walker.GetParent(title) ?? throw new Xunit.Sdk.XunitException("the title stands in nothing");
+        return Look(around);
+
+        bool Look(AutomationElement part)
+        {
+            for (var child = walker.GetFirstChild(part); child is not null; child = walker.GetNextSibling(child))
+                if (child.Properties.AutomationId.ValueOrDefault == "cannotBeShownMark" || Look(child)) return true;
+            return false;
+        }
+    }
+
     /// <summary>The Planning tab of a course with one unit plan, on a PC that cannot show it.</summary>
     internal static void WithUnitPlansThatCannotBeShown(Action<DrivenApp, AutomationElement> look) =>
         WithNoBrowser(() => PlanningTabUiTests.WithAnAssistant(() =>
@@ -87,10 +106,14 @@ public sealed class CannotBeShownUiTests
         OnTheCoverageTab(CoverageTabUiTests.SeedAMap, CoverageTabWording.Sentence("cannotShowTitle"), (app, title) =>
         {
             Assert.True(HasTheCircleAbove(app.Window, title), "no red circle above the title");
+            // What the empty tab is asked, answered the other way.
+            Assert.True(TheCircleIsWith(app, title), "the circle is not found by its name");
             WindowPicture.IfAsked(app.Window, "the-map-cannot-be-shown");
         }));
 
+    /// <summary>The title and the circle are shown or put away in one go, so once the title is there the answer is settled, painted or not.</summary>
     [UiFact]
     public void AnEmptyCoverageTabHasNoCircle() =>
-        OnTheCoverageTab(null, CoverageTabWording.Sentence("emptyTitle"), (app, title) => Assert.Equal(0, RedAbove(app.Window, title)));
+        OnTheCoverageTab(null, CoverageTabWording.Sentence("emptyTitle"),
+                         (app, title) => Assert.False(TheCircleIsWith(app, title), "an empty tab wears the circle"));
 }

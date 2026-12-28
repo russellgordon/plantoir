@@ -70,7 +70,7 @@ final class ProblemMarksTests: XCTestCase {
     func testEveryKindWearsOneOfThem() throws {
         let marks: [String: Any] = try XCTUnwrap(rules()["marks"] as? [String: Any])
         let rows: [String: [String: Any]] = try kinds()
-        XCTAssertGreaterThanOrEqual(rows.count, 16)
+        XCTAssertGreaterThanOrEqual(rows.count, 19)
         for (name, row) in rows {
             XCTAssertNotNil(marks[try XCTUnwrap(row["mark"] as? String)], name)
         }
