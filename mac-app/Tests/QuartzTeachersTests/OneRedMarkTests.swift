@@ -199,6 +199,24 @@ final class OneRedMarkTests: XCTestCase {
         return NSHostingView(rootView: view.frame(width: 420, alignment: .leading).fixedSize(horizontal: false, vertical: true)).fittingSize.height
     }
 
+    /// "Unit Plans Can’t Be Shown" and "The Map Can’t Be Shown" (ruling
+    /// 288.5): the red circle is drawn above the title, in red.
+    func testAPartThatCannotBeShownIsDrawnWithTheRedMark() throws {
+        let panels: [CannotBeShownView] = [
+            CannotBeShownView(
+                title: PlanningWording.cannotShowTitle,
+                description: MachineWord.filling(PlanningWording.cannotShowDescription)
+            ),
+            CannotBeShownView(
+                title: CoverageTabWording.cannotShowTitle,
+                description: CoverageTabWording.sentence("cannotShowDescription")
+            ),
+        ]
+        for panel in panels {
+            XCTAssertGreaterThan(try colouredPixels(in: AnyView(panel)), 200, panel.title)
+        }
+    }
+
     /// The three panels a task ends badly in: nothing in them has a colour,
     /// so neither the red sign nor the orange triangle is drawn.
     func testThePanelsOfATaskThatEndedBadlyHaveNoSign() throws {

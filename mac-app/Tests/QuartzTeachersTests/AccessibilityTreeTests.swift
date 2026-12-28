@@ -296,6 +296,28 @@ final class AccessibilityTreeTests: XCTestCase {
         XCTAssertFalse("\(line.value) \(line.label)".contains("xclamation"))
     }
 
+    /// VoiceOver is handed the title and the sentence of a part that cannot
+    /// be shown, and not the mark (#1229).
+    func testTheMarkOfAPartThatCannotBeShownIsNotRead() throws {
+        let title: String = PlanningWording.cannotShowTitle
+        let words: String = MachineWord.filling(PlanningWording.cannotShowDescription)
+        let read: AccessibilityTree = try tree(of: CannotBeShownView(title: title, description: words))
+        var heard: [String] = []
+        for element in read.elements {
+            for said in [element.label, element.value] {
+                if !said.isEmpty {
+                    heard.append(said)
+                }
+            }
+        }
+        XCTAssertTrue(heard.contains(title), read.described())
+        XCTAssertTrue(heard.contains(words), read.described())
+        // The window this test makes to read the view in has a name of its own.
+        for said in heard where !said.hasPrefix("accessibility-tree-") {
+            XCTAssertTrue(said == title || said == words, "VoiceOver also hears \(said)")
+        }
+    }
+
     // MARK: - The sidebar (#997)
 
     /// The help tags in a sidebar `width` points wide (228, the sidebar's
