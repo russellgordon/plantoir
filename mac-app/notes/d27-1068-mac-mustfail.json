@@ -1,0 +1,13 @@
+[
+ {
+  "row": 1,
+  "what": "Get Ready's list shown again forgets the backup copy to replace",
+  "file": "mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift",
+  "find": "            notice = StartOfYearWording.changedSinceShown\n",
+  "replace": "            notice = StartOfYearWording.changedSinceShown\n            copyToReplace = nil\n",
+  "classes": [
+   "RefusedForAnotherChangeTests"
+  ],
+  "mustFail": "testGetReadysListShownAgainStillKnowsTheCopyToReplace"
+ }
+]
