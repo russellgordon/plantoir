@@ -960,6 +960,18 @@ final class UndoInTheBoxTests: XCTestCase {
         XCTAssertTrue(window.makeFirstResponder(nameBox))
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
         try type("My own name", into: editor)
+        // The form redraws between a teacher's typing and a click. A press
+        // before it has is one change with the typing, and the box is not
+        // redrawn for it. The heading in the fonts' preview has the name.
+        try wait("the form has drawn the typed name", until: {
+            let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+            for preview in tree.elements(identifiedAs: "fontPairingPreview") {
+                if preview.value.contains("My own name") {
+                    return true
+                }
+            }
+            return false
+        })
         try wait("the suggestion can be pressed", until: {
             return AccessibilityTree.press(identifiedAs: "suggestedShortNameButton", inWindowTitled: window.title) == [.success]
         })
