@@ -39200,14 +39200,15 @@
       ]
     },
     "newYearLook": {
-      "rule": "#1232, rulings 295.2 and 295.3. A teacher starts a new year with a course in two ways: Roll Over, and restoring the course from Archived. The section's next build after either looks ONCE for a newer version of each simulation its pages show and this computer already keeps: PhET's metadata names the current version, and when its number is higher than the kept one it is downloaded, checked exactly as a first download is, kept, and used. When PhET does not answer, or the newer file fails its checks or cannot be kept, the kept copy is used and NOTHING is said: no problem, no note, no stop. After the first request PhET does not answer, that build asks for no other newer version. Any other build asks PhET nothing about a simulation it keeps. The look is made once, whatever came of it, so a school that blocks PhET is not waited on at every build.",
+      "requestSeconds": 5,
+      "rule": "#1232, rulings 295.2 and 295.3. A teacher starts a new year with a course in two ways: Roll Over, and restoring the course from Archived. After either, each simulation this computer already keeps is looked up ONCE for the section, at the first build that shows it and that PhET answers: PhET's metadata names the current version, and when its number is higher than the kept one it is downloaded, checked exactly as a first download is, kept, and used. When PhET does not answer, or the newer file fails its checks or cannot be kept, the kept copy is used and NOTHING is said: no problem, no note, no stop. After the first request PhET does not answer, that build asks for no other newer version. Any other build asks PhET nothing about a simulation it keeps. A simulation PhET did not answer about is asked about again at the section's next build. The look waits `requestSeconds` for an answer, not asking.requestSeconds, so a school that blocks PhET costs a build one short wait.",
       "signs": {
         "rolledOver": "{course}/.publish_state/section{section}.published-pages.previous-*",
         "rolledOverWhy": "Roll Over is each app's own code, with no shared script, but both write this folder in the rollover's own step (file-formats.json -> publishedPagesRecord.releasedWhenASectionRollsOver), and its undo takes it away again. The newest name is what is remembered. A section never deployed has none, so its rollover is not seen.",
         "restored": "{.downloaded}/.looks/restored/{course folder}.json",
         "restoredWrittenBy": "Both apps, once a WHOLE course that is not kept for reference is back from Archived: {\"restoredAt\": \"yyyy-MM-ddTHH:mm:ssZ\"} (UTC). Outside the working folder, so the restore's Undo finds the course as the restore left it. A mark that cannot be written is let go: the restore has succeeded, and the kept copies still serve. Restoring one section, and restoring from a backup, write none.",
         "looked": "{.downloaded}/.looks/looked/{course folder}-section{section}.json",
-        "lookedWrittenBy": "The build, after the look: the two signs as it found them. A sign that is there and differs from what is remembered makes a look due."
+        "lookedWrittenBy": "The build, after the look: the two signs as it found them, and `answered`, the simulations PhET has answered about since. A sign newer than the one remembered makes every simulation due a look; until then, those not in `answered` are."
       },
       "cases": [
         {
