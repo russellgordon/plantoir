@@ -292,7 +292,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// half six with the app closed. The sentence itself lives inside the
     /// section; this is only what points at it.</para>
     ///
-    /// <para><b>Failures only.</b> A scheduled publish that WORKED also leaves
+    /// <para><b>Only one that failed or was not started.</b> A scheduled publish that WORKED also leaves
     /// a record and a notice inside the section, and deliberately no badge
     /// here: one beside every section that published fine overnight is a badge
     /// nobody reads by Wednesday

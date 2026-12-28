@@ -704,6 +704,6 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         Assert.DoesNotMatch(@"[^\w.]Save\(", press);
         Assert.DoesNotContain("LaterClassesKept.Keep(", press, StringComparison.Ordinal);
         Assert.Contains("bool isSaidInTheSheet = refusal.SaveStopped is not null || refusal.BackupStopped is not null || refusal.LeftPartWay is not null;", dialog, StringComparison.Ordinal);
-        Assert.Contains("return (isSaidInTheSheet ? null : refusal.ForTheTeacher, refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", dialog, StringComparison.Ordinal);
+        Assert.Contains("return (isSaidInTheSheet ? null : new LinksChecklistSaid(refusal.ForTheTeacher), refusal.SaveStopped, refusal.BackupStopped, refusal.LeftPartWay);", dialog, StringComparison.Ordinal);
     }
 }

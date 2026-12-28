@@ -57,7 +57,7 @@ public enum SectionRowMark
     /// <summary>A checkmark: a deploy finished, and nobody has been back.</summary>
     Deployed,
 
-    /// <summary>The warning: a deploy set for later did not get through.</summary>
+    /// <summary>The stopped deploy's mark: one set for later failed, or was not started.</summary>
     DeployStopped,
 
     /// <summary>Glasses: its preview is built and open.</summary>
@@ -84,7 +84,7 @@ public static class SectionRowMarks
         return SectionRowMark.None;
     }
 
-    /// <summary>The newer of a finished deploy nobody has seen and one that did not get through; the failure when they are the same moment.</summary>
+    /// <summary>The newer of a finished deploy nobody has seen and one that did not get through; the stopped deploy's mark when they are the same moment.</summary>
     private static SectionRowMark? DeployNews(SectionRowFacts facts)
     {
         if (facts.UnseenDeployAt is not { } finished)
