@@ -32,7 +32,7 @@ public sealed class AddSectionDialog : ContentDialog
         ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
     };
     private readonly RefusedEntry _numberEntry;
-    /// <summary>What no other number would put right: a change of the course under way, or an Add that failed.</summary>
+    /// <summary>What no other number would put right: a change of the course under way, in grey (ruling 281.3), or an Add that failed, in red.</summary>
     private readonly TextBlock _warningSlot = new()
     {
         FontSize = 12,
@@ -109,7 +109,7 @@ public sealed class AddSectionDialog : ContentDialog
         string? refused = waits is null ? SectionAdder.EntryProblem(entry, existing, _course.Code) : null;
         _numberEntry.Show(refused);
         RefusedEntry.Say(_refusal, refused);
-        StatusColour.Say(_warningSlot, waits ?? " ", StatusKind.Blocking);
+        StatusColour.SayWhyItWaits(_warningSlot, waits ?? " ");
         // One slot in height, whichever of the two speaks: the sheet never jumps.
         _warningSlot.Visibility = refused is null ? Visibility.Visible : Visibility.Collapsed;
         DialogButtons.EnablePrimary(this, waits is null && SectionAdder.EntryIsAddable(entry, existing));

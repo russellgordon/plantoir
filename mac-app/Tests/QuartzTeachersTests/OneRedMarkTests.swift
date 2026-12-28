@@ -112,6 +112,58 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNil(addable.entryProblemKind)
     }
 
+    /// While a change of the course holds it, Add Section's line that says why
+    /// the button waits is drawn with nothing red; an Add that failed is red
+    /// (ruling 281.3). The sheet is taller by the line, so it is there.
+    func testAddSectionsWaitingLineIsGreyAndItsFailureRed() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let sheet: AddSectionSheet = AddSectionSheet(course: made.course, onAdd: { (_: Int) in }, entry: "77")
+        let height: CGFloat = NSHostingView(rootView: sheet).fittingSize.height
+        let claim: CourseActivity.UnitWordRenameClaim = try XCTUnwrap(
+            CourseActivity.beginUnitWordRename(folderPath: made.course.workingFolderPath, courseCode: made.course.code)
+        )
+        defer {
+            CourseActivity.endUnitWordRename(claim)
+        }
+        XCTAssertNotNil(sheet.whyAddWaits)
+        XCTAssertGreaterThan(NSHostingView(rootView: sheet).fittingSize.height, height + 8, "the line is not drawn")
+        XCTAssertEqual(try colouredPixels(in: AnyView(sheet)), 0, "the waiting line has a colour")
+
+        // The number the sheet opens with: another would be changed to it as
+        // the sheet appears, and typing takes the failure away.
+        let offered: String = "\(SectionAdder.suggestedNumber(existing: made.course.sectionNumbers))"
+        let failed: AddSectionSheet = AddSectionSheet(
+            course: made.course, onAdd: { (_: Int) in }, entry: offered, addProblem: "Section \(offered) could not be added."
+        )
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(failed)), 20, "an Add that failed is not red")
+    }
+
+    /// Copy a Page's line is the same quiet grey, and the contract names both
+    /// (`savingSettings.refusedEntry.waitingLine`).
+    func testCopyAPagesWaitingLineIsGreyAndTheContractSaysSo() throws {
+        let sheet: String = try AccessibilityNamesTests.source("Views/CopyPage/CopyPageSheet.swift")
+        XCTAssertTrue(sheet.contains("""
+                    if let refusal {
+                        Text(refusal)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("copyPageRefusal")
+                    }
+            """), "Copy a Page's line")
+        let savingSettings: [String: Any] = try SharedRulesContractTests.section("savingSettings")
+        let refusedEntry: [String: Any] = try XCTUnwrap(savingSettings["refusedEntry"] as? [String: Any])
+        let waitingLine: [String: Any] = try XCTUnwrap(refusedEntry["waitingLine"] as? [String: Any])
+        let rule: String = try XCTUnwrap(waitingLine["rule"] as? String)
+        XCTAssertTrue(rule.contains("in the grey of the quiet text beside it, with NO sign, on both computers"), rule)
+        let lines: [String] = try XCTUnwrap(waitingLine["lines"] as? [String])
+        XCTAssertFalse(lines.isEmpty)
+        for line in lines {
+            XCTAssertTrue(line.hasPrefix("Add Section: ") || line.hasPrefix("Copy a Page: "), line)
+        }
+    }
+
     /// The line that says a task ended badly is bold, in the ordinary colour,
     /// after the red mark (`problemMarks.resultLine`, ruling 278.4).
     func testAnOutcomeThatWentWrongWearsTheMark() throws {

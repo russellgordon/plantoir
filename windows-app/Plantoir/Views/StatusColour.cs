@@ -47,6 +47,7 @@ public static class StatusColour
         "Worn", typeof(string), typeof(StatusColour), new PropertyMetadata(null));
 
     private const string Nothing = "nothing";
+    private const string WhyItWaits = "why it waits";
     private const string WarningOnARow = "warning on a row";
     private const string BlockingOnARow = "blocking on a row";
 
@@ -95,6 +96,11 @@ public static class StatusColour
             element.ClearValue(IconElement.ForegroundProperty);
             return;
         }
+        if (worn is WhyItWaits && element is TextBlock quiet)
+        {
+            quiet.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            return;
+        }
         Brush colour = worn is nameof(StatusKind.Blocking) or BlockingOnARow ? Blocking() : Warning();
         if (element is TextBlock line) line.Foreground = colour;
         else if (element is IconElement sign) sign.Foreground = colour;
@@ -127,6 +133,19 @@ public static class StatusColour
     {
         Say(line, words ?? "", kind);
         line.Visibility = words is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="words"/> in <paramref name="line"/> as the line that
+    /// only says why the button is greyed: the grey of the quiet text beside it,
+    /// with no sign, since nothing is wrong (ruling 281.3; <c>shared-rules.json</c>
+    /// → <c>savingSettings.refusedEntry.waitingLine</c>).
+    /// </summary>
+    public static void SayWhyItWaits(TextBlock line, string words)
+    {
+        line.Text = words;
+        line.ClearValue(AutomationProperties.NameProperty);
+        Wear(line, WhyItWaits);
     }
 
     /// <summary>

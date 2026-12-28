@@ -12723,6 +12723,10 @@ What Windows owed:
   as the share's is. After Links to Hidden Pages each page left as it was is a line
   of its own with the triangle (`LinksChecklistSaid.Warnings`). `ProblemMarksTests`
   has a place for every kind the contract names, and fails for one it lacks.
+- **A line that only says why the button waits is grey** (ruling 281.3,
+  `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
+  and Copy a Page's, through `StatusColour.SayWhyItWaits`, with no sign, as on the
+  Mac. An Add that failed is said in the same place in red.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

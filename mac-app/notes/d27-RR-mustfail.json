@@ -1,0 +1,24 @@
+[
+ {
+  "row": 1,
+  "what": "Add Section's waiting line is red",
+  "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+  "find": "                Text(whyAddWaits)\n                    .foregroundStyle(.secondary)\n",
+  "replace": "                Text(whyAddWaits)\n                    .foregroundStyle(StatusColour.blocking.style)\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": "testAddSectionsWaitingLineIsGreyAndItsFailureRed"
+ },
+ {
+  "row": 2,
+  "what": "Copy a Page's waiting line is red",
+  "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+  "find": "            Text(refusal)\n                .foregroundStyle(.secondary)\n",
+  "replace": "            Text(refusal)\n                .foregroundStyle(StatusColour.blocking.style)\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": "testCopyAPagesWaitingLineIsGreyAndTheContractSaysSo"
+ }
+]
