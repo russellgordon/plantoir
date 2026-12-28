@@ -72,10 +72,9 @@
   "find": "        \"workedOutTheNextClassPage\": \"a plan's summary, which no teacher is shown\",\n",
   "replace": "",
   "classes": [
-   "ClubNounTests",
    "AssistContractTests"
   ],
-  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+  "mustFail": "testTheCommittedListThatStaysClassIsTheApps"
  },
  {
   "row": 8,

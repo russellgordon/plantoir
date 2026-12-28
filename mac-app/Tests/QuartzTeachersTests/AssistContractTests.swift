@@ -55,6 +55,31 @@ final class AssistContractTests: XCTestCase {
         }
     }
 
+    /// The committed list of sentences that keep the word class, each with
+    /// its reason, is the one the app writes (`AssistContract.wordingThatStaysClass`).
+    /// The test above reads `wording` only, and the club test reads the
+    /// committed file only, so nothing else sees the app's list change.
+    /// MUST FAIL with any entry taken out of the app's list.
+    func testTheCommittedListThatStaysClassIsTheApps() throws {
+        let committed: [String: Any] = try readContract(named: AssistContract.wordingFileName)
+        let committedReasons: [String: String] = try XCTUnwrap(committed["staysClass"] as? [String: String])
+        let appReasons: [String: String] = AssistContract.wordingThatStaysClass
+
+        XCTAssertFalse(appReasons.isEmpty)
+        for (key, reason) in appReasons {
+            XCTAssertEqual(
+                committedReasons[key], reason,
+                "contracts/assist-wording.json disagrees about staysClass \"\(key)\"." + AssistContractTests.howToFix
+            )
+        }
+        for key in committedReasons.keys where appReasons[key] == nil {
+            XCTFail(
+                "contracts/assist-wording.json still carries staysClass \"\(key)\", which the app no longer lists."
+                + AssistContractTests.howToFix
+            )
+        }
+    }
+
     /// The generated half of the cases file matches the tool surface and the
     /// card shapes as they stand.
     func testTheCommittedCasesMatchTheToolSurface() throws {
