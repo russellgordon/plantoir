@@ -39,7 +39,7 @@ nonisolated enum SectionProblemsWording {
 
     static func intro(course: String, section: String) -> String {
         return "What the last preview or deploy of \(course) Section \(section) found. "
-            + "A problem leaves this list when a build no longer finds it."
+            + "A problem leaves this list when Plantoir no longer finds it."
     }
 
     static let fixedInTheSource: String = "Fixed on the page — preview or deploy this section to update it."
