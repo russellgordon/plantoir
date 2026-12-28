@@ -33,13 +33,18 @@ if _sys.platform == "darwin" and _sys.argv[1:2] != ["--site"]:
         _sys.exit(77)
 # ---- end of runs in the image ----
 
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import build_site
 import contracts
 import site_health
+import test_embeds_and_watcher
 import toolchain_paths
 
 
@@ -173,6 +178,78 @@ class LinksIntoHiddenPagesTests(unittest.TestCase):
         self.assertEqual(build_site._page_named_by_destination("100%25%zz.md"), "100%25%zz.md")
         self.assertEqual(build_site._page_named_by_destination("%C3%28.md"), "%C3%28.md")
         self.assertEqual(build_site._page_named_by_destination("Unit%202/Quiz%201.md#a"), "Unit 2/Quiz 1.md")
+
+
+class TheChecksWereReached(Exception):
+    """The build has worked out what it would say of the course's folders."""
+
+
+class HiddenByTheTeachersOwnKeyTests(unittest.TestCase):
+    """#1222: the rule from the teacher's page to the check. The cases above
+    write `publish: false` straight into the built copy; here a course on disk
+    is built by the REAL `build_section_site`, as far as its checks, and the
+    page is hidden as Plantoir hides it: `publishForSection1: false`."""
+
+    LINKING_PAGE = "Exercises/Solving by Factoring"
+    HIDDEN_PAGE = "Summaries/Choosing a Method"
+
+    def setUp(self):
+        repo_contracts = Path(__file__).resolve().parent.parent / "contracts"
+        if repo_contracts.is_dir():
+            toolchain_paths.CONTRACTS_DIR = repo_contracts
+        contracts.reset_cache()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.addCleanup(build_site.forget_vault_sources)
+        self.root = Path(temporary.name)
+        self.course = self.root / "courses" / "MPM2D"
+        self.write("section1/index.md", "---\ntitle: Section 1\n---\nWelcome.\n")
+        self.write("section2/index.md", "---\ntitle: Section 2\n---\nWelcome.\n")
+        self.write(self.HIDDEN_PAGE + ".md",
+                   "---\npublishForSection1: false\npublishForSection2: false\n---\nWhich one?\n")
+        (self.course / "Media").mkdir()
+        (self.course / "course_config.json").write_text(json.dumps({
+            "course_code": "MPM2D", "course_name": "Maths", "section_numbers": [1, 2], "num_sections": 2,
+            "shared_folders": ["Exercises", "Summaries"], "per_section_folders": [],
+            "shared_files": [], "per_section_files": ["index.md"]}), encoding="utf-8")
+        # The one Quartz file a build stops without (#1174).
+        transformers = self.root / "quartz" / "quartz" / "plugins" / "transformers"
+        transformers.mkdir(parents=True)
+        (transformers / "ofm.ts").write_text(test_embeds_and_watcher.STOCK_OFM, encoding="utf-8")
+
+    def write(self, place: str, text: str) -> None:
+        page = self.course / place
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(text, encoding="utf-8")
+
+    def write_the_linking_page(self, shown_in_section_1: bool) -> None:
+        shown = "true" if shown_in_section_1 else "false"
+        self.write(self.LINKING_PAGE + ".md",
+                   f"---\npublishForSection1: {shown}\npublishForSection2: true\n---\nSee [[Choosing a Method]].\n")
+
+    def links_a_build_finds(self, section: int) -> list:
+        facts_said = []
+
+        def the_checks_were_reached(facts, *_):
+            facts_said.append(facts)
+            raise TheChecksWereReached()
+
+        with mock.patch.object(toolchain_paths, "COURSES_DIR", self.root / "courses"), \
+                mock.patch.object(toolchain_paths, "WORK_DIR", self.root / "work"), \
+                mock.patch.object(toolchain_paths, "QUARTZ_DIR", self.root / "quartz"), \
+                mock.patch.object(site_health, "announce_or_stay_quiet", the_checks_were_reached), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(TheChecksWereReached):
+                build_site.build_section_site("MPM2D", section, False, False, True, True)
+        return facts_said[0]["links_into_hidden_pages"]
+
+    def test_a_page_hidden_by_its_own_key_lists_no_link(self):
+        the_link = [{"from": self.LINKING_PAGE, "to": self.HIDDEN_PAGE}]
+        self.write_the_linking_page(shown_in_section_1=True)
+        self.assertEqual(self.links_a_build_finds(1), the_link)
+        self.write_the_linking_page(shown_in_section_1=False)
+        self.assertEqual(self.links_a_build_finds(1), [])
+        self.assertEqual(self.links_a_build_finds(2), the_link, "hidden for Section 1 only")
 
 
 if __name__ == "__main__":
