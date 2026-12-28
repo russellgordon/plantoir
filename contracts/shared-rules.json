@@ -39177,11 +39177,10 @@
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
       "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
-      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. A newer version reaches a site only after the kept one is pruned or the folder is removed (knownLimits)."
+      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. A newer version reaches a site only after the kept one is removed by hand (knownLimits)."
     },
     "prune": {
-      "days": 400,
-      "rule": "Every build that uses an entry touches its record; an entry whose record is untouched for more than `days` (kept_downloads.PRUNE_DAYS) goes, and so does a hidden half-written folder older than a day. A little over a year (#1232, ruling 292.1), so a course left unbuilt over a summer, or a simulation used once each school year, does not need PhET again. Diagrams and GeoGebra's copies keep their own, shorter figure (figures.PRUNE_DAYS: figureFences.cache.pruneDays, geogebraFences.cache.pruneDays).",
+      "rule": "No entry goes for being unused, however long (#1232, ruling 295.1): a simulation a teacher has used once is on their computer for good, so nothing of theirs waits on PhET a second time. Only a hidden half-written folder older than a day goes, at the start of a build. Diagrams, GeoGebra's copies and compiled Swift keep their own figure (figureFences.cache.pruneDays, geogebraFences.cache.pruneDays, runnable Swift's cache.pruneDays).",
       "cases": [
         {
           "name": "used yesterday",
@@ -39189,24 +39188,14 @@
           "kept": true
         },
         {
-          "name": "unused for 91 days, a summer",
-          "daysSinceUsed": 91,
-          "kept": true
-        },
-        {
-          "name": "unused for 366 days, used once each school year",
-          "daysSinceUsed": 366,
-          "kept": true
-        },
-        {
-          "name": "unused for 399 days",
-          "daysSinceUsed": 399,
-          "kept": true
-        },
-        {
           "name": "unused for 401 days",
           "daysSinceUsed": 401,
-          "kept": false
+          "kept": true
+        },
+        {
+          "name": "unused for 3,000 days",
+          "daysSinceUsed": 3000,
+          "kept": true
         }
       ]
     },
@@ -39493,8 +39482,7 @@
     },
     "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
     "knownLimits": [
-      "A kept entry is never refreshed: a newer PhET version reaches a site only once the kept one is unused for more than 400 days, or its folder under .downloaded is removed by hand.",
-      "A course left unbuilt for more than 400 days loses its kept copies, so its next build needs the internet, and may get a newer version.",
+      "A kept entry is never refreshed: a newer PhET version reaches a site only once the kept one's folder under .downloaded is removed by hand.",
       "A scheduled deploy that meets a simulation for the first time with no internet stops at its hour with nobody there: preview once after adding a simulation, before scheduling.",
       "The kept copies belong to one working folder on one computer: the builds folder is named by a hash of the working folder's path. A working folder moved or renamed, copied to a new computer, or opened on the other platform starts with nothing kept, so its next build that shows a simulation needs the internet, or stops (implementation review, 2026-11-13). Help says to preview once with the internet after moving a working folder or changing computers.",
       "The stop's first line after a fault in the pass itself (notReady) is followed by the same `Not downloaded yet:` in the apps' sentence (stop.explained), though the copy may be kept and only the site's own files could not be written."
