@@ -75,6 +75,10 @@ SOUNDS_FOLDER = "sounds"
 # Windows' runtime\vendor\music-engine): abcjs and linkedom, from
 # support/music's lockfile. Its abcjs file is what a site carries.
 ENGINE_FOLDER = "music-engine"
+
+# What abcjs answers for a voice on a percussion clef: its drum kit, one past
+# the last of General MIDI's 128 sounds (0 to 127). No site carries it.
+DRUM_KIT = 128
 ENGINE_FILE = "abcjs-basic-min.js"
 # Chord symbols play in the tune's own sound unless `% chords:` names
 # another (Russell's ruling on #679, 2026-11-14). False gives abcjs's own default, piano for every
@@ -691,6 +695,14 @@ def _located(found: dict, problem: dict) -> dict:
     return located
 
 
+def can_play(programs: list) -> bool:
+    """Whether a site can play a tune that needs these sounds. One voice on
+    the drum kit is enough to say no: a Play button that leaves a voice
+    silent, or plays nothing at all, is worse than none
+    (musicFences.knownLimits)."""
+    return DRUM_KIT not in programs
+
+
 def _tune_problems(found: dict, played: dict, answer: dict) -> list:
     """What abcjs said about a tune it drew, mapped to the fence's lines: the
     first thing it said, and how many more (musicFences.lines)."""
@@ -788,6 +800,10 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
             outcome["problems"].append(_located(tune, {"reason": "noKey"}))
         if len(re.findall(r"(?m)^[ \t]*X:", tune["body"])) > 1:
             outcome["notes"].append(_located(tune, {"reason": "moreThanOneTune"}))
+        # Kept on the tune too: what is said about a sound that could not be
+        # downloaded names only the tunes that play.
+        if not can_play(answer.get("programs") or []):
+            tune["settings"]["play"] = False
         play = bool(tune["settings"]["play"])
         programs = []
         for program in answer.get("programs") or []:

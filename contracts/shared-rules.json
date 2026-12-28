@@ -39247,7 +39247,7 @@
       "rule": "`<kind>/<name>/<version>/` holding the files and `record`, which names each file's SHA-256 and size, where it came from, when (downloadedAt) and what the kind keeps about it (`about`). Written into a hidden folder beside it (`.<version>.<process>.<thread>.tmp`) and RENAMED into place, so two sections built at once never read half of one; when the name is already there the second build throws its own copy away and uses the first's. A name or version is lower-case letters, digits, dots, dashes and underscores, at most 80 characters, so no download can name a path outside the folder.",
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
-      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
+      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> fluidR3Sounds), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
       "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. The one time a newer version is looked for is when a teacher starts a new year with the course (newYearLook)."
     },
     "prune": {
@@ -41172,6 +41172,16 @@
           "carries": false
         },
         {
+          "name": "a tune on a percussion clef",
+          "pages": [
+            {
+              "body": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nc c c c |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
           "name": "a flute tune and a piano tune",
           "pages": [
             {
@@ -41244,7 +41254,7 @@
       ]
     },
     "knownLimits": [
-      "Drums are not offered: abcjs reaches the drum kit only through %%MIDI drum lines, which Quartz removes from a page (plan review item 8).",
+      "Drums are not offered. abcjs reaches its drum kit two ways: through %%MIDI drum lines, which Quartz removes from a page (plan review item 8), and through a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`), whose notes it plays on a drum kit that is none of the 128 pinned sounds. A tune with a percussion clef in any voice is therefore drawn with NO Play button, as `% play: no` draws it.",
       "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
       "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
       "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",

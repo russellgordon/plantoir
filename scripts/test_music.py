@@ -70,6 +70,9 @@ for line in sys.stdin:
     programs = sorted({int(n) for n in re.findall(r"(?m)^%%MIDI program (\d+)$", abc)} or {0})
     if '"' in abc and "%%MIDI chordprog" not in abc:
         programs = sorted(set(programs) | {0})
+    # The drum kit, as the real engine answers it (RealEngineTests).
+    if "clef=perc" in abc or "K:perc" in abc:
+        programs = [128]
     warnings = []
     for number, text in enumerate(abc.split("\n"), start=1):
         if "[" in text and "]" not in text:
@@ -449,6 +452,15 @@ class PrepareTests(Scratch):
                 workspace = self.output / "quartz" / music.WORKSPACE / "manifest.json"
                 self.assertEqual(workspace.is_file(), any(not about["hidden"] for about in case["pages"]))
 
+    def test_a_tune_on_a_percussion_clef_is_drawn_with_no_play_button(self):
+        self.sounds()
+        rhythm = "X:1\nL:1/4\nK:C clef=perc\nc c c c |]\n"
+        outcome, _ = self.prepare([page("```abc\n" + rhythm + "```\n")])
+        self.assertEqual((outcome["shown"], outcome["playable"], outcome["sounds"]), (1, 0, []))
+        manifest = json.loads((self.output / "quartz" / music.WORKSPACE / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIn('"play": false', json.dumps(manifest))
+        self.assertNotIn('"play": true', json.dumps(manifest))
+
     def test_a_flute_tune_with_chords_carries_flute_only(self):
         self.sounds()
         outcome, _ = self.prepare([page("```abc\n% sound: flute\nX:1\nK:G\n\"G\"G A B c|]\n```\n")])
@@ -740,6 +752,18 @@ class RealEngineTests(unittest.TestCase):
             with self.subTest(case["name"]):
                 self.assertTrue(answers[str(index)]["ok"], answers[str(index)])
                 self.assertEqual(answers[str(index)]["programs"], case["programs"])
+
+    def test_a_percussion_clef_plays_on_the_drum_kit_no_site_carries(self):
+        # Three ways of writing one, and one beside a voice that has a sound.
+        for tune in ("X:1\nL:1/4\nK:C clef=perc\nc c c c |]\n",
+                     "X:1\nL:1/4\nK:perc\nc c c c |]\n",
+                     "X:1\nL:1/4\nK:C\nV:1 clef=perc\nc c c c |]\n",
+                     "X:1\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nc c c c |]\n"):
+            with self.subTest(tune):
+                answer = music.draw_all([{"id": "1", "abc": tune}], self.command)["1"]
+                self.assertTrue(answer["ok"])
+                self.assertIn(music.DRUM_KIT, answer["programs"])
+                self.assertFalse(music.can_play(answer["programs"]))
 
     def test_a_tune_is_drawn_with_every_note_classed(self):
         answer = music.draw_all([{"id": "1", "abc": SCALE}], self.command)["1"]

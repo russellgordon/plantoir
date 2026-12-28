@@ -939,10 +939,6 @@ ROW_CHECKS.progress = async ({ page, base, record }) => {
   return { ok: `My Progress reads ${wanted} on the Tasks page's row` }
 }
 
-// PhET (#674): the simulation opens on a real press from the site's own
-// copy, its frame's address is the contract's (phetFences.address), it is
-// never cropped, and PhET's credit line is under it. The own-host row on
-// the same page judges every request the simulation's frame made.
 // Music (#679): every tune is the build's own drawing, there before any
 // script runs, in the page's text colour; a tune written on one long line
 // drawn broken into lines at its own size (musicFences.drawing.wrap); Play
@@ -1057,6 +1053,10 @@ ROW_CHECKS["music play"] = async ({ page, record }) => {
   return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it` }
 }
 
+// PhET (#674): the simulation opens on a real press from the site's own
+// copy, its frame's address is the contract's (phetFences.address), it is
+// never cropped, and PhET's credit line is under it. The own-host row on
+// the same page judges every request the simulation's frame made.
 ROW_CHECKS.phet = async ({ page, record, engine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_PHET
   if (absent) return { skip: `no copy of the simulation on this Mac - ${absent}` }

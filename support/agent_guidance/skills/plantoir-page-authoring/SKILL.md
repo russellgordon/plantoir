@@ -812,7 +812,8 @@ w: do re mi fa sol la ti do
 - **Never a `%%` line** (`%%MIDI program 73`, as tunes copied from the web
   often have): the website reads `%%` as the start or end of a hidden note
   (section 17), so it would lose part of the tune. Name the sound with
-  `% sound:` instead. Drums cannot be played.
+  `% sound:` instead. Drums cannot be played: a tune on a
+  percussion clef is drawn with no Play button.
 - One tune a block: a second `X:` tune in the same block is not drawn.
 - **The first build that plays a sound needs the internet**: it downloads
   that sound (0.6 to 2.3 MB) once onto the teacher's computer, and every

@@ -4673,10 +4673,10 @@ need, only when a page students can see has one; a site whose tunes all say
 `% play: no` carries the drawings alone; a site with no tune carries nothing
 and its pages are as before. A sound adds 0.62 to 2.25 MB decoded (median
 1.97 MB; piano 1,971,564 bytes in 88 notes). The image gains one layer after
-wrangler's: 14 MB, 1,285 files, 21 packages (`npm audit`, 2026-12-28: two packages moved
-to their fixed versions in the lockfile, the drawings byte for byte the same;
-what is left, in a part of domutils nothing here reaches, is accepted in
-`contracts/toolchain.json` → `npmAudit`). The sounds are never in the image.
+wrangler's: 13 MB, 1,129 files, 18 packages (`npm audit`, 2026-12-28: no advisory.
+`support/music/package.json` overrides the domutils that htmlparser2 brings to
+4.1.2, past its December 2026 advisories; twelve tunes drawn before and after
+are byte for byte the same). The sounds are never in the image.
 
 **Measured (2026-11-14, M4 Pro, Node 22.6.0, headless Chromium 155 and
 WebKit 2359; nothing played).**
@@ -4752,8 +4752,11 @@ WebKit 2359; nothing played).**
 - Drawing a tune in a quiz's choice without Play and leaving the quiz
   alone (the first build): the build still downloaded its sound, and the
   rule differed from PhET's and GeoGebra's for no reason a teacher sees.
-- Inventing `% drums:` now: abcjs reaches the drum kit only through
-  `%%MIDI drum`, which Quartz removes (a known limit).
+- Inventing `% drums:` now: abcjs reaches the drum kit through `%%MIDI drum`,
+  which Quartz removes, and through a percussion clef, whose drum kit is none
+  of the pinned sounds (a known limit). A tune with a percussion clef in any
+  voice (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) is drawn with no Play
+  button (`music.can_play`): until 2026-12-28 it had one that made no sound.
 - Carrying the Obsidian plugin as #495 carries TikZJax: it is AGPL-3.0.
 - VexFlow, OpenSheetMusicDisplay, Verovio, LilyPond, abc2svg: measured in
   the plan (`contracts/toolchain.json` → pins → abcjs → why).

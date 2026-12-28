@@ -319,6 +319,19 @@ class MovedPackagesTests(unittest.TestCase):
                     found.append(entry["version"])
             self.assertEqual(found, [version], name)
 
+    def test_the_music_lockfile_holds_the_moved_package(self) -> None:
+        # #679: linkedom's htmlparser2 asks for domutils 3, which had six
+        # advisories in December 2026; linkedom's own copy was 4.1.2 already.
+        music = npm_audit.REPOSITORY / "support" / "music"
+        package = json.loads((music / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((music / "package-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual(package.get("overrides"), {"htmlparser2": {"domutils": "4.1.2"}})
+        found = []
+        for place, entry in lock["packages"].items():
+            if place.endswith("node_modules/domutils"):
+                found.append(entry["version"])
+        self.assertEqual(found, ["4.1.2"])
+
     def windows_text(self, *parts: str) -> str:
         return npm_audit.REPOSITORY.joinpath("windows-app", *parts).read_text(encoding="utf-8-sig")
 
@@ -401,8 +414,7 @@ class RealContractTests(unittest.TestCase):
                   "tikz-engine": load("tikz-engine-clean.json"), "pagedjs": load("tikz-engine-clean.json"),
                   "function-plot": load("tikz-engine-clean.json"), "mermaid": load("tikz-engine-clean.json"),
                   "vega": load("tikz-engine-clean.json"), "vega-lite": load("tikz-engine-clean.json"),
-                  # #679: what is left in this tree is accepted (domutils,
-                  # npmAudit.accepted), so the clean shape stands in.
+                  # #679: no advisory on 2026-12-28, domutils overridden.
                   "music-engine": load("tikz-engine-clean.json")}
         report = npm_audit.compare(audits, self.npm_audit)
         self.assertEqual(report["blocking"], [])

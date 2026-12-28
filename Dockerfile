@@ -351,7 +351,7 @@ RUN npm install -g wrangler@4.171.1 && npm cache clean --force
 # Tunes drawn from a page's ```abc fence at BUILD time, and played in the
 # student's browser (#679): abcjs 6.7.2 and linkedom 0.18.15 (the document
 # abcjs draws into under Node), from the LOCKFILE beside support/music's
-# package.json, which pins all 21 packages. 14 MB, 1,285 files. Into its own
+# package.json, which pins all 18 packages. 13 MB, 1,129 files. Into its own
 # folder, /opt/vendor/music-engine, as the TikZ engine is; a site carries only
 # abcjs's one prebuilt file (static/abcjs/abcjs-basic-min.js, 511,968 bytes)
 # and only while a page students can see has a tune with Play. The SOUNDS are
