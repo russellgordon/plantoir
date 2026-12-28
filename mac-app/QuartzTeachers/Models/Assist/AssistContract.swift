@@ -499,8 +499,6 @@ enum AssistContract {
             "studentsWouldSeeNamingOne": AssistWording.studentsWouldSee(1, in: place),
             "linksToAPageThatIsNotThere": AssistWording.linksToAPageThatIsNotThere(12),
             "linksToAPageThatIsNotThereNamingOne": AssistWording.linksToAPageThatIsNotThere(1),
-            "linksToAPageThatIsNotThereOnWindows": AssistWording.linksToAPageThatIsNotThereOnWindows(12),
-            "linksToAPageThatIsNotThereNamingOneOnWindows": AssistWording.linksToAPageThatIsNotThereOnWindows(1),
             "eitherPublishOrTakeTheLinkOff": AssistWording.eitherPublishOrTakeTheLinkOff,
             "previewIsBuildingNow": AssistWording.previewIsBuildingNow(showing: 12),
             "previewIsBuildingNowNamingOne": AssistWording.previewIsBuildingNow(showing: 1),
@@ -510,7 +508,8 @@ enum AssistContract {
             "cancelledTheScheduledDeploy": AssistWording.cancelledTheScheduledDeploy(place),
             "nothingWasScheduled": AssistWording.nothingWasScheduled,
             "thatCouldNotBeCancelled": AssistWording.thatCouldNotBeCancelled,
-            "theNextClassPageAlreadyExists": AssistWording.theNextClassPageAlreadyExists,
+            "theNextClassPageAlreadyExists": AssistWording.theNextClassPageAlreadyExists(),
+            "theNextClassPageAlreadyExistsForAMeeting": AssistWording.theNextClassPageAlreadyExists(noun: .meeting),
             "nothingNeededAddingThePageExists": AssistWording.nothingNeededAddingThePageExists,
             "everyDateOnFile": AssistWording.everyDateOnFile(place),
             "thereAreMoreDates": AssistWording.thereAreMoreDates(3),
@@ -1280,8 +1279,6 @@ enum AssistContract {
         "nextClassNeedsItsOwnPhrasingInAModuleCourse": "a course whose unit word is module only",
         "planClassesWouldBePublished": "about a whole unit: a club numbers its pages without units",
         "planClassesWouldBeHidden": "about a whole unit: a club numbers its pages without units",
-        "theNextClassPageAlreadyExists": "typed with the word class before the club noun and never given a "
-            + "meeting form; #1001's last sweep changes no word, and the form is the owner's to rule",
         "workedOutPublishingAClassOnADay": "a plan's summary, which no teacher is shown",
         "workedOutTheNextClassPage": "a plan's summary, which no teacher is shown",
     ]

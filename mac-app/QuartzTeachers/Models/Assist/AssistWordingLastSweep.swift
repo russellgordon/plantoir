@@ -37,14 +37,9 @@ nonisolated extension AssistWording {
         return "Students would see \(count) \(count == 1 ? "page" : "pages") in \(place)."
     }
 
-    /// The heading over the links that lead to a hidden page.
+    /// The heading over the links that lead to a hidden page. The
+    /// apostrophe is curly (ruling 211.F3).
     static func linksToAPageThatIsNotThere(_ count: Int) -> String {
-        return "\(count) \(count == 1 ? "link" : "links") would take a student to a page that isn't there:"
-    }
-
-    /// Said only by the Windows app, which types the apostrophe differently;
-    /// here for the contract, which this app writes.
-    static func linksToAPageThatIsNotThereOnWindows(_ count: Int) -> String {
         return "\(count) \(count == 1 ? "link" : "links") would take a student to a page that isn’t there:"
     }
 
@@ -81,7 +76,10 @@ nonisolated extension AssistWording {
 
     // MARK: - Adding a class, the dates and the curriculum
 
-    static let theNextClassPageAlreadyExists: String = "The next class page already exists."
+    /// A club reads meeting where a course reads class.
+    static func theNextClassPageAlreadyExists(noun: ClassNoun = .class) -> String {
+        return "The next \(noun.singular) page already exists."
+    }
 
     static let nothingNeededAddingThePageExists: String = "Nothing needed adding — that page already exists."
 

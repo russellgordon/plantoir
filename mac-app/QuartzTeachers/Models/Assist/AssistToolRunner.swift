@@ -5122,7 +5122,7 @@ final class AssistToolRunner {
         case .success(let asked):
             return AssistToolOutcome.planned(
                 asked.plan.changesNothing
-                    ? AssistWording.theNextClassPageAlreadyExists
+                    ? AssistWording.theNextClassPageAlreadyExists(noun: asked.located.course.configuration.classNoun)
                     : AssistWording.workedOutTheNextClassPage,
                 plan: asked.plan.description,
                 card: asked.plan.describe(noun: asked.located.course.configuration.classNoun)

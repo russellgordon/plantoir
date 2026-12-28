@@ -56,7 +56,7 @@
  },
  {
   "row": 6,
-  "what": "the Windows apostrophe lost from the sentence kept for Windows",
+  "what": "the links heading with a straight apostrophe (ruling 211.F3: curly)",
   "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingLastSweep.swift",
   "find": "a page that isn’t there:\"",
   "replace": "a page that isn't there:\"",
@@ -86,6 +86,17 @@
   "classes": [
    "SharedRulesContractTests"
   ],
-  "mustFail": "SharedRulesContractTests"
+  "mustFail": "testTheAssistantReadsSettingsAtTheCall"
+ },
+ {
+  "row": 9,
+  "what": "a club is told class of the next page that exists",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingLastSweep.swift",
+  "find": "return \"The next \\(noun.singular) page already exists.\"",
+  "replace": "return \"The next class page already exists.\"",
+  "classes": [
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
  }
 ]
