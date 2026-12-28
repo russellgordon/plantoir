@@ -73,14 +73,22 @@ public sealed class AssistToolRunner
     /// serving, and still answered "rebuilding" (the plan's finding 0.7). Null
     /// falls back to <see cref="ShowPreviewInApp"/>.
     /// <para>Its answer (#928 review 2, M3): null when the start went ahead,
-    /// otherwise the sentence the window is showing under "Cannot Preview
-    /// Yet" (another window is previewing the section, say). The answer is
-    /// that sentence then, never "rebuilding".</para>
+    /// otherwise why not (another window is previewing the section, say). The
+    /// answer is that sentence then, never "rebuilding". Whether the window
+    /// has shown it is not told here (<see cref="RebuildPreviewAnsweredInApp"/>).</para>
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
     /// <summary>The same for a rebuild somebody asked for, which first changes a front page left refused (#1175, ruling 227.5); one Plantoir makes by itself does not. Null: <see cref="RebuildPreviewInApp"/>.</summary>
     public Func<Task<string?>>? RebuildPreviewAskedForInApp { get; init; }
+
+    /// <summary>
+    /// <see cref="RebuildPreviewAskedForInApp"/> for the Section menu, which must
+    /// also know whether the window has shown the sentence: only then is the
+    /// answer marked <see cref="AssistToolAnswer.ShownInTheWindow"/> (#1022, the
+    /// mac's <c>PreviewAnswer</c>). Asked first when it is given.
+    /// </summary>
+    public Func<Task<Plantoir.Core.Models.PreviewAnswer>>? RebuildPreviewAnsweredInApp { get; init; }
 
     /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
     public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
@@ -333,14 +341,19 @@ public sealed class AssistToolRunner
             && CourseIsBeingCopied?.Invoke() == true)
             return Handed(AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode));
         if (name.Equals("rebuild_preview", StringComparison.OrdinalIgnoreCase)
-            && (RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
+            && (RebuildPreviewAnsweredInApp is not null || RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
         {
             // REBUILD, not show (#489, Q1): a serving preview is stopped and
             // started again, so "rebuilding" is true.
-            if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
+            if (RebuildPreviewAnsweredInApp is { } rebuildAnswered)
             {
-                if (await rebuild.Invoke() is { } refused)
-                    return (AssistToolAnswer.Same(refused) with { ShownInTheWindow = true }, true);
+                var answer = await rebuildAnswered.Invoke();
+                if (answer.Sentence is { } sentence)
+                    return (AssistToolAnswer.Same(sentence) with { ShownInTheWindow = answer.IsShownInTheWindow }, true);
+            }
+            else if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
+            {
+                if (await rebuild.Invoke() is { } refused) return Handed(refused);
             }
             else ShowPreviewInApp!.Invoke();
             return Handed(AssistWording.PreviewIsRebuilding(_courseCode, _section.ToString()));

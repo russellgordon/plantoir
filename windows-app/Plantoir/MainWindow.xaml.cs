@@ -1513,7 +1513,8 @@ public sealed partial class MainWindow : Window
     /// taken or question asked; <c>ScriptRunner.Run</c> is only the backstop.
     /// Returns true when refused.
     /// </summary>
-    public async Task<bool> RefusedWhileTheFolderIsGettingReady(string? folder, string title)
+    /// <param name="isUp">Told once the window has taken the dialog, never when it could not be shown (#1022).</param>
+    public async Task<bool> RefusedWhileTheFolderIsGettingReady(string? folder, string title, Action? isUp = null)
     {
         if (ToolchainReadiness.Refusal(folder) is not { } notReady) return false;
         App.LogDiagnostic($"{title}: refused, the folder's tools are {ToolchainReadiness.StateOf(folder)}");
@@ -1521,13 +1522,15 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                await new ContentDialog
+                var showing = new ContentDialog
                 {
                     Title = title,
                     Content = notReady,
                     CloseButtonText = "OK",
                     XamlRoot = root,
                 }.ShowAsync();
+                isUp?.Invoke();
+                await showing;
             }
             catch (Exception ex)
             {

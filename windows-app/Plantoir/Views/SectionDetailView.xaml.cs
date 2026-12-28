@@ -703,8 +703,8 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>
     /// Says which of the course's folders a preview or a deploy stopped at
-    /// (<c>folderNotOpened.sheet</c>): once each, when no other dialog holds
-    /// the window's one slot. A deploy's is kept by the section's run and
+    /// (<c>folderNotOpened.sheet</c>): once each, when its turn for the
+    /// window's one slot comes (#1022). A deploy's is kept by the section's run and
     /// marked before it is shown, so of two windows on the section one says
     /// it; a preview's is this view's own, as its runner is.
     /// </summary>
@@ -717,23 +717,43 @@ public sealed partial class SectionDetailView : UserControl
             // Not over the Coverage tab (alertsWait): asked again as the teacher leaves it.
             while (!_isTornDown && !SectionTabBar.AlertsWait(ShownTab) && (ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not null)
             {
-                await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
-                if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab)) return;
-                // Read again: another window may have said it, or a new run begun, while this one waited.
-                bool isThePreviews = ThePreviewsFolderToShow() is not null;
-                if ((ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not { } found) return;
-                DateTime? saidBefore = _previewWhoseFolderWasSaid;
-                if (isThePreviews) _previewWhoseFolderWasSaid = _previewRunner.StartedAt;
-                else _deployRun.NoteFolderNotOpenedShown();
+                CourseFolderNotOpened? found = null;
+                Action? takeBackTheMark = null;
+                void NotShown()
+                {
+                    takeBackTheMark?.Invoke();
+                    takeBackTheMark = null;
+                }
 
-                if (await ShowDialogSafelyAsync(CourseFolderNotOpenedDialog.Make(
-                        found, ReferenceCourse.ShownCode(_course), _course.DirectoryPath)) is not null) continue;
+                // Read again as its turn comes: another window may have said it, or a new run begun, while this one waited.
+                bool IsStillToBeSaid()
+                {
+                    NotShown();   // a try another dialog kept from showing
+                    if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab)) return false;
+                    found = ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow();
+                    return found is not null;
+                }
 
-                // Another dialog took the slot first: it waits its turn again,
-                // or, with nothing up, for the next time this page is asked.
-                if (isThePreviews) _previewWhoseFolderWasSaid = saidBefore;
-                else _deployRun.NoteFolderNotOpenedShown(shown: false);
-                if (!DialogGate.IsOpen(EffectiveXamlRoot)) return;
+                ContentDialog MarkedAndMade()
+                {
+                    if (ThePreviewsFolderToShow() is not null)
+                    {
+                        DateTime? saidBefore = _previewWhoseFolderWasSaid;
+                        _previewWhoseFolderWasSaid = _previewRunner.StartedAt;
+                        takeBackTheMark = () => _previewWhoseFolderWasSaid = saidBefore;
+                    }
+                    else
+                    {
+                        _deployRun.NoteFolderNotOpenedShown();
+                        takeBackTheMark = () => _deployRun.NoteFolderNotOpenedShown(shown: false);
+                    }
+                    return CourseFolderNotOpenedDialog.Make(found!, ReferenceCourse.ShownCode(_course), _course.DirectoryPath);
+                }
+
+                if (await DialogGate.ShowInTurnAsync(MarkedAndMade, () => _window.IsClosed ? null : EffectiveXamlRoot,
+                                                     IsStillToBeSaid) is not null) continue;
+                NotShown();   // kept for the next time this page is asked
+                return;
             }
         }
         finally
@@ -1074,14 +1094,21 @@ public sealed partial class SectionDetailView : UserControl
 
     private XamlRoot? EffectiveXamlRoot => XamlRoot ?? _window.Content?.XamlRoot;
 
-    private async Task<ContentDialogResult?> ShowDialogSafelyAsync(ContentDialog dialog)
+    /// <param name="isUp">
+    /// Told once the window has taken the dialog, before the teacher answers
+    /// it (#1022). Never told when another dialog holds the window's one
+    /// place: WinUI refuses the second in the call itself.
+    /// </param>
+    private async Task<ContentDialogResult?> ShowDialogSafelyAsync(ContentDialog dialog, Action? isUp = null)
     {
         if (EffectiveXamlRoot is { } root)
         {
             dialog.XamlRoot = root;
             try
             {
-                return await dialog.ShowAsync();
+                var showing = dialog.ShowAsync();
+                isUp?.Invoke();
+                return await showing;
             }
             catch (Exception ex)
             {
@@ -1964,24 +1991,26 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>
     /// Start a preview for the assistant, the menu or a repair, and answer
-    /// as soon as the start is DECIDED (#928 review 2, M3): null when the run
-    /// has started (or this window's own start was already under way),
-    /// otherwise the refusal's sentence, or "did not finish building" where
-    /// nothing started and there is no other sentence (#1125). The caller
+    /// as soon as the start is DECIDED (#928 review 2, M3): no sentence when
+    /// the run has started (or this window's own start was already under way),
+    /// otherwise the refusal's, or "did not finish building" where nothing
+    /// started and there is no other sentence (#1125). A refusal is answered
+    /// once its dialog is up or could not be shown, and says which (#1022);
+    /// nobody waits on the OK. The caller
     /// reports from this answer, so nobody says "rebuilding" for a start that
     /// was refused or failed. The build and its wait for the page go on after
     /// the answer.
     /// </summary>
     /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself.</param>
-    private Task<string?> StartAutomatedPreview(bool isAskedFor = false)
+    private Task<PreviewAnswer> StartAutomatedPreview(bool isAskedFor = false)
     {
-        var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var decided = new TaskCompletionSource<PreviewAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         RunTheAutomatedStart(decided, forTheMap: null, isAskedFor);
         return decided.Task;
     }
 
     /// <param name="forTheMap">Make the Map (Again)'s own start (#811): its refusals are said in the Coverage tab, never in a dialog.</param>
-    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap, bool isAskedFor = false)
+    private async void RunTheAutomatedStart(TaskCompletionSource<PreviewAnswer> decided, StartForTheMap? forTheMap, bool isAskedFor = false)
     {
         // What this start took, for the catch below (the review's L2).
         PreviewLeases.Lease? heldLease = null;
@@ -1995,7 +2024,7 @@ public sealed partial class SectionDetailView : UserControl
             var meets = _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay;
             if (SaidAStartIsAlreadyUnderWay())
             {
-                decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(meets, _course.Code, _sectionNumber.ToString()));
+                decided.TrySetResult(new PreviewAnswer(PreviewStarts.AnswerToARebuildThatMet(meets, _course.Code, _sectionNumber.ToString())));
                 return;
             }
             // Never while this app saves a copy of the course (873-9d3, the mac's
@@ -2003,14 +2032,14 @@ public sealed partial class SectionDetailView : UserControl
             // anything is stopped or started.
             if (CourseIsBeingCopied)
             {
-                decided.TrySetResult(AssistWording.CourseIsBeingCopied(_course.Code));
+                decided.TrySetResult(new PreviewAnswer(AssistWording.CourseIsBeingCopied(_course.Code)));
                 return;
             }
             // #949 E2b: never while an Undo moves this section; the ruled
             // "did not build" handed back, no dialog, nothing stopped or started.
             if (ThisSectionIsBeingUndone)
             {
-                decided.TrySetResult(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
+                decided.TrySetResult(new PreviewAnswer(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString())));
                 return;
             }
             // Never while a Rename folder of the course is under way, in any
@@ -2018,25 +2047,21 @@ public sealed partial class SectionDetailView : UserControl
             if (_window.Workspace.WorkspacePath is { } renamingIn
                 && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
             {
-                decided.TrySetResult(renaming);
-                if (SaidInTheTab(forTheMap, renaming)) return;
-                await ShowPreviewRefusal(renaming);
+                if (SaidInTheTab(forTheMap, renaming, decided)) return;
+                await ShowPreviewRefusal(renaming, decided);
                 return;
             }
             if (_previewRunner.IsRunning) { StopPreview(); return; }
             if (_window.Workspace.WorkspacePath is not { } workspacePath) return;
             // Before any lease is released or taken (#386).
-            if (await RefusedWhileThisSectionDeploys(workspacePath, forTheMap))
-            {
-                decided.TrySetResult(AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString()));
-                return;
-            }
-            // #473; answered before it is shown, as the refusals below (#1125).
+            if (await RefusedWhileThisSectionDeploys(workspacePath, forTheMap, decided)) return;
+            // #473; answered without waiting on the OK, as the refusals below (#1125).
             if (ToolchainReadiness.Refusal(workspacePath) is { } notReady)
             {
-                decided.TrySetResult(notReady);
-                if (SaidInTheTab(forTheMap, notReady)) return;
-                await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet");
+                if (SaidInTheTab(forTheMap, notReady, decided)) return;
+                await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet",
+                    isUp: () => decided.TrySetResult(new PreviewAnswer(notReady, IsShownInTheWindow: true)));
+                decided.TrySetResult(new PreviewAnswer(notReady));   // when it could not be shown
                 return;
             }
             // Nothing is taken yet, so another start may begin meanwhile.
@@ -2045,9 +2070,9 @@ public sealed partial class SectionDetailView : UserControl
                 if (_isTornDown) return;
                 if (SaidAStartIsAlreadyUnderWay())
                 {
-                    decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(
+                    decided.TrySetResult(new PreviewAnswer(PreviewStarts.AnswerToARebuildThatMet(
                         _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay,
-                        _course.Code, _sectionNumber.ToString()));
+                        _course.Code, _sectionNumber.ToString())));
                     return;
                 }
             }
@@ -2063,10 +2088,9 @@ public sealed partial class SectionDetailView : UserControl
             {
                 App.LogDiagnostic($"StartAutomatedPreview refused for {_course.Code} Section {_sectionNumber}: {refusal}");
                 // Shown as the press shows it, and the caller is told the
-                // same sentence first, so it never says "rebuilding" (M3).
-                decided.TrySetResult(refusal);
-                if (SaidInTheTab(forTheMap, refusal)) return;
-                await ShowPreviewRefusal(refusal);
+                // same sentence, so it never says "rebuilding" (M3).
+                if (SaidInTheTab(forTheMap, refusal, decided)) return;
+                await ShowPreviewRefusal(refusal, decided);
                 return;
             }
             if (!TookTheStart(workspacePath, began, forTheMap is null ? "the assistant's rebuild" : "Preview", out var ownLease, out Guid thisStart, out WorkLease.Other? declinedBy))
@@ -2074,9 +2098,8 @@ public sealed partial class SectionDetailView : UserControl
                 if (declinedBy is not null)
                 {
                     string declined = WhyAPreviewIsDeclined(workspacePath, declinedBy);
-                    decided.TrySetResult(declined);
-                    if (SaidInTheTab(forTheMap, declined)) return;
-                    await ShowPreviewRefusal(declined);
+                    if (SaidInTheTab(forTheMap, declined, decided)) return;
+                    await ShowPreviewRefusal(declined, decided);
                 }
                 return;
             }
@@ -2109,9 +2132,9 @@ public sealed partial class SectionDetailView : UserControl
             _previewRunner.Run("preview.ps1",
                 PreviewCommand.PreviewArguments(_course.Code, _sectionNumber, ownLease.Port, preflightReport.FilePath),
                 workspacePath, preflightReport: preflightReport);
-            // Answered from what the run did: null when it started, otherwise
-            // why it could not, which the wait below shows (#1125).
-            decided.TrySetResult(_previewRunner.LaunchProblem);
+            // Answered from what the run did (#1125): at once when it started,
+            // otherwise by the wait below, which shows why it could not.
+            if (_previewRunner.LaunchProblem is null) decided.TrySetResult(PreviewAnswer.UnderWay);
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
@@ -2120,14 +2143,14 @@ public sealed partial class SectionDetailView : UserControl
                 // The wait below would say it in a dialog. What the start holds
                 // goes back here, and not as the end of a build that had begun.
                 NoteThePreviewCouldNotStart(problem, _previewRunner.LaunchProblemDetail);
-                forTheMap.Refusal = problem;
+                SaidInTheTab(forTheMap, problem, decided);
                 _isWaitingForServer = false;
                 ReleaseLease();
                 RefreshChrome();
                 return;
             }
             RefreshChrome();
-            await WaitForPreviewServer(forTheMap?.OpensAt);
+            await WaitForPreviewServer(forTheMap?.OpensAt, decided);
         }
         catch (Exception ex)
         {
@@ -2137,7 +2160,7 @@ public sealed partial class SectionDetailView : UserControl
         finally
         {
             // Every way out not answered above started nothing (#1125).
-            decided.TrySetResult(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
+            decided.TrySetResult(new PreviewAnswer(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString())));
         }
     }
 
@@ -2148,40 +2171,41 @@ public sealed partial class SectionDetailView : UserControl
     /// <see cref="StartPreviewIfIdle"/>, which returns at once while a preview
     /// serves, so "rebuilding" was said and nothing was rebuilt.
     /// </summary>
-    /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): null only when a build is under way.</returns>
+    /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): no sentence only when a build is under way.</returns>
     /// <param name="isAskedFor">Somebody asked for it (<see cref="AFrontPageLeftBehindIsChangedAsync"/>); not a rebuild Plantoir makes by itself after a change.</param>
-    public async Task<string?> RebuildPreviewAsync(bool isAskedFor = false)
+    public async Task<PreviewAnswer> RebuildPreviewAsync(bool isAskedFor = false)
     {
         try
         {
             // Never while a Rename folder of the course is under way, in any
             // window (#899 W8b-19a2, the mac's AssistToolRunner 2797): asked
             // before the serving preview is stopped, and said under "Cannot
-            // Preview Yet" as the start's other refusals are. Answered as soon
-            // as it is refused, then shown (as RunTheAutomatedStart does, #928
+            // Preview Yet" as the start's other refusals are. Answered once
+            // its dialog is up, or could not be (as RunTheAutomatedStart does, #928
             // review 2 M3): the runner and the assistant never wait on the OK.
             // A copy of the course being saved comes first (873-9d3, the mac's
             // AssistSiteWork 155): the sentence handed back, no dialog.
-            if (CourseIsBeingCopied) return AssistWording.CourseIsBeingCopied(_course.Code);
+            if (CourseIsBeingCopied) return new PreviewAnswer(AssistWording.CourseIsBeingCopied(_course.Code));
             if (_window.Workspace.WorkspacePath is { } renamingIn
                 && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
             {
-                _ = ShowPreviewRefusal(renaming);
-                return renaming;
+                var answered = new TaskCompletionSource<PreviewAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _ = ShowPreviewRefusal(renaming, answered);
+                return await answered.Task;
             }
             // #949 E2b: never while an Undo moves this section, before the
             // serving preview is stopped; the ruled "did not build", no dialog.
-            if (ThisSectionIsBeingUndone) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
+            if (ThisSectionIsBeingUndone) return new PreviewAnswer(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
             await StopPreviewIfRunningAsync();
             // The stop can take a while; a view replaced meanwhile must not
             // start a preview nobody can see (PreviewAgainAfterRepairAsync's reason).
-            if (_isTornDown || !IsLoaded) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
+            if (_isTornDown || !IsLoaded) return new PreviewAnswer(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
             return await StartAutomatedPreview(isAskedFor);
         }
         catch (Exception ex)
         {
             App.LogDiagnostic($"RebuildPreviewAsync exception: {ex}");
-            return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
+            return new PreviewAnswer(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
         }
     }
 
@@ -2291,21 +2315,22 @@ public sealed partial class SectionDetailView : UserControl
     /// program's deploy is refused by its work lease; a command
     /// line's by preview.ps1 reading the process table.
     /// </summary>
-    private async Task<bool> RefusedWhileThisSectionDeploys(string workspacePath, StartForTheMap? forTheMap = null)
+    private async Task<bool> RefusedWhileThisSectionDeploys(string workspacePath, StartForTheMap? forTheMap = null,
+                                                            TaskCompletionSource<PreviewAnswer>? decided = null)
     {
         if (!CourseActivity.IsPublishingSection(workspacePath, _course.Code, _sectionNumber)) return false;
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
                            "declined Preview \u00b7 this section is being deployed by this copy of Plantoir",
                            _course.Code, _sectionNumber);
         string sentence = AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString());
-        if (SaidInTheTab(forTheMap, sentence)) return true;
+        if (SaidInTheTab(forTheMap, sentence, decided)) return true;
         var dialog = new ContentDialog
         {
             Title = "Cannot Preview Yet",
             Content = sentence,
             CloseButtonText = "OK",
         };
-        await ShowDialogSafelyAsync(dialog);
+        await ShowAndAnswerAsync(dialog, sentence, decided);
         return true;
     }
 
@@ -2489,10 +2514,10 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>The teacher's sentence under "Cannot Preview Yet", and the trail's line with what they were not shown.</summary>
-    private async Task SayThePreviewCouldNotStart(string sentence, string? detail)
+    private async Task SayThePreviewCouldNotStart(string sentence, string? detail, TaskCompletionSource<PreviewAnswer>? decided)
     {
         NoteThePreviewCouldNotStart(sentence, detail);
-        await ShowPreviewRefusal(sentence);
+        await ShowPreviewRefusal(sentence, decided);
     }
 
     private void NoteThePreviewCouldNotStart(string sentence, string? detail) =>
@@ -2504,14 +2529,33 @@ public sealed partial class SectionDetailView : UserControl
     /// the press, the menu's and the assistant's rebuild, and a run that never
     /// started all show it here, so they show it the same way.
     /// </summary>
-    private async Task ShowPreviewRefusal(string sentence)
+    private async Task ShowPreviewRefusal(string sentence, TaskCompletionSource<PreviewAnswer>? decided = null)
     {
-        await ShowDialogSafelyAsync(new ContentDialog
+        await ShowAndAnswerAsync(new ContentDialog
         {
             Title = "Cannot Preview Yet",
             Content = sentence,
             CloseButtonText = "OK",
-        });
+        }, sentence, decided);
+    }
+
+    /// <summary>
+    /// Shows a refusal once (#1022). Whoever asked for the preview
+    /// (<paramref name="decided"/>) is answered as soon as the window has
+    /// taken the dialog, or could not, and then says it itself: the menu in
+    /// its own dialog when its turn comes, the assistant in the conversation.
+    /// With nobody asking but the teacher's own press, the dialog waits its
+    /// turn here.
+    /// </summary>
+    private async Task ShowAndAnswerAsync(ContentDialog dialog, string sentence, TaskCompletionSource<PreviewAnswer>? decided)
+    {
+        if (decided is null)
+        {
+            await ShowHealthDialogAsync(() => dialog);
+            return;
+        }
+        await ShowDialogSafelyAsync(dialog, isUp: () => decided.TrySetResult(new PreviewAnswer(sentence, IsShownInTheWindow: true)));
+        decided.TrySetResult(new PreviewAnswer(sentence));   // when it could not be shown
     }
 
     /// <summary>
@@ -2641,7 +2685,8 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>What a teacher's press asked for (#514), carried to the moment the site answers. Every other start passes none: the front page.</summary>
     private sealed record StartPageRequest(bool AtLastViewed, bool FrontPageWasJustChanged);
 
-    private async Task WaitForPreviewServer(StartPageRequest? request = null)
+    /// <param name="decided">Whoever asked for the preview, answered here only when the run could not start (#1022).</param>
+    private async Task WaitForPreviewServer(StartPageRequest? request = null, TaskCompletionSource<PreviewAnswer>? decided = null)
     {
         _serverWait?.Cancel();
         var cancel = new CancellationTokenSource();
@@ -2668,7 +2713,7 @@ public sealed partial class SectionDetailView : UserControl
                     string sentence = _previewRunner.LaunchProblem!;
                     string? detail = _previewRunner.LaunchProblemDetail;
                     AbandonWait();
-                    await SayThePreviewCouldNotStart(sentence, detail);
+                    await SayThePreviewCouldNotStart(sentence, detail, decided);
                     return;
                 case PreviewWait.Ending.RunIsOver:
                     if (!_previewRunner.WasStoppedByUser) AbandonWait();
