@@ -27,8 +27,9 @@ namespace Plantoir.Core.Models;
 /// reason (<c>deleteBackup.notMoved</c>).</para>
 ///
 /// <para>Only when ONE backup was asked for and its drive keeps no Recycle Bin
-/// (off, or the backup over its limit) is the teacher asked, in
-/// <c>deleteBackup.noTrashQuestion</c>'s words (<see cref="Outcome.AskAboutDeletingForGood"/>);
+/// (off, or the backup over its limit) is the teacher asked, by the backup's
+/// file name and with why Undo cannot bring it back
+/// (<see cref="Outcome.AskAboutDeletingForGood"/>, <see cref="Outcome.Words"/>; ruling 281.4);
 /// Delete then goes through <see cref="DeleteForGood"/>, with no step.</para>
 /// </summary>
 public static class BackupDeleter
@@ -60,6 +61,9 @@ public static class BackupDeleter
 
         /// <summary>The question asked before a file kept online only is deleted (Round 28), or null when none is.</summary>
         public string? OnlineOnlyMessage { get; init; }
+
+        /// <summary>The question asked when the Recycle Bin does not take the one backup, which says why; null when none is, and for one kept online only.</summary>
+        public BackupDeleteWording.QuestionWords? Words { get; init; }
 
         /// <summary>True when several were chosen and some are kept online only by OneDrive: asked once, nothing done yet.</summary>
         public bool AsksBeforeDeletingSeveral { get; init; }
@@ -115,6 +119,7 @@ public static class BackupDeleter
         var deleted = new List<BackupItem>();
         var failed = new List<Failure>();
         BackupItem? askAbout = null;
+        BackupDeleteWording.QuestionWords? words = null;
         var oneDriveKeeps = new List<BackupItem>();
         var elsewhereKeeps = new List<BackupItem>();
         var alreadyGone = new List<BackupItem>();
@@ -258,11 +263,12 @@ public static class BackupDeleter
                         alreadyGone.Add(item);
                         continue;
                     }
-                    if (notSent.Case == UndoNotSentCase.NoRecycleBin && askedList.Count == 1)
+                    if (notSent.Why is { } why && askedList.Count == 1)
                     {
                         // One backup on a drive with no Recycle Bin is asked
                         // about (round 6 Q2); nothing else is.
                         askAbout = item;
+                        words = BackupDeleteWording.OneBackupForGood(Path.GetFileName(item.FilePath), why);
                         continue;
                     }
                     failed.Add(new Failure(item, WhyNotSent(notSent, notMovedCount, action)));
@@ -307,7 +313,7 @@ public static class BackupDeleter
         {
             SharedMediaSweeping.Start(coursesDirectory);
         }
-        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, AlreadyGone = alreadyGone, DeletedOnlineOnly = deletedOnlineOnly };
+        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, Words = words, AlreadyGone = alreadyGone, DeletedOnlineOnly = deletedOnlineOnly };
     }
 
     /// <summary>

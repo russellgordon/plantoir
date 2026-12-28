@@ -142,7 +142,8 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         Assert.Equal(0, bin.Calls);
         Assert.True(IsAtItsPlace(), "Cancel leaves the archive: nothing was done before the question");
         Assert.Empty(journal.Read().Folded.Steps);
-        Assert.Equal("Are you sure you want to delete “" + ArchiveName + "”?", BackupDeleteWording.NoRecycleBinTitle(ArchiveName));
+        Assert.Equal(new BackupDeleteWording.QuestionWords("Are you sure you want to delete “" + ArchiveName + "”?",
+            "This drive does not use the Recycle Bin, so Undo can’t bring the archive back.\n\nIt will be deleted immediately."), outcome.Words);
 
         ArchiveDeleter.Outcome forGood = ArchiveDeleter.DeleteForGood(Item());
         Assert.True(forGood.Deleted);
@@ -152,7 +153,7 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         Assert.Empty(journal.Read().Folded.Steps);
     }
 
-    /// <summary>(3b) An archive over its drive's Recycle Bin limit: the same question, never handed to the call (Round 15 ruling 1).</summary>
+    /// <summary>(3b) An archive over its drive's Recycle Bin limit: the same question with the other reason, never handed to the call (Round 15 ruling 1).</summary>
     [Fact]
     public void AnArchiveOverTheLimitIsAskedAboutAndNeverHandedToTheCall()
     {
@@ -160,6 +161,8 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         var bin = new UndoStandInRecycleBin(BinFolder) { Limit = 4 };
         ArchiveDeleter.Outcome outcome = Delete(journal, bin);
         Assert.True(outcome.AskAboutDeletingForGood);
+        Assert.Equal(new BackupDeleteWording.QuestionWords("Are you sure you want to delete “" + ArchiveName + "”?",
+            "The archive is too big for the Recycle Bin, so Undo can’t bring it back.\n\nIt will be deleted immediately."), outcome.Words);
         Assert.Equal(0, bin.Calls);
         Assert.True(IsAtItsPlace());
         Assert.Empty(journal.Read().Folded.Steps);
@@ -254,7 +257,7 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
             Assert.DoesNotContain(asking, before);
         string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood)", StringComparison.Ordinal)..];
         // Win-10's question, the one helper every delete of one file asks through (Win-10 review MEDIUM 1).
-        Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;", question);
+        Assert.Contains("if (!await TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage, outcome.Words)) return;", question);
         Assert.Contains("ArchiveDeleter.DeleteForGood(item)", question);
         Assert.Contains("ShowError(BackupProblemTitle.DeletingArchive, problem)", body);
         Assert.Contains("ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));", body);

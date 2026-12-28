@@ -12,9 +12,10 @@ is decided exactly as before.
 archives kept online only), then `SidebarPane.TheTeacherChoseDeleteForGood`, the one dialog every
 such question uses. Its buttons, order and focus are untouched.
 
-**One archive and one backup later (277.1 is open).** Their `Outcome` gains a `Why`, read with
-`NotTakenByTheRecycleBin` for the one path; when that finds nothing, Windows itself refused late, which counts
-as "does not use the Recycle Bin". Their two callers then pass `words` to the same dialog.
+**One archive and one backup (ruling 281.4).** They say why too: the door gives the reason with the file it did
+not send (`UndoNotSent.Why`), each `Outcome` carries the question's `Words`, and their callers pass them to the
+same dialog. A delete for good that Windows itself refused late counts as "does not use the Recycle Bin". Proof:
+`vm-tools/guest/d27-281-one-archive-win-proof.json`; its rows 4, 8 and 12 stand for rows 3, 4 and 9 of the list below.
 
 **Guidance, read 2026-12-27.** Apple, Alerts: "As much as possible, describe what happened, the
 context in which it happened, and why."

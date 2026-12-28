@@ -324,8 +324,8 @@ public sealed class UndoTrashSeveralTests : IDisposable
         Assert.Equal([First, Fourth], outcome.Sent);
         Assert.Equal([Path.GetFileName(First), Path.GetFileName(Fourth)], bin.Asked);
         Assert.Equal(2, outcome.NotSent.Count);
-        Assert.Equal(new UndoNotSent(Second, UndoNotSentCase.NoRecycleBin), outcome.NotSent[0]);
-        Assert.Equal(new UndoNotSent(Third, UndoNotSentCase.NoRecycleBin), outcome.NotSent[1]);
+        Assert.Equal(new UndoNotSent(Second, UndoNotSentCase.NoRecycleBin) { Why = WhyNotInTheRecycleBin.TooBig }, outcome.NotSent[0]);
+        Assert.Equal(new UndoNotSent(Third, UndoNotSentCase.NoRecycleBin) { Why = WhyNotInTheRecycleBin.TooBig }, outcome.NotSent[1]);
         Assert.Equal(SecondBytes, BytesAt(Full(Second)));
         Assert.Equal([UndoOp.Trash, UndoOp.Trash], KindsOf(journal, outcome.Outcome.Seq!.Value));
     }
