@@ -123,6 +123,20 @@ public class CoverageTabUiTests
         catch { return []; }
     }
 
+    /// <summary>
+    /// Presses Tab once, and waits until the keyboard is on another control. What had it is read
+    /// before the press until a look names it: an unanswered look would differ from every later one.
+    /// </summary>
+    private static void PressTabUntilTheKeyboardMoves(DrivenApp app, int press)
+    {
+        int[] before = [];
+        DrivenApp.Until(() => (before = WhatHasTheKeyboard(app)).Length > 0, $"nothing had the keyboard before Tab {press}");
+        string from = string.Join(" in ", FocusedAndAbove(app));
+        Keyboard.Type(VirtualKeyShort.TAB);
+        bool hasMoved = Retry.WhileFalse(() => WhatHasTheKeyboard(app) is { Length: > 0 } now && !now.SequenceEqual(before), Patience).Result;
+        Assert.True(hasMoved, $"Tab {press} did not move the keyboard from {from}; it is now on {string.Join(" in ", FocusedAndAbove(app))}");
+    }
+
     /// <summary>Until the keyboard is, or is no longer, in the control of <paramref name="id"/>; a look that names nothing says neither.</summary>
     private static void WaitForTheKeyboard(DrivenApp app, string id, bool isThere) =>
         Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app) is { Count: > 0 } path && path.Contains(id) == isThere, Patience).Result,
@@ -292,9 +306,7 @@ public class CoverageTabUiTests
         PressMakeAgainWithSpace(app);
         for (int press = 0; press < 5; press++)
         {
-            int[] before = WhatHasTheKeyboard(app);
-            Keyboard.Type(VirtualKeyShort.TAB);
-            DrivenApp.Until(() => WhatHasTheKeyboard(app) is { Length: > 0 } now && !now.SequenceEqual(before), "Tab did not move the keyboard");
+            PressTabUntilTheKeyboardMoves(app, press + 1);
             Assert.DoesNotContain("coverageMakeAgainButton", FocusedAndAbove(app));
         }
         app.SelectCourse(Code);   // leaving the section ends the build
