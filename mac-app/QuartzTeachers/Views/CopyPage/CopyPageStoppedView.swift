@@ -40,7 +40,8 @@ struct CopyStoppedByAFullDisk: Equatable {
 }
 
 /// Those lines, above Cancel and Copy: a macOS table with one row per page, as
-/// `PicturesMissingSheet` lists pictures, and under it the sentence, in red.
+/// `PicturesMissingSheet` lists pictures, and under it the sentence, in red
+/// after the red mark (ruling 282.2).
 ///
 /// The table shows at most `mostRowsShown` rows and scrolls inside itself, so
 /// the sentence and the buttons are in sight however many pages there are
@@ -66,7 +67,7 @@ struct CopyPageStoppedView: View {
             if !stopped.rows.isEmpty {
                 pagesTable
             }
-            RefusedEntry.sentence(stopped.sentence)
+            StatusColour.blocking.sentence(stopped.sentence)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("copyPageProblem")
         }

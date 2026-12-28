@@ -164,7 +164,9 @@ struct SectionScheduleSheet: View {
 
             if let failure {
                 ScrollView {
-                    RefusedEntry.sentence(failure)
+                    // Selectable, so the mark sits beside the words and is
+                    // not copied with them.
+                    FailedLine(words: failure)
                         .font(.callout)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

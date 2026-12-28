@@ -66,8 +66,14 @@ struct AddSectionSheet: View {
         return .warning
     }
 
+    /// The line under the box: a refused number is red with no sign, because
+    /// the box wears the mark; an Add that failed has the mark before it
+    /// (ruling 282.2); a caution has its triangle.
     var lineUnderTheBox: Text {
-        return AddSectionSheet.line(entryProblem ?? " ", wornAs: entryProblemKind)
+        if let refusedNumber {
+            return RefusedEntry.sentence(refusedNumber)
+        }
+        return StatusColour.sentence(entryProblem ?? " ", wornAs: entryProblemKind)
     }
 
     var canAdd: Bool {
@@ -192,15 +198,6 @@ struct AddSectionSheet: View {
     }
 
     // MARK: - Functions
-
-    /// The line under the box: what stops the teacher is red with no sign
-    /// (ruling 221.2), and only a caution keeps its triangle.
-    static func line(_ words: String, wornAs kind: StatusColour?) -> Text {
-        if kind == .blocking {
-            return RefusedEntry.sentence(words)
-        }
-        return StatusColour.sentence(words, wornAs: kind)
-    }
 
     /// The stepper walks the typed number up and down, never below 1. An
     /// empty field steps to the suggested number rather than from nowhere.

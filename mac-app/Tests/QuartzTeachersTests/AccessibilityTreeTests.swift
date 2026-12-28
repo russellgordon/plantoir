@@ -265,26 +265,35 @@ final class AccessibilityTreeTests: XCTestCase {
         XCTAssertEqual(spinner.names, [AccessibilityNames.openingFolder])
     }
 
-    /// Copy a Page's problem line (D19) is a red sentence with no sign
-    /// (ruling 221.2, in place of the sign #994 gave it): the words alone say
-    /// that it is a problem, and they are what VoiceOver is handed.
-    func testCopyAPageProblemLineIsItsWordsAlone() throws {
+    /// Copy a Page's problem line (D19) has the red mark before its words
+    /// (ruling 282.2), so it is told apart by more than its red, and VoiceOver
+    /// is handed the words alone, not the symbol's name.
+    func testCopyAPageProblemLineIsNotColourAlone() throws {
         let sheet: String = try AccessibilityNamesTests.source("Views/CopyPage/CopyPageSheet.swift")
         XCTAssertNotNil(
-            sheet.range(of: "RefusedEntry.sentence(problem)"),
-            "Copy a Page's problem line is not drawn as a sheet's sentence"
+            sheet.range(of: "StatusColour.blocking.sentence(problem)"),
+            "Copy a Page's problem line is not drawn as a line that failed"
         )
 
         let words: String = "A page called Unit 1 is already there."
-        let read: AccessibilityTree = try tree(of: RefusedEntry.sentence(words).accessibilityIdentifier("copyPageProblem"))
+        let read: AccessibilityTree = try tree(of: StatusColour.blocking.sentence(words).accessibilityIdentifier("copyPageProblem"))
         let line: AccessibilityTree.Element = try XCTUnwrap(read.element(identifiedAs: "copyPageProblem"))
         XCTAssertEqual(line.value, words, "VoiceOver is not handed the sentence's words alone")
         XCTAssertTrue(line.label.isEmpty || line.label == words, "the line carries a name besides its words: \(line.label)")
 
-        // No sign is drawn: the sentence is as wide as its words.
-        let sentenceWidth: CGFloat = NSHostingView(rootView: RefusedEntry.sentence(words).fixedSize()).fittingSize.width
+        // The mark is drawn: the sentence is wider than its words alone.
+        let sentenceWidth: CGFloat = NSHostingView(rootView: StatusColour.blocking.sentence(words).fixedSize()).fittingSize.width
         let wordsWidth: CGFloat = NSHostingView(rootView: Text(words).fixedSize()).fittingSize.width
-        XCTAssertEqual(sentenceWidth, wordsWidth, accuracy: 0.5, "a sign is drawn before the words")
+        XCTAssertGreaterThan(sentenceWidth, wordsWidth + 8, "no mark is drawn before the words")
+    }
+
+    /// VoiceOver is handed the words of a line that failed, and not the mark.
+    func testTheMarkOfALineThatFailedIsNotRead() throws {
+        let words: String = "The dates could not be read."
+        let read: AccessibilityTree = try tree(of: FailedLine(words: words).accessibilityIdentifier("sectionScheduleFailure"))
+        let line: AccessibilityTree.Element = try XCTUnwrap(read.element(identifiedAs: "sectionScheduleFailure"))
+        XCTAssertTrue(line.value == words || line.label == words, "\(line.value) \(line.label)")
+        XCTAssertFalse("\(line.value) \(line.label)".contains("xclamation"))
     }
 
     // MARK: - The sidebar (#997)

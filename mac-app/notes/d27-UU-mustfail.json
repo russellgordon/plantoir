@@ -1,0 +1,210 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift",
+  "find": "StatusColour.blocking.sentence(problem)",
+  "replace": "RefusedEntry.sentence(problem)",
+  "classes": [
+   "AccessibilityTreeTests"
+  ],
+  "mustFail": [
+   "testCopyAPageProblemLineIsNotColourAlone"
+  ],
+  "breaks": "Copy a Page says what failed with no mark"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageStoppedView.swift",
+  "find": "StatusColour.blocking.sentence(stopped.sentence)",
+  "replace": "RefusedEntry.sentence(stopped.sentence)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testASheetsFailureIsDrawnWithTheMark"
+  ],
+  "breaks": "the full disk's sentence has no mark"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift",
+  "find": "StatusColour.blocking.sentence(entryProblem)",
+  "replace": "RefusedEntry.sentence(entryProblem)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testEveryLineThatSaysSomethingFailedIsLedByTheMark"
+  ],
+  "breaks": "Set School Year has no mark"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift",
+  "find": "StatusColour.blocking.sentence(failure)",
+  "replace": "RefusedEntry.sentence(failure)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testEveryLineThatSaysSomethingFailedIsLedByTheMark"
+  ],
+  "breaks": "a deploy that could not be scheduled has no mark"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift",
+  "find": "FailedLine(words: failure)",
+  "replace": "RefusedEntry.sentence(failure)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testEveryLineThatSaysSomethingFailedIsLedByTheMark"
+  ],
+  "breaks": "class dates that could not be read have no mark"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/UnitWordRenameSheet.swift",
+  "find": "(failure == nil ? RefusedEntry.sentence(sentence) : StatusColour.blocking.sentence(sentence))",
+  "replace": "RefusedEntry.sentence(sentence)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testASheetsFailureIsDrawnWithTheMark"
+  ],
+  "breaks": "a unit word rename that failed has no mark"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift",
+  "find": "(nameProblem == nil ? ",
+  "replace": "(nameProblem != nil ? ",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testALineThatIsEitherAsksWhichItIs"
+  ],
+  "breaks": "the folder's name refused has a mark, and a rename that failed none"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/ReferenceGroupNameSheet.swift",
+  "find": "(refusedName == nil ? ",
+  "replace": "(refusedName != nil ? ",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testALineThatIsEitherAsksWhichItIs"
+  ],
+  "breaks": "a refused group name has two marks"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/KeepACopyForReferenceSheet.swift",
+  "find": "(refusedName == nil ? ",
+  "replace": "(refusedName != nil ? ",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testALineThatIsEitherAsksWhichItIs"
+  ],
+  "breaks": "a copy that failed has no mark"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift",
+  "find": "(problemIsTheAnswer ? RefusedEntry.sentence(problem) : StatusColour.blocking.sentence(problem))",
+  "replace": "RefusedEntry.sentence(problem)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testASheetsFailureIsDrawnWithTheMark"
+  ],
+  "breaks": "a service that did not answer has no mark"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift",
+  "find": "creator.preparationProblem {\n                    StatusColour.blocking.",
+  "replace": "creator.preparationProblem {\n                    RefusedEntry.",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testEveryLineThatSaysSomethingFailedIsLedByTheMark"
+  ],
+  "breaks": "a course that could not be made has no mark"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift",
+  "find": "sectionNumbersProblem(sectionNumbersText) {\n            validationProblem = problem\n            aBoxIsMarkedForIt = true\n",
+  "replace": "sectionNumbersProblem(sectionNumbersText) {\n            validationProblem = problem\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testALineThatIsEitherAsksWhichItIs"
+  ],
+  "breaks": "what a box refuses has a second mark beside Create Course"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+  "find": "            return RefusedEntry.sentence(refusedNumber)",
+  "replace": "            return StatusColour.blocking.sentence(refusedNumber)",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testAddSectionsRefusedNumberHasNoSignAndItsFailureHasTheCircle"
+  ],
+  "breaks": "a refused number has two marks"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+  "find": "return StatusColour.sentence(entryProblem ?? \" \", wornAs: entryProblemKind)",
+  "replace": "return RefusedEntry.sentence(entryProblem ?? \" \")",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": [
+   "testAddSectionsRefusedNumberHasNoSignAndItsFailureHasTheCircle"
+  ],
+  "breaks": "an Add that failed has no mark"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Views/Helpers/StatusColour.swift",
+  "find": "                // Decorative: the words beside it say it all.\n                .accessibilityHidden(true)\n            Text(words)\n                .foregroundStyle(StatusColour.blocking.style)",
+  "replace": "                // Decorative: the words beside it say it all.\n                .accessibilityLabel(Text(\"Exclamation\"))\n            Text(words)\n                .foregroundStyle(StatusColour.blocking.style)",
+  "classes": [
+   "AccessibilityTreeTests"
+  ],
+  "mustFail": [
+   "testTheMarkOfALineThatFailedIsNotRead"
+  ],
+  "breaks": "VoiceOver reads the mark"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Views/Helpers/RefusedEntry.swift",
+  "find": "return Text(words)",
+  "replace": "return Text(\"\\(Image(systemName: symbolName)) \\(words)\")",
+  "classes": [
+   "RefusedEntryTests"
+  ],
+  "mustFail": [
+   "testTheSentenceHasNoSign"
+  ],
+  "breaks": "a refused entry's sentence has a second mark"
+ }
+]

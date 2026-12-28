@@ -72,6 +72,12 @@ struct KeepACopyForReferenceSheet: View {
         return problem
     }
 
+    /// Why the name typed is refused, for the box's mark: not a copy or a
+    /// replace that failed.
+    var refusedName: String? {
+        return whyNotWhateverItsName == nil ? entryProblem : nil
+    }
+
     /// The sentence shown under the box: what is wrong with the choices, or
     /// why the last replace did not happen.
     var sentenceShown: String? {
@@ -111,13 +117,13 @@ struct KeepACopyForReferenceSheet: View {
             LabeledContent("Folder name") {
                 TextField("", text: $folderName, prompt: Text("Folder name"))
                     .borderedTextField()
-                    .refusedEntry(whyNotWhateverItsName == nil ? entryProblem : nil)
+                    .refusedEntry(refusedName)
                     .accessibilityLabel(Text("Folder name"))
                     .accessibilityIdentifier("keepACopyFolderName")
             }
 
             if let sentenceShown {
-                RefusedEntry.sentence(sentenceShown)
+                (refusedName == nil ? StatusColour.blocking.sentence(sentenceShown) : RefusedEntry.sentence(sentenceShown))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("keepACopyProblem")
             }

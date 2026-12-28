@@ -164,6 +164,10 @@ struct NewCourseWizardView: View {
     @State var adoptedStructure: WizardStructure.Lists?
 
     @State var validationProblem: String?
+
+    /// `validationProblem` says again what a marked box says, so it has no
+    /// mark of its own (ruling 282.2; rulings 206 and 207).
+    @State var aBoxIsMarkedForIt: Bool = false
     @State var hasStarted: Bool = false
 
     /// "Keep this course for reference" (#572): the course goes straight
@@ -1089,16 +1093,16 @@ struct NewCourseWizardView: View {
                 Spacer()
 
                 if let validationProblem {
-                    RefusedEntry.sentence(validationProblem)
+                    (aBoxIsMarkedForIt ? RefusedEntry.sentence(validationProblem) : StatusColour.blocking.sentence(validationProblem))
                         .font(.callout)
                         .accessibilityIdentifier("createCourseProblem")
                 }
                 if let problem = creator.preparationProblem {
-                    RefusedEntry.sentence(problem)
+                    StatusColour.blocking.sentence(problem)
                         .font(.callout)
                 }
                 if let problem = creator.finishingProblem {
-                    RefusedEntry.sentence(problem)
+                    StatusColour.blocking.sentence(problem)
                         .font(.callout)
                         .accessibilityIdentifier("referenceCourseNotMade")
                 }
@@ -2125,6 +2129,7 @@ struct NewCourseWizardView: View {
     /// Adds the example course. Nothing else on this form is needed for it.
     func startExampleInstall() {
         validationProblem = nil
+        aBoxIsMarkedForIt = false
         guard let workspaceURL = workspace.workspaceURL else {
             validationProblem = "Choose a working folder first."
             return
@@ -2145,6 +2150,7 @@ struct NewCourseWizardView: View {
     ///   Create itself passes nothing, and asks when it has to.
     func startCreation(answer: ReferenceReplacer.Answer? = nil) {
         validationProblem = nil
+        aBoxIsMarkedForIt = false
 
         let code: String = courseCode.trimmingCharacters(in: .whitespaces).uppercased()
         if code.isEmpty {
@@ -2154,10 +2160,12 @@ struct NewCourseWizardView: View {
         // The same check the live warning under the field uses.
         if let problem = courseCodeProblem {
             validationProblem = problem
+            aBoxIsMarkedForIt = true
             return
         }
         if let problem = NewCourseWizardView.sectionNumbersProblem(sectionNumbersText) {
             validationProblem = problem
+            aBoxIsMarkedForIt = true
             return
         }
         // The same check the caption under the field shows. Refused here as
@@ -2165,6 +2173,7 @@ struct NewCourseWizardView: View {
         // can read back — built, and then recognised by nothing.
         if let problem = ClassPageTerm.problem(with: unitWord) {
             validationProblem = problem
+            aBoxIsMarkedForIt = true
             return
         }
         // The club's class-pages folder is typed into a field of its own
@@ -2175,6 +2184,7 @@ struct NewCourseWizardView: View {
             classFolderName, perSectionFolders: perSectionFolders
         ) {
             validationProblem = problem
+            aBoxIsMarkedForIt = true
             return
         }
         guard let workspaceURL = workspace.workspaceURL else {

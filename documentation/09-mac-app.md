@@ -2021,15 +2021,22 @@ problem that stops carries the filled red circle with an exclamation mark,
 (ruling 221.16: "Something went wrong", a course that cannot come across; a
 place a deploy could not reach wears a plain cross instead, `xmark` in the
 primary label colour, as on Windows, ruling 223.14, beside a plain `checkmark`
-of the same bold weight and colour for a place that worked, ruling 225.G3), and **no sign in a sheet still being filled
-in** (ruling 221.2: Copy a Page, New Course, Schedule a Deploy) or **in a
-task's panel that says how it ended** (ruling 221.3: the website builder that
+of the same bold weight and colour for a place that worked, ruling 225.G3), and
+before **a line that says something failed in a
+sheet still being filled in** (ruling 282.2, in place of 221.2's "without the
+sign": a rename, a copy, a group, a course or a section that failed when it was
+tried, class dates that could not be read, a token that could not be saved), so
+that colour alone never tells a failure from a waiting line's grey. There is
+**no sign in a task's panel that says how it ended** (ruling 221.3: the website builder that
 could not start, a share not put back, plans that may still be open: the bold
-sentence, then the smaller text). There the words say that something is wrong,
+sentence, then the smaller text). There bold words say that something is wrong,
 so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
-cannot be added is red with no sign, a remark about one that can is orange
-with the triangle). A line that only says why the button is greyed (Add Section,
+cannot be added is red with no sign, because its box wears the mark; an Add that
+failed has the red circle; a remark about a number that can be added is orange
+with the triangle). Two red sentences have no sign because nothing was tried yet:
+that no course is ticked to import, and why a deploy cannot be scheduled as
+chosen (`savingSettings.refusedEntry.notMarked`). A line that only says why the button is greyed (Add Section,
 Copy a Page) is no problem: it is secondary grey, with no sign (ruling 281.3).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
@@ -2039,8 +2046,9 @@ in red with no symbol. It is drawn in one place, `RefusedEntry`
 (`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
 `RefusedEntry.sentence` under it. What is typed in such a box starts at the
 leading edge, or the mark would cover it in a form. Trouble that no change to
-the box would put right marks no box; its sentence is `RefusedEntry.sentence`
-too.
+the box would put right marks no box; its sentence is
+`StatusColour.blocking.sentence`, or `FailedLine` where the words can be
+selected and copied.
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
@@ -26234,8 +26242,8 @@ repetitive animations".
   checklist names each destination's state ("Waiting", "Deploying",
   "Done", "Failed", `DeployDestinationChecklist.stateName`) and reads as
   one element per destination. Copy a Page's problem line is
-  `RefusedEntry.sentence`: red, with no symbol (ruling 221.2), so the words
-  themselves say what is wrong, and VoiceOver hears the same words. Plan Share's three status lines that say a share
+  `StatusColour.blocking.sentence`: red, after the red circle (ruling 282.2),
+  and VoiceOver hears the words alone. Plan Share's three status lines that say a share
   may not be what the teacher expects (the last share did not finish, Stop
   Sharing not confirmed, the new password not in use yet) are
   `StatusColour.warning.sentence`: the caution's orange and triangle. They

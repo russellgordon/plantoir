@@ -9,11 +9,12 @@ import SwiftUI
 /// going ahead** (a name already taken, a form that will not submit, an act
 /// that failed), **orange for a caution they can go past** (dates before
 /// today). A caution always carries its symbol; a problem that stops carries
-/// the red mark beside a row of a list and on a status line, and no symbol in
-/// a sheet still being filled in (`RefusedEntry.sentence`, ruling 221.2).
-/// There the words themselves say what is wrong, so colour is never the only
-/// sign (HIG, Color: "Avoid relying solely on color to differentiate between
-/// objects, indicate interactivity, or communicate essential information").
+/// the red mark, beside a row of a list, on a status line and, when something
+/// failed, in a sheet still being filled in (ruling 282.2). What a box refuses
+/// has the mark in the box and none before its sentence (`RefusedEntry`), so
+/// colour is never the only sign (HIG, Color: "Avoid relying solely on color to
+/// differentiate between objects, indicate interactivity, or communicate
+/// essential information").
 ///
 /// The values live in the asset catalog (`StatusColours.xcassets`,
 /// `StatusWarning`, `StatusBlocking` and `StatusFinished`), each with Any, Dark, and High
@@ -125,9 +126,8 @@ enum StatusColour {
     /// modifiers each place already gives it (font, wrapping, identifier)
     /// keep working, and it wraps as a sentence does. VoiceOver hears the
     /// sentence alone, exactly as before. Not for text a teacher can select
-    /// and copy, because the symbol would be copied with it; and, for a
-    /// problem that stops, only beside a row of a list or on a status line: in
-    /// a sheet still being filled in, use `RefusedEntry.sentence` (ruling 221.2).
+    /// and copy, because the symbol would be copied with it (`FailedLine`); nor
+    /// for the sentence of a box that wears the mark (`RefusedEntry.sentence`).
     func sentence(_ words: String) -> Text {
         let symbol: Image = Image(systemName: symbolName)
         return Text("\(symbol) \(words)")
@@ -244,5 +244,29 @@ struct StatusStyle: ShapeStyle {
             return Color(nsColor: NSColor.alternateSelectedControlTextColor)
         }
         return Color(kind.assetName)
+    }
+}
+
+/// A line that says something failed, whose words can be selected and copied:
+/// the red mark stands beside the words rather than inside them, so a copy
+/// carries the words alone (ruling 282.2).
+struct FailedLine: View {
+
+    // MARK: - Stored properties
+
+    let words: String
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: StatusColour.blocking.symbolName)
+                .foregroundStyle(StatusColour.blocking.style)
+                // Decorative: the words beside it say it all.
+                .accessibilityHidden(true)
+            Text(words)
+                .foregroundStyle(StatusColour.blocking.style)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

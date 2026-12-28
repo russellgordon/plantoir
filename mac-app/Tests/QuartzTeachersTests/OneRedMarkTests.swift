@@ -2,9 +2,10 @@ import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
-/// The one red mark (rulings 221.2, 221.3 and 221.16): a sheet's sentence and
-/// a task's panel have no sign, and a row or a line has the red circle with an
-/// exclamation mark. The sign with a cross is nowhere. A place a deploy could
+/// The one red mark (rulings 221.3, 221.16 and 282.2): a line that says
+/// something failed has the red circle with an exclamation mark, on a row, on a
+/// status line and in a sheet; what a box refuses, and a task's panel, have no
+/// sign before the words. The sign with a cross is nowhere. A place a deploy could
 /// not reach is the one row without the circle: it wears a cross (223.14).
 @MainActor
 final class OneRedMarkTests: XCTestCase {
@@ -55,11 +56,13 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertTrue(panel.contains("Label(\"Cancelling…\", systemImage: \"xmark.circle\")"))
     }
 
-    /// Only a row of a list and a status line lead a red sentence with the
-    /// mark. A new place is added here when it is one of those; a sheet that
-    /// is being filled in says it with `RefusedEntry.sentence`.
-    func testOnlyRowsAndStatusLinesLeadARedSentenceWithTheMark() throws {
+    /// Every line that says something failed is led by the mark: on a row of
+    /// a list, on a status line, and in a sheet still being filled in (ruling
+    /// 282.2). A new one is added here; what a box refuses is
+    /// `RefusedEntry.sentence`, which `RefusedEntryTests` counts.
+    func testEveryLineThatSaysSomethingFailedIsLedByTheMark() throws {
         let expected: [String: Int] = [
+            // Rows and status lines.
             "WorkspacePickerView.swift": 1,
             "AssistantSettingsView.swift": 1,
             "AssistSupportingViews.swift": 1,
@@ -67,16 +70,132 @@ final class OneRedMarkTests: XCTestCase {
             "TaskProgressView.swift": 1,
             "ImportCoursesForReferenceSheet.swift": 3,
             "CourseSettingsView.swift": 2,
+            // Sheets still being filled in.
+            "CopyPageSheet.swift": 1,
+            "CopyPageStoppedView.swift": 1,
+            "CredentialRequestSheet.swift": 1,
+            "KeepACopyForReferenceSheet.swift": 1,
+            "NewCourseWizardView.swift": 3,
+            "ReferenceGroupNameSheet.swift": 1,
+            "ScheduleDeploySheet.swift": 1,
+            "SetSchoolYearSheet.swift": 1,
+            "StringListEditorView.swift": 1,
+            "UnitWordRenameSheet.swift": 1,
         ]
+        let found: [String: Int] = try OneRedMarkTests.places(of: "StatusColour.blocking.sentence(")
+        XCTAssertEqual(found, expected)
+        // Its words can be copied, so the mark is beside them. (Add Section's
+        // line asks `StatusColour.sentence(_:wornAs:)`, tested below.)
+        XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: failure)"), ["SectionScheduleSheet.swift": 1])
+    }
+
+    /// Red with no mark, where no box wears it either: the two sentences the
+    /// contract names, said before anything was tried.
+    func testTwoSentencesWithNoBoxHaveNoMark() throws {
+        let sentences: [String: Int] = try OneRedMarkTests.places(of: "RefusedEntry.sentence(")
+        let boxes: [String: Int] = try OneRedMarkTests.places(of: ".refusedEntry(")
+        var withNoBox: [String] = []
+        for file in sentences.keys where boxes[file] == nil && file != "RefusedEntry.swift" {
+            withNoBox.append(file)
+        }
+        XCTAssertEqual(withNoBox.sorted(), ["ImportCoursesForReferenceSheet.swift", "ScheduleDeploySheet.swift"])
+        XCTAssertEqual(sentences["ImportCoursesForReferenceSheet.swift"], 1)
+        XCTAssertEqual(sentences["ScheduleDeploySheet.swift"], 1)
+    }
+
+    /// Where one line says what a box refuses and what failed, the mark is
+    /// before what failed alone.
+    func testALineThatIsEitherAsksWhichItIs() throws {
+        let asks: [String: String] = [
+            "Views/CourseSettings/UnitWordRenameSheet.swift":
+                "(failure == nil ? RefusedEntry.sentence(sentence) : StatusColour.blocking.sentence(sentence))",
+            "Views/CourseSettings/StringListEditorView.swift":
+                "(nameProblem == nil ? StatusColour.blocking.sentence(sentence) : RefusedEntry.sentence(sentence))",
+            "Views/Wizard/ReferenceGroupNameSheet.swift":
+                "(refusedName == nil ? StatusColour.blocking.sentence(problem) : RefusedEntry.sentence(problem))",
+            "Views/Wizard/KeepACopyForReferenceSheet.swift":
+                "(refusedName == nil ? StatusColour.blocking.sentence(sentenceShown) : RefusedEntry.sentence(sentenceShown))",
+            "Views/Console/CredentialRequestSheet.swift":
+                "(problemIsTheAnswer ? RefusedEntry.sentence(problem) : StatusColour.blocking.sentence(problem))",
+            "Views/Wizard/NewCourseWizardView.swift":
+                "(aBoxIsMarkedForIt ? RefusedEntry.sentence(validationProblem) : StatusColour.blocking.sentence(validationProblem))",
+        ]
+        for (file, look) in asks {
+            XCTAssertTrue(try AccessibilityNamesTests.source(file).contains(look), file)
+        }
+        // New Course says again what its four boxes refuse, and only that.
+        let wizard: String = try AccessibilityNamesTests.source("Views/Wizard/NewCourseWizardView.swift")
+        XCTAssertEqual(AccessibilityNamesTests.count(
+            of: "validationProblem = problem\n", followedWithin: 40, by: "aBoxIsMarkedForIt = true", in: wizard
+        ), 4)
+        XCTAssertEqual(wizard.components(separatedBy: "aBoxIsMarkedForIt = true").count - 1, 4)
+        XCTAssertEqual(wizard.components(separatedBy: "        aBoxIsMarkedForIt = false").count - 1, 2)
+    }
+
+    /// The sheets themselves, drawn: a rename that failed, a service that did
+    /// not answer, dates that could not be read and a full disk have the
+    /// circle; the same words about what a box refuses have only the box's.
+    func testASheetsFailureIsDrawnWithTheMark() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        // One thin letter, so nearly all that is red is the mark.
+        let words: String = "l"
+        let alone: Int = try colouredPixels(in: AnyView(RefusedEntry.sentence(words)))
+        XCTAssertLessThan(alone, 80)
+
+        let rename: UnitWordRenameSheet = UnitWordRenameSheet(
+            course: made.course, onRenamed: { (_: String) in }, proposedWord: "Module", failure: words
+        )
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(rename)), alone + 80, "a rename that failed")
+        let nothingWrong: UnitWordRenameSheet = UnitWordRenameSheet(
+            course: made.course, onRenamed: { (_: String) in }, proposedWord: "Module"
+        )
+        XCTAssertEqual(try colouredPixels(in: AnyView(nothingWrong)), 0, "nothing is wrong")
+
+        let noAnswer: CredentialRequestSheet = CredentialRequestSheet(
+            request: CredentialRequest.netlifyToken, problem: words, onSend: { (_: String) in }, onCancel: {}
+        )
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(noAnswer)), alone + 80, "a service that did not answer")
+
+        let fullDisk: CopyStoppedByAFullDisk = try XCTUnwrap(CopyStoppedByAFullDisk(lines: [words]))
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(CopyPageStoppedView(stopped: fullDisk))), alone + 80, "a full disk")
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(FailedLine(words: words))), alone + 80, "class dates")
+    }
+
+    /// The mark is before the words, on their first line, and long words wrap
+    /// to the width they are given, at a large text size too.
+    func testTheMarkKeepsToTheFirstLineOfWordsThatWrap() {
+        let long: String = "The course could not be renamed, because another program has one of its pages open. Close it, then try again."
+        for size in [CGFloat(13), CGFloat(30)] {
+            let words: Text = Text(long).font(.system(size: size))
+            let marked: Text = StatusColour.blocking.sentence(long).font(.system(size: size))
+            let line: CGFloat = NSHostingView(rootView: Text("l").font(.system(size: size)).fixedSize()).fittingSize.height
+            let plainHeight: CGFloat = height(of: words)
+            XCTAssertGreaterThan(plainHeight, line * 1.5, "the words wrap")
+            XCTAssertLessThanOrEqual(height(of: marked), plainHeight + line * 1.5, "\(size)")
+            let beside: CGFloat = height(of: FailedLine(words: long).font(.system(size: size)))
+            XCTAssertLessThanOrEqual(beside, plainHeight + line * 1.5, "\(size)")
+        }
+    }
+
+    /// Which files of the app have a piece of code, and how many times.
+    static func places(of code: String) throws -> [String: Int] {
         var found: [String: Int] = [:]
         for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
             let source: String = try String(contentsOf: file, encoding: .utf8)
-            let count: Int = source.components(separatedBy: "StatusColour.blocking.sentence(").count - 1
+            let count: Int = source.components(separatedBy: code).count - 1
             if count > 0 {
                 found[file.lastPathComponent] = count
             }
         }
-        XCTAssertEqual(found, expected)
+        return found
+    }
+
+    /// How tall a view is, 420 points wide.
+    func height(of view: some View) -> CGFloat {
+        return NSHostingView(rootView: view.frame(width: 420, alignment: .leading).fixedSize(horizontal: false, vertical: true)).fittingSize.height
     }
 
     /// The three panels a task ends badly in: nothing in them has a colour,
@@ -89,15 +208,11 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertGreaterThan(try colouredPixels(in: AnyView(StatusColour.blocking.sentence("Words"))), 20, "the count sees a red sentence")
     }
 
-    /// Add Section draws a stop and a caution on the same line: only the stop
-    /// has no sign. Both of its stops are drawn as one: a number refused, and
-    /// a press of Add that failed.
-    func testAddSectionsStopHasNoSignAndItsCautionKeepsItsTriangle() throws {
-        let words: String = "Section 2 of ICS3U already exists."
-        let plain: CGFloat = width(of: Text(words))
-        XCTAssertEqual(width(of: AddSectionSheet.line(words, wornAs: .blocking)), plain, accuracy: 0.5, "a sign before a stop")
-        XCTAssertGreaterThan(width(of: AddSectionSheet.line(words, wornAs: .warning)), plain + 8, "no triangle before a caution")
-
+    /// Add Section's one line: a number refused has no sign, because its box
+    /// wears the mark; a press of Add that failed has the circle (ruling
+    /// 282.2); and with nothing to say it has neither.
+    func testAddSectionsRefusedNumberHasNoSignAndItsFailureHasTheCircle() throws {
+        let words: String = "Section 2 of ICS3U could not be added."
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         defer {
             try? FileManager.default.removeItem(at: made.root)
@@ -106,10 +221,15 @@ final class OneRedMarkTests: XCTestCase {
             course: made.course, onAdd: { (_: Int) in }, entry: "77", addProblem: words
         )
         XCTAssertEqual(pressed.entryProblemKind, .blocking)
+        XCTAssertNil(pressed.refusedNumber, "the box is marked for an Add that failed")
+        XCTAssertGreaterThan(width(of: pressed.lineUnderTheBox), width(of: Text(words)) + 8, "no circle before a failure")
         let refused: AddSectionSheet = AddSectionSheet(course: made.course, onAdd: { (_: Int) in }, entry: "0")
         XCTAssertEqual(refused.entryProblemKind, .blocking)
+        let why: String = try XCTUnwrap(refused.refusedNumber)
+        XCTAssertEqual(width(of: refused.lineUnderTheBox), width(of: Text(why)), accuracy: 0.5, "a sign before a refused number")
         let addable: AddSectionSheet = AddSectionSheet(course: made.course, onAdd: { (_: Int) in }, entry: "77")
         XCTAssertNil(addable.entryProblemKind)
+        XCTAssertEqual(width(of: addable.lineUnderTheBox), width(of: Text(" ")), accuracy: 0.5)
     }
 
     /// While a change of the course holds it, Add Section's line that says why
@@ -280,7 +400,7 @@ final class OneRedMarkTests: XCTestCase {
     }
 
     /// `savingSettings.refusedEntry.notMarked` says the same.
-    func testTheContractSaysASheetsSentenceHasNoSign() throws {
+    func testTheContractSaysALineThatFailedHasTheMark() throws {
         let url: URL = ActivityTrailWiringTests.productSourceFolderURL()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("contracts/shared-rules.json")
@@ -290,7 +410,8 @@ final class OneRedMarkTests: XCTestCase {
         let savingSettings: [String: Any] = try XCTUnwrap(rules["savingSettings"] as? [String: Any])
         let refusedEntry: [String: Any] = try XCTUnwrap(savingSettings["refusedEntry"] as? [String: Any])
         let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
-        XCTAssertTrue(notMarked.contains("in the same red, with NO sign before it (ruling 221.2)"), notMarked)
+        XCTAssertTrue(notMarked.contains("a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2"), notMarked)
+        XCTAssertTrue(notMarked.contains("With no sign, as before: the sentence of a refused entry"), notMarked)
         XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
         XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one, with one exception"), notMarked)
         XCTAssertTrue(notMarked.contains("The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."), notMarked)

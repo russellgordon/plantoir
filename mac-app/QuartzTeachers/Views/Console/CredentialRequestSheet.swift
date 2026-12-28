@@ -124,7 +124,7 @@ struct CredentialRequestSheet: View {
                 }
                 .accessibilityIdentifier("credentialBusy")
             } else if let problem {
-                RefusedEntry.sentence(problem)
+                (problemIsTheAnswer ? RefusedEntry.sentence(problem) : StatusColour.blocking.sentence(problem))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("credentialProblem")

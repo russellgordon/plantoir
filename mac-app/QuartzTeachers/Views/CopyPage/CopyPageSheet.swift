@@ -220,7 +220,7 @@ struct CopyPageSheet: View {
             }
 
             if let problem {
-                RefusedEntry.sentence(problem)
+                StatusColour.blocking.sentence(problem)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("copyPageProblem")
             }

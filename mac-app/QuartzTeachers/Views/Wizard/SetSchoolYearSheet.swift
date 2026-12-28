@@ -83,7 +83,7 @@ struct SetSchoolYearSheet: View {
             .disabled(setWait.isWaiting)
 
             if let entryProblem {
-                RefusedEntry.sentence(entryProblem)
+                StatusColour.blocking.sentence(entryProblem)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("setSchoolYearProblem")
             }
