@@ -2920,6 +2920,7 @@ public sealed partial class SidebarPane : UserControl
                                                           () => TheFolderMovedUnderThisConfirmation(folder),
                                                           behind => _window.TryTheFrontPageAgainAfterGetReady(folder, behind),
                                                           behind => _window.RememberTheFrontPageAfterGetReady(folder, course.Code, section, behind),
+                                                          StartOfYearListShown.FromTheMenu,
                                                           askForTheFolder: _window.AskForTheFolderAsync, showInTurn: ShowWhenTheSlotIsFree,
                                                           theFrontPageWasLeft: behind => _window.TheFrontPageWasLeftAfterGetReady(folder, behind));
         await SayAfterStartOfYear(said);

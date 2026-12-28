@@ -75,6 +75,24 @@ public sealed record StartOfYearOutcome(
     public string? CopyToReplace { get; init; }
 }
 
+/// <summary>
+/// What Get Ready's list is shown with. Shown again, because the section
+/// changed after Try Again was pressed, it says so and still knows the copy to
+/// replace (#1068, <c>savesOfSeveralPages.theCopyOfTheCourse</c>: "The same
+/// holds when the plan has changed and is shown first").
+/// </summary>
+/// <param name="Notice">Said above the list; null the first time.</param>
+/// <param name="CopyToReplace">The copy its Go saves a new one in place of; null when there is none.</param>
+public sealed record StartOfYearListShown(string? Notice, string? CopyToReplace)
+{
+    /// <summary>The list as the menu command shows it.</summary>
+    public static StartOfYearListShown FromTheMenu => new(null, null);
+
+    /// <summary>The list shown again as it stands now.</summary>
+    /// <param name="copyToReplace">What the stopped Go left: <see cref="StartOfYearOutcome.CopyToReplace"/>.</param>
+    public StartOfYearListShown Again(string? copyToReplace) => new(StartOfYearWording.ChangedSinceShown, copyToReplace);
+}
+
 public sealed partial class AssistWorkspace
 {
     /// <summary>

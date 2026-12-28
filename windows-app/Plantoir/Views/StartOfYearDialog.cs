@@ -27,6 +27,7 @@ public static class StartOfYearDialog
     /// <param name="tryTheFrontPageAgain">Changes the front page alone (#1175): what is still so, null once it is right.</param>
     /// <param name="rememberTheFrontPage">Tells the window's own commands how the front page followed Go: left behind, or null once it is right.</param>
     /// <param name="theFrontPageWasLeft">Tells the window's own commands that Done left it refused, and the course remembers it.</param>
+    /// <param name="list">What the list is shown with. Required, so a list shown again cannot leave it out.</param>
     /// <param name="askForTheFolder">The window's door (#1068, ruling 225.5). Null: the folder is taken to be there.</param>
     /// <param name="showInTurn">Shows the list again after Try Again found the section changed: it waits its turn, so it is never lost to another dialog. Null: <paramref name="show"/>.</param>
     public static async Task<string?> OfferAsync(string folder, Course course, int section,
@@ -34,10 +35,9 @@ public static class StartOfYearDialog
                                                  Func<bool> folderMovedMeanwhile,
                                                  Func<FrontPageStillShows, Task<FrontPageStillShows?>> tryTheFrontPageAgain,
                                                  Func<FrontPageStillShows?, Task> rememberTheFrontPage,
-                                                 string? notice = null,
+                                                 StartOfYearListShown list,
                                                  Func<ContentDialog, Task<ContentDialogResult?>>? showInTurn = null,
                                                  Func<Task<WhereTheFolderIs>>? askForTheFolder = null,
-                                                 string? copyToReplace = null,
                                                  Action<FrontPageStillShows>? theFrontPageWasLeft = null)
     {
         askForTheFolder ??= () => Task.FromResult(WhereTheFolderIs.Here);
@@ -59,8 +59,8 @@ public static class StartOfYearDialog
             {
                 case WhereTheFolderIs.Away: return null;
                 case WhereTheFolderIs.BackAgain:
-                    return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, notice,
-                                            showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);
+                    return await OfferAsync(folder, course, section, show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, list,
+                                            showInTurn, askForTheFolder, theFrontPageWasLeft: theFrontPageWasLeft);
             }
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 $"did not get ready for the start of the year from the app — nothing was changed ({(proposal.Plan.First is null ? "noFirstClass" : "nothingToDo")})",
@@ -75,7 +75,7 @@ public static class StartOfYearDialog
         try { scheduledFor = TaskScheduling.NextRun(folder, course.Code, section); } catch { }
         var sheet = StartOfYearSheet.Make(proposal.Plan, DateOnly.FromDateTime(DateTime.Now), scheduledFor,
             workspace.StartOfYearPagesWithNoRoom(course.Code, section, proposal.Plan), course.Configuration.ClassNoun);
-        if (notice is not null) sheet = sheet with { Warnings = [notice, .. sheet.Warnings] };
+        if (list.Notice is { } notice) sheet = sheet with { Warnings = [notice, .. sheet.Warnings] };
         var dialog = new ContentDialog
         {
             Title = StartOfYearWording.Fill(StartOfYearWording.SheetTitle, ("course", course.Code), ("section", section.ToString())),
@@ -111,6 +111,8 @@ public static class StartOfYearDialog
         // stopped Go saved, and whether the section has changed since the list
         // was read, when the list as it stands now is shown in place of this one.
         string? copyForTryAgain = null;
+        // One saved before another change finished: the next Go saves a new one in its place.
+        string? copyToReplace = list.CopyToReplace;
         bool changedSinceShown = false;
         // The copy itself could not be saved (ruling 222.2): Try Again has none to use, so Go saves it afresh.
         BackupStopped? backupStopped = null;
@@ -323,8 +325,8 @@ public static class StartOfYearDialog
         if (goIsRunning) windowHasGone = true;
         else LeaveTheFrontPage();
         if (changedSinceShown)
-            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,
-                                    showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);
+            return await OfferAsync(folder, course, section, showInTurn ?? show, folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, list.Again(copyToReplace),
+                                    showInTurn, askForTheFolder, theFrontPageWasLeft: theFrontPageWasLeft);
         if (left is not null)
         {
             // Not Now, Escape, or the window went: the section's banner says it.

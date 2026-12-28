@@ -2340,6 +2340,7 @@ RUNNER_PAGE="$WORKING_FOLDER/courses/$COURSE/section$SECTION/Runner Deploy Check
 # alone, and a hidden original is always moved back. So a run killed half way
 # is put right by the NEXT run's preflight, and no failure on the way can
 # cost the course its real records (Windows' Opus review of the same code).
+# BEGIN first_publish_state
 FIRST_PUBLISH_STATE=(
   "$WORKING_FOLDER/courses/.internal/profile.json"
   "$WORKING_FOLDER/courses/_secrets/profile.json"
@@ -2373,13 +2374,23 @@ first_publish_surname() {  # the surname the run that wrote the sentinel used, o
   awk -F '\t' '$1 == "surname" { v = $2 } END { if (v != "") print v }' "$FIRST_PUBLISH_SENTINEL"
 }
 restore_first_publish_state() {
-  local path hidden safe recorded line surname
+  local path hidden safe recorded line surname known
+  local paths=("${FIRST_PUBLISH_STATE[@]}")
   first_publish_anything_hidden || return 0
   # The surname of the run that hid these records - this run's, or a killed
   # earlier run's - never the current run's guess. Empty (a sentinel written
   # before #699's fixes, or none at all) means no site is deleted, only named.
   surname=$(first_publish_surname)
-  for path in "${FIRST_PUBLISH_STATE[@]}"; do
+  # The killed run may have been for ANOTHER course or section: the paths its
+  # sentinel names are put back too, or removing the sentinel would forget them.
+  if [ -f "$FIRST_PUBLISH_SENTINEL" ]; then
+    while IFS=$'\t' read -r recorded path; do
+      case "$recorded" in hidden|absent) ;; *) continue ;; esac
+      for known in "${FIRST_PUBLISH_STATE[@]}"; do [ "$known" = "$path" ] && continue 2; done
+      paths+=("$path")
+    done <"$FIRST_PUBLISH_SENTINEL"
+  fi
+  for path in "${paths[@]}"; do
     hidden="$path.verify-deploy-hidden"
     safe=false; [ -e "$hidden" ] && safe=true
     recorded=$(first_publish_recorded "$path")
@@ -2420,6 +2431,15 @@ PY2
 }
 hide_first_publish_state() {
   local path
+  # A hidden original already there is the only copy of the course's own
+  # record: refused before anything is moved, and before the sentinel of the
+  # run that hid it is written over.
+  for path in "${FIRST_PUBLISH_STATE[@]}"; do
+    if [ -e "$path.verify-deploy-hidden" ]; then
+      echo "$path.verify-deploy-hidden is still there from a run that was stopped, and it is the section's own record (move it back by hand, then run this again)"
+      return 1
+    fi
+  done
   printf 'surname\t%s\n' "$SURNAME" >"$FIRST_PUBLISH_SENTINEL" \
     || { echo "could not write $FIRST_PUBLISH_SENTINEL"; return 1; }
   for path in "${FIRST_PUBLISH_STATE[@]}"; do
@@ -2432,6 +2452,7 @@ hide_first_publish_state() {
   done
   return 0
 }
+# END first_publish_state
 # Deletes the sites a first publish made, through each host's own API, so a
 # release's first-publish run leaves nothing on the accounts. Only a site whose
 # record deploy.py wrote while the originals were hidden (collected by the
@@ -2505,12 +2526,16 @@ restore_what_was_borrowed() {
 # recipe, its destinations and its sites. Refused BEFORE the trap below is
 # armed, so a refusal cannot run the trap's pkill against the teacher's
 # own preview (#665 implementation review).
+# BEGIN teaching_folder
 CANONICAL_FOLDER=$(cd "$WORKING_FOLDER" 2>/dev/null && /bin/pwd -P)
 CLASS_WEBSITES=$(cd "$HOME/Desktop/Class Websites" 2>/dev/null && /bin/pwd -P)
-if [ -n "$CANONICAL_FOLDER" ] && [ "$CANONICAL_FOLDER" = "$CLASS_WEBSITES" ]; then
+# By its name wherever it stands, in any case, as verify-deploy.ps1 refuses it.
+FOLDER_NAME=$(basename "$CANONICAL_FOLDER" | tr 'A-Z' 'a-z')
+if [ -n "$CANONICAL_FOLDER" ] && { [ "$CANONICAL_FOLDER" = "$CLASS_WEBSITES" ] || [ "$FOLDER_NAME" = "class websites" ]; }; then
   echo "  ❌ $WORKING_FOLDER is the teaching folder (Class Websites); run this against a test folder"
   exit 1
 fi
+# END teaching_folder
 # INT and TERM EXIT, and the EXIT trap puts things back once. A trap on INT
 # that only restored would return to the script, which then kept publishing -
 # as repeat publishes to the section's own sites, against addresses the
@@ -2538,12 +2563,18 @@ else
 fi
 CF_ACCOUNT=$(security find-generic-password -s "containerized-quartz-cloudflare-account" -w 2>/dev/null || echo "")
 
+# BEGIN first_publish_preflight
 if first_publish_anything_hidden; then
   restore_first_publish_state
   delete_sites_made
-  ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
   for line in ${SITES_REPORT[@]+"${SITES_REPORT[@]}"}; do echo "    $line"; done
   SITES_REPORT=()
+  if first_publish_anything_hidden; then
+    echo "  ❌ A FIRST-publish run before this one was stopped half way, and the section's own records could not all be put back."
+    echo "     Nothing was published. Move the file named above back by hand, then run this again."
+    exit 1
+  fi
+  ok "a FIRST-publish run before this one was stopped half way: its surname and site records were put back first"
 fi
 if [ "$FIRST_PUBLISH" = true ]; then
   HIDE_PROBLEM=$(hide_first_publish_state) || {
@@ -2552,6 +2583,7 @@ if [ "$FIRST_PUBLISH" = true ]; then
   }
   ok "FIRST publish: the surname and the section's site records are moved aside; deploy.py will be told '$SURNAME'"
 fi
+# END first_publish_preflight
 
 # ------------------------------------- the recipe the launchers run (#665)
 # The checks read THIS checkout's contracts/ (check_engine_folder), but the
@@ -3497,9 +3529,12 @@ RECIPE_AT_END=$(recipe_differences)
 
 # A first publish's records are put back, and the sites it made deleted,
 # BEFORE the Result block, so the block can name them. The exit trap does it
-# again, harmlessly, on every other path.
-restore_first_publish_state
+# again, harmlessly, on every other path. A record still hidden fails the run.
+# BEGIN first_publish_end
+restore_first_publish_state \
+  || no "the section's own records could not all be put back; the file is named above"
 delete_sites_made
+# END first_publish_end
 
 hdr "Result"
 echo "  $PASS passed, $FAIL failed, $SKIP skipped"

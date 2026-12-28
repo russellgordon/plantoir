@@ -646,11 +646,14 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Contains("}), tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
         string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
         Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
-        string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs")).Replace("\r\n", "\n");
         Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain, copyToReplace);", getReady, StringComparison.Ordinal);
-        // Try Again with a section changed meanwhile shows the list as it stands now.
-        Assert.Contains("folderMovedMeanwhile, tryTheFrontPageAgain, rememberTheFrontPage, StartOfYearWording.ChangedSinceShown,", getReady, StringComparison.Ordinal);
-        Assert.Contains("showInTurn, askForTheFolder, copyToReplace: copyToReplace, theFrontPageWasLeft: theFrontPageWasLeft);", getReady, StringComparison.Ordinal);
+        // Try Again with a section changed meanwhile shows the list as it stands now, with the copy to replace
+        // (StartOfYearTests.TheListShownAgainStillKnowsTheCopyToReplace), and its Go is given it.
+        Assert.Contains("string? copyToReplace = list.CopyToReplace;", getReady, StringComparison.Ordinal);
+        string shownAgain = getReady[getReady.IndexOf("        if (changedSinceShown)\n", StringComparison.Ordinal)..];
+        shownAgain = shownAgain[..shownAgain.IndexOf(';')];
+        Assert.Contains("rememberTheFrontPage, list.Again(copyToReplace),", shownAgain, StringComparison.Ordinal);
     }
 
     /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>
