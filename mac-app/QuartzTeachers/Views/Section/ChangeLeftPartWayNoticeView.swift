@@ -64,7 +64,8 @@ extension SectionDetailView {
         // finished, it goes, whoever did it.
         .onChange(of: changeOnTheBanner?.id) {
             refreshEditedMarker()
-            reloadTheHiddenPages()
+            // Its pages may be ones it hides, too (#1222).
+            reloadTheFindings()
         }
         .stoppedChangeAlert(anotherProgramsChange, leave: {
             anotherProgramsChange = nil

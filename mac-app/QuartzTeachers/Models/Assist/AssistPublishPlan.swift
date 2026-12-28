@@ -1693,6 +1693,7 @@ enum AssistPublishPlanner {
         if let repointed = frontPage.savedFile {
             saved.append(repointed)
         }
+        SectionProblems.shared.noteThePagesChanged()
         let change: AssistChange = AssistPublishPlanner.change(
             for: plan, forSection: sectionNumber, saved: saved, movedTitles: planned.movedTitles
         )

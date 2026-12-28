@@ -339,6 +339,7 @@ public sealed partial class AssistWorkspace
             throw RefusalForAPressThatStopped(error, sheet, planning: false, publishing: result);
         }
         recording.Done();
+        SectionProblems.NoteThePagesChanged(_folder, course.Code);
         NotePublished(sheet, result);
         return result;
     }

@@ -580,6 +580,7 @@ enum LinksChecklistPublisher {
                 for: error, of: step, graph: graph, offer: offer, in: course, publishing: outcome
             )
         }
+        SectionProblems.shared.noteThePagesChanged()
         for line in linesOnceMade(outcome, course: course, sectionNumber: sectionNumber) {
             line.write()
         }

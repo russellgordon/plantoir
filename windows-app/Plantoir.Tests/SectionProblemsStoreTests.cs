@@ -93,6 +93,95 @@ public sealed class SectionProblemsStoreTests : IDisposable
         finally { SectionProblems.Changed -= Count; }
     }
 
+    // ---- A page hidden since the build (#1222) ----------------------------------
+
+    /// <summary>A record of one row, new in that build or found before.</summary>
+    private static string RecordOfOneRow(int section, string kind, string page, string buildId = "B1", bool isNew = true) => new System.Text.Json.Nodes.JsonObject
+    {
+        ["version"] = 1, ["course"] = "MPM2D", ["section"] = section, ["buildId"] = buildId, ["builtAt"] = "2026-11-01T13:00:00Z",
+        ["occasion"] = "preview", ["alertKey"] = buildId,
+        ["changed"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["new"] = isNew ? new System.Text.Json.Nodes.JsonArray($"{kind}|{page}|k1") : new System.Text.Json.Nodes.JsonArray(), ["gone"] = new System.Text.Json.Nodes.JsonArray(),
+        },
+        ["rows"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+        {
+            ["id"] = $"{kind}|{page}|k1", ["kind"] = kind, ["page"] = page, ["sentence"] = "s", ["detail"] = "d", ["from"] = "build",
+        }),
+    }.ToJsonString();
+
+    private string PageFile(string place) =>
+        Path.Combine(_folder, "courses", "MPM2D", place.Replace('/', Path.DirectorySeparatorChar) + ".md");
+
+    private void WritePage(string place, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PageFile(place))!);
+        File.WriteAllText(PageFile(place), text);
+    }
+
+    /// <summary><c>sectionProblems.hiddenSince</c>: the contract's kinds, and its cases through the record and the page on disk.</summary>
+    [Fact]
+    public void HiddenSinceCases()
+    {
+        var rule = ContractLoader.LoadJson("shared-rules.json")["sectionProblems"]!["hiddenSince"]!;
+        Assert.Equal(rule["kinds"]!.AsArray().Select(kind => kind!.ToString()).Order(StringComparer.Ordinal),
+                     SectionProblemsRules.GoesWhenItsPageIsHidden.Order(StringComparer.Ordinal));
+        var cases = rule["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var one in cases)
+        {
+            string name = one!["name"]!.ToString();
+            string page = one["page"]!.ToString();
+            int section = one["section"]!.GetValue<int>();
+            bool isListed = one["listed"]!.GetValue<bool>();
+            if (File.Exists(PageFile(page))) File.Delete(PageFile(page));
+            if (one["pageText"] is { } text) WritePage(page, text.ToString());
+            SectionProblems.Reset();
+            WriteRecord(section, RecordOfOneRow(section, one["kind"]!.ToString(), page));
+            SectionProblems.Reload(_folder, Course());
+
+            var record = SectionProblems.Record(_folder, "MPM2D", section);
+            Assert.True(record is not null, name);
+            Assert.True(isListed == (record.Rows.Count == 1), name);
+            Assert.True(isListed == SectionProblems.HasMarker(_folder, "MPM2D", section), name);
+            Assert.True(isListed == (SectionProblems.UnansweredCount(_folder, "MPM2D", section) == 1), name);
+        }
+    }
+
+    /// <summary>With no build, hiding the page takes the row and says so once; shown again, the row is back and still answered.</summary>
+    [Fact]
+    public void ARowBackFromAHiddenPageIsStillAnswered()
+    {
+        const string page = "Exercises/Solving by Factoring";
+        WritePage(page, "---\npublishForSection1: true\n---\nBody.\n");
+        WriteRecord(1, RecordOfOneRow(1, "linksIntoHiddenPages", page));
+        SectionProblems.Reload(_folder, Course());
+        Assert.Equal(1, Waiting());
+        SectionProblems.Answer(SectionProblemsRules.AnsweredShow, _folder, "MPM2D", 1);
+        // A later build finds the same link, nothing new; then the page is hidden.
+        WriteRecord(1, RecordOfOneRow(1, "linksIntoHiddenPages", page, buildId: "B2", isNew: false));
+        SectionProblems.Reload(_folder, Course());
+        Assert.Equal(0, Waiting());
+
+        int changed = 0;
+        void Count(string folder, string course) => changed++;
+        SectionProblems.Changed += Count;
+        try
+        {
+            WritePage(page, "---\npublishForSection1: false\n---\nBody.\n");
+            Assert.True(SectionProblems.Reload(_folder, Course()), "the page is hidden, so its row goes with no build");
+            Assert.False(SectionProblems.HasMarker(_folder, "MPM2D", 1));
+            Assert.False(SectionProblems.Reload(_folder, Course()), "nothing moved since");
+            Assert.Equal(1, changed);
+
+            WritePage(page, "---\npublishForSection1: true\n---\nBody.\n");
+            Assert.True(SectionProblems.Reload(_folder, Course()));
+            Assert.True(SectionProblems.HasMarker(_folder, "MPM2D", 1));
+            Assert.Equal(0, Waiting());
+        }
+        finally { SectionProblems.Changed -= Count; }
+    }
+
     [Fact]
     public void AMissingOrBrokenRecordIsNoRecord()
     {

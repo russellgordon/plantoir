@@ -55,6 +55,13 @@ public sealed class SectionProblemsRecord
     /// <summary>Whether this record was written by a deploy rather than a preview.</summary>
     public bool CameFromADeploy => Occasion == "deploy";
 
+    /// <summary>The same record with only these rows.</summary>
+    internal SectionProblemsRecord Listing(IReadOnlyList<SectionProblemRow> rows) => new()
+    {
+        Course = Course, Section = Section, BuildId = BuildId, BuiltAt = BuiltAt, Occasion = Occasion, Rows = rows,
+        PagesShown = PagesShown, NewIds = NewIds, GoneIds = GoneIds, SiteSaidComplete = SiteSaidComplete, AlertKey = AlertKey,
+    };
+
     /// <summary>
     /// Where a section's record is: beside its built site, under the builds
     /// root the LAUNCHERS wrote it to

@@ -1973,11 +1973,14 @@ fi
 # Every case in contracts/shared-rules.json -> siteHealth.linksIntoHiddenPages
 # through the build's own reader, in the image because it imports build_site
 # (python-frontmatter): a link on a page students can see into one they
-# cannot, named by its place in the course folder, once, and ONE finding.
+# cannot, named by its place in the course folder, once, and ONE finding. And a
+# course on disk built as far as its checks, its page hidden by its own
+# publishForSection1 (#1222); it borrows test_embeds_and_watcher's Quartz file.
 echo ""
 echo "🔎 Checking that links into hidden pages are named…"
 if docker run --rm \
   --mount "$(bind_mount_argument "$(pwd)/scripts/test_links_into_hidden_pages.py" /opt/scripts/test_links_into_hidden_pages.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_embeds_and_watcher.py" /opt/scripts/test_embeds_and_watcher.py),readonly" \
   "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_links_into_hidden_pages.py)" >/tmp/verify_links_into_hidden_pages_test.log 2>&1; then
   pass "build_site.py: a link on a page students can see into a hidden page is named (scripts/test_links_into_hidden_pages.py, #333)"
 else

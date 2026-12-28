@@ -1004,6 +1004,29 @@ final class UndoActionStepsTests: XCTestCase {
         XCTAssertEqual(kept?.kept, [ClassesDatedLater.Kept(place: "section1/All Classes/Unit 2, Day 5", date: later.text)])
     }
 
+    /// Get Ready for the Start of the Year, which hides pages, says that the
+    /// pages changed, so a problem of a link on one of them goes at once
+    /// (`sectionProblems.hiddenSince`, #1222).
+    func testGettingReadyForTheStartOfTheYearSaysThePagesChanged() async throws {
+        let made: AssistFixture.Made = try startOfYearSection()
+        let planned: AssistToolOutcome = await AssistFixture.run("plan_prepare_for_start_of_year", with: [:], on: made.runner)
+        let code: String = try XCTUnwrap(StartOfYearPlanner.planCode(in: planned.detail), planned.detail)
+        let before: Int = SectionProblems.shared.markersArrived
+        _ = await AssistFixture.run("prepare_for_start_of_year", with: ["planCode": code], on: made.runner)
+        XCTAssertGreaterThan(SectionProblems.shared.markersArrived, before)
+    }
+
+    /// And so does the links checklist's Publish.
+    func testTheLinksChecklistSaysThePagesChanged() async throws {
+        let pressed = try checklistToPress()
+        let before: Int = SectionProblems.shared.markersArrived
+        _ = await LinksChecklistPublisher.publish(
+            offer: pressed.offer, ticked: ["section1/All Classes/Unit 2, Day 5"], course: pressed.made.course,
+            sectionNumber: 1, workspaceURL: pressed.made.root, shownComingWith: []
+        )
+        XCTAssertGreaterThan(SectionProblems.shared.markersArrived, before)
+    }
+
     /// The links checklist with one class row ticked, the class dated
     /// later and using a hidden page: the case both refusals below press.
     func checklistToPress() throws -> (made: AssistFixture.Made, offer: LinksChecklistOffer) {

@@ -34,8 +34,14 @@ final class SectionProblems {
 
     static let shared: SectionProblems = SectionProblems()
 
-    /// Every record read, by `SectionRuns.key`.
+    /// Every record read, by `SectionRuns.key`, without the links on pages
+    /// hidden since its build (`sectionProblems.hiddenSince`, #1222): what the
+    /// app shows.
     private(set) var records: [String: SectionProblemsRecord] = [:]
+
+    /// The same records with every row the build wrote: what an answer
+    /// covers, so a page shown again brings back a row already answered.
+    @ObservationIgnored private var recordsAsWritten: [String: SectionProblemsRecord] = [:]
 
     /// The tab each section shows, while the app is open. Kept here rather
     /// than in the view's state because `.id("code-section")` rebuilds the
@@ -66,7 +72,8 @@ final class SectionProblems {
 
     /// Moves whenever any run in this app prints a `PLANTOIR_PROBLEMS:`
     /// marker, or the links checklist's, which comes later in the same build;
-    /// the sidebar and the open sections read again when it does.
+    /// the sidebar and the open sections read again when it does. And whenever
+    /// Plantoir has changed which pages students see (`noteThePagesChanged`).
     private(set) var markersArrived: Int = 0
 
     /// Where answers are kept; a test points it somewhere of its own.
@@ -94,6 +101,12 @@ final class SectionProblems {
         markersArrived += 1
     }
 
+    /// Plantoir published or hid pages, or took that back: a link on a page
+    /// now hidden is no longer a problem, without a build (#1222).
+    func noteThePagesChanged() {
+        markersArrived += 1
+    }
+
     /// Reads every section of `course` again: one section's record decides
     /// another's rows (`rowState`), so a course is read whole.
     func reload(folder: URL, course: Course) {
@@ -104,14 +117,26 @@ final class SectionProblems {
             let url: URL = SectionProblemsRecord.url(courseFolder: course.directoryURL, sectionNumber: sectionNumber)
             let read: SectionProblemsRecord? = SectionProblemsRecord.read(url)
             let sectionKey: String = key(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
-            if records[sectionKey] != read {
-                records[sectionKey] = read
+            var shown: SectionProblemsRecord?
+            if let read {
+                shown = SectionProblemsRules.withoutPagesHiddenSince(read, forSection: sectionNumber) { (page: String) in
+                    return SectionProblems.textOfPage(page, in: course)
+                }
+            }
+            recordsAsWritten[sectionKey] = read
+            if records[sectionKey] != shown {
+                records[sectionKey] = shown
             }
             if let read {
                 noteOnTheTrailOnce(read, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
             }
-            workOutWhatIsUnanswered(read, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
+            workOutWhatIsUnanswered(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
         }
+    }
+
+    /// The text of the page at `place` in the course folder, as a row names it.
+    private static func textOfPage(_ place: String, in course: Course) -> String? {
+        return try? String(contentsOf: course.directoryURL.appendingPathComponent(place + ".md"), encoding: .utf8)
     }
 
     /// Whether the course's folder is there to be read. A folder that is not
@@ -183,12 +208,11 @@ final class SectionProblems {
     }
 
     /// Works out what the band counts for a record just read, and keeps what
-    /// the answers cover in step with it.
-    private func workOutWhatIsUnanswered(
-        _ record: SectionProblemsRecord?, folder: URL, courseCode: String, sectionNumber: Int
-    ) {
+    /// the answers cover in step with it: the count is of the rows shown, and
+    /// an answer covers every row the build wrote.
+    private func workOutWhatIsUnanswered(folder: URL, courseCode: String, sectionNumber: Int) {
         let sectionKey: String = key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
-        guard let record else {
+        guard let record = records[sectionKey], let asWritten = recordsAsWritten[sectionKey] else {
             if unanswered[sectionKey] != nil {
                 unanswered[sectionKey] = nil
             }
@@ -198,7 +222,7 @@ final class SectionProblems {
         let answered: Set<String> = kept.answered(courseCode: courseCode, sectionNumber: sectionNumber)
         let seen: Set<String> = kept.seen(courseCode: courseCode, sectionNumber: sectionNumber)
         let waiting: [String] = SectionProblemsRules.unansweredIDs(record, answered: answered, seen: seen)
-        let seenNow: Set<String> = SectionProblemsRules.seenIDs(afterReading: record, answered: answered, seen: seen)
+        let seenNow: Set<String> = SectionProblemsRules.seenIDs(afterReading: asWritten, answered: answered, seen: seen)
         if seenNow != seen {
             kept.remember(seen: seenNow, courseCode: courseCode, sectionNumber: sectionNumber)
             kept.write(in: acknowledgementFolder, forWorkingFolder: folder)
@@ -217,7 +241,7 @@ final class SectionProblems {
         var kept: ProblemsAcknowledgements = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
         kept.remember(answered: record.alertKey, courseCode: courseCode, sectionNumber: sectionNumber)
         kept.write(in: acknowledgementFolder, forWorkingFolder: folder)
-        workOutWhatIsUnanswered(record, folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
+        workOutWhatIsUnanswered(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
         ActivityTrail.note(.problemsChanged, SectionProblemsRules.answerLine(answer), course: courseCode, section: sectionNumber)
     }
 
@@ -302,6 +326,7 @@ final class SectionProblems {
     /// Starts from nothing — for tests.
     func reset() {
         records = [:]
+        recordsAsWritten = [:]
         unanswered = [:]
         hiddenPagesLinked = [:]
         announced = [:]

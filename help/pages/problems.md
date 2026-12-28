@@ -30,11 +30,11 @@ keywords:
 - PhET
 description: The Problems tab lists what a section's last preview or deploy found wrong and names the page of each problem. Two kinds have a repair button.
 ---
-A section's {{control:problemsTab}} tab lists what its last preview or deploy found wrong. It names the page of each problem and says what to change. The tab is in the section's window only while that last preview or deploy found at least one problem.
+A section's {{control:problemsTab}} tab lists what its last preview or deploy found wrong. It names the page of each problem and says what to change. The tab is in the section's window only while it has at least one problem to list.
 
 ## The warning beside a section
 
-A section's row in the sidebar shows a triangle with an exclamation mark while its last preview or deploy found at least one problem. Hold the pointer over the triangle and it says:
+A section's row in the sidebar shows a triangle with an exclamation mark while its {{control:problemsTab}} tab lists at least one problem. Hold the pointer over the triangle and it says:
 
 {{say:shared-rules#sectionProblems.words.markerHelp}}
 
@@ -54,7 +54,7 @@ A preview or deploy may find a problem that was not there before. A line at the 
 - {{control:newProblemsShowButton}} opens the tab.
 - {{control:newProblemsDismissButton}} removes the line.
 
-The line stays until you press one of them, or until a preview or deploy no longer finds those problems. Removing the line does not remove the warning beside the section. The section keeps its warning until a preview or deploy of it finds no problem.
+The line stays until you press one of them, or until those problems have left the {{control:problemsTab}} tab. Removing the line does not remove the warning beside the section. The section keeps its warning until its {{control:problemsTab}} tab has no rows left.
 
 ## Read the tab
 
@@ -108,7 +108,7 @@ The other kinds have no button:
 1. Read the row and change the page it names, usually in Obsidian.
 2. Preview or deploy the section again.
 
-A problem leaves the list when a preview or deploy no longer finds it. Nothing else removes a row.
+A problem leaves the list when a preview or deploy no longer finds it. A link to a hidden page also leaves the list when you hide the page the link is on. It comes back if you undo that.
 
 Three kinds have more to say:
 
@@ -121,6 +121,6 @@ Three kinds have more to say:
 - **The row says the problem is fixed on the page.** It reads:
   {{say:shared-rules#sectionProblems.words.fixedInTheSource}}
   The problem was put right, and another section's preview or deploy found that. Preview or deploy this section too. Until then the row stays in the list, and the section keeps its warning.
-- **You changed the page and the row is still there.** Preview or deploy the section again. A row is checked only then.
-- **There is no {{control:problemsTab}} tab.** The section's last preview or deploy found no problem, so there is nothing to list. The tab comes back when a preview or deploy finds one. The window shows no tabs at all when {{control:websiteTab}} would be the only one.
+- **You changed the page and the row is still there.** Preview or deploy the section again. Most rows are checked only then.
+- **There is no {{control:problemsTab}} tab.** There is nothing to list: the section's last preview or deploy found no problem, or the pages with the links it found are now hidden. The tab comes back when a preview or deploy finds one. The window shows no tabs at all when {{control:websiteTab}} would be the only one.
 - **A row has no repair button.** Only the two kinds above have one, and only while the problem is current. A course kept for reference never has one.

@@ -88,6 +88,18 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         return kept;
     }
 
+    /// <summary>#1222: the Problems tab is worked out again without a build.</summary>
+    [Fact]
+    public void GoSaysThePagesChanged()
+    {
+        var said = new List<(string Folder, string Course)>();
+        void Hear(string folder, string course) => said.Add((folder, course));
+        SectionProblems.PagesChanged += Hear;
+        try { Assert.True(Go(Open(), StartOfYearAskedFrom.TheApp).Changed); }
+        finally { SectionProblems.PagesChanged -= Hear; }
+        Assert.Equal((Folder, Course), Assert.Single(said));
+    }
+
     [Fact]
     public void GoIsOneStepInTheMacsOrderWithTheFrontPageAsARecompute()
     {

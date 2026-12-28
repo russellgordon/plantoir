@@ -67,4 +67,4 @@ Plantoir holds the course, as it does for any session opened from Plantoir. [Rev
 - **The buttons cannot be pressed.** They need at least one ticked row for a problem the section still has. A row that says the problem is fixed in the source does not count.
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
 - **An alert says the assistant did not open.** Plantoir could not start the session. If the assistant was updated or moved recently, quitting Plantoir and opening it again may be enough.
-- **A row is still there afterwards.** Preview the section again. A row is checked only by a preview or a deploy.
+- **A row is still there afterwards.** Preview the section again. Most rows are checked only then.
