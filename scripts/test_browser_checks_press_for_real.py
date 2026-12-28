@@ -48,6 +48,12 @@ ALLOWED = {
      'await evaluate(`window.pressed = []; document.getElementById("under").click(); true`)'):
         "the press test itself: shows that a scripted click does press the covered "
         "button which the real press must refuse",
+    ("browser-checks/rendered_features.mjs",
+     "for (const greyedForReader of greyedForReaders) greyedForReader.click()"):
+        "a PhET simulation's greyed controls in its hidden list for screen readers "
+        "(#1230): no pointer reaches one (0 of 10 in either browser, measured "
+        "2026-12-28), and what the row proves is that a click sent by a script, as "
+        "assistive technology sends it, does nothing",
 }
 
 

@@ -52,15 +52,15 @@ struct AssistPublishKept {
         func finishing(noun: ClassNoun) -> String {
             switch self {
             case .folderLandingPage:
-                return "it is a folder's landing page, which following links never takes down."
+                return AssistWording.staysAsAFoldersLandingPage
             case .keyLinks:
-                return "it is in this section's Key Links."
+                return AssistWording.staysInKeyLinks
             case .curriculum:
-                return "it is a curriculum page."
+                return AssistWording.staysAsACurriculumPage
             case .aClassOfItsOwn:
                 return AssistWording.aLinkedClassStaysBecause(noun: noun)
             case .stillLinkedFrom(let referrer):
-                return "“\(referrer)” still links to it."
+                return AssistWording.staysLinkedFrom(referrer)
             }
         }
     }
@@ -258,14 +258,12 @@ struct AssistPublishPlan {
     /// A date move whose page is not one of the changes — said on its own
     /// line, under the list (see `describe()`).
     static func orphanedDateMoveLine(_ move: AssistPublishDateMove) -> String {
-        return "“\(move.page.displayTitle)” will take the same date as "
-             + "“\(move.takenFrom)”."
+        return AssistWording.planTakesTheSameDateAs(move.takenFrom, page: "“\(move.page.displayTitle)”")
     }
 
     /// The names the teacher gave that fit no page of the section.
     static func noPageIsCalledLine(_ unknownNames: [String]) -> String {
-        return "No page in this section is called "
-             + AssistPublishPlan.listing(unknownNames) + "."
+        return AssistWording.noPageInThisSectionIsCalled(AssistPublishPlan.listing(unknownNames))
     }
 
     /// The date moves `describe()` cannot say beside a change: their page
@@ -335,12 +333,11 @@ struct AssistPublishPlan {
         if changes.isEmpty {
             lines.append(AssistWording.planNothingWouldChange)
         } else {
-            let word: String = changes.count == 1 ? "page" : "pages"
-            lines.append("\(changes.count) \(word) would change:")
+            lines.append(AssistWording.planPagesWouldChange(changes.count))
             var listed: Int = 0
             for change in changes {
                 if listed == mostListed {
-                    lines.append("…and \(changes.count - listed) more.")
+                    lines.append(AssistWording.andSoManyMore(changes.count - listed))
                     break
                 }
                 // One short sentence per page, and nothing else on the line.
@@ -365,8 +362,9 @@ struct AssistPublishPlan {
         }
 
         if !alreadyRight.isEmpty {
-            let word: String = alreadyRight.count == 1 ? "page is" : "pages are"
-            lines.append("\(alreadyRight.count) \(word) already \(publishes ? "published" : "hidden").")
+            lines.append(publishes
+                         ? AssistWording.planPagesAlreadyPublished(alreadyRight.count)
+                         : AssistWording.planPagesAlreadyHidden(alreadyRight.count))
         }
 
         // The pages that will be left alone. Said on the card, BEFORE the
@@ -395,12 +393,11 @@ struct AssistPublishPlan {
         // tell whether the tool thought about the rest.
         if !kept.isEmpty {
             lines.append("")
-            let word: String = kept.count == 1 ? "page stays" : "pages stay"
-            lines.append("\(kept.count) linked \(word) published:")
+            lines.append(AssistWording.planLinkedPagesStayPublished(kept.count))
             var listed: Int = 0
             for staying in kept {
                 if listed == mostListed {
-                    lines.append("…and \(kept.count - listed) more.")
+                    lines.append(AssistWording.andSoManyMore(kept.count - listed))
                     break
                 }
                 lines.append(AssistPublishPlan.stayingVisibleLine(
@@ -1991,7 +1988,7 @@ enum AssistToolRefusal: LocalizedError, Equatable {
             return "No page in \(code) Section \(number) is called “\(title)”. "
                  + "Use list_pages to find its exact title."
         case .unreadablePage(let title):
-            return "“\(title)” could not be read, so nothing was changed."
+            return AssistWording.pageUnreadableNothingChanged(title)
         case .noClassOn(let day, let code, let number):
             // Named the tool — "Use list_pages to see what classes there are"
             // — in a sentence that goes straight to the teacher, since a
@@ -2034,12 +2031,9 @@ enum AssistToolRefusal: LocalizedError, Equatable {
             // wrong half of it.
             let listed: String = candidates.joined(separator: ", ")
             if candidates.count == 1 {
-                return "No course you are teaching is called \(code). "
-                     + "\(listed) is kept for reference and shows that code — name it as \(listed)."
+                return AssistWording.codeIsShownByOneKeptForReference(code, kept: listed)
             }
-            return "No course you are teaching is called \(code). "
-                 + "These are kept for reference and show that code: \(listed). "
-                 + "Name the one you mean."
+            return AssistWording.codeIsShownBySeveralKeptForReference(code, kept: listed)
         case .howITeachIsNeverPublished(let code):
             return AssistWording.howITeachIsNeverPublished(course: code)
         case .connectionsGoOnActivities:

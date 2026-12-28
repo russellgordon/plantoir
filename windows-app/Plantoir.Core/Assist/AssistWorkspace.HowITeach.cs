@@ -178,10 +178,10 @@ public sealed partial class AssistWorkspace
     /// <c>AssistToolRefusal.unreadablePage</c> word for word, adopted on purpose
     /// with #540: until then this said "… couldn’t be read as text.", with
     /// its quotation marks and apostrophe saved as the wrong characters, so a
-    /// teacher saw garbage around the title. No contract holds it on either
-    /// platform.
+    /// teacher saw garbage around the title. In the contract since #1001
+    /// (<c>pageUnreadableNothingChanged</c>).
     /// </summary>
-    private static string UnreadablePage(string title) => $"“{title}” could not be read, so nothing was changed.";
+    private static string UnreadablePage(string title) => AssistWording.PageUnreadableNothingChanged(title);
 
     /// <summary>
     /// The refusals the plan and the write SHARE (<c>planAndWriteAgree</c>).

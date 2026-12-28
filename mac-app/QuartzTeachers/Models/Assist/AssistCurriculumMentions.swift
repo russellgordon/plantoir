@@ -50,7 +50,7 @@ struct AssistCurriculumMentionsPlan {
     let courseForm: CurriculumConnectionForm
 
     /// Said of a page that has a connection to add to.
-    static let theyJoinTheConnection: String = "They join the curriculum block already on the page."
+    static let theyJoinTheConnection: String = AssistWording.expectationsJoinTheBlock
 
     // MARK: - Computed properties
 
@@ -66,7 +66,7 @@ struct AssistCurriculumMentionsPlan {
 
         if adding.isEmpty {
             if alreadyThere.isEmpty {
-                lines.append("Nothing to add to “\(pageTitle)”.")
+                lines.append(AssistWording.nothingToAddToThePage(pageTitle))
             } else {
                 lines.append("Nothing to add — “\(pageTitle)” already points at "
                              + AssistCurriculumMentionsPlan.listed(alreadyThere) + ".")
@@ -75,9 +75,9 @@ struct AssistCurriculumMentionsPlan {
             return lines.joined(separator: "\n")
         }
 
-        let word: String = adding.count == 1 ? "expectation" : "expectations"
-        lines.append("Add \(adding.count) curriculum \(word) to “\(pageTitle)” in "
-                     + "\(courseCode) Section \(sectionNumber):")
+        lines.append(AssistWording.wouldAddExpectations(
+            adding.count, to: pageTitle, in: "\(courseCode) Section \(sectionNumber)"
+        ))
         lines.append("")
 
         // The WORDING, not just the code. A teacher cannot check "A2.2" for
@@ -99,8 +99,8 @@ struct AssistCurriculumMentionsPlan {
         lines.append("")
         lines.append(hasBlockAlready
                      ? AssistCurriculumMentionsPlan.theyJoinTheConnection
-                     : "A curriculum block is added for them, before the list of things to do.")
-        lines.append("Nothing else on the page changes, and no page's visibility changes.")
+                     : AssistWording.expectationsGetABlock)
+        lines.append(AssistWording.nothingElseOnThePageChanges)
         return lines.joined(separator: "\n")
     }
 
@@ -112,10 +112,9 @@ struct AssistCurriculumMentionsPlan {
             return
         }
         lines.append("")
-        let isOne: Bool = unknown.count == 1
-        lines.append("• " + AssistCurriculumMentionsPlan.listed(unknown) + " "
-                     + (isOne ? "is not an expectation" : "are not expectations")
-                     + " in \(courseCode), so " + (isOne ? "it was" : "they were") + " left out.")
+        lines.append("• " + AssistWording.notExpectationsInTheCourse(
+            AssistCurriculumMentionsPlan.listed(unknown), count: unknown.count, course: courseCode
+        ))
     }
 
     private static func listed(_ codes: [String]) -> String {
@@ -158,8 +157,7 @@ enum AssistCurriculumMentions {
     // MARK: - What is said
 
     /// Said after adding, of a connection made with its markers.
-    static let wrappedInTheMarkers: String =
-        "They are wrapped in the curriculum markers, so a course installed without curriculum still builds."
+    static let wrappedInTheMarkers: String = AssistWording.expectationsAreWrappedInTheMarkers
 
     // MARK: - Reading the curriculum
 
