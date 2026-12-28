@@ -156,6 +156,20 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         foreach (var (title, path) in _pages) Assert.True(_pagesBefore[title].AsSpan().SequenceEqual(File.ReadAllBytes(path)), $"“{title}” changed");
     }
 
+    /// <summary>#1222: the Problems tab is worked out again without a build.</summary>
+    [Fact]
+    public void PublishSaysThePagesChanged()
+    {
+        AssistWorkspace workspace = Open();
+        LinksChecklistSheet sheet = Sheet(workspace);
+        var said = new List<(string Folder, string Course)>();
+        void Hear(string folder, string course) => said.Add((folder, course));
+        SectionProblems.PagesChanged += Hear;
+        try { workspace.PublishAndRemember(sheet); }
+        finally { SectionProblems.PagesChanged -= Hear; }
+        Assert.Equal((Folder, Course), Assert.Single(said));
+    }
+
     [Fact]
     public void PublishIsOneStepOfThePagesThenTheAnsweredRecordThenTheKeptRecord()
     {

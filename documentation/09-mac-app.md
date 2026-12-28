@@ -1125,6 +1125,19 @@ moving, and the window's courses loading. The sidebar row reads
 `hasProblems`, which is memory only (plan review, MED 7). A course is read
 WHOLE, because one section's record decides what another's rows say.
 
+**A link on a page hidden since the build (#1222, `sectionProblems.hiddenSince`).**
+The build lists no link on a page it holds back, so the store leaves out a
+`linksIntoHiddenPages` row whose own page is hidden from the section on disk
+now, asked of `PageVisibilityReader` as each record is read
+(`SectionProblemsRules.withoutPagesHiddenSince`). The record file is never
+rewritten: the store keeps it as written beside what it shows, so Undo brings
+the row back, still answered if it was, and `seen` and the trail are worked out
+from the record as written. Whatever hides or shows pages calls
+`noteThePagesChanged()` once they are written (`AssistPublishPlan`,
+`StartOfYearPlanner`, `LinksChecklistPublisher`, and `WorkspaceModel` for an
+Undo or Redo), and the records are read again at once. **Rejected: taking the
+row out of the file**, which the build owns and an Undo would then have to mend.
+
 **The front page is "Front page" (ruling 274.5).** The Page column calls the
 section's own front page by the name every message gives it
 (`SectionProblemsWording.pageColumn`, `sectionProblems.theFrontPage`); the

@@ -108,7 +108,7 @@ The other kinds have no button:
 1. Read the row and change the page it names, usually in Obsidian.
 2. Preview or deploy the section again.
 
-A problem leaves the list when a preview or deploy no longer finds it. Nothing else removes a row.
+A problem leaves the list when a preview or deploy no longer finds it. A link to a hidden page also leaves the list when you hide the page the link is on. It comes back if you undo that.
 
 Three kinds have more to say:
 
@@ -121,6 +121,6 @@ Three kinds have more to say:
 - **The row says the problem is fixed on the page.** It reads:
   {{say:shared-rules#sectionProblems.words.fixedInTheSource}}
   The problem was put right, and another section's preview or deploy found that. Preview or deploy this section too. Until then the row stays in the list, and the section keeps its warning.
-- **You changed the page and the row is still there.** Preview or deploy the section again. A row is checked only then.
+- **You changed the page and the row is still there.** Preview or deploy the section again. Most rows are checked only then.
 - **There is no {{control:problemsTab}} tab.** The section's last preview or deploy found no problem, so there is nothing to list. The tab comes back when a preview or deploy finds one. The window shows no tabs at all when {{control:websiteTab}} would be the only one.
 - **A row has no repair button.** Only the two kinds above have one, and only while the problem is current. A course kept for reference never has one.

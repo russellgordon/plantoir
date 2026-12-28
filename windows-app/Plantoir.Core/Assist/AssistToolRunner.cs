@@ -428,6 +428,10 @@ public sealed class AssistToolRunner
         }
 
         var answer = await _tools.CallTool(name, arguments, OnToolProgress, cancellation);
+        // #1222: the server is another process, so the app says here that pages
+        // may have been hidden: a link on one is no problem from now on.
+        if (edits && WorkingFolder is { } changedFolder)
+            Plantoir.Core.Models.SectionProblems.NoteThePagesChanged(changedFolder, _courseCode);
         bool handed = IsWriteTool(name)
                       || name.Equals("check_section", StringComparison.OrdinalIgnoreCase)
                       || name.Equals("read_remembered_timetable", StringComparison.OrdinalIgnoreCase);

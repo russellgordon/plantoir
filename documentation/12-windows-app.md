@@ -1026,7 +1026,14 @@ alert (#717)"; this is what Windows built, and where it differs.
 - `SectionProblems` (static, keyed by `SectionKey`): the records READ, the tab
   each section shows and the rows unticked (session only). `ReloadAsync` reads on
   a worker and keeps on the caller's thread; a file whose size and time have not
-  moved is not parsed again, so an activation costs a stat per section; it raises
+  moved is not parsed again, so an activation costs a stat per section, and a read
+  of each page a link into a hidden page is on: a row whose own page is hidden now
+  is left out (#1222, `sectionProblems.hiddenSince`, doc 09), and the record as
+  written is kept beside it for the answers. `PagesChanged` says Plantoir hid or
+  showed pages, and every window on the folder reads the course again: raised by
+  the start of the year and the links checklist in `AssistWorkspace`, and by
+  `AssistToolRunner` after a page edit, since `plantoir-mcp` makes that one in
+  another process. It raises
   `Changed(folder, course)` only when something moved. The "problems changed"
   line is written there, once per alert key (remembered in `noted`, so a
   relaunch does not write it again). It also keeps, while the
