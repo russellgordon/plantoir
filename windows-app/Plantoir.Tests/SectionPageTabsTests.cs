@@ -155,8 +155,8 @@ public class SectionPageTabsTests
     public void TheTabSaysItsOwnStartsRefusal()
     {
         string start = Body(Page, "    private async void RunTheAutomatedStart(");
-        foreach (string dialog in new[] { "await ShowPreviewRefusal(renaming);", "await _window.RefusedWhileTheFolderIsGettingReady(",
-                                          "await ShowPreviewRefusal(refusal);", "await ShowPreviewRefusal(declined);" })
+        foreach (string dialog in new[] { "await ShowPreviewRefusal(renaming, decided);", "await _window.RefusedWhileTheFolderIsGettingReady(",
+                                          "await ShowPreviewRefusal(refusal, decided);", "await ShowPreviewRefusal(declined, decided);" })
         {
             int shown = start.IndexOf(dialog, StringComparison.Ordinal);
             Assert.True(shown > 0, "no " + dialog);
@@ -165,12 +165,12 @@ public class SectionPageTabsTests
             Assert.StartsWith("if (SaidInTheTab(forTheMap, ", line);
             Assert.EndsWith(")) return;", line);
         }
-        Assert.Contains("RefusedWhileThisSectionDeploys(workspacePath, forTheMap)", start);
+        Assert.Contains("RefusedWhileThisSectionDeploys(workspacePath, forTheMap, decided)", start);
         string deploying = Body(Page, "    private async Task<bool> RefusedWhileThisSectionDeploys(");
-        int said = deploying.IndexOf("if (SaidInTheTab(forTheMap, sentence)) return true;", StringComparison.Ordinal);
+        int said = deploying.IndexOf("if (SaidInTheTab(forTheMap, sentence, decided)) return true;", StringComparison.Ordinal);
         Assert.True(said >= 0 && said < deploying.IndexOf("new ContentDialog", StringComparison.Ordinal));
         // A run that could not start is known at once, and never reaches the wait, which has a dialog.
-        int problem = start.IndexOf("forTheMap.Refusal = problem;", StringComparison.Ordinal);
+        int problem = start.IndexOf("SaidInTheTab(forTheMap, problem, decided);", StringComparison.Ordinal);
         Assert.True(problem > 0 && problem < start.IndexOf("await WaitForPreviewServer(", StringComparison.Ordinal));
     }
 

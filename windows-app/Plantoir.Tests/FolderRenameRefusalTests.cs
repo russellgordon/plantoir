@@ -42,7 +42,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async void AskWhenToDeploy(", One, "new CalendarDatePicker"),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task PressPreviewAsync(", One, "AnotherProgramStandsInTheWay("),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task<string?> DeployAsync(", One, "AnotherProgramStandsInTheWay("),
-        ("Plantoir/Views/SectionDetailView.xaml.cs", "public async Task<string?> RebuildPreviewAsync(", One, "StopPreviewIfRunningAsync("),
+        ("Plantoir/Views/SectionDetailView.xaml.cs", "public async Task<PreviewAnswer> RebuildPreviewAsync(", One, "StopPreviewIfRunningAsync("),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async void RunTheAutomatedStart(", One, "StopPreview();"),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private SiteHealthRepair.Outcome? WhyTheRepairCannotBePreviewedNow(", One, "WorkLease.InTheWay("),
         ("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task PreviewAgainAfterRepairAsync(", "WhyTheRepairCannotBePreviewedNow(", "PreviewAgainPresses.CarryOutAsync("),
@@ -87,7 +87,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     [
         ("MainWindow.Menus.cs", "SituationFor", "greys the menus (19b), refuses nothing"),
         ("MainWindow.Verbs.cs", "MenuRunner", "wires the runner's delegates; the start refuses in RebuildPreviewAsync"),
-        ("MainWindow.Verbs.cs", "RebuildPreviewFor", "reaches RebuildPreviewAsync, which refuses before its stop"),
+        ("MainWindow.Verbs.cs", "RebuildPreviewAnsweredFor", "reaches RebuildPreviewAsync, which refuses before its stop"),
         ("MainWindow.xaml.cs", "ShowPreviewFor", "reaches StartPreviewIfIdle, then RunTheAutomatedStart, which refuses"),
         ("MainWindow.xaml.cs", "DeployFor", "reaches Deploy_Click, then DeployAsync, which refuses"),
         ("MainWindow.xaml.cs", "DeployForAsync", "reaches DeployAsync, which refuses"),
@@ -295,7 +295,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     // 5. Review 1's MEDIUM 1: the three preview starts that still went ahead.
 
     [Theory]
-    [InlineData("Plantoir/Views/SectionDetailView.xaml.cs", "public async Task<string?> RebuildPreviewAsync(", One, "StopPreviewIfRunningAsync(", "StartAutomatedPreview(")]
+    [InlineData("Plantoir/Views/SectionDetailView.xaml.cs", "public async Task<PreviewAnswer> RebuildPreviewAsync(", One, "StopPreviewIfRunningAsync(", "StartAutomatedPreview(")]
     [InlineData("Plantoir/Views/CourseSettingsView.xaml.cs", "private async void PreviewAgain_Click(", One, "StopPreviewForAsync(", "ShowPreviewFor(")]
     [InlineData("Plantoir/Views/SectionDetailView.xaml.cs", "private async Task PreviewAgainAfterRepairAsync(", "WhyTheRepairCannotBePreviewedNow(", "PreviewAgainPresses.CarryOutAsync(", "PreviewAgainPresses.CarryOutAsync(")]
     public void APreviewStartAsksTheOneRefusalBeforeAnythingIsStoppedOrStarted(string file, string method, string call, string stop, string start)
@@ -394,11 +394,11 @@ public sealed class FolderRenameRefusalTests : IDisposable
     public void RebuildPreviewAnswersTheRenameBeforeTheAlertIsAwaited()
     {
         const string file = "Plantoir/Views/SectionDetailView.xaml.cs";
-        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), "public async Task<string?> RebuildPreviewAsync(", file);
-        int answered = body.IndexOf("return renaming;", StringComparison.Ordinal);
-        Assert.True(answered >= 0, "RebuildPreviewAsync no longer returns the rename sentence");
+        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), "public async Task<PreviewAnswer> RebuildPreviewAsync(", file);
+        int answered = body.IndexOf("return await answered.Task;", StringComparison.Ordinal);
+        Assert.True(answered >= 0, "RebuildPreviewAsync no longer answers the rename sentence");
         Assert.DoesNotContain("await ShowPreviewRefusal(", body.Substring(0, answered));
-        Assert.Contains("ShowPreviewRefusal(renaming)", body.Substring(0, answered));
+        Assert.Contains("_ = ShowPreviewRefusal(renaming, answered);", body.Substring(0, answered));
     }
 
     private static string NameOf(string method)
