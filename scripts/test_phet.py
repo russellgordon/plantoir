@@ -397,8 +397,6 @@ class KeptDownloadsTests(unittest.TestCase):
         self.assertEqual(store.versions("ph-scale"), [])
 
     def test_every_prune_case(self):
-        self.assertEqual(kept_rules("prune", "days"), 400)
-        self.assertEqual(kept_downloads.PRUNE_DAYS, kept_rules("prune", "days"))
         for case in kept_rules("prune", "cases"):
             with self.subTest(case["name"]):
                 store = kept_downloads.Store(self.root / case["name"].replace(" ", "-"), "phet")
@@ -563,18 +561,24 @@ class PrepareTests(Scratch):
         outcome, _ = self.prepare([page(GAS)], DownServer().site())
         return outcome
 
-    def test_a_build_after_a_summer_or_a_year_needs_nothing_from_phet(self):
-        # #1232: the clean-up at the start of a build keeps the copy.
-        for days in (91, 366):
+    def test_a_build_years_later_needs_nothing_from_phet(self):
+        # #1232, ruling 295.1: a kept copy never goes for being unused.
+        for days in (401, 3000):
             with self.subTest(days=days):
                 outcome = self._build_after_days_unused(days)
                 self.assertIsNone(outcome["stop"])
                 self.assertEqual(outcome["fromBefore"], ["gas-properties"])
 
-    def test_a_copy_unused_for_longer_than_the_limit_goes_at_the_next_build(self):
-        outcome = self._build_after_days_unused(kept_rules("prune", "days") + 1)
-        self.assertEqual((outcome["stop"] or {}).get("reason"), "offline")
-        self.assertIsNone(kept_downloads.Store(self.kept, "phet").get("gas-properties"))
+    def test_a_half_written_folder_older_than_a_day_still_goes(self):
+        store = kept_downloads.Store(self.kept, "phet")
+        for name, days in ((".1.0.1.1.tmp", 2), (".1.0.2.2.tmp", 0)):
+            hidden = self.kept / "phet" / "ph-scale" / name
+            hidden.mkdir(parents=True)
+            then = time.time() - days * 86400
+            os.utime(hidden, (then, then))
+        store.prune()
+        left = [entry.name for entry in (self.kept / "phet" / "ph-scale").iterdir()]
+        self.assertEqual(left, [".1.0.2.2.tmp"])
 
     def test_a_course_in_french_gets_french_with_no_setting(self):
         text = "```phet\nsim: gas-properties\nalt: A box of gas.\n```\n"
