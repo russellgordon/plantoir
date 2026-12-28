@@ -426,6 +426,36 @@ class WindowsLegTests(unittest.TestCase):
         self.assertIn("public static int HasSecret(string target)", self.text("deploy.ps1"))
 
 
+class WindowsStubTests(unittest.TestCase):
+    """The self-test's stand-in servers: each reads the port of its OWN start."""
+
+    def setUp(self):
+        text = (REPOSITORY / "verify-deploy.ps1").read_text(encoding="utf-8-sig").replace("\r", "")
+        self.self_test = text[text.index("function Invoke-SelfTest {"):text.index("\nif ($SelfTest) { Invoke-SelfTest }")]
+        self.ports = re.findall(r"(?m)^ *\$(\w*port\w*) = Join-Path \$st '([^']+)'$", self.self_test, re.IGNORECASE)
+
+    def test_every_port_file_has_a_name_of_its_own(self):
+        servers = self.self_test.count("server.serve_forever()")
+        self.assertEqual(servers, 5)
+        self.assertEqual(len(self.ports), servers)
+        self.assertEqual(len({name.lower() for _, name in self.ports}), servers, self.ports)
+
+    def test_an_old_port_file_goes_before_its_server_starts(self):
+        for variable, _ in self.ports:
+            with self.subTest(variable=variable):
+                start = self.self_test.index(f"Remove-Item -LiteralPath ${variable} ")
+                following = self.self_test[start:].split("\n", 4)
+                self.assertIn("Start-Process -FilePath $python", following[1])
+                self.assertIn(f"${variable} + '", following[1] + following[2])
+                self.assertIn(f"(Get-Item -LiteralPath ${variable}).Length -gt 0", following[2] + following[3])
+
+    def test_a_stand_in_that_does_not_answer_is_told_apart(self):
+        plans = self.self_test[self.self_test.index('Hdr "Self-test - sharing unit plans (#824)"'):]
+        self.assertLess(plans.index("if ($first.Code -eq 401) { Ok "), plans.index("$locked = "))
+        for seen in ("$($first.Why)", "GetBaseException().Message", "HasExited", "$plansErrors -ErrorAction"):
+            self.assertIn(seen, plans[:plans.index("$locked = ")])
+
+
 class WindowsRenderedTests(unittest.TestCase):
     """verify-deploy.ps1's rendered check, second deploy, sharing card and
     questions (#893, #917), read and not run: its own -SelfTest runs them."""
