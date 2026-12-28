@@ -32,6 +32,7 @@ keywords:
 - scheduled deploy failed
 - scheduled deploy did not run
 - yellow triangle
+- orange triangle
 - red circle
 - switched off
 - shut down
@@ -115,12 +116,12 @@ Click the notification to open that section in Plantoir. The section's window sh
 
 If the deploy did not go out, a mark shows with that sentence and beside the section in the sidebar. The mark's shape says which of two things happened:
 
-- **A yellow triangle: Plantoir did not start the deploy.** For example, it was too late by the time this {{machine}} was awake, or the course was busy. Hold the pointer over the triangle in the sidebar and it says:
+- **A triangle with an exclamation mark: Plantoir did not start the deploy.** For example, too much time had passed since the time you set, or the course was busy. Hold the pointer over the triangle in the sidebar and it says:
   {{say:app-rules#sidebarRowMarks.words.deployNotStarted}}
-- **A red circle with an exclamation mark: the deploy failed.** For example, the website could not be made, or the service could not be reached. Hold the pointer over the circle in the sidebar and it says:
+- **A circle with an exclamation mark: the deploy failed.** For example, the website could not be made, or the service could not be reached. Hold the pointer over the circle in the sidebar and it says:
   {{say:app-rules#sidebarRowMarks.words.deployFailed}}
 
-The sentence in the section's window says why, and what to do next. The mark goes when you dismiss that sentence, or when a later scheduled deploy goes out.
+The sentence in the section's window says what happened and what to do next. If Plantoir did not start the deploy, it also says why. The mark goes when you dismiss that sentence, or when a later scheduled deploy goes out.
 
 {{picture:schedule-deploy-3}}
 alt: The notification macOS shows after a scheduled deploy, which opens the section when clicked.

@@ -1354,7 +1354,7 @@
   },
   "problems-1": {
    "page": "problems",
-   "shows": "The sidebar, with the yellow triangle on the row of a section whose last preview found problems",
+   "shows": "The sidebar, with the triangle with an exclamation mark on the row of a section whose last preview found problems",
    "labels": [
     "Problems marker"
    ],

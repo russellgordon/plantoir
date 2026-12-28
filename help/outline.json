@@ -4443,7 +4443,7 @@
      "question": "What does the warning on a section mean, and what do I do about it?",
      "about": "The section's warning marker, the band's line about new problems, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
      "steps": [
-      "A yellow triangle beside the section says its last preview or deploy found problems; a line at the top of the section's page counts new ones, with Show",
+      "A triangle with an exclamation mark beside the section says its last preview or deploy found problems; a line at the top of the section's page counts new ones, with Show",
       "The section's Problems tab: columns Include, Kind, Page, Problem, First found, Last found",
       "A problem that can be repaired from here carries its repair button in its row (FS-12)",
       "Fix the rest in Obsidian, then preview or deploy the section again: a row leaves the list when a build no longer finds it",
@@ -4451,7 +4451,7 @@
      ],
      "pictures": [
       {
-       "shows": "The sidebar, with the yellow triangle on the row of a section whose last preview found problems",
+       "shows": "The sidebar, with the triangle with an exclamation mark on the row of a section whose last preview found problems",
        "labels": [
         "Problems marker"
        ],

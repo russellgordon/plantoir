@@ -28,7 +28,7 @@ alt: A tip in Plantoir's window, pointing at the part of the window it is about,
 
 ## Close one tip
 
-Press the tip's own close button. A tip also goes when you use the feature it is about. Clicking somewhere else does not close it.
+Press the tip's own close button. A tip also goes when you use the feature it is about. It also goes when the part of the window it is about is no longer showing. A click somewhere else does not close it by itself.
 
 A tip you have closed does not come back by itself. Another may come on a later day, no more than one a day. One more can follow the first tip at once: it says that tips can be turned off.
 
@@ -49,5 +49,5 @@ Choose {{menu:helpShowTipsAgain}}. It turns tips on if they were off. Plantoir t
 
 ## If it does not work
 
-- **No tip shows after you turn tips on.** A tip waits until the thing it is about is in the window. It does not come if you have already used that feature, or if another tip came less than a day ago.
+- **No tip shows after you turn tips on.** A tip waits until the thing it is about is in the window. It does not come if you have already seen it or used that feature, or if another tip came less than a day ago. To see every tip again, choose {{menu:helpShowTipsAgain}}.
 - **The tip about the quick start does not come back.** It is only for a teacher who is new to Plantoir. You can read [Quick start: your first class website](page:quick-start) at any time.
