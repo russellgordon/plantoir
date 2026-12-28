@@ -361,6 +361,28 @@ class MovedPackagesTests(unittest.TestCase):
         self.assertRegex(recipe, r"(?m)^if \(\$tikzLockfileFound -ne \$TikzLockfileSha256\) \{\n    throw ")
         self.assert_the_build_refuses("TikzLockfile", "tikzLockfile", digest)
 
+    def test_windows_records_the_music_lockfile_and_refuses_a_runtime_from_another(self) -> None:
+        lockfile = (npm_audit.REPOSITORY / "support" / "music" / "package-lock.json").read_bytes()
+        digest = hashlib.sha256(lockfile.replace(b"\r\n", b"\n")).hexdigest()
+        recipe = self.windows_text("Vendor", "fetch-runtime.ps1")
+        self.assertIn(f'\n$MusicLockfileSha256 = "{digest}"\n', recipe)
+        pins = re.search(r"(?ms)^\$VendorPins\s*=\s*\[ordered\]@\{(.*?)^\}", recipe).group(1)
+        self.assertRegex(pins, r"(?m)^    musicLockfile\s*=\s*\$MusicLockfileSha256$")
+        self.assertRegex(recipe, r"(?m)^if \(\$musicLockfileFound -ne \$MusicLockfileSha256\) \{\n    throw ")
+        self.assert_the_build_refuses("MusicLockfile", "musicLockfile", digest)
+        # The one file a site carries is checked against the contract's hash.
+        toolchain = json.loads(npm_audit.CONTRACT.read_text(encoding="utf-8"))
+        for pin in toolchain["pins"]:
+            if pin["pin"] == "abcjs":
+                self.assertIn(f'$AbcjsJsSha256         = "{pin["fileSha256"]}"', recipe)
+
+    def test_windows_audits_every_tree_the_contract_names(self) -> None:
+        audit = self.windows_text("audit-runtime.ps1")
+        toolchain = json.loads(npm_audit.CONTRACT.read_text(encoding="utf-8"))
+        for entry in toolchain["npmAudit"]["trees"]:
+            named = f'("{entry["tree"]}", runtime' in audit or f'outputs["{entry["tree"]}"]' in audit
+            self.assertTrue(named, entry["tree"])
+
     def assert_the_build_refuses(self, name: str, key: str, value: str) -> None:
         """Plantoir.csproj holds the value, and its pattern, as MSBuild would
         expand it, takes a manifest that records it and no other."""

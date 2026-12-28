@@ -27,7 +27,10 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         plots at build time only, #1093), pyodide\
                         (Pyodide 314.0.7's five runtime files, for runnable
                         Python), tikz-engine\ (node-tikzjax 1.0.5 and its
-                        locked dependencies, run at build time only) and
+                        locked dependencies, run at build time only),
+                        music-engine\ (abcjs 6.7.2, which draws tunes at
+                        build time and plays them in a student's browser, and
+                        linkedom 0.18.15, build time only, #679) and
                         geogebra\ (GeoGebra Math Apps 5.4.933.1, adapted by
                         scripts\geogebra_engine.py, for sketches, #578/#687)
     runtime\manifest.json
@@ -65,7 +68,7 @@ non-empty quartz\) - that is a full re-fetch of ~600 MB, as #675's Node 22
 bump needs. Until #675 only the base KEYS were checked, never their values,
 so a Node bump answered "[OK] Runtime already in place" on Node 20 (measured
 2026-10-28 on a copy of a 20.18.1 runtime). Base pins all current but a
-VENDOR version, or the TikZ engine's lockfile, that differs or is missing (every runtime made before
+VENDOR version, or the TikZ or music engine's lockfile, that differs or is missing (every runtime made before
 2026-10-15 lacks them all; before #687, geogebra): runtime\vendor is deleted
 and ONLY the vendor phase runs, against the node and python already there,
 so nobody fetches ~600 MB again for the vendor pieces.
@@ -124,6 +127,10 @@ $NodeTikzjaxVersion  = "1.0.5"
 # a package under it moves (#1119), so the manifest records the lockfile too.
 # scripts/test_npm_audit.py holds this line and Plantoir.csproj to the file.
 $TikzLockfileSha256 = "8edc8d8c11739c34bd44b61a6778c6626d6a7b60b0840796c62744c5010303ce"
+$AbcjsVersion        = "6.7.2"
+$LinkedomVersion     = "0.18.15"
+# The SHA-256 of support\music\package-lock.json, for the same reason (#679).
+$MusicLockfileSha256 = "289560919429fff69b641763ecc1ee0fa7e4126d753c87ef37aee19a48ac923c"
 $PyodideVersion      = "314.0.7"
 # ONE space before the "=", deliberately, not aligned with the lines above:
 # contracts/toolchain.json -> pins -> geogebra -> windowsRuntimeContains is
@@ -143,6 +150,8 @@ $MermaidUrl      = "https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz"
 $VegaUrl         = "https://registry.npmjs.org/vega/-/vega-6.4.4.tgz"
 $VegaLiteUrl     = "https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz"
 $NodeTikzjaxSpec = "node-tikzjax@1.0.5"
+$AbcjsSpec       = "abcjs@6.7.2"
+$LinkedomSpec    = "linkedom@0.18.15"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
 # GeoGebra's own host first, then plantoir.app's mirror of the SAME zip, then
 # the SAME zip attached to a release of Plantoir's repository on GitHub (#1231)
@@ -160,6 +169,8 @@ foreach ($pair in @(
         @($VegaUrl, "vega-$VegaVersion.tgz"),
         @($VegaLiteUrl, "vega-lite-$VegaLiteVersion.tgz"),
         @($NodeTikzjaxSpec, "node-tikzjax@$NodeTikzjaxVersion"),
+        @($AbcjsSpec, "abcjs@$AbcjsVersion"),
+        @($LinkedomSpec, "linkedom@$LinkedomVersion"),
         @($PyodideUrl, "$PyodideVersion/pyodide-core-$PyodideVersion.tar.bz2"),
         @($GeogebraUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
         @($GeogebraMirrorUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
@@ -283,6 +294,8 @@ $VegaTgzSha256         = "bbe28283fb69db5380f45d6273570ae1ebfaf4fd6a792213743151
 $VegaJsSha256          = "6ab760065de58bd8f906202f791679778a758ba20c76de15fbaf7720e08dea4c"
 $VegaLiteTgzSha256     = "811230a6bfd2cdbfc359d0c38f624a90df86657b7f251b67be88bcc4eee32b7f"
 $VegaLiteJsSha256      = "83e215e84e308ee8688fa6503ba0f1cf8a3c05c0d61df2841a0b92bf86809e00"
+# The one file of abcjs a site carries (pins -> abcjs -> fileSha256).
+$AbcjsJsSha256         = "3290ef44c918d5e882029d3a47ad3dd63c16c8819da5abe921f3d1e642b4f4f0"
 $LatinModernFiles = [ordered]@{
     "lmroman10-regular.otf"    = "1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852"
     "lmroman10-bold.otf"       = "102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1"
@@ -342,6 +355,9 @@ $VendorPins = [ordered]@{
     vegaLite     = $VegaLiteVersion
     nodeTikzjax  = $NodeTikzjaxVersion
     tikzLockfile = $TikzLockfileSha256
+    abcjs        = $AbcjsVersion
+    linkedom     = $LinkedomVersion
+    musicLockfile = $MusicLockfileSha256
     pyodide      = $PyodideVersion
     geogebra     = $GeogebraVersion
 }
@@ -355,7 +371,7 @@ $BasePins   = [ordered]@{
     emoji    = $EmojiFontTag
 }
 
-# The lockfile this clone holds must be the one the pin above names, or the
+# Each lockfile this clone holds must be the one its pin above names, or the
 # manifest would record one tree and npm ci install another.
 $tikzLockfileText = [IO.File]::ReadAllText((Join-Path $RepoRoot "support\figures\package-lock.json")).Replace("`r`n", "`n")
 $sha256 = [Security.Cryptography.SHA256]::Create()
@@ -363,6 +379,13 @@ $tikzLockfileFound = -join ($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($
 $sha256.Dispose()
 if ($tikzLockfileFound -ne $TikzLockfileSha256) {
     throw "support\figures\package-lock.json has SHA-256 $tikzLockfileFound (with LF line endings), and the pin here is ${TikzLockfileSha256}: change them together."
+}
+$musicLockfileText = [IO.File]::ReadAllText((Join-Path $RepoRoot "support\music\package-lock.json")).Replace("`r`n", "`n")
+$sha256 = [Security.Cryptography.SHA256]::Create()
+$musicLockfileFound = -join ($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($musicLockfileText)) | ForEach-Object { $_.ToString("x2") })
+$sha256.Dispose()
+if ($musicLockfileFound -ne $MusicLockfileSha256) {
+    throw "support\music\package-lock.json has SHA-256 $musicLockfileFound (with LF line endings), and the pin here is ${MusicLockfileSha256}: change them together."
 }
 
 # What to run is decided from the manifest's keys AND VALUES, never from
@@ -1070,6 +1093,35 @@ if missing:
     # npm ls --parseable lists the folder itself first, then each package.
     Write-Host ("TikZ engine node-tikzjax $NodeTikzjaxVersion in place: {0} packages, {1} files, {2:N1} MB." -f `
         ($installed.Count - 1), $engineFiles.Count, ($engineBytes / 1MB)) -ForegroundColor Green
+
+    # abcjs 6.7.2 and linkedom 0.18.15 (#679): tunes from a page's ```abc
+    # fences, drawn at BUILD time by support\music\plantoir-music.mjs with the
+    # runtime's node, from support\music's LOCKFILE, as the TikZ engine is. The
+    # folder's name is load-bearing (scripts\music.py -> ENGINE_FOLDER). A site
+    # carries only abcjs's one prebuilt file, so that file's own hash is checked
+    # here, as the Dockerfile checks it. The SOUNDS are not here: each is
+    # downloaded, against its pin, the first time a tune needs it.
+    $musicDir = Join-Path $VendorOut "music-engine"
+    New-Item -ItemType Directory -Force $musicDir | Out-Null
+    Copy-Item (Join-Path $RepoRoot "support\music\package.json") $musicDir
+    Copy-Item (Join-Path $RepoRoot "support\music\package-lock.json") $musicDir
+    Write-Host "Installing the music engine from its lockfile..." -ForegroundColor Cyan
+    Push-Location $musicDir
+    try {
+        & "$nodeDir\npm.cmd" ci --omit=dev --no-audit --no-fund --silent
+        if ($LASTEXITCODE -ne 0) { throw "npm ci of the music engine failed" }
+        foreach ($spec in @($AbcjsSpec, $LinkedomSpec)) {
+            & "$nodeDir\npm.cmd" ls $spec | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "npm ls $spec failed: the lockfile did not install the pinned music engine" }
+        }
+        $musicInstalled = @(& "$nodeDir\npm.cmd" ls --all --parseable --omit=dev)
+    }
+    finally { Pop-Location }
+    Assert-Sha256 (Join-Path $musicDir "node_modules\abcjs\dist\abcjs-basic-min.js") $AbcjsJsSha256
+    $musicFiles = @(Get-ChildItem $musicDir -Recurse -File -Force)
+    $musicBytes = ($musicFiles | Measure-Object -Property Length -Sum).Sum
+    Write-Host ("Music engine abcjs $AbcjsVersion and linkedom $LinkedomVersion in place: {0} packages, {1} files, {2:N1} MB." -f `
+        ($musicInstalled.Count - 1), $musicFiles.Count, ($musicBytes / 1MB)) -ForegroundColor Green
 
     # GeoGebra Math Apps 5.4.933.1 (#578, #687): the engine a page's
     # ```geogebra sketches run on, copied into a site's static\geogebra only
