@@ -4298,12 +4298,16 @@ and `scripts/test_phet.py` runs every case.
    the versions a newer one took the place of more than a day ago.
    Diagrams, GeoGebra's copies and compiled Swift keep their own 90 days.
    **A new year is the one time a newer version is looked for**
-   (`keptDownloads.newYearLook`, rulings 295.2 and 295.3): the section's
-   first build after its Roll Over, or after its course is restored from
-   Archived, asks PhET's metadata once about each simulation it shows and
-   keeps. A higher version is downloaded, checked as a first download is,
-   kept and used. If PhET does not answer (that build then asks about no
-   other) or the file fails its checks, the kept copy serves and nothing is
+   (`keptDownloads.newYearLook`, rulings 295.2 and 295.3): after a
+   section's Roll Over, or after its course is restored from Archived, PhET's
+   metadata is asked once about each kept simulation, at the first build
+   that shows it and that PhET answers. It is remembered for each
+   simulation, not for the section, because Get Ready hides the later
+   classes, so a build in September shows only a few of them. A higher
+   version is downloaded, checked as a first download is, kept and used. If PhET does not answer within 5 seconds
+   (`newYearLook.requestSeconds`; a first download keeps its 30), that build
+   asks about no other, and the next build asks again. If it does not
+   answer or the file fails its checks, the kept copy serves and nothing is
    said. `kept_downloads.NewYearLook` reads two signs. Roll Over is each
    app's own code, but both write
    `.publish_state/section<N>.published-pages.previous-<date>` in its step,
@@ -4312,9 +4316,7 @@ and `scripts/test_phet.py` runs every case.
    `.downloaded/.looks/restored/<course folder>.json`
    (`BuildOutputLocation.markRestoredFromArchived`), outside the working
    folder so that Undo finds the course as the restore left it. What a
-   section has looked at is in `.looks/looked/`. Rejected: trying again at
-   every build until PhET answers, since a school that blocks PhET would
-   then be waited on at every build.
+   section has looked at is in `.looks/looked/`.
    Known limits: at any other time a newer PhET version reaches a site only
    after the kept one's folder is removed by hand; a copy serves the whole
    working folder, so one course's newer version is every course's; a

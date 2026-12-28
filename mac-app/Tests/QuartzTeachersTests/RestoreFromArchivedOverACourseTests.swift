@@ -266,14 +266,28 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
     }
 
     func testASectionAndACourseKeptForReferenceAreNotMarked() async throws {
-        let made = try await sectionArchivedThenMadeAgain()
-        await pressRestore(made.item, in: made.workspace)
+        // The course first, whose mark is there to be taken away: so what is
+        // missing afterwards was not written, not merely looked for in vain.
+        let course = try await archivedThenMadeAgain()
+        await pressRestore(course.item, in: course.workspace)
+        try checkTheNewYearMark()
+        try FileManager.default.removeItem(at: try newYearMark())
+
+        try await remove(.section("ICS3U", 1), in: course.workspace)
+        var archivedSection: ArchivedItem? = nil
+        for item in course.workspace.archivedItems where item.sectionNumber == 1 {
+            archivedSection = item
+        }
+        try makeCourse(saying: "now")
+        course.workspace.reloadCourses()
+        await pressRestore(try XCTUnwrap(archivedSection), in: course.workspace)
+        XCTAssertNil(course.workspace.restoreProblem)
         XCTAssertEqual(text(dayOne), "then 1\n")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path), "a section")
 
         try makeCourse(saying: "kept", referenceYear: 2025)
         BuildOutputLocation.markRestoredFromArchived(forWorkingFolder: root, courseFolder: "ICS3U")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try newYearMark().path), "a course kept for reference")
     }
 
     /// A folder named ICS3U with no settings, so the sidebar lists no course.

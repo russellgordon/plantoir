@@ -489,6 +489,12 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
     [Fact]
     public async Task ASectionBackFromArchivedIsNotMarked()
     {
+        // The course first, whose mark is there to be taken away: so what is
+        // missing afterwards was not written, not merely looked for in vain.
+        await CourseRestorer.RestoreFromArchived(ArchiveIt(), Courses, TheCourses());
+        Assert.True(File.Exists(NewYearMark()));
+        File.Delete(NewYearMark());
+
         ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
         await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
         Assert.Equal(Archived, Contents());

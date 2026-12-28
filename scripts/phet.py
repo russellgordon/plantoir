@@ -522,6 +522,8 @@ def _newer(sim: str, kept: dict, site: PhetSite, store) -> dict:
     download is, and kept (keptDownloads.newYearLook). Answers _download's
     shape; anything but {"ok": True} means the kept copy serves, unsaid.
     """
+    usual_wait = site.fetcher.timeout
+    site.fetcher.timeout = min(usual_wait, kept_downloads.rules("newYearLook", "requestSeconds"))
     try:
         described = site.metadata(sim)
         if described is None or not kept_downloads.is_newer(described["version"], kept["version"]):
@@ -532,6 +534,8 @@ def _newer(sim: str, kept: dict, site: PhetSite, store) -> dict:
     except Exception:
         # Whatever went wrong, the build has the copy it needs.
         return {"ok": False, "reason": "damaged"}
+    finally:
+        site.fetcher.timeout = usual_wait
 
 
 def _download(sim: str, site: PhetSite, store, described: dict = None) -> dict:
@@ -598,8 +602,8 @@ def prepare(pages: list, output_dir, kept_root, course_locale="en-US", course=""
     stop_reason = None
     started = time.monotonic()
     phet_site = site
-    look_is_due = look is not None and look.due()
-    looking = look_is_due
+    looking = look is not None
+    answered = []
 
     for page in pages:
         found_here = simulations_on_page(page["text"])
@@ -624,15 +628,17 @@ def prepare(pages: list, output_dir, kept_root, course_locale="en-US", course=""
                 kept = store.get(sim)
                 if kept is not None:
                     answers[sim] = {"ok": True, "entry": kept, "fresh": False}
-                    if looking:
+                    if looking and look.due(sim):
                         if phet_site is None:
                             phet_site = PhetSite()
                         newer = _newer(sim, kept, phet_site, store)
                         if newer["ok"]:
                             answers[sim] = {"ok": True, "entry": newer["entry"], "fresh": True}
                         elif newer["reason"] == "offline":
-                            # Not waited on again in this build.
+                            # Not waited on again in this build; the next asks.
                             looking = False
+                        if newer["ok"] or newer["reason"] != "offline":
+                            answered.append(sim)
                 else:
                     if phet_site is None:
                         phet_site = PhetSite()
@@ -699,8 +705,8 @@ def prepare(pages: list, output_dir, kept_root, course_locale="en-US", course=""
     if missing:
         outcome["stop"] = {"reason": stop_reason, "missing": missing}
         return outcome
-    if look_is_due and simulations:
-        look.done()
+    if look is not None:
+        look.done(answered)
 
     manifest = None
     if entries:

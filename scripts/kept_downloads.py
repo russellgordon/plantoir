@@ -381,7 +381,7 @@ def is_newer(version: str, than: str) -> bool:
 
 class NewYearLook:
     """
-    Whether a section's build should look once for newer versions of what it
+    Whether a section's build should look for a newer version of a name it
     keeps (keptDownloads.newYearLook, #1232): its course was rolled over or
     restored from Archived since the last look. Never raises: a sign that
     cannot be read is no sign.
@@ -422,23 +422,33 @@ class NewYearLook:
             return {}
         return read if isinstance(read, dict) else {}
 
-    def due(self) -> bool:
-        if self.looks is None:
+    def due(self, name) -> bool:
+        """Whether `name` is still to be asked about: a year has started, and
+        its kind's own site has not answered about it since."""
+        signs = self._signs() if self.looks is not None else {}
+        if not signs:
             return False
         looked = self._read(self._looked_file())
-        for sign, value in self._signs().items():
-            if looked.get(sign) != value:
+        for sign, value in signs.items():
+            if value > str(looked.get(sign) or ""):
                 return True
-        return False
+        remembered = {sign: looked.get(sign) for sign in ("rolledOver", "restored") if looked.get(sign)}
+        return signs == remembered and name not in (looked.get("answered") or [])
 
-    def done(self) -> None:
-        """Remembers the signs as they are, so the next build asks nothing."""
-        if self.looks is None:
+    def done(self, names) -> None:
+        """Remembers the signs as they are and which names were answered
+        about, so no later build asks about those again."""
+        if self.looks is None or not names:
             return
         path = self._looked_file()
+        looked = self._read(path)
+        signs = self._signs()
+        remembered = {sign: looked.get(sign) for sign in ("rolledOver", "restored") if looked.get(sign)}
+        before = (looked.get("answered") or []) if signs == remembered else []
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(self._signs()) + "\n", encoding="utf-8")
+            path.write_text(json.dumps({**signs, "answered": sorted(set(before) | set(names))}) + "\n",
+                            encoding="utf-8")
         except OSError:
             pass
 

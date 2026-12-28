@@ -730,7 +730,7 @@ nonisolated enum BuildOutputLocation {
     }
 
     /// Says that a whole course came back from Archived, one way a teacher
-    /// starts a new year: its next build looks once for newer versions of the
+    /// starts a new year: its next builds look for newer versions of the
     /// simulations it keeps (#1232). A course kept for reference is not
     /// taught, so nothing is said for one. Best-effort: the restore has
     /// succeeded, and without the mark the kept copies still serve.

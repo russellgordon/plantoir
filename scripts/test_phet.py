@@ -622,8 +622,8 @@ class PrepareTests(Scratch):
                     if "restored" in signs:
                         self._restore_from_archived(signs["restored"])
                     if signs is case["before"]:
-                        look.done()
-                self.assertEqual(look.due(), case["due"])
+                        look.done(["gas-properties"])
+                self.assertEqual(look.due("gas-properties"), case["due"])
 
     def test_a_new_year_takes_the_newer_version_once(self):
         for start in (self._roll_over, self._restore_from_archived):
@@ -661,6 +661,80 @@ class PrepareTests(Scratch):
                 self.assertIsNone(phet.downloaded_line(outcome, "SCH3U", 1))
                 self.assertEqual(self._kept_versions(), ["1.1.12"])
 
+    def _keep_a_second_simulation(self):
+        store = kept_downloads.Store(self.kept, "phet")
+        store.put("ph-scale", "1.0.0", {phet.SIMULATION_FILE: a_simulation()},
+                  about=store.get("gas-properties")["about"])
+
+    def _build_showing(self, text, site):
+        look = kept_downloads.NewYearLook(self._course(), 1, self.kept)
+        return self.prepare([page(text)], site, look=look)
+
+    def _simulations_asked_about(self, server):
+        asked = set()
+        for path in server.asked:
+            if "simulation=" in path:
+                asked.add(path.split("simulation=")[-1])
+        return asked
+
+    def test_a_simulation_first_shown_later_in_the_year_is_asked_about_then(self):
+        both = GAS + "\n" + GAS.replace("gas-properties", "ph-scale")
+        self._build(self.fake().site())
+        self._keep_a_second_simulation()
+        self._roll_over()
+        september = self._newer_phet()
+        september.sims.add("ph-scale")
+        self._build_showing(GAS, september.site())
+        self.assertEqual(self._simulations_asked_about(september), {"gas-properties"})
+        november = self._newer_phet()
+        november.sims.add("ph-scale")
+        self._build_showing(both, november.site())
+        self.assertEqual(self._simulations_asked_about(november), {"ph-scale"})
+        self.assertEqual(kept_downloads.Store(self.kept, "phet").versions("ph-scale")[0], "1.2.0")
+        december = self._newer_phet()
+        self._build_showing(both, december.site())
+        self.assertEqual(december.asked, [])
+
+    def test_a_silent_phet_is_asked_again_at_the_next_build(self):
+        self._build(self.fake().site())
+        self._roll_over()
+        self._build(DownServer().site())
+        outcome, _ = self._build(self._newer_phet().site())
+        self.assertEqual(outcome["downloaded"], ["gas-properties"])
+        self.assertEqual(self._kept_versions()[0], "1.2.0")
+
+    def test_a_bad_file_is_an_answer_and_is_not_asked_for_again(self):
+        self._build(self.fake().site())
+        self._roll_over()
+        self._build(self._newer_phet("wrongFile").site())
+        after = self._newer_phet()
+        self._build(after.site())
+        self.assertEqual(after.asked, [])
+
+    def test_only_the_look_has_the_short_wait(self):
+        # ph-scale is not kept, so the same build downloads it for the first time.
+        self._build(self.fake().site())
+        self._roll_over()
+        server = self._newer_phet()
+        server.sims.add("ph-scale")
+        site = server.site()
+        usual = kept_rules("asking", "requestSeconds")
+        site.fetcher.timeout = usual
+        waits = {"gas-properties": set(), "ph-scale": set()}
+        real_get = site.fetcher.get
+
+        def watched(url):
+            for sim in waits:
+                if sim in url:
+                    waits[sim].add(site.fetcher.timeout)
+            return real_get(url)
+
+        site.fetcher.get = watched
+        self._build_showing(GAS + "\n" + GAS.replace("gas-properties", "ph-scale"), site)
+        self.assertEqual(kept_rules("newYearLook", "requestSeconds"), 5)
+        self.assertEqual(waits, {"gas-properties": {5}, "ph-scale": {usual}})
+        self.assertEqual(site.fetcher.timeout, usual)
+
     def test_a_silent_phet_is_asked_once_however_many_simulations(self):
         self._build(self.fake().site())
         store = kept_downloads.Store(self.kept, "phet")
@@ -690,7 +764,7 @@ class PrepareTests(Scratch):
         real_prepare = phet.prepare
 
         def watched(*args, **kwargs):
-            asked.append(kwargs["look"].due())
+            asked.append(kwargs["look"].due("gas-properties"))
             return {}
 
         phet.prepare = watched

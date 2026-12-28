@@ -73,7 +73,7 @@ The first time a preview or a deploy meets a simulation, Plantoir downloads it f
 - **Preview once, connected, after you add a simulation.** Do it before you schedule a deploy. A scheduled deploy that meets a new simulation with no connection stops at its hour, with nobody there to see it.
 - **One copy serves the whole working folder.** Two sections, or two courses, that use the same simulation share it.
 - **The kept copies stay with this working folder on this {{machine}}.** After you move or rename the working folder, or copy it to another computer, nothing is kept there yet. Preview each section once with the internet.
-- **A new school year brings newer versions.** After you roll a section over, or restore a course from Archived, the next preview or deploy looks once for a newer version of its simulations. With no connection, it uses the copies already kept.
+- **A new school year brings newer versions.** After you roll a section over, or restore a course from Archived, Plantoir looks for a newer version of each simulation, at the next preview or deploy that shows it. With no connection, it uses the copy already kept, and looks again next time.
 
 ## When there is no internet
 
