@@ -30,11 +30,10 @@ public static partial class AssistWording
         $"Students would see {count} {(count == 1 ? "page" : "pages")} in {place}.";
 
     /// <summary>
-    /// The heading over the links that lead to a hidden page, as this app says it.
-    /// The Mac types the apostrophe differently (<c>linksToAPageThatIsNotThere</c>,
-    /// held in ContractTests.SaidOnlyOnTheMac); which one stands is the owner's to rule.
+    /// The heading over the links that lead to a hidden page. The apostrophe is
+    /// curly (ruling 211.F3), on both apps.
     /// </summary>
-    public static string LinksToAPageThatIsNotThereOnWindows(int count) =>
+    public static string LinksToAPageThatIsNotThere(int count) =>
         $"{count} {(count == 1 ? "link" : "links")} would take a student to a page that isn’t there:";
 
     public const string EitherPublishOrTakeTheLinkOff =
@@ -63,6 +62,9 @@ public static partial class AssistWording
 
     public const string TheNextClassPageAlreadyExists = "The next class page already exists.";
 
+    /// <summary>The same, as a club reads it.</summary>
+    public const string TheNextClassPageAlreadyExistsForAMeeting = "The next meeting page already exists.";
+
     public const string NothingNeededAddingThePageExists = "Nothing needed adding — that page already exists.";
 
     public static string EveryDateOnFile(string place) =>
@@ -79,7 +81,7 @@ public static partial class AssistWording
 
     public static string StudentsWouldSeeNamingOne(string place) => StudentsWouldSee(1, place);
 
-    public static string LinksToAPageThatIsNotThereNamingOneOnWindows() => LinksToAPageThatIsNotThereOnWindows(1);
+    public static string LinksToAPageThatIsNotThereNamingOne() => LinksToAPageThatIsNotThere(1);
 
     public static string PreviewIsBuildingNowNamingOne() => PreviewIsBuildingNow(1);
 

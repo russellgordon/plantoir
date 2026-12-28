@@ -319,7 +319,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             else
             {
                 var lines = new List<string>();
-                lines.Add(AssistWording.LinksToAPageThatIsNotThereOnWindows(dangling.Count));
+                lines.Add(AssistWording.LinksToAPageThatIsNotThere(dangling.Count));
                 // Ten named and the rest counted, as the build's own
                 // linksIntoHiddenPages finding does (#359 / mac #333:
                 // siteHealth.linksIntoHiddenPages, expectDetailNames).
@@ -847,7 +847,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             var plan = workspace.PlanAddNextClass(course, section, unit, days > 0 ? days : null);
             var answer = plan.ChangesNothing
-                ? Answering(AssistWording.TheNextClassPageAlreadyExists, plan.Describe())
+                ? Answering(noun == ClassNoun.Meeting
+                                ? AssistWording.TheNextClassPageAlreadyExistsForAMeeting
+                                : AssistWording.TheNextClassPageAlreadyExists,
+                            plan.Describe())
                 : Proposing(plan.Describe(), plan.Describe(noun));
             // #440: where a PLAIN next class lands, for the window's settler
             // S3 — only when this WAS the plain plan (no unit, no days), so a

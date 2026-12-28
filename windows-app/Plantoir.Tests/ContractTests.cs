@@ -576,8 +576,8 @@ public class ContractTests
         Assert.Equal(wording["noPageMatches"]!.ToString(), AssistWording.NoPageMatches("Day 3", place));
         Assert.Equal(wording["studentsWouldSee"]!.ToString(), AssistWording.StudentsWouldSee(12, place));
         Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSee(1, place));
-        Assert.Equal(wording["linksToAPageThatIsNotThereOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereOnWindows(12));
-        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOneOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereOnWindows(1));
+        Assert.Equal(wording["linksToAPageThatIsNotThere"]!.ToString(), AssistWording.LinksToAPageThatIsNotThere(12));
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOne"]!.ToString(), AssistWording.LinksToAPageThatIsNotThere(1));
         Assert.Equal(wording["previewIsBuildingNow"]!.ToString(), AssistWording.PreviewIsBuildingNow(12));
         Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNow(1));
         Assert.Equal(wording["noDeployScheduled"]!.ToString(), AssistWording.NoDeployScheduled(place));
@@ -588,7 +588,7 @@ public class ContractTests
         Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDates(1));
         Assert.Equal(wording["foundPagesNamingOne"]!.ToString(), AssistWording.FoundPagesNamingOne(place));
         Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSeeNamingOne(place));
-        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOneOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereNamingOneOnWindows());
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOne"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereNamingOne());
         Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNowNamingOne());
         Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDatesNamingOne());
         Assert.Equal(wording["planClassesWouldBePublished"]!.ToString(), AssistWording.PlanClassesWouldBePublished(3, "Unit 4, Day 3"));
@@ -704,13 +704,11 @@ public class ContractTests
     /// </summary>
     internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack",
         "workedOutHidingPages", "previewNotRebuiltForAHiddenPage",
-        // #1001, the last sweep: twelve plan summaries only the Mac makes, and the Mac's own
-        // apostrophe in the heading this app says as linksToAPageThatIsNotThereOnWindows.
+        // #1001, the last sweep: twelve plan summaries only the Mac makes.
         "workedOutPublishingAClassOnADay", "workedOutPublishingPages", "workedOutTheStartOfTheYear",
         "workedOutSchedulingADeploy", "workedOutTheNextClassPage", "workedOutDuplicatingAPage",
         "workedOutRollingOver", "workedOutReDating", "workedOutMakingRoom", "workedOutPointingAtExpectations",
-        "workedOutWhereHowITeachGoes", "workedOutReplacingHowITeach",
-        "linksToAPageThatIsNotThere", "linksToAPageThatIsNotThereNamingOne"];
+        "workedOutWhereHowITeachGoes", "workedOutReplacingHowITeach"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
