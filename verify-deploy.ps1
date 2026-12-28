@@ -44,6 +44,14 @@
     "SHARING LEG: RAN" or "SHARING LEG: DID NOT RUN" and why, and a run whose
     sharing leg did not run exits 1, whatever else passed.
 
+    SO IS THE RENDERED CHECK (#917, #597). After the destinations each host's
+    site is opened in Edge and in Playwright's WebKit by
+    browser-checks\rendered_features.mjs, on the fixture pages planted from
+    browser-checks\fixtures\rendered (removed on every exit). The hosts are a
+    list, and one that was not reached, for want of credentials or of an
+    address, is a FAILURE by name. Edge is required; a WebKit that is not on
+    this PC is a skip, by name (ruled on #893, 2026-11-14).
+
 .PARAMETER WorkingFolder
     A Plantoir working folder. Defaults to a copy made for testing, never a
     teacher's own.
@@ -60,9 +68,17 @@
     course points at its own sites again. The sites it made are listed in the
     Result block; nothing deletes them. Without it, the run publishes to the
     sites the section already has and asks nothing.
-    On a first publish only, a file a brand-new site does not yet serve as
-    its check wants is asked for again every 5 s for up to 60 s, and the
-    Result block counts the retries per site (#743, the mac's #740).
+    A file a brand-new site does not yet serve as its check wants is asked
+    for again every 5 s for up to 60 s (#743, the mac's #740). A plain run
+    asks again too, the first time after 10 s (#762, #917). The Result block
+    counts the retries per site.
+
+.PARAMETER RenderedHere
+    The rendered check on this PC only (#893, verify.sh's step 6h-r): the
+    course's section with the fixture pages is deployed to a folder, opened in
+    Edge and in Playwright's WebKit, and then every row is proven red on a
+    copy of it broken one way at a time. No web host is touched and no
+    credentials are needed. For a change to what a site renders.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File verify-deploy.ps1 `
@@ -88,6 +104,7 @@ param(
     [string]$Course = "ICS3U",
     [int]$Section = 1,
     [switch]$FirstPublish,
+    [switch]$RenderedHere,
     [switch]$SelfTest
 )
 
@@ -108,7 +125,7 @@ function Hdr([string]$text) {
 $script:Quiet = $false
 function Ok([string]$text) { $script:Pass++; if (-not $script:Quiet) { Write-Host "  [ok]   $text" -ForegroundColor DarkGray } }
 function No([string]$text) { $script:Fail++; $script:Failures += $text; if (-not $script:Quiet) { Write-Host "  [FAIL] $text" -ForegroundColor Red } }
-function Skipped([string]$text) { $script:Skip++; Write-Host "  [skip] $text" -ForegroundColor Yellow }
+function Skipped([string]$text) { $script:Skip++; if (-not $script:Quiet) { Write-Host "  [skip] $text" -ForegroundColor Yellow } }
 # Whether the unit plans were really shared, set by that leg itself: RAN only
 # once it has gone through to Stop Sharing. Printed as the LAST line of the
 # Result block, so that a tail of the log keeps it; $true only when it ran.
@@ -265,23 +282,27 @@ function Get-Response([string]$Url, [switch]$Follow, [string]$SaveTo = "NUL") {
 # static/pyodide/pyodide.mjs, no COEP on the swift worker, then a 404 for the
 # swift worker), while a watcher fetching both files every 5 s got 24 of 24
 # HTTP 200 with the right type and COEP in the same minute. So on a
-# -FirstPublish run ONLY, a per-file fetch-back in Check-Engine that does not
+# -FirstPublish run, a per-file fetch-back in Check-Engine that does not
 # get the answer its check wants (HTTP 200, plus COEP require-corp for the
 # COEP checks) is asked again every $NsPoll s until a deadline $NsWait s
 # after the first ask. Each retry is written down and counted in the Result
 # block, and an answer that never comes is still the check's failure, judged
-# on the last answer. A plain run's sites are old, and a wrong answer from
-# them is a fault, so a plain run asks once; so does the local preview on
-# any run (it is no new site). Rejected: a fixed sleep after making the site
-# (a guessed duration for a race that differs file by file); retrying on a
-# plain run (it would hide a real 404 on a site that has existed for
-# weeks). documentation/07-deployment.md -> "A brand-new site's files, asked
+# on the last answer. The local preview is asked once on any run (it is no new
+# site). Since #917 (the mac's #762) a PLAIN run asks again too: its sites are
+# old but its files were uploaded a moment ago. The first retry waits
+# $NsPlainFirst s, the rest are every $NsPoll s, and the Result block names
+# what answered on retry; an answer that stays wrong is still the failure, so
+# nothing is hidden. Rejected: a fixed sleep after making the site
+# (a guessed duration for a race that differs file by file).
+# documentation/07-deployment.md -> "A brand-new site's files, asked
 # again (#740)". The environment overrides exist for -SelfTest, as the
 # Cloudflare wait's do, and are the mac's names.
 $script:NsPoll = 5
 if ($env:VERIFY_DEPLOY_NS_POLL) { $script:NsPoll = [int]$env:VERIFY_DEPLOY_NS_POLL }
 $script:NsWait = 60
 if ($env:VERIFY_DEPLOY_NS_WAIT) { $script:NsWait = [int]$env:VERIFY_DEPLOY_NS_WAIT }
+$script:NsPlainFirst = 10
+if ($env:VERIFY_DEPLOY_NS_PLAIN_FIRST) { $script:NsPlainFirst = [int]$env:VERIFY_DEPLOY_NS_PLAIN_FIRST }
 # A variable, not the parameter itself, so -SelfTest can judge both kinds of
 # run in one process.
 $script:NsFirstPublish = [bool]$FirstPublish
@@ -302,10 +323,11 @@ $script:NsCallClock = $null
 # not depend on how fast the machine is.
 function Start-NsClock { return [Diagnostics.Stopwatch]::StartNew() }
 function Wait-NsPoll { Start-Sleep -Seconds $script:NsPoll }
+function Wait-NsPlainFirst { Start-Sleep -Seconds $script:NsPlainFirst }
 
 # Says one fetch that was asked again, and writes it down for the Result block.
 function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
-    $line = "  [again] a brand-new site: $Url needed $Tries $(if ($Tries -eq 1) { 'retry' } else { 'retries' }) over $Waited s ($(if ($Good) { 'then answered' } else { 'never answered as wanted' }))"
+    $line = "  [again] $(if ($script:NsFirstPublish) { 'a brand-new site' } else { 'just uploaded (#762)' }): $Url needed $Tries $(if ($Tries -eq 1) { 'retry' } else { 'retries' }) over $Waited s ($(if ($Good) { 'then answered' } else { 'never answered as wanted' }))"
     $script:NsSaid += $line
     if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
     $script:RetryLog += [pscustomobject]@{ Url = $Url; Tries = $Tries; Waited = $Waited; Good = $Good }
@@ -334,25 +356,28 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
         if ($good -and $Want -eq 'runner') { $good = (Test-Path -LiteralPath $SaveTo) -and [IO.File]::ReadAllText($SaveTo).Contains('class="plantoir-runner"') }
         $waited = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
         if ($good) { break }
-        if (-not $script:NsFirstPublish) { break }
         if ($Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) { break }  # the preview is no new site
         if ($clock.Elapsed.TotalSeconds -ge $script:NsWait) { break }
         if ($script:NsCallClock -and $script:NsCallClock.Elapsed.TotalSeconds -ge $script:NsCallWait) { break }
         $tries++
-        Wait-NsPoll
+        if (-not $script:NsFirstPublish -and $tries -eq 1) { Wait-NsPlainFirst } else { Wait-NsPoll }
     }
     if ($tries -gt 0) { Add-Retry $Url $tries $waited $good }
     return $r
 }
 
 # One line per site for the Result block: how many of its files and pages a
-# brand-new site needed asking again, and the most it took. Nothing on a
-# plain run or for the preview.
+# brand-new site needed asking again, and the most it took. On a plain run
+# (#762) the line is written only when something was asked again. Nothing for
+# the preview.
 function Measure-NewSiteRetries([string]$What, [string]$Base, [string]$Of = "a brand-new site's files and pages (#740, #869)",
                                 [string]$Counted = 'file(s)', [string]$One = 'one file', [string]$None = 'no file') {
-    if (-not $script:NsFirstPublish) { return }
     if ($Base.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) { return }
     $mine = @($script:RetryLog | Where-Object { $_.Url.StartsWith($Base, [StringComparison]::Ordinal) })
+    if (-not $script:NsFirstPublish) {
+        if ($mine.Count -eq 0) { return }
+        $Of = "answered on retry (#762), " + $Of.Replace("a brand-new site's ", '')
+    }
     if ($mine.Count -eq 0) { $line = "$None needed asking again" }
     else {
         $total = ($mine | Measure-Object -Property Tries -Sum).Sum
@@ -414,15 +439,15 @@ function Check-PageLinks([string]$What, [string]$Base, [string]$Kind) {
     if (-not $program) { No "$What's page links could not be checked: check_page_links's program was not found in verify-deploy.sh"; return }
     $out = Join-Path $work ("page-links-" + [Guid]::NewGuid().ToString('N').Substring(0,6) + ".txt")
     $err = "$out.err"
-    # Asked again on a first publish only, by the program's own rule and with
-    # its own retry log, counted in the Result block like Check-Engine's (#877).
+    # Asked again by the program's own rule ('plain' waits longer before its
+    # first retry, #762) and with its own retry log, counted in the Result block like Check-Engine's (#877).
     $log = "$out.retries.tsv"
     $script:RetryLog = @()
-    $again = if ($script:NsFirstPublish) { 'true' } else { 'false' }
+    $again = if ($script:NsFirstPublish) { 'true' } else { 'plain' }
     $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
     try {
         $p = Start-Process -FilePath $script:RuntimePython -ArgumentList @('-X', 'utf8', '-I', ('"' + $program + '"'), ('"' + $Base + '"'), $Kind,
-                                                                                        $again, $script:NsPoll, $script:NsWait, ('"' + $log + '"'), $script:NsCallWait) `
+                                                                                        $again, $script:NsPoll, $script:NsWait, ('"' + $log + '"'), $script:NsCallWait, $script:NsPlainFirst) `
                            -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
     } finally { Remove-Item Env:PYTHONUTF8, Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $log) {
@@ -542,6 +567,470 @@ function Check-Engine([string]$What, [string]$Base) {
     else { Ok "$What's CSP names no CDN for the maths" }
     $script:NsCallClock = $null
     Measure-NewSiteRetries $What $Base
+}
+
+# ------------------------------- a preview's live-reload client (#291, #917)
+# The product's own rule, contracts/app-rules.json -> buildFreshness.
+# previewBuild.signature, read and never retyped: the client's script tag, then
+# its first statement, with only the contract's `between` bytes in between, in
+# a page read whole. Never the bare text ws://localhost, which GeoGebra's
+# engine carries and any page may mention. The working folder's copy of the
+# contract first, the one its launchers were given, then this checkout's.
+function Read-AppRules {
+    $file = Join-Path $WorkingFolder '.toolchain\contracts\app-rules.json'
+    if (-not (Test-Path -LiteralPath $file)) { $file = Join-Path $PSScriptRoot 'contracts\app-rules.json' }
+    try { return ([IO.File]::ReadAllText($file) | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
+}
+function Get-LiveReloadRule {
+    $rules = Read-AppRules
+    if (-not $rules) { return '' }
+    $signature = $rules.buildFreshness.previewBuild.signature
+    if (-not $signature.scriptTag -or -not $signature.client -or @($signature.between).Count -eq 0) { return '' }
+    $between = ''
+    foreach ($character in $signature.between) { $between += '\u' + ([int][char]$character).ToString('x4') }
+    return [regex]::Escape($signature.scriptTag) + "[$between]*" + [regex]::Escape($signature.client)
+}
+# 'yes', 'no', or 'unknown' when the rule could not be read.
+function Test-LiveReloadText([string]$Text) {
+    $rule = Get-LiveReloadRule
+    if (-not $rule) { return 'unknown' }
+    if ([regex]::IsMatch($Text, $rule)) { return 'yes' }
+    return 'no'
+}
+# Every page of a folder: .html and .htm, whatever the case of the name.
+function Test-LiveReloadFolder([string]$Folder) {
+    $rule = Get-LiveReloadRule
+    if (-not $rule) { return 'unknown' }
+    $bytes = [Text.Encoding]::GetEncoding(28591)
+    foreach ($file in @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        if ($file.Extension -notin '.html', '.htm') { continue }
+        if ([regex]::IsMatch([IO.File]::ReadAllText($file.FullName, $bytes), $rule)) { return 'yes' }
+    }
+    return 'no'
+}
+function Judge-LiveReload([string]$What, [string]$Found, [string]$Means) {
+    if ($Found -ceq 'yes') { No "$What $Means" }
+    elseif ($Found -ceq 'no') { Ok "$What carries no live-reload client" }
+    else { No "${What}: the rule for a preview's page could not be read from contracts/app-rules.json -> buildFreshness.previewBuild.signature, so whether it carries the live-reload client is not known" }
+}
+
+function Check-Folder {
+    param([string]$What, [string]$Path)
+    if (-not (Test-Path (Join-Path $Path "index.html"))) { No "$What - no front page was written"; return }
+    $pages = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Filter *.html -ErrorAction SilentlyContinue)
+    if ($pages.Count -eq 0) { No "$What - nothing was published"; return }
+    Ok "$What - $($pages.Count) pages written, front page present"
+    Judge-LiveReload $What (Test-LiveReloadFolder $Path) "CONTAINS THE LIVE-RELOAD CLIENT - a preview build was published"
+}
+
+# ------------------------------ the launcher's questions, by question (#917)
+# The twin of verify-deploy.sh's launcher_answers: each rule is one whole
+# question of contracts/app-rules.json -> credentialPrompts, its prompt() default
+# in brackets allowed, anchored at both ends. The surname questions are given
+# the surname, the site-name questions Enter (the suggested name), and no other
+# question is answered. Fewer than four rules means the contract could not be
+# read, and Run-Launcher then runs nothing.
+function Get-PromptRules([string]$Surname) {
+    $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}' }
+    $rules = Read-AppRules
+    if (-not $rules) { return }
+    foreach ($case in $rules.credentialPrompts.cases) {
+        if (-not $case.expectRequest -or -not $replies.ContainsKey($case.expectRequest)) { continue }
+        $question = ([string]$case.prompt).TrimEnd()
+        if (-not $question.EndsWith(':')) { continue }
+        @{ Pattern = '^' + [regex]::Escape($question.Substring(0, $question.Length - 1)) + '( \[[^\]\r\n]*\])?:$'; Reply = $replies[$case.expectRequest] }
+    }
+}
+# What PtyDriver would type at a line, by its own rule (the first pattern that
+# matches the trimmed line, case set aside); '' for nothing. For -SelfTest.
+function Get-PromptReply([object[]]$Rules, [string]$Line) {
+    foreach ($rule in $Rules) {
+        if ([regex]::IsMatch($Line.Trim(), $rule.Pattern, [Text.RegularExpressions.RegexOptions]::IgnoreCase)) { return $rule.Reply }
+    }
+    return ''
+}
+
+# ------------------------- the sharing card names this site (#799, #892, #917)
+# verify-deploy.sh's leg_custom_domain and judge_og_image. The live front
+# page's og:image must be an absolute address on the site's own host, or on the
+# leg's custom domain when course_config.json records one for that destination
+# (contracts/file-formats.json -> custom_domains; the older bare string is the
+# primary destination's only), and then the service's own host FAILS. Host names
+# compare without case.
+function Get-LegCustomDomain([string]$ConfigFile, [int]$SectionNumber, [string]$Type) {
+    try { $saved = [IO.File]::ReadAllText($ConfigFile) | ConvertFrom-Json -ErrorAction Stop } catch { return '' }
+    $entry = $saved.custom_domains.sections."section$SectionNumber"
+    $primary = if ($saved.deploy_target) { [string]$saved.deploy_target } else { 'netlify' }
+    $value = $null
+    if ($entry -is [string]) { if ($primary -ceq $Type) { $value = $entry } }
+    elseif ($entry) { $value = $entry.$Type }
+    if ($value -isnot [string]) { return '' }
+    return (($value.Trim() -replace '^https?://', '').TrimEnd('/') -split '/')[0]
+}
+function Judge-OgImage([string]$What, [string]$Url, [string]$PageFile, [string]$Type, [string]$ConfigFile, [int]$SectionNumber) {
+    $own = (($Url -replace '^[a-z]+://', '') -split '/')[0]
+    $custom = if ($Type) { Get-LegCustomDomain $ConfigFile $SectionNumber $Type } else { '' }
+    $html = if (Test-Path -LiteralPath $PageFile) { [IO.File]::ReadAllText($PageFile) } else { '' }
+    $tag = [regex]::Match($html, '<meta[^>]*property="og:image"[^>]*>').Value
+    $image = [regex]::Match($tag, 'content="([^"]*)"').Groups[1].Value
+    if (-not $image) { No "$What's front page carries no og:image, so a shared link shows no picture"; return }
+    if ($image -notmatch '^https?://') { No "$What's og:image is not an absolute address ($image), so a sharing card cannot find it"; return }
+    $found = (($image -replace '^https?://', '') -split '/')[0]
+    if ($custom) {
+        if ($found -ieq $custom) { Ok "$What's og:image is on the custom domain course_config.json records for this destination ($found)" }
+        elseif ($found -ieq $own) { No "$What's og:image names the service's own host ($found), not the custom domain course_config.json records for this destination ($custom)" }
+        else { No "$What's og:image is on another host ($found), not the custom domain course_config.json records for this destination ($custom)" }
+    }
+    elseif ($found -ieq $own) { Ok "$What's og:image is on its own host ($found)" }
+    elseif ($found -like '*.netlify.app' -and $own -like '*.pages.dev') { No "$What's og:image names the Netlify site ($found), not its own ($own): #892's shape, fixed by #799: a Cloudflare course that also has a Netlify record builds for its own address" }
+    else { No "$What's og:image is on another host ($found), not its own ($own)" }
+}
+function Check-SharingCard([string]$What, [string]$Url, [string]$Type, [string]$ConfigFile = $config) {
+    $page = Join-Path $work ("front-" + [Guid]::NewGuid().ToString('N').Substring(0, 6) + ".html")
+    $r = Get-CheckedResponse 'page' "$($Url.TrimEnd('/'))/" -SaveTo $page
+    if ($r.Code -ne 200) { No "$What's front page answered HTTP $($r.Code), so its og:image could not be judged"; return }
+    Judge-OgImage $What $Url $page $Type $ConfigFile $Section
+}
+
+# ------------------------------------- the rendered check, per host (#597, #917)
+# verify-deploy.sh's rendered section, host by host and in its words. One entry
+# per host a release must see rendered: the section runs over THIS list, not
+# over what the legs produced, so a host that gave nothing fails by name. #669
+# (GitHub Pages) adds a host here, a deploy block that calls Add-RenderTarget,
+# and a label.
+$script:RenderHosts = @('netlify', 'cloudflare')
+$script:RenderTargets = @{}    # host -> Base (ending in /) and LegFails (failures in its leg)
+$script:RenderWhy = @{}        # host -> why it has no address
+$script:RenderResults = @()
+$script:RenderExpected = @()   # thirdPartyHostsToday, which #566 empties
+$script:RenderByDesign = @()   # refusedByDesign, counted apart
+$script:SecondDeployResults = @()
+$script:RenderedChecker = @()  # set in the preflight; the self-test puts a stub there
+$script:RenderedNode = ''
+$script:RenderedEdge = ''
+$script:RenderedTimeout = 1800 # the mac's takes about 72 s a host
+$script:RenderedRowsFile = Join-Path $PSScriptRoot 'browser-checks\rendered_rows.json'
+
+function Get-RenderLabel([string]$Name) {
+    $labels = @{ netlify = 'Netlify'; cloudflare = 'Cloudflare Pages'; github = 'GitHub Pages' }
+    if ($labels[$Name]) { return $labels[$Name] }
+    return $Name
+}
+function Add-RenderTarget([string]$Name, [string]$Address, [int]$FailsBefore, [string]$Why = 'its publish printed no address') {
+    if (-not $Address) { $script:RenderWhy[$Name] = $Why; return }
+    $script:RenderTargets[$Name] = @{ Base = "$($Address.TrimEnd('/'))/"; LegFails = $script:Fail - $FailsBefore }
+}
+# Edge, or the Chromium PLANTOIR_CHROME names; '' when there is none.
+function Find-Edge {
+    $places = @($env:PLANTOIR_CHROME)
+    foreach ($root in ${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA) {
+        if ($root) { $places += Join-Path $root 'Microsoft\Edge\Application\msedge.exe' }
+    }
+    foreach ($place in $places) { if ($place -and (Test-Path -LiteralPath $place)) { return $place } }
+    return ''
+}
+# One program, its output in a file (a child's stdout read through Windows
+# PowerShell 5.1 loses what is not ASCII), stopped with everything it started
+# if it outlives $Seconds. The exit code; 124 for a timeout, 127 for a program
+# that could not be started.
+function Invoke-ToFile([string]$Program, [string[]]$Arguments, [string]$Log, [int]$Seconds) {
+    $quoted = @($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    try {
+        $process = Start-Process -FilePath $Program -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" -ErrorAction Stop
+    } catch { [IO.File]::WriteAllText($Log, "could not be started: $($_.Exception.Message)`n"); return 127 }
+    [void]$process.Handle   # without it, ExitCode is empty in Windows PowerShell 5.1
+    if (-not $process.WaitForExit($Seconds * 1000)) {
+        & taskkill.exe /PID $process.Id /T /F 2>&1 | Out-Null
+        return 124
+    }
+    return $process.ExitCode
+}
+function Get-LogLines([string]$Log, [string]$Pattern) {
+    foreach ($file in $Log, "$Log.err") {
+        if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Encoding UTF8 | Where-Object { $_ -cmatch $Pattern } }
+    }
+}
+# The checker once. Edge is required of it and WebKit is not (ruled on #893,
+# 2026-11-14): a run whose only skip is a WebKit that is not on this PC passes,
+# with WebKitMissing saying why. Any other skip stays exit 3, and a run that
+# does not say it ran in Edge is never a pass.
+function Invoke-RenderedCheck([string[]]$Arguments, [string]$Log) {
+    $names = 'PLANTOIR_REQUIRE_ENGINES', 'PLANTOIR_BROWSERS_CACHE', 'PLANTOIR_PYTHON'
+    $before = @{}
+    foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
+    try {
+        $env:PLANTOIR_REQUIRE_ENGINES = 'chromium'
+        if (-not $env:PLANTOIR_BROWSERS_CACHE) { $env:PLANTOIR_BROWSERS_CACHE = Join-Path $env:LOCALAPPDATA 'Plantoir-dev\browsers' }
+        $env:PLANTOIR_PYTHON = $script:RuntimePython
+        $rest = @($script:RenderedChecker | Select-Object -Skip 1) + $Arguments + @('--chrome', $script:RenderedEdge)
+        $status = Invoke-ToFile $script:RenderedChecker[0] $rest $Log $script:RenderedTimeout
+    } finally {
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $before[$name]) }
+    }
+    $missing = ''
+    $skips = @(Get-LogLines $Log '^SKIPPED: ')
+    $noWebKit = @($skips | Where-Object { $_ -cmatch '^SKIPPED: engine \[webkit\]: ' })
+    if ($status -eq 3 -and $noWebKit.Count -gt 0 -and $noWebKit.Count -eq $skips.Count) {
+        $status = 0
+        $missing = $noWebKit[0] -replace '^SKIPPED: engine \[webkit\]: ', ''
+    }
+    $ran = @((@(Get-LogLines $Log '^ENGINES: ') | Select-Object -Last 1) -replace '^ENGINES: ', '' -split ',' | Where-Object { $_ })
+    if ($status -eq 0 -and $ran -cnotcontains 'chromium') { $status = 2 }
+    return @{ Status = $status; WebKitMissing = $missing; Engines = $ran.Count; Log = $Log
+              Done = [string](@(Get-LogLines $Log '^DONE: ') | Select-Object -Last 1) -replace '^DONE: ', '' }
+}
+# The rows a log says failed or were skipped, each once.
+function Get-RowsNotPassed([string]$Log) {
+    Get-LogLines $Log '^(FAIL|SKIPPED): ' | ForEach-Object { if ($_ -cmatch '^(?:FAIL|SKIPPED): ([^:]*):') { $Matches[1] } } | Sort-Object -Unique
+}
+function Write-LogLines([string]$Log, [string]$Pattern, [string]$Prefix = '') {
+    if ($script:Quiet) { return }
+    foreach ($line in @(Get-LogLines $Log $Pattern)) { Write-Host "         $Prefix$($line.Substring(0, [Math]::Min(600, $line.Length)))" -ForegroundColor Red }
+}
+function Test-RenderedNode {
+    if (-not $script:RenderedNode) { return $false }
+    try { $said = [string](& $script:RenderedNode --version 2>$null) } catch { return $false }
+    return ($said -match '^v(\d+)\.' -and [int]$Matches[1] -ge 22)
+}
+
+function Check-RenderedHost([string]$Name, [string]$Label, [string]$Base, [int]$LegFails) {
+    $rows = [IO.File]::ReadAllText($script:RenderedRowsFile) | ConvertFrom-Json
+    # Before the browsers: every fixture page answers, asked again the bounded
+    # way the files are, and the host serves THIS run's deployment.
+    $script:RetryLog = @()
+    $script:NsCallClock = Start-NsClock
+    $count = 0; $missing = 0
+    foreach ($page in $rows.pages.PSObject.Properties) {
+        $count++
+        $r = Get-CheckedResponse 'page' "$Base$($page.Value)"
+        if ($r.Code -ne 200) {
+            $missing++
+            if (-not $script:Quiet) { Write-Host "         $Base$($page.Value) answered HTTP $($r.Code)" -ForegroundColor Red }
+        }
+    }
+    $markFile = Join-Path $work "rendered-$Name-mark.html"
+    Remove-Item -LiteralPath $markFile -ErrorAction SilentlyContinue
+    [void](Get-CheckedResponse 'page' "${Base}Runner-Deploy-Check" -SaveTo $markFile)
+    $thisDeploy = (Test-Path -LiteralPath $markFile) -and [IO.File]::ReadAllText($markFile).Contains($script:RunMark)
+    $script:NsCallClock = $null
+    Measure-NewSiteRetries $Label $Base "the rendered check's pages" 'page(s)' 'one page' 'no page'
+    if ($thisDeploy) { Ok "$Label serves this run's deployment (its page of runnable code carries this run's mark)" }
+    else { No "$Label does not serve this run's deployment: its page of runnable code lacks this run's mark, so the browsers would judge an earlier one" }
+    if ($missing -eq 0 -and $count -gt 0) { Ok "$Label serves the rendered check's $count pages (HTTP 200)" }
+    else { No "${Label}: $missing of the rendered check's $count pages did not answer 200" }
+    if (-not (Test-RenderedNode)) {
+        No "${Label}: the rendered check needs Node 22 or later, and the runtime's is not"
+        $script:RenderResults += "${Label}: FAILED - the rendered check could not run (no Node 22)"
+        return
+    }
+
+    # One counted re-run (#762's rule): a check that did not pass is run once
+    # more, whole, and judged on that run; the rows that cleared are named.
+    $log = Join-Path $work "rendered-$Name.log"
+    $run = Invoke-RenderedCheck @('--base', $Base, '--host', $Name, '--json', "$log.json") $log
+    $retried = ''
+    if ($run.Status -ne 0) {
+        if (-not $script:Quiet) { Write-Host "  [again] ${Label}: the rendered check did not pass at first (exit $($run.Status)), so it is run once more and judged on that run:" -ForegroundColor Yellow }
+        Write-LogLines $log '^(FAIL|SKIPPED): ' 'first: '
+        $first = @(Get-RowsNotPassed $log)
+        $log = Join-Path $work "rendered-$Name-again.log"
+        $run = Invoke-RenderedCheck @('--base', $Base, '--host', $Name, '--json', "$log.json") $log
+        $second = @(Get-RowsNotPassed $log)
+        $retried = @($first | Where-Object { $second -cnotcontains $_ }) -join '; '
+        if ($retried) { $script:Measured += "$Label, the rendered check (#597): answered on retry (#762), the whole check run twice: $retried" }
+    }
+    $status = $run.Status
+    $summary = if ($run.Done) { $run.Done } else { 'no summary' }
+
+    # The expected failures (one a listed host in each engine) are compared
+    # with the pinned number, and what the policy refuses by design (Netlify's
+    # badge) is counted apart: at most one line an engine for each entry of
+    # refusedByDesign that names this host.
+    $byDesign = @(Get-LogLines $log '^EXPECTED: clean page ')
+    $expected = @(Get-LogLines $log '^EXPECTED: (?!clean page )')
+    foreach ($line in $byDesign) { $script:RenderByDesign += "$Label $($line.Substring(10))" }
+    foreach ($line in $expected) { $script:RenderExpected += "$Label $($line.Substring(10))" }
+    foreach ($line in @(Get-LogLines $log '^NOTE: index wait ')) { $script:Measured += "$Label, the rendered check (#597): $($line.Substring(6))" }
+    $pinned = [int]$rows.thirdPartyHostsToday.expectedLinesPerEngine * $run.Engines
+    $allowed = @($rows.refusedByDesign | Where-Object { $_.hosts -ccontains $Name }).Count * $run.Engines
+    if ($status -eq 0 -and $expected.Count -ne $pinned) {
+        No "$Label, rendered: $($expected.Count) expected failure(s), where rendered_rows.json -> thirdPartyHostsToday pins $pinned (one a listed host in each engine)"
+        $status = 1
+    }
+    if ($status -eq 0 -and $byDesign.Count -gt $allowed) {
+        No "$Label, rendered: $($byDesign.Count) refusal line(s) set aside as by design, where rendered_rows.json -> refusedByDesign allows $allowed on this host"
+        $status = 1
+    }
+    $where = if ($run.WebKitMissing) { "in Edge; WebKit did not run" } else { "in Edge and in Playwright's WebKit" }
+    if ($status -eq 0) {
+        Ok "$Label, rendered ${where}: $summary$(if ($retried) { " (answered on retry: $retried)" })"
+        if ($run.WebKitMissing) { Skipped "$Label, rendered in Playwright's WebKit: $($run.WebKitMissing)" }
+    } else {
+        if ($status -eq 3) { No "$Label, rendered: a row was SKIPPED, and a release run skips nothing but a missing WebKit ($summary)" }
+        elseif ($status -eq 1) { No "$Label, rendered: a row FAILED ($summary)" }
+        else { No "$Label, rendered: the check could not run (exit $status; $summary)" }
+        Write-LogLines $log '^(FAIL|SKIPPED): '
+    }
+    $cold = [string](@(Get-LogLines $log '^(OK|FAIL): cold visit ') | Select-Object -Last 1) -replace '^(OK|FAIL): cold visit \[webkit\]: ', ''
+    if ($cold) { $script:Measured += "$Label, cold visits in Playwright's WebKit (#625): $cold" }
+
+    if (-not $thisDeploy) { $script:RenderResults += "${Label}: FAILED - it did not serve this run's deployment, so what the browsers saw was an earlier one ($summary)" }
+    elseif ($LegFails -gt 0) { $script:RenderResults += "${Label}: FAILED before the browser check ($LegFails failure(s) in its publish leg, above); the rendered check then $(if ($status -eq 0) { 'passed' } else { 'did not pass' }) ($summary)" }
+    elseif ($status -ne 0) { $script:RenderResults += "${Label}: FAILED - $summary" }
+    elseif ($missing -gt 0) { $script:RenderResults += "${Label}: FAILED - $missing of its pages did not answer ($summary)" }
+    else { $script:RenderResults += "${Label}: checked $where - $summary$(if ($retried) { "; answered on retry: $retried" })" }
+}
+function Invoke-RenderedSection {
+    foreach ($name in $script:RenderHosts) {
+        $label = Get-RenderLabel $name
+        $target = $script:RenderTargets[$name]
+        if (-not $target) {
+            $why = if ($script:RenderWhy[$name]) { $script:RenderWhy[$name] } else { 'its leg never ran' }
+            No "${label}: NOT REACHED, so the rendered check did not run on it ($why)"
+            $script:RenderResults += "${label}: NOT REACHED - $why"
+            continue
+        }
+        Check-RenderedHost $name $label $target.Base $target.LegFails
+    }
+}
+function Write-RenderedResult {
+    Write-Host "  Rendered in Edge and in Playwright's WebKit, per host (#597):"
+    foreach ($line in $script:RenderResults) { Write-Host "    $line" }
+    Write-Host "  Expected failures, which #566 removes (browser-checks/rendered_rows.json -> thirdPartyHostsToday): $($script:RenderExpected.Count)"
+    foreach ($line in $script:RenderExpected) { Write-Host "    $line" }
+    if ($script:RenderByDesign.Count -gt 0) {
+        Write-Host "  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): $($script:RenderByDesign.Count)"
+        foreach ($line in $script:RenderByDesign) { Write-Host "    $line" }
+    }
+    if ($script:SecondDeployResults.Count -gt 0) {
+        Write-Host "  A second deploy with nothing changed, per host (#892):"
+        foreach ($line in $script:SecondDeployResults) { Write-Host "    $line" }
+    }
+}
+
+# The fixture pages, planted into the course and taken out again by the shared
+# planter, which removes only a folder carrying its own marker.
+function Invoke-RenderedPlanter([string]$What) {
+    $log = Join-Path $work "plant-rendered-$What.log"
+    $code = Invoke-ToFile $script:RuntimePython @('-B', '-X', 'utf8', (Join-Path $PSScriptRoot 'browser-checks\lib\plant_rendered.py'), $What, (Split-Path -Parent $config)) $log 120
+    return @{ Code = $code; Said = (@(Get-LogLines $log '.') -join ' ') -replace '^plant_rendered: ', '' }
+}
+function Add-RenderedPages {
+    $planted = Invoke-RenderedPlanter 'plant'
+    if ($planted.Code -eq 0) { Ok "the rendered check's pages planted in $Course (removed on any exit): $($planted.Said)" }
+    else { No "the rendered check's pages could not be planted, so the rendered check will find nothing: $($planted.Said)" }
+}
+function Remove-RenderedPages {
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $config) 'Rendered Check\.plantoir-rendered-check'))) { return }
+    $removed = Invoke-RenderedPlanter 'remove'
+    if ($removed.Code -eq 0) { Write-Host "  took the rendered check's pages away" -ForegroundColor DarkGray }
+    else { Write-Host "  [warn] the rendered check's pages could not be taken away: $($removed.Said)" -ForegroundColor Yellow }
+}
+
+# -------------------------- a second deploy with nothing changed (#892, #917)
+# Per host, after the rendered section: one deploy to settle (it may build: the
+# destination changed, and a first publish makes the site records at the
+# course's top), then a second with nothing changed, which must build nothing
+# and upload nothing. Judged from the launcher's own words and its exit code,
+# as verify-deploy.sh's judge_second_deploy; no upload line at all is a failure.
+function Judge-SecondDeploy([string]$What, [string]$Name, [string]$Log, [int]$ExitCode) {
+    if ($ExitCode -ne 0) {
+        No "${What}: a second deploy with nothing changed EXITED $ExitCode, so it is not judged a pass whatever its log said"
+        $script:SecondDeployResults += "${What}: EXITED $ExitCode - the second deploy failed"
+        return
+    }
+    $built = [regex]::Match($Log, $script:BuiltAgainLines).Value
+    $none = if ($Name -ceq 'netlify') { 'No file uploads needed|Netlify requires 0 file' } else { 'Uploaded 0 files' }
+    $some = if ($Name -ceq 'netlify') { 'Netlify requires \d+ file' } else { 'Uploaded \d+ files' }
+    $uploaded = if ($Log -cmatch $none) { 'none' } else { [string](@([regex]::Matches($Log, $some)) | Select-Object -Last 1) }
+    if ($Log.Contains('Updating Quartz baseUrl to')) {
+        No "${What}: a second deploy with nothing changed BUILT AGAIN for its own address, so the build had been made for another host's (#892's shape, fixed by #799: a Cloudflare course that also has a Netlify record builds for its own address)"
+        $script:SecondDeployResults += "${What}: BUILT AGAIN - the #892 shape (the build carried another host's address)"
+    } elseif ($built) {
+        No "${What}: a second deploy with nothing changed built again ($built)"
+        $script:SecondDeployResults += "${What}: BUILT AGAIN - $built"
+    } elseif (-not $uploaded) {
+        No "${What}: a second deploy with nothing changed said nothing about its upload, so whether it uploaded nothing could not be judged"
+        $script:SecondDeployResults += "${What}: NOT JUDGED - no upload line in its log"
+    } elseif ($uploaded -cne 'none') {
+        No "${What}: a second deploy with nothing changed uploaded something ($uploaded)"
+        $script:SecondDeployResults += "${What}: UPLOADED - $uploaded"
+    } else {
+        Ok "${What}: a second deploy with nothing changed built nothing and uploaded nothing"
+        $script:SecondDeployResults += "${What}: built nothing, uploaded nothing"
+    }
+}
+function Invoke-SecondDeploys {
+    $primaries = @{ netlify = 'netlify'; cloudflare = 'cloudflare_pages' }
+    foreach ($name in $script:RenderHosts) {
+        $label = Get-RenderLabel $name
+        if (-not $script:RenderTargets[$name]) {
+            Skipped "${label}: no second deploy, since the host was not reached (a failure above)"
+            $script:SecondDeployResults += "${label}: not run - not reached"
+            continue
+        }
+        if (-not $primaries[$name]) { Skipped "${label}: no second-deploy check for this host yet"; continue }
+        Set-Destination -Primary $primaries[$name]
+        $arguments = @($Course, "$Section", '--target', $name)
+        $settled = Measure-Deploy "$label, settling before the second deploy" 'deploy.bat' $arguments (Join-Path $work "again-$name-settle.log")
+        if ($settled.ExitCode -ne 0) {
+            No "${label}: the deploy that settles the site before the second one EXITED $($settled.ExitCode), so the second deploy was not run"
+            $script:SecondDeployResults += "${label}: NOT JUDGED - the settling deploy exited $($settled.ExitCode)"
+            continue
+        }
+        $again = Measure-Deploy "$label, a second deploy with nothing changed" 'deploy.bat' $arguments (Join-Path $work "again-$name.log")
+        Judge-SecondDeploy $label $name ([string]$again.Log) $again.ExitCode
+    }
+}
+
+# ---------------------------------- the rendered check on this PC (#893, 6h-r)
+# verify.sh's step 6h-r with a folder deploy for its build: the site under the
+# headers a Netlify publish writes, every row in Edge and in WebKit, then every
+# row proven red on a copy broken one way at a time.
+function Invoke-RenderedHere {
+    Hdr "The rendered check on this PC, no web host (#893)"
+    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs') {
+        $log = Join-Path $work "$test.log"
+        $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 300
+        if ($code -eq 0) { Ok "browser-checks/lib/${test}: $(@(Get-LogLines $log '^OK: ').Count) cases" } else { No "browser-checks/lib/$test exited $code"; Write-LogLines $log '^FAIL' }
+    }
+    New-Item -ItemType Directory -Force -Path $folderTarget | Out-Null
+    Set-Destination -Primary 'local_folder' -FolderPath $folderTarget
+    $built = Run-Launcher -Script 'deploy.bat' -LauncherArgs @($Course, "$Section", '--to-folder', $folderTarget) -LogFile (Join-Path $work 'rendered-here-deploy.log') -TimeoutSeconds 1800
+    $site = Join-Path $folderTarget "section$Section"
+    # A build that failed is a failure, never a skip: the rows never ran.
+    if ($built.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $site 'Rendered-Check\Diagrams.html'))) {
+        No "the rendered check's site did not build (exit $($built.ExitCode))"
+        return
+    }
+    Ok "the course was deployed to a folder with the rendered check's pages"
+    # The publish's own two writers, in deploy.py's order, with their contract.
+    $writer = Join-Path $work 'write_headers.py'
+    [IO.File]::WriteAllText($writer, (@(
+        'import sys', 'from pathlib import Path', 'sys.path.insert(0, sys.argv[1])', 'import isolation_headers, netlify_badge', 'site = Path(sys.argv[2])',
+        '(site / "_headers").unlink(missing_ok=True)', 'isolation_headers.publish_headers(site, "netlify", printer=lambda line: None)',
+        'netlify_badge.write_netlify_headers_file(site)') -join "`n") + "`n")
+    $contractsBefore = $env:PLANTOIR_CONTRACTS_DIR
+    $env:PLANTOIR_CONTRACTS_DIR = $script:ContractsDir
+    $log = Join-Path $work 'write-headers.log'
+    try { $code = Invoke-ToFile $script:RuntimePython @('-B', '-X', 'utf8', $writer, (Join-Path $PSScriptRoot 'scripts'), $site) $log 120 }
+    finally { $env:PLANTOIR_CONTRACTS_DIR = $contractsBefore }
+    if ($code -ne 0) { No "the Netlify _headers could not be written for the rendered check's site: $(@(Get-LogLines $log '.') | Select-Object -Last 1)"; return }
+
+    $log = Join-Path $work 'rendered-here.log'
+    $run = Invoke-RenderedCheck @('--site', $site) $log
+    if ($run.Status -ne 0) { No "the rendered check on this PC did not pass (exit $($run.Status); $($run.Done))"; Write-LogLines $log '^(FAIL|SKIPPED): '; return }
+    Ok "the rendered check on this PC: $($run.Done)"
+    if ($run.WebKitMissing) { Skipped "the rendered check in Playwright's WebKit: $($run.WebKitMissing)" }
+    # Proven red only once the rows ran green: a row already red proves nothing.
+    $script:RenderedTimeout = 10800
+    $log = Join-Path $work 'rendered-here-red.log'
+    $red = Invoke-RenderedCheck @('--site', $site, '--expect-red', 'all') $log
+    $seen = @(Get-LogLines $log '^OK: sabotage ').Count
+    if ($red.Status -eq 0 -and $seen -gt 0) { Ok "the rendered check sees every sabotage: $seen runs, each red for its own reason ($($red.Done))" }
+    else { No "the rendered check did not see a sabotage, or saw it for the wrong reason (exit $($red.Status); $($red.Done))"; Write-LogLines $log '^(FAIL|SKIPPED): ' }
+    $script:Measured += "the rendered check on this PC: $($run.Done)"
+    $script:Measured += "its sabotages: $($red.Done)"
 }
 
 # ------------------------------------------- sharing unit plans (#709, #824)
@@ -970,7 +1459,9 @@ function Get-PlansCredential([scriptblock]$Ask = { [CredApi]::HasSecret($script:
 # #743 a second stub (the mac's files.py, also copied byte for byte) proves
 # Get-CheckedResponse with the mac's five #740 cases, and since #877 a third
 # (its whole.py) the real page and link checks with its #869 cases, 25 in all.
-# The unit plans leg (#824) adds 40 of its own, with a stub of its own: 65.
+# The unit plans leg (#824) adds 40 of its own, with a stub of its own. #917
+# adds the mac's cases for the rendered check per host, a second deploy, the
+# sharing card, the live-reload rule and the launcher's questions.
 function Invoke-SelfTest {
     $st = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-deploy-selftest-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $script:CfPoll = 1
@@ -1229,15 +1720,32 @@ server.serve_forever()
         } else { No "the Result block's count: $($script:Measured -join ' | ')" }
         $script:Measured = @()
 
+        # A plain run (#762, #917): asked again, the first time after
+        # $NsPlainFirst s, and counted; what stays wrong still fails.
         $script:NsFirstPublish = $false
-        $script:RetryLog = @()
-        $script:NsSaid = @()
+        $script:NsPlainFirst = 2; $script:NsWait = 30
+        $script:RetryLog = @(); $script:NsSaid = @()
         Start-FileStub '404:2'
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         $case = Measure-Case { Get-CheckedResponse '200' $script:FileStubUrl }
-        if ($case.Result.Code -eq 404 -and $script:NsSaid.Count -eq 0 -and @($script:RetryLog).Count -eq 0) {
-            Ok "a plain run's long-lived site answers 404: judged at once, never asked again"
-        } else { No "a plain run's 404: HTTP $($case.Result.Code), said: $($script:NsSaid -join ' | ')" }
+        $elapsed = $clock.Elapsed.TotalSeconds
+        Measure-NewSiteRetries "Netlify" "http://127.0.0.1:"
+        if ($case.Result.Code -eq 200 -and $elapsed -ge 3 -and ($script:NsSaid -join ' ') -like '*just uploaded (#762)*needed 2 retries*' -and
+            $script:Measured.Count -eq 1 -and $script:Measured[0] -like 'Netlify, answered on retry (#762), files and pages*: 1 file(s) needed asking again, 2 retries in all*') {
+            Ok "a plain run's file answers 404 twice, then the file: asked again, it passes, and the Result block counts it as answered on retry"
+        } else { No "a plain run's 404 then 200: HTTP $($case.Result.Code), $elapsed s, said: $($script:NsSaid -join ' | ') measured: $($script:Measured -join ' | ')" }
         Stop-Stub
+        $script:NsWait = 4; $script:Measured = @(); $script:NsSaid = @()
+        Start-FileStub '404:inf'
+        $case = Measure-Case { Get-CheckedResponse '200' $script:FileStubUrl }
+        if ($case.Result.Code -eq 404 -and ($script:NsSaid -join ' ') -like '*never answered as wanted*') {
+            Ok "a plain run's file that stays 404 is still the check's failure, judged on the last answer"
+        } else { No "a plain run's file that stays 404: HTTP $($case.Result.Code), said: $($script:NsSaid -join ' | ')" }
+        Stop-Stub
+        $script:RetryLog = @(); $script:Measured = @()
+        Measure-NewSiteRetries "Netlify" "http://127.0.0.1:"
+        if ($script:Measured.Count -eq 0) { Ok "a plain run that asked nothing again says nothing about it in the Result block" }
+        else { No "a plain run with no retry: $($script:Measured -join ' | ')" }
 
         # ---- #877, the mac's #869: the same cases, by the same names, less
         # the one that runs the page-links program as Windows used to (two
@@ -1438,19 +1946,341 @@ server.serve_forever()
         Stop-Stub
         $script:NsCallWait = 60
 
-        # A plain run's site is old: every answer is judged at once (asking a
-        # just-uploaded file again on a plain run, the mac's #762, is #917).
+        # A plain run asks a just-uploaded page and link again too (#762, #917).
         $script:NsFirstPublish = $false
-        Start-WholeStub '404:1' good '404:1'
+        $script:NsPlainFirst = 1; $script:NsWait = 30
+        Start-WholeStub '404:2' good '404:1'
         $engine = Measure-Engine
         $links = Measure-Links
-        if (($engine.Failures -join ' | ') -like '*page of runnable code answered HTTP 404 or carries no runnable block*' -and
-            $links.Failures.Count -eq 1 -and $links.Failures[0] -like "case's page links: 2 same-site links, 1 answered 200*" -and
-            $script:NsSaid.Count -eq 0 -and $script:Measured.Count -eq 0) {
-            Ok "a plain run's page and link answer 404: each judged at once, never asked again"
+        $said = $script:NsSaid -join ' | '; $counted = $script:Measured -join ' | '
+        if ($engine.Failures.Count -eq 0 -and $engine.Passes -ge 20 -and $links.Failures.Count -eq 0 -and $links.Passes -eq 1 -and
+            $said -like '*Runner-Deploy-Check needed 2 retries*' -and $said -like '*Lesson-One needed 1 retry*' -and
+            $counted -like '*case, answered on retry (#762), files and pages*' -and $counted -like '*case, answered on retry (#762), page links*') {
+            Ok "a plain run's page answers 404 twice and a link once: both asked again (#762), every check passes, each counted as answered on retry"
         } else { No "a plain run's page and link: $(Get-CaseWords $engine) links: $(Get-CaseWords $links)" }
         Stop-Stub
         $script:Measured = @()
+
+        # ---- #917, the mac's #597 second half: the rendered check judged per
+        # host, by the same names. Two more stubs, COPIES of verify-deploy.sh's
+        # pages.py (the fixture pages) and checker.py (what the checker says,
+        # call by call), kept byte for byte.
+        Hdr "Self-test - the rendered check, judged per host (#917, the mac's #597)"
+        $pagesStub = @'
+import http.server, os, pathlib, sys
+portfile, mode, mark = sys.argv[1:4]
+kind, _, limit = mode.partition(":")
+seen = {"n": 0}
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/Runner-Deploy-Check":
+            body = ("<html><body>runnable code, run " + ("an-earlier-run" if kind == "stale" else mark) + "</body></html>").encode()
+            self.send_response(200); self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+            return
+        if path == "/Rendered-Check/Quiz" and kind == "404":
+            n = seen["n"]; seen["n"] = n + 1
+            if limit == "inf" or n < int(limit):
+                body = b"Not Found\n"
+                self.send_response(404); self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+                return
+        body = b"<html><body>a rendered check page</body></html>"
+        self.send_response(200); self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+pathlib.Path(portfile + ".part").write_text(str(server.server_port))
+os.replace(portfile + ".part", portfile)
+server.serve_forever()
+'@
+        $checkerStub = @'
+import os, pathlib, sys
+plan = pathlib.Path(sys.argv[1])
+count = plan / "calls"
+n = int(count.read_text()) + 1 if count.exists() else 1
+count.write_text(str(n))
+with open(plan / "args.log", "a") as log:
+    log.write(f"{n}\t{os.environ.get('PLANTOIR_REQUIRE_ENGINES', '')}\t{' '.join(sys.argv[2:])}\n")
+step = n if (plan / f"{n}.out").exists() else max(int(p.stem) for p in plan.glob("*.out"))
+sys.stdout.write((plan / f"{step}.out").read_text())
+sys.exit(int((plan / f"{step}.rc").read_text()))
+'@
+        $pagesFile = Join-Path $st 'pages.py'; $checkerFile = Join-Path $st 'checker.py'; $plan = Join-Path $st 'plan'
+        [IO.File]::WriteAllText($pagesFile, ($pagesStub -replace "`r`n", "`n") + "`n", $noBom)
+        [IO.File]::WriteAllText($checkerFile, ($checkerStub -replace "`r`n", "`n") + "`n", $noBom)
+        $pportFile = Join-Path $st 'pport'
+        # good, stale (an earlier deployment) or 404:K for the Quiz page.
+        function Start-PagesStub([string]$Mode) {
+            Remove-Item -LiteralPath $pportFile -ErrorAction SilentlyContinue
+            $script:StubProcess = Start-Process -FilePath $python -PassThru -WindowStyle Hidden `
+                -ArgumentList ('-I "' + $pagesFile + '" "' + $pportFile + '" ' + $Mode + ' "' + $script:RunMark + '"')
+            foreach ($i in 1..100) { if ((Test-Path -LiteralPath $pportFile) -and (Get-Item -LiteralPath $pportFile).Length -gt 0) { break }; Start-Sleep -Milliseconds 100 }
+            $port = if (Test-Path -LiteralPath $pportFile) { ([IO.File]::ReadAllText($pportFile)).Trim() } else { '' }
+            $script:PagesUrl = "http://127.0.0.1:$port/"
+            Reset-Plan
+        }
+        function Reset-Plan {
+            if (Test-Path -LiteralPath $plan) { Remove-Item -LiteralPath $plan -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path $plan | Out-Null
+        }
+        function Set-PlanStep([int]$Call, [int]$Code, [string[]]$Lines) {
+            [IO.File]::WriteAllText((Join-Path $plan "$Call.out"), ($Lines -join "`n") + "`n", $noBom)
+            [IO.File]::WriteAllText((Join-Path $plan "$Call.rc"), "$Code", $noBom)
+        }
+        function Get-PlanCalls { $file = Join-Path $plan 'calls'; if (Test-Path -LiteralPath $file) { return [int][IO.File]::ReadAllText($file) }; return 0 }
+        $perEngine = [int]([IO.File]::ReadAllText($script:RenderedRowsFile) | ConvertFrom-Json).thirdPartyHostsToday.expectedLinesPerEngine
+        # A passing run's lines in the engines given, as many expected failures
+        # in each as rendered_rows.json pins, so the cases outlive #566.
+        function Get-GoodLines([string[]]$Engines) {
+            foreach ($engine in $Engines) {
+                "OK: mermaid [$engine]: 1 diagram(s) drawn"
+                for ($n = 1; $n -le $perEngine; $n++) { "EXPECTED: own host [$engine]: asked host $n on some pages: an expected failure until #566 removes it" }
+            }
+            if ($Engines -ccontains 'webkit') { 'OK: cold visit [webkit]: first contentful paint after a cold visit or a real press: typed cold: 270 ms' }
+            'DONE: 41 OK, 0 FAIL in 70 s (stub)'
+            "ENGINES: $($Engines -join ',')"
+        }
+        $good = @(Get-GoodLines 'chromium', 'webkit')
+        # The real rendered section over the targets given; its Ok, No and skip
+        # lines counted apart from the self-test's own.
+        function Measure-Rendered([hashtable]$Targets, [string]$WhyCloudflare = '') {
+            $script:Measured = @(); $script:NsSaid = @(); $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @()
+            $script:RenderTargets = $Targets; $script:RenderWhy = @{}
+            if ($WhyCloudflare) { $script:RenderWhy['cloudflare'] = $WhyCloudflare }
+            $skips = $script:Skip
+            $case = Measure-Case { Invoke-RenderedSection }
+            $case.Skips = $script:Skip - $skips
+            $script:Skip = $skips
+            $case.Netlify = [string]@($script:RenderResults | Where-Object { $_ -like 'Netlify:*' })
+            $case.Cloudflare = [string]@($script:RenderResults | Where-Object { $_ -like 'Cloudflare Pages:*' })
+            $case.Words = "failed: $($case.Failures -join ' | ') results: $($script:RenderResults -join ' | ') measured: $($script:Measured -join ' | ')"
+            return $case
+        }
+        $checkerBefore = $script:RenderedChecker; $nodeBefore = $script:RenderedNode; $edgeBefore = $script:RenderedEdge
+        $node = Join-Path $runtime 'node\node.exe'
+        if (-not (Test-Path -LiteralPath $node)) { $node = [string](Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+        $script:RenderedChecker = @($python, '-I', $checkerFile, $plan)
+        $script:RenderedNode = $node; $script:RenderedEdge = 'stub-edge'
+        $script:NsFirstPublish = $false; $script:NsPlainFirst = 1; $script:NsWait = 30; $script:NsCallWait = 60
+
+        Start-PagesStub good
+        $both = @{ netlify = @{ Base = $script:PagesUrl; LegFails = 0 }; cloudflare = @{ Base = $script:PagesUrl; LegFails = 0 } }
+        Set-PlanStep 1 0 $good
+        $case = Measure-Rendered $both
+        $asked = if (Test-Path -LiteralPath (Join-Path $plan 'args.log')) { [IO.File]::ReadAllText((Join-Path $plan 'args.log')) } else { '' }
+        if ($case.Failures.Count -eq 0 -and $case.Netlify -like 'Netlify: checked in Edge and in*' -and $case.Cloudflare -like 'Cloudflare Pages: checked in Edge and in*' -and
+            $asked -match "1`tchromium`t--base http\S+/ --host netlify " -and $asked -match '--host cloudflare ' -and $asked -match '--chrome stub-edge' -and
+            $script:RenderExpected.Count -eq 4 * $perEngine -and ($script:Measured -join ' ') -like '*cold visits*270 ms*') {
+            Ok "both hosts reached and rendered: each 'checked', Edge required of the checker, the expected failures counted against the pin and the cold visits measured"
+        } else { No "both hosts rendered: $($case.Words) asked: $asked" }
+
+        $one = @{ netlify = @{ Base = $script:PagesUrl; LegFails = 2 }; cloudflare = $both.cloudflare }
+        $case = Measure-Rendered $one
+        if ($case.Netlify -like 'Netlify: FAILED before the browser check (2 failure(s)*then passed*' -and $case.Cloudflare -like '*: checked *') { Ok "a Netlify leg that failed before the browser check reads as FAILED in the Result block, though the browsers passed, never as checked" }
+        else { No "a leg that failed first: $($case.Words)" }
+
+        $only = @{ netlify = $both.netlify }
+        Reset-Plan; Set-PlanStep 1 0 $good
+        $case = Measure-Rendered $only 'no Cloudflare token in Credential Manager'
+        if ($case.Failures.Count -eq 1 -and $case.Failures[0] -like 'Cloudflare Pages: NOT REACHED*no Cloudflare token*' -and $case.Cloudflare -like '*NOT REACHED*' -and (Get-PlanCalls) -eq 1) { Ok "a host on the list that never gave an address is a failure by name, NOT REACHED, and the checker ran for the other host only" }
+        else { No "a host not reached: $($case.Words)" }
+        $case = Measure-Rendered $only
+        if ($case.Cloudflare -like '*NOT REACHED - its leg never ran') { Ok "a host whose deploy block never said why is still NOT REACHED, as its leg never having run" }
+        else { No "a host with no reason recorded: $($case.Words)" }
+
+        # Ruled on #893: Edge is required; a WebKit that is not here is a skip.
+        $noWebKit = @(Get-GoodLines 'chromium') + "SKIPPED: engine [webkit]: Safari's engine is not in the cache"
+        Reset-Plan; Set-PlanStep 1 3 $noWebKit
+        $case = Measure-Rendered $both
+        if ($case.Failures.Count -eq 0 -and $case.Skips -eq 2 -and $case.Netlify -like 'Netlify: checked in Edge; WebKit did not run*' -and (Get-PlanCalls) -eq 2) { Ok "a WebKit that is not on this PC is a skip by name on each host, and Edge's rows are judged against Edge's own pin" }
+        else { No "a missing WebKit: $($case.Skips) skip(s), $(Get-PlanCalls) calls, $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 3 (@($good) + 'SKIPPED: mermaid [chromium]: the network was not there')
+        $case = Measure-Rendered $both
+        if ($case.Failures.Count -eq 2 -and $case.Netlify -like '*FAILED*' -and (Get-PlanCalls) -eq 4) { Ok "a row that was SKIPPED fails each host (asked twice each), never a pass" }
+        else { No "a skipped row: $(Get-PlanCalls) calls, $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 1 @('FAIL: engine [chromium]: required by PLANTOIR_REQUIRE_ENGINES and not here: no Edge', 'DONE: 0 OK, 1 FAIL in 0 s (stub)', 'ENGINES: webkit')
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED*') { Ok "an Edge that is not on this PC fails the host" } else { No "a missing Edge: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 0 (Get-GoodLines 'webkit')
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED*') { Ok "a checker that passed without saying it ran in Edge fails the host" } else { No "a run not in Edge: $($case.Words)" }
+
+        Reset-Plan; Set-PlanStep 1 1 (@('FAIL: quiz [chromium]: the answer did not show') + $good); Set-PlanStep 2 0 $good
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: checked *answered on retry: quiz `[chromium`]' -and ($script:Measured -join ' ') -like '*answered on retry (#762), the whole check run twice: quiz*' -and (Get-PlanCalls) -eq 2) { Ok "a row that fails at first and passes when the check is run once more: passed, and counted as answered on retry by name" }
+        else { No "a row answered on retry: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 1 (@('FAIL: quiz [chromium]: the answer did not show') + $good)
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED - *' -and ($script:Measured -join ' ') -notlike '*answered on retry*' -and (Get-PlanCalls) -eq 2) { Ok "a row that fails again on the re-run is the host's failure, never answered on retry" }
+        else { No "a re-run that fails again: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 1 (@('FAIL: own host, an expected failure that stopped [chromium]: no page asks it any more') + $good)
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED - *') { Ok "an expected failure that stopped failing is a failure" } else { No "an expected failure that stopped: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 0 (@('EXPECTED: own host [chromium]: asked one more host') + $good)
+        $case = Measure-Rendered $only 'x'
+        if (($case.Failures -join ' ') -like '*thirdPartyHostsToday pins*' -and $case.Netlify -like '*FAILED*') { Ok "expected failures that do not number the pinned count fail the host, though the checker passed" }
+        else { No "expected failures against the pin: $($case.Words)" }
+
+        $badge = @('EXPECTED: clean page [chromium]: refused by design on 13 of 13 pages', 'EXPECTED: clean page [webkit]: refused by design on 13 of 13 pages')
+        Reset-Plan; Set-PlanStep 1 0 ($badge + $good)
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: checked *' -and $script:RenderByDesign.Count -eq 2 -and $script:RenderExpected.Count -eq 2 * $perEngine) { Ok "Netlify's badge refused by design in each engine: checked, counted apart from the expected failures' pin, and named in the Result block" }
+        else { No "Netlify's badge refused by design: $($case.Words)" }
+        $case = Measure-Rendered @{ cloudflare = $both.cloudflare }
+        if ($case.Cloudflare -like '*FAILED*' -and ($case.Failures -join ' ') -like '*refusedByDesign allows 0 on this host*') { Ok "a refusal set aside as by design on a host refusedByDesign does not name fails" }
+        else { No "by design on Cloudflare: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 0 ($badge + $badge[0] + $good)
+        $case = Measure-Rendered $only 'x'
+        if (($case.Failures -join ' ') -like '*refusedByDesign allows 2 on this host*') { Ok "more refusals set aside than refusedByDesign allows a host fails" } else { No "too many set aside: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 0 (@('NOTE: index wait [webkit]: Tasks, row tasks: gave up at 30 s, 1 time') + $good)
+        $case = Measure-Rendered $only 'x'
+        if (($script:Measured -join ' | ') -like '*Netlify, the rendered check (#597): index wait*Tasks, row tasks*1 time*') { Ok "a wait for a page's own index that reached its ceiling is in the Result block, with the page, the row and the count" }
+        else { No "an index wait that reached its ceiling was dropped: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 2 @('FAIL: --base must end in /')
+        $case = Measure-Rendered $only 'x'
+        if (($case.Failures -join ' ') -like '*the check could not run (exit 2*' -and (Get-PlanCalls) -eq 2) { Ok "a checker that could not run (exit 2) fails the host, after its one re-run" } else { No "a checker exit 2: $($case.Words)" }
+        Reset-Plan; Set-PlanStep 1 0 $good
+        $script:RenderedNode = ''
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like '*FAILED*no Node 22*' -and (Get-PlanCalls) -eq 0) { Ok "no Node 22 fails the host before the checker runs" } else { No "a missing Node: $($case.Words)" }
+        $script:RenderedNode = $node
+        Stop-Stub
+
+        Start-PagesStub '404:2'
+        Set-PlanStep 1 0 $good
+        $case = Measure-Rendered @{ netlify = @{ Base = $script:PagesUrl; LegFails = 0 } } 'x'
+        if ($case.Netlify -like 'Netlify: checked *' -and ($script:NsSaid -join ' ') -like '*Rendered-Check/Quiz needed 2 retries*' -and ($script:Measured -join ' ') -like '*answered on retry (#762)*') { Ok "a fixture page that answers 404 twice is asked again before the browsers, the way the files are, and counted" }
+        else { No "a fixture page asked again: $($case.Words) said: $($script:NsSaid -join ' | ')" }
+        Stop-Stub
+        $script:NsWait = 3
+        Start-PagesStub '404:inf'
+        Set-PlanStep 1 0 $good
+        $case = Measure-Rendered @{ netlify = @{ Base = $script:PagesUrl; LegFails = 0 } } 'x'
+        if (($case.Failures -join ' ') -like "*Netlify: 1 of the rendered check's*pages did not answer 200*" -and $case.Netlify -like '*FAILED*') { Ok "a fixture page that never answers is a failure, and the host is never checked" }
+        else { No "a fixture page that never answers: $($case.Words)" }
+        Stop-Stub
+        Start-PagesStub 'stale'
+        Set-PlanStep 1 0 $good
+        $case = Measure-Rendered @{ netlify = @{ Base = $script:PagesUrl; LegFails = 0 } } 'x'
+        if ($case.Netlify -like "*FAILED - it did not serve this run's deployment*") { Ok "a host still serving an earlier deployment (no run mark) reads FAILED though the browsers passed, never checked" }
+        else { No "an earlier deployment: $($case.Words)" }
+        Stop-Stub
+        # The checker's own judgements, offline, with the real Node.
+        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs') {
+            $log = Join-Path $st "$test.log"
+            $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 120
+            $cases = @(Get-LogLines $log '^OK: ').Count
+            if ($code -eq 0 -and $cases -gt 0) { Ok "browser-checks/lib/${test}: $cases cases" } else { No "browser-checks/lib/$test exited ${code}: $(@(Get-LogLines $log '^FAIL') -join ' | ')" }
+        }
+        $script:RenderedChecker = $checkerBefore; $script:RenderedNode = $nodeBefore; $script:RenderedEdge = $edgeBefore
+        $script:RenderTargets = @{}; $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:Measured = @()
+
+        Hdr "Self-test - a second deploy with nothing changed (#892), and the sharing card (#799)"
+        $nothingSent = ' No file uploads needed (all content already present on Netlify).'
+        foreach ($c in @(
+            @('netlify', 0, 'built nothing, uploaded nothing', "Netlify reusing its build and uploading nothing passes", $nothingSent),
+            @('cloudflare', 0, 'built nothing, uploaded nothing', "Cloudflare reusing its build with 0 files uploaded passes", 'Success! Uploaded 0 files (212 already uploaded) (0.41 sec)'),
+            @('cloudflare', 0, 'BUILT AGAIN - the #892 shape', "a Cloudflare deploy that rebuilt for its own address is named as #892's shape", " Updating Quartz baseUrl to 'example.pages.dev' and rebuilding for production`r`nSuccess! Uploaded 0 files (212 already uploaded)"),
+            @('netlify', 0, 'BUILT AGAIN - Something in this course', "a deploy whose launcher built again first fails", "Something in this course has changed since its site was last built,`r`n$nothingSent"),
+            @('cloudflare', 0, 'UPLOADED - Uploaded 3 files', "a deploy that uploaded files fails, naming the count", 'Success! Uploaded 3 files (209 already uploaded)'),
+            @('netlify', 0, 'UPLOADED - Netlify requires 10 file', "a Netlify deploy that uploaded files fails, naming the count", ' Netlify requires 10 file(s) for this deploy.'),
+            @('netlify', 0, 'NOT JUDGED', "a deploy that said nothing about its upload is not a pass", ' Deploying to Netlify'),
+            @('netlify', 1, 'EXITED 1', "a second deploy that uploaded nothing and then exited 1 fails, whatever its log said", " Netlify requires 0 file(s)`r`n$nothingSent")
+        )) {
+            $script:SecondDeployResults = @()
+            $case = Measure-Case { Judge-SecondDeploy 'case' $c[0] $c[4] $c[1] }
+            $passed = $case.Failures.Count -eq 0 -and $case.Passes -eq 1
+            if ($passed -eq ($c[2] -like 'built nothing*') -and $script:SecondDeployResults.Count -eq 1 -and $script:SecondDeployResults[0] -like "case: $($c[2])*") { Ok $c[3] }
+            else { No "$($c[3]): said $($script:SecondDeployResults -join ' | ')" }
+        }
+        $script:SecondDeployResults = @()
+
+        $domains = @{
+            none = '{"deploy_target": "cloudflare_pages"}'
+            typed = '{"deploy_target": "netlify", "custom_domains": {"sections": {"section1": {"cloudflare_pages": "https://class.example.org/"}}}}'
+            primary = '{"deploy_target": "cloudflare_pages", "custom_domains": {"sections": {"section1": "class.example.org"}}}'
+            other = '{"deploy_target": "netlify", "custom_domains": {"sections": {"section1": "class.example.org"}}}'
+            capitals = '{"deploy_target": "netlify", "custom_domains": {"sections": {"section1": {"cloudflare_pages": "https://Class.Example.ORG/"}}}}'
+        }
+        foreach ($name in $domains.Keys) { [IO.File]::WriteAllText((Join-Path $st "og-$name.json"), $domains[$name], $noBom) }
+        $cf = 'https://ada1o-s1.pages.dev'; $nl = 'https://ada1o-s1.netlify.app'; $own = 'https://class.example.org/static/og-image.png'
+        foreach ($c in @(
+            @($true, 'on its own host', "a site whose og:image is on its own host passes", $cf, "$cf/static/og-image.png", 'cloudflare_pages', 'none'),
+            @($false, "#892's shape", "a Cloudflare site whose og:image names the Netlify site is named as #892's shape", $cf, "$nl/static/og-image.png", 'cloudflare_pages', 'none'),
+            @($false, 'on another host', "an og:image on any other host fails", $nl, "$cf/static/og-image.png", 'netlify', 'none'),
+            @($false, 'not an absolute address', "a relative og:image fails", $nl, './static/og-image.png', 'netlify', 'none'),
+            @($false, 'carries no og:image', "a front page with no og:image fails", $nl, '', 'netlify', 'none'),
+            @($true, 'on the custom domain', "a site with a custom domain recorded for its destination passes when its og:image names that domain", $cf, $own, 'cloudflare_pages', 'typed'),
+            @($false, "names the service's own host", "a site with a custom domain recorded fails when its og:image names the service's own host", $cf, "$cf/static/og-image.png", 'cloudflare_pages', 'typed'),
+            @($true, 'on the custom domain', "the older bare-string domain is the primary destination's", $cf, $own, 'cloudflare_pages', 'primary'),
+            @($true, 'on its own host', "the older bare-string domain is no other destination's, so that leg expects its own host", $cf, "$cf/static/og-image.png", 'cloudflare_pages', 'other'),
+            @($true, 'on its own host', "a domain recorded for one destination is never another's: the Netlify leg expects its own host", $nl, "$nl/static/og-image.png", 'netlify', 'typed'),
+            @($true, 'on its own host', "an og:image whose host differs from the site's only in case is on its own host", 'https://testingqznxlc.netlify.app', 'https://Testingqznxlc.netlify.app/static/og-image.png', 'netlify', 'none'),
+            @($true, 'on the custom domain', "a custom domain recorded in capitals matches the og:image's host in lower case", $cf, $own, 'cloudflare_pages', 'capitals')
+        )) {
+            $page = Join-Path $st 'og.html'
+            $meta = if ($c[4]) { '<meta property="og:image" content="' + $c[4] + '"/>' } else { '' }
+            [IO.File]::WriteAllText($page, "<html><head>$meta</head><body></body></html>`n", $noBom)
+            $script:Said = @()
+            $case = Measure-Case { function Ok([string]$text) { $script:Pass++; $script:Said += $text }; Judge-OgImage 'case' $c[3] $page $c[5] (Join-Path $st "og-$($c[6]).json") 1 }
+            $words = (@($case.Failures) + $script:Said) -join ' | '
+            if (($case.Failures.Count -eq 0) -eq $c[0] -and $words -like "*$($c[1])*") { Ok $c[2] } else { No "$($c[2]): said $words" }
+        }
+
+        Hdr "Self-test - a preview's live-reload client, by the contract's rule (#291)"
+        $folderBefore = $WorkingFolder
+        $WorkingFolder = Join-Path $st 'no-working-folder'   # so this checkout's contract is read
+        $asWritten = (Read-AppRules).buildFreshness.previewBuild.signature.asQuartzWritesIt
+        $lr = Join-Path $st 'lr'
+        function Reset-LiveReloadSite {
+            if (Test-Path -LiteralPath $lr) { Remove-Item -LiteralPath $lr -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path (Join-Path $lr 'notes'), (Join-Path $lr 'static\geogebra') | Out-Null
+            [IO.File]::WriteAllText((Join-Path $lr 'index.html'), "<html><body>Welcome</body></html>`n", $noBom)
+            [IO.File]::WriteAllText((Join-Path $lr 'notes\day-1.html'), "<html><body>Day 1</body></html>`n", $noBom)
+        }
+        foreach ($c in @(
+            @('static\geogebra\11.cache.js', 'const i=Object.assign({collabUrl:"ws://localhost:3001"},s)', $true, "a published folder whose GeoGebra engine carries a default ws://localhost address is not a preview's"),
+            @('notes\day-1.html', '<html><body><p>Connect to ws://localhost:8080 with <code>new WebSocket(''ws://localhost:8080'')</code>.</p></body></html>', $true, "a page that only mentions ws://localhost is not a preview's (#291)"),
+            @('notes\day-1.html', "<html><body>Day 1$asWritten</body></html>", $false, "a page holding the client as Quartz writes it, behind a clean front page, is a preview's"),
+            @('notes\DAY-2.HTML', $asWritten, $false, "a preview's page named DAY-2.HTML is a page all the same"),
+            @('notes\day-2.htm', $asWritten, $false, "a preview's page named day-2.htm is a page all the same"),
+            @('notes\Day-2.Htm', $asWritten, $false, "a preview's page named Day-2.Htm is a page all the same"),
+            @('notes\day-2.txt', $asWritten, $true, "a file that is not a page (day-2.txt) is not read as one")
+        )) {
+            Reset-LiveReloadSite
+            [IO.File]::WriteAllText((Join-Path $lr $c[0]), $c[1], $noBom)
+            $case = Measure-Case { Check-Folder 'case' $lr }
+            $clean = $case.Failures.Count -eq 0
+            if ($asWritten -and $clean -eq $c[2] -and ($clean -or $case.Failures[0] -like 'case CONTAINS THE LIVE-RELOAD CLIENT*')) { Ok $c[3] } else { No "$($c[3]): $($case.Failures -join ' | ')" }
+        }
+        $WorkingFolder = Join-Path $st 'broken-folder'
+        New-Item -ItemType Directory -Force -Path (Join-Path $WorkingFolder '.toolchain\contracts') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $WorkingFolder '.toolchain\contracts\app-rules.json'), "{}`n", $noBom)
+        $case = Measure-Case { Check-Folder 'case' $lr }
+        if (($case.Failures -join ' ') -like "*the rule for a preview's page could not be read*") { Ok "a working folder whose contract has no rule is a failure that says so, never a clean folder" }
+        else { No "an unreadable rule: $($case.Failures -join ' | ')" }
+
+        Hdr "Self-test - the deploy's questions, answered by question (#917)"
+        if (@(Get-PromptRules 'Testing').Count -eq 0) { Ok "a working folder whose contract names no questions gives no rules, so Run-Launcher runs nothing" }
+        else { No "a contract with no questions gave rules" }
+        $WorkingFolder = Join-Path $st 'no-working-folder'
+        $rules = @(Get-PromptRules 'Testing')
+        foreach ($c in @(
+            @('First time setup... what is your last name? (letters only): ', 'Testing', "the surname is typed at its question"),
+            @("Please enter letters only for your last name (e.g., 'Quillfeather'): ", 'Testing', "the surname is typed again when it is asked again"),
+            @('Enter Netlify site name [ada1o-s1-2026-testing]: ', '{ENTER}', "the site name takes its default"),
+            @("Choose a different Netlify site name (or 'q' to cancel) [ada1o-s1-2026-testing-01]: ", '{ENTER}', "a site name already taken: the next question takes its suggested name"),
+            @('Saved teacher last name for future deploys: ', '', "deploy.py's line about the saved surname is not a question, and nothing is typed at it"),
+            @('Paste Netlify token: ', '', "a question about a token is never answered"),
+            @('Share these files with anyone who has the address? [y/N]: ', '', "no other question is answered")
+        )) {
+            $reply = Get-PromptReply $rules $c[0]
+            if ($reply -ceq $c[1]) { Ok $c[2] } else { No "$($c[2]): '$reply' would be typed" }
+        }
+        $WorkingFolder = $folderBefore
 
         # ---- the unit plans leg (#824): its real functions, a stand-in
         # launcher and a stand-in Cloudflare. The stop cases are those of
@@ -1767,6 +2597,27 @@ if (-not (Test-Path (Join-Path $script:Runtime 'manifest.json')) -or -not (Test-
 }
 $script:RuntimePython = Join-Path $script:Runtime 'python\python.exe'
 Ok "runtime ($runtimeSaid): $($script:Runtime)"
+# A run killed outright may have left the rendered check's pages in the course:
+# taken out before the settings kept to put back are read, or they would be
+# "put back" with the pages' folder still shared.
+if (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $config) 'Rendered Check\.plantoir-rendered-check')) {
+    Remove-RenderedPages
+    $originalConfig = Get-Content -LiteralPath $config -Raw -Encoding UTF8
+    Ok "a run before this one was stopped half way: the rendered check's pages it had planted were taken out first"
+}
+# The rendered check's browsers (#893): the pinned driver and WebKit, fetched
+# once into a development cache, and Edge, which comes with Windows.
+$script:RenderedNode = Join-Path $script:Runtime 'node\node.exe'
+$script:RenderedChecker = @($script:RenderedNode, (Join-Path $PSScriptRoot 'browser-checks\rendered_features.mjs'))
+$script:RenderedEdge = Find-Edge
+if ($script:RenderedEdge) { Ok "Edge is here for the rendered check, version $((Get-Item -LiteralPath $script:RenderedEdge).VersionInfo.ProductVersion)" }
+else { No "Edge was not found on this PC, and the rendered check requires it (set PLANTOIR_CHROME to its msedge.exe)" }
+& (Join-Path $PSScriptRoot 'browser-checks\fetch-browsers.ps1') -Runtime $script:Runtime
+switch ($LASTEXITCODE) {
+    0 { Ok "Playwright's pinned driver and WebKit are here for the rendered check" }
+    3 { Skipped "Playwright's WebKit is not on this PC, so the rendered check runs in Edge only" }
+    default { No "Playwright's pinned driver could not be fetched, so no browser can be driven" }
+}
 # The Python every Netlify publish and deploy.py's Cloudflare calls run on,
 # and the OpenSSL under them (#764: 3.11.9 carried 3.0.13 unnoticed). Recorded,
 # not judged: fetch-runtime.ps1 and the app's build refuse the wrong one.
@@ -2060,8 +2911,8 @@ function Has-Credential([string]$target) {
 }
 $haveNetlify = Has-Credential 'containerized-quartz-netlify'
 $haveCloudflare = (Has-Credential 'containerized-quartz-cloudflare') -and (Has-Credential 'containerized-quartz-cloudflare-account')
-if ($haveNetlify) { Ok "Netlify credentials present" } else { Skipped "no Netlify credentials - those cases will be skipped, not failed" }
-if ($haveCloudflare) { Ok "Cloudflare credentials present" } else { Skipped "no Cloudflare credentials - those cases will be skipped, not failed" }
+if ($haveNetlify) { Ok "Netlify credentials present" } else { Skipped "no Netlify credentials - those cases will be skipped, and the rendered check fails Netlify as not reached (#597)" }
+if ($haveCloudflare) { Ok "Cloudflare credentials present" } else { Skipped "no Cloudflare credentials - those cases will be skipped, and the rendered check fails Cloudflare as not reached (#597)" }
 
 # The unit plans leg's names, and what a run killed half way through it left.
 $plansReady = $false
@@ -2136,22 +2987,22 @@ function Set-Destination {
 # run is reported as a hang. A rule that matches too eagerly is the expensive
 # one.
 #
-# NO `(y/n)` CATCH-ALL, which the mac's block does carry. On this platform
-# nothing in the publish path asks one: the only [Y/n] is deploy.ps1's
-# course-code guard, and it cannot fire for a code that does not end in a
-# digit-zero. A catch-all answering "yes" to any future question is a bet on
-# nobody ever adding a destructive one.
+# Since #917 each pattern is a QUESTION deploy.py asks, whole, read from
+# contracts/app-rules.json -> credentialPrompts (Get-PromptRules, above): the
+# loose 'last name.*:$' this list held also matched deploy.py's own "Saved
+# teacher last name for future deploys: ..." line. On the mac that shape typed
+# the surname as a Netlify site's name.
+#
+# NO `(y/n)` CATCH-ALL, on either platform. Nothing in the publish path asks
+# one: the only [Y/n] is deploy.ps1's course-code guard, and it cannot fire
+# for a code that does not end in a digit-zero. A catch-all answering "yes" to
+# any future question is a bet on nobody ever adding a destructive one.
 #
 # `{ENTER}` accepts the offered default rather than typing a name, which is
 # the conservative choice and the mac's. On a name CONFLICT that means
 # accepting `<base>-01`: deliberately matching macOS (Russell, 2026-09-09)
 # rather than answering 'q' to cancel, which was the other candidate.
-$script:PromptRules = @(
-    @{ Pattern = 'last name.*:$';                       Reply = $script:Surname },
-    @{ Pattern = 'letters only for your last name.*:$'; Reply = $script:Surname },
-    @{ Pattern = 'Enter Netlify site name.*\]:$';       Reply = '{ENTER}'  },
-    @{ Pattern = 'different Netlify site name.*\]:$';   Reply = '{ENTER}'  }
-)
+$script:PromptRules = @(Get-PromptRules $script:Surname)
 
 function Run-Launcher {
     param([string]$Script, [string[]]$LauncherArgs, [string]$LogFile, [int]$TimeoutSeconds = 900)
@@ -2167,6 +3018,10 @@ function Run-Launcher {
     # to demonstrate it.
     if (-not $script:PtyDriver -or -not (Test-Path $script:PtyDriver)) {
         No "PtyDriver is not available, so no launcher question could be answered"
+        return @{ ExitCode = 125; Log = "" }
+    }
+    if ($script:PromptRules.Count -lt 4) {
+        No "the launcher's questions could not be read from contracts/app-rules.json -> credentialPrompts, so nothing was run"
         return @{ ExitCode = 125; Log = "" }
     }
 
@@ -2314,17 +3169,6 @@ function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
     }
 }
 
-function Check-Folder {
-    param([string]$What, [string]$Path)
-    if (-not (Test-Path (Join-Path $Path "index.html"))) { No "$What - no front page was written"; return }
-    $pages = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Filter *.html -ErrorAction SilentlyContinue)
-    if ($pages.Count -eq 0) { No "$What - nothing was published"; return }
-    Ok "$What - $($pages.Count) pages written, front page present"
-    $dirty = @($pages | Select-String -Pattern "ws://localhost:" -List | Select-Object -First 1)
-    if ($dirty.Count -gt 0) { No "$What - the published site carries the preview's live-reload client" }
-    else { Ok "$What - no page carries the live-reload client" }
-}
-
 # A folder publish is sent the build's bytes: no marker, links as built. Run
 # on all three folder legs here (the mac runs it on two), so it is a superset.
 function Check-NoMarkerFolder([string]$What, [string]$Site) {
@@ -2392,8 +3236,7 @@ function Check-Url {
             return
         }
         Ok "$What answered HTTP 200"
-        if ($response.Content -match 'ws://localhost:') { No "$What is serving the preview's live-reload client" }
-        else { Ok "$What carries no live-reload client" }
+        Judge-LiveReload $What (Test-LiveReloadText ([string]$response.Content)) "SERVED THE LIVE-RELOAD CLIENT - a preview build reached students"
     } catch { No "$What could not be fetched: $($_.Exception.Message)" }
 }
 
@@ -2517,6 +3360,20 @@ if ($script:MirrorChanged.Count -gt 0) { Ok "the recipe changed, so the preview 
 # LF, no BOM - the mac's `printf '\nThis run: %s.\n' >>`.
 [IO.File]::WriteAllText($runnerPage, ($runnerPageText -replace "`r`n", "`n") + "`n`nThis run: $($script:RunMark).`n", $script:NoBom)
 Ok "a page of runnable code borrowed into section $Section, marked for this run (removed on any exit)"
+Add-RenderedPages
+if ($RenderedHere) {
+    Invoke-RenderedHere
+    $script:ReachedTheEnd = $true
+    Hdr "Result"
+    Write-Host "  $($script:Pass) passed, $($script:Fail) failed, $($script:Skip) skipped"
+    foreach ($line in $script:Measured) { Write-Host "    $line" }
+    Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' })"
+    Write-Host "  logs: $work"
+    foreach ($f in $script:Failures) { Write-Host "    - $f" -ForegroundColor Red }
+    Write-Host "  RENDERED HERE ONLY: no web host was touched, so nothing about publishing was proved"
+    if ($script:Fail -gt 0) { exit 1 }
+    exit 0
+}
 $previewLog = Join-Path $work "preview.log"
 $previewProcess = Start-Process -FilePath "cmd.exe" `
     -ArgumentList "/c", ".\preview.bat $Course $Section$(if ($script:MirrorChanged.Count -gt 0) { ' --full-rebuild' }) > `"$previewLog`" 2>&1" `
@@ -2547,7 +3404,14 @@ if (-not $port) {
     if (-not $served) { No "the preview never answered" }
     else {
         Ok "the preview serves its front page"
-        if ($r.Content -match 'ws://localhost') { Ok "the preview carries the live-reload client, as a preview should" }
+        if ($r.Content -match 'ws://localhost') {
+            Ok "the preview carries the live-reload client, as a preview should"
+            # The only place anything reads a REAL serve-mode page: were the
+            # client to change its shape, every check below would read a
+            # preview's site as production (#291).
+            if ((Test-LiveReloadText ([string]$r.Content)) -ceq 'yes') { Ok "the preview's live-reload client matches the rule in contracts/app-rules.json" }
+            else { No "the preview's live-reload client no longer matches the rule in contracts/app-rules.json - re-measure it (#291)" }
+        }
         else { No "the preview has no live-reload client - serve mode may not be running" }
         # The preview's own server sends the isolation headers by the same
         # rule (build_site._wire_isolation_serve on the section's copy of
@@ -2731,55 +3595,9 @@ $failedFirst = Run-Launcher -Script "deploy.bat" -LauncherArgs @($Course, "$Sect
 if ($failedFirst.ExitCode -eq 1) { Ok "a run whose first leg failed ends with that leg's code (1)" } else { No "a run whose first leg failed exited $($failedFirst.ExitCode), not 1" }
 Check-Folder "the leg after a failed one" (Join-Path $folderB "section$Section")
 
-# #799: the site carries ITS OWN address. Until #799 a Cloudflare course that
-# had ever been deployed to Netlify was built with the Netlify address (the
-# Netlify record was read first), so its social cards named the other site,
-# and deploy.py rebuilt it on every Cloudflare deploy for an address the
-# rebuild never gave it. Quartz writes og:image from the build's baseUrl. A
-# custom domain the course records for THIS destination (custom_domains, by
-# type; the older bare string is the primary's) is the site's own address too
-# (#799's third review, L1): deploy.py builds the leg for it, and the service's
-# "Live URL" then differs from it, correctly.
-function Check-BuiltForItsAddress([string]$Name, [string]$Url, [string]$Type) {
-    $own = @(([Uri]$Url).Host)
-    try {
-        $saved = [IO.File]::ReadAllText($config) | ConvertFrom-Json
-        $entry = $saved.custom_domains.sections.("section$Section")
-        $domain = $null
-        if ($entry -is [string]) { if (([string]$saved.deploy_target -eq $Type) -or (-not $saved.deploy_target -and $Type -eq 'netlify')) { $domain = $entry } }
-        elseif ($entry) { $domain = [string]$entry.$Type }
-        if ($domain) { $own += (($domain -replace '^(?i)https?://', '').TrimEnd('/')) }
-    } catch { }
-    try { $html = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 "$($Url.TrimEnd('/'))/").Content } catch { No "$Name's front page could not be fetched to read its address"; return }
-    if ($html -match 'property="og:image" content="https://([^/"]+)/') {
-        $found = $Matches[1]
-        if ($own -ccontains $found) { Ok "$Name's pages carry its own address ($found)" }
-        else { No "$Name's pages carry another site's address ($found, not $($own -join ' or '))" }
-    } else { No "$Name's front page names no address in og:image" }
-}
-
-# #799: the same site deployed again straight after, nothing changed, must
-# build nothing. Before #799 every Netlify and Cloudflare deploy here rebuilt:
-# deploy.py looked for the build in /tmp/quartz-builds, a folder Windows does
-# not use (55 to 66 s on the Lenovo 20QES70500). With -FirstPublish the first
-# deploy makes the course's hidden site records at its top, which changes the
-# course folder's own time, so the next deploy builds ONCE by the contract's
-# knownLimits; that run is measured, not asserted. Only for a course with ONE
-# web destination: a course with two builds once per host on every deploy,
-# even with nothing changed, because each site carries its own address
-# (Russell's ruling on #799, 2026-11-13), so the pairings below assert nothing
-# of the kind.
-function Check-DeployedAgainUnchanged([string]$Name, [string]$Target) {
-    $again = Measure-Deploy "$Name, the same site again, nothing changed (#799)" "deploy.bat" @($Course, "$Section", "--target", $Target) (Join-Path $work "deploy-$Target-again.log")
-    $built = $again.Log -match $script:BuiltAgainLines
-    if ($again.ExitCode -ne 0) { No "a second $Name deploy exited $($again.ExitCode)" }
-    elseif ($FirstPublish) { $script:Measured += "$Name, the same site again after a FIRST publish: built again $built (the site records made at the course's top, knownLimits)"; Ok "a second $Name deploy after a first publish exited 0" }
-    elseif ($built) { No "a second $Name deploy with nothing changed built again" }
-    else { Ok "a second $Name deploy with nothing changed built nothing" }
-}
-
 Hdr "Destination 2 of 3 - Netlify"
 if ($haveNetlify) {
+    $failsBefore = $script:Fail
     Set-Destination -Primary "netlify"
     # Named, as the app names every leg since #739: with no destination typed
     # deploy.ps1 reads the course's settings and deploys every saved leg.
@@ -2791,13 +3609,17 @@ if ($haveNetlify) {
         Check-Url "Netlify" $netlifyUrl -MustEndWith "netlify.app"
         Check-Engine "Netlify" "$($netlifyUrl.TrimEnd('/'))/"
         Check-PageLinks "Netlify" "$($netlifyUrl.TrimEnd('/'))/" netlify
-        Check-BuiltForItsAddress "Netlify" $netlifyUrl "netlify"
+        Check-SharingCard "Netlify" $netlifyUrl "netlify"
     } else { No "no Netlify address in the output" }
-    Check-DeployedAgainUnchanged "Netlify" "netlify"
-} else { Skipped "Netlify (no credentials)" }
+    Add-RenderTarget 'netlify' $netlifyUrl $failsBefore
+} else {
+    Skipped "Netlify (no credentials)"
+    Add-RenderTarget 'netlify' '' 0 'no Netlify token in Credential Manager'
+}
 
 Hdr "Destination 3 of 3 - Cloudflare Pages"
 if ($haveCloudflare) {
+    $failsBefore = $script:Fail
     Set-Destination -Primary "cloudflare_pages"
     # --target is passed, as the app passes it. Before #739 it was REQUIRED
     # because deploy.ps1 never read deploy_target (setting the key alone once
@@ -2817,10 +3639,22 @@ if ($haveCloudflare) {
         if ($cfSnapped) { [void](Wait-CloudflareProduction "Cloudflare Pages" $cloudflareUrl (Join-Path $work "cf-alone")) }
         Check-Engine "Cloudflare Pages" "$($cloudflareUrl.TrimEnd('/'))/"
         Check-PageLinks "Cloudflare Pages" "$($cloudflareUrl.TrimEnd('/'))/" cloudflare
-        Check-BuiltForItsAddress "Cloudflare Pages" $cloudflareUrl "cloudflare_pages"
+        Check-SharingCard "Cloudflare Pages" $cloudflareUrl "cloudflare_pages"
     } else { No "no Cloudflare address in the output" }
-    Check-DeployedAgainUnchanged "Cloudflare" "cloudflare"
-} else { Skipped "Cloudflare Pages (no credentials)" }
+    Add-RenderTarget 'cloudflare' $cloudflareUrl $failsBefore
+} else {
+    Skipped "Cloudflare Pages (no credentials)"
+    Add-RenderTarget 'cloudflare' '' 0 'no Cloudflare token or account ID in Credential Manager'
+}
+
+# ------------------------------ rendered in two browsers, per host (#597, #917)
+# Right after the destinations, while each host still serves this run's own
+# deployment: the pairings below deploy to the same sites again.
+Hdr "Rendered in Edge and in Playwright's WebKit, on every host (#597)"
+Invoke-RenderedSection
+
+Hdr "A second deploy with nothing changed builds nothing, on every host (#892)"
+Invoke-SecondDeploys
 
 # ------------------------------------------- sharing unit plans (#709, #824)
 # verify-deploy.sh's leg, in its order and its words (the functions are above
@@ -2969,6 +3803,7 @@ if ($haveNetlify) {
         Note-Site $u
         Check-Url "Netlify (paired)" $u -MustEndWith "netlify.app"
         Check-PageLinks "Netlify (paired with a folder)" "$($u.TrimEnd('/'))/" netlify
+        Check-SharingCard "Netlify (paired with a folder)" $u "netlify"
     } else { No "no Netlify address in the paired output" }
     Check-Folder "folder (paired)" (Join-Path $folderTarget "section$Section")
     Check-EngineFolder "the folder (paired with Netlify)" (Join-Path $folderTarget "section$Section")
@@ -2995,6 +3830,7 @@ if ($haveCloudflare) {
         Check-Url "Cloudflare (paired with a folder)" $cfPaired -MustEndWith "pages.dev"
         if ($cfSnapped) { [void](Wait-CloudflareProduction "Cloudflare (paired with a folder)" $cfPaired (Join-Path $work "cf-with-folder")) }
         Check-PageLinks "Cloudflare (paired with a folder)" "$($cfPaired.TrimEnd('/'))/" cloudflare
+        Check-SharingCard "Cloudflare (paired with a folder)" $cfPaired "cloudflare_pages"
     }
     else { No "no Cloudflare address in the paired output" }
     Check-Folder "folder (paired with Cloudflare)" (Join-Path $folderTarget "section$Section")
@@ -3006,6 +3842,10 @@ if ($haveCloudflare) {
 Hdr "Pairing 3 of 3 - Netlify primary, Cloudflare also"
 if ($haveNetlify -and $haveCloudflare) {
     Set-Destination -Primary "netlify" -AdditionalJson '[{"type":"cloudflare_pages"}]'
+    # Kept: an older bare custom domain is the PRIMARY's, which the next
+    # Set-Destination changes.
+    $netlifySettings = Join-Path $work "pair3-netlify-settings.json"
+    Copy-Item -LiteralPath $config -Destination $netlifySettings
     $legOne = Measure-Deploy "Netlify, second publish" "deploy.bat" @($Course, "$Section", "--target", "netlify") (Join-Path $work "pair3-netlify.log")
     Set-Destination -Primary "cloudflare_pages"
     $legTwo = Measure-Deploy "Cloudflare, second publish" "deploy.bat" @($Course, "$Section", "--target", "cloudflare") (Join-Path $work "pair3-cf.log")
@@ -3019,6 +3859,7 @@ if ($haveNetlify -and $haveCloudflare) {
         Check-Url "Netlify (paired with Cloudflare)" $u1 -MustEndWith "netlify.app"
         Check-Engine "Netlify (paired with Cloudflare)" "$($u1.TrimEnd('/'))/"
         Check-PageLinks "Netlify (paired with Cloudflare)" "$($u1.TrimEnd('/'))/" netlify
+        Check-SharingCard "Netlify (paired with Cloudflare)" $u1 "netlify" $netlifySettings
     } else { No "no Netlify address in the paired output" }
     $u2 = Url-FromLog $legTwo.Log
     if ($u2) {
@@ -3027,6 +3868,7 @@ if ($haveNetlify -and $haveCloudflare) {
         if ($cfSnapped) { [void](Wait-CloudflareProduction "Cloudflare (paired with Netlify)" $u2 (Join-Path $work "cf-with-netlify")) }
         Check-Engine "Cloudflare (paired with Netlify)" "$($u2.TrimEnd('/'))/"
         Check-PageLinks "Cloudflare (paired with Netlify)" "$($u2.TrimEnd('/'))/" cloudflare
+        Check-SharingCard "Cloudflare (paired with Netlify)" $u2 "cloudflare_pages"
     } else { No "no Cloudflare address in the paired output" }
 } else { Skipped "Netlify + Cloudflare (needs both sets of credentials)" }
 
@@ -3038,9 +3880,10 @@ $script:ReachedTheEnd = $true
 Restore-FirstPublishState
 Hdr "Result"
 Write-Host "  $($script:Pass) passed, $($script:Fail) failed, $($script:Skip) skipped"
+Write-RenderedResult
 if ($script:Measured.Count -gt 0) {
     Write-Host ""
-    Write-Host "  Publishing a site that carries the Python engine (#455), measured:"
+    Write-Host "  Measured: publishing a site that carries the Python engine (#455), what was asked again (#740, #762), and the cold visits (#625):"
     foreach ($line in $script:Measured) { Write-Host "    $line" }
 }
 Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' }); $($script:MirrorChanged.Count) file(s) mirrored into the folder"
@@ -3063,6 +3906,8 @@ exit 0
 finally {
     if ($script:PlansState) { Restore-PlansState }
     Restore-FirstPublishState
+    # Before the settings go back: taking the pages out edits the settings too.
+    Remove-RenderedPages
     Restore-Config
     Restore-Stylesheet
     Stop-AnyPreview

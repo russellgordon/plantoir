@@ -11883,6 +11883,11 @@ never moved beside the wired adapter). Since #743 and #719 a `-FirstPublish`
 run asks a brand-new site again for a file before failing it, and every
 Cloudflare leg fails if wrangler handed it to Workers: "wrangler 4.156.0, a
 brand-new site's files asked again, and the loopback guard", below.
+Since #917 it also opens each deployed site in Edge and in Playwright's WebKit,
+deploys each a second time with nothing changed, judges each site's sharing
+card, and asks a just-uploaded file again on a plain run:
+`documentation/07-deployment.md` → "Rendered in two browsers, on the deployed
+sites (#597)", "On Windows".
 
 **The unit plans leg (#824).** The twin of `verify-deploy.sh`'s, check by
 check and in its words (`documentation/07-deployment.md` → "Sharing a unit
