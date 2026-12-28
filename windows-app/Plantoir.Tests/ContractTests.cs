@@ -631,7 +631,10 @@ public class ContractTests
         Assert.Equal(AsAPcSaysIt("scheduledDeployNeedsTheComputerAwake"), AssistWording.ScheduledDeployNeedsTheComputerAwake());
         Assert.Equal(AsAPcSaysIt("scheduleDeployCard"),
                      AssistWording.ScheduleDeployCard("{course} Section {section}", "{destination}", "{moment}"));
-        Assert.Equal(AsAPcSaysIt("whereToChangeAskingFirst"), AssistWording.WhereToChangeAskingFirst());
+        Assert.Equal(AsAPcSaysIt("stopAskingOffer"), AssistWording.StopAskingOffer());
+        Assert.Equal(wording["stopAskingOfferTitle"]!.ToString(), AssistWording.StopAskingOfferTitle);
+        Assert.Equal(wording["stopAskingOfferJustDoIt"]!.ToString(), AssistWording.StopAskingOfferJustDoIt);
+        Assert.Equal(wording["stopAskingOfferKeepChecking"]!.ToString(), AssistWording.StopAskingOfferKeepChecking);
         Assert.Equal(wording["unreadableTime"]!.ToString(), AssistWording.UnreadableTime("{given}"));
         Assert.Equal(wording["unreadableDate"]!.ToString(), AssistWording.UnreadableDate("{given}", "{argument}"));
         Assert.Equal(wording["noClassPagesInTheUnit"]!.ToString(), AssistWording.NoClassPagesInTheUnit("Unit", 9, "{course} Section {section}"));
@@ -1427,7 +1430,7 @@ public class ContractTests
         Assert.True(defaultsToOn);
 
         int plansBeforeMention = conf["mentionedAfter"]!["plansAccepted"]!.GetValue<int>();
-        Assert.Equal(15, plansBeforeMention);
+        Assert.Equal(plansBeforeMention, AssistStopAskingOffer.PlansBeforeMentioning);
 
         // NeedsApproval only applies to DeploysToStudents (deploy_section, schedule_deploy)
         Assert.True(AssistAgent.NeedsApproval("deploy_section"));

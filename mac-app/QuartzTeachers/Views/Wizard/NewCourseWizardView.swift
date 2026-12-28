@@ -708,8 +708,8 @@ struct NewCourseWizardView: View {
 
     /// Whether the "Short label" field is on screen, and `custom_short_name`
     /// written into `course_config.json`: while "This is a club" is on,
-    /// whatever the code (ruling 233.6), and for a club's code however the
-    /// switch is set. The rule is Course Settings' own (`ClubShortLabel`).
+    /// whatever the code (ruling 233.6), and for a club's code with no grade
+    /// in it however the switch is set. The rule is Course Settings' own (`ClubShortLabel`).
     var hasAShortLabelBox: Bool {
         return ClubShortLabel.hasABox(code: courseCode, isRecordedAsAClub: isClubCourse, savedLabel: "")
     }

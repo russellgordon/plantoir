@@ -55,7 +55,36 @@
         <!-- The transcript. Every turn is a card, so a plan the teacher is
              being asked to approve is visibly a thing said, not chrome. -->
         <ScrollViewer x:Name="TranscriptScroller" Grid.Row="3" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="Transcript" Spacing="10" />
+            <StackPanel Spacing="10">
+                <StackPanel x:Name="Transcript" Spacing="10" />
+
+                <!-- "There is a setting for this" (#1220): below the last thing
+                     said until it is answered, as on the Mac. The words are
+                     AssistWording's; AssistStopAskingOffer says when. The safe
+                     answer is on the right and wears the accent. -->
+                <Border x:Name="StopAskingCard" Visibility="Collapsed"
+                        Padding="12" CornerRadius="6" MaxWidth="620" HorizontalAlignment="Left"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE930;" FontSize="16"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="StopAskingTitle" FontWeight="SemiBold" FontSize="14"
+                                       AutomationProperties.AutomationId="assistStopAskingTitle" />
+                        </StackPanel>
+                        <TextBlock x:Name="StopAskingMessage" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="assistStopAskingMessage" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="StopAskingButton" Click="StopAsking_Click"
+                                    AutomationProperties.AutomationId="assistStopAskingButton" />
+                            <Button x:Name="KeepAskingButton" Click="KeepAsking_Click"
+                                    Style="{ThemeResource AccentButtonStyle}"
+                                    AutomationProperties.AutomationId="assistKeepAskingButton" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </ScrollViewer>
 
         <!-- Approval actions. No banner or repeated question text — just the choice buttons right above the input. -->

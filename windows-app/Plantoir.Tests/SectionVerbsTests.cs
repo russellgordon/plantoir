@@ -412,25 +412,28 @@ public class SectionVerbsTests : IDisposable
 
     /// <summary>
     /// #928 review 2, M3: a rebuild the window refuses (another window is
-    /// previewing the section) is answered with the window's sentence, marked
-    /// as shown there, and the trail ends "not rebuilt"; nothing says
-    /// "rebuilding".
+    /// previewing the section) is answered with the window's sentence, and
+    /// the trail ends "not rebuilt"; nothing says "rebuilding". It is marked
+    /// as shown only when the window has shown it (#1022): one whose dialog
+    /// could not come up is the menu's to say.
     /// </summary>
-    [Fact]
-    public async Task ARebuildTheWindowRefuses_IsAnsweredWithItsSentence_NeverRebuilding()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARebuildTheWindowRefuses_IsAnsweredWithItsSentence_NeverRebuilding(bool theWindowShowedIt)
     {
         const string refusal = "Section 1 of ICS3U is already being previewed in another window. Stop that preview first, or work with it there.";
         var tools = new AssistScenarioTests.RealTools(new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.Menu });
         var runner = new AssistToolRunner(tools, "ICS3U", 1, AssistSurface.Menu)
         { CourseNoun = Plantoir.Core.Models.ClassNoun.Class,
             ShowPreviewInApp = () => { },
-            RebuildPreviewInApp = () => Task.FromResult<string?>(refusal),
+            RebuildPreviewAnsweredInApp = () => Task.FromResult(new PreviewAnswer(refusal, IsShownInTheWindow: theWindowShowedIt)),
             CourseIsBeingCopied = () => false,
         };
         var (answer, handed) = await runner.Run(SectionVerbs.RebuildPreview("ICS3U", 1), default);
         Assert.True(handed);
         Assert.Equal(refusal, answer.Summary);
-        Assert.True(answer.ShownInTheWindow);
+        Assert.Equal(theWindowShowedIt, answer.ShownInTheWindow);
         Assert.Equal("not rebuilt", SectionVerbs.Ending("rebuild_preview", answer, null, null, "ICS3U", 1));
     }
 

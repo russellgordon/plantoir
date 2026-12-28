@@ -21,8 +21,10 @@ picture cannot show.
 
 ## Gather
 
-1. Last release: `git describe --tags --abbrev=0` (if no tag exists,
-   this is the first release — summarize the product, not the delta).
+1. Last release: `git describe --tags --abbrev=0 --match 'v[0-9]*'` (if no
+   tag exists, this is the first release — summarize the product, not the
+   delta). `--match` passes over `mirror-geogebra-…`, the tag of a file the
+   website builder downloads, which is no version of Plantoir (#1231).
 2. The story since: `git log <last-tag>..HEAD --pretty=format:'%s%n%b%n---'`
 2a. **`RELEASING.md` → "Warnings the release notes MUST carry".** Read it
    before drafting, and carry every row into the notes in the teacher's own

@@ -7231,6 +7231,14 @@ The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
   for files, and neither offers both, so Import Courses for Reference… first
   shows the contract's `chooserMessage` with a button for each. Rejected: two
   menu items, because the contract has one.
+- **The sheet is laid out as the mac's, row by row** (ruling 284.2, #1218):
+  the code in semibold, the name under it in grey, the counts smaller, all in
+  one tick box; the year at the right, live only for a ticked course; then the
+  notes, smaller and grey, and last what Import waits for. The mac's callout is
+  Windows' caption size, and its bold is semibold on both. Windows keeps its own
+  button order, title and check box. A screen reader hears the box as
+  `FoundCourse.ListedAs` and the year as "School year", which has no label on
+  screen. The list is at most 260 tall and gives way first in a small window.
 - **Import for Reference…** on a backup's row and on a whole course's Archived
   row goes straight to the sheet, that course ticked.
 - **A link is told by the entry's own attributes** (the high sixteen bits are
@@ -11264,10 +11272,9 @@ and the empty pane's "New Course…" came with 2A.
 
 ### Not done, and why
 
-- **"Just Do It" / "Keep Checking"** (item 9's list): Windows has no such
-  buttons — the assistant appends a line after fifteen accepted plans instead
-  of offering the choice — so there is nothing to title-case; the missing
-  buttons are a parity gap outside #491's words, recorded rather than built.
+- **"Just Do It" / "Keep Checking"** (item 9's list): Windows had no such
+  buttons then, so there was nothing to title-case. Built since, as the mac's
+  card (#1220): `AssistStopAskingOffer` and the card in `AssistWindow.xaml`.
 - **"Use This ID"**: Windows' Deploying pane edits the ID in place, with the
   instructions inline (3A), so there is no dialog to carry the button.
 - **Sentence-case repair buttons** ("Put the Media folder back"): the
@@ -12737,6 +12744,10 @@ What Windows owed:
   has the line too (ruling 282.1): Rename is greyed while `CourseActivity.FolderRenameWaits`
   gives a reason, and the sheet follows it live. Before Rename greys, the keyboard goes
   to the name's box (`DialogButtons.MoveTheKeyboardOffPrimary`), in its own window.
+  So has Import Courses for Reference with nothing ticked (ruling 284.1), and
+  Schedule a deploy for every reason it cannot be scheduled yet, "Pick a day."
+  among them (rulings 286.2 and 287.2). A time that has already passed
+  (`ScheduledDeploy.TimeHasPassed`) is red after the circle in that same line.
 - **A line that says something failed has the red circle before it** (ruling
   282.2, `savingSettings.refusedEntry.notMarked`), in a sheet still being filled
   in as on a status line: `StatusColour.WithItsMark(line)` for a line that says

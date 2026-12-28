@@ -707,6 +707,7 @@ $script:RenderWhy = @{}        # host -> why it has no address
 $script:RenderResults = @()
 $script:RenderExpected = @()   # thirdPartyHostsToday, which #566 empties
 $script:RenderByDesign = @()   # refusedByDesign, counted apart
+$script:RenderAllowed = @()    # allowedByRuling: what the owner let the check leave out
 $script:SecondDeployResults = @()
 $script:RenderedChecker = @()  # set in the preflight; the self-test puts a stub there
 $script:RenderedNode = ''
@@ -779,8 +780,51 @@ function Invoke-RenderedCheck([string[]]$Arguments, [string]$Log) {
     }
     $ran = @((@(Get-LogLines $Log '^ENGINES: ') | Select-Object -Last 1) -replace '^ENGINES: ', '' -split ',' | Where-Object { $_ })
     if ($status -eq 0 -and $ran -cnotcontains 'chromium') { $status = 2 }
-    return @{ Status = $status; WebKitMissing = $missing; Engines = $ran.Count; Log = $Log
+    return @{ Status = $status; WebKitMissing = $missing; Engines = $ran.Count; Ran = $ran; Log = $Log
               Done = [string](@(Get-LogLines $Log '^DONE: ') | Select-Object -Last 1) -replace '^DONE: ', '' }
+}
+# What the owner let the check leave out (rendered_rows.json -> allowedByRuling,
+# ruling 288): every ALLOWED line in a log, held against that list. Returns
+# what is wrong, or ''. The skips must be exactly the list's own for the
+# browsers that ran, no more and no fewer, and each sabotage left to another
+# browser must have been SEEN there: one left to nobody proves nothing.
+# $Kind is 'rows' or 'sabotages'.
+function Get-AllowedProblem([string]$Log, [string]$Kind, [string[]]$Ran) {
+    $list = ([IO.File]::ReadAllText($script:RenderedRowsFile) | ConvertFrom-Json).allowedByRuling
+    $before = if ($Kind -ceq 'sabotages') { 'sabotage ' } else { '' }
+    $wanted = @(); $unseen = @()
+    foreach ($entry in $list.skips) {
+        if ($entry.platform -cne 'win32' -or $Ran -cnotcontains $entry.engine -or $Ran -cnotcontains $entry.leftTo) { continue }
+        foreach ($name in $entry.$Kind) {
+            $wanted += "$before$name [$($entry.engine)]: skipped, allowed by ruling $($entry.ruling)"
+            if ($Kind -ceq 'sabotages' -and @(Get-LogLines $Log ('^OK: ' + [regex]::Escape("sabotage $name [$($entry.leftTo)]: "))).Count -ne 1) { $unseen += "$name [$($entry.leftTo)]" }
+        }
+    }
+    $skipped = @(); $other = @()
+    foreach ($line in @(Get-LogLines $Log '^ALLOWED: ')) {
+        if ($line -cmatch '^ALLOWED: ([^\[]+\[\w+\]: skipped, allowed by ruling [\d.]+): ') { $skipped += $Matches[1]; continue }
+        $known = $false
+        foreach ($entry in $list.consoleLines) {
+            if ($line -cmatch "^ALLOWED: (sabotage [^\[]+, )?clean page \[$($entry.engine)\]: " -and $line.Contains("`"$($entry.line)`"") -and $line.EndsWith("allowed by ruling $($entry.ruling)")) { $known = $true }
+        }
+        if (-not $known) { $other += $line }
+    }
+    $extra = @($skipped | Where-Object { $wanted -cnotcontains $_ }) + $other
+    $absent = @($wanted | Where-Object { $skipped -cnotcontains $_ })
+    if ($extra.Count -gt 0) { return "left out what no ruling allows: $($extra -join '; ')" }
+    if ($absent.Count -gt 0) { return "did not say it left out what rendered_rows.json -> allowedByRuling lists: $($absent -join '; ')" }
+    if ($skipped.Count -ne $wanted.Count) { return "left out $($skipped.Count) thing(s) by ruling, where rendered_rows.json -> allowedByRuling lists $($wanted.Count)" }
+    if ($unseen.Count -gt 0) { return "left a sabotage to a browser that did not see it: $($unseen -join '; ')" }
+    return ''
+}
+# Each of them by name, on every run: a skip as a skip, a set-aside line said.
+function Write-Allowed([string]$What, [string]$Log) {
+    foreach ($line in @(Get-LogLines $Log '^ALLOWED: ')) {
+        $said = "${What}: $($line.Substring(9))"
+        $script:RenderAllowed += $said
+        if ($line -cmatch ': skipped, allowed by ruling ') { Skipped $said }
+        elseif (-not $script:Quiet) { Write-Host "  [allowed] $said" -ForegroundColor Yellow }
+    }
 }
 # The rows a log says failed or were skipped, each once.
 function Get-RowsNotPassed([string]$Log) {
@@ -864,12 +908,15 @@ function Check-RenderedHost([string]$Name, [string]$Label, [string]$Base, [int]$
         No "$Label, rendered: $($byDesign.Count) refusal line(s) set aside as by design, where rendered_rows.json -> refusedByDesign allows $allowed on this host"
         $status = 1
     }
+    Write-Allowed "$Label, rendered" $log
+    $wrong = Get-AllowedProblem $log 'rows' $run.Ran
+    if ($status -eq 0 -and $wrong) { No "$Label, rendered: the check $wrong"; $status = 1 }
     $where = if ($run.WebKitMissing) { "in Edge; WebKit did not run" } else { "in Edge and in Playwright's WebKit" }
     if ($status -eq 0) {
         Ok "$Label, rendered ${where}: $summary$(if ($retried) { " (answered on retry: $retried)" })"
         if ($run.WebKitMissing) { Skipped "$Label, rendered in Playwright's WebKit: $($run.WebKitMissing)" }
     } else {
-        if ($status -eq 3) { No "$Label, rendered: a row was SKIPPED, and a release run skips nothing but a missing WebKit ($summary)" }
+        if ($status -eq 3) { No "$Label, rendered: a row was SKIPPED, and a release run skips nothing but a missing WebKit and what a ruling names ($summary)" }
         elseif ($status -eq 1) { No "$Label, rendered: a row FAILED ($summary)" }
         else { No "$Label, rendered: the check could not run (exit $status; $summary)" }
         Write-LogLines $log '^(FAIL|SKIPPED): '
@@ -905,6 +952,8 @@ function Write-RenderedResult {
         Write-Host "  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): $($script:RenderByDesign.Count)"
         foreach ($line in $script:RenderByDesign) { Write-Host "    $line" }
     }
+    Write-Host "  Left out because the owner allowed it, each by name (browser-checks/rendered_rows.json -> allowedByRuling): $($script:RenderAllowed.Count)"
+    foreach ($line in $script:RenderAllowed) { Write-Host "    $line" }
     if ($script:SecondDeployResults.Count -gt 0) {
         Write-Host "  A second deploy with nothing changed, per host (#892):"
         foreach ($line in $script:SecondDeployResults) { Write-Host "    $line" }
@@ -992,7 +1041,7 @@ function Invoke-SecondDeploys {
 # row proven red on a copy broken one way at a time.
 function Invoke-RenderedHere {
     Hdr "The rendered check on this PC, no publishing host (#893)"
-    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs') {
+    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs') {
         $log = Join-Path $work "$test.log"
         $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 300
         if ($code -eq 0) { Ok "browser-checks/lib/${test}: $(@(Get-LogLines $log '^OK: ').Count) cases" } else { No "browser-checks/lib/$test exited $code"; Write-LogLines $log '^FAIL' }
@@ -1030,7 +1079,10 @@ function Invoke-RenderedHere {
 
     $log = Join-Path $work 'rendered-here.log'
     $run = Invoke-RenderedCheck @('--site', $site) $log
+    Write-Allowed 'the rendered check on this PC' $log
     if ($run.Status -ne 0) { No "the rendered check on this PC did not pass (exit $($run.Status); $($run.Done))"; Write-LogLines $log '^(FAIL|SKIPPED): '; return }
+    $wrong = Get-AllowedProblem $log 'rows' $run.Ran
+    if ($wrong) { No "the rendered check on this PC $wrong"; return }
     Ok "the rendered check on this PC: $($run.Done)"
     if ($run.WebKitMissing) { Skipped "the rendered check in Playwright's WebKit: $($run.WebKitMissing)" }
     # Proven red only once the rows ran green: a row already red proves nothing.
@@ -1038,8 +1090,12 @@ function Invoke-RenderedHere {
     $log = Join-Path $work 'rendered-here-red.log'
     $red = Invoke-RenderedCheck @('--site', $site, '--expect-red', 'all') $log
     $seen = @(Get-LogLines $log '^OK: sabotage ').Count
-    # In every engine the rows ran in: a WebKit that is here must see them too.
-    if ($red.Status -eq 0 -and $seen -gt 0 -and $red.Engines -eq $run.Engines) { Ok "the rendered check sees every sabotage: $seen runs, each red for its own reason ($($red.Done))" }
+    Write-Allowed 'the sabotages' $log
+    $wrong = Get-AllowedProblem $log 'sabotages' $red.Ran
+    # In every engine the rows ran in: a WebKit that is here must see them too,
+    # but for the ones a ruling leaves to Edge, which Edge must have seen.
+    if ($red.Status -eq 0 -and $wrong) { No "the rendered check's sabotages: the check $wrong" }
+    elseif ($red.Status -eq 0 -and $seen -gt 0 -and $red.Engines -eq $run.Engines) { Ok "the rendered check sees every sabotage: $seen runs, each red for its own reason ($($red.Done))" }
     else { No "the rendered check did not see a sabotage, or saw it for the wrong reason (exit $($red.Status); $($red.Done))"; Write-LogLines $log '^(FAIL|SKIPPED): ' }
     if ($red.WebKitMissing) { Skipped "the sabotages in Playwright's WebKit: $($red.WebKitMissing)" }
     $script:Measured += "the rendered check on this PC: $($run.Done)"
@@ -2188,6 +2244,8 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         }
         function Get-PlanCalls { $file = Join-Path $plan 'calls'; if (Test-Path -LiteralPath $file) { return [int][IO.File]::ReadAllText($file) }; return 0 }
         $perEngine = [int]([IO.File]::ReadAllText($script:RenderedRowsFile) | ConvertFrom-Json).thirdPartyHostsToday.expectedLinesPerEngine
+        $allowedList = ([IO.File]::ReadAllText($script:RenderedRowsFile) | ConvertFrom-Json).allowedByRuling
+        $allowedRows = @(foreach ($entry in $allowedList.skips) { foreach ($name in $entry.rows) { "ALLOWED: $name [$($entry.engine)]: skipped, allowed by ruling $($entry.ruling): $($entry.says)" } })
         # A passing run's lines in the engines given, as many expected failures
         # in each as rendered_rows.json pins, so the cases outlive #566.
         function Get-GoodLines([string[]]$Engines) {
@@ -2195,6 +2253,8 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
                 "OK: mermaid [$engine]: 1 diagram(s) drawn"
                 for ($n = 1; $n -le $perEngine; $n++) { "EXPECTED: own host [$engine]: asked host $n on some pages: an expected failure until #566 removes it" }
             }
+            # What a PC's WebKit leaves out, while Edge runs beside it (ruling 288).
+            if ($Engines -ccontains 'webkit' -and $Engines -ccontains 'chromium') { $allowedRows }
             if ($Engines -ccontains 'webkit') { 'OK: cold visit [webkit]: first contentful paint after a cold visit or a real press: typed cold: 270 ms' }
             'DONE: 41 OK, 0 FAIL in 70 s (stub)'
             "ENGINES: $($Engines -join ',')"
@@ -2203,7 +2263,7 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         # The real rendered section over the targets given; its Ok, No and skip
         # lines counted apart from the self-test's own.
         function Measure-Rendered([hashtable]$Targets, [string]$WhyCloudflare = '') {
-            $script:Measured = @(); $script:NsSaid = @(); $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @()
+            $script:Measured = @(); $script:NsSaid = @(); $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:RenderAllowed = @()
             $script:RenderTargets = $Targets; $script:RenderWhy = @{}
             if ($WhyCloudflare) { $script:RenderWhy['cloudflare'] = $WhyCloudflare }
             $skips = $script:Skip
@@ -2295,6 +2355,36 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         Reset-Plan; Set-PlanStep 1 0 ($badge + $badge[0] + $good)
         $case = Measure-Rendered $only 'x'
         if (($case.Failures -join ' ') -like '*refusedByDesign allows 2 on this host*') { Ok "more refusals set aside than refusedByDesign allows a host fails" } else { No "too many set aside: $($case.Words)" }
+        # What the owner let the check leave out (ruling 288): by name, counted,
+        # and nothing beside it.
+        $unload = 'ALLOWED: clean page [chromium]: Simulation: 1 line(s) "Permissions policy violation: unload is not allowed in this document." from a simulation set aside, allowed by ruling 288.3'
+        Reset-Plan; Set-PlanStep 1 0 (@($unload) + $good)
+        $case = Measure-Rendered $only 'x'
+        $listed = $script:RenderAllowed -join ' | '
+        if ($case.Netlify -like 'Netlify: checked *' -and $case.Failures.Count -eq 1 -and $case.Skips -eq $allowedRows.Count -and $script:RenderAllowed.Count -eq $allowedRows.Count + 1 -and
+            $listed.Contains('phet [webkit]: skipped, allowed by ruling 288.1') -and $listed.Contains('allowed by ruling 288.3')) { Ok "what the owner let the check leave out: checked, each skip a skip by name with its ruling, and all of it listed and counted in the Result block" }
+        else { No "what a ruling lets go: $($case.Skips) skip(s), listed: $listed, $($case.Words)" }
+        foreach ($stranger in 'ALLOWED: quiz [webkit]: skipped, allowed by ruling 288.1: x', 'ALLOWED: phet [chromium]: skipped, allowed by ruling 288.1: x',
+                 'ALLOWED: clean page [webkit]: Quiz: 1 line(s) "Permissions policy violation: unload is not allowed in this document." from a simulation set aside, allowed by ruling 288.3',
+                 'ALLOWED: clean page [chromium]: Quiz: 1 line(s) "another line" from a simulation set aside, allowed by ruling 288.3') {
+            Reset-Plan; Set-PlanStep 1 0 (@($stranger) + $good)
+            $case = Measure-Rendered $only 'x'
+            if ($case.Netlify -like 'Netlify: FAILED*' -and ($case.Failures -join ' ') -like '*left out what no ruling allows*') { Ok "left out with no ruling fails the host: $($stranger.Substring(9, [Math]::Min(60, $stranger.Length - 9)))" }
+            else { No "left out with no ruling ($stranger): $($case.Words)" }
+        }
+        Reset-Plan; Set-PlanStep 1 0 @($good | Where-Object { $_ -cnotlike 'ALLOWED: *' })
+        $case = Measure-Rendered $only 'x'
+        if ($case.Netlify -like 'Netlify: FAILED*' -and ($case.Failures -join ' ') -like '*did not say it left out*phet*') { Ok "a row left out in silence fails the host" } else { No "a row left out in silence: $($case.Words)" }
+        $red = Join-Path $st 'red.log'
+        $leftToEdge = @(foreach ($entry in $allowedList.skips) { foreach ($name in $entry.sabotages) { "OK: sabotage $name [$($entry.leftTo)]: failed for its own reason"; "ALLOWED: sabotage $name [$($entry.engine)]: skipped, allowed by ruling $($entry.ruling): $($entry.says)" } })
+        [IO.File]::WriteAllText($red, ($leftToEdge -join "`n") + "`n", $noBom)
+        $wrong = Get-AllowedProblem $red 'sabotages' @('chromium', 'webkit')
+        if ($leftToEdge.Count -gt 0 -and $wrong -ceq '') { Ok "the sabotages a ruling leaves to Edge, each seen by Edge: nothing wrong" } else { No "the sabotages left to Edge: $wrong" }
+        foreach ($line in @($leftToEdge | Where-Object { $_ -clike 'OK: *' })) {
+            [IO.File]::WriteAllText($red, (@($leftToEdge | Where-Object { $_ -cne $line }) -join "`n") + "`n", $noBom)
+            $wrong = Get-AllowedProblem $red 'sabotages' @('chromium', 'webkit')
+            if ($wrong -like '*did not see it*') { Ok "left to Edge and not seen there is a failure: $($line.Substring(4, $line.IndexOf(']') - 3))" } else { No "left to Edge and not seen there ($line): $wrong" }
+        }
         Reset-Plan; Set-PlanStep 1 0 (@('NOTE: index wait [webkit]: Tasks, row tasks: gave up at 30 s, 1 time') + $good)
         $case = Measure-Rendered $only 'x'
         if (($script:Measured -join ' | ') -like '*Netlify, the rendered check (#597): index wait*Tasks, row tasks*1 time*') { Ok "a wait for a page's own index that reached its ceiling is in the Result block, with the page, the row and the count" }
@@ -2329,14 +2419,14 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         else { No "an earlier deployment: $($case.Words)" }
         Stop-Stub
         # The checker's own judgements, offline, with the real Node.
-        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs') {
+        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs') {
             $log = Join-Path $st "$test.log"
             $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 120
             $cases = @(Get-LogLines $log '^OK: ').Count
             if ($code -eq 0 -and $cases -gt 0) { Ok "browser-checks/lib/${test}: $cases cases" } else { No "browser-checks/lib/$test exited ${code}: $(@(Get-LogLines $log '^FAIL') -join ' | ')" }
         }
         $script:RenderedChecker = $checkerBefore; $script:RenderedNode = $nodeBefore; $script:RenderedEdge = $edgeBefore
-        $script:RenderTargets = @{}; $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:Measured = @()
+        $script:RenderTargets = @{}; $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:RenderAllowed = @(); $script:Measured = @()
 
         Hdr "Self-test - a second deploy with nothing changed (#892), and the sharing card (#799)"
         $nothingSent = ' No file uploads needed (all content already present on Netlify).'
@@ -3593,6 +3683,7 @@ if ($RenderedHere) {
     Hdr "Result"
     Write-Host "  $($script:Pass) passed, $($script:Fail) failed, $($script:Skip) skipped"
     foreach ($line in $script:Measured) { Write-Host "    $line" }
+    Write-Host "  Left out because the owner allowed it, each by name above (browser-checks/rendered_rows.json -> allowedByRuling): $($script:RenderAllowed.Count)"
     Write-Host "  recipe: this checkout at $($script:Commit)$(if ($script:Dirty -gt 0) { " with $($script:Dirty) uncommitted change(s)" } else { ', clean' })"
     Write-Host "  logs: $work"
     foreach ($f in $script:Failures) { Write-Host "    - $f" -ForegroundColor Red }

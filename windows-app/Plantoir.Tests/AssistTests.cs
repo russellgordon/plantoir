@@ -2094,6 +2094,33 @@ public class AssistWorkspaceTests : IDisposable
         Assert.Contains("ICS3U Section 1", detail);
         foreach (var date in dates) Assert.Contains(date.ToString("yyyy-MM-dd"), detail);
         Assert.Contains("Where they came from: test sheet", detail);
+
+        // #1001: the two lines around the dates are the contract's, word for word.
+        Assert.Contains($"The semester begins on {dates[0]:dddd}, {dates[0]:yyyy-MM-dd}. The first 3 classes are:", detail);
+        Assert.Contains("ICS3U Section 1 has 1 class page across 3 recorded dates (2 spare).", detail);
+    }
+
+    /// <summary>
+    /// #1001: a semester under way and one that is over are said in the
+    /// contract's words; with ONE date the words are this app's own, which the
+    /// contract has no entry for, and they stay as they were.
+    /// </summary>
+    [Theory]
+    [InlineData(new[] { -7, 1, 3 }, "Your next 2 upcoming classes for ICS3U Section 1:")]
+    [InlineData(new[] { -7, 1 }, "Your next upcoming class for ICS3U Section 1:")]
+    [InlineData(new[] { 2 }, "The first class is:")]
+    [InlineData(new[] { -7, -3 }, "All 2 scheduled classes for ICS3U Section 1 have concluded (last class was on ")]
+    [InlineData(new[] { -3 }, "All 1 scheduled classes for ICS3U Section 1 have concluded (last class was on ")]
+    public void ReadRememberedTimetable_SaysWhereTheSemesterIs(int[] daysFromToday, string said)
+    {
+        Page("ICS3U", "section1/All Classes/Unit 1, Day 1.md", draft: false);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var dates = daysFromToday.Select(days => today.AddDays(days)).ToArray();
+        TimetableMemory.Write(_folder, "ICS3U", 1, dates, "test sheet", today.AddDays(-10));
+
+        string detail = new Plantoir.Mcp.PlantoirTools(Open()).ReadRememberedTimetable("ICS3U", 1).Detail();
+
+        Assert.Contains(said, detail);
     }
 
     // ---- Applying --------------------------------------------------------

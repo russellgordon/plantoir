@@ -508,6 +508,17 @@ class WindowsRenderedTests(unittest.TestCase):
         for name in ("PLANTOIR_REQUIRE_ENGINES", "PLANTOIR_BROWSERS_CACHE", "PLANTOIR_PYTHON"):
             self.assertIn(name, (REPOSITORY / "browser-checks" / "rendered_features.mjs").read_text(encoding="utf-8"))
 
+    def test_what_a_ruling_leaves_out_is_held_against_the_list(self):
+        # Ruling 288: by name, on every run, and nothing beside the list.
+        for name, kind in (("Check-RenderedHost", "rows"), ("Invoke-RenderedHere", "rows"), ("Invoke-RenderedHere", "sabotages")):
+            self.assertIn(f"Get-AllowedProblem $log '{kind}' ", self.function(name))
+            self.assertIn("Write-Allowed ", self.function(name))
+        self.assertIn("{ Skipped $said }", self.function("Write-Allowed"))
+        self.assertIn("a Mac skips nothing", self.mac)
+        for script in (self.mac, self.windows):
+            self.assertIn("test_allowed_by_ruling.mjs", script)
+            self.assertNotIn("SKIPPED|ALLOWED", script)
+
     def test_every_leg_judges_its_sharing_card(self):
         self.assertEqual(self.live.count("        Check-SharingCard "), 6)
         self.assertEqual(self.live.count("        Check-PageLinks "), 6)

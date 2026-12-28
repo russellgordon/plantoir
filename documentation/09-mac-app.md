@@ -2034,11 +2034,15 @@ so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
 cannot be added is red with no sign, because its box wears the mark; an Add that
 failed has the red circle; a remark about a number that can be added is orange
-with the triangle). Two red sentences have no sign because nothing was tried yet:
-that no course is ticked to import, and why a deploy cannot be scheduled as
-chosen (`savingSettings.refusedEntry.notMarked`). A line that only says why
-the button is greyed (Add Section, Copy a Page, Rename Folder) is no problem: it
-is secondary grey, with no sign (rulings 281.3 and 282.1).
+with the triangle). A line that only says why
+the button is greyed (Add Section, Copy a Page, Rename Folder, Import Courses for
+Reference with nothing ticked, and why a deploy cannot be scheduled yet) is no
+problem: it is secondary grey, with no sign (rulings 281.3, 282.1, 284.1, 286.2 and
+287.2; `savingSettings.refusedEntry.waitingLine`). In Schedule a Deploy a time
+that has already passed is the exception, `ScheduledDeployPlan.timeHasPassed`:
+nothing done elsewhere puts it right and the picker wears no mark of its own, so
+its line is red after the red circle. A press that finds what the sheet's own
+line says by then is not said a second time under it.
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
@@ -6466,6 +6470,10 @@ changed line is matched to its ruling in `help/notes/859-handouts-skill.md`.
   split and the fault is a stray sentence or two. The skill says the second.
   In the same way "a one-page warmup" is no longer an example of a page limit:
   a warmup may take two pages.
+- **A full solution's side notes are red**, every one, with `\stepnote` from
+  `Quiz.tex`. The handout's `\sidenote` is blue and is for worked examples
+  only. `scripts/test_handout_starters.py` compiles the skill's own example as
+  full solutions and finds each note drawn in red.
 - **`Quiz.tex` shows the marking key**, through `\markflag` and
   `\markernote`, and every answer sits in a slot as tall as the room on the
   question copy (`\answerroom`, now in both starters), so its two copies break
@@ -18748,9 +18756,9 @@ rebuilding the preview, undo, cancelling a scheduled deploy, backing up the
 course (it changes no page, and the card "back up this course" reaches it in
 the app, so "four" was wrong, #343), and deploying, which waits on its own
 separate approval instead, whether or not plan mode is on (and a model that
-names a tool it was not offered is refused rather than obeyed, #327 — doc 10). A Mac running the smaller assistant cannot
-turn plan mode off; on a 16 GB machine the app offers to stop asking after a
-run of plans the teacher has accepted unchanged. Behind it, every change is
+names a tool it was not offered is refused rather than obeyed, #327 — doc 10). With either
+assistant, after fifteen accepted plans a card offers, once, to stop asking
+(#1220). Behind it, every change is
 backed up once per conversation and can be undone.
 
 The same tool surface is served over MCP, so Claude Code drives exactly what

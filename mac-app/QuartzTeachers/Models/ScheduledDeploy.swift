@@ -520,7 +520,7 @@ enum ScheduledDeploy {
         if course.isKeptForReference {
             return AssistWording.deployRefusedForAReferenceCourse(course: course.displayCode)
         }
-        if when <= now {
+        if timeHasPassed(course: course, when: when, now: now) {
             return "\(dayAndTimeText(when, locale: locale)) has already passed. Pick a time still to come."
         }
         return destinationRefusal(
@@ -609,6 +609,13 @@ enum ScheduledDeploy {
         return nil
     }
 
+    /// Whether the refusal is that the time picked has already passed: the
+    /// one that is about the time, and not about something still to be done
+    /// (ruling 286.2). A course kept for reference is refused whatever the time.
+    static func timeHasPassed(course: Course, when: Date, now: Date) -> Bool {
+        return !course.isKeptForReference && when <= now
+    }
+
     /// Describes what scheduling would do, changing nothing.
     ///
     /// The words are meant to be read aloud, so they say what has to be
@@ -663,6 +670,7 @@ enum ScheduledDeploy {
             when: when,
             destinations: destinations,
             problem: whyNot,
+            timeHasPassed: timeHasPassed(course: course, when: when, now: now),
             refusedOver: refusedOver,
             replacing: momentBeingReplaced(
                 courseCode: course.code, sectionNumber: sectionNumber, by: when,
@@ -3253,6 +3261,8 @@ enum ScheduledDeploy {
         // How many files and folders kept by Undo this run's build left off
         // (#1068).
         KeptByUndoLeftOffReport.noteOnTheTrail(from: text)
+        // Why this run's build could not set up the site's diagrams (#566).
+        DiagramsNotSetUpReport.noteOnTheTrail(from: text)
         // A front page's title this run's build quoted in the teacher's own
         // page (#584) — a change to their files nobody watched happen.
         BuildRepairReport.noteOnTheTrail(from: text)
@@ -3927,6 +3937,10 @@ struct ScheduledDeployPlan {
     /// Why this cannot be scheduled, or nil when it can be.
     let problem: String?
 
+    /// Whether `problem` is that the time has already passed. Every other
+    /// problem is something still to be done before a deploy can be scheduled.
+    let timeHasPassed: Bool
+
     /// The destination the refusal was reached for, BY KIND ("Netlify",
     /// "Cloudflare Pages", "a folder" — never a path), or nil when the plan
     /// is not refused or its refusal is not about a destination. Read only by
@@ -4022,6 +4036,7 @@ struct ScheduledDeployPlan {
         when: Date,
         destinations: [String],
         problem: String?,
+        timeHasPassed: Bool = false,
         refusedOver: String?,
         replacing: Date? = nil,
         locale: Locale = Locale.current,
@@ -4033,6 +4048,7 @@ struct ScheduledDeployPlan {
         self.when = when
         self.destinations = destinations
         self.problem = problem
+        self.timeHasPassed = timeHasPassed
         self.refusedOver = refusedOver
         self.replacing = replacing
         self.locale = locale

@@ -201,9 +201,8 @@ public sealed class StatusColourTests
     [InlineData("RefusedEntry.cs", "_outline = StatusColour.Wear(new Border {")]
     [InlineData("RefusedEntry.cs", "StatusColour.Wear(sentence, StatusKind.Blocking);")]
     [InlineData("SectionScheduleDialog.cs", "Say(words, StatusKind.Blocking);\n        StatusColour.WearThatItFailed(_statusBlock);")]
-    [InlineData("SidebarPane.xaml.cs", "StatusColour.SayOrHide(warning, problem ?? replaces, problem is null ? StatusKind.Warning : StatusKind.Blocking);")]
+    [InlineData("SidebarPane.xaml.cs", "ScheduledDeploy.TimeHasPassed(course, picked, now)) StatusColour.SayItFailed(warning, problem);")]
     [InlineData("SidebarPane.Reference.cs", "var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
-    [InlineData("SidebarPane.Reference.cs", "Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);")]
     [InlineData("SidebarPane.ReferenceGroups.cs", "var problem = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
     public void WhatStopsTheTeacherIsRed(string file, string wears) => Assert.Contains(wears, Source(file));
 
@@ -237,7 +236,99 @@ public sealed class StatusColourTests
 
         var waitingLine = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["waitingLine"]!;
         Assert.Contains("in the grey of the quiet text beside it, with NO sign, on both computers", waitingLine["rule"]!.ToString());
-        Assert.All(waitingLine["lines"]!.AsArray(), line => Assert.Matches("^(Add Section|Copy a Page|Rename Folder): ", line!.ToString()));
+        Assert.Equal(["Add Section", "Copy a Page", "Rename Folder", "Import Courses for Reference", "Schedule a Deploy"],
+                     waitingLine["lines"]!.AsArray().Select(line => line!.ToString().Split(": ")[0]).Distinct());
+    }
+
+    /// <summary>
+    /// With no course ticked, Import's line that says what it waits for is in
+    /// the quiet grey, and the last thing in the sheet (rulings 284.1 and 284.2).
+    /// </summary>
+    [Fact]
+    public void WhatImportWaitsForIsGreyAndLast()
+    {
+        string import = Method("SidebarPane.Reference.cs", "private async Task ImportFrom(string chosen,");
+        Assert.Contains("StatusColour.SayWhyItWaits(tickSomething, ReferenceImport.TickSomething);", import);
+        Assert.DoesNotContain("Wear(tickSomething", import);
+        Assert.DoesNotContain("WithItsMark(tickSomething", import);
+        Assert.Contains("body.Children.Add(tickSomething);\n        // Last, as on the mac,", import);
+    }
+
+    /// <summary>
+    /// Import Courses for Reference is laid out as the mac's sheet (ruling
+    /// 284.2): the code in bold with the name under it in grey, the counts
+    /// smaller, the year at the right and live only for a ticked course; then
+    /// the notes, smaller and grey. The list gives way in a small window.
+    /// </summary>
+    [Fact]
+    public void ImportIsLaidOutAsTheMacsSheet()
+    {
+        string import = Method("SidebarPane.Reference.cs", "private async Task ImportFrom(string chosen,");
+        int last = -1;
+        foreach (string next in new[]
+                 {
+                     "Text = course.CodeShown, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,",
+                     "StatusColour.WearQuietly(new TextBlock { Text = name,",
+                     "words.Children.Add(SmallNote(ReferenceImport.CourseSectionsAndPages(",
+                     "words.Children.Add(StatusColour.WithItsMark(trouble));",
+                     "Grid.SetColumn(year, 1);",
+                     "StatusColour.WearQuietly(new TextBlock { Text = ReferenceImport.Explanation,",
+                     "body.Children.Add(listScroller);",
+                     "SmallNote(ReferenceImport.BuiltWebsitesAreNotCopied)",
+                     "SmallNote(ReferenceImport.AddOnsAreLeftBehind)",
+                     "SmallNote(ReferenceCourse.PagesAreLocked)",
+                     "body.Children.Add(tickSomething);",
+                     "DialogScroller.KeepTheRestOnScreen(importDialog, body, listScroller, mostTall: () => 260);",
+                 })
+        {
+            int at = import.IndexOf(next, StringComparison.Ordinal);
+            Assert.True(at > last, next + " is gone or out of the mac's order");
+            last = at;
+        }
+        Assert.Contains("year.IsEnabled = tick.IsChecked == true;", import);
+        Assert.Contains("AutomationProperties.SetName(tick, course.ListedAs);", import);
+        Assert.Contains("AutomationProperties.SetName(year, \"School year\");", import);
+        Assert.Contains("Style = (Style)Application.Current.Resources[\"CaptionTextBlockStyle\"],", Method("SidebarPane.Reference.cs", "private static TextBlock SmallNote("));
+    }
+
+    /// <summary>
+    /// Why a deploy cannot be scheduled yet is grey with no mark; a time that
+    /// has passed is red after the circle; what it replaces is a caution
+    /// (rulings 286.2 and 287.2).
+    /// </summary>
+    [Fact]
+    public void WhyADeployCannotBeScheduledYetIsGreyAndAPassedTimeHasTheCircle()
+    {
+        string sheet = Method("SidebarPane.xaml.cs", "private async void AskWhenToDeploy(");
+        Assert.Contains("body.Children.Add(StatusColour.WithItsMarkWhenItFailed(warning));", sheet);
+        Assert.Contains("if (problem is null) StatusColour.SayOrHide(warning, replaces, StatusKind.Warning);", sheet);
+        Assert.Contains("                if (chosen is { } picked && ScheduledDeploy.TimeHasPassed(course, picked, now)) StatusColour.SayItFailed(warning, problem);\n                else StatusColour.SayWhyItWaits(warning, problem);\n                warning.Visibility = Visibility.Visible;", sheet);
+        Assert.DoesNotContain("StatusKind.Blocking", sheet);
+    }
+
+    /// <summary>
+    /// Schedule can grey by itself, when the token store answers: the keyboard
+    /// leaves it first, or WinUI would choose Help or Cancel and a second Enter
+    /// would press that. It goes to the facts, a tab stop where Enter does nothing.
+    /// </summary>
+    [Fact]
+    public void TheKeyboardLeavesScheduleBeforeItGreys()
+    {
+        string sheet = Method("SidebarPane.xaml.cs", "private async void AskWhenToDeploy(");
+        Assert.Contains("var factsScroller = new ScrollViewer { Content = facts, IsTabStop = true };", sheet);
+        int moves = sheet.IndexOf("if (problem is not null) DialogButtons.MoveTheKeyboardOffPrimary(dialog, factsScroller);", StringComparison.Ordinal);
+        int greys = sheet.IndexOf("DialogButtons.EnablePrimary(dialog, problem is null);", StringComparison.Ordinal);
+        Assert.True(moves >= 0 && greys > moves, "Schedule greys before the keyboard has left it");
+    }
+
+    /// <summary>A method of a view, from its signature to its end.</summary>
+    private static string Method(string file, string signature)
+    {
+        string view = Source(file);
+        int start = view.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature + " is gone");
+        int end = view.IndexOf("\n    }", start, StringComparison.Ordinal);
+        return view[start..(end < 0 ? view.Length : end)];
     }
 
     /// <summary>
@@ -310,6 +401,7 @@ public sealed class StatusColourTests
     [InlineData("SidebarPane.Reference.cs", 1, "picker, nameEntry, StatusColour.WithItsMark(warning), notes },")]
     [InlineData("AddSectionDialog.cs", 1, "panel.Children.Add(StatusColour.WithItsMarkWhenItFailed(_warningSlot));")]
     [InlineData("NewCourseDialog.cs", 1, "_root.Children.Add(StatusColour.WithItsMarkWhenItFailed(_validationText));")]
+    [InlineData("SidebarPane.xaml.cs", 1, "body.Children.Add(StatusColour.WithItsMarkWhenItFailed(warning));")]
     [InlineData("SectionScheduleDialog.cs", 1, "answer.Children.Add(StatusColour.WithItsMarkWhenItFailed(_statusBlock));")]
     [InlineData("DeployTokenRows.cs", 1, "{ entry, StatusColour.WithItsMarkWhenItFailed(problem), busy }")]
     public void ALineThatSaysSomethingFailedHasTheCircle(string file, int times, string drawn)
@@ -318,6 +410,7 @@ public sealed class StatusColourTests
         string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
         Assert.Contains("a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2", notMarked);
         Assert.Contains("With no sign, as before: the sentence of a refused entry", notMarked);
+        Assert.Contains("so has its line that says the time picked has already passed (ruling 286.2)", notMarked);
     }
 
     /// <summary>

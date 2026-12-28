@@ -139,13 +139,21 @@ public sealed class ScheduledDeploy
         if (Models.ReferenceCourse.IsKeptForReference(course))
             return Models.ReferenceCourse.RefusalSentence(Models.ReferenceCourse.ShownCode(course));
 
-        if (when <= now)
+        if (TimeHasPassed(course, when, now))
             return $"{when:dddd d MMMM, h:mm tt} has already passed. Pick a time still to come.";
 
         return RefusalOf(course, sectionNumber, cloudflareAccountID, tokens) is { } refusal
             ? SentenceFor(refusal, course, sectionNumber)
             : null;
     }
+
+    /// <summary>
+    /// Whether <see cref="Problem"/> is that the time picked has already passed:
+    /// the one reason that is about the time, and not about something still to be
+    /// done (ruling 286.2). A course kept for reference is refused whatever the time.
+    /// </summary>
+    public static bool TimeHasPassed(Models.Course course, DateTime when, DateTime now) =>
+        !Models.ReferenceCourse.IsKeptForReference(course) && when <= now;
 
     /// <summary>
     /// One of <c>scheduledDeployRefusals</c>' keys, and the destination it is

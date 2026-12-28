@@ -3380,7 +3380,12 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
   50 runs show it is reliable there. So the checker is given
   `PLANTOIR_REQUIRE_ENGINES=chromium`, exit 3 passes only when a missing WebKit
   is the one thing skipped, and the pinned counts are multiplied by the engines
-  that ran. A WebKit that is there and fails a row fails the host.
+  that ran. A WebKit that is there and fails a row fails the host, but for what
+  ruling 288 lets it leave out (documentation/06 → R, `allowedByRuling`). Each
+  of those is a `[skip]` by name on every run and is listed and counted in the
+  Result block. `Get-AllowedProblem` holds them against the list: one more, one
+  fewer, or a sabotage left to Edge that Edge did not see, is a failure. On a
+  Mac such a skip fails the run.
 - **`browser-checks/fetch-browsers.ps1`** fetches the pinned driver and WebKit
   with the runtime's own Node and npm into `%LOCALAPPDATA%\Plantoir-dev\browsers`,
   never into a teacher's runtime. `verify-deploy.ps1` runs it in its preflight.
@@ -3389,7 +3394,8 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
   credentials (the driver, a simulation and Google's fonts still come from the
   network), and it leaves what a killed full run borrowed for the next full run.
   A changed recipe is built from scratch first (#630). A WebKit that is here
-  must see every sabotage too; one that is not is a skip, by name. For a change to what a site renders.
+  must see every sabotage too, but for those ruling 288 leaves to Edge; one that
+  is not here is a skip, by name. For a change to what a site renders.
 - A fixture page that never answers makes the host read `FAILED`, where the
   mac counts the failure and may still say `checked`.
 - The og:image is fetched after the wait for Cloudflare's production address.

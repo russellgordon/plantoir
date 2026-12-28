@@ -662,6 +662,14 @@ public sealed partial class SidebarPane
         if (!_zipIsBeingCopied) ReferenceZipSource.Remove(_openedZip);
     }
 
+    /// <summary>A note in the smaller size and the quiet grey: the mac's callout, in Windows' own type ramp.</summary>
+    private static TextBlock SmallNote(string words) => StatusColour.WearQuietly(new TextBlock
+    {
+        Text = words,
+        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        TextWrapping = TextWrapping.Wrap,
+    });
+
     /// <summary>The sheet for the courses in <paramref name="chosen"/>, then the import. <paramref name="sourceName"/> is what the trail says they came from.</summary>
     private async Task ImportFrom(string chosen, string sourceName, string? openedZip = null, CancellationToken closing = default)
     {
@@ -675,7 +683,8 @@ public sealed partial class SidebarPane
         }
 
         var rows = new List<(CheckBox Tick, ComboBox Year, TextBlock Trouble, ReferenceImport.FoundCourse Course)>();
-        var list = new StackPanel { Spacing = 10 };
+        // Laid out as the mac's sheet is, row by row (ruling 284.2).
+        var list = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 0) };   // clear of the scroll bar
         var importDialog = new ContentDialog
         {
             Title = ReferenceImport.Title,
@@ -684,7 +693,10 @@ public sealed partial class SidebarPane
             DefaultButton = ContentDialogButton.Primary,
         };
         DialogHelp.Give(importDialog, DialogHelpPages.ImportForReference);
-        var tickSomething = StatusColour.Wear(new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);
+        // What Import waits for: grey with no mark (ruling 284.1).
+        var tickSomething = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        StatusColour.SayWhyItWaits(tickSomething, ReferenceImport.TickSomething);
+        AutomationProperties.SetAutomationId(tickSomething, "importProblem");
         // A sheet holding ONE course says nothing of a course of its name on
         // the shelf: Import asks about it (#1002). Why that one was not
         // replaced is said beside the row, and Import stays live.
@@ -697,6 +709,7 @@ public sealed partial class SidebarPane
             bool anyCanCome = false;
             foreach (var (tick, year, trouble, course) in rows)
             {
+                year.IsEnabled = tick.IsChecked == true;
                 string? problem = course.Problem;
                 if (problem is null && tick.IsChecked == true)
                 {
@@ -715,32 +728,55 @@ public sealed partial class SidebarPane
         }
         foreach (var course in source.Courses)
         {
+            // One tick box for everything said of the course, its year at the right.
+            var words = new StackPanel { Spacing = 2 };
             var tick = new CheckBox
             {
-                Content = course.ListedAs,
+                Content = words,
                 IsChecked = source.TickedWhenOpened.Contains(course.FolderName),
                 IsEnabled = course.Problem is null,
             };
             var year = YearPicker(course.SuggestedSchoolYear, ShelfNow().Arrangement.NoYearTitle);
-            var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
+            year.Header = null;   // the mac's has no label on screen either; a screen reader hears it
+            year.MinWidth = 120;
+            year.MaxWidth = 180;
+            year.VerticalAlignment = VerticalAlignment.Top;
+            AutomationProperties.SetName(year, "School year");
             var trouble = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
+            words.Children.Add(new TextBlock { Text = course.CodeShown, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            if (course.NameUnderItsCode is { } name) words.Children.Add(StatusColour.WearQuietly(new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap }));
+            words.Children.Add(SmallNote(ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount)));
+            words.Children.Add(StatusColour.WithItsMark(trouble));
+            AutomationProperties.SetName(tick, course.ListedAs);
+            AutomationProperties.SetAutomationId(tick, "importTick-" + course.FolderName);
             AutomationProperties.SetAutomationId(year, "importYear-" + course.FolderName);
+            trouble.Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"];   // the size of the counts above it
             AutomationProperties.SetAutomationId(trouble, "importTrouble-" + course.FolderName);
             tick.Checked += (_, _) => { notReplaced = null; Validate(); };
             tick.Unchecked += (_, _) => { notReplaced = null; Validate(); };
             year.SelectionChanged += (_, _) => { notReplaced = null; Validate(); };
             rows.Add((tick, year, trouble, course));
-            list.Children.Add(new StackPanel { Spacing = 4, Children = { tick, summary, year, StatusColour.WithItsMark(trouble) } });
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(year, 1);
+            row.Children.Add(tick);
+            row.Children.Add(year);
+            list.Children.Add(row);
         }
-        var body = new StackPanel { Spacing = 10 };
-        body.Children.Add(new TextBlock { Text = ReferenceImport.Explanation, TextWrapping = TextWrapping.Wrap });
-        body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 360 });
+        var body = new StackPanel { Spacing = 16 };
+        body.Children.Add(StatusColour.WearQuietly(new TextBlock { Text = ReferenceImport.Explanation, TextWrapping = TextWrapping.Wrap }));
+        var listScroller = new ScrollViewer { Content = list };
+        body.Children.Add(listScroller);
+        body.Children.Add(SmallNote(ReferenceImport.BuiltWebsitesAreNotCopied));
+        if (source.Courses.Any(c => !c.AddOns.IsEmpty)) body.Children.Add(SmallNote(ReferenceImport.AddOnsAreLeftBehind));
+        body.Children.Add(SmallNote(ReferenceCourse.PagesAreLocked));
         body.Children.Add(tickSomething);
-        body.Children.Add(new TextBlock { Text = ReferenceImport.BuiltWebsitesAreNotCopied, TextWrapping = TextWrapping.Wrap });
-        if (source.Courses.Any(c => !c.AddOns.IsEmpty))
-            body.Children.Add(new TextBlock { Text = ReferenceImport.AddOnsAreLeftBehind, TextWrapping = TextWrapping.Wrap });
-        body.Children.Add(new TextBlock { Text = ReferenceCourse.PagesAreLocked, TextWrapping = TextWrapping.Wrap });
-        importDialog.Content = body;
+        // Last, as on the mac, so the list gives way before it: a ContentDialog
+        // cuts off what does not fit. It scrolls whole only when the list has
+        // given all it can.
+        importDialog.Content = new ScrollViewer { Content = body };
+        DialogScroller.KeepTheRestOnScreen(importDialog, body, listScroller, mostTall: () => 260);
         Validate();
         string coursesDirectory = Workspace.CoursesDirectory();
         ReferenceReplacer.World world = ReplaceWorld();

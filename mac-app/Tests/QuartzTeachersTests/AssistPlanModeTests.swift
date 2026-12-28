@@ -78,21 +78,6 @@ final class AssistPlanModeTests: XCTestCase {
         XCTAssertTrue(mode.isOn, "Plans are shown until a teacher says otherwise")
     }
 
-    /// One sentence for both assistants, and it names where to change it.
-    func testTheExplanationIsTheSameOnBothAndPointsAtTheSetting() {
-        for tier in AssistModelTier.allCases {
-            let mode: AssistPlanMode = AssistPlanMode(
-                tier: tier, settings: AppSettings(store: makeStore())
-            )
-            XCTAssertTrue(
-                mode.explanation.hasSuffix("You can change that in Plantoir ▸ Settings ▸ Assistant."),
-                "\(tier): \(mode.explanation)"
-            )
-            XCTAssertFalse(mode.explanation.contains("always shows"),
-                           "\(tier) still claims it always shows plans: \(mode.explanation)")
-        }
-    }
-
     /// Fifteen, and only once — the mention is about DISCOVERABILITY, and a
     /// suggestion declined is an answer.
     func testTheSettingIsMentionedAfterFifteenAndOnlyOnce() {
@@ -109,6 +94,21 @@ final class AssistPlanModeTests: XCTestCase {
         mode.keepAsking()
         XCTAssertTrue(mode.isOn)
         XCTAssertFalse(mode.shouldOfferToStop, "Declining once means not being pestered again")
+    }
+
+    /// Turned off in Settings while the card is up, the card goes at once, so
+    /// Keep Checking is not there to turn it back on (#1220).
+    func testTheCardGoesWhenTheSwitchIsTurnedOffInSettings() {
+        let settings: AppSettings = AppSettings(store: makeStore())
+        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: settings)
+        for _ in 0..<AssistPlanMode.plansBeforeMentioningTheSetting {
+            mode.recordAccepted()
+        }
+        XCTAssertTrue(mode.shouldOfferToStop)
+
+        settings.assistantAsksBeforeChanging = false
+
+        XCTAssertFalse(mode.shouldOfferToStop)
     }
 
     /// The count is APP-WIDE and outlives the conversation it was earned in.

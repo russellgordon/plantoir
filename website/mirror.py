@@ -7,7 +7,9 @@ is FLAKY (4 of 8 connections timed out, 2026-10-23) and keeps no old
 versions. So the same zip is served from https://plantoir.app/mirror/, the
 second address in contracts/toolchain.json -> pins -> geogebra -> urls, and
 the Dockerfile falls back to it - checking the same SHA-256 whichever
-answered.
+answered. A third copy is not this module's: the same zip on a GitHub release
+of this repository, the third address in `urls`, made by hand when the pin
+moves (#1231, RELEASING.md step 6).
 
 What is mirrored is listed in website/site.json -> "mirror": every version a
 released app still names (a released Dockerfile names its own mirror

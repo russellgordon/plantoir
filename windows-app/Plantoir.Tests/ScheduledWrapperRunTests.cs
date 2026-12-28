@@ -498,12 +498,14 @@ public class ScheduledWrapperRunTests : IDisposable
         const string newDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 2}";
         const string siteFiles = "PLANTOIR_SITE_FILES: {\"course\":\"ICS3U\",\"section\":1,\"mode\":\"deploy\",\"leftOff\":3,\"changed\":true}";
         const string downloaded = "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"ICS3U\",\"section\":1,\"downloaded\":1,\"bytes\":3170537,\"seconds\":0.4}";
+        const string keptByUndo = "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 1, \"count\": 2}";
+        const string diagrams = "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notCopied\", \"reason\": \"No space left on device\"}";
         string buildsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('a', 64) + "\"}";
         string legsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('b', 64) + "\"}";
         const string replaced = "PLANTOIR_DEPLOY_REPLACED: {\"destination\": \"netlify\", \"site\": \"s\", \"version\": \"v2\", \"before\": \"v1\"}";
 
         var (exitCode, output) = RunWrapper($"Write-Host '{sameDated}'\nWrite-Host '{buildsLine}'\nexit 0",
-            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{downloaded}'\nWrite-Host '{siteFiles}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
+            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{downloaded}'\nWrite-Host '{siteFiles}'\nWrite-Host '{keptByUndo}'\nWrite-Host '{diagrams}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
             destinationType: "netlify", destinationPath: "", buildReportPath: Path.Combine(_root, "run.report.json"));
 
         Assert.True(exitCode == 0, output);
@@ -517,6 +519,8 @@ public class ScheduledWrapperRunTests : IDisposable
         Assert.Contains(newDated, record, StringComparison.Ordinal);
         Assert.Contains(siteFiles, record, StringComparison.Ordinal);   // #1157
         Assert.Contains(downloaded, record, StringComparison.Ordinal);   // #936
+        Assert.Contains(keptByUndo, record, StringComparison.Ordinal);   // #1068
+        Assert.Contains(diagrams, record, StringComparison.Ordinal);   // #566
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 

@@ -1,7 +1,7 @@
 import Foundation
 
-/// The assistant's sentences the owner settled for both computers: the four
-/// of ruling 283, and the pairs that differed only in the apostrophe (ruling
+/// The assistant's sentences the owner settled for both computers: three of
+/// ruling 283, the card of ruling 286.1, and the pairs that differed only in the apostrophe (ruling
 /// 211.F3) or in the computer's name (211.19). In the contract as
 /// `assist-wording.json`; what a platform says its own way is a placeholder
 /// there, recorded in `shared-rules.json` → `specialNames.platformWording`.
@@ -64,14 +64,27 @@ nonisolated extension AssistWording {
              + "It has to be \(awakeThen) Plantoir cannot wake it up."
     }
 
-    // MARK: - The way the assistant asks (ruling 283.3)
+    // MARK: - The card after fifteen accepted plans (ruling 286.1)
 
-    static func whereToChangeAskingFirst(
+    static let stopAskingOfferTitle: String = "There is a setting for this"
+
+    /// `plans` is `AssistPlanMode.plansBeforeMentioningTheSetting`, which the
+    /// main actor holds, so it is handed in.
+    static func stopAskingOffer(
+        plans: Int,
         settings: String = assistantSettingsOnThisPlatform
     ) -> String {
-        return "The assistant shows what it is about to do before doing it. "
-             + "You can change that in \(settings)."
+        return "You have said yes to \(plans) of my plans now. If you would rather I just did what you ask, "
+             + "there is a switch for it in \(settings) — “Ask me before changing anything”. You can turn it "
+             + "back on there whenever you like, and “Undo that” still takes back anything I do. "
+             + "I always ask before deploying."
     }
+
+    /// Turns the setting off, as the switch in Settings does.
+    static let stopAskingOfferJustDoIt: String = "Just Do It"
+
+    /// Leaves it on. The default button.
+    static let stopAskingOfferKeepChecking: String = "Keep Checking"
 
     // MARK: - A time or a date that cannot be read (rulings 283.4 and 211.F3)
 

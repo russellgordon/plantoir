@@ -76,17 +76,63 @@ final class AssistWordingBothComputersTests: XCTestCase {
             "Set this PC to deploy {course} Section {section} to {destination} at {moment}. It has to be "
                 + "on and awake then, with the lid open and you signed in. Plantoir cannot wake it up."
         )
-        let asking: String = "whereToChangeAskingFirst"
-        XCTAssertEqual(
-            try said(asking, on: "mac"),
-            "The assistant shows what it is about to do before doing it. You can change that in "
-                + "Plantoir ▸ Settings ▸ Assistant."
+    }
+
+    /// Ruling 286.1: the card shown after fifteen accepted plans. The same
+    /// words on both, but for the menu Settings is in.
+    func testTheContractHasTheChosenWordsForTheCardAfterFifteenPlans() throws {
+        let menus: [String: String] = ["mac": "Plantoir", "windows": "File"]
+        for (platform, menu) in menus {
+            XCTAssertEqual(try said("stopAskingOfferTitle", on: platform), "There is a setting for this")
+            XCTAssertEqual(
+                try said("stopAskingOffer", on: platform),
+                "You have said yes to 15 of my plans now. If you would rather I just did what you ask, there "
+                    + "is a switch for it in \(menu) ▸ Settings ▸ Assistant — “Ask me before changing "
+                    + "anything”. You can turn it back on there whenever you like, and “Undo that” still "
+                    + "takes back anything I do. I always ask before deploying."
+            )
+            XCTAssertEqual(try said("stopAskingOfferJustDoIt", on: platform), "Just Do It")
+            XCTAssertEqual(try said("stopAskingOfferKeepChecking", on: platform), "Keep Checking")
+        }
+        let wording: [String: Any] = try WorkLeaseLivenessTests.contract("assist-wording.json", ["wording"])
+        XCTAssertNil(wording["whereToChangeAskingFirst"], "Ruling 283.3's sentence is not used any more")
+    }
+
+    /// The card shows the contract's four words and types none of them, its
+    /// buttons stand in the contract's order, and Return keeps the checking.
+    func testTheCardIsDrawnFromTheContractsWords() throws {
+        let shownAs: [String: Any] = try WorkLeaseLivenessTests.contract(
+            "shared-rules.json", ["assistantConfirmation", "mentionedAfter", "shownAs"]
         )
-        XCTAssertEqual(
-            try said(asking, on: "windows"),
-            "The assistant shows what it is about to do before doing it. You can change that in "
-                + "File ▸ Settings ▸ Assistant."
+        XCTAssertEqual(shownAs["form"] as? String, "card")
+        let buttons: [String] = try XCTUnwrap(shownAs["buttons"] as? [String])
+        XCTAssertEqual(buttons.count, 2)
+        let defaultButton: String = try XCTUnwrap(shownAs["defaultButton"] as? String)
+
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Assist/AssistWindowView.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        let start: Range<String.Index> = try XCTUnwrap(source.range(of: "struct AssistStopAskingOfferView"))
+        let end: Range<String.Index> = try XCTUnwrap(
+            source.range(of: "\n}\n", range: start.upperBound..<source.endIndex)
         )
+        let card: String = String(source[start.lowerBound..<end.lowerBound])
+
+        var lastPlace: String.Index = card.startIndex
+        for key in [try XCTUnwrap(shownAs["title"] as? String), try XCTUnwrap(shownAs["message"] as? String) + "("] + buttons {
+            let found: Range<String.Index> = try XCTUnwrap(
+                card.range(of: "AssistWording." + key, range: lastPlace..<card.endIndex),
+                "The card does not show \(key) in its place"
+            )
+            lastPlace = found.upperBound
+        }
+        let defaultPlace: Range<String.Index> = try XCTUnwrap(card.range(of: "AssistWording." + defaultButton))
+        let shortcut: Range<String.Index> = try XCTUnwrap(card.range(of: ".keyboardShortcut(.defaultAction)"))
+        XCTAssertGreaterThan(shortcut.lowerBound, defaultPlace.lowerBound, "Return keeps the checking")
+        for typed in ["You have said yes", "\"Just Do It\"", "\"Keep Checking\"", "There is a setting"] {
+            XCTAssertFalse(card.contains(typed), "The card types “\(typed)” itself")
+        }
     }
 
     /// The app fills the placeholders with the contract's words for a Mac.
@@ -98,9 +144,6 @@ final class AssistWordingBothComputersTests: XCTestCase {
         XCTAssertEqual(
             AssistWording.scheduleDeployCard("{course} Section {section}", to: "{destination}", at: "{moment}"),
             try said("scheduleDeployCard", on: "mac")
-        )
-        XCTAssertEqual(
-            AssistWording.whereToChangeAskingFirst(), try said("whereToChangeAskingFirst", on: "mac")
         )
     }
 

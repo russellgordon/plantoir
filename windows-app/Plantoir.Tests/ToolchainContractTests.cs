@@ -248,10 +248,11 @@ public class ToolchainContractTests
     }
 
     /// <summary>
-    /// #687: GeoGebra is the vendor pin with TWO addresses (GeoGebra's own
-    /// host, which timed out on 4 of 8 connections, then plantoir.app's
-    /// mirror of the same zip) and one hash for whichever answered. The
-    /// recipe must carry both addresses in full, the contract's zip hash and
+    /// #687, #1231: GeoGebra is the vendor pin with THREE addresses (GeoGebra's
+    /// own host, which timed out on 4 of 8 connections, then plantoir.app's
+    /// mirror of the same zip, then the same zip on a GitHub release) and one
+    /// hash for whichever answered. The recipe must carry each address in full,
+    /// try them in the contract's order, the contract's zip hash and
     /// size, and run the shared adapter whose own VERSION is the pin's, as
     /// the Dockerfile tests with <c>geogebra_engine.py version</c>.
     /// </summary>
@@ -267,13 +268,20 @@ public class ToolchainContractTests
         Assert.True(recipe.Contains($"\"{zip}\"", StringComparison.Ordinal),
             $"fetch-runtime.ps1 does not check GeoGebra's zip against the contract's sha256 {zip}.");
         var urls = pin["urls"]!.AsArray().Select(u => u!.ToString()).ToList();
-        Assert.Equal(2, urls.Count);
+        Assert.Equal(3, urls.Count);
         foreach (string url in urls)
             Assert.True(recipe.Contains($"\"{url}\"", StringComparison.Ordinal),
                 $"fetch-runtime.ps1 does not write out {url} in full.");
-        // GeoGebra's own host is tried first, the mirror second.
-        Assert.True(recipe.IndexOf(urls[0], StringComparison.Ordinal) < recipe.IndexOf(urls[1], StringComparison.Ordinal),
-            "fetch-runtime.ps1 names plantoir.app's mirror before GeoGebra's own address.");
+        // Tried in the contract's order: each address's own variable, then the
+        // loop that takes those variables one after another.
+        string[] names = ["$GeogebraUrl", "$GeogebraMirrorUrl", "$GeogebraGitHubUrl"];
+        for (int place = 0; place < names.Length; place++)
+            Assert.True(System.Text.RegularExpressions.Regex.IsMatch(recipe,
+                    @"(?m)^" + System.Text.RegularExpressions.Regex.Escape(names[place]) + @"\s*=\s*"""
+                    + System.Text.RegularExpressions.Regex.Escape(urls[place]) + @"""\r?$"),
+                $"fetch-runtime.ps1's {names[place]} is not the contract's address {place + 1}, {urls[place]}.");
+        Assert.Contains("foreach ($ggbAddress in @(" + string.Join(", ", names) + "))", recipe);
+        Assert.Contains("Fetch $ggbAddress $ggbZip $GeogebraZipSha256 $ggbCurl", recipe);
 
         // The zip's LENGTH lives only in the pin's `why` prose.
         var stated = System.Text.RegularExpressions.Regex.Match(pin["why"]!.ToString(),
