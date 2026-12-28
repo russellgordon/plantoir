@@ -132,8 +132,11 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertGreaterThan(NSHostingView(rootView: sheet).fittingSize.height, height + 8, "the line is not drawn")
         XCTAssertEqual(try colouredPixels(in: AnyView(sheet)), 0, "the waiting line has a colour")
 
+        // The number the sheet opens with: another would be changed to it as
+        // the sheet appears, and typing takes the failure away.
+        let offered: String = "\(SectionAdder.suggestedNumber(existing: made.course.sectionNumbers))"
         let failed: AddSectionSheet = AddSectionSheet(
-            course: made.course, onAdd: { (_: Int) in }, entry: "77", addProblem: "Section 77 could not be added."
+            course: made.course, onAdd: { (_: Int) in }, entry: offered, addProblem: "Section \(offered) could not be added."
         )
         XCTAssertGreaterThan(try colouredPixels(in: AnyView(failed)), 20, "an Add that failed is not red")
     }
