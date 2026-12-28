@@ -297,8 +297,10 @@ final class AccessibilityTreeTests: XCTestCase {
     }
 
     /// VoiceOver is handed the title and the sentence of a part that cannot
-    /// be shown, and not the mark (#1229).
-    func testTheMarkOfAPartThatCannotBeShownIsNotRead() throws {
+    /// be shown, and nothing else (#1229). It does not see whether the mark is
+    /// hidden: this view's icon is not in the tree even with a name (measured
+    /// 2026-12-28). `ProblemMarksTests` reads that from the source.
+    func testAPartThatCannotBeShownIsReadByItsTitleAndSentence() throws {
         let title: String = PlanningWording.cannotShowTitle
         let words: String = MachineWord.filling(PlanningWording.cannotShowDescription)
         let read: AccessibilityTree = try tree(of: CannotBeShownView(title: title, description: words))
