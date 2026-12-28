@@ -1007,16 +1007,18 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
   }
   // PhET stops a click on a greyed control in its hidden list for screen
   // readers with an inline handler, which a host's policy can refuse (#1230).
-  // Each greyed control is sent the click a screen reader sends.
+  // Each greyed control is sent a click by script, as assistive technology
+  // sends one: no pointer can reach that list, so a real press proves nothing
+  // here (the one such use, test_browser_checks_press_for_real.py -> ALLOWED).
   const greyed = await waitInPage(frame, () => {
-    const controls = Array.from(document.querySelectorAll('[onclick="return false"]'))
-    if (controls.length === 0) return null
+    const greyedForReaders = Array.from(document.querySelectorAll('[onclick="return false"]'))
+    if (greyedForReaders.length === 0) return null
     let stopped = 0
     const note = (event) => { if (event.defaultPrevented) stopped += 1 }
     window.addEventListener("click", note)
-    for (const control of controls) control.click()
+    for (const greyedForReader of greyedForReaders) greyedForReader.click()
     window.removeEventListener("click", note)
-    return { all: controls.length, stopped }
+    return { all: greyedForReaders.length, stopped }
   }, 30000)
   if (!greyed) return { fail: "greyed controls: the simulation marked none in its list for screen readers, so nothing shows whether they stay off" }
   if (greyed.stopped !== greyed.all) return { fail: `greyed controls: a click got through to ${greyed.all - greyed.stopped} of the simulation's ${greyed.all} greyed controls (the policy its files are sent refuses PhET's onclick="return false")` }
