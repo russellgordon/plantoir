@@ -1451,7 +1451,9 @@
       "#957"
      ],
      "opensFrom": [
-      "sheet: SectionVerbSheet (.rollOver)"
+      "sheet: SectionVerbSheet (.rollOver)",
+      "alert: delete the new website too (NSAlert, EditUndoCommandsModel.newWebsiteQuestion)",
+      "alert: the new website was not deleted (NSAlert, EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4389,7 +4391,9 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: VersionsKeptSheet"
+      "sheet: VersionsKeptSheet",
+      "alert: close Obsidian before Undo or Redo (NSAlert, EditUndoCommandsModel.askToCloseObsidian)",
+      "alert: Undo or Redo could not go ahead (NSAlert, EditUndoCommandsModel.sayOnce)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4760,7 +4764,8 @@
      "opensFrom": [
       "alert: what to include (NSAlert, ProblemReportCommands.askWhatToInclude)",
       "alert: nothing to report yet (NSAlert)",
-      "alert: the report could not be saved (NSAlert)"
+      "alert: the report could not be saved (NSAlert)",
+      "alert: the report is saved (NSAlert, ProblemReportCommands.showSaved)"
      ],
      "assistant": false,
      "needsPictures": true,
