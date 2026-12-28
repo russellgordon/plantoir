@@ -1858,7 +1858,7 @@
     },
     "deployingAlwaysAsks": {
       "value": true,
-      "why": "Deploying puts work in front of students and cannot be taken back by us, so it is gated separately and the setting does not reach it."
+      "why": "Deploying puts work in front of students straight away, so it is gated separately and the setting does not reach it. Undo Deploy takes a deploy back (undo.deployStep), but not what a student has already seen."
     },
     "theImmediateDeployCardSaysItIsImmediate": {
       "value": true,
@@ -1870,6 +1870,17 @@
       "plansAccepted": 15,
       "appWide": true,
       "onlyOnce": true,
+      "shownAs": {
+        "form": "card",
+        "title": "stopAskingOfferTitle",
+        "message": "stopAskingOffer",
+        "buttons": [
+          "stopAskingOfferJustDoIt",
+          "stopAskingOfferKeepChecking"
+        ],
+        "defaultButton": "stopAskingOfferKeepChecking",
+        "rule": "Ruling 286.1 (2026-12-28): after the plans above are accepted, both computers show the same card at the end of the conversation, and it stays until a button is pressed. The four words are keys of assist-wording.json, in the order the buttons stand. Just Do It turns off 'Ask me before changing anything' as Settings does: one Settings step (undo.settingsSteps, assistantAsksBeforeChanging) and the trail's 'assistant confirmation changed' line. Keep Checking leaves the setting as it is: no step, no line. Either answer is the last: the card is never shown again."
+      },
       "why": "For DISCOVERABILITY, not to ask for trust: a switch nobody knows about might as well not exist. App-wide because the count used to reset with every conversation, so a teacher working in short bursts could accept a hundred plans and never be told. Once ever, because a suggestion declined is an answer and asking again is how a helpful mention becomes nagging."
     },
     "aCancelDoesNotResetTheCount": {
@@ -16780,7 +16791,7 @@
         "mac": "Plantoir ▸ Settings ▸ Assistant",
         "windows": "File ▸ Settings ▸ Assistant",
         "usedIn": [
-          "assist-wording.json:wording.whereToChangeAskingFirst"
+          "assist-wording.json:wording.stopAskingOffer"
         ],
         "rule": "The path to the Assistant settings, which is in another menu on a PC (ruling 283.3). The sentence is written ONCE and each app puts in its own path, as {deployingSettings} does for the deploy tokens."
       },

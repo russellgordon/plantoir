@@ -188,6 +188,49 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertEqual(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), ObsidianFigureAddOnsAnswer.yes.rawValue)
     }
 
+    /// "Just Do It" on the card after fifteen accepted plans (#1220): the
+    /// same one step as the switch in Settings, and the same trail line.
+    func testJustDoItOnTheCardIsTheSameStepAsTheSwitch() throws {
+        _ = useThrowawayTrail(prefix: "just-do-it")
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
+        let mode: AssistPlanMode = AssistPlanMode(tier: .small, settings: settings)
+        for _ in 0..<AssistPlanMode.plansBeforeMentioningTheSetting {
+            mode.recordAccepted()
+        }
+        XCTAssertTrue(mode.shouldOfferToStop)
+        XCTAssertEqual(try steps().count, 0, "the count is never on the list")
+
+        mode.stopAsking()
+
+        XCTAssertEqual(try steps().count, 1)
+        try assertTheNewestStep(changes: AppSettings.assistantAsksBeforeChangingKey, from: nil, to: .bool(false))
+        XCTAssertFalse(mode.shouldOfferToStop, "the card goes")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(
+            trail.contains("turned OFF asking before the assistant changes anything — it will now act straight away"),
+            trail
+        )
+    }
+
+    /// "Keep Checking" changes no setting: no step and no trail line, and
+    /// the card is not shown again.
+    func testKeepCheckingOnTheCardMakesNoStep() throws {
+        _ = useThrowawayTrail(prefix: "keep-checking")
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
+        let mode: AssistPlanMode = AssistPlanMode(tier: .small, settings: settings)
+        for _ in 0..<AssistPlanMode.plansBeforeMentioningTheSetting {
+            mode.recordAccepted()
+        }
+
+        mode.keepAsking()
+
+        XCTAssertEqual(try steps().count, 0)
+        XCTAssertTrue(settings.assistantAsksBeforeChanging)
+        XCTAssertFalse(AssistPlanMode(tier: .small, settings: settings).shouldOfferToStop)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertFalse(trail.contains("asking before the assistant changes anything"), trail)
+    }
+
     /// Setting a choice to what it already is makes no step.
     func testAChoiceSetToWhatItIsMakesNoStep() throws {
         let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })

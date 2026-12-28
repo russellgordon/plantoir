@@ -178,8 +178,9 @@ final class AssistAgent {
     /// Whether what is waiting is a DEPLOY rather than an ordinary plan.
     ///
     /// The two read differently to a teacher and should look different: a
-    /// deploy puts work in front of students and cannot be taken back by us,
-    /// while a plan is the assistant checking it understood.
+    /// deploy puts work in front of students straight away (Undo Deploy takes
+    /// it back, but not what they have already seen), while a plan is the
+    /// assistant checking it understood.
     var pendingIsDeploy: Bool {
         guard let pending = pendingApproval else {
             return false

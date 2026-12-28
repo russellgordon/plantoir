@@ -3100,9 +3100,8 @@ on the whole surface since #327 (it used to walk the twenty-two in `tools`,
 and the one write whose twin was named wrong — `add_curriculum_mentions` — was
 in the other ten).
 
-On a Mac running the smaller assistant, plan mode cannot be turned off. On a
-16 GB machine running the larger one, the app offers to stop asking after a
-run of plans the teacher has accepted unchanged.
+Plan mode can be turned off in Settings. With either assistant, after fifteen
+accepted plans a card offers, once, to stop asking (#1220).
 
 ### The model's list is shorter than the server's
 
@@ -4072,7 +4071,6 @@ both sides assume the other is covering:
 | **Transcript composition** | The scenarios assert that named lines appear IN ORDER, never that they are adjacent or last. After an approval the tool's own result is the final line on the mac, and your renderer may differ. Order is portable; arrangement is not. |
 | **Anything visual** | Bubble geometry, toolbar disabled states, progress headers, window layout. The contract has no vocabulary for these and should not grow one — that is what an issue for the other platform is for (`CLAUDE.md` rule 2; `GUI-IMPROVEMENTS.md` until it closed on 2026-10-08), and what a screenshot settles in a minute. |
 | **Launcher arguments** | That a Cloudflare course deploys to Cloudflare is enforced on the mac by one function (`DeployCommand.arguments`) and by a unit test, not by the contract. If your `Plantoir.Mcp` or scheduled task composes its own arguments, write that test on your side — the bug is silent, and the site simply appears on the wrong host. |
-| **Plan mode's offer to stop asking** | Tier-dependent (the smaller assistant cannot turn plan mode off at all), so it is a mac measurement and a mac rule until Windows has measured its own tiers. |
 
 If you find yourself wanting to add one of these to the contract, the answer is
 usually a second file rather than a stretched first one — `contracts/windows-*.json`
@@ -5332,7 +5330,18 @@ nothing happens until they press Go.
   RESETS the run: somebody who has just stopped the assistant doing the wrong
   thing must not then be asked whether they would like it to stop asking.
 - **Deploys always ask, plan mode or not.** A deploy puts work in front of
-  students immediately and cannot be taken back by us.
+  students straight away. Undo Deploy takes it back, but not what they have
+  already seen.
+- **The offer today (#1220, ruling 286.1).** The two bullets on the offer above
+  are how it began. Now, on both computers and with either assistant, a card
+  "There is a setting for this" stands at the end of the conversation after
+  fifteen accepted plans, counted app-wide, until **Just Do It** or **Keep
+  Checking** is pressed, and never again after that. Just Do It is the switch
+  in Settings: one Settings step on the Undo list and the same trail line. The
+  words are `AssistWording.stopAskingOffer…` and the rule is
+  `shared-rules.json` → `assistantConfirmation.mentionedAfter`. On Windows,
+  `AssistStopAskingOffer` decides and `AssistWindow` shows it; until #1220 a PC
+  said one sentence instead.
 
 ### A plan has to be able to SAY it is a plan (#150)
 
