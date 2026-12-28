@@ -631,11 +631,9 @@ public class ProblemsTabUiTests
         Assert.True(Showing(app, "hiddenPagesLine"), "Not Now leaves the line");
         string answered = Path.Combine(app.WorkspacePath, "courses", Course, ".publish_state", "section1.links-checklist-answered.json");
         Assert.False(File.Exists(answered), "Not Now answers nothing");
-        // The list leaves the screen a moment before its press has ended, and Dismiss is grey until then (#1208).
-        Assert.True(IsLitSoon(app, "hiddenPagesDismiss"), "Dismiss never came back once the list had gone");
 
-        app.Find("hiddenPagesDismiss", "Dismiss").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss took the line away");
+        PressAsSoonAsItCanBe(app, "hiddenPagesDismiss");
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss was pressed and the line is still there");
         Assert.True(File.Exists(answered));
         Assert.True(Showing(app, "newProblemsLine"), "and only that line");
 
@@ -664,6 +662,26 @@ public class ProblemsTabUiTests
             ["rows"] = new JsonArray(row),
         };
         Seed(workspace, Course, 1, record.ToJsonString());
+    }
+
+    /// <summary>
+    /// Presses at once, without looking first whether the button is lit: the
+    /// list leaves the screen a moment before its press has ended, and a look
+    /// takes long enough for that moment to pass (#1208). A greyed button
+    /// refuses the press and is pressed again; the first press taken is the only one.
+    /// </summary>
+    private static void PressAsSoonAsItCanBe(DrivenApp app, string id)
+    {
+        var started = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                app.Find(id, id).AsButton().Invoke();
+                return;
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (started.Elapsed < DrivenApp.LongEnough) { }
+        }
     }
 
     private static bool IsLitSoon(DrivenApp app, string id, bool isLit = true) =>

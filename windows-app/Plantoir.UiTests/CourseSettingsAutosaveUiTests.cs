@@ -625,9 +625,12 @@ public class CourseSettingsAutosaveUiTests
     private static string TypeAtTheEnd(DrivenApp app, string field, string text)
     {
         app.BringToFront();
+        // New Course's boxes are greyed until its page has heard of the code (#1176),
+        // a moment after the code box reads it back, and a greyed box takes no keyboard.
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).IsEnabled, Patience).Result, $"{field} is still greyed");
         app.Find(field, field).Focus();
         Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result,
-                    $"{field} never took the keyboard");
+                    $"{field} never took the keyboard: {PlanningTabUiTests.WhereTheKeyboardIs(app)}");
         Wait.UntilInputIsProcessed();
         string typed = Shown(app, field) + text;
         Keyboard.Type(VirtualKeyShort.END);

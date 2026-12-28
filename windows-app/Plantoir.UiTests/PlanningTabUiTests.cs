@@ -637,7 +637,7 @@ public class PlanningTabUiTests
     }
 
     /// <summary>For a failure's message: the element with the keyboard, and whether Plantoir's window is the one in front.</summary>
-    private static string WhereTheKeyboardIs(DrivenApp app)
+    internal static string WhereTheKeyboardIs(DrivenApp app)
     {
         IntPtr front = GetForegroundWindow();
         string inFront = front == app.Window.Properties.NativeWindowHandle.Value ? "Plantoir's window is in front" : $"window {front} is in front, not Plantoir's";
