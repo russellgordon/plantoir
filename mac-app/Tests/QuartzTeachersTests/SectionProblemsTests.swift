@@ -73,6 +73,72 @@ final class SectionProblemsTests: XCTestCase {
         }
     }
 
+    /// `sectionProblems.hiddenSince.cases` (#1222), through the store, a
+    /// record on disk and the page itself: a link's row goes once the page it
+    /// is on is hidden from the section, with no build. MUST FAIL with the
+    /// record shown as the build wrote it.
+    func testHiddenSinceCases() throws {
+        let rule: [String: Any] = try XCTUnwrap(try section()["hiddenSince"] as? [String: Any])
+        XCTAssertEqual(Set(try XCTUnwrap(rule["kinds"] as? [String])), SectionProblemsRules.goesWhenItsPageIsHidden)
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 8)
+        let store: SectionProblems = SectionProblems.shared
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let sectionNumber: Int = try XCTUnwrap(testCase["section"] as? Int)
+            let page: String = try XCTUnwrap(testCase["page"] as? String)
+            let (workingFolder, course) = try makeCourse(sections: [1, 2])
+            if let text = testCase["pageText"] as? String {
+                try write(text, to: page, in: course)
+            }
+            try writeRecord(
+                try recordOfOneRow(kind: try XCTUnwrap(testCase["kind"] as? String), page: page),
+                course: course, section: sectionNumber
+            )
+            store.reload(folder: workingFolder, course: course)
+            let listed: Bool = try XCTUnwrap(testCase["listed"] as? Bool)
+            XCTAssertEqual(
+                store.record(folder: workingFolder, courseCode: "MPM2D", sectionNumber: sectionNumber)?.rows.count,
+                listed ? 1 : 0, name
+            )
+            XCTAssertEqual(
+                store.hasProblems(folder: workingFolder, courseCode: "MPM2D", sectionNumber: sectionNumber), listed, name
+            )
+            XCTAssertEqual(
+                store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: sectionNumber),
+                listed ? 1 : 0, name
+            )
+        }
+    }
+
+    /// A row the teacher answered, whose page was hidden and is shown again,
+    /// comes back answered (`hiddenSince.rule`, #1222). MUST FAIL with an
+    /// answer covering only the rows shown.
+    func testARowBackFromAHiddenPageIsStillAnswered() throws {
+        let (workingFolder, course) = try makeCourse(sections: [1])
+        let page: String = "Exercises/Solving by Factoring"
+        let shown: String = "---\npublishForSection1: true\n---\nSee [[Choosing a Method]].\n"
+        let hidden: String = "---\npublishForSection1: false\n---\nSee [[Choosing a Method]].\n"
+        let store: SectionProblems = SectionProblems.shared
+        try write(shown, to: page, in: course)
+        try writeRecord(try recordOfOneRow(kind: "linksIntoHiddenPages", page: page), course: course, section: 1)
+        store.reload(folder: workingFolder, course: course)
+        store.answer(with: "Dismiss", folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1)
+
+        // A later build finds the same link, nothing new, and the page is hidden.
+        try writeRecord(
+            try recordOfOneRow(kind: "linksIntoHiddenPages", page: page, buildId: "B2", isNew: false), course: course, section: 1
+        )
+        try write(hidden, to: page, in: course)
+        store.reload(folder: workingFolder, course: course)
+        XCTAssertFalse(store.hasProblems(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1))
+
+        try write(shown, to: page, in: course)
+        store.reload(folder: workingFolder, course: course)
+        XCTAssertTrue(store.hasProblems(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1))
+        XCTAssertEqual(store.unansweredCount(folder: workingFolder, courseCode: "MPM2D", sectionNumber: 1), 0)
+    }
+
     /// `sectionProblems.sectionMarker.cases`: the warning stays while the
     /// section's OWN record has a row, fixed in the source or not (ruling 11).
     func testSectionMarkerCases() throws {
@@ -694,6 +760,24 @@ final class SectionProblemsTests: XCTestCase {
         try data.write(to: courseURL.appendingPathComponent("course_config.json"))
         let loaded: CourseConfiguration = try CourseConfiguration(contentsOf: courseURL.appendingPathComponent("course_config.json"))
         return (workingFolder, Course(code: "MPM2D", directoryURL: courseURL, configuration: loaded))
+    }
+
+    /// A page of the course by its place, without ".md".
+    func write(_ text: String, to place: String, in course: Course) throws {
+        let url: URL = course.directoryURL.appendingPathComponent(place + ".md")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// The record of a build that found one problem, on `page`.
+    func recordOfOneRow(kind: String, page: String, buildId: String = "B1", isNew: Bool = true) throws -> String {
+        let id: String = "\(kind)|\(page)|Summaries/Choosing a Method"
+        let object: [String: Any] = [
+            "version": 1, "course": "MPM2D", "section": 1, "buildId": buildId, "alertKey": buildId,
+            "rows": [["id": id, "kind": kind, "page": page]],
+            "changed": ["new": isNew ? [id] : [String](), "gone": [String]()],
+        ]
+        return try XCTUnwrap(String(data: try JSONSerialization.data(withJSONObject: object), encoding: .utf8))
     }
 
     func writeRecord(_ text: String, course: Course, section: Int) throws {

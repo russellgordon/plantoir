@@ -42,6 +42,15 @@ nonisolated struct SectionProblemsRecord: Equatable, Sendable {
 
     // MARK: - Functions
 
+    /// The same record with only these rows.
+    func listing(_ rows: [SectionProblemRow]) -> SectionProblemsRecord {
+        return SectionProblemsRecord(
+            course: course, section: section, buildId: buildId, builtAt: builtAt, occasion: occasion, rows: rows,
+            pagesShown: pagesShown, newIDs: newIDs, goneIDs: goneIDs, siteSaidComplete: siteSaidComplete,
+            alertKey: alertKey
+        )
+    }
+
     /// Where a section's record is: the section's built output, reached
     /// through the course's `.merged_output` link (the place
     /// `PreviewedPageSource.listURL` reads `.page-sources.json` from).

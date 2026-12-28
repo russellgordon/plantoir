@@ -144,6 +144,10 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
         return SectionProblems.shared.hiddenPagesCount(folder: root, courseCode: "ICS3U", sectionNumber: 1)
     }
 
+    private func hasProblems(_ root: URL) -> Bool {
+        return SectionProblems.shared.hasProblems(folder: root, courseCode: "ICS3U", sectionNumber: 1)
+    }
+
     /// The Edit menu over the working folder's own list, its result shown in
     /// `workspaces` as the app shows it, the first the one Undo is chosen in.
     private func theEditMenu(over root: URL, showing workspaces: [WorkspaceModel]) async throws -> EditUndoCommandsModel {
@@ -217,6 +221,48 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
         XCTAssertEqual(shown, ["ICS3U Section 1", "ICS3U Section 1"])
         let went: Bool = await settles { count(made.root) == 0 }
         XCTAssertTrue(went, "and goes again with Redo")
+    }
+
+    /// A page hidden through Plantoir takes the problem of the link on it off
+    /// the open section at once, with no build; Edit > Undo brings it back,
+    /// and Redo takes it off again (#1222). MUST FAIL with Hide Pages, or an
+    /// Undo, telling nobody that the pages changed.
+    func testHidingAPageTakesTheProblemOfItsLinkOffTheOpenSection() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: "One.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "true", body: "See [[Answers]].", in: made.course)
+        try "---\ntitle: Answers\npublishForSection1: false\n---\n\nText.\n".write(
+            to: made.course.directoryURL.appendingPathComponent("Concepts/Answers.md"), atomically: true, encoding: .utf8
+        )
+        let page: String = "section1/All Classes/Unit 1, Day 2"
+        let row: [String: Any] = [
+            "id": "linksIntoHiddenPages|\(page)|Concepts/Answers", "kind": "linksIntoHiddenPages", "page": page,
+        ]
+        let found: [String: Any] = [
+            "version": 1, "course": "ICS3U", "section": 1, "buildId": "b1", "alertKey": "b1", "rows": [row],
+        ]
+        let url: URL = SectionProblemsRecord.url(courseFolder: made.course.directoryURL, sectionNumber: 1)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: found).write(to: url, options: .atomic)
+
+        let workspace: WorkspaceModel = aWorkspace(on: made.root)
+        let window: NSWindow = aPage(of: workspace)
+        defer { close(window) }
+        let isListed: Bool = await settles { hasProblems(made.root) }
+        XCTAssertTrue(isListed, "the page shows the build's problem")
+
+        _ = await AssistFixture.run("unpublish_pages", with: ["pages": "Unit 1, Day 2"], on: made.runner)
+        let went: Bool = await settles { !hasProblems(made.root) }
+        XCTAssertTrue(went, "the row goes with nothing to click and no build")
+
+        let menu: EditUndoCommandsModel = try await theEditMenu(over: made.root, showing: [workspace])
+        await menu.choose(.backward)
+        let cameBack: Bool = await settles { hasProblems(made.root) }
+        XCTAssertTrue(cameBack, "the page is shown again, and so is its link")
+        await menu.menuState.refresh()
+        await menu.choose(.forward)
+        let wentAgain: Bool = await settles { !hasProblems(made.root) }
+        XCTAssertTrue(wentAgain, "and goes again with Redo")
     }
 
     /// VoiceOver hears the line once: not when the section is opened again,
