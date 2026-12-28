@@ -241,6 +241,12 @@ public sealed class SectionProblemsSourceTests
         string window = Source("MainWindow.xaml.cs");
         Assert.Contains("if (throttled && now - _problemsReadAt < TimeSpan.FromSeconds(3)) return;", Body(window, "    private void ReadTheProblems("));
         Assert.Contains("ReadTheProblems(throttled: true);", window);
+        // #1222: pages hidden by Plantoir, on any thread, are read again on this window's own.
+        Assert.Contains("SectionProblems.PagesChanged += ProblemPagesChanged;", window);
+        Assert.Contains("SectionProblems.PagesChanged -= ProblemPagesChanged;", window);
+        string pagesChanged = Body(window, "        void ProblemPagesChanged(").Split("SectionProblems.PagesChanged += ")[0];
+        Assert.Contains("DispatcherQueue.TryEnqueue(", pagesChanged);
+        Assert.Contains("SectionProblems.ReloadAsync(shown, course.Code, course.SectionNumbers.ToList());", pagesChanged);
         Assert.Contains("SectionProblems.MarkerArrived += ProblemsMarkerArrived;", window);
         Assert.Contains("SectionProblems.MarkerArrived -= ProblemsMarkerArrived;", window);
         Assert.Contains("if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);", window);

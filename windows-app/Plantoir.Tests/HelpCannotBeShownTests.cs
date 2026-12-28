@@ -159,15 +159,25 @@ public sealed class HelpCannotBeShownTests : IDisposable
         Assert.DoesNotMatch(@"(?<![\w.])Close\(\)", Window);
         string make = Body("private async Task MakeTheViewAsync()");
         Assert.Contains("SayThatItCannotBeShown();", make[make.IndexOf("catch (Exception error)", StringComparison.Ordinal)..]);
-        Assert.Contains("PlanningTabView.Words(PlantoirHelp.CannotShowTitle, PlantoirHelp.CannotShowDescription, \"helpCannotShow\")", Window);
+        Assert.Contains("PlanningTabView.CannotBeShown(PlantoirHelp.CannotShowTitle, PlantoirHelp.CannotShowDescription, \"helpCannotShow\")", Window);
         Assert.Contains("_openInBrowser.Click += async (_, _) => await OpenInTheBrowserAsync();", Window);
     }
 
-    /// <summary>No mark beside the words (ruling 274.1, page thirty-one, drawing 1a).</summary>
+    /// <summary>
+    /// The red circle is above the title (ruling 288.5, in place of 274.1's
+    /// drawing without one), and what a screen reader is told is the sentence:
+    /// the third part, after the circle and the title.
+    /// </summary>
     [Fact]
-    public void TheWordsWearNoMark()
+    public void TheRedCircleIsAboveTheTitleAndTheSentenceIsWhatIsTold()
     {
-        Assert.DoesNotContain("StatusColour", Window);
+        Assert.Contains("ruling 288.5", Contract["rule"]!.ToString());
+        string planning = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PlanningTabView.cs")).Replace("\r\n", "\n");
+        Assert.Contains("        panel.Children.Add(titleBlock);\n        panel.Children.Add(descriptionBlock);\n", planning);
+        Assert.Contains("        StackPanel panel = Words(title, description, automationId);\n        panel.Children.Insert(0, StatusColour.MarkAboveATitle());\n", planning);
+        Assert.Contains("private UIElement CannotShowSentence => _cannotShowWords.Children[2];", Window);
+        Assert.Contains("AutomationProperties.SetLiveSetting(CannotShowSentence, AutomationLiveSetting.Assertive);", Window);
+        Assert.Contains("CreatePeerForElement(CannotShowSentence)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", Window);
         Assert.DoesNotContain("InfoBar", Window);
     }
 

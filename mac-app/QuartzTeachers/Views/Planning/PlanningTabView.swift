@@ -124,10 +124,9 @@ struct PlanningTabView: View {
             } else if model.look.choices.isEmpty {
                 emptyOffer
             } else if model.controller?.couldNotShow ?? false {
-                ContentUnavailableView(
-                    PlanningWording.cannotShowTitle,
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(MachineWord.filling(PlanningWording.cannotShowDescription))
+                CannotBeShownView(
+                    title: PlanningWording.cannotShowTitle,
+                    description: MachineWord.filling(PlanningWording.cannotShowDescription)
                 )
                 .accessibilityIdentifier("planningCannotShow")
             } else {

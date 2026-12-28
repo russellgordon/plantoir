@@ -92,6 +92,31 @@ public class SectionVerbsTests : IDisposable
         Assert.Equal(3, room["howMany"]!.GetValue<int>());
     }
 
+    /// <summary>#1222: Hide Pages… says the pages changed once they are written, so the Problems tab is worked out again without a build; a plan does not.</summary>
+    [Fact]
+    public async Task HidingPagesSaysThePagesChanged()
+    {
+        var tools = new AssistScenarioTests.RealTools(new AssistWorkspace(_folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.Menu });
+        var runner = new AssistToolRunner(tools, "ICS3U", 1, AssistSurface.Menu) { CourseNoun = Plantoir.Core.Models.ClassNoun.Class, WorkingFolder = _folder };
+        File.WriteAllText(Page("Unit 1, Day 1"), "---\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        string[] pages = ["section1/All Classes/Unit 1, Day 1"];
+        var isHiddenWhenSaid = new List<bool>();
+        void Hear(string folder, string course)
+        {
+            Assert.Equal((_folder, "ICS3U"), (folder, course));
+            isHiddenWhenSaid.Add(PageFrontmatter.IsDraft(File.ReadAllText(Page("Unit 1, Day 1")), 1));
+        }
+        SectionProblems.PagesChanged += Hear;
+        try
+        {
+            await runner.Run(SectionVerbs.HidePages("ICS3U", 1, pages, plan: true), default);
+            Assert.Empty(isHiddenWhenSaid);
+            await runner.Run(SectionVerbs.HidePages("ICS3U", 1, pages, plan: false), default);
+        }
+        finally { SectionProblems.PagesChanged -= Hear; }
+        Assert.True(Assert.Single(isHiddenWhenSaid));
+    }
+
     [Fact]
     public async Task APublish_IsCarriedOut_AndWritesOneTrailLine()
     {

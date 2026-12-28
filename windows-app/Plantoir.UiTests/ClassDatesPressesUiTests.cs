@@ -95,6 +95,38 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Part(app, automationId)!.AsButton().Invoke();
     }
 
+    /// <summary>
+    /// Read the Dates is greyed until the way chosen has something to read, and
+    /// no sentence asks for it (the mac's <c>canRead</c>, #1234). A look that is
+    /// not answered is looked at again, never read as greyed.
+    /// </summary>
+    [UiFact]
+    public void ReadIsGreyedWithNoWordsUntilThereIsSomethingToRead()
+    {
+        using var app = new DrivenApp(WriteTheCourse);
+        var dialog = Open(app);
+        void ReadIs(bool live, string when) =>
+            DrivenApp.Until(() => (Part(app, "SecondaryButton") ?? throw new InvalidOperationException("Read the Dates was not found")).IsEnabled == live,
+                            $"Read the Dates was {(live ? "greyed" : "live")} {when}");
+
+        ReadIs(live: false, "with nothing typed");
+        Fill(app, "sectionScheduleTypedField", "2026-09-08");
+        ReadIs(live: true, "with a date typed");
+        Fill(app, "sectionScheduleTypedField", "   ");
+        ReadIs(live: false, "with only spaces typed");
+        Fill(app, "sectionScheduleTypedField", "2026-09-08");
+        ReadIs(live: true, "with a date typed again");
+        Choose(dialog, "A file");
+        ReadIs(live: false, "with no file chosen");
+        Choose(dialog, "A Google Sheet");
+        Fill(app, "sectionScheduleGoogleSheetField", "https://docs.google.com/spreadsheets/d/abc123/edit");
+        ReadIs(live: true, "with a sheet's address given");
+        Fill(app, "sectionScheduleGoogleSheetField", "");
+        ReadIs(live: false, "with no address given");
+        Assert.DoesNotContain(DrivenApp.TextsUnder(app.OpenDialog()!), text => text.Contains("Please", StringComparison.Ordinal));
+        MenuBar.CloseDialog(app);
+    }
+
     [UiFact]
     public void ReadShowsTheDatesAndStays_RememberSavesThemAndCloses()
     {

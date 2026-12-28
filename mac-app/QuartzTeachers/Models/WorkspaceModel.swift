@@ -301,6 +301,8 @@ class WorkspaceModel {
                 model.selection = nil
             }
         }
+        // The step may have hidden pages, or shown them again (#1222).
+        SectionProblems.shared.noteThePagesChanged()
     }
 
     /// Whether `selection` names a course or a section of one of `courses`;

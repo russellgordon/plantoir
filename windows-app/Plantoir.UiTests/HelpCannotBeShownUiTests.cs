@@ -49,6 +49,7 @@ public sealed class HelpCannotBeShownUiTests : IDisposable
         Assert.False(Part(help, "helpForward").IsEnabled);
         AutomationElement button = Part(help, "helpOpenInBrowser");
         Assert.Equal(PlantoirHelp.OpenInBrowser, button.Name);
+        Assert.True(CannotBeShownUiTests.HasTheCircleAbove(help, Part(help, "helpCannotShowTitle")), "no red circle above the title (ruling 288.5)");
         WindowPicture.IfAsked(help, "help-cannot-be-shown");
 
         string page = PlantoirHelp.PublishingAndDeployingPageId;

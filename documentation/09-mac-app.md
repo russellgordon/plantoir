@@ -1125,6 +1125,20 @@ moving, and the window's courses loading. The sidebar row reads
 `hasProblems`, which is memory only (plan review, MED 7). A course is read
 WHOLE, because one section's record decides what another's rows say.
 
+**A link on a page hidden since the build (#1222, `sectionProblems.hiddenSince`).**
+The build lists no link on a page it holds back, so the store leaves out a
+`linksIntoHiddenPages` row whose own page is hidden from the section on disk
+now, asked of `PageVisibilityReader` as each record is read
+(`SectionProblemsRules.withoutPagesHiddenSince`). The record file is never
+rewritten: the store keeps it as written beside what it shows, so Undo brings
+the row back, still answered if it was, and `seen` and the trail are worked out
+from the record as written. Whatever hides or shows pages calls
+`noteThePagesChanged()` once they are written (`AssistPublishPlan`;
+`AssistToolRunner` for a whole unit, a re-date and a rollover;
+`StartOfYearPlanner`, `LinksChecklistPublisher`, and `WorkspaceModel` for an
+Undo or Redo), and the records are read again at once. **Rejected: taking the
+row out of the file**, which the build owns and an Undo would then have to mend.
+
 **The front page is "Front page" (ruling 274.5).** The Page column calls the
 section's own front page by the name every message gives it
 (`SectionProblemsWording.pageColumn`, `sectionProblems.theFrontPage`); the
@@ -2087,7 +2101,10 @@ that could not be got ready, the assistant's own failures, and a scheduled
 deploy that FAILED (`ScheduledPublishOutcome.Kind.isAFailure`), in the section
 and in the sidebar; one that Plantoir did not start keeps the triangle. A
 deployed folder that has gone wears the “i”, and a change left part way the
-triangle. The line that says a deploy, a preview or a new course ended badly is
+triangle. "Unit Plans Can’t Be Shown" and "The Map Can’t Be Shown" wear the red
+mark above their title, both from `CannotBeShownView` (ruling 288.5, #1229); an
+empty tab where nothing is wrong keeps its own picture (the calendar, the map).
+The line that says a deploy, a preview or a new course ended badly is
 `EndedBadlyLine`: bold, in the ordinary colour, after the red mark, as a
 share's is. `ProblemMarksTests` reads the contract's rows; `OneRedMarkTests`
 draws the line.

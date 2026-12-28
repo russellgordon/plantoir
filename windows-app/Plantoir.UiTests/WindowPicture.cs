@@ -63,6 +63,21 @@ internal static class WindowPicture
         return Pixels(bitmap, sign, colour);
     }
 
+    /// <summary>The same in what is just above some words, as wide as they are and twice as tall: where a mark over a title is.</summary>
+    public static int PixelsJustAbove(AutomationElement window, AutomationElement words, System.Drawing.Color colour)
+    {
+        using var bitmap = Of(window);
+        if (bitmap is null) return 0;
+        var whole = window.BoundingRectangle;
+        var title = words.BoundingRectangle;
+        if (whole.IsEmpty || title.IsEmpty) return 0;
+        int Across(int place) => (int)((long)(place - whole.Left) * bitmap.Width / whole.Width);
+        int Down(int place) => (int)((long)(place - whole.Top) * bitmap.Height / whole.Height);
+        var above = System.Drawing.Rectangle.FromLTRB(Across(title.Left), Down(title.Top - 2 * title.Height), Across(title.Right), Down(title.Top));
+        above.Intersect(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height));
+        return Pixels(bitmap, above, colour);
+    }
+
     private const int Hair = 6;
 
     private static int Pixels(System.Drawing.Bitmap bitmap, System.Drawing.Rectangle area, System.Drawing.Color colour, int within = Hair)

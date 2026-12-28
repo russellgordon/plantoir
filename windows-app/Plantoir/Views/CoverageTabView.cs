@@ -77,6 +77,8 @@ public sealed class CoverageTabView : UserControl
         Padding = new Thickness(16), Visibility = Visibility.Collapsed,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
     };
+    /// <summary>Above the title while the map cannot be shown, and never over an empty tab (ruling 288.5).</summary>
+    private readonly Grid _cannotShowMark = StatusColour.MarkAboveATitle();
     private readonly TextBlock _title = new()
     {
         FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
@@ -127,6 +129,7 @@ public sealed class CoverageTabView : UserControl
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 8, MaxWidth = 460,
         };
+        instead.Children.Add(_cannotShowMark);
         instead.Children.Add(_title);
         instead.Children.Add(_description);
         instead.Children.Add(_emptyLines);
@@ -255,7 +258,9 @@ public sealed class CoverageTabView : UserControl
         _emptyLines.Children.Clear();
         if (face.Kind != CoverageTabDisplay.FaceKind.Map)
         {
-            _title.Text = CoverageTabWording.Sentence(face.Kind == CoverageTabDisplay.FaceKind.CannotShow ? "cannotShowTitle" : "emptyTitle");
+            bool cannotShow = face.Kind == CoverageTabDisplay.FaceKind.CannotShow;
+            _cannotShowMark.Visibility = cannotShow ? Visibility.Visible : Visibility.Collapsed;
+            _title.Text = CoverageTabWording.Sentence(cannotShow ? "cannotShowTitle" : "emptyTitle");
             _description.Text = CoverageTabWording.Sentence(face.Description ?? "emptyDescription");
             foreach (string key in face.Lines)
             {

@@ -62,6 +62,37 @@ public static class SectionProblemsRules
         "quizzesReadDifferently",
     };
 
+    /// <summary><c>hiddenSince.kinds</c>: the kinds that are no problem on a page students cannot see. Pinned by the contract tests.</summary>
+    public static readonly IReadOnlySet<string> GoesWhenItsPageIsHidden = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "linksIntoHiddenPages",
+    };
+
+    /// <summary>
+    /// <c>sectionProblems.hiddenSince</c>: <paramref name="record"/> without the
+    /// links on pages hidden from the section since the build (#1222), or the
+    /// record itself when there are none. <paramref name="textOfPage"/> is
+    /// asked for a page by its place in the course folder, once each, and only
+    /// for a row that could go; null is a page that cannot be read, which keeps
+    /// its row. The mac's <c>withoutPagesHiddenSince</c>.
+    /// </summary>
+    public static SectionProblemsRecord WithoutPagesHiddenSince(SectionProblemsRecord record, int section, Func<string, string?> textOfPage)
+    {
+        var hiddenByPage = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var listed = new List<SectionProblemRow>();
+        foreach (var row in record.Rows)
+        {
+            bool isHidden = false;
+            if (GoesWhenItsPageIsHidden.Contains(row.Kind) && row.Page.Length > 0 && !hiddenByPage.TryGetValue(row.Page, out isHidden))
+            {
+                isHidden = textOfPage(row.Page) is { } text && PageVisibilityReader.Answer(text, section) == PageVisibility.Hidden;
+                hiddenByPage[row.Page] = isHidden;
+            }
+            if (!isHidden) listed.Add(row);
+        }
+        return listed.Count == record.Rows.Count ? record : record.Listing(listed);
+    }
+
     /// <summary>
     /// A row of <paramref name="record"/>, given the records of the course's
     /// OTHER sections (<c>rowState.rule</c>).

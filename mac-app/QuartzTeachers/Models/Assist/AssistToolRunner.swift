@@ -1695,6 +1695,7 @@ final class AssistToolRunner {
             if let repointed = frontPage.savedFile {
                 touched = AssistChangeHistory.merging(touched, with: [repointed])
             }
+            SectionProblems.shared.noteThePagesChanged()
         }
 
         let done: String = publishing ? "published" : "hidden"
@@ -6519,6 +6520,7 @@ final class AssistToolRunner {
             rememberHowTheFrontPageFollowed(
                 frontPage, forSection: asked.located.sectionNumber, in: asked.located.course
             )
+            SectionProblems.shared.noteThePagesChanged()
             // From the menu, the website is settled HERE, before the preview
             // is rebuilt, and its markers join the same change (#897 piece B,
             // the plan review's amendment 10): one entry, which Undo Last

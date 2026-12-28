@@ -25,7 +25,8 @@ namespace Plantoir.Core.Models;
 /// files are read on a worker and the result applied on the caller's thread.
 /// A file whose size and time have not moved since the last read is not read
 /// again, so the window coming to the front costs a stat per section, not a
-/// parse.</para>
+/// parse. The pages its links are on are read each time all the same: a link on
+/// a page hidden since the build is no problem (<c>hiddenSince</c>, #1222).</para>
 ///
 /// <para><b>Keyed by <see cref="SectionKey"/></b> — #706/#728's canonical
 /// folder, course case-insensitively, section — so a folder typed two ways is
@@ -46,10 +47,15 @@ public static class SectionProblems
     /// <summary>A section's tabs, in the order of the bar (<see cref="SectionTabBar"/> says which are in it).</summary>
     public enum Tab { Website, Coverage, Problems }
 
-    /// <summary>What one file read gave: the record (or none), and the size and time it was read at.</summary>
-    public sealed record FileRead(int Section, SectionProblemsRecord? Record, long Length, DateTime WrittenUtc);
+    /// <summary>
+    /// What one file read gave: the record (or none) without the links on pages
+    /// hidden since its build, which is what the app shows; the same with every
+    /// row the build wrote, which is what an answer covers; and the size and
+    /// time it was read at.
+    /// </summary>
+    public sealed record FileRead(int Section, SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, long Length, DateTime WrittenUtc);
 
-    private sealed record Kept(SectionProblemsRecord? Record, long Length, DateTime WrittenUtc);
+    private sealed record Kept(SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, long Length, DateTime WrittenUtc);
 
     private static readonly object Gate = new();
     private static readonly Dictionary<SectionKey, Kept> Records = new();
@@ -126,12 +132,23 @@ public static class SectionProblems
     /// <summary>Called by <see cref="ScriptRunner"/> when a run prints a marker.</summary>
     public static void NoteMarker(SectionProblemsMarker marker) => MarkerArrived?.Invoke(marker);
 
+    /// <summary>
+    /// Plantoir published or hid pages of a course (the working folder, and the
+    /// course's code): a link on a page now hidden is no longer a problem,
+    /// without a build (#1222). Raised on whatever thread made the change. An
+    /// Undo or a Redo reads the courses again, and the records with them.
+    /// </summary>
+    public static event Action<string, string>? PagesChanged;
+
+    /// <summary>Called once the pages are written.</summary>
+    internal static void NoteThePagesChanged(string folder, string courseCode) => PagesChanged?.Invoke(folder, courseCode);
+
     // ---- Reading -----------------------------------------------------------
 
     /// <summary>
     /// Reads every section of a course from disk — PURE I/O, safe on a worker
-    /// thread. A section whose file has not moved since the last read hands
-    /// back what was read then, without parsing. And it puts each changed set
+    /// thread. A section whose file has not moved since the last read is not
+    /// parsed again; the pages its links are on are asked each time. And it puts each changed set
     /// on the trail once (<see cref="NoteOnTheTrailOnce"/>), here rather than
     /// on the interface thread, because that reads and writes a file too.
     /// </summary>
@@ -156,13 +173,34 @@ public static class SectionProblems
             catch (Exception) { }
             Kept? known;
             lock (Gate) Records.TryGetValue(SectionKey.For(folder, courseCode, section), out known);
-            SectionProblemsRecord? record = known is not null && known.Length == length && known.WrittenUtc == written
-                ? known.Record
+            SectionProblemsRecord? asWritten = known is not null && known.Length == length && known.WrittenUtc == written
+                ? known.AsWritten
                 : length < 0 ? null : SectionProblemsRecord.Read(path);
-            if (record is not null) NoteOnTheTrailOnce(record, folder, courseCode, section);
-            reads.Add(new FileRead(section, record, length, written));
+            SectionProblemsRecord? record = null;
+            if (asWritten is not null)
+            {
+                NoteOnTheTrailOnce(asWritten, folder, courseCode, section);
+                record = SectionProblemsRules.WithoutPagesHiddenSince(asWritten, section, place => TextOfPage(folder, courseCode, place));
+                // The rows shown already: the record shown already, so nothing is raised.
+                if (known?.Record is { } shown && ReferenceEquals(known.AsWritten, asWritten) && shown.Rows.SequenceEqual(record.Rows))
+                    record = shown;
+            }
+            reads.Add(new FileRead(section, record, asWritten, length, written));
         }
         return reads;
+    }
+
+    /// <summary>The text of the page at <paramref name="place"/> in the course folder, as a row names it; null when it cannot be read.</summary>
+    private static string? TextOfPage(string folder, string courseCode, string place)
+    {
+        try
+        {
+            string page = Path.Combine(Workspace.CoursesDirectory(folder), courseCode, place.Replace('/', Path.DirectorySeparatorChar) + ".md");
+            using var stream = SectionProblemsRecord.OpenShared(page);
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+        catch (Exception) { return null; }
     }
 
     /// <summary>
@@ -173,7 +211,7 @@ public static class SectionProblems
     public static bool Apply(string folder, string courseCode, IReadOnlyList<FileRead> reads)
     {
         bool moved = false;
-        var justRead = new List<(int Section, SectionProblemsRecord Record)>();
+        var justRead = new List<(int Section, SectionProblemsRecord AsWritten)>();
         lock (Gate)
         {
             foreach (var read in reads)
@@ -185,12 +223,12 @@ public static class SectionProblems
                     continue;
                 // No record before and none now is no change, though it is kept.
                 bool same = (knew ? known!.Record : null) is null && read.Record is null;
-                Records[key] = new Kept(read.Record, read.Length, read.WrittenUtc);
+                Records[key] = new Kept(read.Record, read.AsWritten, read.Length, read.WrittenUtc);
                 if (!same) moved = true;
-                if (read.Record is not null) justRead.Add((read.Section, read.Record));
+                if (read.AsWritten is not null) justRead.Add((read.Section, read.AsWritten));
             }
         }
-        foreach (var (section, record) in justRead) KeepSeenInStep(record, folder, courseCode, section);
+        foreach (var (section, asWritten) in justRead) KeepSeenInStep(asWritten, folder, courseCode, section);
         if (moved) Changed?.Invoke(folder, courseCode);
         return moved;
     }
@@ -223,6 +261,13 @@ public static class SectionProblems
     {
         lock (Gate)
             return Records.TryGetValue(SectionKey.For(folder, courseCode, section), out var kept) ? kept.Record : null;
+    }
+
+    /// <summary>The same with every row the build wrote: what an answer covers, so a page shown again brings back a row already answered.</summary>
+    private static SectionProblemsRecord? RecordAsWritten(string folder, string courseCode, int section)
+    {
+        lock (Gate)
+            return Records.TryGetValue(SectionKey.For(folder, courseCode, section), out var kept) ? kept.AsWritten : null;
     }
 
     /// <summary>The records of the course's OTHER sections.</summary>
@@ -271,7 +316,7 @@ public static class SectionProblems
     /// </summary>
     public static void Answer(string answer, string folder, string courseCode, int section)
     {
-        if (Record(folder, courseCode, section) is not { } record) return;
+        if (RecordAsWritten(folder, courseCode, section) is not { } record) return;
         lock (ProblemsAcknowledgements.Gate)
         {
             var kept = AcknowledgementsOf(folder);

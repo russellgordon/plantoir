@@ -1026,7 +1026,14 @@ alert (#717)"; this is what Windows built, and where it differs.
 - `SectionProblems` (static, keyed by `SectionKey`): the records READ, the tab
   each section shows and the rows unticked (session only). `ReloadAsync` reads on
   a worker and keeps on the caller's thread; a file whose size and time have not
-  moved is not parsed again, so an activation costs a stat per section; it raises
+  moved is not parsed again, so an activation costs a stat per section, and a read
+  of each page a link into a hidden page is on: a row whose own page is hidden now
+  is left out (#1222, `sectionProblems.hiddenSince`, doc 09), and the record as
+  written is kept beside it for the answers. `PagesChanged` says Plantoir hid or
+  showed pages, and every window on the folder reads the course again: raised by
+  the start of the year and the links checklist in `AssistWorkspace`, and by
+  `AssistToolRunner` after a page edit, since `plantoir-mcp` makes that one in
+  another process. It raises
   `Changed(folder, course)` only when something moved. The "problems changed"
   line is written there, once per alert key (remembered in `noted`, so a
   relaunch does not write it again). It also keeps, while the
@@ -11060,8 +11067,10 @@ Close is the ordinary kind and takes Enter — there is nothing left to type.
 **Class Dates reads, THEN remembers.** "Read the Dates" (Secondary) and
 "Remember These Dates" (Primary), the mac's words. Remember is live only once
 dates have been read (`_parsedDates`), so it never sits greyed in the default
-slot; the primary handler's own re-read stays as a safety net. Before a read,
-Read the Dates is the default — EXCEPT on the typed route, where no button is:
+slot; the primary handler's own re-read stays as a safety net. Read the Dates is
+greyed, with no words, until the way chosen has something to read (`CanRead`, the
+mac's `canRead`; ruling 273, #1234); until then no button is the default. Before a
+read, Read the Dates is the default — EXCEPT on the typed route, where no button is:
 the box needs Enter for a new line. Measured here, Enter in a multi-line box
 inserts a line and presses nothing even with a default button, but the rule
 is kept (the mac's `isTheDefault: route != .typed`) so it does not depend on
@@ -12730,7 +12739,10 @@ What Windows owed:
   The line that says a deploy, a preview or a new course ended badly is bold and in
   the ordinary colour after the red circle (`TaskProgressView.OutcomeWentWrong`),
   as the share's is. After Links to Hidden Pages each page left as it was is a line
-  of its own with the triangle (`LinksChecklistSaid.Warnings`). `ProblemMarksTests`
+  of its own with the triangle (`LinksChecklistSaid.Warnings`). A message that says
+  a whole part of Plantoir cannot be shown (Unit Plans, The Map, Help) has the circle
+  above its title, 40 across, from `StatusColour.MarkAboveATitle` (ruling 288.5,
+  #1229); an empty tab where nothing is wrong has none. `ProblemMarksTests`
   has a place for every kind the contract names, and fails for one it lacks.
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
@@ -12745,15 +12757,19 @@ What Windows owed:
   Schedule a deploy for every reason it cannot be scheduled yet, "Pick a day."
   among them (rulings 286.2 and 287.2). A time that has already passed
   (`ScheduledDeploy.TimeHasPassed`) is red after the circle in that same line.
+  New Course has it too, while the working folder is being got ready (#1234):
+  Create Course and Add Example Course are greyed, as on the Mac, and the line says
+  why, because a greyed button here opens no tooltip. The wizard follows
+  `ToolchainReadiness.Changed` while it is open, so both come back by themselves. A
+  folder that could NOT be got ready greys nothing, and a press says so in red after
+  the circle.
 - **A line that says something failed has the red circle before it** (ruling
   282.2, `savingSettings.refusedEntry.notMarked`), in a sheet still being filled
   in as on a status line: `StatusColour.WithItsMark(line)` for a line that says
   only that, and `WithItsMarkWhenItFailed(line)` for one that says other things
   too (Add Section, New Course, Class Dates, a pasted token), whose circle is
   there only while the line was given its words by `SayItFailed` or
-  `WearThatItFailed`. What a marked box says has none,
-  nor has a sentence said when nothing failed (what Class Dates needs first, a folder
-  still being got ready). The circle keeps its size
+  `WearThatItFailed`. What a marked box says has none. The circle keeps its size
   at every Windows text size, and Narrator does not read it.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
@@ -17471,7 +17487,8 @@ anchor). One window for the app, brought forward when asked again.
 
 - **When it cannot be shown** (ruling 274.1; `shared-rules.json` →
   `plantoirHelp.whenHelpCannotBeShown`) the window stays, with a title, two
-  sentences and Open in Browser in the page's place, and no mark (ruling 274.1, page thirty-one, drawing 1a).
+  sentences and Open in Browser in the page's place, and the red circle above the
+  title (ruling 288.5, in place of 274.1's drawing without one).
   The button hands the installed file of the page asked for to the teacher's
   browser, asked by name as the Planning tab's button does
   (`HelpBook.OpenInTheBrowser`, `WindowsDefaultBrowser`). A browser can show

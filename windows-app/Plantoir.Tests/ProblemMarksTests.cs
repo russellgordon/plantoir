@@ -125,9 +125,12 @@ public sealed class ProblemMarksTests : IDisposable
             ["taskEndedBadly"] = () => If(MoreSerious, View("TaskProgressView.xaml.cs"), "OutcomeMark.Children.Add(RefusedEntry.Mark(OutcomeIcon.FontSize));"),
             ["unitPlansNotShared"] = () => If(MoreSerious, share, "else line.Children.Add(RefusedEntry.Mark(14));"),
             ["changeLeftPartWay"] = () => MarkOfLine("ChangeLeftPartWayNotice"),
+            ["unitPlansCannotBeShown"] = () => If(MoreSerious, View("PlanningTabView.cs"), "_cannotShow = CannotBeShown(PlanningTabWording.CannotShowTitle,"),
+            ["mapCannotBeShown"] = () => If(MoreSerious, View("CoverageTabView.cs"), "_cannotShowMark = StatusColour.MarkAboveATitle();"),
+            ["helpCannotBeShown"] = () => If(MoreSerious, View("HelpWindow.cs"), "_cannotShowWords = PlanningTabView.CannotBeShown(PlantoirHelp.CannotShowTitle,"),
         };
         JsonArray kinds = Rules["kinds"]!.AsArray();
-        Assert.True(kinds.Count >= 16, $"only {kinds.Count} kinds were read");
+        Assert.True(kinds.Count >= 19, $"only {kinds.Count} kinds were read");
         var seen = new List<string>();
         foreach (JsonNode? row in kinds)
         {
@@ -139,6 +142,33 @@ public sealed class ProblemMarksTests : IDisposable
             seen.Add(kind);
         }
         Assert.Equal(worn.Keys.Order(StringComparer.Ordinal), seen.Order(StringComparer.Ordinal));
+    }
+
+    // ---- A whole part of Plantoir that cannot be shown (288.5) -------------------------
+
+    /// <summary>The shared circle, centred above the title; it is <c>RefusedEntry.Mark</c>, so a contrast theme and a screen reader find it as they find the others.</summary>
+    [Fact]
+    public void ThePartsThatCannotBeShownWearTheSharedCircle() =>
+        Assert.Contains("        Grid mark = RefusedEntry.Mark(MarkAboveATitleSize, \"cannotBeShownMark\");\n        mark.HorizontalAlignment = HorizontalAlignment.Center;\n        return mark;",
+                        View("StatusColour.cs"));
+
+    /// <summary>The Coverage tab has one title for both: the circle is above it only while the map cannot be shown.</summary>
+    [Fact]
+    public void TheMapsCircleIsThereOnlyWhileTheMapCannotBeShown()
+    {
+        string map = View("CoverageTabView.cs");
+        Assert.Contains("        instead.Children.Add(_cannotShowMark);\n        instead.Children.Add(_title);\n", map);
+        Assert.Contains("            bool cannotShow = face.Kind == CoverageTabDisplay.FaceKind.CannotShow;\n"
+                        + "            _cannotShowMark.Visibility = cannotShow ? Visibility.Visible : Visibility.Collapsed;\n", map);
+    }
+
+    /// <summary>An empty tab where nothing is wrong has no circle.</summary>
+    [Fact]
+    public void NoUnitPlansYetHasNoCircle()
+    {
+        string planning = View("PlanningTabView.cs");
+        Assert.Contains("_empty = Words(PlanningTabWording.EmptyTitle,", planning);
+        Assert.Equal(1, planning.Split("StatusColour.MarkAboveATitle()").Length - 1);
     }
 
     // ---- A deploy set for later (278.2) ------------------------------------------------
