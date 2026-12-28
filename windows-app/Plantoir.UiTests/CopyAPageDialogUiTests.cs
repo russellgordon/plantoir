@@ -271,7 +271,7 @@ public class CopyAPageDialogUiTests
                         "Cancel stayed live while the page was being copied");
             Assert.False(EnabledOrFalse(Button(CopyAPageDialogIds.Primary)), "Copy stayed live while the page was being copied");
             CopyAPageEscapeUiTests.PressEscape(app);
-            DrivenApp.StaysSo(() => app.OpenDialog() is not null, "Escape closed Copy a Page while it was copying");
+            DrivenApp.StaysSo(() => app.IsThere(CopyAPageDialogIds.Close), "Escape closed Copy a Page while it was copying");
             Assert.False(File.Exists(copied), "the copy was not held");
 
             // Let go: the copy ends, and the dialog says so.

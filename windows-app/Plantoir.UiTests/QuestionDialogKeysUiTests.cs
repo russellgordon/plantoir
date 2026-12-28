@@ -104,7 +104,7 @@ public class QuestionDialogKeysUiTests
         Press(app, VirtualKeyShort.RETURN);
         Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, Patience).Result,
                     "Enter left the quit question up");
-        Thread.Sleep(1500);
+        Thread.Sleep(2100);   // a look that Plantoir did NOT quit
         Assert.True(app.Window.IsAvailable, "Enter on the quit question quit the app");
 
         quit = AskToQuit(app);
@@ -113,7 +113,7 @@ public class QuestionDialogKeysUiTests
         Press(app, VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, Patience).Result,
                     "Escape left the quit question up");
-        Thread.Sleep(1500);
+        Thread.Sleep(2100);   // a look that Plantoir did NOT quit
         Assert.True(app.Window.IsAvailable, "Escape on the quit question quit the app");
 
         string trail = MenuBar.Trail(app);
@@ -188,7 +188,7 @@ public class QuestionDialogKeysUiTests
         app.AssertAbsent("CloseButton", "a Close button while the course is being made");
         Press(app, VirtualKeyShort.ESCAPE);
         Assert.True(stillMaking, "the course was made before Escape could be pressed, so this run proves nothing");
-        DrivenApp.StaysSo(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is not null,
+        DrivenApp.StaysSo(() => app.IsThere("newCourseDialog"),
                           "Escape while the course was being made closed the wizard");
         NewCourseWizardUiTests.WaitForTheWorkToFinish(app);
         Assert.True(File.Exists(Path.Combine(app.WorkspacePath, "courses", FreshCode, "section1", "index.md")),

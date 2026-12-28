@@ -33,6 +33,7 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
 ## The waits that were left, 2026-12-28 (written, not built)
 
 - **A click on a thing found by its id** (58 places, the sidebar's rows and the tabs with them) waits until it is laid out and on screen, and looks for it anew each time: `DrivenApp.ClickOnceShown`. It takes the place of the Problems tab's and the Planning tab's own helpers. Probably the red of 2026-12-28, "sectionTabProblems is off screen".
+- **"It is still there"** is `DrivenApp.IsThere` under `StaysSo`: it throws when the tree does not answer, where `FindOrNull` says null, which reads as "gone".
 - **Tab, then where the keyboard is:** `DrivenApp.MoveTheKeyboard` waits until something else has it.
 - **Shared key presses** wait for nothing themselves; each caller waits for what the key does, or watches with `StaysSo` that it does nothing. `MenuBar.Close(app)` waits for the menu to go. Where a pause after a press was part of a look that nothing happened, that look is longer by as much.
 - **A pause before a check that can come late:** a resize (the plan's table, the Done panel), a list or a menu closing, a page scrolled to, the page made anew after an Undo (its tab is another element then), a combo box opened.

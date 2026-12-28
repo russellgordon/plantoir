@@ -79,7 +79,7 @@ public class StopByKeyboardUiTests
 
     /// <summary>A key pressed in a control of its own asks nothing: watched, as nothing announces it.</summary>
     private static void AssertAsksNothing(DrivenApp app, string after) =>
-        DrivenApp.StaysSo(() => OpenStopQuestion(app) is null, $"{after} asked to stop the deploy");
+        DrivenApp.StaysSo(() => !app.IsThere("stopQuestionDontAskAgain"), $"{after} asked to stop the deploy");
 
     private static void TickDontAskAgain(AutomationElement question)
     {
@@ -658,7 +658,7 @@ public class StopByKeyboardUiTests
         // A ComboBox focused, then open: only a course's settings have one.
         app.SelectCourse(Code);
         var combo = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByControlType(ControlType.ComboBox)),
-                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result;
+                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         if (combo is null)
         {
             Measured("no ComboBox in the course's settings to focus");

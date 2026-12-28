@@ -611,7 +611,7 @@ public class NewCourseWizardUiTests
 
         CopyAPageEscapeUiTests.PressEscape(app);
         DrivenApp.Until(() => !CopyAPageEscapeUiTests.ListIsDrawn(app), "the first Escape left the code list drawn");
-        DrivenApp.StaysSo(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is not null, "the first Escape closed the wizard, not the code list alone");
+        DrivenApp.StaysSo(() => app.IsThere("newCourseDialog"), "the first Escape closed the wizard, not the code list alone");
 
         CopyAPageEscapeUiTests.PressEscape(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is null,

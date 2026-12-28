@@ -144,7 +144,7 @@ public class SidebarDeleteKeyUiTests
         filter.Patterns.Value.Pattern.SetValue("U-2025");
         Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", DrivenApp.LongEnough));
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", "ICS3U"))
-                    && app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)) is not null, "Delete acted on a course the filter hides");
+                    && app.FindOrNull("courseSettingsForm", DrivenApp.LongEnough) is not null, "Delete acted on a course the filter hides");
 
         filter.Patterns.Value.Pattern.SetValue("");
         Assert.True(MinusBecomes(true), "− did not come back with the course's row");

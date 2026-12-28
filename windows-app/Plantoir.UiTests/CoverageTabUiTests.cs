@@ -103,9 +103,11 @@ public class CoverageTabUiTests
     /// again: a section's page may be made anew just after it opened, and one
     /// look then says that the OLD page shows the map.
     /// </summary>
-    private static bool TheMapShows(DrivenApp app)
+    /// <param name="presses">How often the tab was pressed: more than once is printed, as the page may then have gone back to Website.</param>
+    private static bool TheMapShows(DrivenApp app, ref int presses)
     {
         if (Showing(app, "coverageLine-asOf")) return true;
+        if (++presses > 1) Console.WriteLine($"The Coverage tab is pressed {presses} times before the map shows.");
         app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         return Showing(app, "coverageLine-asOf");
     }
@@ -235,14 +237,16 @@ public class CoverageTabUiTests
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
         string expected = CoverageTabWording.Sentence("cautionLabel") + ": " + CoverageTabWording.Sentence("settingsChangedSince");
-        Assert.True(Retry.WhileFalse(() => TheMapShows(app) && Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
+        int presses = 0;
+        Assert.True(Retry.WhileFalse(() => TheMapShows(app, ref presses) && Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
 
         EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");
         // An Undo shows where its step was made (UndoResultShown): here the course's settings.
         app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts, put back");
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        Assert.True(Retry.WhileFalse(() => TheMapShows(app) && Caution() == "", Patience).Result, $"after Undo the map {(Showing(app, "coverageLine-asOf") ? "shows" : "does not show")} and the caution reads \"{Caution()}\"");
+        presses = 0;
+        Assert.True(Retry.WhileFalse(() => TheMapShows(app, ref presses) && Caution() == "", Patience).Result, $"after Undo the map {(Showing(app, "coverageLine-asOf") ? "shows" : "does not show")} and the caution reads \"{Caution()}\"");
     }
 
     /// <summary>

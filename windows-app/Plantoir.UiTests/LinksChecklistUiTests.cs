@@ -263,7 +263,7 @@ public class LinksChecklistUiTests
         using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
-            var message = app.FindOrNull("linksChecklistBackupStoppedMessage", TimeSpan.FromSeconds(20));
+            var message = app.FindOrNull("linksChecklistBackupStoppedMessage", DrivenApp.LongEnough);
             Assert.True(message is not null, "the list never said that the backup stopped");
             Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, message!.Name);
             Assert.Contains($"{Code} could not be backed up, so nothing was changed.", DrivenApp.TextsUnder(app.Window));

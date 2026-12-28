@@ -116,7 +116,7 @@ public class ReturningToASectionMidDeployUiTests
         Skip.If(deployHasFinished, $"the deploy finished in {pressed.Elapsed.TotalSeconds:0} s, before the test came back, so the scenario was not driven: this machine is faster than the padding allows — set PLANTOIR_UI_PADDING_PAGES above {PaddingPages}");
         Assert.True(Shows(app, Deploying(1)), "coming back showed a blank console, not the deploy still running");
         Assert.False(app.Find("deployButton", "the Deploy button").IsEnabled, "Deploy was available mid-deploy on return");
-        var cancel = app.FindOrNull("taskCancelButton", TimeSpan.FromSeconds(5));
+        var cancel = app.FindOrNull("taskCancelButton", DrivenApp.LongEnough);
         Assert.True(cancel is { IsOffscreen: false }, "the returned deploy's Cancel cannot be reached");
         var items = MenuBar.Open(app, "Section", "sectionDeploy");
         Assert.False(items["sectionDeploy"].IsEnabled, "Section ▸ Deploy… was live mid-deploy on return");

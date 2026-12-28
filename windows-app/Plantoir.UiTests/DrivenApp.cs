@@ -683,6 +683,13 @@ public sealed class DrivenApp : IDisposable
             $"Never found {describedAs} (a window holding automation id '{automationId}').");
     }
 
+    /// <summary>
+    /// One look: whether the element is there. Throws when the tree does not
+    /// answer, so that <see cref="Until"/> and <see cref="StaysSo"/> look again;
+    /// <see cref="FindOrNull"/> answers null then, which reads as "gone".
+    /// </summary>
+    internal bool IsThere(string automationId) => FirstInTheWindow(automationId) is not null;
+
     public AutomationElement? FindOrNull(string automationId, TimeSpan? within = null) =>
         Retry.WhileNull(() => FirstOrNullOnce(automationId),
                         within ?? TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(200)).Result;

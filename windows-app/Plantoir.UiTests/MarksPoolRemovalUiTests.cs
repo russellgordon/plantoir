@@ -175,7 +175,7 @@ public class MarksPoolRemovalUiTests
         Assert.False(RemoveIsLive("Tasks"));
         app.Find($"row:{list}:Tasks", "Tasks").Focus();
         FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.DELETE);
-        DrivenApp.StaysSo(() => app.FindOrNull($"row:{list}:Tasks", TimeSpan.FromMilliseconds(300)) is not null, "Delete took Tasks away, which the course needs");
+        DrivenApp.StaysSo(() => app.IsThere($"row:{list}:Tasks"), "Delete took Tasks away, which the course needs");
         Assert.NotNull(app.Find("blockedReason:Tasks", "the info button"));
         Assert.False(app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled);
 

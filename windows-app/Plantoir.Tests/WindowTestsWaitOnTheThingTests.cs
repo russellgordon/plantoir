@@ -78,7 +78,6 @@ public class WindowTestsWaitOnTheThingTests
         ["RemoveAndRestoreAskNothingUiTests.cs"] = 1,
         ["SidebarNamesUiTests.cs"] = 1,
         ["SpecialFoldersHelpUiTests.cs"] = 1,
-        ["StopByKeyboardUiTests.cs"] = 1,
         ["WizardToPreviewUiTests.cs"] = 1,
     };
 

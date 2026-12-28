@@ -70,25 +70,33 @@ internal static class MenuBar
     /// </summary>
     public static void Close(DrivenApp app)
     {
-        int open = MenusOpen(app);
+        int? answered = null;
+        Retry.WhileFalse(() => (answered = MenusOpen(app)) is not null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100));
+        int open = answered ?? 0;
         bool isInAMenu = TheKeyboardIsInAMenu(app);
         int[] at = app.WhatHasTheKeyboard();
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         if (open == 0 && !isInAMenu) return;
-        bool closed = Retry.WhileFalse(() => MenusOpen(app) < open || (isInAMenu && !app.WhatHasTheKeyboard().SequenceEqual(at)),
+        bool closed = Retry.WhileFalse(() => (MenusOpen(app) is { } now && now < open)
+                                             || (isInAMenu && app.WhatHasTheKeyboard() is { Length: > 0 } has && !has.SequenceEqual(at)),
                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(50)).Result;
         if (!closed) Console.WriteLine($"Escape closed no menu that could be seen: {open} open before it, {MenusOpen(app)} after");
     }
 
-    private static int MenusOpen(DrivenApp app)
+    /// <summary>How many menus are on screen; null when the tree did not answer, which is not "none".</summary>
+    private static int? MenusOpen(DrivenApp app)
     {
         try { return app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Menu)).Count(menu => !menu.IsOffscreen); }
-        catch (Exception) { return 0; }
+        catch (Exception) { return null; }
     }
 
     private static bool TheKeyboardIsInAMenu(DrivenApp app)
     {
-        try { return app.Window.Automation.FocusedElement()?.Parent?.ControlType == ControlType.Menu; }
+        try
+        {
+            AutomationElement? focused = app.Window.Automation.FocusedElement();
+            return focused?.ControlType == ControlType.Menu || focused?.Parent?.ControlType == ControlType.Menu;
+        }
         catch (Exception) { return false; }
     }
 
