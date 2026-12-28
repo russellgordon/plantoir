@@ -20315,7 +20315,9 @@ and the reasons are `09-mac-app.md`'s. Here:
   the reason, then what will happen. The two reasons on a PC are told apart
   where the size is checked (`UndoDoor.WhyNotTaken`): no limit to read means the
   drive does not use the Recycle Bin, and a limit that is passed means too big.
-  One archive, and one backup, are asked about without a reason (277.1 is open).
+  One archive, and one backup, are asked about by file name with the same
+  reasons (ruling 281.4), which the door gives with what it did not send
+  (`UndoNotSent.Why`).
 - **One step, all or none.** `CourseRestorer.RestoreGroup` holds every course,
   unpacks and checks every archive in its own staging folder, and only then
   makes one step with no course (`restoreFromArchive`): each archive's move to

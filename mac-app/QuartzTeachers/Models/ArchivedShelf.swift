@@ -62,11 +62,11 @@ struct ArchivesToDeleteForGood: Equatable {
         return BackupDeleteWording.deleteSeveralArchivesTitle(count: items.count, groupName: groupName)
     }
 
-    /// What stands under the question: for several, why Undo cannot bring
-    /// them back first (rulings 272 and 277).
+    /// What stands under the question: why Undo cannot bring it, or them,
+    /// back, then what will happen (rulings 277 and 281.4).
     var questionMessage: String {
         if items.count == 1 {
-            return BackupDeleteWording.noTrashMessage
+            return BackupDeleteWording.noTrashForOneArchive
         }
         return BackupDeleteWording.noTrashForSeveralArchives
     }

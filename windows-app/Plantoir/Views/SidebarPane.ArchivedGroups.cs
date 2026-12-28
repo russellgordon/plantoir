@@ -153,7 +153,7 @@ public sealed partial class SidebarPane
             var outcome = await Task.Run(() => ArchiveDeleter.DeleteGroup(group, askedIn, answered: null));
             if (outcome.Question is { } question)
             {
-                if (!await TheTeacherChoseDeleteForGood(question.Name, askedIn, question.OnlineOnlyMessage, question.Words)) return;
+                if (!await TheTeacherChoseDeleteForGood(askedIn, question.OnlineOnlyMessage, question.Words)) return;
                 outcome = await Task.Run(() => ArchiveDeleter.DeleteGroup(group, askedIn, answered: question));
             }
             foreach (string line in ArchiveDeleter.TrailLines(outcome)) ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, line);

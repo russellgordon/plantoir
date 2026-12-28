@@ -216,6 +216,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
             keptOnlineOnly: path => path == ArchivePath, keptOnlineOnlyElsewhere: path => false);
         Assert.True(outcome.AskAboutDeletingForGood);
         Assert.Equal("This archive is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.", outcome.OnlineOnlyMessage);
+        Assert.Null(outcome.Words);
         Assert.False(outcome.Deleted);
         Assert.Equal(0, bin.Calls);
         Assert.True(File.Exists(ArchivePath));
@@ -316,8 +317,8 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         string code = Regex.Replace(source, @"//[^\n]*", "");
-        Assert.Equal(2, Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(Path\.GetFileName\(noRecycleBin\.FilePath\), askedIn, outcome\.OnlineOnlyMessage\)").Count);
-        Assert.Contains("TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)", code);
+        Assert.Equal(3, Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(askedIn, outcome\.OnlineOnlyMessage, outcome\.Words\)").Count);
+        Assert.Contains("TheTeacherChoseDeleteForGood(askedIn, outcome.OnlineOnlyMessage))", code);
         Assert.Contains("if (outcome.AsksBeforeDeletingSeveral)", code);
         Assert.Contains("BackupDeleter.Delete(chosen, held, courses, askedIn, onlineOnlyAnswered: true)", code);
         Assert.DoesNotContain("keptOnlineByOneDrive", code);

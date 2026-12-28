@@ -265,14 +265,19 @@ internal sealed partial class UndoDoor
                         // The size check (Round 15 ruling 1): never a delete for
                         // good, and never past what the drive's Recycle Bin
                         // takes with this step's earlier files in it.
-                        if (WhyNotTaken(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent) is not null)
+                        if (WhyNotTaken(bin, place, identity.Size, sentToTheDrive, out string drive, out long alreadySent) is { } whyNotTaken)
                         {
-                            notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
+                            notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin) { Why = whyNotTaken });
                             continue;
                         }
                         string resulting;
                         try { resulting = bin.Recycle(place); }
-                        catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
+                        catch (UndoNoRecycleBinException)
+                        {
+                            // Within the limit that was read, and Windows would still delete it for good: this drive does not use its bin.
+                            notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin) { Why = WhyNotInTheRecycleBin.DriveDoesNotUseIt });
+                            continue;
+                        }
                         catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
 
                         var opJson = new JsonObject
@@ -496,7 +501,7 @@ internal enum UndoNotSentCase
     CallFailed,
 }
 
-/// <summary>Why a drive's Recycle Bin does not take a file, read before anything is sent (rulings 272 and 277): what the teacher is told.</summary>
+/// <summary>Why a drive's Recycle Bin does not take a file, read before anything is sent (rulings 272, 277 and 281.4): what the teacher is told.</summary>
 public enum WhyNotInTheRecycleBin
 {
     /// <summary>There is no limit to read (<see cref="IUndoRecycleBin.LimitFor"/> null): the drive keeps no Recycle Bin, or it is turned off.</summary>
@@ -511,6 +516,11 @@ internal sealed record UndoNotTaken(string Path, WhyNotInTheRecycleBin Why);
 /// <summary>One file asked for and not sent, with its case (and the refusal or the call's error behind it).</summary>
 internal sealed record UndoNotSent(string Path, UndoNotSentCase Case, Exception? Error = null, UndoRefusal? Refusal = null)
 {
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary>Why the Recycle Bin does not take it: set for every <see cref="UndoNotSentCase.NoRecycleBin"/>, and for nothing else.</summary>
+    internal WhyNotInTheRecycleBin? Why { get; init; }
+
     // ---- Functions -----------------------------------------------------------------
 
     /// <summary>A file refused with <paramref name="refusal"/>, as the mac's <c>whyNotMoved(refusal:)</c> maps it.</summary>

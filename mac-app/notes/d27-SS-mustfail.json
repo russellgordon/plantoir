@@ -1,0 +1,73 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/ArchivedShelf.swift",
+  "find": "            return BackupDeleteWording.noTrashForOneArchive\n",
+  "replace": "            return BackupDeleteWording.noTrashForSeveralArchives\n",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": [
+   "testAGroupOfOneIsTheDeleteOfThatArchive",
+   "testADriveWithNoTrashAsksAndDeleteRemovesItWithNoStep"
+  ],
+  "breaks": "one archive is asked about in the words for several"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "bring the archive back.\"\n",
+  "replace": "bring this archive back.\"\n",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheQuestionsAboutOneAreTheContracts"
+  ],
+  "breaks": "one archive's reason is not the contract's"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "bring the backup back.\"\n",
+  "replace": "bring the archive back.\"\n",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": [
+   "testTheQuestionsAboutOneAreTheContracts",
+   "testADriveWithNoTrashAsksAndSaysWhy"
+  ],
+  "breaks": "a backup is called an archive"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/BackupDeleteWording.swift",
+  "find": "bring the backup back.\"\n        + \"\\n\\nIt will be deleted immediately.\"",
+  "replace": "bring the backup back.\"",
+  "classes": [
+   "DeleteArchivedGroupTests",
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": [
+   "testTheQuestionsAboutOneAreTheContracts",
+   "testADriveWithNoTrashAsksAndSaysWhy"
+  ],
+  "breaks": "a backup's question does not say what will happen"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "            Text(BackupDeleteWording.noTrashForOneBackup)",
+  "replace": "            Text(BackupDeleteWording.noTrashForOneArchive)",
+  "classes": [
+   "DeleteArchivedGroupTests"
+  ],
+  "mustFail": [
+   "testTheAlertShowsTheQuestionsOwnWords"
+  ],
+  "breaks": "the backup's alert shows other words than its own"
+ }
+]

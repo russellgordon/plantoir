@@ -226,7 +226,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
     {
         string source = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         string code = Regex.Replace(source, @"//[^\n]*", "");
-        int asks = Regex.Matches(code, @"TheTeacherChoseDeleteForGood\(Path\.GetFileName\(noRecycleBin\.FilePath\), askedIn, outcome\.OnlineOnlyMessage\)").Count;
+        int asks = Regex.Matches(code, @"if \(outcome\.AskAboutDeletingForGood is \{ \} noRecycleBin\)\s*\{\s*if \(!await TheTeacherChoseDeleteForGood\(askedIn, outcome\.OnlineOnlyMessage, outcome\.Words\)\)").Count;
         Assert.Equal(2, asks);
         Assert.Contains("Text = onlineOnlyMessage", code);
     }

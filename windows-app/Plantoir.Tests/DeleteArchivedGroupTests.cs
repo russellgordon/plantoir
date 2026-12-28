@@ -197,7 +197,8 @@ public sealed class DeleteArchivedGroupTests : IDisposable
         ArchivedShelf.Group group = TheGroup();
         ArchiveDeleter.GroupQuestion question = Assert.IsType<ArchiveDeleter.GroupQuestion>(Delete(group, Bin(limit: FirstSize - 1)).Question);
         Assert.Equal(First, question.Name);
-        Assert.Null(question.Words);   // one archive's question stays as it was
+        Assert.Equal(new BackupDeleteWording.QuestionWords("Are you sure you want to delete “" + First + "”?",
+            "The archive is too big for the Recycle Bin, so Undo can’t bring it back.\n\nIt will be deleted immediately."), question.Words);   // one archive's words, not several's
         Assert.Equal([First], NamesOf(question.ForGood));
         AssertNothingWasDone();
 
@@ -332,7 +333,10 @@ public sealed class DeleteArchivedGroupTests : IDisposable
     {
         JsonObject contract = ContractLoader.LoadJson("course-management.json")["deletingForGood"]!.AsObject();
         var expected = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach ((string key, JsonNode? words) in contract["severalArchives"]!.AsObject()) expected["severalArchives." + key] = words!.GetValue<string>();
+        foreach (string asked in new[] { "severalArchives", "oneArchive", "oneBackup" })
+        {
+            foreach ((string key, JsonNode? words) in contract[asked]!.AsObject()) expected[asked + "." + key] = words!.GetValue<string>();
+        }
         foreach ((string reason, JsonNode? held) in contract["reasons"]!.AsObject())
         {
             if (held!["platform"]!.GetValue<string>() == "mac") continue;
@@ -341,7 +345,7 @@ public sealed class DeleteArchivedGroupTests : IDisposable
                 if (key is not ("platform" or "when")) expected[$"reasons.{reason}.{key}"] = words!.GetValue<string>();
             }
         }
-        Assert.Equal(4, expected.Count);
+        Assert.Equal(10, expected.Count);
         foreach ((string key, string words) in expected) Assert.Equal(words, BackupDeleteWording.ForGoodKey(key));
 
         BackupDeleteWording.QuestionWords Said(WhyNotInTheRecycleBin why) => BackupDeleteWording.SeveralArchivesForGood(3, "Older", why);
@@ -350,6 +354,26 @@ public sealed class DeleteArchivedGroupTests : IDisposable
             Said(WhyNotInTheRecycleBin.DriveDoesNotUseIt));
         Assert.Equal(new BackupDeleteWording.QuestionWords(title, expected["reasons.tooBigForTheRecycleBin.severalArchives"] + then),
             Said(WhyNotInTheRecycleBin.TooBig));
+    }
+
+    /// <summary>The question about one archive and the one about one backup (ruling 281.4): the file's name, then the contract's reason, then what will happen.</summary>
+    [Fact]
+    public void TheQuestionsAboutOneAreTheContracts()
+    {
+        JsonNode contract = ContractLoader.LoadJson("course-management.json");
+        string title = contract["deleteBackup"]!["noTrashQuestion"]!["title"]!.GetValue<string>().Replace("{fileName}", First);
+        JsonNode words = contract["deletingForGood"]!;
+        (WhyNotInTheRecycleBin Why, string Reason)[] reasons =
+        [
+            (WhyNotInTheRecycleBin.DriveDoesNotUseIt, "driveDoesNotUseTheRecycleBin"), (WhyNotInTheRecycleBin.TooBig, "tooBigForTheRecycleBin"),
+        ];
+        foreach ((WhyNotInTheRecycleBin why, string reason) in reasons)
+        {
+            BackupDeleteWording.QuestionWords Expected(string asked) =>
+                new(title, words["reasons"]![reason]![asked]!.GetValue<string>() + "\n\n" + words[asked]!["then"]!.GetValue<string>());
+            Assert.Equal(Expected("oneArchive"), BackupDeleteWording.OneArchiveForGood(First, why));
+            Assert.Equal(Expected("oneBackup"), BackupDeleteWording.OneBackupForGood(First, why));
+        }
     }
 
     [Fact]
@@ -396,7 +420,7 @@ public sealed class DeleteArchivedGroupTests : IDisposable
         string before = body[..body.IndexOf("await Task.Run(() => ArchiveDeleter.DeleteGroup(group, askedIn, answered: null));", StringComparison.Ordinal)];
         foreach (string asking in new[] { "ContentDialog", "ShowDialogSafelyAsync", "ShowError", "TheTeacherChose" }) Assert.DoesNotContain(asking, before);
         Assert.Contains("if (_aDeleteIsUnderWay) return; _aDeleteIsUnderWay = true;", before);
-        Assert.Contains("if (!await TheTeacherChoseDeleteForGood(question.Name, askedIn, question.OnlineOnlyMessage, question.Words)) return; "
+        Assert.Contains("if (!await TheTeacherChoseDeleteForGood(askedIn, question.OnlineOnlyMessage, question.Words)) return; "
                         + "outcome = await Task.Run(() => ArchiveDeleter.DeleteGroup(group, askedIn, answered: question));", body);
         Assert.Contains("if (!TheFolderMovedUnderThisConfirmation(askedIn)) {", body);
         Assert.Contains("Workspace.Reload(); LetGoOfAnArchivedGroupThatIsGone(); _window.ApplyState();", body);

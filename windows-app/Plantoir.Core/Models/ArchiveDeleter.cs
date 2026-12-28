@@ -13,8 +13,9 @@ namespace Plantoir.Core.Models;
 /// as ONE step (action <c>deleteArchive</c>, one <c>trash</c> op, no hold: no
 /// archive is ever written small), so Undo brings it back. Only when its drive
 /// keeps no Recycle Bin (off, or the archive over its limit) is the teacher
-/// asked, in <c>deleteBackup.noTrashQuestion</c>'s words
-/// (<see cref="Outcome.AskAboutDeletingForGood"/>); Delete then goes through
+/// asked, by the archive's file name and with why Undo cannot bring it back
+/// (<see cref="Outcome.AskAboutDeletingForGood"/>, <see cref="Outcome.Words"/>;
+/// ruling 281.4); Delete then goes through
 /// <see cref="DeleteForGood"/>, with no step. Any other failure is named with
 /// the ruled reason (<c>deleteBackup.notMoved</c>, {thing} archive, the one
 /// form, {action} Delete Archive) or the call's own sentence.
@@ -44,6 +45,9 @@ public static class ArchiveDeleter
 
         /// <summary>The question asked first when the archive is kept online only (Round 28 numbers 1 and 3), or null.</summary>
         public string? OnlineOnlyMessage { get; init; }
+
+        /// <summary>The question asked when the Recycle Bin does not take the archive, which says why; null when none is, and for one kept online only.</summary>
+        public BackupDeleteWording.QuestionWords? Words { get; init; }
     }
 
     /// <summary>
@@ -59,12 +63,14 @@ public static class ArchiveDeleter
         public WhyNotInTheRecycleBin? Why { get; init; }
 
         /// <summary>
-        /// The question about several, which says why (rulings 272, 274.3 and
-        /// 277); null for one archive, asked about as Delete Archive asks, and
-        /// for archives kept online only.
+        /// The question, which says why (rulings 272, 274.3, 277 and 281.4):
+        /// about one archive as Delete Archive asks it, and about several by
+        /// how many and the group; null for archives kept online only.
         /// </summary>
         public BackupDeleteWording.QuestionWords? Words =>
-            Why is { } why && ForGood.Count > 1 ? BackupDeleteWording.SeveralArchivesForGood(ForGood.Count, Name, why) : null;
+            Why is not { } why ? null
+            : ForGood.Count == 1 ? BackupDeleteWording.OneArchiveForGood(Name, why)
+            : BackupDeleteWording.SeveralArchivesForGood(ForGood.Count, Name, why);
     }
 
     /// <summary>What deleting a group in Archived did.</summary>
@@ -104,7 +110,11 @@ public static class ArchiveDeleter
         {
             // The question only for a drive with no Recycle Bin (round 6 Q2,
             // Round 15 ruling 1): never for a permission error.
-            if (notSent.Case == UndoNotSentCase.NoRecycleBin) return new Outcome(false, null) { AskAboutDeletingForGood = true };
+            if (notSent.Why is { } why)
+                return new Outcome(false, null)
+                {
+                    AskAboutDeletingForGood = true, Words = BackupDeleteWording.OneArchiveForGood(Path.GetFileName(item.FilePath), why),
+                };
             if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace) return new Outcome(false, null) { WasAlreadyGone = true };
             return new Outcome(false, WhyNotSent(notSent, 1));
         }
