@@ -96,6 +96,21 @@ final class AssistPlanModeTests: XCTestCase {
         XCTAssertFalse(mode.shouldOfferToStop, "Declining once means not being pestered again")
     }
 
+    /// Turned off in Settings while the card is up, the card goes at once, so
+    /// Keep Checking is not there to turn it back on (#1220).
+    func testTheCardGoesWhenTheSwitchIsTurnedOffInSettings() {
+        let settings: AppSettings = AppSettings(store: makeStore())
+        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: settings)
+        for _ in 0..<AssistPlanMode.plansBeforeMentioningTheSetting {
+            mode.recordAccepted()
+        }
+        XCTAssertTrue(mode.shouldOfferToStop)
+
+        settings.assistantAsksBeforeChanging = false
+
+        XCTAssertFalse(mode.shouldOfferToStop)
+    }
+
     /// The count is APP-WIDE and outlives the conversation it was earned in.
     ///
     /// It used to reset with every window, so a teacher working in short

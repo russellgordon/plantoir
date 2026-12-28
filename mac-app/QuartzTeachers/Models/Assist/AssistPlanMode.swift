@@ -71,8 +71,11 @@ final class AssistPlanMode {
     /// **Once, ever.** A suggestion declined is an answer, and asking again is
     /// how a helpful mention becomes nagging. `hasOfferedToStop` guards the
     /// window; `settings.hasBeenToldAboutTheSetting` guards the rest of time.
+    /// The setting itself is asked as well as `isOn`, which follows it only at
+    /// a turn, so the card goes when the switch is turned off in Settings.
     var shouldOfferToStop: Bool {
         return isOn
+            && settings.assistantAsksBeforeChanging
             && !hasOfferedToStop
             && !settings.hasBeenToldAboutTheSetting
             && plansAccepted >= AssistPlanMode.plansBeforeMentioningTheSetting
