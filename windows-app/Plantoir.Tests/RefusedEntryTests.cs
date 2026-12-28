@@ -68,7 +68,7 @@ public sealed class RefusedEntryTests
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));
         Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
-        Assert.Contains("entry.Show(SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
+        Assert.Contains("entry.Show(WhyItWaits() is null ? SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
     }
 
     /// <summary>
