@@ -3514,7 +3514,11 @@
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[16].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Music",
+    "say": "shared-rules#sectionProblems.kinds[16].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",
@@ -3523,7 +3527,7 @@
    },
    "windows": {
     "label": "File too large",
-    "say": "shared-rules#sectionProblems.kinds[16].label",
+    "say": "shared-rules#sectionProblems.kinds[17].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
