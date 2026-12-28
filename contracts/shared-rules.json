@@ -67826,7 +67826,7 @@
       "appliesOn": [
         "windows"
       ],
-      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. No red or yellow mark (ruling 273). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
+      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. No red or yellow mark (ruling 274.1, page thirty-one, drawing 1a). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
       "openInBrowser": "Opens the installed file of the page last asked for in the teacher's default web browser, asked by name as the Planning tab's button does (unitPlanning.tab.openInBrowser). A file address carries no search, so after a search it is the contents page. When the browser does not take the page, an alert says unitPlanning.tab.words' openInBrowserCouldNotOpenTitle with openInBrowserNoBrowser when no browser is set, and openInBrowserCouldNotOpen otherwise.",
       "words": {
         "cannotShowTitle": "Help Can’t Be Shown",

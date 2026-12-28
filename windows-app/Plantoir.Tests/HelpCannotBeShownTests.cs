@@ -163,7 +163,7 @@ public sealed class HelpCannotBeShownTests : IDisposable
         Assert.Contains("_openInBrowser.Click += async (_, _) => await OpenInTheBrowserAsync();", Window);
     }
 
-    /// <summary>No mark beside the words (ruling 273).</summary>
+    /// <summary>No mark beside the words (ruling 274.1, page thirty-one, drawing 1a).</summary>
     [Fact]
     public void TheWordsWearNoMark()
     {

@@ -17418,7 +17418,7 @@ anchor). One window for the app, brought forward when asked again.
 
 - **When it cannot be shown** (ruling 274.1; `shared-rules.json` →
   `plantoirHelp.whenHelpCannotBeShown`) the window stays, with a title, two
-  sentences and Open in Browser in the page's place, and no mark (ruling 273).
+  sentences and Open in Browser in the page's place, and no mark (ruling 274.1, page thirty-one, drawing 1a).
   The button hands the installed file of the page asked for to the teacher's
   browser, asked by name as the Planning tab's button does
   (`HelpBook.OpenInTheBrowser`, `WindowsDefaultBrowser`). A browser can show
