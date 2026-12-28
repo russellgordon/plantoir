@@ -334,7 +334,7 @@ public static class MarketingShotCapturer
             ShowOver(window, dialog);
             // Never answered: the scene holds the sheet open until the process ends.
             return new TaskCompletionSource<ContentDialogResult?>().Task;
-        }, () => true, behind => Task.FromResult<FrontPageStillShows?>(behind), _ => Task.CompletedTask);
+        }, () => true, behind => Task.FromResult<FrontPageStillShows?>(behind), _ => Task.CompletedTask, StartOfYearListShown.FromTheMenu);
         if (!await Until(() => shown is not null, TimeSpan.FromSeconds(20)))
             return "refused: there was nothing to hide, so no plan was shown";
         await Task.Delay(1500);

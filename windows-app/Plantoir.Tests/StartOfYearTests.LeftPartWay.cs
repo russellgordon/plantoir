@@ -115,6 +115,41 @@ public partial class StartOfYearTests
         Assert.Equal(theFirstOne, Assert.Single(Directory.GetFiles(backups, "*.zip")) == first);
     }
 
+    /// <summary>
+    /// Get Ready refused because another change was still being made, which then
+    /// finished and changed the section: Try Again shows the list again, and that
+    /// list still knows the copy to replace, so its Go leaves one copy, the new
+    /// one. MUST FAIL with the list shown again forgetting it: both copies are left.
+    /// </summary>
+    [Fact]
+    public void TheListShownAgainStillKnowsTheCopyToReplace()
+    {
+        LayOut(ThePlainYear);
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        Directory.CreateDirectory(ListFolder);
+        var undoList = new UndoForThisProcess(ListFolder, null);
+        StartOfYearListShown shown = StartOfYearListShown.FromTheMenu;
+        Assert.Null(shown.Notice);
+        StartOfYearProposal proposal = Workspace().PlanStartOfYear(Code, 1);
+        StartOfYearOutcome refused;
+        using (UndoLock.Take(undoList.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refused = GoWithTheDoor(new EverythingStaysInUse(null, null), list: undoList, copyToReplace: shown.CopyToReplace);
+        Assert.True(Assert.IsType<SaveThatStopped>(refused.SaveStopped).IsForAnotherChange);
+        string first = Assert.Single(Directory.GetFiles(backups, "*.zip"));
+        Assert.Equal(first, refused.CopyToReplace);
+
+        File.AppendAllText(PlannedPagesVisibleNow().First(), "\nA line the other change added.\n");
+        Assert.True(Workspace().StartOfYearHasChangedSince(proposal));   // what Try Again asks
+        shown = shown.Again(refused.CopyToReplace);
+        Assert.Equal(StartOfYearWording.ChangedSinceShown, shown.Notice);
+
+        StartOfYearOutcome made = GoWithTheDoor(new EverythingStaysInUse(null, null), list: undoList, copyToReplace: shown.CopyToReplace);
+        Assert.True(made.Changed);
+        string left = Assert.Single(Directory.GetFiles(backups, "*.zip"));
+        Assert.NotEqual(first, left);
+        Assert.Equal(left, made.BackupPath);
+    }
+
     private static JsonNode ThePlainYear =>
         StartOfYearRule["cases"]!.AsArray().First(x => x!["name"]!.ToString() == "the plain year")!;
 
