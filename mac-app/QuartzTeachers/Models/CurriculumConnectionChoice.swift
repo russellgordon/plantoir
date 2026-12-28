@@ -183,6 +183,10 @@ final class CurriculumConnectionChoice {
             if let left = ChangeLeftPartWay.from(
                 error, change: .curriculumConnections(form), course: course, section: nil
             ) {
+                if let leftBefore {
+                    // Put back before this press stopped too: only this one is left.
+                    await ChangesLeftPartWay.shared.tryNow(leftBefore)
+                }
                 stopped = StoppedChange(left)
                 return
             }
