@@ -100,7 +100,7 @@ public class CopyAPageDialogUiTests
         Assert.True(Retry.WhileFalse(() => copy.IsEnabled, DrivenApp.LongEnough).Result, "Copy is offered once a page is chosen");
         copy.Invoke();
 
-        Assert.True(app.FindOrNull("copyPageRow:Linked 10", TimeSpan.FromSeconds(10)) is not null, "the checklist lists the linked pages");
+        Assert.True(app.FindOrNull("copyPageRow:Linked 10", DrivenApp.LongEnough) is not null, "the checklist lists the linked pages");
         var scroll = app.Find(CopyAPageDialogIds.Scroll, "the checklist's scroll region");
         var close = app.Find(CopyAPageDialogIds.Close, "Cancel");
         var windowBox = window.BoundingRectangle;
@@ -271,7 +271,7 @@ public class CopyAPageDialogUiTests
                         "Cancel stayed live while the page was being copied");
             Assert.False(EnabledOrFalse(Button(CopyAPageDialogIds.Primary)), "Copy stayed live while the page was being copied");
             CopyAPageEscapeUiTests.PressEscape(app);
-            Assert.True(app.OpenDialog() is not null, "Escape closed Copy a Page while it was copying");
+            DrivenApp.StaysSo(() => app.OpenDialog() is not null, "Escape closed Copy a Page while it was copying");
             Assert.False(File.Exists(copied), "the copy was not held");
 
             // Let go: the copy ends, and the dialog says so.

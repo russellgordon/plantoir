@@ -29,11 +29,11 @@ public class QuestionDialogKeysUiTests
     private const string Code = "QKY2O";
     private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
+    /// <summary>One key, and nothing waited for: the caller waits for what it should do, or watches that it does nothing.</summary>
     private static void Press(DrivenApp app, VirtualKeyShort key)
     {
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(key);
-        Thread.Sleep(600);
     }
 
     private static AutomationElement CloseButtonOf(AutomationElement dialog) =>
@@ -150,14 +150,14 @@ public class QuestionDialogKeysUiTests
         // The list is drawn: Enter belongs to the field, never to Create Course.
         Assert.True(CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list was put away before Enter was pressed");
         Press(app, VirtualKeyShort.RETURN);
-        Thread.Sleep(1500);
+        Thread.Sleep(2100);   // a look that nothing was made
         Assert.True(app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(500)) is null,
                     "Enter with the code list drawn created the course");
         Assert.NotNull(app.FindOrNull("newCourseDialog", DrivenApp.LongEnough));
 
         // The form is complete and no list is drawn: Enter in the name box is Create Course.
         if (CopyAPageEscapeUiTests.ListIsDrawn(app)) Press(app, VirtualKeyShort.ESCAPE);
-        Assert.False(CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list stayed drawn");
+        DrivenApp.Until(() => !CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list stayed drawn");
         name.Focus();
         Assert.True(Retry.WhileFalse(() => name.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result, "the name box never took the focus");
@@ -188,8 +188,8 @@ public class QuestionDialogKeysUiTests
         app.AssertAbsent("CloseButton", "a Close button while the course is being made");
         Press(app, VirtualKeyShort.ESCAPE);
         Assert.True(stillMaking, "the course was made before Escape could be pressed, so this run proves nothing");
-        Assert.True(app.FindOrNull("newCourseDialog", TimeSpan.FromSeconds(1)) is not null,
-                    "Escape while the course was being made closed the wizard");
+        DrivenApp.StaysSo(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is not null,
+                          "Escape while the course was being made closed the wizard");
         NewCourseWizardUiTests.WaitForTheWorkToFinish(app);
         Assert.True(File.Exists(Path.Combine(app.WorkspacePath, "courses", FreshCode, "section1", "index.md")),
                     "Escape while the course was being made stopped it");

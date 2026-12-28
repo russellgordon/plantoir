@@ -592,7 +592,7 @@ public class NewCourseWizardUiTests
         OpenWizard(app);
         var box = app.Find("newCourseCodeBox", "the course-code picker");
         var edit = Retry.WhileNull(() => box.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
-                                   TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result!;
+                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result!;
         Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result,
                     "the wizard did not open with the cursor in Course code");
@@ -610,8 +610,8 @@ public class NewCourseWizardUiTests
                                      TimeSpan.FromMilliseconds(200)).Result, "typing a code drew no list");
 
         CopyAPageEscapeUiTests.PressEscape(app);
-        Assert.False(CopyAPageEscapeUiTests.ListIsDrawn(app), "the first Escape left the code list drawn");
-        Assert.NotNull(app.FindOrNull("newCourseDialog", DrivenApp.LongEnough));
+        DrivenApp.Until(() => !CopyAPageEscapeUiTests.ListIsDrawn(app), "the first Escape left the code list drawn");
+        DrivenApp.StaysSo(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is not null, "the first Escape closed the wizard, not the code list alone");
 
         CopyAPageEscapeUiTests.PressEscape(app);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(300)) is null,

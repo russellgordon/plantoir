@@ -46,11 +46,11 @@ public class StopByKeyboardUiTests
         try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "plantoir-1009-measurement.txt"), $"{DateTime.Now:s} {what}{Environment.NewLine}"); } catch { }
     }
 
+    /// <summary>One key, and nothing waited for: the caller waits for what it should do, or watches that it does nothing.</summary>
     private static void Press(DrivenApp app, VirtualKeyShort key)
     {
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.Type(key);
-        Thread.Sleep(700);
     }
 
     private static string Phase(DrivenApp app) => app.FindOrNull("taskPhaseLabel", TimeSpan.FromMilliseconds(300))?.Name ?? "";
@@ -64,8 +64,22 @@ public class StopByKeyboardUiTests
     {
         var dialog = Retry.WhileNull(() => OpenStopQuestion(app), Patience, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(dialog is not null, $"{after} asked nothing: no \"{StopQuestionWording.DeployTitle}\"");
+        // Drawn a moment before it has the keyboard, and a key pressed in between is not the question's.
+        DrivenApp.Until(() => HasTheKeyboard(dialog!), $"{after} opened a question that never took the keyboard");
         return dialog!;
     }
+
+    private static bool HasTheKeyboard(AutomationElement dialog)
+    {
+        AutomationElement? at = dialog.Automation.FocusedElement();
+        for (int up = 0; at is not null && up < 20; up++, at = at.Parent)
+            if (at.Equals(dialog)) return true;
+        return false;
+    }
+
+    /// <summary>A key pressed in a control of its own asks nothing: watched, as nothing announces it.</summary>
+    private static void AssertAsksNothing(DrivenApp app, string after) =>
+        DrivenApp.StaysSo(() => OpenStopQuestion(app) is null, $"{after} asked to stop the deploy");
 
     private static void TickDontAskAgain(AutomationElement question)
     {
@@ -80,7 +94,7 @@ public class StopByKeyboardUiTests
 
     private void AssertStillDeploying(DrivenApp app, string after)
     {
-        Thread.Sleep(1500);
+        Thread.Sleep(2200);   // a look that it was NOT stopped
         // Then asked until it is answered: on a busy computer a look may not be, and no answer is not "stopped".
         string phase = "";
         bool isAnswered = Retry.WhileFalse(() => (phase = Phase(app)) == "Cancelled" || (phase.Length > 0 && CancelShows(app)),
@@ -444,6 +458,7 @@ public class StopByKeyboardUiTests
         }
         Assert.True(closedBy.Count == 0, $"a held Escape opened the question and its repeats closed it (repeats after {string.Join(", ", closedBy)} ms)");
         Press(app, VirtualKeyShort.ESCAPE);
+        Asked(app, "Escape after the held ones");
         Press(app, VirtualKeyShort.RETURN);
         AssertCancelled(app, "Enter (Stop Deploy) after a held Escape");
         AssertNotPublished(published, "a held Escape");
@@ -621,10 +636,10 @@ public class StopByKeyboardUiTests
         app.ClickMiddleOf(file!);
         Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "File did not open");
         Press(app, VirtualKeyShort.ESCAPE);
-        bool menuOpen = AMenuIsOpen(app);
+        bool menuOpen = !Retry.WhileFalse(() => !AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         bool asked = OpenStopQuestion(app) is not null;
         Measured($"Escape with File open: menu {(menuOpen ? "still open" : "closed")}, question {(asked ? "opened" : "not asked")}, phase \"{Phase(app)}\"");
-        Assert.False(asked, "Escape with the File menu open asked to stop the deploy");
+        AssertAsksNothing(app, "Escape with the File menu open");
         AssertStillDeploying(app, "Escape with the File menu open");
         if (menuOpen) Press(app, VirtualKeyShort.ESCAPE);
 
@@ -633,10 +648,10 @@ public class StopByKeyboardUiTests
         app.RightClickMiddleOf(row);
         Assert.True(Retry.WhileFalse(() => AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the row's menu did not open");
         Press(app, VirtualKeyShort.ESCAPE);
-        menuOpen = AMenuIsOpen(app);
+        menuOpen = !Retry.WhileFalse(() => !AMenuIsOpen(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         asked = OpenStopQuestion(app) is not null;
         Measured($"Escape with a row's context menu open: menu {(menuOpen ? "still open" : "closed")}, question {(asked ? "opened" : "not asked")}");
-        Assert.False(asked, "Escape with a row's context menu open asked to stop the deploy");
+        AssertAsksNothing(app, "Escape with a row's context menu open");
         AssertStillDeploying(app, "Escape with a row's context menu open");
         if (menuOpen) Press(app, VirtualKeyShort.ESCAPE);
 
@@ -653,14 +668,14 @@ public class StopByKeyboardUiTests
             DrivenApp.FocusOn(combo, "the settings' ComboBox");
             Press(app, VirtualKeyShort.ESCAPE);
             Measured($"Escape with a ComboBox focused (\"{combo.Name}\"): question {(OpenStopQuestion(app) is null ? "not asked" : "opened")}");
-            Assert.Null(OpenStopQuestion(app));
+            AssertAsksNothing(app, "Escape with a ComboBox focused");
             try { combo.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
-            Thread.Sleep(600);
-            bool expanded = combo.Patterns.ExpandCollapse.PatternOrDefault?.ExpandCollapseState.ValueOrDefault == ExpandCollapseState.Expanded;
+            bool IsExpanded() => combo.Patterns.ExpandCollapse.PatternOrDefault?.ExpandCollapseState.ValueOrDefault == ExpandCollapseState.Expanded;
+            bool expanded = Retry.WhileFalse(IsExpanded, DrivenApp.LongEnough).Result;
             Press(app, VirtualKeyShort.ESCAPE);
-            bool stillExpanded = combo.Patterns.ExpandCollapse.PatternOrDefault?.ExpandCollapseState.ValueOrDefault == ExpandCollapseState.Expanded;
+            bool stillExpanded = !Retry.WhileFalse(() => !IsExpanded(), DrivenApp.LongEnough).Result;
             Measured($"Escape with a ComboBox open (opened: {expanded}): {(stillExpanded ? "still open" : "closed")}, question {(OpenStopQuestion(app) is null ? "not asked" : "opened")}");
-            Assert.Null(OpenStopQuestion(app));
+            AssertAsksNothing(app, "Escape with a ComboBox open");
         }
         app.SelectSection(Code, 1);
         Assert.Null(OpenStopQuestion(app));

@@ -167,7 +167,7 @@ public sealed class FolderMovedAwayUiTests : IDisposable
         MeetTheMovedFolderAndPressOk(app);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line").AsButton().Invoke();
         MeetTheMovedFolderAndPressOk(app);
-        Assert.NotNull(app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(2)));
+        Assert.NotNull(app.FindOrNull("hiddenPagesLine", DrivenApp.LongEnough));
         Assert.Equal(2, MenuBar.Trail(app).Split('\n').Count(line => line.Contains("working folder not reopened (gone) — a command that needs it")));
         TheFolderIsBack();
     }

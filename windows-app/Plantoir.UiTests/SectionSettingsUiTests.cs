@@ -93,8 +93,10 @@ public class SectionSettingsUiTests
     {
         var element = app.Find(id, id);
         if (element.Patterns.ScrollItem.IsSupported) element.Patterns.ScrollItem.Pattern.ScrollIntoView();
-        Wait.UntilInputIsProcessed();
-        app.ClickMiddleOf(app.Find(id, id));
+        // The page slides there: on screen first, then where it stops.
+        DrivenApp.Until(() => !app.Find(id, id).IsOffscreen, $"{id} was never scrolled into view");
+        DrivenApp.AtRest(() => app.Find(id, id).BoundingRectangle.Bottom, id);
+        app.ClickOnceShown(id, id);
     }
 
     private static void Type(DrivenApp app, string id, string text)
@@ -255,7 +257,7 @@ public class SectionSettingsUiTests
             app.Window.Patterns.Window.Pattern.SetWindowVisualState(size);
             Eventually(() => app.Window.Patterns.Window.Pattern.WindowVisualState.Value == size, $"the window never became {size}");
             Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
-            Wait.UntilInputIsProcessed();
+            Eventually(() => !Preview(app, 1).IsOffscreen, "Section 1's preview was never scrolled into view");
             app.BringToFront();
             double top = AtRest(app), across = Across(app);
 

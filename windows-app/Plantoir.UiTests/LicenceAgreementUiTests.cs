@@ -98,13 +98,13 @@ public class LicenceAgreementUiTests
         Assert.False(AWindowHolds(app, "appMenuBar"), "Enter opened Plantoir with nothing chosen");
         Assert.False(File.Exists(Record(app)));
 
-        app.ClickMiddleOf(app.Find("licenceAgreementDoNotAccept", "the second choice"));
+        app.ClickOnceShown("licenceAgreementDoNotAccept", "the second choice");
         Assert.True(Chosen(app, "licenceAgreementDoNotAccept"));
         Keyboard.Type(VirtualKeyShort.RETURN);
         Assert.False(AWindowHolds(app, "appMenuBar"), "Enter opened Plantoir with \"I do not accept the agreement\" chosen");
         Assert.False(File.Exists(Record(app)));
 
-        app.ClickMiddleOf(app.Find("licenceAgreementAccept", "the first choice"));
+        app.ClickOnceShown("licenceAgreementAccept", "the first choice");
         Assert.True(ContinueCanBePressedBecomes(app, true));
         Keyboard.Type(VirtualKeyShort.RETURN);
         _ = app.FindTopLevel("addCourseButton", "Plantoir's window, on the teacher's courses");

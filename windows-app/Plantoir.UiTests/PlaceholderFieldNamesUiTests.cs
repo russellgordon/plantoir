@@ -72,7 +72,7 @@ public class PlaceholderFieldNamesUiTests
         app.Find("add:Shared folders (all sections)", "the shared folders' + button").AsButton().Invoke();
         AssertNamed(app.Find("addField:Shared folders (all sections)", "the shared folders' add field"),
                     "New folder name", "the list's add field");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         EndToEnd.PressMenuBarItem(app, "Course", "courseRename");
         var rename = MenuBar.Dialog(app, "Course > Rename");

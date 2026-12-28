@@ -118,9 +118,10 @@ public sealed class ClassDatesPressesUiTests : IDisposable
 
     /// <summary>
     /// #1022: with no dates on file, Re-date Classes… asks for them first, and
-    /// its own dialog comes up as Class Dates closes. WinUI refuses a second
-    /// dialog while the first is closing, so it waits its turn. MUST FAIL with
-    /// a dialog that gives up when another still has the place.
+    /// its own dialog comes up once Class Dates has closed. MUST FAIL when that
+    /// dialog is not shown. It does not show the WAITING: a dialog that gave up
+    /// while another had the place came up here all the same (2026-12-28), as
+    /// WinUI had given the place back by then. DialogLineTests has the waiting.
     /// </summary>
     [UiFact]
     public void ReDateClassesComesUpAsClassDatesCloses()

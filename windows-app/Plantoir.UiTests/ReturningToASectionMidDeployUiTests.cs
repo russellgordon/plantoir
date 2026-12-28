@@ -120,12 +120,12 @@ public class ReturningToASectionMidDeployUiTests
         Assert.True(cancel is { IsOffscreen: false }, "the returned deploy's Cancel cannot be reached");
         var items = MenuBar.Open(app, "Section", "sectionDeploy");
         Assert.False(items["sectionDeploy"].IsEnabled, "Section ▸ Deploy… was live mid-deploy on return");
-        MenuBar.Close();
+        MenuBar.Close(app);
         try { EndToEnd.PressMenuBarItem(app, "Section", "sectionDeploy"); }
         catch (Exception refused)
         {
             _output.WriteLine($"the greyed Section ▸ Deploy… could not be pressed: {refused.GetType().Name}");
-            MenuBar.Close();
+            MenuBar.Close(app);
         }
         CopyAPageEscapeUiTests.Front(app);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);

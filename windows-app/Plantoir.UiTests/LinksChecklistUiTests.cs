@@ -85,7 +85,7 @@ public class LinksChecklistUiTests
         app.SelectSection(Code, 1);
         Assert.Null(app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(3)));   // nothing opens by itself (#991)
         app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
-        var classRow = app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(10));
+        var classRow = app.FindOrNull(RowId(ClassPlace), DrivenApp.LongEnough);
         Assert.True(classRow is not null, "Review… did not open the links checklist");
 
         var worksheet = app.Find(RowId(WorksheetPlace), "the worksheet's row").AsCheckBox();

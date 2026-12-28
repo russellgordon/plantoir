@@ -224,7 +224,9 @@ public sealed class ConPtyLongLineTests : IDisposable
         }) { IsBackground = true };
         reader.Start();
         Assert.True(pty.WaitForExit(60_000), "the child finished");
-        Thread.Sleep(300);
+        // The last thing the child prints: once it is here, so is everything before it.
+        DeployedFolderServerTests.WaitFor(() => { lock (raw) return raw.ToString().Contains("Emitted", StringComparison.Ordinal); }, TimeSpan.FromSeconds(60));
+        lock (raw) Assert.Contains("Emitted", raw.ToString());
         pty.ClosePty();
         reader.Join(5000);
 
