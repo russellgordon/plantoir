@@ -393,8 +393,7 @@ struct SectionReDatePlan {
 
     let moves: [ReDatedPage]
 
-    static let curriculumPagesAreLeftAlone: String =
-        "Curriculum pages are left alone — Plantoir dates those itself every time it builds the site."
+    static let curriculumPagesAreLeftAlone: String = AssistWording.curriculumPagesAreLeftAlone
 
     // MARK: - Computed properties
 
@@ -418,7 +417,7 @@ struct SectionReDatePlan {
         lines.append("")
 
         if changesNothing {
-            lines.append("Every page is already on the day it should be.")
+            lines.append(AssistWording.reDatePlanChangesNothing)
             return lines.joined(separator: "\n")
         }
 
@@ -427,12 +426,11 @@ struct SectionReDatePlan {
         }
         lines.append("")
 
-        let word: String = moves.count == 1 ? "page" : "pages"
-        lines.append("\(moves.count) \(word) would move:")
+        lines.append(AssistWording.reDatePagesWouldMove(moves.count))
         var listed: Int = 0
         for move in moves {
             if listed == mostListed {
-                lines.append("…and \(moves.count - listed) more.")
+                lines.append(AssistWording.andSoManyMore(moves.count - listed))
                 break
             }
             switch move.reason {
@@ -442,10 +440,12 @@ struct SectionReDatePlan {
                         page: move.title, to: move.to.text, noun: noun
                     ))
                 } else {
-                    lines.append("“\(move.title)” moves to \(move.to.text).")
+                    lines.append(AssistWording.movesToADay(page: move.title, to: move.to.text))
                 }
             case .broughtBy(let classTitle):
-                lines.append("“\(move.title)” moves to \(move.to.text), with “\(classTitle)”.")
+                lines.append(AssistWording.movesToADay(
+                    page: move.title, to: move.to.text, with: classTitle
+                ))
             case .yearRound:
                 lines.append(AssistWording.movesToTheFirstDay(
                     page: move.title, to: move.to.text, noun: noun
@@ -470,8 +470,7 @@ struct SectionReDatePlan {
             noun: noun
         ))
         if spareDates > 0 {
-            sentences.append("\(spareDates) recorded \(spareDates == 1 ? "date is" : "dates are") "
-                             + "left over at the end.")
+            sentences.append(AssistWording.recordedDatesLeftOver(spareDates))
         }
         if overflowing > 0 {
             sentences.append(AssistWording.pagesWithNoDayOfTheirOwn(

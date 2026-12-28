@@ -42,9 +42,9 @@ enum PlaceholderClassPlanner {
             case .noUnitsInANumberedCourse(let code, let word):
                 return NextClassPlanner.Problem.noUnitsInANumberedCourse(code, word).sentence(noun: noun)
             case .unitOutOfRange:
-                return "A unit number starts at 1."
+                return AssistWording.unitNumberStartsAtOne
             case .dayOutOfRange:
-                return "A day number starts at 1."
+                return AssistWording.dayNumberStartsAtOne
             case .countOutOfRange:
                 return AssistWording.askForAtLeastOneClass(noun: noun)
             case .noTimetable(let code, let number):
@@ -346,7 +346,9 @@ struct PlaceholderClassPlan {
 
         if !alreadyThere.isEmpty {
             lines.append("")
-            lines.append("\(alreadyThere.count) already exist\(alreadyThere.count == 1 ? "s" : "") and \(alreadyThere.count == 1 ? "is" : "are") left alone: \(SectionTimetableStore.list(alreadyThere)).")
+            lines.append(AssistWording.pagesAlreadyThereLeftAlone(
+                SectionTimetableStore.list(alreadyThere), count: alreadyThere.count
+            ))
         }
 
         for problem in PlanProblem.sentences(plannedProblems, noun: noun) {
