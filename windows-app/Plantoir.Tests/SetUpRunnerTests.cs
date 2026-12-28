@@ -344,7 +344,8 @@ public class SetUpRunnerTests : IDisposable
         };
         AssistantSetUpCentre centre = Centre();
 
-        Assert.False(await centre.SetUpAsync(Copilot));
+        // True says only that it was started: how it ended is the row's state.
+        Assert.True(await centre.SetUpAsync(Copilot));
 
         Assert.Equal(AssistantSetUpState.FailedNotAsPublished, centre.StateOf(Copilot));
         Assert.Contains(_trail, line => line.Text.Contains($"{CopilotArchiveName} was not the file its maker published, so it was taken away", StringComparison.Ordinal));
@@ -357,6 +358,7 @@ public class SetUpRunnerTests : IDisposable
         // Try Again, on a better network.
         _world.OnTheWay = bytes => bytes;
         Assert.True(await centre.SetUpAsync(Copilot));
+        Assert.Equal(AssistantSetUpState.InstalledSignedOut, centre.StateOf(Copilot));
     }
 
     /// <summary>No checksum, no download: GitHub's own set-up goes on without one, and Plantoir does not.</summary>
