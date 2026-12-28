@@ -58,7 +58,7 @@ The sidebar is at the left of Plantoir's window. It lists the courses in your wo
 
 Select a course's row to see its settings. Select a section's row to preview or deploy that section.
 
-A section's row can show one small mark at its end. A spinner means the section is being deployed, or its preview is being made. A checkmark means it has been deployed since you last looked at it. Glasses mean its preview is open. A warning triangle means something needs your attention. A clock means a deploy is scheduled. Rest the pointer on a mark to read what it means.
+A section's row can show one small mark at its end. A spinner means the section is being deployed, or its preview is being made. A checkmark means it has been deployed since you last looked at it. Glasses mean its preview is open. A clock means a deploy is scheduled. A triangle with an exclamation mark means that the last preview or deploy found problems, or that Plantoir did not start a scheduled deploy. A circle with an exclamation mark means that a scheduled deploy failed. Rest the pointer on a mark to read what it means.
 
 Courses you keep for reference sit apart, under {{control:referenceCourses}}. They can be sorted into groups. See [Keep a copy of a course for reference](page:keep-for-reference) and [Organise Reference Courses](page:reference-groups).
 

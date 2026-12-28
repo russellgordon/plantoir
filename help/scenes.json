@@ -40,6 +40,18 @@
    "windows": null,
    "raw": false
   },
+  "tips-1": {
+   "page": "tips",
+   "shows": "A tip in the main window, pointing at the part of the window it is about",
+   "labels": [
+    "Close"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "Tips on for the run, by the app's own test argument",
+   "windows": null,
+   "raw": false
+  },
   "tour-example-course-1": {
    "page": "tour-example-course",
    "shows": "Obsidian's file list for EXC2O",
@@ -1342,7 +1354,7 @@
   },
   "problems-1": {
    "page": "problems",
-   "shows": "The sidebar, with the warning symbol on a section's row",
+   "shows": "The sidebar, with the triangle with an exclamation mark on the row of a section whose last preview found problems",
    "labels": [
     "Problems marker"
    ],

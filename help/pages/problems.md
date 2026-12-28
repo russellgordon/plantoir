@@ -14,6 +14,9 @@ keywords:
 - warning
 - warning triangle
 - warning symbol
+- yellow triangle
+- orange triangle
+- red circle
 - error
 - broken
 - repair
@@ -31,16 +34,18 @@ A section's {{control:problemsTab}} tab lists what its last preview or deploy fo
 
 ## The warning beside a section
 
-A section's row in the sidebar shows a warning symbol while its last preview or deploy found at least one problem. Hold the pointer over the symbol and it says:
+A section's row in the sidebar shows a triangle with an exclamation mark while its last preview or deploy found at least one problem. Hold the pointer over the triangle and it says:
 
 {{say:shared-rules#sectionProblems.words.markerHelp}}
 
-The same symbol marks a scheduled deploy that was stopped. The help then names both.
+The same triangle marks a scheduled deploy that Plantoir did not start. If the section has problems too, the help names both.
+
+A circle with an exclamation mark means that a scheduled deploy failed. It shows in place of the triangle. The help says so, and names the problems too if there are any. See [Schedule a deploy for later](page:schedule-deploy).
 
 A row shows one mark at a time, so another mark can take the warning's place for a while. A spinner shows while the section is being deployed or its preview is being made. A checkmark shows after a deploy, until you have looked at the section. Glasses show while its preview is open. When that mark goes, the warning comes back by itself. See [How Plantoir is organised](page:organised).
 
 {{picture:problems-1}}
-alt: The sidebar, with a warning symbol on the row of a section whose last preview found problems.
+alt: The sidebar, with a triangle with an exclamation mark on the row of a section whose last preview found problems.
 
 ## The line about new problems
 
