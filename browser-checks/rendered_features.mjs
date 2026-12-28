@@ -1005,7 +1005,22 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
   if (!within(box.frame, box.stage) || !within(box.frame, box.figure) || Math.abs(ratio - wanted) / wanted > 0.03) {
     return { fail: `cropped: the frame is ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, not the simulation's shape (${wanted.toFixed(3)} wide to 1 high), or reaches outside its box, so PhET's logo may be out of view` }
   }
-  return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, PhET's credit line under it)` }
+  // PhET stops a click on a greyed control in its hidden list for screen
+  // readers with an inline handler, which a host's policy can refuse (#1230).
+  // Each greyed control is sent the click a screen reader sends.
+  const greyed = await waitInPage(frame, () => {
+    const controls = Array.from(document.querySelectorAll('[onclick="return false"]'))
+    if (controls.length === 0) return null
+    let stopped = 0
+    const note = (event) => { if (event.defaultPrevented) stopped += 1 }
+    window.addEventListener("click", note)
+    for (const control of controls) control.click()
+    window.removeEventListener("click", note)
+    return { all: controls.length, stopped }
+  }, 30000)
+  if (!greyed) return { fail: "greyed controls: the simulation marked none in its list for screen readers, so nothing shows whether they stay off" }
+  if (greyed.stopped !== greyed.all) return { fail: `greyed controls: a click got through to ${greyed.all - greyed.stopped} of the simulation's ${greyed.all} greyed controls (the policy its files are sent refuses PhET's onclick="return false")` }
+  return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, ${greyed.all} greyed controls stayed off when clicked, PhET's credit line under it)` }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.

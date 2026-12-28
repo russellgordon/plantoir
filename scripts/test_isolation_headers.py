@@ -179,6 +179,32 @@ class BlockTests(unittest.TestCase):
         self.assertEqual(text.count(netlify_badge.MANAGED_MARKER), 1)
         self.assertEqual(text.count("Content-Security-Policy:"), 1)
 
+    def test_a_simulations_two_rules_both_stay_and_its_policy_is_the_last_one(self):
+        # #1230: static/phet/ is named by the live-input block (COEP) and by
+        # the badge rule's second block (its policy). Netlify sends the last
+        # policy that matches, so ours must come after everything else.
+        self.make_site()
+        folder = self.site.root / "static" / "phet" / "gas-properties"
+        folder.mkdir(parents=True)
+        (folder / "index.html").write_text("<script>2+2;</script>", encoding="utf-8")
+        for _ in range(2):
+            isolation_headers.write_isolation_headers(self.site.root, "netlify")
+            netlify_badge.write_netlify_headers_file(self.site.root)
+        text = self.site.headers()
+        self.assertEqual(text.count("/static/phet/*\n  Cross-Origin-Embedder-Policy: require-corp\n"), 1)
+        self.assertEqual(text.count("/static/phet/*\n  Content-Security-Policy: "), 1)
+        self.assertEqual(text.count("Content-Security-Policy:"), 2)
+        self.assertTrue(text.splitlines()[-1].startswith("  Content-Security-Policy: "))
+        self.assertEqual(text.splitlines()[-2], "/static/phet/*")
+
+    def test_a_cloudflare_site_with_a_simulation_gets_no_policy(self):
+        self.make_site()
+        folder = self.site.root / "static" / "phet" / "gas-properties"
+        folder.mkdir(parents=True)
+        (folder / "index.html").write_text("<script>2+2;</script>", encoding="utf-8")
+        isolation_headers.write_isolation_headers(self.site.root, "cloudflare")
+        self.assertNotIn("Content-Security-Policy", self.site.headers())
+
     def test_no_live_page_takes_the_block_out_and_leaves_the_rest(self):
         self.make_site()
         isolation_headers.write_isolation_headers(self.site.root, "netlify")

@@ -68,15 +68,19 @@ function patternMatches(pattern, path) {
 }
 
 // The headers a host would send for `path`: every matching block's, in the
-// file's order (Netlify sends each; a name given twice is joined with ", ",
-// which is how Netlify combines them).
+// file's order. A name two BLOCKS set is sent once, with the later block's
+// value alone, as Netlify does (measured 2026-12-28 on a test site, a narrow
+// rule before and after `/*`, #1230). A name given twice inside ONE block is
+// joined with ", ", as Netlify's documentation says.
 export function headersFor(blocks, path) {
   const found = {}
   for (const block of blocks) {
     if (!patternMatches(block.pattern, path)) continue
+    const own = {}
     for (const [name, value] of block.headers) {
-      found[name] = name in found ? `${found[name]}, ${value}` : value
+      own[name] = name in own ? `${own[name]}, ${value}` : value
     }
+    Object.assign(found, own)
   }
   return found
 }
