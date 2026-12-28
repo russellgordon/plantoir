@@ -640,8 +640,20 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
         if WorkspaceModel.isRunningTests {
             return
         }
+        let alert: NSAlert = heldAlert(work: work)
+        alert.layout()
+        alert.window.center()
+        alert.window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        heldNotice = alert
+    }
+
+    /// The held notice, built but not shown, so a test can press its Help
+    /// button.
+    func heldAlert(work: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .updateWaitsForWork)
+        alert.wearHelp(opening: .updates)
         alert.messageText = UpdateWording.heldTitle(work: work)
         // In the one state where a quit cannot be stopped from installing,
         // the notice must not promise that it sets the update aside
@@ -655,11 +667,7 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
         let button: NSButton = alert.buttons[0]
         button.target = self
         button.action = #selector(closeHeldNotice)
-        alert.layout()
-        alert.window.center()
-        alert.window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-        heldNotice = alert
+        return alert
     }
 
     @objc private func closeHeldNotice() {
@@ -672,12 +680,18 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
         if WorkspaceModel.isRunningTests {
             return
         }
+        AppUpdates.needsAdministratorAlert().runModal()
+    }
+
+    /// The refusal, built but not shown.
+    static func needsAdministratorAlert() -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .updateNeedsAnAdministrator)
+        alert.wearHelp(opening: .updates)
         alert.messageText = UpdateWording.needsAdministratorTitle
         alert.informativeText = UpdateWording.needsAdministratorExplanation
         alert.addButton(withTitle: UpdateWording.okButton)
-        alert.runModal()
+        return alert
     }
 
     /// The session is over however it ended: nothing is prepared any more.

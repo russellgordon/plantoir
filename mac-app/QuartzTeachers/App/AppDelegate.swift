@@ -525,6 +525,7 @@ extension AppDelegate {
         alert.wearLook(of: changesAPassword ? .quitWhileAPasswordIsChanging : .quitWhileWorkIsUnderWay)
         alert.messageText = QuitConfirmation.title(about: workUnderWay)
         alert.informativeText = QuitConfirmation.explanation()
+        alert.wearHelp(opening: .quitting)
         // A row for each thing when several kinds of work are under way
         // (ruling 207). Alerts: "Append a custom view if it's necessary to
         // provide additional information."

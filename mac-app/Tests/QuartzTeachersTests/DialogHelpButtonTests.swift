@@ -8,7 +8,8 @@ import XCTest
 /// (#886). The outline's `opensFrom` lines are the one list both apps read:
 /// a line added there for a sheet fails here until the sheet has its button.
 ///
-/// A system alert is not a sheet: the "alert:" lines are not looked at.
+/// Every `NSAlert` it gives a page (the "alert:" lines) has the system's own
+/// Help button, which opens that page too.
 @MainActor
 final class DialogHelpButtonTests: XCTestCase {
 
@@ -155,6 +156,11 @@ final class DialogHelpButtonTests: XCTestCase {
 
     /// The outline's "sheet:" lines, each with its page's id.
     static func sheetLines() throws -> [String: String] {
+        return try outlineLines(startingWith: "sheet: ")
+    }
+
+    /// The outline's lines that start with `kind`, each with its page's id.
+    static func outlineLines(startingWith kind: String) throws -> [String: String] {
         let data: Data = try Data(
             contentsOf: SettingsHelpButtonTests.repositoryRoot().appendingPathComponent("help/outline.json")
         )
@@ -164,7 +170,7 @@ final class DialogHelpButtonTests: XCTestCase {
             for page in try XCTUnwrap(section["pages"] as? [[String: Any]]) {
                 let lines: [String] = page["opensFrom"] as? [String] ?? []
                 for line in lines {
-                    if !line.hasPrefix("sheet: ") {
+                    if !line.hasPrefix(kind) {
                         continue
                     }
                     XCTAssertNil(found[line], "the outline gives \(line) two pages")
@@ -315,11 +321,13 @@ final class DialogHelpButtonTests: XCTestCase {
     /// Every page a button can open is in the outline, and is written.
     func testEveryPageAButtonOpensIsWritten() throws {
         var pagesGiven: Set<String> = []
-        for page in try DialogHelpButtonTests.sheetLines().values {
-            pagesGiven.insert(page)
+        for kind in ["sheet: ", "alert: "] {
+            for page in try DialogHelpButtonTests.outlineLines(startingWith: kind).values {
+                pagesGiven.insert(page)
+            }
         }
         for page in DialogHelpPage.allCases {
-            XCTAssertTrue(pagesGiven.contains(page.rawValue), "the outline gives no sheet the page \(page.rawValue)")
+            XCTAssertTrue(pagesGiven.contains(page.rawValue), "the outline gives no sheet or alert the page \(page.rawValue)")
             XCTAssertTrue(SettingsHelpButtonTests.isWritten(page.rawValue), "\(page.rawValue) is not written")
         }
     }
@@ -386,6 +394,90 @@ final class DialogHelpButtonTests: XCTestCase {
         }
         files.sort()
         XCTAssertEqual(files, DialogHelpButtonTests.filesWithTheSystemsButton, "use DialogHelpButton in a sheet")
+    }
+
+    // MARK: - Tests: the system alerts
+
+    /// Each alert the outline names, as the app makes it, by its line there.
+    static func alerts() -> [String: NSAlert] {
+        return [
+            "alert: the update held notice (NSAlert, AppUpdates.showHeldNotice)":
+                AppUpdates.shared.heldAlert(work: "deploying EXC2O Section 1"),
+            "alert: needs an administrator (NSAlert, AppUpdates.showNeedsAdministrator)": AppUpdates.needsAdministratorAlert(),
+            "alert: the quit question (NSAlert, AppDelegate)": AppDelegate.quitAlert(about: "deploying EXC2O Section 1"),
+            "alert: what to include (NSAlert, ProblemReportCommands.askWhatToInclude)":
+                ProblemReportPresenter.whatToIncludeAlert(after: nil),
+            "alert: nothing to report yet (NSAlert)": ProblemReportPresenter.nothingYetAlert(),
+            "alert: the report could not be saved (NSAlert)": ProblemReportPresenter.couldNotSaveAlert(),
+        ]
+    }
+
+    /// The system's Help buttons in `view` and everything inside it.
+    static func helpButtons(in view: NSView?) -> [NSButton] {
+        guard let view else {
+            return []
+        }
+        var found: [NSButton] = []
+        if let button = view as? NSButton, button.bezelStyle == NSButton.BezelStyle.helpButton {
+            found.append(button)
+        }
+        for child in view.subviews {
+            found.append(contentsOf: helpButtons(in: child))
+        }
+        return found
+    }
+
+    /// Every alert the outline names has one Help button to be seen, and
+    /// pressing it opens the page the outline gives it. Nothing else holds
+    /// the alert's delegate here, so one let go of too soon fails.
+    func testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage() throws {
+        let outline: [String: String] = try DialogHelpButtonTests.outlineLines(startingWith: "alert: ")
+        XCTAssertFalse(outline.isEmpty, "the outline was not read")
+        let alerts: [String: NSAlert] = DialogHelpButtonTests.alerts()
+        for line in alerts.keys {
+            XCTAssertNotNil(outline[line], "the outline no longer has \(line)")
+        }
+        defer {
+            AlertHelp.pagesAskedFor = nil
+        }
+        for (line, page) in outline {
+            guard let alert = alerts[line] else {
+                XCTFail("the outline gives \(line) the page \(page): give that alert its Help button, and a line here")
+                continue
+            }
+            let askedFor: HelpPagesAskedFor = HelpPagesAskedFor()
+            AlertHelp.pagesAskedFor = askedFor
+            alert.layout()
+            let buttons: [NSButton] = DialogHelpButtonTests.helpButtons(in: alert.window.contentView)
+            XCTAssertEqual(buttons.count, 1, "\(line) does not have one Help button")
+            guard let help = buttons.first else {
+                continue
+            }
+            XCTAssertFalse(help.isHiddenOrHasHiddenAncestor, line)
+            XCTAssertTrue(help.isEnabled, line)
+            XCTAssertTrue(help.keyEquivalent.isEmpty, "\(line): Help takes a key")
+            help.performClick(nil)
+            XCTAssertEqual(askedFor.ids, [page], line)
+        }
+    }
+
+    /// What puts each alert up shows the one that is made, and so tested,
+    /// above.
+    func testTheAlertsShownAreTheOnesWithAHelpButton() throws {
+        let app: URL = TextFieldStyleScanTests.viewsURL().deletingLastPathComponent().appendingPathComponent("App")
+        let shown: [(file: String, call: String)] = [
+            ("AppUpdates.swift", "let alert: NSAlert = heldAlert(work: work)"),
+            ("AppUpdates.swift", "AppUpdates.needsAdministratorAlert().runModal()"),
+            ("AppDelegate.swift", "let alert: NSAlert = quitAlert(about: workUnderWay)"),
+            ("ProblemReportCommands.swift", "let alert: NSAlert = whatToIncludeAlert(after: run)"),
+            ("ProblemReportCommands.swift", "nothingYetAlert().runModal()"),
+            ("ProblemReportCommands.swift", "couldNotSaveAlert().runModal()"),
+        ]
+        for one in shown {
+            let source: String = try String(contentsOf: app.appendingPathComponent(one.file), encoding: .utf8)
+            let code: String = TextFieldStyleScanTests.codeWithoutComments(source)
+            XCTAssertEqual(DialogHelpButtonTests.timesSaid(one.call, in: code), 1, "\(one.file): \(one.call)")
+        }
     }
 
     // MARK: - Tests: the sheets that are several
