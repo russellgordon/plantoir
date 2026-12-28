@@ -208,8 +208,12 @@ final class OneRedMarkTests: XCTestCase {
             CourseActivity.reset()
         }
 
-        let refused: AnyView = renameFolderSheet(on: page, newName: "")
-        XCTAssertGreaterThan(try colouredPixels(in: refused), 20, "a refused name is not red")
+        // The box is marked in red for any refused name, so its sentence is
+        // told apart by its length: other words, another amount of red.
+        let empty: Int = try colouredPixels(in: renameFolderSheet(on: page, newName: ""))
+        let withASlash: Int = try colouredPixels(in: renameFolderSheet(on: page, newName: "Ideas/More"))
+        XCTAssertGreaterThan(empty, 20, "a refused name is not marked")
+        XCTAssertNotEqual(empty, withASlash, "a refused name's sentence is not red")
     }
 
     /// The Rename Folder sheet, asking `page` what Course Settings has its
