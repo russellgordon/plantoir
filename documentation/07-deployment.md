@@ -6473,11 +6473,14 @@ idle-slept", which on battery comes sooner. So:
   sentence and does not read on from "at that moment this Mac must be:". His
   words are unchanged.)
 - the assistant's two sentences — the `schedule_deploy` card and the answer
-  after setting one (`AssistToolRunner.awakeThenWithTheLidOpen`) — say "on and
+  after setting one (`AssistWording.awakeThenOnThisPlatform`) — say "on and
   awake then, with the lid open." They do not carry the battery line, so the
   dialog and the assistant differ by that one line, which was Russell's call.
-  Neither is in `AssistWording` or any contract (ruling 6: not lifted this
-  batch), so no contract moved.
+  Since rulings 283.2 and 211.19 (2026-12-27) both are contract entries both
+  apps read: `scheduleDeployCard`, and `scheduledDeployNeedsTheComputerAwake`,
+  which ends "To cancel the deploy, ask me." "Mac" or "PC", and a PC's "and you
+  signed in", are put in by each app (`shared-rules.json` →
+  `specialNames.platformWording`, `machine` and `awakeThen`).
 - Pinned: `ScheduledDeployTests.testThePlanSaysWhatMustBeTrueOfTheMac` (the
   absence of "plugged in", the battery line present) and
   `AssistSettingsFreshnessTests.testTheCardAndTheAnswerNeverAskForACable`.

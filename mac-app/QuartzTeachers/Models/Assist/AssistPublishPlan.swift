@@ -1905,7 +1905,9 @@ enum AssistPublishPlanner {
 /// assistant reads the reason out and can correct itself.
 enum AssistToolRefusal: LocalizedError, Equatable {
     case noWorkingFolder
-    case noSuchCourse(String)
+    /// The code that was given, and every course that is here, so the
+    /// sentence can list them (ruling 283.1).
+    case noSuchCourse(String, courses: [String])
     case noSuchSection(String, Int)
     /// A call named no section, and the course has none or more than one, so
     /// there is no one section it can mean (#865). Carries the course's
@@ -1957,14 +1959,14 @@ enum AssistToolRefusal: LocalizedError, Equatable {
         switch self {
         case .noWorkingFolder:
             return "No working folder is open, so there is nothing to look at."
-        case .noSuchCourse(let code):
+        case .noSuchCourse(let code, let courses):
             // An EMPTY code is no course named at all (issue #198): only an
             // MCP caller can send one, and naming "“”" as a course that is
             // not here is false and reads as blaming the teacher.
             if code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return AssistWording.noCourseNamed
             }
-            return "There is no course called “\(code)” in this working folder."
+            return AssistWording.noSuchCourse(code, courses: courses)
         case .noSuchSection(let code, let number):
             return "\(code) has no Section \(number)."
         case .noSectionNamed(let code, let numbers):
@@ -1998,9 +2000,9 @@ enum AssistToolRefusal: LocalizedError, Equatable {
                 weekday: day.weekdayName, date: day.text, code: code, number: number
             )
         case .unreadableDate(let raw, let which):
-            return "“\(raw)” isn't a date \(which) can use. Give it as YYYY-MM-DD, for example 2026-09-15."
+            return AssistWording.unreadableDate(raw, for: which)
         case .unreadableTime(let raw):
-            return "“\(raw)” isn't a time I can read. Use YYYY-MM-DD HH:MM, for example 2026-09-09 06:30."
+            return AssistWording.unreadableTime(raw)
         case .nothingNamed:
             return "No pages and no dates were given, so there is nothing to change."
         case .openEndedPublish(let day):

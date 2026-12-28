@@ -516,9 +516,7 @@ final class AssistToolRunner {
             let raw: String = text("when", in: arguments)
             let when: String = AssistToolRunner.moment(named: raw)
                 .map { moment in ScheduledDeploy.dayAndTimeText(moment) } ?? raw
-            let card: String = "Set this Mac to deploy \(code)\(sectionWords) to \(destination) at \(when). "
-                 + "It has to be " + AssistToolRunner.awakeThenWithTheLidOpen + " "
-                 + "Plantoir cannot wake it up."
+            let card: String = AssistWording.scheduleDeployCard(code + sectionWords, to: destination, at: when)
             // The deploy this one would replace, if there is one (issue #195).
             // The card is the only moment before anything is written, so it is
             // the only place the teacher can still change their mind about it.
@@ -1052,10 +1050,7 @@ final class AssistToolRunner {
         // answer when it is bad news.
         if !orphans.isEmpty {
             var lines: [String] = []
-            let word: String = orphans.count == 1 ? "page is" : "pages are"
-            lines.append("\(orphans.count) visible \(word) linked from nowhere. Students can still "
-                         + "reach these through the site's explorer, and no publish or hide rule "
-                         + "that follows links will ever touch them:")
+            lines.append(AssistWording.visiblePagesLinkedFromNowhere(orphans.count))
             var listed: Int = 0
             for page in orphans {
                 if listed == AssistToolRunner.mostListed {
@@ -1452,8 +1447,10 @@ final class AssistToolRunner {
         let pages: [ClassPageSummary] = AssistPublishPlanner.classPages(inUnit: unit, from: all)
         if pages.isEmpty {
             return AssistToolOutcome.couldNotRead(
-                "I can't find any class pages in \(unitWord) \(unit) of \(located.course.code) "
-                + "Section \(located.sectionNumber)."
+                AssistWording.noClassPagesInTheUnit(
+                    unitWord: unitWord, unit: unit,
+                    in: "\(located.course.code) Section \(located.sectionNumber)"
+                )
             )
         }
 
@@ -1575,8 +1572,10 @@ final class AssistToolRunner {
         )
         if pages.isEmpty {
             return AssistToolOutcome.refused(
-                "I can't find any class pages in \(unitWord) \(unit) of \(located.course.code) "
-                + "Section \(located.sectionNumber)."
+                AssistWording.noClassPagesInTheUnit(
+                    unitWord: unitWord, unit: unit,
+                    in: "\(located.course.code) Section \(located.sectionNumber)"
+                )
             )
         }
         // Highest day first to take a unit down; Day 1 first to put it up.
@@ -2255,14 +2254,6 @@ final class AssistToolRunner {
     private static let backedUpNote: String =
         "The course was backed up before this conversation changed anything, so this can also be "
       + "undone from Plantoir's Backups list."
-
-    /// What has to be true of this Mac when a scheduled deploy runs, in the
-    /// schedule card and in the answer after setting one (#521). Not "plugged
-    /// in if it is a laptop", said until #521: launchd runs the job on battery,
-    /// so being awake is what the deploy needs. Named here rather than in
-    /// `AssistWording` on purpose (the director's ruling 6, 2026-10-16): no
-    /// contract holds it, and Windows words its own.
-    static let awakeThenWithTheLidOpen: String = "on and awake then, with the lid open."
 
     /// How a publish or a hide of named pages ends (`carryOut`), for the
     /// model: what it changed, and that nothing reached students. The
@@ -4595,8 +4586,7 @@ final class AssistToolRunner {
         }
         return AssistToolOutcome.wrote(
             summary,
-            detail: summary + "\n\nThis Mac has to be " + AssistToolRunner.awakeThenWithTheLidOpen + " "
-                  + "Plantoir cannot wake it up. Say the word and I'll cancel it."
+            detail: summary + "\n\n" + AssistWording.scheduledDeployNeedsTheComputerAwake()
         )
     }
 
@@ -4697,11 +4687,11 @@ final class AssistToolRunner {
 
         guard let remembered else {
             askForTheTimetable(courseCode: located.course.code, sectionNumber: located.sectionNumber)
-            let asking: String = "I don't know when \(where_) meets yet. "
+            let asking: String = AssistWording.doNotKnowWhenItMeets(where_) + " "
                                + AssistWording.mayIAskForYourDates
             // The teacher's copy in the course's own noun (#267); the model's
             // as it always was.
-            let askingTheTeacher: String = "I don't know when \(where_) meets yet. "
+            let askingTheTeacher: String = AssistWording.doNotKnowWhenItMeets(where_) + " "
                 + AssistWording.mayIAskForYourDates(for: located.course.configuration.classNoun)
             return AssistToolOutcome(summary: askingTheTeacher, detail: asking, shouldContinue: false)
         }
@@ -7522,9 +7512,7 @@ final class AssistToolRunner {
             if asked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return AssistToolOutcome.couldNotRead(AssistWording.noCourseNamed)
             }
-            return AssistToolOutcome.couldNotRead(
-                "There is no course called “\(asked)” in this working folder."
-            )
+            return AssistToolOutcome.couldNotRead(AssistWording.noSuchCourse(asked, courses: courseCodesHere()))
         }
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return AssistToolOutcome.couldNotRead("No working folder is open.")
@@ -8615,9 +8603,19 @@ final class AssistToolRunner {
             }
         }
         guard let course else {
-            return .failure(.noSuchCourse(code))
+            return .failure(.noSuchCourse(code, courses: courseCodesHere()))
         }
         return .success(course)
+    }
+
+    /// Every course in the working folder, each by the name a tool is called
+    /// with, for the sentence about a course that is not here (ruling 283.1).
+    private func courseCodesHere() -> [String] {
+        var codes: [String] = []
+        for course in coursesAsSavedNow {
+            codes.append(course.code)
+        }
+        return codes
     }
 
     private func locate(_ arguments: [String: Any]) -> Result<Located, AssistToolRefusal> {

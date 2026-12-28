@@ -1809,7 +1809,7 @@ final class AssistToolRunnerTests: XCTestCase {
             "read_remembered_timetable", arguments: ["course": "ICS3U", "section": 1]
         ))
         XCTAssertEqual(
-            outcome.summary, "I don't know when ICS3U Section 1 meets yet. " + AssistWording.mayIAskForYourDates
+            outcome.summary, "I don’t know when ICS3U Section 1 meets yet. " + AssistWording.mayIAskForYourDates
         )
         let offer = try XCTUnwrap(SectionSchedulePrompt.shared.offer)
         XCTAssertEqual(offer.reason, "", "the offer has a line that says nothing is on file")
@@ -2564,7 +2564,7 @@ final class AssistToolRunnerTests: XCTestCase {
         let outcome: AssistToolOutcome = await made.runner.run(call: call(
             "unpublish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 9"]
         ))
-        XCTAssertTrue(outcome.summary.contains("can't find any class pages in Unit 9"),
+        XCTAssertTrue(outcome.summary.contains("can’t find any class pages in Unit 9 of ICS3U Section 1."),
                       outcome.summary)
     }
 
@@ -5202,7 +5202,9 @@ final class AssistToolRunnerTests: XCTestCase {
             "schedule_deploy",
             arguments: ["course": "ICS3U", "section": 1, "when": "half six tomorrow"]
         ))
-        XCTAssertTrue(unreadable.summary.contains("isn't a time I can read"))
+        XCTAssertTrue(unreadable.summary.contains(
+            "“half six tomorrow” isn’t a time I can read. Use YYYY-MM-DD HH:MM, for example 2026-09-09 06:30."
+        ), unreadable.summary)
     }
 
     /// A course the teacher does not have is a sentence, not a stack trace.

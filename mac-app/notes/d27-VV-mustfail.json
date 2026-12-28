@@ -1,0 +1,134 @@
+[
+ {
+  "row": 1,
+  "what": "the list of courses goes from the sentence about a course that is not here",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "return opening + \"The courses here are",
+  "replace": "return opening + \"Your courses are",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testACourseThatIsNotHereListsTheCoursesThatAre"
+ },
+ {
+  "row": 2,
+  "what": "with one course the end is not the one-course end",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "if courses.count == 1 {",
+  "replace": "if courses.count == 0 {",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testACourseThatIsNotHereNamesTheOnlyCourse"
+ },
+ {
+  "row": 3,
+  "what": "with no courses the sentence about the course is said too",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "if courses.isEmpty {\n            return noCoursesYet",
+  "replace": "if courses.isEmpty {\n            return \"There is no course called “\\(code)” in this working folder. \" + noCoursesYet",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testAFolderWithNoCoursesSaysOnlyThat"
+ },
+ {
+  "row": 4,
+  "what": "the back-up types its own sentence again",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "AssistWording.noSuchCourse(asked, courses: courseCodesHere())",
+  "replace": "\"There is no course called “\\(asked)” in this working folder.\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testACourseThatIsNotHereListsTheCoursesThatAre"
+ },
+ {
+  "row": 5,
+  "what": "how to cancel is said the old way",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "\"To cancel the deploy, ask me.\"",
+  "replace": "\"Say the word and I’ll cancel it.\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testThisAppSaysTheMacsForms"
+ },
+ {
+  "row": 6,
+  "what": "the answer after setting a deploy leaves the sentence out",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "detail: summary + \"\\n\\n\" + AssistWording.scheduledDeployNeedsTheComputerAwake()",
+  "replace": "detail: summary + \"\\n\\nThis Mac has to be \" + AssistWording.awakeThenOnThisPlatform",
+  "classes": [
+   "AssistSettingsFreshnessTests"
+  ],
+  "mustFail": "testTheCardAndTheAnswerNeverAskForACable"
+ },
+ {
+  "row": 7,
+  "what": "the card names the computer another way",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "return \"Set this \\(machine) to deploy",
+  "replace": "return \"Set your \\(machine) to deploy",
+  "classes": [
+   "AssistSettingsFreshnessTests"
+  ],
+  "mustFail": "testTheCardAndTheAnswerNeverAskForACable"
+ },
+ {
+  "row": 8,
+  "what": "Settings without its part",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "\"Plantoir ▸ Settings ▸ Assistant\"",
+  "replace": "\"Plantoir ▸ Settings\"",
+  "classes": [
+   "AssistPlanModeTests"
+  ],
+  "mustFail": "testTheExplanationIsTheSameOnBothAndPointsAtTheSetting"
+ },
+ {
+  "row": 9,
+  "what": "a time that cannot be read, without the example",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "Use YYYY-MM-DD HH:MM, for example 2026-09-09 06:30.\"",
+  "replace": "Use YYYY-MM-DD HH:MM.\"",
+  "classes": [
+   "AssistWordingBothComputersTests"
+  ],
+  "mustFail": "testATimeAndADateThatCannotBeRead"
+ },
+ {
+  "row": 10,
+  "what": "a straight apostrophe in the unit with no class pages",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "\"I can’t find any class pages",
+  "replace": "\"I can't find any class pages",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testAUnitThatDoesNotExistIsRefusedInWords"
+ },
+ {
+  "row": 11,
+  "what": "a straight apostrophe where a section's days are not known",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "\"I don’t know when",
+  "replace": "\"I don't know when",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testOnlyACommandThatNeedsTheDatesSaysWhy"
+ },
+ {
+  "row": 12,
+  "what": "a straight apostrophe in the pages linked from nowhere",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingBothComputers.swift",
+  "find": "the site’s explorer",
+  "replace": "the site's explorer",
+  "classes": [
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ }
+]
