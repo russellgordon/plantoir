@@ -792,9 +792,9 @@ final class AssistToolRunner {
         let where_: String = "\(located.course.code) Section \(located.sectionNumber)"
         if paths.isEmpty {
             let reason: String = filter.isEmpty
-                ? "\(where_) has no pages."
-                : "No page in \(where_) matches “\(filter)”."
-            return AssistToolOutcome.read("Nothing matched in \(where_).", detail: reason)
+                ? AssistWording.sectionHasNoPages(where_)
+                : AssistWording.noPageMatches(filter, in: where_)
+            return AssistToolOutcome.read(AssistWording.nothingMatchedInASection(where_), detail: reason)
         }
 
         var listed: [String] = []
@@ -810,8 +810,7 @@ final class AssistToolRunner {
                     + "Pass `matching` to narrow this down."
         }
 
-        let word: String = paths.count == 1 ? "page" : "pages"
-        return AssistToolOutcome.read("Found \(paths.count) \(word) in \(where_).", detail: detail)
+        return AssistToolOutcome.read(AssistWording.foundPages(paths.count, in: where_), detail: detail)
     }
 
     private func readPage(_ arguments: [String: Any]) -> AssistToolOutcome {
@@ -1025,17 +1024,16 @@ final class AssistToolRunner {
         let missed: [AssistSectionPage] = graph.visiblePagesLinkedButMissed(leavingOut: neverInTheAudit)
 
         let visible: Int = graph.visiblePageCount
-        let pageWord: String = visible == 1 ? "page" : "pages"
         var paragraphs: [String] = []
-        paragraphs.append("Students would see \(visible) \(pageWord) in "
-                          + "\(located.course.code) Section \(located.sectionNumber).")
+        paragraphs.append(AssistWording.studentsWouldSee(
+            visible, in: "\(located.course.code) Section \(located.sectionNumber)"
+        ))
 
         if dangling.isEmpty {
             paragraphs.append(AssistWording.everyLinkWorks)
         } else {
             var lines: [String] = []
-            let word: String = dangling.count == 1 ? "link" : "links"
-            lines.append("\(dangling.count) \(word) would take a student to a page that isn't there:")
+            lines.append(AssistWording.linksToAPageThatIsNotThere(dangling.count))
             var listed: Int = 0
             for link in dangling {
                 if listed == AssistToolRunner.mostListed {
@@ -1045,8 +1043,7 @@ final class AssistToolRunner {
                 lines.append("• \(link.fromRelativePath)  →  \(link.toTitle)  (hidden)")
                 listed += 1
             }
-            lines.append("Either publish the page each one points at, or take the link off "
-                         + "the page that points at it.")
+            lines.append(AssistWording.eitherPublishOrTakeTheLinkOff)
             paragraphs.append(lines.joined(separator: "\n"))
         }
 
@@ -1094,17 +1091,15 @@ final class AssistToolRunner {
         // is SERVED. So a teacher looking at a finished preview was told their
         // pages would appear "once any rebuild in progress finishes", about a
         // rebuild that had finished minutes ago.
-        let these: String = visible == 1 ? "this page" : "these \(visible) pages"
         let window = sectionWindow(for: located.course, sectionNumber: located.sectionNumber)
         switch window?.previewState() ?? .notRunning {
         case .building:
-            paragraphs.append("The preview is building now, and will show \(these) when it finishes.")
+            paragraphs.append(AssistWording.previewIsBuildingNow(showing: visible))
         case .showing:
             // Nothing. They are looking at it.
             break
         case .notRunning:
-            paragraphs.append("Nothing is being previewed at the moment. Say “Preview” if you "
-                              + "would like to look the section over.")
+            paragraphs.append(AssistWording.nothingIsBeingPreviewed)
         }
 
         let answer: String = paragraphs.joined(separator: "\n\n")
@@ -1173,7 +1168,7 @@ final class AssistToolRunner {
                 return frontPageOnly
             }
             return AssistToolOutcome.planned(
-                "Worked out what publishing the class on \(planned.day.text) would do.",
+                AssistWording.workedOutPublishingAClassOnADay(planned.day.text),
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1335,7 +1330,7 @@ final class AssistToolRunner {
                 return planWithNothingToDo(already, located: planned.located)
             }
             return AssistToolOutcome.planned(
-                "Worked out what publishing those pages would do.",
+                AssistWording.workedOutPublishingPages,
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1517,7 +1512,7 @@ final class AssistToolRunner {
         if publishing {
             lines.append(AssistWording.planLinkedPagesArePublishedToo)
         } else {
-            lines.append("Pages only they use come down too; anything still needed stays.")
+            lines.append(AssistWording.planPagesOnlyTheyUseComeDown)
         }
 
         return AssistToolOutcome.planned(
@@ -3885,8 +3880,9 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(nothing, detail: found.plan.describe())
             }
             return AssistToolOutcome.planned(
-                "Worked out what getting \(found.located.course.code) Section "
-                    + "\(found.located.sectionNumber) ready for the start of the year would do.",
+                AssistWording.workedOutTheStartOfTheYear(
+                    course: found.located.course.code, section: "\(found.located.sectionNumber)"
+                ),
                 plan: found.plan.describe()
             )
         }
@@ -4527,7 +4523,7 @@ final class AssistToolRunner {
         }
         return AssistToolOutcome.planned(
             asked.plan.isSchedulable
-                ? "Worked out what scheduling that deploy would mean."
+                ? AssistWording.workedOutSchedulingADeploy
                 : "That deploy cannot be scheduled.",
             plan: lines.joined(separator: "\n"),
             card: teachersLines.joined(separator: "\n")
@@ -4550,7 +4546,7 @@ final class AssistToolRunner {
         // at the scheduled moment, with nobody there to answer it.
         if let problem = asked.plan.problem {
             ScheduledDeploy.noteRefusedBeforeAnythingWasWritten(plan: asked.plan, course: asked.located.course)
-            return AssistToolOutcome.refused("Nothing was scheduled. \(problem)")
+            return AssistToolOutcome.refused("\(AssistWording.nothingWasScheduled) \(problem)")
         }
 
         // What this is about to replace, read BEFORE it goes (issue #195).
@@ -4573,7 +4569,7 @@ final class AssistToolRunner {
             maker: undoMaker(ScheduledDeploy.setActionKey),
             runner: launchControl
         ) {
-            return AssistToolOutcome.refused("Nothing was scheduled. \(problem)")
+            return AssistToolOutcome.refused("\(AssistWording.nothingWasScheduled) \(problem)")
         }
 
         // Ask whether Plantoir may tell the teacher how it went (#212), the
@@ -4639,11 +4635,10 @@ final class AssistToolRunner {
                     runner: launchControl
                 )
             }
+            let place: String = "\(located.course.code) Section \(located.sectionNumber)"
             return AssistToolOutcome.wrote(
-                "There is no deploy scheduled for \(located.course.code) Section "
-                + "\(located.sectionNumber).",
-                detail: "There is no deploy scheduled for \(located.course.code) Section "
-                      + "\(located.sectionNumber), so there was nothing to call off."
+                AssistWording.noDeployScheduled(place),
+                detail: AssistWording.noDeployScheduledSoNothingToCallOff(place)
             )
         }
 
@@ -4654,10 +4649,11 @@ final class AssistToolRunner {
             maker: undoMaker(ScheduledDeploy.cancelActionKey),
             runner: launchControl
         ) {
-            return AssistToolOutcome.refused("That could not be cancelled: \(problem)")
+            return AssistToolOutcome.refused("\(AssistWording.thatCouldNotBeCancelled) \(problem)")
         }
-        let message: String = "Cancelled the scheduled deploy for \(located.course.code) Section "
-            + "\(located.sectionNumber)."
+        let message: String = AssistWording.cancelledTheScheduledDeploy(
+            "\(located.course.code) Section \(located.sectionNumber)"
+        )
         return AssistToolOutcome.wrote(message, detail: message)
     }
 
@@ -4716,7 +4712,7 @@ final class AssistToolRunner {
         let wantsEveryDate: Bool = text("scope", in: arguments).lowercased() == "all"
 
         if wantsEveryDate {
-            var every: [String] = ["Every date on file for \(where_):"]
+            var every: [String] = [AssistWording.everyDateOnFile(where_)]
             for date in remembered.dates {
                 every.append("• \(date.weekdayName), \(date.text)")
             }
@@ -4826,7 +4822,7 @@ final class AssistToolRunner {
 
         if remembered.dates.count > upcomingDates.count {
             let rest: Int = remembered.dates.count - upcomingDates.count
-            let more: String = "There \(rest == 1 ? "is" : "are") \(rest) more. Say “show me all the dates” to see the full schedule."
+            let more: String = AssistWording.thereAreMoreDates(rest)
             lines.append("")
             lines.append(more)
             teacherLines.append("")
@@ -5126,8 +5122,8 @@ final class AssistToolRunner {
         case .success(let asked):
             return AssistToolOutcome.planned(
                 asked.plan.changesNothing
-                    ? "The next class page already exists."
-                    : "Worked out what the next class page would be.",
+                    ? AssistWording.theNextClassPageAlreadyExists(noun: asked.located.course.configuration.classNoun)
+                    : AssistWording.workedOutTheNextClassPage,
                 plan: asked.plan.description,
                 card: asked.plan.describe(noun: asked.located.course.configuration.classNoun)
             )
@@ -5477,7 +5473,7 @@ final class AssistToolRunner {
             ))
         }
         return AssistToolOutcome.planned(
-            "Worked out what duplicating “\(request.sourceTitle)” would do.",
+            AssistWording.workedOutDuplicatingAPage(request.sourceTitle),
             plan: lines.joined(separator: "\n"),
             card: cardLines.joined(separator: "\n")
         )
@@ -5740,7 +5736,7 @@ final class AssistToolRunner {
             lines.append(AssistWording.theCopyStartsHidden)
             let text: String = lines.joined(separator: "\n")
             return AssistToolOutcome.planned(
-                "Worked out what duplicating “\(request.sourceTitle)” would do.",
+                AssistWording.workedOutDuplicatingAPage(request.sourceTitle),
                 plan: text,
                 card: text
             )
@@ -5994,7 +5990,7 @@ final class AssistToolRunner {
                     plan += "\n\n" + AssistToolRunner.menuRolloverStartsANewWebsite
                 }
                 return AssistToolOutcome.planned(
-                    "Worked out what rolling that section over would do.",
+                    AssistWording.workedOutRollingOver,
                     plan: plan,
                     card: asked.plan.describe(noun: noun),
                     reDateTable: table,
@@ -6005,13 +6001,13 @@ final class AssistToolRunner {
                 let newWebsite: String = "\n\n"
                     + (askingForAWord(arguments, asked.located) ?? AssistToolRunner.menuRolloverStartsANewWebsite)
                 return AssistToolOutcome.planned(
-                    "Worked out what rolling that section over would do.",
+                    AssistWording.workedOutRollingOver,
                     plan: asked.plan.describe() + newWebsite,
                     card: asked.plan.describe(noun: noun) + newWebsite
                 )
             }
             return AssistToolOutcome.planned(
-                "Worked out what re-dating that section would do.",
+                AssistWording.workedOutReDating,
                 plan: asked.plan.describe(),
                 card: asked.plan.describe(noun: noun),
                 reDateTable: table
@@ -7584,7 +7580,7 @@ final class AssistToolRunner {
                 )
             }
             return AssistToolOutcome.planned(
-                "Worked out what making room in that unit would do.",
+                AssistWording.workedOutMakingRoom,
                 plan: AssistToolRunner.makeRoomPlan(asked.plan, noun: .class),
                 card: AssistToolRunner.makeRoomPlan(asked.plan, noun: noun, fromTheMenu: surface == .menu),
                 reDateTable: surface == .menu ? asked.plan.tabulated(noun: noun) : nil
@@ -8014,7 +8010,7 @@ final class AssistToolRunner {
         case .success(let asked):
             if asked.plan.changesNothing {
                 return AssistToolOutcome.wrote(
-                    "Nothing needed adding — that page already exists.",
+                    AssistWording.nothingNeededAddingThePageExists,
                     detail: asked.plan.description
                           + "\n\nNothing was created, because the page is already there. A page with that "
                           + "name is never written over: it may be a lesson written months ago."
@@ -8208,7 +8204,7 @@ final class AssistToolRunner {
             return AssistToolOutcome.planned(
                 asked.plan.changesNothing
                     ? "Nothing needs adding to “\(asked.plan.pageTitle)”."
-                    : "Worked out what pointing “\(asked.plan.pageTitle)” at those expectations would do.",
+                    : AssistWording.workedOutPointingAtExpectations(asked.plan.pageTitle),
                 plan: asked.plan.describe()
             )
         }
@@ -8263,7 +8259,7 @@ final class AssistToolRunner {
                 // Only of a connection made now: one that was there may have none.
                 detail += AssistCurriculumMentions.wrappedInTheMarkers + " "
             }
-            detail += "Look the page over in Plantoir."
+            detail += AssistWording.lookThePageOverInPlantoir
             detail += "\n\n" + AssistToolRunner.backedUpNote
             detail += "\n\nThis changed the teacher's files. It did not put anything in front of students — "
                     + "deploying does that, and only when they ask."
@@ -8431,7 +8427,7 @@ final class AssistToolRunner {
                 workspaceURL: workspace.workspaceURL
             )
             let plan: String = AssistWording.howITeachPlanCreates(course: planned.course.code, path: path)
-            return AssistToolOutcome.planned("Worked out where the How I Teach page would go.", plan: plan)
+            return AssistToolOutcome.planned(AssistWording.workedOutWhereHowITeachGoes, plan: plan)
         }
         let path: String = AssistSectionGraph.relativePath(of: existingURL, workspaceURL: workspace.workspaceURL)
         var changed: String = "at a time that could not be read"
@@ -8446,7 +8442,7 @@ final class AssistToolRunner {
             changed: changed,
             mark: existingMark
         )
-        return AssistToolOutcome.planned("Worked out what replacing the How I Teach page would do.", plan: plan)
+        return AssistToolOutcome.planned(AssistWording.workedOutReplacingHowITeach, plan: plan)
     }
 
     /// `write_how_i_teach`: save the page the teacher agreed to.

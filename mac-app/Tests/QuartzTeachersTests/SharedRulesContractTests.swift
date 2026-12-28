@@ -407,13 +407,13 @@ final class SharedRulesContractTests: XCTestCase {
                     try XCTUnwrap(refusalWording[key]),
                     ["course": "ICS3U", "section": "1", "destination": destination]
                 )
-                XCTAssertEqual(outcome.summary, "Nothing was scheduled. " + sentence, "\(name)")
+                XCTAssertEqual(outcome.summary, AssistWording.nothingWasScheduled + " " + sentence, "\(name)")
                 checked += 1
             }
             if let schedulable = expect["schedulable"] as? Bool {
                 XCTAssertEqual(
                     outcome.summary,
-                    schedulable ? "Worked out what scheduling that deploy would mean."
+                    schedulable ? AssistWording.workedOutSchedulingADeploy
                                 : "That deploy cannot be scheduled.",
                     "\(name): \(outcome.detail)"
                 )

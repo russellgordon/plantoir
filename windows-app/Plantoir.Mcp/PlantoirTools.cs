@@ -137,10 +137,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             string where = $"{found.Code} Section {number}";
             if (pages.Count == 0)
-                return Answering($"Nothing matched in {where}.",
+                return Answering(AssistWording.NothingMatchedInASection(where),
                                  filter.Length > 0
-                                     ? $"No page in {where} matches “{filter}”."
-                                     : $"{where} has no pages.");
+                                     ? AssistWording.NoPageMatches(filter, where)
+                                     : AssistWording.SectionHasNoPages(where));
 
             var shown = pages.Take(MostPagesListed).ToList();
             var text = new StringBuilder(string.Join("\n", shown));
@@ -150,8 +150,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             // A list of paths is the MODEL's answer to "which page did they
             // mean". What the teacher asked has a number for an answer.
-            string word = pages.Count == 1 ? "page" : "pages";
-            return Answering($"Found {pages.Count} {word} in {where}.", text.ToString());
+            return Answering(AssistWording.FoundPages(pages.Count, where), text.ToString());
         });
 
     [McpServerTool(Name = "read_page", Title = "Read a page", ReadOnly = true, Destructive = false)]
@@ -307,11 +306,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 .Select(p => p.Id).ToList();
 
             int visible = graph.Pages.Count(p => !isHidden(p));
-            string pageWord = visible == 1 ? "page" : "pages";
 
             var paragraphs = new List<string>
             {
-                $"Students would see {visible} {pageWord} in {found.Code} Section {number}."
+                AssistWording.StudentsWouldSee(visible, $"{found.Code} Section {number}")
             };
 
             if (dangling.Count == 0)
@@ -321,8 +319,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             else
             {
                 var lines = new List<string>();
-                string word = dangling.Count == 1 ? "link" : "links";
-                lines.Add($"{dangling.Count} {word} would take a student to a page that isn’t there:");
+                lines.Add(AssistWording.LinksToAPageThatIsNotThere(dangling.Count));
                 // Ten named and the rest counted, as the build's own
                 // linksIntoHiddenPages finding does (#359 / mac #333:
                 // siteHealth.linksIntoHiddenPages, expectDetailNames).
@@ -330,7 +327,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     lines.Add($"• {workspace.Relative(link.From)}  →  {Path.GetFileNameWithoutExtension(link.To)}  (hidden)");
                 if (dangling.Count > HiddenLinksNamed)
                     lines.Add($"…and {dangling.Count - HiddenLinksNamed} more.");
-                lines.Add("Either publish the page each one points at, or take the link off the page that points at it.");
+                lines.Add(AssistWording.EitherPublishOrTakeTheLinkOff);
                 paragraphs.Add(string.Join("\n", lines));
             }
 
@@ -369,15 +366,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // build-then-preview reads as two states rather than one, which is
             // the distinction the sentences turn on.
             var doing = WorkLease.HeldBy(workspace.FolderPath, found.Code);
-            string these = visible == 1 ? "this page" : $"these {visible} pages";
 
             if (doing.Contains(WorkLease.Building))
             {
-                paragraphs.Add($"The preview is building now, and will show {these} when it finishes.");
+                paragraphs.Add(AssistWording.PreviewIsBuildingNow(visible));
             }
             else if (!doing.Contains(WorkLease.Previewing))
             {
-                paragraphs.Add("Nothing is being previewed at the moment. Say “Preview” if you would like to look the section over.");
+                paragraphs.Add(AssistWording.NothingIsBeingPreviewed);
             }
             // Nothing when a preview is showing: they are looking at it.
 
@@ -556,7 +552,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             catch (AssistRefusal refusal)
             {
                 ScheduledDeploy.NoteRefusedAtTheAct(workspace, course, section, moment, refusal.Message);
-                throw new AssistRefusal($"Nothing was scheduled. {refusal.Message}");
+                throw new AssistRefusal($"{AssistWording.NothingWasScheduled} {refusal.Message}");
             }
             // Where it goes and the Cloudflare Account ID are read when the
             // deploy RUNS now (#347), from the course's settings and the app's
@@ -572,7 +568,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                                           scheduledCourse.Configuration.AllDeployDestinations);
             }
             catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
-            if (problem is not null) throw new AssistRefusal($"Nothing was scheduled. {problem}");
+            if (problem is not null) throw new AssistRefusal($"{AssistWording.NothingWasScheduled} {problem}");
 
             // The caution about the computer being awake is on the card the
             // teacher agreed to, before this ran. Repeating it afterwards is
@@ -600,17 +596,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // THIS working folder's deploy of the section (#309), found by the
             // folder its task names — another folder's ICS3U is not ours.
             if (TaskScheduling.For(workspace.FolderPath, found.Code, number) is null)
-                return Answering($"There is no deploy scheduled for {found.Code} Section {number}.",
-                                 $"There is no deploy scheduled for {found.Code} Section {number}, " +
-                                 "so there was nothing to call off.");
+                return Answering(AssistWording.NoDeployScheduled($"{found.Code} Section {number}"),
+                                 AssistWording.NoDeployScheduledSoNothingToCallOff($"{found.Code} Section {number}"));
 
             // One step through the door (#949 S6, ruling 23), made by this surface.
             string? problem;
             try { problem = workspace.CancelScheduledDeployAsAStep(found.Code, number); }
             catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
             return problem is not null
-                ? Answering($"That could not be cancelled: {problem}")
-                : Answering($"Cancelled the scheduled deploy for {found.Code} Section {number}.");
+                ? Answering($"{AssistWording.ThatCouldNotBeCancelled} {problem}")
+                : Answering(AssistWording.CancelledTheScheduledDeploy($"{found.Code} Section {number}"));
         });
 
     [McpServerTool(Name = "list_curriculum_expectations", Title = "List curriculum expectations",
@@ -852,7 +847,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             var plan = workspace.PlanAddNextClass(course, section, unit, days > 0 ? days : null);
             var answer = plan.ChangesNothing
-                ? Answering("The next class page already exists.", plan.Describe())
+                ? Answering(noun == ClassNoun.Meeting
+                                ? AssistWording.TheNextClassPageAlreadyExistsForAMeeting
+                                : AssistWording.TheNextClassPageAlreadyExists,
+                            plan.Describe())
                 : Proposing(plan.Describe(), plan.Describe(noun));
             // #440: where a PLAIN next class lands, for the window's settler
             // S3 — only when this WAS the plain plan (no unit, no days), so a
@@ -895,7 +893,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             var plan = workspace.PlanAddNextClass(course, section, unit, days > 0 ? days : null);
             if (plan.ChangesNothing)
-                return Answering("Nothing needed adding — that page already exists.",
+                return Answering(AssistWording.NothingNeededAddingThePageExists,
                                  plan.Describe() + "\n\nNothing was created, because the page is already " +
                                  "there. A page with that name is never written over: it may be a lesson " +
                                  "written months ago.");
@@ -1057,7 +1055,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             if (string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase))
             {
-                var all = new StringBuilder($"Every date on file for {where}:");
+                var all = new StringBuilder(AssistWording.EveryDateOnFile(where));
                 foreach (var date in remembered.Dates)
                     all.Append($"\n• {date:dddd}, {DateText.Iso(date)}");
                 return Answering($"All {remembered.Dates.Count} dates for {where}.", all.ToString());
@@ -1186,7 +1184,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             {
                 int rest = remembered.Dates.Count - upcomingDates.Count;
                 Same("");
-                Same($"There {(rest == 1 ? "is" : "are")} {rest} more. Say “show me all the dates” to see the full schedule.");
+                Same(AssistWording.ThereAreMoreDates(rest));
             }
 
             string fullAnswer = string.Join("\n", lines);
