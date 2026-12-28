@@ -1234,7 +1234,7 @@
         "why": "Added with #96. The single largest change the app makes to a teacher's files on one press, usually weeks before anyone looks at the site. 'Why is everything after Day 1 gone?' arrives in September, and without this line the trail shows a teacher who never pressed anything. One line per act; the declined count is carried here rather than as a second 'page settings left as they were' line."
       },
       {
-        "carries": "the course and section; where it was undone from (the app's undo sheet, the assistant, an outside assistant's undo_last_change); how many pages were put back; how many were left as they are because they had changed since",
+        "carries": "the course and section; that it was undone by an outside assistant's undo_last_change (Edit > Undo writes 'undid or redid a change' instead); how many pages were put back; how many were left as they are because they had changed since",
         "event": "start of the year change undone",
         "line": "{course}/{section} · undid getting ready for the start of the year {from …} — {N pages} put back, {N} left as they are because they had changed since",
         "why": "Added with #96. An undo that skips files is a partial undo, and 'some of my pages came back and some did not' needs the skipped count on record."
