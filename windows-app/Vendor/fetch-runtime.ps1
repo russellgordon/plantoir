@@ -14,7 +14,7 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         runtime\quartz that import it)
     runtime\python\     Python 3.14.10 embeddable (OpenSSL 3.5.9, #764) +
                         python-frontmatter 1.3.0, PyYAML 6.0.3, Pillow 12.3.0
-                        (wheels by version AND SHA-256)
+                        and truststore 0.10.5 (wheels by version AND SHA-256)
     runtime\quartz\     Quartz v4.5.0 + this repo's patches + node_modules
     runtime\wrangler\   wrangler 4.171.1 (npm prefix; Cloudflare deploys)
     runtime\fonts\      Noto Color Emoji (social sharing cards)
@@ -58,7 +58,7 @@ deleting runtime\ to rebuild it.
 RE-RUN IT after pulling a change to any pin below: the run decides from
 runtime\manifest.json what is missing, comparing every key's VALUE with its
 pin. No manifest: everything is fetched. A BASE pin (node, python, quartz and
-the packages moved in its tree, wrangler, emoji) that differs from the manifest: the run REFUSES and says to
+the packages moved in its tree, Python's own packages, wrangler, emoji) that differs from the manifest: the run REFUSES and says to
 delete runtime\ and re-run, because the base phase cannot be redone in place
 (the node folder would be moved INSIDE the old one, and git clone refuses a
 non-empty quartz\) - that is a full re-fetch of ~600 MB, as #675's Node 22
@@ -92,6 +92,11 @@ $PythonVersion   = "3.14.10"
 # (windowsPython -> opensslAtLeast): a Python bump that went back to a 3.0
 # OpenSSL would otherwise be noticed by nobody.
 $PythonOpensslAtLeast = "3.5.9"
+# What $PythonWheels carries that Python's version does not say (#1228), in the
+# manifest so that a runtime fetched before it does not read as current.
+# scripts/test_https_trust.py holds this line, the wheel, Plantoir.csproj and
+# THIRD_PARTY_LICENSES.md to one another.
+$PythonPackages = "truststore 0.10.5"
 $WranglerVersion = "4.171.1"
 $QuartzTag       = "v4.5.0"
 $EmojiFontTag    = "v2.047"
@@ -179,20 +184,25 @@ foreach ($pair in @(
 $NodeZipSha256   = "cbc74b5e0982c9dbb41525fd8fb5dcd32fbee237863f7829072f4639a1ce5f20"
 $PythonZipSha256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 $PythonZipLength = 12619664
-# The three wheels, by version AND hash (#764; until then by version only,
+# The four wheels, by version AND hash (#764; until then by version only,
 # from PyPI over TLS). Each is PyPI's own SHA-256 for the cp314 win_amd64
-# file (py3-none-any for python-frontmatter), read from
+# file (py3-none-any for python-frontmatter and truststore), read from
 # https://pypi.org/pypi/<name>/<version>/json and equal to what pip resolved
 # with --only-binary on 2026-11-11. The versions are the image's
 # (ToolchainContractTests holds each line's `name==version` against pins ->
 # pythonFrontmatter, pyyaml, pillow). A Python bump changes the cp tag, and
 # with it every binary wheel's hash: pip --require-hashes then refuses, which
 # is the point. python-frontmatter's one dependency is PyYAML, so --no-deps
-# with all three named is complete.
+# with all four named is complete.
+# truststore (#1228) is Windows' alone: it has Windows check the certificate of
+# every https address the scripts open (scripts/https_trust.py), so the image
+# has no pin for it. It needs no other package. Its hash was read from PyPI on
+# 2026-12-28.
 $PythonWheels = @(
     "python-frontmatter==1.3.0 --hash=sha256:9f7dd9260bec99044219159a329f64f039087f9d1a2124c9442556f2fe6f82ec",
     "PyYAML==6.0.3 --hash=sha256:4a2e8cebe2ff6ab7d1050ecd59c25d4c8bd7e6f400f5f82b96557ac0abafd0ac",
-    "Pillow==12.3.0 --hash=sha256:fdafc9cce40277e0f7a0feabce0ee50dd2fa1800f3b38015e51296b5e814048d"
+    "Pillow==12.3.0 --hash=sha256:fdafc9cce40277e0f7a0feabce0ee50dd2fa1800f3b38015e51296b5e814048d",
+    "truststore==0.10.5 --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c"
 )
 # The Visual C++ runtime beside node.exe AND beside the two modules that
 # import it (#965): contracts/toolchain.json -> windowsNodeVcRuntime.
@@ -335,6 +345,7 @@ $VendorPins = [ordered]@{
 $BasePins   = [ordered]@{
     node     = $NodeVersion
     python   = $PythonVersion
+    pythonPackages = $PythonPackages
     quartz   = $QuartzTag
     quartzPackages = $QuartzPackages
     wrangler = $WranglerVersion
@@ -431,6 +442,7 @@ function Get-BaseFields {
     else {
         $fields.node     = $NodeVersion
         $fields.python   = $PythonVersion
+        $fields.pythonPackages = $PythonPackages
         $fields.quartz   = $QuartzTag
         $fields.quartzPackages = $QuartzPackages
         $fields.wrangler = $WranglerVersion
@@ -725,7 +737,7 @@ try {
     & "$pyDir\python.exe" -m pip install --no-warn-script-location `
         --only-binary :all: --require-hashes --no-deps -r $pyReq | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "pip refused or failed to install the pinned wheels ($pyReq)" }
-    & "$pyDir\python.exe" -c "import frontmatter, PIL; print('frontmatter + Pillow OK')"
+    & "$pyDir\python.exe" -c "import frontmatter, PIL, truststore; print('frontmatter + Pillow + truststore OK')"
     if ($LASTEXITCODE -ne 0) { throw "Python package verification failed" }
     $pyOpenssl = Assert-PythonOpenssl "$pyDir\python.exe" $PythonOpensslAtLeast
     Write-Host "Python $PythonVersion embeddable in place ($pyOpenssl)." -ForegroundColor Green

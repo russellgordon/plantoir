@@ -77,8 +77,10 @@ public sealed class RuntimePythonTests : IDisposable
         AssertStatement(recipe, $"$PythonOpensslAtLeast = \"{floor}\"", "fetch-runtime.ps1 (windowsPython -> opensslAtLeast)");
         AssertStatement(recipe, "$pyOpenssl = Assert-PythonOpenssl \"$pyDir\\python.exe\" $PythonOpensslAtLeast", "fetch-runtime.ps1");
 
-        // The zip by hash AND size, and the three wheels by version AND hash,
-        // binary only. A wheel line's version is the image's pin.
+        // The zip by hash AND size, and the three wheels the image also has by
+        // version AND hash, binary only. A wheel line's version is the image's
+        // pin. The fourth, truststore, is Windows' own (#1228) and is held by
+        // scripts/test_https_trust.py.
         Assert.Matches(new Regex(@"(?m)^\$PythonZipSha256 = ""[0-9a-f]{64}""\r?$"), recipe);
         AssertStatement(recipe, "Assert-Sha256 $pyZip $PythonZipSha256 $PythonZipLength", "fetch-runtime.ps1");
         foreach (var (package, pin) in new[] { ("python-frontmatter", "pythonFrontmatter"), ("PyYAML", "pyyaml"), ("Pillow", "pillow") })

@@ -229,7 +229,10 @@
        the same way. And since #1119 the packages moved inside Quartz's tree and
        the TikZ engine's lockfile: neither changes a version the manifest had,
        so a runtime fetched before the move would have shipped the old ones.
-       Both values are held to fetch-runtime.ps1 by scripts/test_npm_audit.py. -->
+       Both values are held to fetch-runtime.ps1 by scripts/test_npm_audit.py.
+       And since #1228 the package that has Windows check certificates: without
+       it no script can open an https address on Windows. Held by
+       scripts/test_https_trust.py. -->
   <Target Name="CheckNativeRuntimeManifest" Condition="Exists('..\Vendor\runtime\manifest.json')">
     <PropertyGroup>
       <_PlantoirRuntimeManifest>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\Vendor\runtime\manifest.json'))</_PlantoirRuntimeManifest>
@@ -239,6 +242,9 @@
       <_PlantoirRuntimeWranglerPattern>&quot;wrangler&quot;\s*:\s*&quot;$(_PlantoirRuntimeWrangler.Replace('.', '\.'))&quot;</_PlantoirRuntimeWranglerPattern>
       <_PlantoirRuntimePython>3.14.10</_PlantoirRuntimePython>
       <_PlantoirRuntimePythonPattern>&quot;python&quot;\s*:\s*&quot;$(_PlantoirRuntimePython.Replace('.', '\.'))&quot;</_PlantoirRuntimePythonPattern>
+      <!-- #1228: what fetch-runtime.ps1 records as $PythonPackages. -->
+      <_PlantoirRuntimePythonPackages>truststore 0.10.5</_PlantoirRuntimePythonPackages>
+      <_PlantoirRuntimePythonPackagesPattern>&quot;pythonPackages&quot;\s*:\s*&quot;$(_PlantoirRuntimePythonPackages.Replace('.', '\.'))&quot;</_PlantoirRuntimePythonPackagesPattern>
       <!-- #1119: what fetch-runtime.ps1 records as $QuartzPackages and $TikzLockfileSha256. -->
       <_PlantoirRuntimeQuartzPackages>ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2.2</_PlantoirRuntimeQuartzPackages>
       <_PlantoirRuntimeQuartzPackagesPattern>&quot;quartzPackages&quot;\s*:\s*&quot;$(_PlantoirRuntimeQuartzPackages.Replace('.', '\.'))&quot;</_PlantoirRuntimeQuartzPackagesPattern>
@@ -257,6 +263,8 @@
            Text="windows-app\Vendor\runtime carries the Visual C++ runtime beside node.exe but not beside the native modules that import it (#965; its manifest.json has no nodeVcRuntimeLayout $(_PlantoirRuntimeVcRuntimeLayout)), so those modules would not find it without PATH, or would find an older copy in System32 first. Re-run windows-app\Vendor\fetch-runtime.ps1 (it places the file, taking it from Microsoft's Visual C++ Redistributable if it has not already, #1010) and build again." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimePythonPattern)))"
            Text="windows-app\Vendor\runtime does not carry Python $(_PlantoirRuntimePython) (its manifest.json names another). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimePythonPackagesPattern)))"
+           Text="windows-app\Vendor\runtime does not carry Python's packages as pinned, $(_PlantoirRuntimePythonPackages) (#1228; its manifest.json records others, or none), so no script could open a web address. Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeNodePattern)))"
            Text="windows-app\Vendor\runtime does not carry Node $(_PlantoirRuntimeNode) (its manifest.json names another). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeWranglerPattern)))"

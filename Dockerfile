@@ -362,6 +362,9 @@ COPY scripts/contracts.py /opt/scripts/contracts.py
 # How long a machine line may be (#666): site_health, build_site and
 # how_i_teach print their list-carrying lines through it.
 COPY scripts/machine_line.py /opt/scripts/machine_line.py
+# Where every script opens a web address (#1228). In this image it is urllib
+# as it always was; on Windows it has Windows check the certificate.
+COPY scripts/https_trust.py /opt/scripts/https_trust.py
 COPY scripts/site_health.py /opt/scripts/site_health.py
 # What a course calls its class pages and which folder they live in. Both
 # setup_course.py and build_site.py import it by bare name, which only resolves
