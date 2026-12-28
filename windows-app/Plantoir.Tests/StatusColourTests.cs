@@ -188,7 +188,6 @@ public sealed class StatusColourTests
 
     /// <summary>What stops the teacher is red.</summary>
     [Theory]
-    [InlineData("AddSectionDialog.cs", "StatusColour.Say(_warningSlot, waits ?? \" \", StatusKind.Blocking);")]
     [InlineData("AddSectionDialog.cs", "StatusColour.Say(_warningSlot, error.Message, StatusKind.Blocking);")]
     [InlineData("AssistantSettingsPane.cs", "StatusColour.Say(failure, reason, StatusKind.Blocking);")]
     [InlineData("CourseSettingsView.xaml.cs", "StatusColour.SayOrHide(howITeachProblem, problem, StatusKind.Blocking);")]
@@ -199,7 +198,6 @@ public sealed class StatusColourTests
     [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);")]
     [InlineData("NewCourseDialog.cs", "StatusColour.Wear(_validationText, StatusKind.Blocking);")]
     [InlineData("PlanShareDialog.cs", "StatusColour.Wear(line, StatusKind.Blocking);")]
-    [InlineData("CopyAPageDialog.cs", "StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);")]
     [InlineData("RefusedEntry.cs", "_outline = StatusColour.Wear(new Border {")]
     [InlineData("RefusedEntry.cs", "StatusColour.Wear(sentence, StatusKind.Blocking);")]
     [InlineData("SectionScheduleDialog.cs", "private void SayWhatIsWrong(string words) => Say(words, StatusKind.Blocking);")]
@@ -208,6 +206,38 @@ public sealed class StatusColourTests
     [InlineData("SidebarPane.Reference.cs", "Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap }, StatusKind.Blocking);")]
     [InlineData("SidebarPane.ReferenceGroups.cs", "var problem = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);")]
     public void WhatStopsTheTeacherIsRed(string file, string wears) => Assert.Contains(wears, Source(file));
+
+    /// <summary>
+    /// A line that only says why the button is greyed is in the quiet grey, with
+    /// no sign (ruling 281.3): Add Section's and Copy a Page's. What it says is
+    /// the line's own text, so a screen reader reads it. An Add that failed
+    /// stays red, in the same place.
+    /// </summary>
+    [Fact]
+    public void WhyAButtonWaitsIsGreyWithNoSign()
+    {
+        string helper = Source("StatusColour.cs");
+        int start = helper.IndexOf("public static void SayWhyItWaits(TextBlock line, string words)", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the helper has no line that waits");
+        string says = helper[start..helper.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        Assert.Contains("line.Text = words;", says);
+        Assert.Contains("Wear(line, WhyItWaits);", says);
+        Assert.DoesNotContain("Glyphs", says);
+        Assert.DoesNotContain("AccessibilityView", says);
+        Assert.Contains("if (worn is WhyItWaits && element is TextBlock quiet)\n        {\n            quiet.Foreground = (Brush)Application.Current.Resources[\"TextFillColorSecondaryBrush\"];\n            return;", helper);
+
+        string addSection = Source("AddSectionDialog.cs");
+        Assert.Contains("StatusColour.SayWhyItWaits(_warningSlot, waits ?? \" \");", addSection);
+        Assert.Equal(1, addSection.Split("StatusKind.Blocking").Length - 1);   // the Add that failed
+
+        string copyAPage = Source("CopyAPageDialog.cs");
+        Assert.Contains("StatusColour.SayWhyItWaits(_askNote, waits ?? \"\");\n        _askNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;", copyAPage);
+        Assert.DoesNotContain("StatusKind.Blocking", copyAPage);
+
+        var waitingLine = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["waitingLine"]!;
+        Assert.Contains("in the grey of the quiet text beside it, with NO sign, on both computers", waitingLine["rule"]!.ToString());
+        Assert.All(waitingLine["lines"]!.AsArray(), line => Assert.Matches("^(Add Section|Copy a Page): ", line!.ToString()));
+    }
 
     /// <summary>The two rename sheets, and the two sheets of a course kept for reference, each have one.</summary>
     [Fact]

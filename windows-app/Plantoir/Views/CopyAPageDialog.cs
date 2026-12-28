@@ -273,9 +273,10 @@ public sealed class CopyAPageDialog
         // A Rename folder of the source (first) or of the destination (last)
         // greys Copy with its sentence (#1067 W2, the mac's CopyPageSheet.refusal),
         // as a deploy of the destination does (#1152).
-        string? problem = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
-        StatusColour.SayOrHide(_askNote, problem, StatusKind.Blocking);
-        DialogButtons.EnablePrimary(_dialog, problem is null && _chosenPage is not null && _folder.SelectedItem is string
+        string? waits = CoursePageCopy.WhyCopyWaits(_workspacePath, _source, _offered.Count, _destinations.Count, Destination);
+        StatusColour.SayWhyItWaits(_askNote, waits ?? "");
+        _askNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
+        DialogButtons.EnablePrimary(_dialog, waits is null && _chosenPage is not null && _folder.SelectedItem is string
             && !CoursePageCopy.AnotherChangeGreysCopy(_workspacePath, _source, Destination));
     }
 
