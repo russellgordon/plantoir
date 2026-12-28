@@ -720,7 +720,9 @@
      "batch": "W2",
      "waitsOn": [],
      "revisitAfter": [],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: ObsidianWaitingSheet"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -2289,7 +2291,9 @@
      "revisitAfter": [],
      "opensFrom": [
       "settings: Settings > Deploying pane (after #696)",
-      "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)"
+      "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)",
+      "sheet: FactsQuestionSheet (a new token and the class websites)",
+      "sheet: FactsQuestionSheet (removing a token)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4270,7 +4274,9 @@
      ],
      "opensFrom": [
       "settings: Settings > Backups pane",
-      "sheet: AllBackupsView"
+      "sheet: AllBackupsView",
+      "sheet: FactsQuestionSheet (restoring a backup)",
+      "sheet: PicturesMissingSheet"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4382,7 +4388,9 @@
      "batch": "help-v2-5",
      "waitsOn": [],
      "revisitAfter": [],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: VersionsKeptSheet"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -4575,7 +4583,9 @@
      "revisitAfter": [
       "#696"
      ],
-     "opensFrom": [],
+     "opensFrom": [
+      "sheet: CourseFolderNotOpenedSheet"
+     ],
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
@@ -4906,7 +4916,8 @@
      "opensFrom": [
       "sheet: the set-up sheet (#855)",
       "settings: the assistants pane (#855)",
-      "menu: Course or Section > Revise With > Set Up an Assistant… (#855; in the Help menu too until #990)"
+      "menu: Course or Section > Revise With > Set Up an Assistant… (#855; in the Help menu too until #990)",
+      "sheet: FactsQuestionSheet (removing an outside assistant)"
      ],
      "assistant": true,
      "needsPictures": true,
@@ -5014,7 +5025,8 @@
       "#855"
      ],
      "opensFrom": [
-      "settings: Settings > Assistant pane"
+      "settings: Settings > Assistant pane",
+      "sheet: FactsQuestionSheet (removing a local assistant)"
      ],
      "assistant": true,
      "needsPictures": true,
@@ -5211,7 +5223,8 @@
       "#863"
      ],
      "opensFrom": [
-      "sheet: PlanShareSheet"
+      "sheet: PlanShareSheet",
+      "sheet: FactsQuestionSheet (stopping a share)"
      ],
      "assistant": true,
      "needsPictures": true,
