@@ -730,11 +730,13 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             ("App/WindowRootView.swift", "workspace.lookAtTheFoldersDrive()", 2),
             ("App/WindowRootView.swift", "workspace.theFoldersDriveWentOrCameBack()", 1),
             ("Views/SidebarView.swift", ".disabled(workspace.folderIsGettingReady || workspace.folderIsAway)", 1),
-            // A course, a backup, an archive, and a reference course's two rows.
-            ("Views/SidebarView.swift", "if !workspace.folderIsAway {", 5),
+            // A course, a backup, an archive, an archived group (#1002), and a
+            // reference course's two rows.
+            ("Views/SidebarView.swift", "if !workspace.folderIsAway {", 6),
             ("Views/SidebarView.swift", "if workspace.folderIsAway {", 1),
             ("Views/SidebarView.swift", "situation.folderIsAway = workspace.folderIsAway", 1),
-            ("Views/MainWindowView.swift", ".disabled(workspace.folderIsAway)", 2),
+            // Delete, on the page of an archive, an archived group and a backup.
+            ("Views/MainWindowView.swift", ".disabled(workspace.folderIsAway)", 3),
             ("Views/MainWindowView.swift", ".prominentButton(isEnabled: !workspace.folderIsAway)", 1),
             ("Views/Section/SectionDetailView.swift", "|| workspace.folderIsGettingReady || workspace.folderIsAway)", 1),
             ("Views/Section/SectionDetailView.swift", ".disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)", 1),
