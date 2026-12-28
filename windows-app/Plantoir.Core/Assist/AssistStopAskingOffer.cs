@@ -44,13 +44,14 @@ public sealed class AssistStopAskingOffer
     /// </summary>
     public Task<bool> JustDoItAsync() => AnswerAsync(asks: false);
 
-    /// <summary>"Keep Checking": the setting stays on, so there is no step and no line.</summary>
+    /// <summary>"Keep Checking": the setting is left as it is, so there is no step and no line.</summary>
     public Task<bool> KeepCheckingAsync() => AnswerAsync(asks: true);
 
     private async Task<bool> AnswerAsync(bool asks)
     {
         _settings.ConfirmationMentioned = true;
         _save();
+        if (asks) return false;   // left as it is, turned off in Settings meanwhile included
         if (!await _settings.ChangeAssistantAsksBeforeChangingAsync(asks)) return false;
         NoteTheChange(asks);
         return true;

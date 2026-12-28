@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
-using FlaUI.Core.Tools;
 using Plantoir.Core.Assist;
 
 namespace Plantoir.UiTests;
@@ -51,8 +50,8 @@ public class AssistStopAskingCardUiTests
     private static void PressAndSeeItGo(DrivenApp app, string button)
     {
         app.Find(button, "the card's button").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("assistStopAskingButton", TimeSpan.FromSeconds(1)) is null, Patience).Result,
-                    "the card stayed after its button was pressed");
+        // Fails when the window does not answer: no answer is not "gone".
+        app.AssertAbsent("assistStopAskingButton", "the card, after its button was pressed", within: Patience);
     }
 
     [UiFact]

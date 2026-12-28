@@ -3100,9 +3100,8 @@ on the whole surface since #327 (it used to walk the twenty-two in `tools`,
 and the one write whose twin was named wrong — `add_curriculum_mentions` — was
 in the other ten).
 
-On a Mac running the smaller assistant, plan mode cannot be turned off. On a
-16 GB machine running the larger one, the app offers to stop asking after a
-run of plans the teacher has accepted unchanged.
+Plan mode can be turned off in Settings. With either assistant, after fifteen
+accepted plans a card offers, once, to stop asking (#1220).
 
 ### The model's list is shorter than the server's
 
@@ -4072,7 +4071,6 @@ both sides assume the other is covering:
 | **Transcript composition** | The scenarios assert that named lines appear IN ORDER, never that they are adjacent or last. After an approval the tool's own result is the final line on the mac, and your renderer may differ. Order is portable; arrangement is not. |
 | **Anything visual** | Bubble geometry, toolbar disabled states, progress headers, window layout. The contract has no vocabulary for these and should not grow one — that is what an issue for the other platform is for (`CLAUDE.md` rule 2; `GUI-IMPROVEMENTS.md` until it closed on 2026-10-08), and what a screenshot settles in a minute. |
 | **Launcher arguments** | That a Cloudflare course deploys to Cloudflare is enforced on the mac by one function (`DeployCommand.arguments`) and by a unit test, not by the contract. If your `Plantoir.Mcp` or scheduled task composes its own arguments, write that test on your side — the bug is silent, and the site simply appears on the wrong host. |
-| **Plan mode's offer to stop asking** | Tier-dependent (the smaller assistant cannot turn plan mode off at all), so it is a mac measurement and a mac rule until Windows has measured its own tiers. |
 
 If you find yourself wanting to add one of these to the contract, the answer is
 usually a second file rather than a stretched first one — `contracts/windows-*.json`

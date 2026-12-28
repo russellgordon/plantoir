@@ -104,6 +104,19 @@ public sealed class AssistStopAskingOfferTests : IDisposable
         Assert.True(read.ConfirmationMentioned);
     }
 
+    /// <summary>Turned off in Settings while the card is up: Keep Checking does not turn it back on.</summary>
+    [Fact]
+    public async Task KeepCheckingLeavesASwitchTurnedOffInSettingsOff()
+    {
+        _settings.PlansAcceptedCount = AssistStopAskingOffer.PlansBeforeMentioning;
+        Assert.True(await _settings.ChangeAssistantAsksBeforeChangingAsync(false));
+
+        Assert.False(await _offer.KeepCheckingAsync());
+
+        Assert.False(_settings.AssistantAsksBeforeChanging);
+        Assert.Single(Ops());
+    }
+
     /// <summary>"Keep Checking" changes no setting: no step, no line, and the card is never shown again.</summary>
     [Fact]
     public async Task KeepCheckingMakesNoStepAndIsTheLastAnswer()
