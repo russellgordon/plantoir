@@ -100,18 +100,9 @@ struct ScheduleDeploySheet: View {
             Divider()
 
             ScrollView {
-                // A plan that cannot be scheduled stops the teacher going
-                // ahead (Schedule is greyed), so it is said in the stopping
-                // red (#994). Nothing has failed, so it has no sign; settings
-                // that could not be read have the mark, beside words that can
-                // be copied (`savingSettings.refusedEntry.notMarked`).
                 Group {
                     if let plan = shown.plan {
-                        if plan.isSchedulable {
-                            Text(plan.forTheTeacher)
-                        } else {
-                            RefusedEntry.sentence(plan.forTheTeacher)
-                        }
+                        ScheduleDeploySheet.line(for: plan)
                     } else if let unreadable = shown.unreadable {
                         FailedLine(words: unreadable)
                     }
@@ -123,7 +114,7 @@ struct ScheduleDeploySheet: View {
             }
             .frame(minHeight: 160)
 
-            if let failure {
+            if let failure = ScheduleDeploySheet.failureToSay(failure, saidAbove: shown.plan?.problem ?? shown.unreadable) {
                 StatusColour.blocking.sentence(failure)
                     .font(.callout)
                     .accessibilityIdentifier("scheduleDeployFailure")
@@ -154,6 +145,33 @@ struct ScheduleDeploySheet: View {
     }
 
     // MARK: - Functions
+
+    /// The plan as the sheet draws it (`contracts/shared-rules.json` →
+    /// `savingSettings.refusedEntry`). A reason the deploy cannot be scheduled
+    /// yet is a waiting line: grey, with no mark, because nothing has failed.
+    /// A time that has already passed is red after the mark (ruling 286.2),
+    /// which stands beside the words, so that they can be copied.
+    @ViewBuilder
+    static func line(for plan: ScheduledDeployPlan) -> some View {
+        if plan.isSchedulable {
+            Text(plan.forTheTeacher)
+        } else if plan.timeHasPassed {
+            FailedLine(words: plan.forTheTeacher)
+        } else {
+            Text(plan.forTheTeacher)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Why the press scheduled nothing, or nil when the sheet's own line says
+    /// the same by then: the time went by, or something changed, between the
+    /// drawing and the press.
+    static func failureToSay(_ failure: String?, saidAbove: String?) -> String? {
+        if failure == saidAbove {
+            return nil
+        }
+        return failure
+    }
 
     /// `PublishingDestinations.netlifyScheduleNote` when these settings
     /// deploy to Netlify anywhere, otherwise nil.

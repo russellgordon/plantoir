@@ -2034,11 +2034,15 @@ so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
 cannot be added is red with no sign, because its box wears the mark; an Add that
 failed has the red circle; a remark about a number that can be added is orange
-with the triangle). Two red sentences have no sign because nothing was tried yet:
-that no course is ticked to import, and why a deploy cannot be scheduled as
-chosen (`savingSettings.refusedEntry.notMarked`). A line that only says why
-the button is greyed (Add Section, Copy a Page, Rename Folder) is no problem: it
-is secondary grey, with no sign (rulings 281.3 and 282.1).
+with the triangle). A line that only says why
+the button is greyed (Add Section, Copy a Page, Rename Folder, Import Courses for
+Reference with nothing ticked, and why a deploy cannot be scheduled yet) is no
+problem: it is secondary grey, with no sign (rulings 281.3, 282.1, 284.1, 286.2 and
+287.2; `savingSettings.refusedEntry.waitingLine`). In Schedule a Deploy a time
+that has already passed is the exception, `ScheduledDeployPlan.timeHasPassed`:
+nothing done elsewhere puts it right and the picker wears no mark of its own, so
+its line is red after the red circle. A press that finds what the sheet's own
+line says by then is not said a second time under it.
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
