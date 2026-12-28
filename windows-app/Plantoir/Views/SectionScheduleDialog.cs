@@ -268,9 +268,27 @@ public sealed class SectionScheduleDialog : ContentDialog
     }
 
     /// <summary>
+    /// What the way chosen has been given to read: the dates typed, the file
+    /// chosen or the sheet's address.
+    /// </summary>
+    private string? WhatIsGiven => _routePicker.SelectedIndex switch
+    {
+        0 => _typedBox.Text,
+        1 => _pickedFilePath,
+        _ => _sheetUrlBox.Text,
+    };
+
+    /// <summary>
+    /// Whether Read the Dates can be pressed: greyed with no words until there
+    /// is something to read, and while a read is under way (the mac's
+    /// <c>canRead</c>; ruling 273, #1234).
+    /// </summary>
+    private bool CanRead => !_isReading && !string.IsNullOrWhiteSpace(WhatIsGiven);
+
+    /// <summary>
     /// Which button can be pressed and which takes Enter (#491 item 2). Before
     /// a read, Remember These Dates is greyed and Read the Dates is the
-    /// default — EXCEPT while dates are being typed: the box needs Enter for
+    /// default once there is something to read — EXCEPT while dates are being typed: the box needs Enter for
     /// a new line, so no button takes it there (the mac's
     /// <c>isTheDefault: route != .typed</c>; measured here, Enter in a
     /// multi-line box inserts a line and presses nothing, but the rule is kept
@@ -281,8 +299,8 @@ public sealed class SectionScheduleDialog : ContentDialog
     private void RefreshButtons()
     {
         bool read = _parsedDates is { Count: > 0 } && !_isReading;
-        IsSecondaryButtonEnabled = !_isReading;
-        if (!read || NothingWouldChange) DefaultButton = _isReading || _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
+        IsSecondaryButtonEnabled = CanRead;
+        if (!read || NothingWouldChange) DefaultButton = !CanRead || _routePicker.SelectedIndex == 0 ? ContentDialogButton.None : ContentDialogButton.Secondary;
         DialogButtons.EnablePrimary(this, read && !NothingWouldChange);
     }
 
@@ -527,10 +545,10 @@ public sealed class SectionScheduleDialog : ContentDialog
         }
     }
 
-    /// <summary>One read at a time: a press while one is under way does nothing, and the buttons are right again when it ends.</summary>
+    /// <summary>One read at a time: a press while one is under way, or with nothing to read, does nothing, and the buttons are right again when it ends.</summary>
     private async Task ReadDatesAsync()
     {
-        if (_isReading) return;
+        if (!CanRead) return;
         _isReading = true;
         try
         {
@@ -558,33 +576,15 @@ public sealed class SectionScheduleDialog : ContentDialog
 
             if (route == 0)
             {
-                string text = _typedBox.Text.Trim();
-                if (string.IsNullOrEmpty(text))
-                {
-                    SayWhatIsNeededFirst("Please type or paste some dates first.");
-                    return false;
-                }
-                outcome = SectionScheduleSource.ReadTypedText(text, _chosenOrdering, _course.Configuration.ClassNoun);
+                outcome = SectionScheduleSource.ReadTypedText(_typedBox.Text.Trim(), _chosenOrdering, _course.Configuration.ClassNoun);
             }
             else if (route == 1)
             {
-                if (string.IsNullOrEmpty(_pickedFilePath) || !File.Exists(_pickedFilePath))
-                {
-                    SayWhatIsNeededFirst("Please choose a file first.");
-                    return false;
-                }
-                outcome = SectionScheduleSource.ReadFromFile(_pickedFilePath, _chosenOrdering, _course.Configuration.ClassNoun);
+                outcome = SectionScheduleSource.ReadFromFile(_pickedFilePath!, _chosenOrdering, _course.Configuration.ClassNoun);
             }
             else
             {
-                string url = _sheetUrlBox.Text.Trim();
-                if (string.IsNullOrEmpty(url))
-                {
-                    SayWhatIsNeededFirst("Please enter a Google Sheet address.");
-                    return false;
-                }
-
-                var csvUri = SectionScheduleSource.CsvUrlForGoogleSheetLink(url);
+                var csvUri = SectionScheduleSource.CsvUrlForGoogleSheetLink(_sheetUrlBox.Text.Trim());
                 // The one wait in a read, so the one time the buttons are seen
                 // greyed; typed text and a file are read before anything else
                 // can be pressed.
@@ -667,9 +667,6 @@ public sealed class SectionScheduleDialog : ContentDialog
         Say(words, StatusKind.Blocking);
         StatusColour.WearThatItFailed(_statusBlock);
     }
-
-    /// <summary>What to give before any dates can be read. Nothing was tried, so nothing failed: no circle.</summary>
-    private void SayWhatIsNeededFirst(string words) => Say(words, StatusKind.Blocking);
 
     /// <summary>Neither the rows nor a sentence.</summary>
     private void SayNothing() => Say("", null);

@@ -143,6 +143,6 @@ alt: A web browser showing the website from the folder.
 ## If it does not work
 
 - **A note about syncing shows above {{control:workingFolderPickerSetUpThisFolder}}.** The folder you chose is kept in sync by a service such as iCloud Drive, Dropbox or OneDrive. Plantoir works there, and the note says what syncing can mean. Press {{control:workingFolderPickerSetUpThisFolder}} to go on, or choose another folder. See [A working folder in iCloud Drive or Dropbox](page:synced-folder).
-- **{{control:newCourseSheetCreateCourse}} is greyed.** The working folder is still being made ready. Rest the pointer on the button to read the reason, and wait a moment.
+- **{{control:newCourseSheetCreateCourse}} is greyed.** The working folder is still being made ready. Wait a moment.
 - **Red text shows beside {{control:newCourseSheetCreateCourse}}.** Something in the {{sheet}} needs attention, and the text says what.
 - **{{control:deployedFolderOpenInBrowser}} is greyed in the toolbar.** Rest the pointer on it to read the reason. [Open a section's site in your browser](page:open-in-browser) lists the reasons.
