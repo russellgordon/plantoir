@@ -993,6 +993,7 @@ final class EditUndoCommandsModel {
     static func newWebsiteQuestion(title: String, message: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .deleteTheNewWebsiteToo)
+        alert.wearHelp(opening: .rollOver)
         alert.messageText = title
         alert.informativeText = message
         let deleteButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.deleteButton)
@@ -1009,14 +1010,21 @@ final class EditUndoCommandsModel {
     /// way out on the leading side, answering Escape. Neither is
     /// destructive: Keep Website changes nothing. True only for Try Again.
     static func showTheNewWebsiteWasNotDeleted(title: String, message: String) -> Bool {
+        let alert: NSAlert = newWebsiteWasNotDeletedAlert(title: title, message: message)
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The alert itself, built but not shown.
+    static func newWebsiteWasNotDeletedAlert(title: String, message: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .newWebsiteWasNotDeleted)
+        alert.wearHelp(opening: .rollOver)
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.tryAgainButton)
         let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
         keepButton.keyEquivalent = "\u{1b}"
-        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+        return alert
     }
 
     /// The step the item named and its pages' texts as they stand, off the
@@ -1070,17 +1078,24 @@ final class EditUndoCommandsModel {
     /// title, the question, the button that closes Obsidian and takes the
     /// step, and Cancel, on Escape. True only for that button.
     static func askToCloseObsidian(_ request: UndoObsidianHold.Request, _ direction: UndoDirection) -> Bool {
+        let alert: NSAlert = closeObsidianQuestion(request, direction)
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The question itself, built but not shown.
+    static func closeObsidianQuestion(_ request: UndoObsidianHold.Request, _ direction: UndoDirection) -> NSAlert {
         var holdDirection: UndoObsidianHold.Direction = UndoObsidianHold.Direction.redo
         if direction == .backward {
             holdDirection = UndoObsidianHold.Direction.undo
         }
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .closeObsidianBeforeUndoOrRedo)
+        alert.wearHelp(opening: .undo)
         alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
         alert.informativeText = obsidianQuestionNow(for: request)
         alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
         alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+        return alert
     }
 
     /// The hold's question as it is asked now. Redo Remove Course says the
@@ -1139,15 +1154,22 @@ final class EditUndoCommandsModel {
 
     /// An alert with its own title and message, said once.
     static func sayOnce(title: String, message: String) {
-        let alert: NSAlert = NSAlert()
-        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)
-        alert.messageText = title
-        alert.informativeText = message
+        let alert: NSAlert = couldNotGoAheadAlert(title: title, message: message)
         if let window = NSApp.mainWindow {
             alert.beginSheetModal(for: window)
         } else {
             alert.runModal()
         }
+    }
+
+    /// The alert itself, built but not shown.
+    static func couldNotGoAheadAlert(title: String, message: String) -> NSAlert {
+        let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)
+        alert.wearHelp(opening: .undo)
+        alert.messageText = title
+        alert.informativeText = message
+        return alert
     }
 }
 

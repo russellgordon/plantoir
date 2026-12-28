@@ -37,6 +37,8 @@ Obsidian keeps a list of the courses it has opened. It can add a course to that 
 - {{control:obsidianCloseAndOpen}} closes Obsidian, adds the course, and opens Obsidian again. Everything you have written is kept.
 - {{control:obsidianClosingCancel}} leaves Obsidian as it is, and the course does not open.
 
+If Obsidian takes more than a few seconds to close, a {{sheet}} says that Plantoir is waiting for it, and the course opens as soon as Obsidian has closed.
+
 Plantoir never closes Obsidian without asking.
 
 ### The page Obsidian opens on

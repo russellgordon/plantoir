@@ -450,6 +450,10 @@ final class DialogHelpButtonTests: XCTestCase {
 
     /// Each alert the outline names, as the app makes it, by its line there.
     static func alerts() -> [String: NSAlert] {
+        let closingObsidian: UndoObsidianHold.Request = UndoObsidianHold.Request(
+            question: UndoObsidianHold.Question.undoNewCourse, from: "/scratch/courses/TST1O",
+            after: UndoObsidianHold.FolderAfter.takenOut, openVaultPaths: ["/scratch/courses/TST1O"]
+        )
         return [
             "alert: the update held notice (NSAlert, AppUpdates.showHeldNotice)":
                 AppUpdates.shared.heldAlert(work: "deploying EXC2O Section 1"),
@@ -459,6 +463,16 @@ final class DialogHelpButtonTests: XCTestCase {
                 ProblemReportPresenter.whatToIncludeAlert(after: nil),
             "alert: nothing to report yet (NSAlert)": ProblemReportPresenter.nothingYetAlert(),
             "alert: the report could not be saved (NSAlert)": ProblemReportPresenter.couldNotSaveAlert(),
+            "alert: the report is saved (NSAlert, ProblemReportCommands.showSaved)":
+                ProblemReportPresenter.savedAlert(URL(fileURLWithPath: "/x/Report.zip")),
+            "alert: delete the new website too (NSAlert, EditUndoCommandsModel.newWebsiteQuestion)":
+                EditUndoCommandsModel.newWebsiteQuestion(title: "Title", message: "Message"),
+            "alert: the new website was not deleted (NSAlert, EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted)":
+                EditUndoCommandsModel.newWebsiteWasNotDeletedAlert(title: "Title", message: "Message"),
+            "alert: close Obsidian before Undo or Redo (NSAlert, EditUndoCommandsModel.askToCloseObsidian)":
+                EditUndoCommandsModel.closeObsidianQuestion(closingObsidian, .backward),
+            "alert: Undo or Redo could not go ahead (NSAlert, EditUndoCommandsModel.sayOnce)":
+                EditUndoCommandsModel.couldNotGoAheadAlert(title: "Title", message: "Message"),
         ]
     }
 
@@ -522,11 +536,115 @@ final class DialogHelpButtonTests: XCTestCase {
             ("ProblemReportCommands.swift", "let alert: NSAlert = whatToIncludeAlert(after: run)"),
             ("ProblemReportCommands.swift", "nothingYetAlert().runModal()"),
             ("ProblemReportCommands.swift", "couldNotSaveAlert().runModal()"),
+            ("ProblemReportCommands.swift", "let alert: NSAlert = savedAlert(destination)"),
+            ("EditUndoCommands.swift", "let alert: NSAlert = newWebsiteQuestion(title: title, message: message)"),
+            ("EditUndoCommands.swift", "let alert: NSAlert = newWebsiteWasNotDeletedAlert(title: title, message: message)"),
+            ("EditUndoCommands.swift", "let alert: NSAlert = closeObsidianQuestion(request, direction)"),
+            ("EditUndoCommands.swift", "let alert: NSAlert = couldNotGoAheadAlert(title: title, message: message)"),
         ]
         for one in shown {
             let source: String = try String(contentsOf: app.appendingPathComponent(one.file), encoding: .utf8)
             let code: String = TextFieldStyleScanTests.codeWithoutComments(source)
             XCTAssertEqual(DialogHelpButtonTests.timesSaid(one.call, in: code), 1, "\(one.file): \(one.call)")
+        }
+    }
+
+    /// The messages of the `NSAlert`s that have no Help button, and why.
+    static let alertsWithoutHelp: [String: String] = [
+        "keptPageIsGone": "no page of Help is about a kept page that is no longer there",
+    ]
+
+    /// Every `NSAlert` the app makes takes its Help button on the line after
+    /// its look, or is named above; and there are as many with the button as
+    /// the outline has "alert:" lines, so a new one needs its line there.
+    func testEveryAlertTheAppMakesHasHelpOrAReasonForNone() throws {
+        var withHelp: Int = 0
+        var withoutHelp: [String] = []
+        for file in UserFacingLabelWordsTests.swiftFiles(under: AlertLookTests.appFolder()) {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            let lines: [String] = TextFieldStyleScanTests.codeWithoutComments(source).components(separatedBy: "\n")
+            for index in 0..<lines.count {
+                if !AlertLookTests.makesAnNSAlert(lines[index]) {
+                    continue
+                }
+                if index + 2 < lines.count && lines[index + 2].contains("alert.wearHelp(opening: ") {
+                    withHelp += 1
+                    continue
+                }
+                let place: String = file.lastPathComponent + ":" + String(index + 1)
+                let messages: [String] = AlertLookTests.ids(in: lines, from: index + 1, call: ".wearLook(of: ")
+                XCTAssertFalse(messages.isEmpty, "\(place) names no message")
+                for message in messages {
+                    XCTAssertNotNil(
+                        DialogHelpButtonTests.alertsWithoutHelp[message],
+                        "\(place) has no Help button: give it one and a line in the outline, or its reason here"
+                    )
+                    withoutHelp.append(message)
+                }
+            }
+        }
+        XCTAssertEqual(withHelp, try DialogHelpButtonTests.outlineLines(startingWith: "alert: ").count)
+        XCTAssertEqual(withoutHelp.sorted(), DialogHelpButtonTests.alertsWithoutHelp.keys.sorted())
+    }
+
+    // MARK: - Tests: where the keyboard starts
+
+    /// Whether the view that has the keyboard in `window` is a Help button.
+    static func helpHasTheKeyboard(in window: NSWindow) -> Bool {
+        guard let button = window.firstResponder as? NSButton else {
+            return false
+        }
+        return button.bezelStyle == NSButton.BezelStyle.helpButton
+    }
+
+    /// With Keyboard Navigation on, a sheet with no box opens with the
+    /// keyboard on one of its other buttons, or Space would open Help; and
+    /// Tab still reaches Help.
+    func testHelpIsNotWhereTheKeyboardStarts() throws {
+        if !NSApp.isFullKeyboardAccessEnabled {
+            throw XCTSkip("Keyboard Navigation is off on this Mac: no button takes the keyboard")
+        }
+        let folder: CourseFolderNotOpened = CourseFolderNotOpened(
+            purpose: .deploy, course: "ICS3U", section: 1, folder: "Handouts/Labs"
+        )
+        let sheets: [(name: String, view: AnyView)] = [
+            ("A question", AnyView(FactsQuestionSheet(
+                question: DeployTokenWording.removeQuestion(destination: .netlify), identifier: "test",
+                helpPage: .deployTokens, goAhead: {}, cancel: {}
+            ))),
+            ("The name is taken", AnyView(FactsQuestionSheet(
+                question: QuestionKeysTests.replaceQuestion(), identifier: "test", otherGoAhead: {},
+                helpPage: .replaceReferenceCourse, goAhead: {}, cancel: {}
+            ))),
+            ("Waiting for Obsidian", AnyView(ObsidianWaitingSheet(courseCode: "ICS3U", cancel: {}))),
+            ("A folder that could not be opened", AnyView(CourseFolderNotOpenedSheet(
+                found: folder, courseName: "ICS3U", courseDirectory: URL(fileURLWithPath: "/w/courses/ICS3U")
+            ))),
+            ("Class Dates", AnyView(SectionScheduleCourseMissingView(courseCode: "ICS3U"))),
+        ]
+        for sheet in sheets {
+            let host: TableHost = TableHost(sheet.view, size: NSSize(width: 480, height: 500))
+            defer {
+                host.close()
+            }
+            if host.window.firstResponder === host.window {
+                host.window.selectNextKeyView(nil)
+                host.pump(0.2)
+            }
+            let start: String = String(describing: host.window.firstResponder)
+            print("DialogHelpButtonTests: \(sheet.name), the keyboard starts at \(start)")
+            XCTAssertFalse(host.window.firstResponder === host.window, "\(sheet.name): nothing has the keyboard")
+            XCTAssertFalse(DialogHelpButtonTests.helpHasTheKeyboard(in: host.window), "\(sheet.name) opens on Help")
+            var reached: Bool = false
+            for _ in 0..<8 {
+                host.window.selectNextKeyView(nil)
+                host.pump(0.1)
+                if DialogHelpButtonTests.helpHasTheKeyboard(in: host.window) {
+                    reached = true
+                    break
+                }
+            }
+            XCTAssertTrue(reached, "\(sheet.name): Tab does not reach Help")
         }
     }
 

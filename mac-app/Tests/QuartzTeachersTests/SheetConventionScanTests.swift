@@ -416,8 +416,9 @@ extension SheetConventionScanTests {
     /// behind a divider (HIG: destructive last, set apart). The census pins
     /// WHICH menus remove: a course, a live section, a backup, an archive,
     /// a reference course, a Course Settings list's row, All Backups' table,
-    /// and a heading in My Progress's Success Criteria list (the eighth,
-    /// added by #595). Until the HIG
+    /// a heading in My Progress's Success Criteria list (the eighth,
+    /// added by #595), and a group in Archived (the ninth, added by #1002,
+    /// ruling 269.2). Until the HIG
     /// sweep (#457) the course and section rows had no Remove item at all.
     func testEveryRemovalInAContextMenuIsLastBehindADivider() throws {
         var removing: [String] = []
@@ -453,7 +454,7 @@ extension SheetConventionScanTests {
             }
         }
         XCTAssertEqual(problems, [], "Destructive items come last, behind a divider (#457, C5)")
-        XCTAssertEqual(removing.count, 8, "Context menus that remove: \(removing)")
+        XCTAssertEqual(removing.count, 9, "Context menus that remove: \(removing)")
     }
 
     /// The row menu's Remove in a Course Settings list is left out, with its

@@ -125,8 +125,7 @@
    "DialogHelpButtonTests"
   ],
   "mustFail": [
-   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
-   "testASheetThatOnlySaysSomethingHasHelpAtItsLowerLeft"
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons"
   ],
   "breaks": "PicturesMissingSheet has no Help button"
  },
@@ -139,8 +138,7 @@
    "DialogHelpButtonTests"
   ],
   "mustFail": [
-   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
-   "testASheetThatOnlySaysSomethingHasHelpAtItsLowerLeft"
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons"
   ],
   "breaks": "CourseFolderNotOpenedSheet has no Help button"
  },
@@ -153,8 +151,7 @@
    "DialogHelpButtonTests"
   ],
   "mustFail": [
-   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
-   "testASheetThatOnlySaysSomethingHasHelpAtItsLowerLeft"
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons"
   ],
   "breaks": "VersionsKeptSheet has no Help button"
  },
@@ -167,8 +164,7 @@
    "DialogHelpButtonTests"
   ],
   "mustFail": [
-   "testEachHelpButtonLeadsItsSheetsRowOfButtons",
-   "testASheetThatOnlySaysSomethingHasHelpAtItsLowerLeft"
+   "testEachHelpButtonLeadsItsSheetsRowOfButtons"
   ],
   "breaks": "ObsidianWaitingSheet has no Help button"
  },
@@ -249,5 +245,88 @@
    "testEachQuestionHandsInItsOwnPage"
   ],
   "breaks": "a question in Settings/DeployTokenRows has no Help button"
+ },
+ {
+  "row": 20,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        alert.wearLook(of: .deleteTheNewWebsiteToo)\n        alert.wearHelp(opening: .rollOver)\n",
+  "replace": "        alert.wearLook(of: .deleteTheNewWebsiteToo)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage",
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "deleteTheNewWebsiteToo has no Help button"
+ },
+ {
+  "row": 21,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        alert.wearLook(of: .newWebsiteWasNotDeleted)\n        alert.wearHelp(opening: .rollOver)\n",
+  "replace": "        alert.wearLook(of: .newWebsiteWasNotDeleted)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage",
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "newWebsiteWasNotDeleted has no Help button"
+ },
+ {
+  "row": 22,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        alert.wearLook(of: .closeObsidianBeforeUndoOrRedo)\n        alert.wearHelp(opening: .undo)\n",
+  "replace": "        alert.wearLook(of: .closeObsidianBeforeUndoOrRedo)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage",
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "closeObsidianBeforeUndoOrRedo has no Help button"
+ },
+ {
+  "row": 23,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)\n        alert.wearHelp(opening: .undo)\n",
+  "replace": "        alert.wearLook(of: .undoOrRedoCouldNotGoAhead)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage",
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "undoOrRedoCouldNotGoAhead has no Help button"
+ },
+ {
+  "row": 24,
+  "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift",
+  "find": "        alert.wearLook(of: .reportIsSaved)\n        alert.wearHelp(opening: .report)\n",
+  "replace": "        alert.wearLook(of: .reportIsSaved)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheOutlineNamesHasAHelpButtonThatOpensItsPage",
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "reportIsSaved has no Help button"
+ },
+ {
+  "row": 25,
+  "file": "mac-app/QuartzTeachers/Views/Helpers/FolderActions.swift",
+  "find": "            alert.wearLook(of: .keptPageIsGone)\n",
+  "replace": "            alert.wearLook(of: .nothingToReportYet)\n",
+  "classes": [
+   "DialogHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEveryAlertTheAppMakesHasHelpOrAReasonForNone"
+  ],
+  "breaks": "an alert with no Help button that the list does not name"
  }
 ]

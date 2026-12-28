@@ -9881,7 +9881,8 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   right. An alert keeps its delegate weakly, so `AlertHelp` keeps one for each
   page for as long as the app runs, which also serves the update notice, a
   window with no modal run. The alerts are the "alert:" lines of
-  `help/outline.json`, held by `DialogHelpButtonTests`. Rejected:
+  `help/outline.json`, held by `DialogHelpButtonTests`, which also fails for
+  an `NSAlert` that has neither the button nor a reason for none. Rejected:
   `helpAnchor` alone, which opens nothing until the Help book is in the app;
   and a delegate held by each caller, which one of them would forget.
 - **One name per command.** The rows' Revise items sit in a **Revise With ▸**

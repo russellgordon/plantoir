@@ -212,11 +212,7 @@ enum ProblemReportPresenter {
     /// The second dialog (#1084): it stays until Done. Show in Finder shows
     /// the report and leaves the dialog, and its address, where they are.
     static func showSaved(_ destination: URL) {
-        let alert: NSAlert = NSAlert()
-        alert.wearLook(of: .reportIsSaved)
-        alert.messageText = savedTitle
-        alert.informativeText = savedText(fileName: destination.lastPathComponent)
-        alert.addButton(withTitle: doneButton)
+        let alert: NSAlert = savedAlert(destination)
         let showButton: NSButton = alert.addButton(withTitle: showInFinderButton)
         let shower: FinderShower = FinderShower(destination: destination)
         showButton.target = shower
@@ -225,6 +221,18 @@ enum ProblemReportPresenter {
         withExtendedLifetime(shower) {
             _ = alert.runModal()
         }
+    }
+
+    /// The second dialog, built but not shown, without Show in Finder and
+    /// the address.
+    static func savedAlert(_ destination: URL) -> NSAlert {
+        let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .reportIsSaved)
+        alert.wearHelp(opening: .report)
+        alert.messageText = savedTitle
+        alert.informativeText = savedText(fileName: destination.lastPathComponent)
+        alert.addButton(withTitle: doneButton)
+        return alert
     }
 
     /// "the LOCAL AI assistant", not "the assistant".
