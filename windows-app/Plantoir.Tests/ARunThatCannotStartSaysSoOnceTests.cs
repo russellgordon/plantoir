@@ -86,6 +86,21 @@ public sealed class ARunThatCannotStartSaysSoOnceTests : IDisposable
         Assert.False(answer.ShownInTheWindow);
     }
 
+    /// <summary>A copy that begins while the old preview is stopping is said in the menu's own words, as one already under way is.</summary>
+    [Fact]
+    public async Task ACopyThatBeganMeanwhileIsSaidInTheMenusWords()
+    {
+        var runner = new AssistToolRunner(new NoTools(), "ICS3U", 1, AssistSurface.Menu)
+        {
+            CourseNoun = ClassNoun.Class,
+            CourseIsBeingCopied = () => false,
+            RebuildPreviewAnsweredInApp = () => Task.FromResult(new PreviewAnswer(AssistWording.CourseIsBeingCopied("ICS3U"))),
+        };
+        var (answer, _) = await runner.Run(SectionVerbs.RebuildPreview("ICS3U", 1), CancellationToken.None);
+        Assert.Equal(AssistWording.CourseIsBeingCopiedFromTheMenu("ICS3U"), answer.Summary);
+        Assert.False(answer.ShownInTheWindow);
+    }
+
     /// <summary>The page answers "shown" only from the call that put the dialog up, and "not shown" after it otherwise.</summary>
     [Fact]
     public void ThePageSaysShownOnlyOnceTheDialogIsUp()

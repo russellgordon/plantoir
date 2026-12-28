@@ -347,9 +347,14 @@ public sealed class AssistToolRunner
             // started again, so "rebuilding" is true.
             if (RebuildPreviewAnsweredInApp is { } rebuildAnswered)
             {
-                var answer = await rebuildAnswered.Invoke();
-                if (answer.Sentence is { } sentence)
-                    return (AssistToolAnswer.Same(sentence) with { ShownInTheWindow = answer.IsShownInTheWindow }, true);
+                var rebuilt = await rebuildAnswered.Invoke();
+                if (rebuilt.Sentence is { } sentence)
+                {
+                    // A copy that began while the old preview was stopping: the menu's own sentence, as above.
+                    if (Surface == AssistSurface.Menu && sentence == AssistWording.CourseIsBeingCopied(_courseCode))
+                        sentence = AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode);
+                    return (AssistToolAnswer.Same(sentence) with { ShownInTheWindow = rebuilt.IsShownInTheWindow }, true);
+                }
             }
             else if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
             {
