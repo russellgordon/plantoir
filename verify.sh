@@ -1113,7 +1113,7 @@ fi
 # finishes, the gate and the words - against a stand-in engine, stdlib only.
 # The real engines are checked in the image below.
 if (cd scripts && python3 "$(ran_by_name test_geogebra_engine.py)") >/tmp/verify_geogebra_engine_test.log 2>&1; then
-  pass "GeoGebra's engine: the pinned zip, the web3d codebase kept, the language files left out, six replacements each made exactly once or nothing written, and the Dockerfile's two addresses and one hash (scripts/test_geogebra_engine.py, #578)"
+  pass "GeoGebra's engine: the pinned zip, the web3d codebase kept, the language files left out, six replacements each made exactly once or nothing written, and the Dockerfile's three addresses, tried in order against one hash (scripts/test_geogebra_engine.py, #578, #1231)"
 else
   fail "GeoGebra's engine: the pinned zip, the six replacements and the Dockerfile layer (scripts/test_geogebra_engine.py, #578)"
 fi
@@ -2828,7 +2828,7 @@ fi
 # own text gone, none of the 83 language files, no web/ or webSimple/, and the
 # README naming the licence's attribution. The replacements are read from
 # scripts/geogebra_engine.py itself, so this cannot check a different six from
-# the ones the image made. The Dockerfile half - both addresses, the one
+# the ones the image made. The Dockerfile half - the three addresses, one
 # SHA-256 - is test_geogebra_engine.py's, run in the unit loop.
 GEOGEBRA_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'GGPY'
 import json, subprocess, sys

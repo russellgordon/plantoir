@@ -264,21 +264,27 @@ RUN apt-get update \
 # the build fails here, never on a teacher's page. download.geogebra.org is
 # FLAKY (4 of 8 connections timed out, 2026-10-23) and keeps no old versions,
 # so the download is retried, then fetched from plantoir.app's mirror of the
-# SAME zip, and checked against the same SHA-256 whichever answered. Late, its
-# own layer, after the certificate store it downloads through; the recipe is
-# copied to /tmp only (never baked), so editing any other script never
-# downloads it again.
+# SAME zip, then from the SAME zip attached to a release of this repository on
+# GitHub (#1231), and checked against the same SHA-256 whichever answered: an
+# address that gives any other file is passed over like one that did not
+# answer. Late, its own layer, after the certificate store it downloads
+# through; the recipe is copied to /tmp only (never baked), so editing any
+# other script never downloads it again.
 # Non-commercial licence with attribution; contracts/toolchain.json -> pins ->
 # geogebra and THIRD_PARTY_LICENSES.md carry the why.
 ARG GEOGEBRA_VERSION=5.4.933.1
 ARG GEOGEBRA_URL=https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip
 ARG GEOGEBRA_MIRROR=https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip
+ARG GEOGEBRA_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip
 COPY scripts/geogebra_engine.py /tmp/geogebra_engine.py
 RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
- && { curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/ggb.zip "$GEOGEBRA_URL" \
-      || { echo "GeoGebra's own download did not answer; trying plantoir.app's copy of the same file" \
-           && curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/ggb.zip "$GEOGEBRA_MIRROR"; }; } \
- && echo "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c  /tmp/ggb.zip" | sha256sum -c - \
+ && for address in "$GEOGEBRA_URL" "$GEOGEBRA_MIRROR" "$GEOGEBRA_GITHUB"; do \
+      if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/ggb.zip "$address" \
+         && echo "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c  /tmp/ggb.zip" | sha256sum -c -; then break; fi; \
+      echo "$address did not give GeoGebra's pinned file"; \
+      rm -f /tmp/ggb.zip; \
+    done \
+ && test -f /tmp/ggb.zip \
  && python3 /tmp/geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra \
  && rm -f /tmp/ggb.zip /tmp/geogebra_engine.py
 
