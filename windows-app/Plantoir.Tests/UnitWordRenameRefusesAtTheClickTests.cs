@@ -82,8 +82,11 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
 
     /// <summary>
     /// Rename Course, at the click and when the rename begins: refused with
-    /// renameCourse, the course left as it was. MUST FAIL with the rename not
-    /// asking the claim.
+    /// renameCourse, the course left as it was. The rename asks before it
+    /// claims the course, so no window is told of a rename that never began.
+    /// MUST FAIL with the rename not asking before its claim: asked again
+    /// with the claim held it says the same sentence, but by then every
+    /// window has greyed the course and let it go.
     /// </summary>
     [Fact]
     public async Task RenameCourseIsRefusedWithRenameCourse()
@@ -92,9 +95,21 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
         using IDisposable claim = CourseActivity.BeginUnitWordRename(_root, Code);
 
         Assert.Equal(Sentence("renameCourse"), CourseRenamer.UnitWordRenameRefusal(_root, Code)!.Message);
-        var thrown = await Assert.ThrowsAsync<CourseRenameStopped>(() =>
-            CourseRenamer.RenameUnderWayAsync(course, "ICS4U", CoursesDirectory, new[] { Code }));
+        int claimsTold = 0;
+        void Told() => claimsTold += 1;
+        CourseActivity.FolderRenameChanged += Told;
+        CourseRenameStopped thrown;
+        try
+        {
+            thrown = await Assert.ThrowsAsync<CourseRenameStopped>(() =>
+                CourseRenamer.RenameUnderWayAsync(course, "ICS4U", CoursesDirectory, new[] { Code }));
+        }
+        finally
+        {
+            CourseActivity.FolderRenameChanged -= Told;
+        }
         Assert.Equal(Sentence("renameCourse"), thrown.Message);
+        Assert.Equal(0, claimsTold);
         Assert.True(Directory.Exists(Path.Combine(CoursesDirectory, Code)));
     }
 

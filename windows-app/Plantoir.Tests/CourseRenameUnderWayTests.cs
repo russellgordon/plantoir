@@ -186,6 +186,46 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3U"));
     }
 
+    /// <summary>
+    /// 3b. A Rename Unit Word that begins as the rename takes its claim
+    /// (#1070): the rename asks again with the claim held, is refused before
+    /// anything is planned, and gives the claim back. Begun from inside the
+    /// claim's own event, never by a timed wait. MUST FAIL with the rename not
+    /// asking again.
+    /// </summary>
+    [Fact]
+    public async Task AUnitWordRenameThatBeginsAsTheClaimIsTakenRefusesTheRename()
+    {
+        SeenWhilePlanning seen = WatchThePlan();
+        IDisposable? unitWord = null;
+        bool begun = false;
+        void BeginTheUnitWord()
+        {
+            // Beginning it raises the same event: once only.
+            if (begun) return;
+            begun = true;
+            unitWord = CourseActivity.BeginUnitWordRename(Folder, "ICS3U");
+        }
+        CourseActivity.FolderRenameChanged += BeginTheUnitWord;
+        CourseRenameStopped refused;
+        try
+        {
+            refused = await Assert.ThrowsAsync<CourseRenameStopped>(() => RenameTo("ICS3X"));
+        }
+        finally
+        {
+            CourseActivity.FolderRenameChanged -= BeginTheUnitWord;
+            unitWord?.Dispose();
+        }
+
+        Assert.True(begun, "the rename never took its claim");
+        Assert.Equal(CourseRenameCause.AnotherChange, refused.Cause);
+        Assert.Equal(0, seen.Count);
+        Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3U")));
+        Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3U"));
+        Assert.False(CourseActivity.CourseIsRenamingAFolder(Folder, "ICS3X"));
+    }
+
     /// <summary>4. A step that fails gives the claim back before the failure reaches the caller, with its cause.</summary>
     [Fact]
     public async Task AFailedStepGivesTheClaimBack()
