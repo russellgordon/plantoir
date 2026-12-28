@@ -27,21 +27,33 @@ struct DeployTokenRows: View {
         return panel.destination.serviceName
     }
 
-    /// The status line is orange when something needs doing.
-    var statusNeedsAttention: Bool {
+    /// The mark the status line wears when something needs doing, or nil: red
+    /// for a token that does not work, the triangle for one that ends soon or
+    /// is past its end date (`problemMarks`, ruling 278.1).
+    var statusMark: StatusColour? {
         guard case .answered(let answer) = panel.status else {
-            return false
+            return nil
         }
         if answer.answer == "refused" {
-            return true
+            return .blocking
         }
         if answer.answer == "accepted" {
             let reading: DeployTokenEndDate.Reading = DeployTokenEndDate.reading(
                 endsOn: answer.endsOn, now: Date(), timeZone: TimeZone.current
             )
-            return reading.state == .endsSoon || reading.state == .ended
+            if reading.state == .endsSoon || reading.state == .ended {
+                return .warning
+            }
         }
-        return false
+        return nil
+    }
+
+    /// The status line's colour: its mark's, or that of ordinary words.
+    var statusStyle: AnyShapeStyle {
+        if let statusMark {
+            return AnyShapeStyle(statusMark.style)
+        }
+        return AnyShapeStyle(Color.primary)
     }
 
     /// The status line has a checkmark when the token works and nothing needs
@@ -50,7 +62,7 @@ struct DeployTokenRows: View {
         guard case .answered(let answer) = panel.status else {
             return false
         }
-        return answer.answer == "accepted" && !statusNeedsAttention
+        return answer.answer == "accepted" && statusMark == nil
     }
 
     var isChecking: Bool {
@@ -102,8 +114,8 @@ struct DeployTokenRows: View {
                             .foregroundStyle(StatusColour.finished.style)
                             .accessibilityHidden(true)
                     }
-                    StatusColour.sentence(panel.statusLine(), wornAs: statusNeedsAttention ? .warning : nil)
-                        .foregroundStyle(statusNeedsAttention ? AnyShapeStyle(StatusColour.warning.style) : AnyShapeStyle(Color.primary))
+                    StatusColour.sentence(panel.statusLine(), wornAs: statusMark)
+                        .foregroundStyle(statusStyle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("\(panel.destination.rawValue)TokenStatus")
                     Spacer()

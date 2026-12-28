@@ -60,8 +60,12 @@ struct ToolchainReadinessNoticeContentView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             if hasFailed {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(StatusColour.warning.style)
+                // Nothing can be previewed or deployed until it is put
+                // right (`problemMarks.folderNotReady`, ruling 278.1).
+                Image(systemName: StatusColour.blocking.filledSymbolName)
+                    .foregroundStyle(StatusColour.blocking.style)
+                    // Decorative: the words beside it say it all.
+                    .accessibilityHidden(true)
             } else {
                 ProgressView()
                     .controlSize(.small)

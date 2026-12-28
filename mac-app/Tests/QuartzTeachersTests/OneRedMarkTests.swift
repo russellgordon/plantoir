@@ -112,12 +112,43 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNil(addable.entryProblemKind)
     }
 
-    /// The outcome of a task keeps its mark.
+    /// The line that says a task ended badly is bold, in the ordinary colour,
+    /// after the red mark (`problemMarks.resultLine`, ruling 278.4).
     func testAnOutcomeThatWentWrongWearsTheMark() throws {
         let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
-        XCTAssertTrue(panel.contains("Label(\"Something went wrong\", systemImage: StatusColour.blocking.filledSymbolName)"))
+        XCTAssertTrue(panel.contains("EndedBadlyLine(words: \"Something went wrong\")"))
         let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
-        XCTAssertTrue(console.contains("Label(\"Failed (exit \\(exitCode))\", systemImage: StatusColour.blocking.filledSymbolName)"))
+        XCTAssertTrue(console.contains("EndedBadlyLine(words: \"Failed (exit \\(exitCode))\")"))
+        let rules: [String: Any] = try SharedRulesContractTests.section("problemMarks")
+        let resultLine: [String: Any] = try XCTUnwrap(rules["resultLine"] as? [String: Any])
+        XCTAssertEqual(resultLine["lines"] as? [String], [
+            "Something went wrong", "unitPlanning.share.oneSheet.failed.says",
+        ])
+        XCTAssertEqual(resultLine["onTheMacAlso"] as? [String], ["Failed (exit {code})"])
+
+        // The line and a share's own: the mark, hidden from VoiceOver, then
+        // the words in bold.
+        let look: String = """
+        Image(systemName: StatusColour.blocking.filledSymbolName)
+        .foregroundStyle(StatusColour.blocking.style)
+        """
+        for file in ["Views/Console/TaskPanelParts.swift", "Views/Planning/PlanShareSteps.swift"] {
+            var lines: [String] = []
+            for line in try AccessibilityNamesTests.source(file).components(separatedBy: "\n") {
+                lines.append(line.trimmingCharacters(in: .whitespaces))
+            }
+            let source: String = lines.joined(separator: "\n")
+            XCTAssertEqual(AccessibilityNamesTests.count(of: look, followedWithin: 120, by: ".accessibilityHidden(true)", in: source), 1, file)
+            XCTAssertEqual(AccessibilityNamesTests.count(of: look, followedWithin: 160, by: ".bold()", in: source), 1, file)
+        }
+
+        // Only the mark has a colour: longer words add none.
+        let short: Int = try colouredPixels(in: AnyView(EndedBadlyLine(words: "S").frame(width: 480, alignment: .leading)))
+        let long: Int = try colouredPixels(in: AnyView(
+            EndedBadlyLine(words: "Something went wrong").frame(width: 480, alignment: .leading)
+        ))
+        XCTAssertGreaterThan(short, 20, "the red mark is drawn")
+        XCTAssertEqual(long, short, "the words have a colour")
     }
 
     /// In the list of places a deploy goes to, a place that failed wears a

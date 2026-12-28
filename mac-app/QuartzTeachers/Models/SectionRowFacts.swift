@@ -36,7 +36,7 @@ enum SectionRowFacts {
         folder: URL,
         course: Course,
         sectionNumber: Int,
-        deployStoppedAt: Date?,
+        stoppedDeploy: ScheduledPublishOutcome.Stopped?,
         problems: Bool,
         setForLater: Date?,
         visits: SectionVisits
@@ -49,7 +49,8 @@ enum SectionRowFacts {
             courseDirectory: course.directoryURL, sectionNumber: sectionNumber
         )?.publishedAt
         facts.seenDeployAt = visits.seenDeploy(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
-        facts.deployStoppedAt = deployStoppedAt
+        facts.deployStoppedAt = stoppedDeploy?.when
+        facts.stoppedDeployFailed = stoppedDeploy?.kind.isAFailure ?? false
         facts.problems = problems
         facts.setForLater = setForLater
         return facts

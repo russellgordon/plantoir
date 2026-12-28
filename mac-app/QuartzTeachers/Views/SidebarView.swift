@@ -716,7 +716,7 @@ struct SidebarView: View {
                 folder: folder,
                 course: course,
                 sectionNumber: sectionNumber,
-                deployStoppedAt: stoppedPublish?.when,
+                stoppedDeploy: stoppedPublish,
                 problems: hasProblems,
                 setForLater: scheduledFor,
                 visits: SectionVisits.shared
@@ -726,7 +726,7 @@ struct SidebarView: View {
             sectionNumber: sectionNumber,
             systemImage: systemImage,
             mark: mark,
-            help: SidebarView.markHelp(mark, stoppedPublish: stoppedPublish != nil, hasProblems: hasProblems),
+            help: SidebarView.markHelp(mark, hasProblems: hasProblems),
             markIdentifier: SidebarView.markIdentifier(
                 mark, courseCode: course.code, sectionNumber: sectionNumber
             )
@@ -1020,20 +1020,18 @@ struct SidebarView: View {
         )
     }
 
-    /// What the orange triangle beside a section means, said in full on hover
+    /// What the mark of a stopped deploy beside a section means, said in full on hover
     /// — and the same sentence again for anyone listening rather than looking.
     ///
-    /// One sentence for all three ways a scheduled publish can stop: from the
-    /// sidebar they mean the same thing to a teacher, which is that the site
-    /// is not what they think it is. WHICH way it stopped, and when, is in the
-    /// section itself, which is where the sentence sends them.
+    /// Two sentences, one for each of the mark's two shapes (ruling 279): the
+    /// deploy failed, or it was never started. More than that, and when, is in
+    /// the section itself, which is where the sentence sends them.
     ///
     /// It names no date deliberately. The badge can stand for days if nobody
     /// dismisses it, and a hover that said "on Tuesday" would have to be right
     /// about WHICH Tuesday; the section's own notice carries the date in full.
-    static func stoppedPublishTooltip() -> String {
-        return "A deploy that was set to happen on its own did not get through. "
-             + "Open this section to see what happened."
+    static func stoppedPublishTooltip(failed: Bool) -> String {
+        return failed ? SectionRowMarkWording.deployFailed : SectionRowMarkWording.deployNotStarted
     }
 
     /// The one warning's identifier (#772, matching Windows' #734). The
@@ -1057,10 +1055,11 @@ struct SidebarView: View {
 
     /// The one warning's words: each sentence that applies, the stopped
     /// deploy's first (#717, `sectionProblems.sectionMarker`).
-    static func warningTooltip(stoppedPublish: Bool, hasProblems: Bool) -> String {
+    /// `stoppedDeployFailed` is nil when no scheduled deploy stopped.
+    static func warningTooltip(stoppedDeployFailed: Bool?, hasProblems: Bool) -> String {
         var sentences: [String] = []
-        if stoppedPublish {
-            sentences.append(stoppedPublishTooltip())
+        if let stoppedDeployFailed {
+            sentences.append(stoppedPublishTooltip(failed: stoppedDeployFailed))
         }
         if hasProblems {
             sentences.append(SectionProblemsWording.markerHelp)
@@ -1068,19 +1067,21 @@ struct SidebarView: View {
         return sentences.joined(separator: " ")
     }
 
-    /// What a row's mark means, to the pointer and to VoiceOver alike: an
-    /// orange triangle alone says "something", and a teacher should not have
+    /// What a row's mark means, to the pointer and to VoiceOver alike: a
+    /// mark alone says "something", and a teacher should not have
     /// to click to find out what.
     static func markHelp(
-        _ mark: SectionRowMark?, stoppedPublish: Bool, hasProblems: Bool, now: Date = Date()
+        _ mark: SectionRowMark?, hasProblems: Bool, now: Date = Date()
     ) -> String {
         switch mark {
         case .deploying, .buildingThePreview:
             return SectionRowMarkWording.work(mark ?? .deploying)
         case .deployed(let moment):
             return SectionRowMarkWording.deployed(at: moment, now: now)
-        case .deployStopped, .problems:
-            return warningTooltip(stoppedPublish: stoppedPublish, hasProblems: hasProblems)
+        case .deployStopped(let failed):
+            return warningTooltip(stoppedDeployFailed: failed, hasProblems: hasProblems)
+        case .problems:
+            return warningTooltip(stoppedDeployFailed: nil, hasProblems: hasProblems)
         case .previewOpen:
             return SectionRowMarkWording.previewOpen
         case .setForLater(let when):
@@ -1094,9 +1095,13 @@ struct SidebarView: View {
     /// (#772).
     static func markIdentifier(_ mark: SectionRowMark?, courseCode: String, sectionNumber: Int) -> String {
         switch mark {
-        case .deployStopped, .problems:
+        case .deployStopped:
             return SidebarView.warningIdentifier(
-                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: mark == .deployStopped
+                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: true
+            )
+        case .problems:
+            return SidebarView.warningIdentifier(
+                courseCode: courseCode, sectionNumber: sectionNumber, stoppedPublish: false
             )
         case .setForLater:
             return SidebarView.clockIdentifier(courseCode: courseCode, sectionNumber: sectionNumber)
@@ -2802,7 +2807,7 @@ struct CourseRowLabel: View {
                 if let plansStillOpen {
                     // At the row's trailing edge, as a section's is.
                     Spacer()
-                    SectionRowWarningBadge()
+                    SectionRowProblemBadge(mark: .warning)
                         .help(plansStillOpen)
                         .accessibilityLabel(Text(plansStillOpen))
                         .accessibilityIdentifier("plansStillOpenBadge-\(course.code)")
@@ -3318,8 +3323,10 @@ struct SectionRowLabel: View {
         case .deploying, .buildingThePreview:
             ProgressView()
                 .controlSize(.small)
-        case .deployStopped, .problems:
-            SectionRowWarningBadge()
+        case .deployStopped(let failed):
+            SectionRowProblemBadge(mark: failed ? .blocking : .warning)
+        case .problems:
+            SectionRowProblemBadge(mark: .warning)
         case .deployed:
             Image(systemName: "checkmark")
                 .foregroundStyle(.secondary)
@@ -3333,19 +3340,25 @@ struct SectionRowLabel: View {
     }
 }
 
-/// The one warning triangle on a section row: a stopped scheduled deploy,
-/// or problems in the section (#994, D38); and on a course row, unit plans
-/// that may still be open (#1087). It wears `StatusColour`'s style,
+/// The one mark of a problem on a section row: the triangle for problems in
+/// the section or a scheduled deploy that Plantoir did not start, the red
+/// circle for a scheduled deploy that failed (#994, D38; ruling 278.2); and
+/// on a course row, the triangle for unit plans that may still be open
+/// (#1087). It wears `StatusColour`'s style,
 /// which on a selected row gives way to the row's own text colour: the
 /// orange triangle measured 1.45:1 on the blue selection in Light, white
 /// there is 5.37:1 (HIG, Color: "Make sure all your app's colors work well
 /// in light, dark, and increased contrast contexts").
-struct SectionRowWarningBadge: View {
+struct SectionRowProblemBadge: View {
+
+    // MARK: - Stored properties
+
+    let mark: StatusColour
 
     // MARK: - Computed properties
 
     var body: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(StatusColour.warning.style)
+        Image(systemName: mark.filledSymbolName)
+            .foregroundStyle(mark.style)
     }
 }

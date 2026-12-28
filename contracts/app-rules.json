@@ -10261,7 +10261,7 @@
       "mac",
       "windows"
     ],
-    "rule" : "A section's row in the sidebar shows ONE mark at a time (#1089; ruling 127, the accepted drawings c1 to c6): the first in `order` that is true, or none. `deployed` and `deployStopped` are one place in the order: the newer of the two shows, and the warning when they are the same moment. A mark that gave way comes back by itself when the one before it goes. The mark is worked out each time from what is happening to that section, never from which window started it and never from a flag something must clear.",
+    "rule" : "A section's row in the sidebar shows ONE mark at a time (#1089; ruling 127, the accepted drawings c1 to c6): the first in `order` that is true, or none. `deployed` and `deployStopped` are one place in the order: the newer of the two shows, and the stopped deploy's mark when they are the same moment. A mark that gave way comes back by itself when the one before it goes. The mark is worked out each time from what is happening to that section, never from which window started it and never from a flag something must clear.",
     "order" : [
       "deploying",
       "buildingThePreview",
@@ -10276,7 +10276,7 @@
       "previewOpen" : "A preview of this section is held open and is no longer being built: this app's own preview lease, or another program's live `preview` lease that names this section.",
       "deployedAt" : "publishedAt of the section's stamp, .publish_state/section<N>.json (publishedFreshness): written only when every destination succeeded, whoever deployed. So a deploy that failed or was stopped leaves no new time and earns no checkmark, and a deploy set for later earns one when it runs (drawing c6). NOT read for a course kept for reference (`keptForReference` in the cases): it is never deployed, and the stamp in its folder is the original course's, copied with it.",
       "seenDeployAt" : "The publishedAt the section's stamp had when a teacher last went to the section or left it, in any window; or, when that is later, the moment this app first kept such times on this computer, so nothing deployed before the feature arrived wears a checkmark. The checkmark shows while deployedAt is LATER than this. Kept between launches, for each working folder, course and section; a renamed course keeps its times.",
-      "deployStoppedAt" : "The time of the section's record of a scheduled deploy that needs attention (the stopped-deploy warning's own record), until its notice is dismissed.",
+      "deployStoppedAt" : "The time of the section's record of a scheduled deploy that needs attention (the stopped deploy's mark's own record), until its notice is dismissed.",
       "problems" : "shared-rules.json -> sectionProblems.sectionMarker.",
       "setForLater" : "When a deploy set for later will run."
     },
@@ -10294,8 +10294,10 @@
         "macSymbol" : "checkmark"
       },
       "deployStopped" : {
-        "looks" : "the warning triangle",
-        "macSymbol" : "exclamationmark.triangle.fill"
+        "looks" : "the warning triangle, for a deploy that Plantoir did not start",
+        "looksWhenItFailed" : "the red circle with an exclamation mark (ruling 278.2; shared-rules.json -> problemMarks)",
+        "macSymbol" : "exclamationmark.triangle.fill",
+        "macSymbolWhenItFailed" : "exclamationmark.circle.fill"
       },
       "previewOpen" : {
         "looks" : "glasses",
@@ -10312,12 +10314,14 @@
     },
     "layout" : "The mark sits at the row's trailing edge in a place of one size, kept whether a mark shows or not, so the row's height and the room its name has never change.",
     "words" : {
-      "note" : "What the pointer resting on the mark, and a screen reader, say: the same phrase. The warning's and the clock's sentences are as before; the warning says every sentence that applies (sectionProblems.sectionMarker).",
+      "note" : "What the pointer resting on the mark, and a screen reader, say: the same phrase. deployFailed and deployNotStarted are the stopped deploy's two sentences, one for each of its two marks, so that the words tell them apart as the shape does (Russell, 2026-12-27, ruling 279); which is which is shared-rules.json -> problemMarks.kinds. The clock's sentence is as before; the mark says every sentence that applies (sectionProblems.sectionMarker).",
       "deploying" : "Deploying",
       "buildingThePreview" : "Building the preview",
       "previewOpen" : "Preview is open",
       "deployedToday" : "Deployed at {time}",
       "deployedOnAnotherDay" : "Deployed on {day} at {time}",
+      "deployFailed" : "A deploy that was set to happen on its own failed. Open this section to see what happened.",
+      "deployNotStarted" : "A deploy that was set to happen on its own was not started. Open this section to see why.",
       "slots" : "{time} is the short time and {day} the month and day, each as the computer writes them.",
       "deployedCases" : [
         {
@@ -10529,6 +10533,14 @@
           "deployedAt" : "2026-12-22T14:14:00Z"
         },
         "expect" : "deployed"
+      },
+      {
+        "name" : "problems, and a deploy set for later that did not get through",
+        "facts" : {
+          "problems" : true,
+          "deployStoppedAt" : "2026-12-22T06:30:00Z"
+        },
+        "expect" : "deployStopped"
       },
       {
         "name" : "problems, and a deploy set for later",

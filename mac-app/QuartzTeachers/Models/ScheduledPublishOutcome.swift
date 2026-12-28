@@ -186,6 +186,19 @@ nonisolated enum ScheduledPublishOutcome {
                 return false
             }
         }
+
+        /// Whether the deploy FAILED, rather than stood down before it was
+        /// started. A failure wears the red mark, in the section and in the
+        /// sidebar, and a run that stood down the triangle
+        /// (`problemMarks.kinds` → `outcomes`, ruling 278.2).
+        var isAFailure: Bool {
+            switch self {
+            case .neededAnAnswer, .buildNeededAnAnswer, .buildDidNotFinish, .didNotFinish:
+                return true
+            case .tooLateToRun, .courseWasBusy, .couldNotRunAsSetNow, .earlierDeployStillWorking, .succeeded:
+                return false
+            }
+        }
     }
 
     /// One stopped run, as it was written down.

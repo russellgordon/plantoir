@@ -1232,21 +1232,23 @@ final class ScheduledDeployTests: XCTestCase {
     /// text since it shipped, and a warning mark that says nothing leaves a
     /// teacher to guess which of the two badges is the bad one.
     func testTheWarningBesideASectionSaysWhatItMeans() throws {
-        let tooltip: String = SidebarView.stoppedPublishTooltip()
-        XCTAssertTrue(
-            tooltip.contains("did not get through"),
-            "The hover text has to say what went wrong in words a teacher would use"
-        )
-        XCTAssertTrue(
-            tooltip.contains("Open this section"),
-            "And it has to say what to do about it"
-        )
-        // Rule 1: nothing in the interface names the machinery.
-        for word in ["script", "toolchain", "Docker", "container", "launchd", "agent"] {
-            XCTAssertFalse(
-                tooltip.localizedCaseInsensitiveContains(word),
-                "The hover text must not mention \(word)"
+        for failed in [true, false] {
+            let tooltip: String = SidebarView.stoppedPublishTooltip(failed: failed)
+            XCTAssertTrue(
+                tooltip.contains(failed ? "on its own failed." : "on its own was not started."),
+                "The hover text has to say what went wrong in words a teacher would use"
             )
+            XCTAssertTrue(
+                tooltip.contains("Open this section"),
+                "And it has to say what to do about it"
+            )
+            // Rule 1: nothing in the interface names the machinery.
+            for word in ["script", "toolchain", "Docker", "container", "launchd", "agent"] {
+                XCTAssertFalse(
+                    tooltip.localizedCaseInsensitiveContains(word),
+                    "The hover text must not mention \(word)"
+                )
+            }
         }
     }
 
