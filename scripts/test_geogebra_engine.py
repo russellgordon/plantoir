@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -276,6 +277,103 @@ class RealBundleTests(EngineTestCase):
             self.assertEqual(geogebra_engine.sha256_of(self.out / relative), digest, relative)
 
 
+def the_layer(dockerfile: str) -> str:
+    """The Dockerfile's GeoGebra layer, from its first ARG to the blank line after it."""
+    layer = dockerfile[dockerfile.index("ARG GEOGEBRA_VERSION="):]
+    return layer[:layer.index("\n\n")]
+
+
+@unittest.skipUnless(os.name == "posix", "the layer is a shell command, run in the website builder's Linux")
+class SourcesTests(unittest.TestCase):
+    """
+    The Dockerfile's own command, run here with stand-ins for curl, sha256sum
+    and python3 and no network: which addresses are asked, in what order, and
+    what is accepted.
+    """
+
+    RIGHT = "the pinned zip"
+
+    def run_the_layer(self, answers: dict):
+        """
+        `answers` is what each address gives (by its place, 0 to 2): text, or
+        nothing at all. Answers (exit code, addresses asked, text adapted or None).
+        """
+        pin = the_pin()
+        folder = Path(tempfile.mkdtemp(prefix="plantoir-geogebra-sources-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        bin_folder = folder / "bin"
+        bin_folder.mkdir()
+        served = folder / "served"
+        served.mkdir()
+        for place, text in answers.items():
+            (served / str(place)).write_text(text, encoding="utf-8")
+        cases = []
+        for place, url in enumerate(pin["urls"]):
+            cases.append(f"  '{url}') place={place} ;;")
+        self.stand_in(bin_folder / "curl", [
+            'for word in "$@"; do last="$word"; done',
+            'case "$last" in', *cases, "  *) exit 3 ;;", "esac",
+            f'echo "$place" >> "{folder}/asked"',
+            f'[ -f "{served}/$place" ] || exit 28',
+            f'cp "{served}/$place" "{folder}/ggb.zip"',
+        ])
+        self.stand_in(bin_folder / "sha256sum", [
+            "read -r digest file",
+            f'[ "$digest" = "{pin["sha256"]}" ] && [ "$(cat "$file")" = "{self.RIGHT}" ]',
+        ])
+        self.stand_in(bin_folder / "python3", [
+            f'if [ "$2" = version ]; then echo "{pin["value"]}"; exit 0; fi',
+            f'cp "$3" "{folder}/adapted"',
+        ])
+        layer = the_layer((REPO / "Dockerfile").read_text(encoding="utf-8"))
+        lines = []
+        for line in layer.split("\n"):
+            if line.startswith("ARG "):
+                lines.append(line[len("ARG "):])
+        command = layer[layer.index("\nRUN ") + len("\nRUN "):]
+        script = "\n".join(lines) + "\n" + command.replace("/tmp/", f"{folder}/") + "\n"
+        environment = {"PATH": f"{bin_folder}:/usr/bin:/bin"}
+        ran = subprocess.run(["/bin/sh", "-c", script], env=environment, capture_output=True, text=True)
+        asked = []
+        if (folder / "asked").exists():
+            for line in (folder / "asked").read_text(encoding="utf-8").split():
+                asked.append(int(line))
+        adapted = None
+        if (folder / "adapted").exists():
+            adapted = (folder / "adapted").read_text(encoding="utf-8")
+        return ran.returncode, asked, adapted
+
+    def stand_in(self, path: Path, lines: list):
+        path.write_text("#!/bin/sh\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    def test_the_first_address_that_answers_is_the_only_one_used(self):
+        self.assertEqual(self.run_the_layer({0: self.RIGHT, 1: self.RIGHT, 2: self.RIGHT}), (0, [0], self.RIGHT))
+
+    def test_plantoir_app_is_asked_when_geogebra_does_not_answer(self):
+        self.assertEqual(self.run_the_layer({1: self.RIGHT, 2: self.RIGHT}), (0, [0, 1], self.RIGHT))
+
+    def test_github_is_asked_when_neither_of_the_others_answers(self):
+        self.assertEqual(self.run_the_layer({2: self.RIGHT}), (0, [0, 1, 2], self.RIGHT))
+
+    def test_an_address_that_gives_another_file_is_passed_over(self):
+        # A school's sign-in page, answered 200 in the zip's place.
+        self.assertEqual(self.run_the_layer({0: "sign in", 1: "sign in", 2: self.RIGHT}),
+                         (0, [0, 1, 2], self.RIGHT))
+
+    def test_another_file_from_every_address_stops_the_layer(self):
+        code, asked, adapted = self.run_the_layer({0: "sign in", 1: "sign in", 2: "sign in"})
+        self.assertNotEqual(code, 0)
+        self.assertEqual(asked, [0, 1, 2])
+        self.assertIsNone(adapted)
+
+    def test_no_answer_from_any_address_stops_the_layer(self):
+        code, asked, adapted = self.run_the_layer({})
+        self.assertNotEqual(code, 0)
+        self.assertEqual(asked, [0, 1, 2])
+        self.assertIsNone(adapted)
+
+
 class PinTests(unittest.TestCase):
     """The script, the contract and the Dockerfile name one bundle."""
 
@@ -289,29 +387,38 @@ class PinTests(unittest.TestCase):
         self.assertEqual(geogebra_engine.ZIP_NAME,
                          "geogebra-math-apps-bundle-" + self.pin["value"].replace(".", "-") + ".zip")
 
-    def test_both_addresses_name_the_same_zip_and_the_second_is_plantoir_apps_mirror(self):
+    def test_the_three_addresses_name_the_same_zip_in_the_order_they_are_tried(self):
         urls = self.pin["urls"]
-        self.assertEqual(len(urls), 2)
+        self.assertEqual(len(urls), 3)
         self.assertTrue(urls[0].startswith("https://download.geogebra.org/"))
         self.assertTrue(urls[1].startswith("https://plantoir.app/mirror/"))
+        self.assertEqual(urls[2], "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-"
+                         + self.pin["value"] + "/" + geogebra_engine.ZIP_NAME)
         for url in urls:
             self.assertTrue(url.endswith("/" + geogebra_engine.ZIP_NAME), url)
 
-    def test_the_dockerfile_fetches_the_first_then_the_mirror_and_checks_one_hash(self):
+    def test_the_github_copy_can_never_be_taken_for_a_version_of_plantoir(self):
+        # Every version's tag is `v<number>`, and plantoir.app's download cards
+        # follow releases/latest (#1231): the address names its own release, by
+        # a tag of another shape, and never asks for the latest.
+        address = self.pin["urls"][2]
+        tag = address.split("/releases/download/")[1].split("/")[0]
+        self.assertFalse(tag.startswith("v"), tag)
+        self.assertNotIn("/latest/", address)
+        # The next cut finds the last version by its tag, and must pass over this one.
+        cut = (REPO / ".claude" / "skills" / "cut-release" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("git describe --tags --abbrev=0 --match 'v[0-9]*'", cut)
+
+    def test_the_dockerfile_names_the_three_addresses_in_order_and_one_hash(self):
         self.assertIn(self.pin["dockerfileContains"], self.dockerfile)
-        self.assertIn("ARG GEOGEBRA_URL=" + self.pin["urls"][0] + "\n", self.dockerfile)
-        self.assertIn("ARG GEOGEBRA_MIRROR=" + self.pin["urls"][1] + "\n", self.dockerfile)
+        for name, url in zip(("GEOGEBRA_URL", "GEOGEBRA_MIRROR", "GEOGEBRA_GITHUB"), self.pin["urls"]):
+            self.assertIn(f"ARG {name}={url}\n", self.dockerfile)
         self.assertEqual(self.dockerfile.count(self.pin["sha256"] + "  /tmp/ggb.zip\" | sha256sum -c -"), 1)
-        layer = self.dockerfile[self.dockerfile.index("ARG GEOGEBRA_VERSION="):]
-        layer = layer[:layer.index("\n\n")]
-        primary = layer.index('"$GEOGEBRA_URL"')
-        mirror = layer.index('"$GEOGEBRA_MIRROR"')
-        check = layer.index("sha256sum -c -")
-        adapt = layer.index("geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra")
-        self.assertLess(primary, mirror)
-        self.assertLess(mirror, check, "the hash must be checked whichever address answered")
-        self.assertLess(check, adapt)
-        self.assertEqual(len(re.findall(r"--retry \d+ --retry-all-errors", layer)), 2)
+        layer = the_layer(self.dockerfile)
+        self.assertIn('for address in "$GEOGEBRA_URL" "$GEOGEBRA_MIRROR" "$GEOGEBRA_GITHUB"; do', layer)
+        self.assertLess(layer.index("sha256sum -c -"),
+                        layer.index("geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra"))
+        self.assertEqual(len(re.findall(r"--retry \d+ --retry-all-errors", layer)), 1)
 
     def test_the_layer_comes_after_the_certificate_store_and_before_the_scripts(self):
         layer = self.dockerfile.index("ARG GEOGEBRA_VERSION=")

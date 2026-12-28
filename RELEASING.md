@@ -958,6 +958,28 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    keep the old one while any supported release still names it: a released
    app's Dockerfile names its own mirror address.
 
+   **The third source is a file on GitHub (#1231), and a moved pin needs its
+   own.** The same zip is attached to a release of this repository whose tag is
+   `mirror-geogebra-<version>`, the third address in `urls`. It is NOT a version
+   of Plantoir, and three things keep it from being taken for one: it is a
+   **pre-release** (`--prerelease --latest=false`), because the home page's
+   download cards follow `releases/latest/download/<installer>` and would 404
+   if it were the latest; its tag does not start with `v`; and the tag sits on
+   v1.0.0's commit, so `git describe` meets every version's tag first. Both
+   apps' update checks read only `plantoir.app/updates/`, never GitHub's list.
+   When the pin moves, make the new release BEFORE the pin reaches `dev`, from
+   the file in the mirror cache, and leave the old release for as long as a
+   supported version names it:
+
+   ```
+   gh release create mirror-geogebra-<version> <the zip> -R russellgordon/plantoir \
+     --prerelease --latest=false --target "$(git rev-list -n 1 v1.0.0)" \
+     --title "GeoGebra <version> (a file for the website builder, not a version of Plantoir)" \
+     --notes-file <where it came from, its SHA-256, GeoGebra's licence>
+   curl -fsSL <the third address in urls> | shasum -a 256   # must be the pin's sha256
+   curl -sI https://github.com/russellgordon/plantoir/releases/latest | grep -i ^location   # still the last version
+   ```
+
 ## The update feed (macOS)
 
 Since #204 a released Plantoir on a Mac asks

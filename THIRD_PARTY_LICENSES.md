@@ -57,7 +57,9 @@ GeoGebra's zip itself (`geogebra-math-apps-bundle-5-4-933-1.zip`, 33,461,640
 bytes) is also served from `https://plantoir.app/mirror/geogebra/`, unchanged,
 as the fallback the image build fetches when download.geogebra.org does not
 answer (#578). It is filled into `site/mirror/` from a cache outside the
-repository by `website/build.py` and is never committed.
+repository by `website/build.py` and is never committed. The same zip,
+unchanged, is attached to this repository's GitHub release
+`mirror-geogebra-5.4.933.1`, the address tried after that one (#1231).
 
 ## Carried inside the website builder only
 
