@@ -235,7 +235,13 @@ public class LightAndDarkUiTests
         LooksRight("list-circle-on-a-selected-row-in-a-contrast-theme");
     }
 
-    /// <summary>With a contrast theme on, the signs are in the theme's own colours: none of Plantoir's four is in the window.</summary>
+    /// <summary>
+    /// With a contrast theme on, each sign is in one of the theme's own colours,
+    /// and none of Plantoir's four is in the window. Both signs ask for WinUI's
+    /// highlight. The red bar's circle is a picture and is drawn in it. The
+    /// orange bar's triangle is a glyph, and in a contrast theme WinUI draws text
+    /// in the window-text colour, whatever its brush.
+    /// </summary>
     [ThemeFact]
     public void InAContrastThemeTheBarsSignsAreInTheSystemsColours()
     {
@@ -245,14 +251,15 @@ public class LightAndDarkUiTests
         // A sign not yet drawn has none of the four colours either, so each is waited for.
         foreach (string bar in new[] { "scheduledPublishNotice", "deployAccountNeedNotice" })
         {
-            bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
+            bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.WindowText()) > 0
+                                                || WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
                                           DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
             if (!drawn)
             {
                 WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
                 ContrastTheme.IsStillOn();
             }
-            Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's highlight colour");
+            Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's window-text or highlight colour");
         }
         WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme");
         foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
@@ -298,8 +305,11 @@ internal static class ContrastTheme
     [DllImport("user32.dll")]
     private static extern uint GetSysColor(int index);
 
-    /// <summary>The theme's highlight colour, which an InfoBar's signs are in (COLOR_HIGHLIGHT).</summary>
+    /// <summary>The theme's highlight colour, which an InfoBar's signs ask for (COLOR_HIGHLIGHT).</summary>
     public static Color Highlight() => SystemColour(13);
+
+    /// <summary>The theme's colour for words, which a sign that is a glyph is drawn in (COLOR_WINDOWTEXT).</summary>
+    public static Color WindowText() => SystemColour(8);
 
     /// <summary>What a window is filled with in the theme (COLOR_WINDOW).</summary>
     private static Color WindowColour() => SystemColour(5);
@@ -311,8 +321,8 @@ internal static class ContrastTheme
         return Color.FromArgb((int)(colour & 0xFF), (int)(colour >> 8 & 0xFF), (int)(colour >> 16 & 0xFF));
     }
 
-    /// <summary>The window's fill, its words' colour (COLOR_WINDOWTEXT) and the highlight: a contrast theme brings its own.</summary>
-    private static string Colours() => $"{WindowColour()} {SystemColour(8)} {Highlight()}";
+    /// <summary>The window's fill, its words' colour and the highlight: a contrast theme brings its own.</summary>
+    private static string Colours() => $"{WindowColour()} {WindowText()} {Highlight()}";
 
     /// <summary>
     /// The contrast theme on, once Windows says that it is and its colours have

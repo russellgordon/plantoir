@@ -41,7 +41,9 @@ internal static class WindowPicture
     }
 
     /// <summary>
-    /// The same in a bar's sign alone: from the bar's edge to its first words.
+    /// The same in a bar's sign alone: from inside the bar's edge to its first
+    /// words. The edge is left out because a contrast theme draws it in the
+    /// window-text colour, which would pass for a sign.
     /// As shares of the window, since the picture and the screen's own places
     /// may be at different scales.
     /// </summary>
@@ -55,6 +57,8 @@ internal static class WindowPicture
         int Across(int place) => (int)((long)(place - whole.Left) * bitmap.Width / whole.Width);
         int Down(int place) => (int)((long)(place - whole.Top) * bitmap.Height / whole.Height);
         var sign = System.Drawing.Rectangle.FromLTRB(Across(around.Left), Down(around.Top), Across(words.BoundingRectangle.Left), Down(around.Bottom));
+        int edge = sign.Width / 6;   // half way to the sign, well past the edge
+        sign.Inflate(-edge, -edge);
         sign.Intersect(new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height));
         return Pixels(bitmap, sign, colour);
     }
