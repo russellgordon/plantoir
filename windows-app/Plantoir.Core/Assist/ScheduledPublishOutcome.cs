@@ -825,7 +825,8 @@ public static class ScheduledPublishOutcome
     public static bool IsAFailure(Kind kind) => kind switch
     {
         Kind.DidNotFinish or Kind.BuildDidNotFinish or Kind.NeededAnAnswer or Kind.BuildNeededAnAnswer => true,
-        Kind.TooLateToRun or Kind.CourseWasBusy or Kind.CouldNotRunAsSetNow or Kind.EarlierDeployStillWorking => false,
+        Kind.TooLateToRun or Kind.CourseWasBusy or Kind.CouldNotRunAsSetNow or Kind.EarlierDeployStillWorking
+            or Kind.NewVersionWasBeingInstalled => false,
         Kind.Succeeded => false,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
