@@ -952,8 +952,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    mirror line: it fetches each file back and must say "SHA-256 matching".**
    That is the only proof Netlify serves a file this size (the next largest
    on the site is about 1.1 MB); until it has said so, the image build's
-   fallback 404s and only download.geogebra.org stands between a teacher's
-   first build and a failure. When a pin moves, ADD the new file to
+   second address may 404, leaving only download.geogebra.org and the GitHub
+   copy below. When a pin moves, ADD the new file to
    `site.json` → `mirror` (`website/test_mirror.py` fails until you do) and
    keep the old one while any supported release still names it: a released
    app's Dockerfile names its own mirror address.
