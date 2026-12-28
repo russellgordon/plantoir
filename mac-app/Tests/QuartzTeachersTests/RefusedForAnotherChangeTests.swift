@@ -1228,6 +1228,42 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         }
     }
 
+    /// Get Ready's list, shown again because the other change altered a page,
+    /// still knows the copy its next Go replaces: one backup, the new one.
+    /// MUST FAIL with that copy forgotten when the list is shown again.
+    func testGetReadysListShownAgainStillKnowsTheCopyToReplace() async throws {
+        let made = try StartOfYearTests.aSmallYear()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
+        )
+        model.load()
+        try await whileStopped(by: "anotherChange") {
+            await model.goAhead()
+        }
+        guard case .saveStopped = model.stage else {
+            return XCTFail("not stopped: \(model.stage)")
+        }
+        let first: Set<String> = backups(of: made.course)
+        XCTAssertEqual(first.count, 1)
+
+        try AssistFixture.write(page: "Unit 1, Day 3", publish: "true", body: "Three.", in: made.course)
+        await model.tryAgain()
+        guard case .ready = model.stage else {
+            return XCTFail("the list was not shown again: \(model.stage)")
+        }
+        XCTAssertEqual(model.notice, StartOfYearWording.changedSinceShown)
+        XCTAssertEqual(backups(of: made.course), first)
+
+        await model.goAhead()
+        guard case .done = model.stage else {
+            return XCTFail("Go did not make it ready: \(model.stage)")
+        }
+        let left: Set<String> = backups(of: made.course)
+        XCTAssertEqual(left.count, 1)
+        XCTAssertNotEqual(left, first)
+    }
+
     /// A copy of a class, refused at its plan: the choice stays behind the
     /// message, and the plan, never shown yet, is shown before it is made.
     func testACopyRefusedAtItsPlanIsShownItsPlanByTryAgain() async throws {
