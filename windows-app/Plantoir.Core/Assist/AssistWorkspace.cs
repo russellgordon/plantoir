@@ -2512,7 +2512,7 @@ public sealed partial class AssistWorkspace
         }
         else
         {
-            lines.Add("Pages only they use come down too; anything still needed stays.");
+            lines.Add(AssistWording.PlanPagesOnlyTheyUseComeDown);
         }
         if (declinedSentence is not null)
         {
@@ -5049,7 +5049,7 @@ public sealed partial class AssistWorkspace
             $"“{plan.PageTitle}” — {string.Join(", ", plan.Adding.Select(e => e.Code))}. " +
             // Said only of a connection made now: one that was there may have no markers.
             (joinsAConnection ? "" : "They are wrapped in the curriculum markers, so a course installed without curriculum still builds. ") +
-            "Look the page over in Plantoir.",
+            AssistWording.LookThePageOverInPlantoir,
             backup);
     }
 

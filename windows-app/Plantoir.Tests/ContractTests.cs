@@ -567,6 +567,30 @@ public class ContractTests
         Assert.Equal(wording["planHidingAUnit"]!.ToString(), AssistWording.PlanHidingAUnit("{course}", "{section}", "Unit 4"));
         Assert.Equal(wording["workedOutPublishingAUnit"]!.ToString(), AssistWording.WorkedOutPublishingAUnit("Unit 4"));
         Assert.Equal(wording["workedOutHidingAUnit"]!.ToString(), AssistWording.WorkedOutHidingAUnit("Unit 4"));
+        // #1001, the last sweep: sentences the answers typed where they were said.
+        const string place = "{course} Section {section}";
+        Assert.Equal(wording["foundPages"]!.ToString(), AssistWording.FoundPages(12, place));
+        Assert.Equal(wording["foundPagesNamingOne"]!.ToString(), AssistWording.FoundPages(1, place));
+        Assert.Equal(wording["nothingMatchedInASection"]!.ToString(), AssistWording.NothingMatchedInASection(place));
+        Assert.Equal(wording["sectionHasNoPages"]!.ToString(), AssistWording.SectionHasNoPages(place));
+        Assert.Equal(wording["noPageMatches"]!.ToString(), AssistWording.NoPageMatches("Day 3", place));
+        Assert.Equal(wording["studentsWouldSee"]!.ToString(), AssistWording.StudentsWouldSee(12, place));
+        Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSee(1, place));
+        Assert.Equal(wording["linksToAPageThatIsNotThereOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereOnWindows(12));
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOneOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereOnWindows(1));
+        Assert.Equal(wording["previewIsBuildingNow"]!.ToString(), AssistWording.PreviewIsBuildingNow(12));
+        Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNow(1));
+        Assert.Equal(wording["noDeployScheduled"]!.ToString(), AssistWording.NoDeployScheduled(place));
+        Assert.Equal(wording["noDeployScheduledSoNothingToCallOff"]!.ToString(), AssistWording.NoDeployScheduledSoNothingToCallOff(place));
+        Assert.Equal(wording["cancelledTheScheduledDeploy"]!.ToString(), AssistWording.CancelledTheScheduledDeploy(place));
+        Assert.Equal(wording["everyDateOnFile"]!.ToString(), AssistWording.EveryDateOnFile(place));
+        Assert.Equal(wording["thereAreMoreDates"]!.ToString(), AssistWording.ThereAreMoreDates(3));
+        Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDates(1));
+        Assert.Equal(wording["foundPagesNamingOne"]!.ToString(), AssistWording.FoundPagesNamingOne(place));
+        Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSeeNamingOne(place));
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOneOnWindows"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereNamingOneOnWindows());
+        Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNowNamingOne());
+        Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDatesNamingOne());
         Assert.Equal(wording["planClassesWouldBePublished"]!.ToString(), AssistWording.PlanClassesWouldBePublished(3, "Unit 4, Day 3"));
         Assert.Equal(wording["planClassesWouldBeHidden"]!.ToString(), AssistWording.PlanClassesWouldBeHidden(3, "Unit 4, Day 1"));
 
@@ -679,7 +703,14 @@ public class ContractTests
     /// is answered here with the plan alone, and an added class without a word of the preview.
     /// </summary>
     internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack",
-        "workedOutHidingPages", "previewNotRebuiltForAHiddenPage"];
+        "workedOutHidingPages", "previewNotRebuiltForAHiddenPage",
+        // #1001, the last sweep: twelve plan summaries only the Mac makes, and the Mac's own
+        // apostrophe in the heading this app says as linksToAPageThatIsNotThereOnWindows.
+        "workedOutPublishingAClassOnADay", "workedOutPublishingPages", "workedOutTheStartOfTheYear",
+        "workedOutSchedulingADeploy", "workedOutTheNextClassPage", "workedOutDuplicatingAPage",
+        "workedOutRollingOver", "workedOutReDating", "workedOutMakingRoom", "workedOutPointingAtExpectations",
+        "workedOutWhereHowITeachGoes", "workedOutReplacingHowITeach",
+        "linksToAPageThatIsNotThere", "linksToAPageThatIsNotThereNamingOne"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

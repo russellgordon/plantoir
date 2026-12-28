@@ -308,7 +308,8 @@ public class ToolAnswerTests : IDisposable
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
         Assert.Equal(wording["workedOutHidingAUnit"]!.ToString().Replace("Unit 4", "Unit 1"),
                      workspace.PlanWholeUnit("ICS3U", 1, 1, publishing: false).Summary);
-        Assert.Contains("Pages only they use come down too; anything still needed stays.", plan);
+        // The line under the plan is the contract's (#1001, the last sweep).
+        Assert.Contains(wording["planPagesOnlyTheyUseComeDown"]!.ToString(), plan);
     }
 
     /// <summary>
