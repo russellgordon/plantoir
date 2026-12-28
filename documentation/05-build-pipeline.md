@@ -4294,10 +4294,31 @@ and `scripts/test_phet.py` runs every case.
    unused (#1232, ruling 295.1). It was removed after 90 days before that,
    which cost a course left from June to late September its copies, to give
    back about 3.4 MB for each simulation. `Store.prune`, at the start of a
-   build, removes only a hidden half-written folder older than a day.
+   build, removes only a hidden half-written folder older than a day, and
+   the versions a newer one took the place of more than a day ago.
    Diagrams, GeoGebra's copies and compiled Swift keep their own 90 days.
-   Known limits: a newer PhET version reaches a site only after the kept
-   one's folder is removed by hand; and the copies belong to ONE working folder on ONE
+   **A new year is the one time a newer version is looked for**
+   (`keptDownloads.newYearLook`, rulings 295.2 and 295.3): the section's
+   first build after its Roll Over, or after its course is restored from
+   Archived, asks PhET's metadata once about each simulation it shows and
+   keeps. A higher version is downloaded, checked as a first download is,
+   kept and used. If PhET does not answer (that build then asks about no
+   other) or the file fails its checks, the kept copy serves and nothing is
+   said. `kept_downloads.NewYearLook` reads two signs. Roll Over is each
+   app's own code, but both write
+   `.publish_state/section<N>.published-pages.previous-<date>` in its step,
+   so that folder is the sign and neither app does anything more. A restore
+   leaves nothing a build could read, so both apps write
+   `.downloaded/.looks/restored/<course folder>.json`
+   (`BuildOutputLocation.markRestoredFromArchived`), outside the working
+   folder so that Undo finds the course as the restore left it. What a
+   section has looked at is in `.looks/looked/`. Rejected: trying again at
+   every build until PhET answers, since a school that blocks PhET would
+   then be waited on at every build.
+   Known limits: at any other time a newer PhET version reaches a site only
+   after the kept one's folder is removed by hand; a copy serves the whole
+   working folder, so one course's newer version is every course's; a
+   section never deployed leaves no sign when it is rolled over; and the copies belong to ONE working folder on ONE
    computer, since the builds folder is named by a hash of the working
    folder's path, so a working folder moved or renamed, copied to a new
    computer, or opened on the other platform starts with nothing kept, and

@@ -76,6 +76,7 @@ class FakePhet:
     def __init__(self, mood="answers", sims=("gas-properties",)):
         self.mood = mood
         self.sims = set(sims)
+        self.version = "1.1.12"
         self.asked = []
         fake = self
 
@@ -114,7 +115,7 @@ class FakePhet:
                 return json.dumps({"projects": ["html/" + wanted]}).encode(), 200, None
             if self.mood == "notFound" or wanted not in self.sims:
                 return b'{"error": ["No sims found with the criteria provided"]}', 200, None
-            return json.dumps({"projects": [{"name": f"html/{wanted}", "version": {"string": "1.1.12"},
+            return json.dumps({"projects": [{"name": f"html/{wanted}", "version": {"string": self.version},
                                              "simulations": [{"name": wanted, "localizedSimulations": {
                                                  "en": {"title": "Gas Properties"},
                                                  "fr": {"title": "Propriétés des gaz"}}}]}]}).encode(), 200, None
@@ -579,6 +580,155 @@ class PrepareTests(Scratch):
         store.prune()
         left = [entry.name for entry in (self.kept / "phet" / "ph-scale").iterdir()]
         self.assertEqual(left, [".1.0.2.2.tmp"])
+
+    # keptDownloads.newYearLook (#1232, rulings 295.2 and 295.3).
+
+    def _course(self):
+        course = self.root / "courses" / "SCH3U"
+        course.mkdir(parents=True, exist_ok=True)
+        return course
+
+    def _roll_over(self, stamp="2027-08-30_101500", section=1):
+        name = f"section{section}.published-pages.previous-{stamp}"
+        (self._course() / ".publish_state" / name).mkdir(parents=True, exist_ok=True)
+
+    def _restore_from_archived(self, moment="2027-08-30T14:15:00Z"):
+        mark = self.kept / ".looks" / "restored" / "SCH3U.json"
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(json.dumps({"restoredAt": moment}), encoding="utf-8")
+
+    def _build(self, site, section=1):
+        look = kept_downloads.NewYearLook(self._course(), section, self.kept)
+        return self.prepare([page(GAS)], site, look=look)
+
+    def _kept_versions(self):
+        return kept_downloads.Store(self.kept, "phet").versions("gas-properties")
+
+    def _newer_phet(self, mood="answers"):
+        server = self.fake(mood)
+        server.version = "1.2.0"
+        return server
+
+    def test_every_new_year_look_case(self):
+        for case in kept_rules("newYearLook", "cases"):
+            with self.subTest(case["name"]):
+                shutil.rmtree(self.root / "courses", ignore_errors=True)
+                shutil.rmtree(self.kept, ignore_errors=True)
+                look = kept_downloads.NewYearLook(self._course(), 1, self.kept)
+                for signs in (case["before"], case["after"]):
+                    shutil.rmtree(self._course() / ".publish_state", ignore_errors=True)
+                    if "rolledOver" in signs:
+                        self._roll_over(signs["rolledOver"])
+                    if "restored" in signs:
+                        self._restore_from_archived(signs["restored"])
+                    if signs is case["before"]:
+                        look.done()
+                self.assertEqual(look.due(), case["due"])
+
+    def test_a_new_year_takes_the_newer_version_once(self):
+        for start in (self._roll_over, self._restore_from_archived):
+            with self.subTest(start.__name__):
+                shutil.rmtree(self.root / "courses", ignore_errors=True)
+                shutil.rmtree(self.kept, ignore_errors=True)
+                self._build(self.fake().site())
+                self.assertEqual(self._kept_versions(), ["1.1.12"])
+                start()
+                outcome, lines = self._build(self._newer_phet().site())
+                self.assertEqual(self._kept_versions()[0], "1.2.0")
+                self.assertEqual(outcome["downloaded"], ["gas-properties"])
+                manifest = json.loads((self.output / "quartz" / phet.WORKSPACE / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(next(iter(manifest["pages"]["Unit 3/Gas Laws.md"].values()))["version"], "1.2.0")
+                # The build after asks nothing.
+                after = self._newer_phet()
+                self._build(after.site())
+                self.assertEqual(after.asked, [])
+
+    def test_a_new_year_with_phet_silent_or_a_bad_file_keeps_the_copy_and_says_nothing(self):
+        for mood in ("down", "wrongFile", "cutOff", "oddAnswer", "notFound"):
+            with self.subTest(mood):
+                shutil.rmtree(self.root / "courses", ignore_errors=True)
+                shutil.rmtree(self.kept, ignore_errors=True)
+                self._build(self.fake().site())
+                _, ordinary = self._build(self.fake().site())
+                self._roll_over()
+                site = DownServer().site() if mood == "down" else self._newer_phet(mood).site()
+                outcome, lines = self._build(site)
+                self.assertGreater(site.fetcher.requests, 0)
+                self.assertIsNone(outcome["stop"])
+                self.assertEqual(outcome["problems"], [])
+                self.assertEqual(outcome["fromBefore"], ["gas-properties"])
+                self.assertEqual(lines, ordinary)
+                self.assertIsNone(phet.downloaded_line(outcome, "SCH3U", 1))
+                self.assertEqual(self._kept_versions(), ["1.1.12"])
+
+    def test_a_silent_phet_is_asked_once_however_many_simulations(self):
+        self._build(self.fake().site())
+        store = kept_downloads.Store(self.kept, "phet")
+        kept = store.get("gas-properties")
+        store.put("ph-scale", "1.0.0", {phet.SIMULATION_FILE: a_simulation()}, about=kept["about"])
+        self._roll_over()
+        site = DownServer().site()
+        look = kept_downloads.NewYearLook(self._course(), 1, self.kept)
+        two = GAS + "\n" + GAS.replace("gas-properties", "ph-scale")
+        outcome, _ = self.prepare([page(two)], site, look=look)
+        self.assertEqual(outcome["shown"], 2)
+        self.assertEqual(site.fetcher.requests, 1)
+
+    def test_an_ordinary_build_asks_nothing_about_a_kept_simulation(self):
+        self._build(self.fake().site())
+        server = self._newer_phet()
+        outcome, _ = self._build(server.site())
+        self.assertEqual(server.asked, [])
+        self.assertEqual(outcome["fromBefore"], ["gas-properties"])
+
+    def test_the_build_looks_after_a_new_year_for_its_own_course_and_section(self):
+        import build_site
+        content = self.root / "content"
+        content.mkdir()
+        (content / "Gas Laws.md").write_text("---\npublish: true\n---\n" + GAS, encoding="utf-8")
+        asked = []
+        real_prepare = phet.prepare
+
+        def watched(*args, **kwargs):
+            asked.append(kwargs["look"].due())
+            return {}
+
+        phet.prepare = watched
+        try:
+            for start in (lambda: None, lambda: self._roll_over(section=2)):
+                start()
+                for section in (1, 2):
+                    build_site._prepare_phet(content, self.output, self._course(), {}, "SCH3U", section)
+        finally:
+            phet.prepare = real_prepare
+        self.assertEqual(asked, [False, False, False, True])
+
+    def test_each_section_looks_for_itself(self):
+        self._build(self.fake().site(), section=1)
+        self._build(self.fake().site(), section=2)
+        self._restore_from_archived()
+        self._build(self._newer_phet().site(), section=1)
+        other = self._newer_phet()
+        self._build(other.site(), section=2)
+        self.assertGreater(len(other.asked), 0)
+
+    def test_the_older_version_goes_a_day_after_the_newer_is_kept(self):
+        self._build(self.fake().site())
+        self._roll_over()
+        self._build(self._newer_phet().site())
+        store = kept_downloads.Store(self.kept, "phet")
+        store.prune()
+        self.assertEqual(self._kept_versions(), ["1.2.0", "1.1.12"])
+        store.prune(now=time.time() + 2 * 86400)
+        self.assertEqual(self._kept_versions(), ["1.2.0"])
+
+    def test_the_older_version_stays_when_the_newer_no_longer_checks(self):
+        self._build(self.fake().site())
+        self._roll_over()
+        self._build(self._newer_phet().site())
+        (self.kept / "phet" / "gas-properties" / "1.2.0" / phet.SIMULATION_FILE).write_bytes(b"spoiled")
+        kept_downloads.Store(self.kept, "phet").prune(now=time.time() + 2 * 86400)
+        self.assertEqual(self._kept_versions(), ["1.1.12"])
 
     def test_a_course_in_french_gets_french_with_no_setting(self):
         text = "```phet\nsim: gas-properties\nalt: A box of gas.\n```\n"

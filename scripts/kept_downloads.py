@@ -37,7 +37,8 @@ This module is that ONE rule for every such kind, so #679 uses it unchanged:
 * **Never refreshed, never removed for being unused** (#1232, ruling 295.1).
   Nothing is ever downloaded again on its own: a site must not change under
   a teacher mid-unit, and a build must not need the internet once it has
-  what it needs.
+  what it needs. The one time a newer version is looked for is when a
+  teacher starts a new year with the course (NewYearLook).
 * **Asking.** `Fetcher`: https only, to the kind's own hosts (a redirect
   anywhere else is refused), a ceiling on size, a body shorter than its
   Content-Length refused (GeoGebra's lesson, geogebraFences.fetch), and each
@@ -329,7 +330,8 @@ class Store:
         return self.get(name, version)
 
     def prune(self, now=None) -> None:
-        """A hidden half-written folder older than a day goes
+        """A hidden half-written folder older than a day goes, and so do the
+        versions a newer one took the place of more than a day ago
         (keptDownloads.prune). An entry never goes for being unused (#1232)."""
         if self.root is None:
             return
@@ -349,10 +351,96 @@ class Store:
                         shutil.rmtree(version, ignore_errors=True)
                 except OSError:
                     continue
+            self._drop_older_versions(name.name, now)
             try:
                 name.rmdir()
             except OSError:
                 pass
+
+    def _drop_older_versions(self, name: str, now) -> None:
+        """Only once the newest has been here a day and still checks: another
+        section's build may be copying from the older one until then."""
+        versions = self.versions(name)
+        if len(versions) < 2:
+            return
+        try:
+            kept_since = self._entry_folder(name, versions[0]).stat().st_mtime
+        except OSError:
+            return
+        if now - kept_since <= 86400 or self._checked(name, versions[0], None) is None:
+            return
+        for older in versions[1:]:
+            shutil.rmtree(self._entry_folder(name, older), ignore_errors=True)
+
+
+# ---- A new year ----------------------------------------------------------------
+
+def is_newer(version: str, than: str) -> bool:
+    return _version_key(version) > _version_key(than)
+
+
+class NewYearLook:
+    """
+    Whether a section's build should look once for newer versions of what it
+    keeps (keptDownloads.newYearLook, #1232): its course was rolled over or
+    restored from Archived since the last look. Never raises: a sign that
+    cannot be read is no sign.
+    """
+
+    def __init__(self, course_dir, section, root):
+        self.course_dir = Path(course_dir)
+        self.section = section
+        self.looks = Path(root) / ".looks" if root is not None else None
+
+    def _signs(self) -> dict:
+        """The two signs as they are now: {"rolledOver", "restored"}, each
+        only when it is there."""
+        signs = {}
+        prefix = f"section{self.section}.published-pages.previous-"
+        stamps = []
+        try:
+            for entry in (self.course_dir / ".publish_state").iterdir():
+                if entry.name.startswith(prefix):
+                    stamps.append(entry.name[len(prefix):])
+        except OSError:
+            pass
+        if stamps:
+            signs["rolledOver"] = max(stamps)
+        restored = self._read(self.looks / "restored" / f"{self.course_dir.name}.json").get("restoredAt")
+        if restored:
+            signs["restored"] = str(restored)
+        return signs
+
+    def _looked_file(self) -> Path:
+        return self.looks / "looked" / f"{self.course_dir.name}-section{self.section}.json"
+
+    @staticmethod
+    def _read(path: Path) -> dict:
+        try:
+            read = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return read if isinstance(read, dict) else {}
+
+    def due(self) -> bool:
+        if self.looks is None:
+            return False
+        looked = self._read(self._looked_file())
+        for sign, value in self._signs().items():
+            if looked.get(sign) != value:
+                return True
+        return False
+
+    def done(self) -> None:
+        """Remembers the signs as they are, so the next build asks nothing."""
+        if self.looks is None:
+            return
+        path = self._looked_file()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(self._signs()) + "\n", encoding="utf-8")
+        except OSError:
+            pass
 
 
 # ---- Saying --------------------------------------------------------------------
