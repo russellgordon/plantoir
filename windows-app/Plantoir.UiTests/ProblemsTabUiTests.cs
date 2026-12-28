@@ -92,6 +92,14 @@ public class ProblemsTabUiTests
         catch { return false; }
     }
 
+    /// <summary>Clicks the Problems tab of a page that has just been made: the tab is in the tree before it is laid out.</summary>
+    private static void ClickTheProblemsTabOnceLaidOut(DrivenApp app)
+    {
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
+                                     DrivenApp.LongEnough).Result, "the Problems tab was never laid out");
+        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+    }
+
     /// <summary>An element's ItemStatus, empty when it has none (UI Automation reports an empty one as not supported).</summary>
     private static string Status(AutomationElement? element)
     {
@@ -388,10 +396,7 @@ public class ProblemsTabUiTests
                                            && app.FindOrNull($"buildingThePreviewMark-{Code}-section2", TimeSpan.FromMilliseconds(200)) is null,
                                      DrivenApp.LongEnough).Result, "Section 2's preview ended as its page was left");
         Assert.False(Showing(app, $"problemsBadge-{Code}-section2"), "Section 2's warning: its own build was clean");
-        // The page has just been made: its tab is in the tree before it is laid out.
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
-                                     DrivenApp.LongEnough).Result, "the Problems tab was never laid out");
-        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+        ClickTheProblemsTabOnceLaidOut(app);
         var fixedText = app.FindOrNull("problemFixedInTheSource-" + row.Id, TimeSpan.FromSeconds(10))
                         ?? throw new Xunit.Sdk.XunitException("Section 1's row does not read fixed in the source");
         Assert.Equal(Word("fixedInTheSource"), fixedText.Name);
@@ -582,13 +587,13 @@ public class ProblemsTabUiTests
             row["page"] = place;
             row["item"] = item;
             Seed(workspace, Code, 1, record.ToJsonString());
-            // Its line was answered: arriving over the tabs, it would move them from under the click.
+            // Its line was answered, so no line comes over the tabs.
             var kept = ProblemsAcknowledgements.Read(workspace);
             kept.RememberAnswered("ALERT-FRONT", Code, 1);
             kept.Write(workspace);
         });
         app.SelectSection(Code, 1);
-        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+        ClickTheProblemsTabOnceLaidOut(app);
         var shown = app.Find("problemRow-pageSettingsUnreadable|" + place, "the front page's row");
         string kind = SectionProblemsWording.LabelOfKind("pageSettingsUnreadable");
         Assert.Equal($"{kind}, {item}, {place}", shown.Name);
