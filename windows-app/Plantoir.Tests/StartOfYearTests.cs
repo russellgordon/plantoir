@@ -275,7 +275,8 @@ public partial class StartOfYearTests : IDisposable
     /// <summary>
     /// #949 E10b (the Mac's "Mac C"): Get Ready has no undo of its own any
     /// more. Edit ▸ Undo takes it back (Round 33 number 3): no session record,
-    /// no undo sheet, none of its nine sentences, and no <c>startOfYear.undo.app</c>.
+    /// no undo sheet, none of its nine sentences, and <c>startOfYear.undo</c> holds
+    /// only the outside assistants' <c>mcp</c>.
     /// </summary>
     [Fact]
     public void GetReadyHasNoUndoOfItsOwn()
@@ -299,7 +300,11 @@ public partial class StartOfYearTests : IDisposable
             Assert.False(StartOfYearWording.ByKey.ContainsKey(key), $"StartOfYearWording still says {key}");
             Assert.False(wording.ContainsKey(key), $"startOfYear.wording still carries {key}");
         }
-        Assert.False(StartOfYearRule["undo"]!.AsObject().ContainsKey("app"), "startOfYear.undo.app is still in the contract");
+        // What is left is the outside assistants' own tool (#899: `whole` and
+        // `separate` went too, read by nothing). An entry added needs a reader.
+        var undo = StartOfYearRule["undo"]!.AsObject();
+        Assert.Equal(new[] { "mcp" }, undo.Select(p => p.Key).ToArray());
+        Assert.StartsWith("undo_last_change", undo["mcp"]!.ToString());
     }
 
     // ---- check_section's groups -------------------------------------------
