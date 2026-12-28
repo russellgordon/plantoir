@@ -393,6 +393,7 @@ final class OneRedMarkTests: XCTestCase {
         }
         XCTAssertEqual(places, [
             "Add Section", "Copy a Page", "Rename Folder", "Import Courses for Reference", "Schedule a Deploy",
+            "New Course",
         ])
     }
 

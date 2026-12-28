@@ -136,8 +136,14 @@ public static class DialogButtons
     /// </remarks>
     public static void MoveTheKeyboardOffPrimary(ContentDialog dialog, Control standIn)
     {
-        if (dialog.XamlRoot is not { } root || TemplatePart(dialog, "PrimaryButton") is not Control { IsEnabled: true } primary) return;
-        if (!ReferenceEquals(FocusManager.GetFocusedElement(root), primary)) return;
+        if (TemplatePart(dialog, "PrimaryButton") is Control primary) MoveTheKeyboardOff(dialog, primary, standIn);
+    }
+
+    /// <summary><see cref="MoveTheKeyboardOffPrimary"/>, for a button inside the dialog.</summary>
+    public static void MoveTheKeyboardOff(ContentDialog dialog, Control greying, Control standIn)
+    {
+        if (dialog.XamlRoot is not { } root || !greying.IsEnabled) return;
+        if (!ReferenceEquals(FocusManager.GetFocusedElement(root), greying)) return;
         FocusInItsWindow(dialog, () => standIn.IsEnabled ? standIn : null);
     }
 

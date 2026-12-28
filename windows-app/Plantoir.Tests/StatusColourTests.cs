@@ -236,7 +236,7 @@ public sealed class StatusColourTests
 
         var waitingLine = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["waitingLine"]!;
         Assert.Contains("in the grey of the quiet text beside it, with NO sign, on both computers", waitingLine["rule"]!.ToString());
-        Assert.Equal(["Add Section", "Copy a Page", "Rename Folder", "Import Courses for Reference", "Schedule a Deploy"],
+        Assert.Equal(["Add Section", "Copy a Page", "Rename Folder", "Import Courses for Reference", "Schedule a Deploy", "New Course"],
                      waitingLine["lines"]!.AsArray().Select(line => line!.ToString().Split(": ")[0]).Distinct());
     }
 
@@ -431,20 +431,66 @@ public sealed class StatusColourTests
         Assert.Contains("ShowValidation(codeProblem, withNoSign: true);", wizard);
         Assert.Contains("ShowValidation(problem, withNoSign: true);", wizard);
         Assert.Equal(2, wizard.Split("withNoSign: true").Length - 1);
-        // A folder still being got ready is a wait; one that could not be got ready failed.
-        Assert.Contains("ShowValidation(why, withNoSign: why == ToolchainReadiness.GettingReadyMessage);", wizard);
-        Assert.Equal(2, wizard.Split("{ ShowThatTheFolderIsNotReady(notReady); return; }").Length - 1);
-
-        // Class Dates: what to give first is no failure.
-        string dates = Source("SectionScheduleDialog.cs");
-        Assert.Contains("private void SayWhatIsNeededFirst(string words) => Say(words, StatusKind.Blocking);", dates);
-        Assert.Equal(3, dates.Split("SayWhatIsNeededFirst(\"Please ").Length - 1);
-        Assert.DoesNotContain("SayWhatIsWrong(\"Please ", dates);
+        // A folder that could not be got ready failed; one still being got ready is a wait, in a line of its own.
+        Assert.Contains("else if (ToolchainReadiness.RefusalFor(state) is { } notReady) ShowValidation(notReady);", wizard);
 
         Assert.Contains("if (_panel.SheetProblemIsTheToken) StatusColour.Wear(problem, StatusKind.Blocking);\n            else StatusColour.WearThatItFailed(problem);\n            RefusedEntry.Say(problem, _panel.SheetProblem);", Source("DeployTokenRows.cs"));
         // What a box refuses: its own sentence is never given a circle.
         Assert.DoesNotContain("WithItsMark", Source("RefusedEntry.cs"));
         Assert.DoesNotContain("WithItsMark(_refusal)", Source("AddSectionDialog.cs"));
+    }
+
+    /// <summary>
+    /// New Course waits for a working folder being got ready as the mac's does
+    /// (#1234): both buttons that make a course are greyed, and a line of its
+    /// own says why in the quiet grey, never in the line for a failure. The
+    /// keyboard leaves a button before it greys, and the wizard follows the
+    /// folder only while it is open.
+    /// </summary>
+    [Fact]
+    public void NewCourseIsGreyWhileTheFolderIsBeingGotReadyAndSaysWhyInGrey()
+    {
+        string wizard = Source("NewCourseDialog.cs");
+        Assert.Contains("StatusColour.SayWhyItWaits(_waitingLine, ToolchainReadiness.GettingReadyMessage);\n        _root.Children.Add(_waitingLine);", wizard);
+        Assert.Equal(1, wizard.Split("ToolchainReadiness.GettingReadyMessage").Length - 1);
+        Assert.Contains("DialogButtons.EnablePrimary(this, canCreate && !_theFolderIsBeingGotReady,", wizard);
+        Assert.Contains("ToolchainReadiness.Changed += OnReadinessChanged;\n            FollowTheFolder();", wizard);
+        Assert.Contains("Closed += (_, _) => ToolchainReadiness.Changed -= OnReadinessChanged;", wizard);
+
+        string wait = Method("NewCourseDialog.cs", "private void ShowWhetherTheFolderIsBeingGotReady(");
+        int last = -1;
+        foreach (string next in new[]
+                 {
+                     "ClearValidation();",
+                     "DialogButtons.MoveTheKeyboardOffPrimary(this, _codeBox);",
+                     "DialogButtons.MoveTheKeyboardOff(this, _exampleButton, _codeBox);",
+                     "_theFolderIsBeingGotReady = waits;",
+                     "_exampleButton.IsEnabled = !waits;",
+                     "RefreshCreateEnabled();",
+                 })
+        {
+            int at = wait.IndexOf(next, StringComparison.Ordinal);
+            Assert.True(at > last, next + " is gone or out of order");
+            last = at;
+        }
+    }
+
+    /// <summary>
+    /// Class Dates greys Read the Dates until there is something to read, by
+    /// whichever way is chosen, and says nothing (the mac's <c>canRead</c>, #1234).
+    /// </summary>
+    [Fact]
+    public void ReadTheDatesIsGreyWithNoWordsUntilThereIsSomethingToRead()
+    {
+        string dates = Source("SectionScheduleDialog.cs");
+        Assert.Contains("0 => _typedBox.Text,\n        1 => _pickedFilePath,\n        _ => _sheetUrlBox.Text,", dates);
+        Assert.Contains("private bool CanRead => !_isReading && !string.IsNullOrWhiteSpace(WhatIsGiven);", dates);
+        Assert.Contains("IsSecondaryButtonEnabled = CanRead;", dates);
+        Assert.Contains("if (!CanRead) return;\n        _isReading = true;", dates);
+        Assert.DoesNotContain("\"Please ", dates);
+        string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
+        Assert.DoesNotContain("Class Dates needs", notMarked);
+        Assert.DoesNotContain("New Course waits", notMarked);
     }
 
     /// <summary>"Looking over the course's pages…" is what a rename is doing, not that it failed: the quiet grey, in a line of its own with no circle.</summary>

@@ -95,6 +95,15 @@ public sealed class NewCourseDialog : ContentDialog
     private readonly ComboBox _localeBox = new() { MinWidth = 300 };
     private readonly StackPanel _suggestionsRow = new() { Spacing = 4, Visibility = Visibility.Collapsed };
     private readonly TextBlock _validationText;
+
+    /// <summary>Why nothing can be made yet: the working folder is still being got ready (#1234).</summary>
+    private readonly TextBlock _waitingLine = new()
+    {
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed,
+    };
+    private readonly Button _exampleButton = new() { Content = "Add Example Course", HorizontalAlignment = HorizontalAlignment.Left };
+    private bool _theFolderIsBeingGotReady;
     private readonly ScrollViewer _formScroll;
     private readonly StackPanel _root;
 
@@ -337,6 +346,13 @@ public sealed class NewCourseDialog : ContentDialog
         // The cursor starts in Course code, as on the mac and as Copy a Page
         // opens; the suggestion list stays closed until something is typed.
         Opened += (_, _) => _codeBox.Focus(FocusState.Programmatic);
+        // Static, so followed only while the wizard is open. It opens again after a question.
+        Opened += (_, _) =>
+        {
+            ToolchainReadiness.Changed += OnReadinessChanged;
+            FollowTheFolder();
+        };
+        Closed += (_, _) => ToolchainReadiness.Changed -= OnReadinessChanged;
         // Escape does nothing while the course is being made (Russell,
         // 2026-11-18, on the mac's #987 review); a click on the visible Cancel
         // still stops it. No key is caught for it (#979 review): WinUI's
@@ -388,6 +404,8 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(_nameBox, "newCourseNameBox");
         AutomationProperties.SetAutomationId(_sectionsBox, "newCourseSectionsBox");
         AutomationProperties.SetAutomationId(_validationText, "newCourseValidation");
+        AutomationProperties.SetAutomationId(_waitingLine, "newCourseWaits");
+        AutomationProperties.SetAutomationId(_exampleButton, "newCourseAddExample");
         AutomationProperties.SetAutomationId(_suggestionsRow, "newCourseSuggestions");
 
         // Pin the whole dialog to a fixed width so the form and the progress
@@ -408,6 +426,8 @@ public sealed class NewCourseDialog : ContentDialog
         _progress.HorizontalAlignment = HorizontalAlignment.Stretch;
         _root.Children.Add(_formScroll);
         _root.Children.Add(StatusColour.WithItsMarkWhenItFailed(_validationText));
+        StatusColour.SayWhyItWaits(_waitingLine, ToolchainReadiness.GettingReadyMessage);
+        _root.Children.Add(_waitingLine);
         Content = _root;
         RefreshCreateEnabled();
     }
@@ -553,10 +573,48 @@ public sealed class NewCourseDialog : ContentDialog
         // The mac's formIsComplete: everything Create accepts, AND a name
         // typed or known from the code, AND a folder.
         bool formIsComplete = canCreate && CourseConfiguration.NameIsSettled(TypedName, NormalizedCode, _nameCatalog.DefaultName) && _window.Workspace.WorkspacePath is not null;
-        DialogButtons.EnablePrimary(this, canCreate,
+        DialogButtons.EnablePrimary(this, canCreate && !_theFolderIsBeingGotReady,
             QuestionKeys.CreateCourseIsTheDefault(formIsComplete, _codeBox.IsSuggestionListOpen)
                 ? PrimaryKind.TakesEnterWhenEnabled
                 : PrimaryKind.NotTheDefaultYet);
+    }
+
+    /// <summary>A copy into a working folder began or ended, on the copy's own thread.</summary>
+    private void OnReadinessChanged(string folder) => DispatcherQueue.TryEnqueue(FollowTheFolder);
+
+    private void FollowTheFolder() =>
+        ShowWhetherTheFolderIsBeingGotReady(ToolchainReadiness.StateOf(_window.Workspace.WorkspacePath) == ToolchainReadiness.State.Copying);
+
+    /// <summary>
+    /// While the working folder is being got ready both buttons that make a
+    /// course are greyed, as on the mac, and a grey line with no mark says why:
+    /// a greyed button here opens no tooltip (rulings 273 and 281.3, #1234).
+    /// </summary>
+    private void ShowWhetherTheFolderIsBeingGotReady(bool waits)
+    {
+        if (_started) return;
+        if (waits)
+        {
+            ClearValidation();   // what an earlier press said is not beside the wait
+            DialogButtons.MoveTheKeyboardOffPrimary(this, _codeBox);
+            DialogButtons.MoveTheKeyboardOff(this, _exampleButton, _codeBox);
+        }
+        _theFolderIsBeingGotReady = waits;
+        _waitingLine.Visibility = waits ? Visibility.Visible : Visibility.Collapsed;
+        _exampleButton.IsEnabled = !waits;
+        RefreshCreateEnabled();
+    }
+
+    /// <summary>
+    /// Asked at a press, which can land as a copy begins: a folder being got
+    /// ready greys the buttons, and one that could not be got ready failed.
+    /// </summary>
+    private bool TheFolderIsReady(string workspacePath)
+    {
+        var state = ToolchainReadiness.StateOf(workspacePath);
+        if (state == ToolchainReadiness.State.Copying) ShowWhetherTheFolderIsBeingGotReady(true);
+        else if (ToolchainReadiness.RefusalFor(state) is { } notReady) ShowValidation(notReady);
+        return ToolchainReadiness.ActionsEnabled(state);
     }
 
     /// <summary>
@@ -647,9 +705,8 @@ public sealed class NewCourseDialog : ContentDialog
             FontSize = 12,
             Opacity = 0.7,
         });
-        var exampleButton = new Button { Content = "Add Example Course", HorizontalAlignment = HorizontalAlignment.Left };
-        exampleButton.Click += (_, _) => _ = StartExampleInstall();
-        invitation.Children.Add(exampleButton);
+        _exampleButton.Click += (_, _) => _ = StartExampleInstall();
+        invitation.Children.Add(_exampleButton);
         form.Children.Add(new Border
         {
             Child = invitation,
@@ -1873,7 +1930,7 @@ public sealed class NewCourseDialog : ContentDialog
         { ShowValidation("No working folder is selected."); return; }
         // Asked BEFORE the progress view replaces the form (#473): a refusal
         // shown under a progress bar reads like a creation that started.
-        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowThatTheFolderIsNotReady(notReady); return; }
+        if (!TheFolderIsReady(workspacePath)) return;
 
         if (MakesAReferenceCourse)
         {
@@ -1881,6 +1938,7 @@ public sealed class NewCourseDialog : ContentDialog
             var configuration = BuildConfiguration(code, TypedName);
             string? group = ReferenceGroup?.Id;
             if (!await TheNameIsSettled(answer, Workspace.CoursesDirectory(workspacePath))) return;
+            if (!TheFolderIsReady(workspacePath)) return;   // a copy may have begun during the wait above
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
             string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
             await _creator.CreateReferenceCourse(configuration, year, workspacePath,
@@ -1914,7 +1972,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         if (_window.Workspace.WorkspacePath is not { } workspacePath)
         { ShowValidation("Choose a working folder first."); return; }
-        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowThatTheFolderIsNotReady(notReady); return; }   // #473
+        if (!TheFolderIsReady(workspacePath)) return;   // #473
         BeginProgress("Adding the example course");
         await _creator.InstallExampleCourse(workspacePath);
         if (_creator.PreparationProblem is { } preparationProblem)
@@ -1931,6 +1989,7 @@ public sealed class NewCourseDialog : ContentDialog
     {
         _started = true;
         _validationText.Visibility = Visibility.Collapsed;
+        _waitingLine.Visibility = Visibility.Collapsed;
         _progress.Bind(_creator.Runner, title);
         // Drop the form's ScrollViewer entirely and stand the progress view in
         // its place with a bounded MaxHeight. Nesting the terminal inside a
@@ -1967,9 +2026,6 @@ public sealed class NewCourseDialog : ContentDialog
         _saysWhyNotReplaced = false;
         _validationText.Visibility = Visibility.Collapsed;
     }
-
-    /// <summary>A folder still being got ready is a wait and has no circle; one that could not be got ready has it.</summary>
-    private void ShowThatTheFolderIsNotReady(string why) => ShowValidation(why, withNoSign: why == ToolchainReadiness.GettingReadyMessage);
 
     /// <summary>Why nothing was made, after the red circle (ruling 282.2). What a marked box says already is said again with no sign: the box wears the one mark.</summary>
     private void ShowValidation(string message, bool withNoSign = false)

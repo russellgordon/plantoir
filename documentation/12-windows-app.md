@@ -11067,8 +11067,10 @@ Close is the ordinary kind and takes Enter — there is nothing left to type.
 **Class Dates reads, THEN remembers.** "Read the Dates" (Secondary) and
 "Remember These Dates" (Primary), the mac's words. Remember is live only once
 dates have been read (`_parsedDates`), so it never sits greyed in the default
-slot; the primary handler's own re-read stays as a safety net. Before a read,
-Read the Dates is the default — EXCEPT on the typed route, where no button is:
+slot; the primary handler's own re-read stays as a safety net. Read the Dates is
+greyed, with no words, until the way chosen has something to read (`CanRead`, the
+mac's `canRead`; ruling 273, #1234); until then no button is the default. Before a
+read, Read the Dates is the default — EXCEPT on the typed route, where no button is:
 the box needs Enter for a new line. Measured here, Enter in a multi-line box
 inserts a line and presses nothing even with a default button, but the rule
 is kept (the mac's `isTheDefault: route != .typed`) so it does not depend on
@@ -12755,15 +12757,19 @@ What Windows owed:
   Schedule a deploy for every reason it cannot be scheduled yet, "Pick a day."
   among them (rulings 286.2 and 287.2). A time that has already passed
   (`ScheduledDeploy.TimeHasPassed`) is red after the circle in that same line.
+  New Course has it too, while the working folder is being got ready (#1234):
+  Create Course and Add Example Course are greyed, as on the Mac, and the line says
+  why, because a greyed button here opens no tooltip. The wizard follows
+  `ToolchainReadiness.Changed` while it is open, so both come back by themselves. A
+  folder that could NOT be got ready greys nothing, and a press says so in red after
+  the circle.
 - **A line that says something failed has the red circle before it** (ruling
   282.2, `savingSettings.refusedEntry.notMarked`), in a sheet still being filled
   in as on a status line: `StatusColour.WithItsMark(line)` for a line that says
   only that, and `WithItsMarkWhenItFailed(line)` for one that says other things
   too (Add Section, New Course, Class Dates, a pasted token), whose circle is
   there only while the line was given its words by `SayItFailed` or
-  `WearThatItFailed`. What a marked box says has none,
-  nor has a sentence said when nothing failed (what Class Dates needs first, a folder
-  still being got ready). The circle keeps its size
+  `WearThatItFailed`. What a marked box says has none. The circle keeps its size
   at every Windows text size, and Narrator does not read it.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
