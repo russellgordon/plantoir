@@ -75,6 +75,9 @@ const QUIZ_WORDS = CONTRACT.quizCallouts.words.site
 const PROGRESS_WORDS = CONTRACT.myProgress.words
 const RESET_ICON = CONTRACT.geogebraFences.reset.icon
 const PHET = CONTRACT.phetFences
+// What counts as drawn or started is judged by the same file the app's own
+// website check runs (#1233, websiteCheck.code), so the two cannot differ.
+const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.folder, "judgements.js"), "utf-8")
 const MUSIC = CONTRACT.musicFences
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
@@ -578,18 +581,10 @@ async function untilTheIndexHasArrived(page, record) {
 const ROW_CHECKS = {}
 
 ROW_CHECKS.mermaid = async ({ page }) => {
-  // Drawn: an svg in the diagram's code element with groups in it and its
-  // labels' words (the source text is gone once Mermaid has drawn).
-  const drawn = () => {
-    const all = Array.from(document.querySelectorAll("code.mermaid"))
-    if (all.length === 0) return null
-    let done = 0
-    for (const code of all) {
-      const svg = code.querySelector("svg")
-      if (svg && svg.querySelectorAll("g").length > 0 && /\S/.test(svg.querySelector("g")?.textContent ?? "")) done += 1
-    }
-    return done === all.length ? { done, all: all.length } : null
-  }
+  // Drawn, with words in any group of the drawing: a healthy pie chart's
+  // first group is empty (websiteCheck.judged.diagram).
+  await page.evaluate(JUDGEMENTS)
+  const drawn = () => window.plantoirWebsiteCheck.diagramsDrawn()
   const first = await waitInPage(page, drawn, 30000)
   if (!first) {
     const count = await page.evaluate(() => document.querySelectorAll("code.mermaid").length)
@@ -1107,6 +1102,11 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
     return { yotta: asked.yotta, allowLinks: asked.allowLinks, locale: phet.chipper.locale, screens: phet.joist.sim.screens.length }
   }, 60000)
   if (!inside) return { fail: "did not open: the simulation never started in its frame" }
+  // It is there while its loading bar still moves: its screens must be built
+  // and it must have begun to step (websiteCheck.judged.simulation).
+  await page.evaluate(JUDGEMENTS)
+  const running = await waitInPage(page, () => window.plantoirWebsiteCheck.simulationStarted(document.querySelector("figure.pl-phet")), 60000)
+  if (!running) return { fail: "did not open: the simulation stayed on its loading bar" }
   if (inside.yotta !== false) return { fail: `the simulation reports to PhET: its yotta setting is ${inside.yotta}` }
   if (inside.allowLinks !== false) return { fail: `the simulation's links to PhET are on: allowLinks is ${inside.allowLinks}` }
   if (inside.locale !== fixture.locale) return { fail: `the simulation is in ${inside.locale}, not the fence's ${fixture.locale}` }
