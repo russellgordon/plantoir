@@ -1,0 +1,31 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "        case .general:\n            return \"tips\"\n",
+  "replace": "        case .general:\n            return nil\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneOpensThePageTheOutlineGivesIt",
+   "testGeneralOpensThePageAboutTips",
+   "testEachPaneHasOneButtonAtItsLowerRightThatOpensItsPage"
+  ],
+  "breaks": "General has no Help button"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "        case .general:\n            return \"tips\"\n",
+  "replace": "        case .general:\n            return \"preview\"\n",
+  "classes": [
+   "SettingsHelpButtonTests"
+  ],
+  "mustFail": [
+   "testEachPaneOpensThePageTheOutlineGivesIt",
+   "testGeneralOpensThePageAboutTips"
+  ],
+  "breaks": "General's button opens the page about another pane"
+ }
+]

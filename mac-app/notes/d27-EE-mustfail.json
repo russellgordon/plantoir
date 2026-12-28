@@ -82,19 +82,6 @@
   "breaks": "a pane opens the page about another pane"
  },
  {
-  "row": 7,
-  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
-  "find": "        case .general:\n            return nil\n",
-  "replace": "        case .general:\n            return \"tips\"\n",
-  "classes": [
-   "SettingsHelpButtonTests"
-  ],
-  "mustFail": [
-   "testEachPaneOpensThePageTheOutlineGivesIt"
-  ],
-  "breaks": "General's button opens a page nobody has written"
- },
- {
   "row": 8,
   "file": "mac-app/QuartzTeachers/Views/Settings/PlantoirSettingsView.swift",
   "find": ".settingsPane(.backups, tallest: placement.tallest)",

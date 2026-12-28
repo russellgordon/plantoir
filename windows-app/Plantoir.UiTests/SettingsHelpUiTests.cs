@@ -34,6 +34,7 @@ public class SettingsHelpUiTests
                  {
                      ("settingsAssistant", "local-assistant"), ("settingsPreview", "preview"), ("settingsObsidian", "obsidian-addons"),
                      ("settingsDeploying", "deploy-tokens"), ("settingsBackups", "backups"), ("settingsOtherAssistants", "set-up-assistant"),
+                     ("settingsGeneral", "tips"),
                  })
         {
             SettingsUiTests.ChooseSection(settings, item);
@@ -68,9 +69,9 @@ public class SettingsHelpUiTests
         PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/preview.html");
     }
 
-    /// <summary>General's page is not written yet, so the pane has no button.</summary>
+    /// <summary>General, chosen after another pane, has its own button, and F1 opens the page about tips.</summary>
     [UiFact]
-    public void GeneralHasNoButtonWhileItsPageIsNotWritten()
+    public void F1InGeneralOpensThePageAboutTips()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
@@ -78,7 +79,11 @@ public class SettingsHelpUiTests
         SettingsUiTests.ChooseSection(settings, "settingsPreview");
         WaitForTheButton(settings);
         SettingsUiTests.ChooseSection(settings, "settingsGeneral");
-        Assert.True(Retry.WhileFalse(() => HelpButton(settings) is null, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "General has a Help button and no page");
+        WaitForTheButton(settings);
+        app.BringToFront(settings);
+
+        Keyboard.Type(VirtualKeyShort.F1);
+
+        PlantoirHelpUiTests.IsAt(app.FindTopLevel("helpSearch", "the Help window"), "/Help/tips.html");
     }
 }

@@ -17463,13 +17463,10 @@ of the pane. `SettingsWindow` draws it once, under the pane and outside its
 scrolling, so it is always seen and Tab reaches it after the pane. Choosing
 another pane replaces it with that pane's own, so F1 always belongs to the pane
 showing. Which page is `Core/Models/SettingsHelpPages.cs`, held both ways to the
-"settings:" lines of `help/outline.json`. General has none until its page
-(`tips`) is written; the day it is, `SettingsHelpPagesTests` fails until the
-pane has its button.
+"settings:" lines of `help/outline.json`; General's is `tips`.
 
 Rejected: a button in each pane's own content, seven copies that scroll out of
-sight; one button that is hidden for General, since a key on a hidden control is
-an invisible one. Tests: `SettingsHelpPagesTests`, `SettingsHelpUiTests`.
+sight. Tests: `SettingsHelpPagesTests`, `SettingsHelpUiTests`.
 
 ## How late a scheduled deploy may still run (#1172)
 

@@ -13,14 +13,6 @@ namespace Plantoir.Tests;
 /// </summary>
 public class SettingsHelpPagesTests
 {
-    // MARK: - Stored properties
-
-    /// <summary>The outline's page for a pane, while that page is not written: Help would open on "being written".</summary>
-    private static readonly Dictionary<string, string> PageNotWritten = new(StringComparer.Ordinal)
-    {
-        ["tips"] = "settings: the tips switch (#851)",   // General
-    };
-
     // MARK: - Computed properties
 
     private static string Root => ContractLoader.RepositoryRoot;
@@ -56,36 +48,29 @@ public class SettingsHelpPagesTests
         var here = new List<string>();
         foreach (DialogHelpPage page in Pages)
             foreach (string line in page.OpensFrom) here.Add($"{page.Id} {line}");
-        foreach ((string id, string line) in PageNotWritten) here.Add($"{id} {line}");
 
         owed.Sort(StringComparer.Ordinal);
         here.Sort(StringComparer.Ordinal);
         Assert.Equal(owed, here);
     }
 
-    /// <summary>
-    /// A button opens a written page. When General's page is written this
-    /// fails: give the pane its page in <see cref="SettingsHelpPages"/> and
-    /// take it off the list here.
-    /// </summary>
+    /// <summary>A button opens a written page.</summary>
     [Fact]
     public void EveryPageAButtonOpensIsWritten()
     {
         foreach (DialogHelpPage page in Pages)
             Assert.True(File.Exists(Path.Combine(Root, "help", "pages", page.Id + ".md")), $"{page.Id} is not written");
-        foreach (string id in PageNotWritten.Keys)
-            Assert.False(File.Exists(Path.Combine(Root, "help", "pages", id + ".md")), $"{id} is written now: its pane needs its Help button");
     }
 
     [Theory]
+    [InlineData("general", "tips")]
     [InlineData("assistant", "local-assistant")]
     [InlineData("preview", "preview")]
     [InlineData("obsidian", "obsidian-addons")]
     [InlineData("deploying", "deploy-tokens")]
     [InlineData("backups", "backups")]
     [InlineData("otherAssistants", "set-up-assistant")]
-    [InlineData("general", null)]
-    public void EachPaneHasItsOwnPage(string pane, string? id) => Assert.Equal(id, SettingsHelpPages.For(pane)?.Id);
+    public void EachPaneHasItsOwnPage(string pane, string id) => Assert.Equal(id, SettingsHelpPages.For(pane)?.Id);
 
     /// <summary>Every pane the window can show is one the table above was asked about.</summary>
     [Fact]
@@ -103,7 +88,7 @@ public class SettingsHelpPagesTests
 
     /// <summary>
     /// One button at a time, at the lower right, under the pane and so after it
-    /// for Tab; made by the one place the dialogs' is. A pane with no page has none.
+    /// for Tab; made by the one place the dialogs' is.
     /// </summary>
     [Fact]
     public void TheButtonIsAtTheLowerRightUnderThePane()
