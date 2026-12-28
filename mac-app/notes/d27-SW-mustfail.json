@@ -1,0 +1,91 @@
+[
+ {
+  "row": 1,
+  "what": "the line under a plan to hide a unit, in other words than the contract's",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingLastSweep.swift",
+  "find": "\"Pages only they use come down too; anything still needed stays.\"",
+  "replace": "\"Pages only they use are hidden too; anything still needed stays.\"",
+  "classes": [
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 2,
+  "what": "the line under a plan to hide a unit typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "lines.append(AssistWording.planPagesOnlyTheyUseComeDown)",
+  "replace": "lines.append(\"Pages only they use are hidden too; anything still needed stays.\")",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testAPlanSaysPublishedAndHidden"
+ },
+ {
+  "row": 3,
+  "what": "what students would see typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "paragraphs.append(AssistWording.studentsWouldSee(",
+  "replace": "paragraphs.append(AssistWording.foundPages(",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testCheckSectionReportsBrokenLinksAndPagesNothingLinksTo"
+ },
+ {
+  "row": 4,
+  "what": "the heading over every date typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "[AssistWording.everyDateOnFile(where_)]",
+  "replace": "[\"All the dates on file for \\(where_):\"]",
+  "classes": [
+   "AssistToolRunnerTests"
+  ],
+  "mustFail": "testAskingForTheRestListsEveryDate"
+ },
+ {
+  "row": 5,
+  "what": "a plan summary in other words than the contract's",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingLastSweep.swift",
+  "find": "\"Worked out what rolling that section over would do.\"",
+  "replace": "\"Worked out what rolling the section over would do.\"",
+  "classes": [
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 6,
+  "what": "the Windows apostrophe lost from the sentence kept for Windows",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistWordingLastSweep.swift",
+  "find": "a page that isn’t there:\"",
+  "replace": "a page that isn't there:\"",
+  "classes": [
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 7,
+  "what": "a class sentence with no reason on the list that stays class",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistContract.swift",
+  "find": "        \"workedOutTheNextClassPage\": \"a plan's summary, which no teacher is shown\",\n",
+  "replace": "",
+  "classes": [
+   "ClubNounTests",
+   "AssistContractTests"
+  ],
+  "mustFail": "testTheCommittedWordingIsWhatTheAppSays"
+ },
+ {
+  "row": 8,
+  "what": "the summary of a deploy that can be scheduled typed in the runner again, in other words",
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+  "find": "? AssistWording.workedOutSchedulingADeploy",
+  "replace": "? \"Worked out what scheduling that deploy would do.\"",
+  "classes": [
+   "SharedRulesContractTests"
+  ],
+  "mustFail": "SharedRulesContractTests"
+ }
+]
