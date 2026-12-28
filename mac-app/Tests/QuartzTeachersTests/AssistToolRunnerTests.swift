@@ -3008,11 +3008,12 @@ final class AssistToolRunnerTests: XCTestCase {
         }
 
         // The short line that goes with the plan (ruling 224, "only to tell
-        // you"): hiding, never unpublishing.
+        // you"): hiding, never unpublishing. Each is the contract's (#1001).
+        let wording: [String: Any] = try WorkLeaseLivenessTests.contract("assist-wording.json", ["wording"])
         let shortLines: [(tool: String, pages: String, line: String)] = [
-            (tool: "plan_publish_pages", pages: "Unit 4", line: "Worked out what publishing Unit 4 would do."),
-            (tool: "plan_unpublish_pages", pages: "Unit 4", line: "Worked out what hiding Unit 4 would do."),
-            (tool: "plan_unpublish_pages", pages: "Unit 4, Day 1", line: "Worked out what hiding those pages would do."),
+            (tool: "plan_publish_pages", pages: "Unit 4", line: try XCTUnwrap(wording["workedOutPublishingAUnit"] as? String)),
+            (tool: "plan_unpublish_pages", pages: "Unit 4", line: try XCTUnwrap(wording["workedOutHidingAUnit"] as? String)),
+            (tool: "plan_unpublish_pages", pages: "Unit 4, Day 1", line: try XCTUnwrap(wording["workedOutHidingPages"] as? String)),
         ]
         for one in shortLines {
             let planned: AssistToolOutcome = await made.runner.run(call: call(

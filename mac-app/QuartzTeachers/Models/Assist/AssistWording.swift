@@ -964,6 +964,12 @@ nonisolated enum AssistWording {
         "“Undo that” takes the page away again, as long as you have not written anything in it yet. "
         + "Once you have, it is yours and I will leave it alone."
 
+    /// Said when class pages are added: they start hidden, so there is
+    /// nothing new for the preview to show (#1001).
+    static let previewNotRebuiltForAHiddenPage: String =
+        "The preview was not rebuilt, because a hidden page does not appear on the site. "
+        + "Publishing it when it is written rebuilds by itself."
+
     /// The standing caveat: an undo reaches the teacher's own files and their
     /// preview, and stops there.
     static let undoDoesNotReachTheLiveSite: String =
@@ -1352,6 +1358,15 @@ nonisolated enum AssistWording {
     static func planForAUnit(course: String, section: String, unit: String, publishing: Bool) -> String {
         return "\(course) Section \(section): \(publishing ? "publishing" : "hiding") \(unit)."
     }
+
+    /// The one-line summary that goes with a plan to publish or hide a whole
+    /// unit (#1001). `unit` is the course's own name for it, as above.
+    static func workedOutAUnit(_ unit: String, publishing: Bool) -> String {
+        return "Worked out what \(publishing ? "publishing" : "hiding") \(unit) would do."
+    }
+
+    /// The one-line summary that goes with a plan to hide pages (#1001).
+    static let workedOutHidingPages: String = "Worked out what hiding those pages would do."
 
     /// How many of a unit's classes a plan would publish or hide, and the
     /// one it starts with.

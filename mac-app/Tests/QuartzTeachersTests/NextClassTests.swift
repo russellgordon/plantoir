@@ -341,6 +341,8 @@ final class NextClassTests: XCTestCase {
     /// unpublished page" back in the line about the preview.
     @MainActor
     func testTheAnswerAfterAddingClassesSaysHiddenOnce() async throws {
+        let wording: [String: Any] = try WorkLeaseLivenessTests.contract("assist-wording.json", ["wording"])
+        let notRebuilt: String = try XCTUnwrap(wording["previewNotRebuiltForAHiddenPage"] as? String)
         for count in [1, 2] {
             let made = try makeWorkspace()
             defer { try? FileManager.default.removeItem(at: made.root) }
@@ -362,7 +364,7 @@ final class NextClassTests: XCTestCase {
             XCTAssertEqual(times(AssistWording.addClassesPlanNewPagesAreHidden(count: count)), 0, answered.detail)
             XCTAssertEqual(times(AssistWording.addedClassesNewPagesAreHidden(count: count)), 1, answered.detail)
             XCTAssertEqual(times("unpublished"), 0, answered.detail)
-            XCTAssertEqual(times("because a hidden page does not appear on the site."), 1, answered.detail)
+            XCTAssertEqual(times(notRebuilt), 1, answered.detail)
         }
     }
 

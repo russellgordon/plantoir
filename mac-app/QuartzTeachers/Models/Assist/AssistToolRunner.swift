@@ -1379,7 +1379,7 @@ final class AssistToolRunner {
                 return planWithNothingToDo(already, located: planned.located)
             }
             return AssistToolOutcome.planned(
-                "Worked out what hiding those pages would do.",
+                AssistWording.workedOutHidingPages,
                 plan: planned.plan.describe(),
                 card: planned.plan.describe(
                     noun: planned.located.course.configuration.classNoun, fromTheMenu: surface == .menu
@@ -1521,7 +1521,7 @@ final class AssistToolRunner {
         }
 
         return AssistToolOutcome.planned(
-            "Worked out what \(publishing ? "publishing" : "hiding") \(unitWord) \(unit) would do.",
+            AssistWording.workedOutAUnit("\(unitWord) \(unit)", publishing: publishing),
             plan: lines.joined(separator: "\n")
         )
     }
@@ -8087,8 +8087,7 @@ final class AssistToolRunner {
             var detail: String = asked.plan.describe(noun: .class, afterwards: true) + "\n\nDone: \(outcome.message)"
             // No preview rebuild: the page starts hidden, so rebuilding
             // would take minutes to show exactly what is on screen already.
-            detail += "\n\nThe preview was not rebuilt, because a hidden page does not appear on the "
-                    + "site. Publishing it when it is written rebuilds by itself."
+            detail += "\n\n" + AssistWording.previewNotRebuiltForAHiddenPage
             detail += "\n\n" + AssistWording.aCreatedPageCanBeTakenBack
             detail += "\n\n" + AssistToolRunner.backedUpNote
 
