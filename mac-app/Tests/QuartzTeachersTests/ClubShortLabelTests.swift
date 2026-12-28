@@ -249,13 +249,13 @@ final class ClubShortLabelTests: XCTestCase {
     }
 
     /// Which courses have the box in Course Settings, and what it is called
-    /// (rulings 233.6 and 237.6, #1185): every case of the contract.
+    /// (rulings 233.6, 237.6 and 239.9, #1185): every case of the contract.
     func testWhichCoursesHaveTheBoxIsTheContracts() throws {
         let rule: [String: Any] = try SharedRulesContractTests.section("clubShortLabel")
         let shownWhen: [String: Any] = try XCTUnwrap(rule["shownWhen"] as? [String: Any])
         let names: [String: String] = try XCTUnwrap(shownWhen["names"] as? [String: String])
         let cases: [[String: Any]] = try XCTUnwrap(shownWhen["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 15)
+        XCTAssertEqual(cases.count, 20)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["config"] as? [String: Any])
@@ -336,11 +336,19 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertFalse(NewCourseWizardView(courseCode: "ICS3U").hasAShortLabelBox)
     }
 
+    /// A club's code with a grade in it: made with the switch off, its
+    /// website shows the code whatever is typed (ruling 239.9).
+    func testTheNewCourseWindowOffersACodeWithAGradeInItTheShortLabelOnlyAsAClub() {
+        XCTAssertTrue(NewCourseWizardView(courseCode: "ROBOT12", isClubCourse: true).hasAShortLabelBox)
+        XCTAssertFalse(NewCourseWizardView(courseCode: "ROBOT12", isClubCourse: false).hasAShortLabelBox)
+    }
+
     /// A course whose website never shows a label has no box for one (#1185),
     /// though a label is saved: British Columbia's have no digit in fourth
-    /// place and were offered it.
+    /// place and were offered it, as was a club never recorded as one with a
+    /// grade in its code (ruling 239.9).
     func testCourseSettingsOffersNoShortLabelWhereTheWebsiteNeverShowsOne() throws {
-        for code in ["MTEL-12", "ICS3U"] {
+        for code in ["MTEL-12", "ICS3U", "ROBOT12"] {
             let made: Course = try CourseSettingsGestureScript.makeCourse(
                 in: rootURL.appendingPathComponent(code, isDirectory: true)
             )
