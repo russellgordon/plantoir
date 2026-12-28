@@ -116,6 +116,13 @@ public class CoverageTabUiTests
         return ids;
     }
 
+    /// <summary>UI Automation's own number for what has the keyboard, which tells apart two controls with no name; empty when a look names nothing.</summary>
+    private static int[] WhatHasTheKeyboard(DrivenApp app)
+    {
+        try { return app.Window.Automation.FocusedElement()?.Properties.RuntimeId.ValueOrDefault ?? []; }
+        catch { return []; }
+    }
+
     /// <summary>Until the keyboard is, or is no longer, in the control of <paramref name="id"/>; a look that names nothing says neither.</summary>
     private static void WaitForTheKeyboard(DrivenApp app, string id, bool isThere) =>
         Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app) is { Count: > 0 } path && path.Contains(id) == isThere, Patience).Result,
@@ -285,8 +292,9 @@ public class CoverageTabUiTests
         PressMakeAgainWithSpace(app);
         for (int press = 0; press < 5; press++)
         {
+            int[] before = WhatHasTheKeyboard(app);
             Keyboard.Type(VirtualKeyShort.TAB);
-            Wait.UntilInputIsProcessed();
+            DrivenApp.Until(() => WhatHasTheKeyboard(app) is { Length: > 0 } now && !now.SequenceEqual(before), "Tab did not move the keyboard");
             Assert.DoesNotContain("coverageMakeAgainButton", FocusedAndAbove(app));
         }
         app.SelectCourse(Code);   // leaving the section ends the build

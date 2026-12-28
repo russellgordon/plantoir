@@ -631,11 +631,9 @@ public class ProblemsTabUiTests
         Assert.True(Showing(app, "hiddenPagesLine"), "Not Now leaves the line");
         string answered = Path.Combine(app.WorkspacePath, "courses", Course, ".publish_state", "section1.links-checklist-answered.json");
         Assert.False(File.Exists(answered), "Not Now answers nothing");
-        // The list leaves the screen a moment before its press has ended, and Dismiss is grey until then (#1208).
-        Assert.True(IsLitSoon(app, "hiddenPagesDismiss"), "Dismiss never came back once the list had gone");
 
-        app.Find("hiddenPagesDismiss", "Dismiss").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss took the line away");
+        PressAsSoonAsItCanBe(app, "hiddenPagesDismiss");
+        Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss was pressed and the line is still there");
         Assert.True(File.Exists(answered));
         Assert.True(Showing(app, "newProblemsLine"), "and only that line");
 
@@ -666,8 +664,28 @@ public class ProblemsTabUiTests
         Seed(workspace, Course, 1, record.ToJsonString());
     }
 
+    /// <summary>
+    /// Presses at once, without looking first whether the button is lit: the
+    /// list leaves the screen a moment before its press has ended, and a look
+    /// takes long enough for that moment to pass (#1208). A greyed button
+    /// refuses the press and is pressed again; the first press taken is the only one.
+    /// </summary>
+    private static void PressAsSoonAsItCanBe(DrivenApp app, string id)
+    {
+        var started = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                app.Find(id, id).AsButton().Invoke();
+                return;
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (started.Elapsed < DrivenApp.LongEnough) { }
+        }
+    }
+
     private static bool IsLitSoon(DrivenApp app, string id, bool isLit = true) =>
-        Retry.WhileFalse(() => app.Find(id, id).IsEnabled == isLit, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(50), ignoreException: true).Result;
+        Retry.WhileFalse(() => app.Find(id, id).IsEnabled == isLit, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(50), ignoreException: true).Result;
 
     /// <summary>
     /// #1208: while a press of Review… or Dismiss is being answered, both are
@@ -684,7 +702,7 @@ public class ProblemsTabUiTests
         {
             using var app = new DrivenApp(LinksChecklistUiTests.WriteCourseWithAnOffer, extraArguments: ["--folder-check-holds-for-tests", release]);
             bool HasTheKeyboard(string id) => Retry.WhileFalse(() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault,
-                                                               TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+                                                               DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
             void Press(string id)
             {
                 Assert.True(IsLitSoon(app, id), $"{id} is grey before it is pressed");
@@ -697,7 +715,7 @@ public class ProblemsTabUiTests
                 Assert.True(HasTheKeyboard("previewButton"), $"the keyboard did not go to Preview as {id} greyed");
             }
             app.SelectSection(LinksChecklistUiTests.Code, 1);
-            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(30)).Result, "the hidden pages' line never showed");
+            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "the hidden pages' line never showed");
 
             Press("hiddenPagesReview");
             Assert.Null(app.OpenDialog());
@@ -710,7 +728,7 @@ public class ProblemsTabUiTests
             Press("hiddenPagesDismiss");
             Assert.True(Showing(app, "hiddenPagesLine"), "the line went before Dismiss was answered");
             File.WriteAllText(release, "");
-            Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), TimeSpan.FromSeconds(10)).Result, "Dismiss did not take the line away");
+            Assert.True(Retry.WhileFalse(() => !Showing(app, "hiddenPagesLine"), DrivenApp.LongEnough).Result, "Dismiss did not take the line away");
             Assert.True(HasTheKeyboard("previewButton"), "the keyboard is not on Preview once the line has gone");
         }
         finally { File.Delete(release); }
@@ -730,9 +748,9 @@ public class ProblemsTabUiTests
             using var app = new DrivenApp(LinksChecklistUiTests.WriteCourseWithAnOffer, beforeLaunch: SeedOneNewProblem,
                                           extraArguments: ["--folder-check-holds-for-tests", release]);
             bool HasTheKeyboard(string id) => Retry.WhileFalse(() => app.Find(id, id).Properties.HasKeyboardFocus.ValueOrDefault,
-                                                               TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+                                                               DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
             app.SelectSection(LinksChecklistUiTests.Code, 1);
-            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine") && Showing(app, "sectionTabProblems"), TimeSpan.FromSeconds(30)).Result,
+            Assert.True(Retry.WhileFalse(() => Showing(app, "hiddenPagesLine") && Showing(app, "sectionTabProblems"), DrivenApp.LongEnough).Result,
                         "the line and the tabs never showed");
             Assert.True(IsSelected(app, "sectionTabWebsite"), "Website is not the tab chosen");
             Assert.True(IsLitSoon(app, "hiddenPagesReview"), "Review… is grey before it is pressed");

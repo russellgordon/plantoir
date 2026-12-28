@@ -1280,8 +1280,11 @@ class AMapJustMadeSaysNothingChanged(unittest.TestCase):
         for case in rule["cases"]:
             with self.subTest(case["name"]), tempfile.TemporaryDirectory() as temp:
                 course = Path(temp) / "TEST"
+                # Its bytes: the case's SHA-256 is of them, and Windows' text
+                # mode would write each "\n" as "\r\n".
                 for place, text in case["onDisk"].items():
-                    write(course / place, text)
+                    (course / place).parent.mkdir(parents=True, exist_ok=True)
+                    (course / place).write_bytes(text.encode("utf-8"))
                 record = {"startedNs": os.stat(course).st_mtime_ns - 3_600_000_000_000,
                           "topNames": build_site._names_at_the_top(course),
                           "writtenByTheBuild": case["writtenByTheBuild"]}

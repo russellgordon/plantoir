@@ -154,12 +154,12 @@ public class MenuBarReachUiTests
         bool linesUp = Retry.WhileFalse(() => Math.Abs(day.BoundingRectangle.Left - time.BoundingRectangle.Left) <= 1
                                               && Math.Abs(day.BoundingRectangle.Right - time.BoundingRectangle.Right) <= 1
                                               && time.BoundingRectangle.Width > 0,
-                                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(linesUp, $"the time ({time.BoundingRectangle}) does not line up with the day ({day.BoundingRectangle})");
         MenuBar.CloseDialog(app);
 
         static AutomationElement Part(AutomationElement under, string automationId) =>
-            Retry.WhileNull(() => under.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), TimeSpan.FromSeconds(10)).Result
+            Retry.WhileNull(() => under.FindFirstDescendant(cf => cf.ByAutomationId(automationId)), DrivenApp.LongEnough).Result
             ?? throw new Xunit.Sdk.XunitException($"the Schedule Deploy dialog has no {automationId}");
     }
 }

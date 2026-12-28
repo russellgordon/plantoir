@@ -630,18 +630,18 @@ public class NewCourseWizardUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         OpenWizard(app);
         AutomationElement edit = Retry.WhileNull(() => app.Find("newCourseCodeBox", "the course-code picker").FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)),
-                                                 TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result!;
-        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(5),
+                                                 DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result!;
+        Assert.True(Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough,
                                      TimeSpan.FromMilliseconds(200)).Result, "the wizard did not open with the cursor in Course code");
         bool TheListBecomes(bool drawn) => Retry.WhileFalse(() => CopyAPageEscapeUiTests.ListIsDrawn(app) == drawn,
-                                                            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100)).Result;
+                                                            DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
         CopyAPageEscapeUiTests.Front(app);
         FlaUI.Core.Input.Keyboard.Type(CourseFixtures.Renamed[..^1]);
         Assert.True(TheListBecomes(drawn: true), "typing part of a code drew no list, so this test checks nothing");
 
         FlaUI.Core.Input.Keyboard.Type(CourseFixtures.Renamed[^1..]);
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("newCourseCodeWarning", TimeSpan.Zero)?.Name == CourseCodeValidator.AlreadyExists(CourseFixtures.Renamed),
-                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(100), ignoreException: true).Result, "the code was never refused as one already here");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result, "the code was never refused as one already here");
         Assert.True(TheListBecomes(drawn: false), "the list lies over the sentence that says why the code is refused");
 
         FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
