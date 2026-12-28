@@ -243,9 +243,15 @@ final class CourseChangeLeftPartWayTests: XCTestCase {
                 CourseDetailView(course: course, selectedTab: tab, settingsSession: session).environment(workspace),
                 size: size
             )
-            shown.pump(0.4)
             shown.window.title = "course-line-\(UUID().uuidString)"
             try AccessibilityInspector.skipUnlessTheWindowCanBeRead(shown.window)
+            let isDrawn: Bool = await until(shown) {
+                let drawn: AccessibilityTree = AccessibilityTree(ofWindowTitled: shown.window.accessibilityTitle() ?? "")
+                let hasItsTabs: Bool = !drawn.elements(identifiedAs: "courseTabs").isEmpty
+                return drawn.element(identifiedAs: "changeLeftPartWayNotice") != nil
+                    && (hasItsTabs || !OutsideAssistantPresence.shared.claudeIsInstalled)
+            }
+            XCTAssertTrue(isDrawn, "no line on \(tab)")
             // The page has a subtitle too, and the two together are what the
             // window is called in the tree.
             let windowTitle: String = try XCTUnwrap(shown.window.accessibilityTitle())
@@ -362,5 +368,50 @@ final class CourseChangeLeftPartWayTests: XCTestCase {
         XCTAssertEqual(try pages(of: course), [CourseChangeLeftPartWayTests.foldedPage])
         XCTAssertEqual(choice.chosen, .folded)
         XCTAssertNil(choice.leftPartWay, "the line stands though the change was made")
+    }
+
+    /// Pressed again, the pages put back on the way, and then an ordinary
+    /// stop: nothing is changed, so the line goes too.
+    func testAnOrdinaryStopAfterTheChangeWasPutBackTakesTheLineAway() async throws {
+        let course: Course = try openCourse()
+        let choice: CurriculumConnectionChoice = choice(for: course)
+        ChangesLeftPartWay.shared.notNow(try await stopPartWay(choice))
+        choice.leave()
+        XCTAssertNotNil(choice.leftPartWay)
+        StartOfYearLeftPartWayTests.Door.open()
+
+        let unread: URL = course.directoryURL.appendingPathComponent("Tasks/Unread.md")
+        try Data(CourseChangeLeftPartWayTests.listedPage.utf8).write(to: unread)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unread.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: unread.path)
+        }
+        try await JournaledStep.$patience.withValue(brief) {
+            try await choice.choose(.folded)
+        }
+        XCTAssertNotNil(choice.stopped, "the ordinary stop is not said")
+        XCTAssertNil(choice.stopped?.leftPartWay)
+        XCTAssertEqual(try pages(of: course), [CourseChangeLeftPartWayTests.listedPage])
+        XCTAssertNil(choice.leftPartWay, "the line stands though every page was put back")
+    }
+
+    /// The second press puts the first change back and stops part way itself:
+    /// only the second is left, and Finish finishes it.
+    func testASecondChangeLeftPartWayIsTheOneFinished() async throws {
+        let course: Course = try openCourse()
+        let choice: CurriculumConnectionChoice = choice(for: course)
+        let before: ChangeLeftPartWay = try await stopPartWay(choice)
+        ChangesLeftPartWay.shared.notNow(before)
+        choice.leave()
+        StartOfYearLeftPartWayTests.Door.open()
+
+        let left: ChangeLeftPartWay = try await stopPartWay(choice)
+        XCTAssertNotEqual(left.id, before.id)
+        XCTAssertNil(choice.leftPartWay, "the first change's line is still there")
+        StartOfYearLeftPartWayTests.Door.open()
+        await choice.settle(left, .everythingMade)
+        XCTAssertNil(choice.stopped)
+        XCTAssertEqual(try pages(of: course), [CourseChangeLeftPartWayTests.foldedPage])
+        XCTAssertNil(choice.leftPartWay)
     }
 }

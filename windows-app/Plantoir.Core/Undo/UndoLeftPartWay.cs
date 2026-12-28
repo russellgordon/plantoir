@@ -58,10 +58,14 @@ internal sealed record UndoLeftPartWay(long Seq, long Process, string Folder, st
     /// <summary>A whole-course change outside Undo (#1070): its list is taken away once the step is settled. Null for every other step.</summary>
     internal Action? OnceSettled { get; init; }
 
+    /// <summary>The folder of the change's own list, outside Undo (#1070); empty for a step on the working folder's list. Each such list numbers from 1.</summary>
+    internal string OwnListFolder { get; init; } = "";
+
     // ---- Computed properties ---------------------------------------------------------
 
-    /// <summary>The same step of the same folder's list.</summary>
-    internal string Key => Path.GetFullPath(Folder).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant() + "#" + Process + "#" + Seq;
+    /// <summary>The same step of the same list.</summary>
+    internal string Key => Path.GetFullPath(Folder).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant() + "#" + Process + "#" + Seq
+        + (OwnListFolder.Length == 0 ? "" : "#" + OwnListFolder.ToUpperInvariant());
 
     /// <summary>
     /// The pages the step changes, as Obsidian shows them: a page with a new

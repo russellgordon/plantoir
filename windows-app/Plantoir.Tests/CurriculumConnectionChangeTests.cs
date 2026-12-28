@@ -453,6 +453,50 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         Assert.Empty(ChangesLeft());
     }
 
+    /// <summary>Pressed again, the pages put back on the way, and then an ordinary stop: nothing is changed, so the line goes too.</summary>
+    [Fact]
+    public async Task AnOrdinaryStopAfterTheChangeWasPutBackTakesTheLineAway()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        _changes.NotNow(await StopsPartWay(choice, inUse));
+        Assert.NotNull(choice.LeftPartWay);
+        inUse.LetGo();
+
+        string held = FileOf("Tasks/Held.md");
+        File.WriteAllText(held, Listed);
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.NotNull(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        AssertPagesAre(Listed);
+        Assert.Null(SettingOnDisk);
+        Assert.Null(choice.LeftPartWay);
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>
+    /// The second press puts the first change back and stops part way itself:
+    /// the two are not taken for one another, only the second is left, and
+    /// Finish finishes it.
+    /// </summary>
+    [Fact]
+    public async Task ASecondChangeLeftPartWayIsTheOneFinished()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var first = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        ChangeLeftPartWay before = await StopsPartWay(choice, first);
+        _changes.NotNow(before);
+        first.LetGo();
+        using var second = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        ChangeLeftPartWay left = await StopsPartWay(choice, second);
+        Assert.NotEqual(before.Id, left.Id);
+        Assert.Null(choice.LeftPartWay);   // the message is up, and the first change is settled
+        second.LetGo();
+        Assert.Null(await _changes.Finish(left));
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+        Assert.Null(choice.LeftPartWay);
+    }
+
     /// <summary>
     /// A page that could not be put back either: the course is half changed,
     /// so nothing says "Nothing was changed.", at this press and at the next. A

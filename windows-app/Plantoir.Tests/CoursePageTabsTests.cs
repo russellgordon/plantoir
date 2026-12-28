@@ -61,6 +61,7 @@ public class CoursePageTabsTests
         // The keyboard leaves a button before it greys.
         int moved = shown.IndexOf("if (!canBe) TakeTheKeyboardOffTheLine();", StringComparison.Ordinal);
         Assert.True(moved > 0 && moved < shown.IndexOf("ChangeLeftPartWayFinish.IsEnabled = canBe;", StringComparison.Ordinal));
+        Assert.Contains("_lineKeyboard.MoveOff(button, nearest, comesBack: true);", shown);
     }
 
     /// <summary>The section page's bar, not there until an assistant is, opening on Settings; its words are the contract's.</summary>

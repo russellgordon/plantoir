@@ -111,6 +111,8 @@ public sealed class CurriculumConnectionsChoice
             {
                 throw new CurriculumConnectionsLeftPartWayException(await Task.Run(leftBefore.AsItStandsNow));
             }
+            // Put back on this press's way, before the press stopped too: only this one is left.
+            catch (CurriculumConnectionsLeftPartWayException) when (leftBefore is not null) { await Changes.TryNow(leftBefore); throw; }
             if (leftBefore is not null) await Changes.TryNow(leftBefore);
             return stopped;
         }

@@ -67179,7 +67179,7 @@
       {
         "kind": "changeLeftPartWay",
         "mark": "warning",
-        "where": "the section",
+        "where": "the section, or the course's page for a change of the whole course",
         "says": "undo.savesOfSeveralPages.whenPuttingBackFails.wording",
         "ruling": "278.5"
       }
