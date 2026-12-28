@@ -569,7 +569,7 @@ enum AssistContract {
             "madeRoomByRenamingAndMovingNamingOneLink": AssistWording.madeRoomByRenamingAndMoving(renamed: 3, moved: 5, links: 1),
             "unitNumberStartsAtOne": AssistWording.unitNumberStartsAtOne,
             "dayNumberStartsAtOne": AssistWording.dayNumberStartsAtOne,
-            "pagesAlreadyThereLeftAlone": AssistWording.pagesAlreadyThereLeftAlone("Unit 4, Day 1, Unit 4, Day 2", count: 2),
+            "pagesAlreadyThereLeftAlone": AssistWording.pagesAlreadyThereLeftAlone("{pages}", count: 2),
             "pagesAlreadyThereLeftAloneNamingOne": AssistWording.pagesAlreadyThereLeftAlone("Unit 4, Day 1", count: 1),
             "nothingToAddToThePage": AssistWording.nothingToAddToThePage(pagePlaceholder),
             "wouldAddExpectations": AssistWording.wouldAddExpectations(2, to: pagePlaceholder, in: place),
@@ -1334,7 +1334,8 @@ enum AssistContract {
                          + "assist-cases.json",
                 "pages": "two or more names that match no page, each in curly quotes, joined "
                        + "with commas and a final \"or\" — at most three named and the rest "
-                       + "counted: “Unit 9, Day 9” or “Unit 9, Day 10”; “a”, “b”, “c” or 2 others",
+                       + "counted: “Unit 9, Day 9” or “Unit 9, Day 10”; “a”, “b”, “c” or 2 others. In "
+                       + "pagesAlreadyThereLeftAlone, titles without quotes, joined as each app joins a list",
                 "moving": "how many later classes move, counted once each even when a page is "
                         + "both renamed and re-dated — here 2",
                 "renaming": "how many of those are also renamed, here 1 in the "

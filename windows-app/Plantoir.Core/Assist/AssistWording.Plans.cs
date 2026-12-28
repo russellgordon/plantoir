@@ -150,7 +150,7 @@ public static partial class AssistWording
     public const string DayNumberStartsAtOne =
         "A day number starts at 1.";
 
-    /// <summary><c>titles</c> are joined with commas.</summary>
+    /// <summary><c>titles</c> are joined as each app joins a list: the Mac with a final "and", Windows with commas.</summary>
     public static string PagesAlreadyThereLeftAlone(string titles, int count) =>
         $"{count} already {(count == 1 ? "exists and is" : "exist and are")} left alone: {titles}.";
 

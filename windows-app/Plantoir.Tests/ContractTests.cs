@@ -620,7 +620,7 @@ public class ContractTests
         Assert.Equal(wording["noPagesToMakeRoomIn"]!.ToString(), AssistWording.NoPagesToMakeRoomIn(place, "Unit N, Day N"));
         Assert.Equal(wording["madeRoomByRenamingAndMoving"]!.ToString(), AssistWording.MadeRoomByRenamingAndMoving(3, 5, 2));
         Assert.Equal(wording["madeRoomByRenamingAndMovingNamingOneLink"]!.ToString(), AssistWording.MadeRoomByRenamingAndMovingNamingOneLink(3, 5));
-        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone("Unit 4, Day 1, Unit 4, Day 2", 2));
+        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone("{pages}", 2));
         Assert.Equal(wording["pagesAlreadyThereLeftAloneNamingOne"]!.ToString(), AssistWording.PagesAlreadyThereLeftAloneNamingOne("Unit 4, Day 1"));
         Assert.Equal(wording["nothingToAddToThePage"]!.ToString(), AssistWording.NothingToAddToThePage("{page}"));
         Assert.Equal(wording["wouldAddExpectations"]!.ToString(), AssistWording.WouldAddExpectations(2, "{page}", place));
