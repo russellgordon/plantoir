@@ -56,7 +56,7 @@ public class ClubShortLabelTests
     }
 
     /// <summary>
-    /// Which courses have the box in Course Settings, and what it is called (rulings 233.6 and 237.6,
+    /// Which courses have the box in Course Settings, and what it is called (rulings 233.6, 237.6 and 239.9,
     /// #1185): every case of the contract.
     /// </summary>
     [Fact]
@@ -65,7 +65,7 @@ public class ClubShortLabelTests
         var catalog = CourseNameCatalog.Shared;
         var names = Rule["shownWhen"]!["names"]!;
         var cases = Rule["shownWhen"]!["cases"]!.AsArray();
-        Assert.Equal(15, cases.Count);
+        Assert.Equal(20, cases.Count);
         foreach (var one in cases)
         {
             var config = Holding(one!["config"]!);
@@ -115,6 +115,19 @@ public class ClubShortLabelTests
         string settings = Source("CourseSettingsView.xaml.cs");
         Assert.Contains("_showsTheShortLabel = _showsTheShortLabel || Config.HasAShortLabelBox(CourseNameCatalogs.Shared);\n        if (_showsTheShortLabel)", settings);
         Assert.Contains("LabeledRow(ClubShortLabel.BoxName(Config.IsAClub(CourseNameCatalogs.Shared)), shortBox)", settings);
+    }
+
+    /// <summary>
+    /// A club's code with a grade in it: made with "This is a club" off, its website shows the code whatever
+    /// is typed, so neither window has the box (ruling 239.9).
+    /// </summary>
+    [Fact]
+    public void ACodeWithAGradeInItHasTheBoxOnlyAsAClub()
+    {
+        var catalog = CourseNameCatalog.Shared;
+        Assert.True(ClubShortLabel.HasABox("ROBOT12", isRecordedAsAClub: true, savedLabel: "", catalog));
+        Assert.False(ClubShortLabel.HasABox("ROBOT12", isRecordedAsAClub: false, savedLabel: "", catalog));
+        Assert.False(ClubShortLabel.HasABox("ROBOT12", isRecordedAsAClub: false, savedLabel: "Robotics", catalog));
     }
 
     /// <summary>Both windows' boxes are the one that follows the rule.</summary>
