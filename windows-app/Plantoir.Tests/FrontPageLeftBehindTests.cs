@@ -454,7 +454,7 @@ public sealed class FrontPageLeftBehindTests : IDisposable
     [InlineData("Plantoir/Views/CourseSettingsView.xaml.cs", "main.ShowPreviewFor(lease.CourseCode, lease.SectionNumber, isAskedFor: true);")]
     [InlineData("Plantoir/Views/SectionDetailView.xaml.cs", "        _ = StartAutomatedPreview(isAskedFor: true);")]
     [InlineData("Plantoir/Views/StartOfYearDialog.cs", "AnswersASheet = true,")]
-    [InlineData("Plantoir/MainWindow.Verbs.cs", "RebuildPreviewAskedForInApp = () => RebuildPreviewFor(code, section, isAskedFor: true),")]
+    [InlineData("Plantoir/MainWindow.Verbs.cs", "RebuildPreviewAnsweredInApp = () => RebuildPreviewAnsweredFor(code, section, isAskedFor: true),")]
     [InlineData("Plantoir/Views/AssistWindow.xaml.cs", "ShowPreviewFor(_course.Code, _section, isAskedFor: true)")]
     [InlineData("Plantoir/Views/AssistWindow.xaml.cs", "RebuildPreviewFor(_course.Code, _section, isAskedFor: true)")]
     public void TheWindowsSayWhoAsked(string file, string text) => Assert.Contains(text, SourceOf(file), StringComparison.Ordinal);

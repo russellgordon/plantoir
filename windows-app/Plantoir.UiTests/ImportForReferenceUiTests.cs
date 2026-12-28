@@ -56,6 +56,7 @@ public class ImportForReferenceUiTests
         Assert.Contains(wording["explanation"]!.ToString(), sheet);
         Assert.Contains(wording["builtWebsitesAreNotCopied"]!.ToString(), sheet);
         Assert.True(Retry.WhileFalse(() => import.IsEnabled, DrivenApp.LongEnough).Result, "Import was not offered for a ticked course");
+        TheSheetIsLaidOutAsTheMacs(app, import, wording["tickSomething"]!.ToString());
         import.AsButton().Invoke();
 
         // The done screen, in the contract's words.
@@ -158,6 +159,35 @@ public class ImportForReferenceUiTests
         app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         Assert.NotNull(app.FindOrNull("referenceGroup", DrivenApp.LongEnough));
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", code)), "the live course is gone");
+    }
+
+    /// <summary>
+    /// Ruling 284: the code over the name, the year at the right and live only
+    /// for a ticked course, and, with no course ticked, Import grey and the
+    /// sentence that says so last, whole and with no mark. The course is ticked again after.
+    /// </summary>
+    private static void TheSheetIsLaidOutAsTheMacs(DrivenApp app, AutomationElement import, string tickSomething)
+    {
+        AutomationElement Text(string words) => app.OpenDialog()!.FindFirstDescendant(cf => cf.ByName(words).And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
+                                                ?? throw new Xunit.Sdk.XunitException($"the sheet does not say \"{words}\" on a line of its own");
+        var tick = app.Find("importTick-" + Code, "the course's tick box").AsCheckBox();
+        var year = app.Find("importYear-" + Code, "the school year");
+        Assert.Equal($"{Code} — Last Year's Course", tick.Name);
+        Assert.True(Text("Last Year's Course").BoundingRectangle.Top >= Text(Code).BoundingRectangle.Bottom, "the name is not under the code");
+        Assert.True(year.BoundingRectangle.Left >= Text("Last Year's Course").BoundingRectangle.Right, "the year is not at the right");
+        Assert.True(year.IsEnabled, "a ticked course's year is grey");
+        Assert.Null(app.FindOrNull("importProblem", TimeSpan.FromMilliseconds(400)));
+
+        tick.Toggle();
+        var waits = app.Find("importProblem", "what Import waits for");
+        Assert.Equal(tickSomething, waits.Name);
+        Assert.True(Retry.WhileFalse(() => !import.IsEnabled && !year.IsEnabled, DrivenApp.LongEnough).Result, "Import or the year is live with nothing ticked");
+        Assert.Null(LineMark.Before(app, waits));
+        Assert.True(waits.BoundingRectangle.Top >= Text(ReferenceCourse.PagesAreLocked).BoundingRectangle.Bottom, "the sentence is not after the notes");
+        Assert.True(Retry.WhileFalse(() => !waits.IsOffscreen && waits.BoundingRectangle.Bottom <= import.BoundingRectangle.Top, DrivenApp.LongEnough).Result, "the sentence is cut off");
+
+        tick.Toggle();
+        Assert.True(Retry.WhileFalse(() => import.IsEnabled, DrivenApp.LongEnough).Result, "Import is not live again");
     }
 
     private static void ExpectRefusal(DrivenApp app, string sentence)

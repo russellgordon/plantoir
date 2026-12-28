@@ -538,9 +538,13 @@ enum AssistContract {
                 place, to: "{destination}", at: "{moment}",
                 machine: MachineWord.placeholder, awakeThen: AssistWording.awakeThenPlaceholder
             ),
-            "whereToChangeAskingFirst": AssistWording.whereToChangeAskingFirst(
+            "stopAskingOfferTitle": AssistWording.stopAskingOfferTitle,
+            "stopAskingOffer": AssistWording.stopAskingOffer(
+                plans: AssistPlanMode.plansBeforeMentioningTheSetting,
                 settings: AssistWording.assistantSettingsPlaceholder
             ),
+            "stopAskingOfferJustDoIt": AssistWording.stopAskingOfferJustDoIt,
+            "stopAskingOfferKeepChecking": AssistWording.stopAskingOfferKeepChecking,
             "unreadableTime": AssistWording.unreadableTime("{given}"),
             "unreadableDate": AssistWording.unreadableDate("{given}", for: "{argument}"),
             "noClassPagesInTheUnit": AssistWording.noClassPagesInTheUnit(unitWord: "Unit", unit: 9, in: place),

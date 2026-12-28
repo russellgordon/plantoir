@@ -702,6 +702,8 @@ public sealed partial class AssistWindow : Window
         ActivityTrail.Note(ActivityTrail.Event.AssistantReady,
             $"the assistant was ready after {(DateTime.UtcNow - startingAt).TotalSeconds:F1}s",
             _course.Code, _section);
+        // Fifteen plans said yes to in earlier conversations, and not answered.
+        ShowTheStopAskingCardIfDue();
         if (_stagedModel is not null)
         {
             // A marketing scene: the request is typed and sent the way a
@@ -823,17 +825,7 @@ public sealed partial class AssistWindow : Window
                 ? AssistWording.DeployAccepted : AssistWording.PlanAccepted);
         HideApproval();
         Say("You", word);
-        await Turn(async () =>
-        {
-            var lines = await _agent.Approve(_closing.Token);
-            if (App.Settings.AssistantAsksBeforeChanging && !App.Settings.ConfirmationMentioned && App.Settings.PlansAcceptedCount >= 15)
-            {
-                App.Settings.ConfirmationMentioned = true;
-                try { App.Settings.Save(); } catch { }
-                lines.Add(new AssistAgent.Line("assistant", AssistWording.WhereToChangeAskingFirst()));
-            }
-            return lines;
-        });
+        await Turn(() => _agent.Approve(_closing.Token));
     }
 
     private async void Decline_Click(object sender, RoutedEventArgs e)
@@ -856,6 +848,8 @@ public sealed partial class AssistWindow : Window
     {
         Input.IsEnabled = false;
         SendButton.IsEnabled = false;
+        // The switch may have been turned off in Settings since the last turn.
+        ShowTheStopAskingCardIfDue();
         ShowThinking();
         // The Section menu's writing items grey while this window works on
         // its section (#489, verbIsRunning): every turn, approval and decline
@@ -881,6 +875,7 @@ public sealed partial class AssistWindow : Window
         {
             AssistActivity.ReportWork(_folder, _course.Code, _section, working: false);
             HideThinking();
+            ShowTheStopAskingCardIfDue();
             // Never re-enable typing under a question that is still waiting —
             // the answer to "shall I go ahead?" is a button, not a sentence.
             bool waiting = _agent?.IsAwaitingApproval == true;
@@ -1176,15 +1171,52 @@ public sealed partial class AssistWindow : Window
     private void ShowApproval(string question)
     {
         // A DEPLOY and a PLAN read differently to a teacher and should look
-        // different: a deploy puts work in front of students and cannot be
-        // taken back by us, while a plan is the assistant checking it
-        // understood. A deploy set for half six tomorrow is still a deploy.
+        // different: a deploy puts work in front of students straight away
+        // (Undo Deploy takes it back, but not what they have already seen),
+        // while a plan is the assistant checking it understood. A deploy set
+        // for half six tomorrow is still a deploy.
         bool isDeploy = AssistAgent.NeedsApproval(_agent?.PendingTool ?? "");
         ApproveButton.Content = isDeploy ? AssistWording.DeployAccepted : AssistWording.PlanAccepted;
         ApprovalBar.Visibility = Visibility.Visible;
     }
 
     private void HideApproval() => ApprovalBar.Visibility = Visibility.Collapsed;
+
+    // ---- "There is a setting for this" (#1220) -----------------------------
+
+    private readonly AssistStopAskingOffer _stopAskingOffer = new(App.Settings);
+
+    /// <summary>
+    /// Show the card while <see cref="AssistStopAskingOffer.IsShown"/> says
+    /// so, below the last thing said, and take it away when it does not.
+    /// </summary>
+    private void ShowTheStopAskingCardIfDue()
+    {
+        bool wasShown = StopAskingCard.Visibility == Visibility.Visible;
+        bool isShown = _stopAskingOffer.IsShown;
+        StopAskingCard.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+        if (!isShown || wasShown) return;
+        StopAskingTitle.Text = AssistWording.StopAskingOfferTitle;
+        StopAskingMessage.Text = AssistWording.StopAskingOffer();
+        StopAskingButton.Content = AssistWording.StopAskingOfferJustDoIt;
+        KeepAskingButton.Content = AssistWording.StopAskingOfferKeepChecking;
+        TranscriptScroller.UpdateLayout();
+        TranscriptScroller.ChangeView(null, TranscriptScroller.ScrollableHeight, null);
+    }
+
+    private async void StopAsking_Click(object sender, RoutedEventArgs e) =>
+        await AnswerTheStopAskingCard(_stopAskingOffer.JustDoItAsync);
+
+    private async void KeepAsking_Click(object sender, RoutedEventArgs e) =>
+        await AnswerTheStopAskingCard(_stopAskingOffer.KeepCheckingAsync);
+
+    /// <summary>The card goes at the press, and the next thing typed goes in the box.</summary>
+    private async Task AnswerTheStopAskingCard(Func<Task<bool>> answer)
+    {
+        StopAskingCard.Visibility = Visibility.Collapsed;
+        if (Input.IsEnabled) Input.Focus(FocusState.Programmatic);
+        await answer();
+    }
 
     /// <summary>
     /// Presents an inline card asking whether the teacher would like to enter class dates,

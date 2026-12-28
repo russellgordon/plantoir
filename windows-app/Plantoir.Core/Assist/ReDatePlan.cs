@@ -75,9 +75,7 @@ public sealed class ReDatePlan
 
         lines.Add(meeting
             ? AssistWording.PagesRunFromForAMeeting(count, DateText.Iso(first), first.DayOfWeek.ToString(), DateText.Iso(last), last.DayOfWeek.ToString())
-            : $"{count} {(count == 1 ? "class runs" : "classes run")} from " +
-              $"{DateText.Iso(first)} ({first.DayOfWeek}) to " +
-              $"{DateText.Iso(last)} ({last.DayOfWeek}).");
+            : AssistWording.PagesRunFrom(count, DateText.Iso(first), first.DayOfWeek.ToString(), DateText.Iso(last), last.DayOfWeek.ToString()));
 
         if (LeftOverAtTheEnd is { } leftOver) lines.Add(leftOver);
 
@@ -249,5 +247,5 @@ public sealed record PlannedDate(
             ? $"{Title}  {Show(Current)} → {DateText.Iso(New)} ({New:ddd}){Meeting}"
             : $"{Title}  {DateText.Iso(New)} ({New:ddd}){Meeting} — unchanged";
 
-    private static string Show(DateOnly? value) => value is { } date ? DateText.Iso(date) : "no date";
+    private static string Show(DateOnly? value) => value is { } date ? DateText.Iso(date) : AssistWording.MenuNoDateNow;
 }

@@ -14,6 +14,7 @@ comments of 2026-12-18 and 2026-12-20 were already in the skills (7a244fdc3).
 | 3, 13 (Warmup) | The key's pages match the question copy's; `\answerroom` | December 9 |
 | 6 | The marking key in grey: `\markflag`, `\markernote` | December 11 |
 | 6 | Two files; what full solutions are | November A2, A3 |
+| 6 | Side notes in full solutions are red: `\stepnote` in `Quiz.tex`, with an example; the handout's `\sidenote` stays blue | November A3 |
 | 7 | Three roles; the audit; the reviewer's brief | November C |
 | 8 | Tectonic's installer described; a refusal by Windows; the Fontconfig line; no network; the join's extra download; `python` or `py`; `pdfinfo` | Measured on #896; the refusal in one plain sentence is his ruling of 2026-11-14 there; "try at home" is his ruling 3 of 2026-11-13 on #859 |
 | 12 | The arch's "feet" is gone (also in `plantoir-math-graphs`) | November B6 |

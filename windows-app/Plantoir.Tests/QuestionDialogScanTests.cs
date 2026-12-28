@@ -497,7 +497,7 @@ public class QuestionDialogScanTests
         Assert.True(loop >= 0 && end > loop, "the import does not go round again");
         string before = import[..loop], round = import[loop..end];
         // The ticks and the years are the sheet's own, so the sheet is made once.
-        foreach (string once in new[] { "var importDialog = new ContentDialog", "rows.Add((tick, year, trouble, course));", "importDialog.Content = body;" })
+        foreach (string once in new[] { "var importDialog = new ContentDialog", "rows.Add((tick, year, trouble, course));", "importDialog.Content = new ScrollViewer { Content = body };" })
         {
             Assert.Contains(once, before);
             Assert.DoesNotContain(once, round);

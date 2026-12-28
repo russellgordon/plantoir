@@ -308,7 +308,8 @@ struct ImportCoursesForReferenceSheet: View {
         return false
     }
 
-    /// What to say under the list when nothing can be imported at all.
+    /// What to say under the list when nothing can be imported at all. It says
+    /// what Import waits for, so it is grey with no mark (ruling 284.1).
     var entryProblem: String? {
         if requests.isEmpty {
             return ReferenceImportWording.tickSomething
@@ -483,7 +484,8 @@ struct ImportCoursesForReferenceSheet: View {
             .fixedSize(horizontal: false, vertical: true)
 
             if let entryProblem {
-                RefusedEntry.sentence(entryProblem)
+                Text(entryProblem)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("importProblem")
             }

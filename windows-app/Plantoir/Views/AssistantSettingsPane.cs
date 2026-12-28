@@ -168,11 +168,7 @@ public sealed class AssistantSettingsPane
             // made, not a later toggle's state (the review of E1d2, LOW 7).
             bool on = toggle.IsOn;
             if (!await togglePutBack.ChooseAsync(on, _settings.ChangeAssistantAsksBeforeChangingAsync)) return;
-            ActivityTrail.Note(
-                ActivityTrail.Event.AssistantConfirmationChanged,
-                on
-                    ? "turned ON asking before the assistant changes anything"
-                    : "turned OFF asking before the assistant changes anything — it will now act straight away");
+            AssistStopAskingOffer.NoteTheChange(on);
             UpdateUI();
         };
 

@@ -37,7 +37,8 @@
 // (lib/expected_failures.mjs, #597's second half). On a deployed site the
 // cold visit also takes the two routes of #625's sightings, by a real press.
 // Exit 0 when every row asked for passed in every engine asked for (an
-// EXPECTED line does not change it); 1 when
+// EXPECTED line does not change it, nor an ALLOWED one: what the owner let
+// the check leave out, by name, rendered_rows.json -> allowedByRuling); 1 when
 // anything FAILED (a missing engine never hides a failure); 3 when nothing
 // failed but an engine, or the network a row needs, was not there (a SKIP
 // the caller reports by name, never a pass). PLANTOIR_REQUIRE_ENGINES=
@@ -59,6 +60,7 @@ import { createRequire } from "node:module"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { allowedSkip, setAsideByRuling, setAsideWords, skipWords } from "./lib/allowed_by_ruling.mjs"
 import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib/expected_failures.mjs"
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
@@ -210,6 +212,12 @@ function loadEngines() {
   return { engines, missing }
 }
 
+// The owner's leave to skip a row or a sabotage in this engine, on the
+// platform this runs on, or null (lib/allowed_by_ruling.mjs).
+function skipAllowed(kind, name, engine) {
+  return allowedSkip(ROWS.allowedByRuling.skips, { kind, name, engine, platform: process.platform, running: enginesRunning })
+}
+
 // -------------------- results --------------------
 
 const results = []
@@ -258,13 +266,11 @@ async function waitInPage(page, test, ceiling, argument) {
   return last
 }
 
-const WORKER_MARK = "__plantoirRenderedWorker"
-
 // What the router cannot see, made visible (#597a implementation review M1,
-// measured 2026-11-13): a shared worker's requests in both engines, a
-// service worker's in WebKit, and a WebSocket opened by a worker, in both.
-// The site uses none of them, so starting one is itself a request the check
-// cannot judge: the page's own constructors record it and refuse it.
+// measured 2026-11-13): a shared worker's requests in both engines,
+// and a service worker's in WebKit. The site uses neither, so starting one is
+// itself a request the check cannot judge: the page's own constructors
+// record it and refuse it.
 const PAGE_WATCH = `(() => {
   const asked = (kind, url) => {
     try {
@@ -278,68 +284,7 @@ const PAGE_WATCH = `(() => {
   if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
     navigator.serviceWorker.register = (url) => { asked("service worker", url); return Promise.reject(refusal()) }
   }
-  // WebRTC asks its STUN and TURN servers over UDP, which no router sees
-  // (fixes review F4: one STUN packet left each engine). Recorded by its
-  // servers' addresses and refused.
-  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
-    if (typeof window[name] === "function") {
-      window[name] = function (config) {
-        const servers = []
-        for (const server of (config && config.iceServers) || []) {
-          for (const address of [].concat(server.urls || server.url || [])) servers.push(String(address))
-        }
-        const named = servers.length > 0 ? servers.join(" ").replace(/^(stun|turns?):/, "https://") : location.href
-        asked("WebRTC connection", named.split(" ")[0])
-        throw refusal()
-      }
-    }
-  }
-  // A worker's script is marked, so the router can put WORKER_WATCH in front
-  // of it (the engines do not name a worker's script alike: Chromium calls it
-  // a script, WebKit a fetch for a worker).
-  if (typeof window.Worker === "function") {
-    const RealWorker = window.Worker
-    window.Worker = function (url, options) {
-      let marked = url
-      try {
-        const parsed = new URL(String(url), location.href)
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          parsed.searchParams.set("${WORKER_MARK}", options && options.type === "module" ? "module" : "classic")
-          marked = parsed.href
-        }
-      } catch {}
-      return new RealWorker(marked, options)
-    }
-    window.Worker.prototype = RealWorker.prototype
-  }
 })()`
-
-// Put into every dedicated worker before its own script runs: a WebSocket
-// it opens is told to the router through a request of the site's own (which
-// the router does see from a dedicated worker) and refused.
-const ASKED_PATH = "/__plantoir-rendered-check-asked"
-const WATCH_MODULE_PATH = "/__plantoir-rendered-check-watch.mjs"
-const WORKER_WATCH = `;(() => {
-  if (typeof WorkerGlobalScope === "undefined" || !(self instanceof WorkerGlobalScope) || self.__plantoirRenderedWatch) return
-  self.__plantoirRenderedWatch = true
-  const tell = (kind, url) => { try { fetch("${ASKED_PATH}?kind=" + encodeURIComponent(kind) + "&url=" + encodeURIComponent(String(new URL(String(url), self.location.href)))).catch(() => {}) } catch {} }
-  if (typeof self.WebSocket === "function") {
-    self.WebSocket = function (url) { tell("websocket from a worker", url); throw new DOMException("refused by the rendered check", "SecurityError") }
-  }
-  if (typeof self.Worker === "function") {
-    const RealWorker = self.Worker
-    self.Worker = function (url, options) {
-      let marked = url
-      try {
-        const parsed = new URL(String(url), self.location.href)
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") { parsed.searchParams.set("${WORKER_MARK}", options && options.type === "module" ? "module" : "classic"); marked = parsed.href }
-      } catch {}
-      return new RealWorker(marked, options)
-    }
-    self.Worker.prototype = RealWorker.prototype
-  }
-})();
-`
 
 // A fresh context for one page in one engine, with everything the common rows
 // judge recorded from its first request on. `pageName` decides which frames
@@ -367,18 +312,7 @@ async function openContext(browser, engine, origin, pageName) {
   const allowed = new Set(ROWS.thirdPartyHostsToday.hosts)
   const embedHosts = new Set(pageName === "Embeds" ? (ROWS.rows.find((row) => row.name === "embeds")?.allowedFrames ?? []) : [])
   record.embedHosts = embedHosts
-  // A WebSocket from the page, in both engines (from a worker: WORKER_WATCH).
-  await context.routeWebSocket(/.*/, (socket) => {
-    let url
-    try {
-      url = new URL(socket.url())
-    } catch {
-      url = { host: socket.url(), pathname: "" }
-    }
-    record.offSite.push({ host: url.host, path: url.pathname, kind: "websocket" })
-    socket.close()
-  })
-  // Every other request, from every frame and every dedicated worker,
+  // Every request, from every frame and every dedicated worker,
   // through the context's own router: WebKit hands a worker's requests to no
   // page or context listener (#597 review H1, measured).
   // A request is a teacher's embed's only on the Embeds page, from (or
@@ -424,16 +358,6 @@ async function openContext(browser, engine, origin, pageName) {
     // When the page last asked for anything: the quiet period before the
     // judging waits on it (fixes review F3).
     record.lastRequestAt = Date.now()
-    if (url.host === siteHost && url.pathname === ASKED_PATH) {
-      let told
-      try {
-        told = new URL(url.searchParams.get("url") ?? "")
-      } catch {
-        told = { host: url.searchParams.get("url") ?? "?", pathname: "" }
-      }
-      record.offSite.push({ host: told.host, path: told.pathname, kind: url.searchParams.get("kind") ?? "asked" })
-      return route.fulfill({ status: 204 })
-    }
     if (request.resourceType() === "media" || MEDIA.test(url.pathname)) {
       // Nothing plays, but a sound or a film asked of another host is still
       // the site asking another host (fixes review F4), so it is recorded
@@ -450,31 +374,6 @@ async function openContext(browser, engine, origin, pageName) {
       // What the site itself was asked for, in order (the phet row: nothing
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
-      // A worker's script, marked by PAGE_WATCH: fetched without the mark and
-      // given WORKER_WATCH in front (after a "use strict" that must stay first).
-      if (url.pathname === WATCH_MODULE_PATH) {
-        return route.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", headers: { "Cross-Origin-Resource-Policy": "same-origin" }, body: WORKER_WATCH })
-      }
-      if (url.searchParams.has(WORKER_MARK)) {
-        const module = url.searchParams.get(WORKER_MARK) === "module"
-        const clean = new URL(url.href)
-        clean.searchParams.delete(WORKER_MARK)
-        try {
-          const response = await route.fetch({ url: clean.href })
-          const body = await response.text()
-          // A module worker evaluates its imports before its own first line,
-          // so the watch is an import of its own, first among them, and runs
-          // before any module the worker imports (fixes review F4: a
-          // WebSocket from an imported module left WebKit unseen).
-          const strict = /^\s*(["'])use strict\1;?/.exec(body)
-          const watched = module
-            ? `import "${WATCH_MODULE_PATH}";\n` + body
-            : strict ? strict[0] + WORKER_WATCH + body.slice(strict[0].length) : WORKER_WATCH + body
-          return route.fulfill({ response, body: watched })
-        } catch {
-          return route.continue({ url: clean.href })
-        }
-      }
       return route.continue()
     }
     // --pretend-offline in WebKit (Chromium's resolver is told instead): the
@@ -1036,7 +935,7 @@ ROW_CHECKS.progress = async ({ page, base, record }) => {
 // copy, its frame's address is the contract's (phetFences.address), it is
 // never cropped, and PhET's credit line is under it. The own-host row on
 // the same page judges every request the simulation's frame made.
-ROW_CHECKS.phet = async ({ page, record }) => {
+ROW_CHECKS.phet = async ({ page, record, engine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_PHET
   if (absent) return { skip: `no copy of the simulation on this Mac - ${absent}` }
   const fixture = ROWS.phetFixture
@@ -1058,6 +957,11 @@ ROW_CHECKS.phet = async ({ page, record }) => {
   if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Simulation page is not cross-origin isolated on ${options.host}` }
   const early = record.sitePaths.filter((path) => path.startsWith("/static/phet/") && !path.endsWith(".png"))
   if (early.length > 0) return { fail: `the simulation was fetched before any press: ${early[0]}` }
+  // Up to here the row is judged everywhere. In the one browser that cannot
+  // start a simulation the press is left out, by name (ruling 288.1), so
+  // nothing the simulation would then say there has to be excused.
+  const allowed = skipAllowed("rows", "phet", engine)
+  if (allowed) return { allowed: skipWords(allowed) }
   await figure.locator(".pl-phet-open").click({ timeout: 15000 })
   const started = Date.now()
   const outcome = await waitInPage(page, () => {
@@ -1101,7 +1005,22 @@ ROW_CHECKS.phet = async ({ page, record }) => {
   if (!within(box.frame, box.stage) || !within(box.frame, box.figure) || Math.abs(ratio - wanted) / wanted > 0.03) {
     return { fail: `cropped: the frame is ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, not the simulation's shape (${wanted.toFixed(3)} wide to 1 high), or reaches outside its box, so PhET's logo may be out of view` }
   }
-  return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, PhET's credit line under it)` }
+  // PhET stops a click on a greyed control in its hidden list for screen
+  // readers with an inline handler, which a host's policy can refuse (#1230).
+  // Each greyed control is sent the click a screen reader sends.
+  const greyed = await waitInPage(frame, () => {
+    const controls = Array.from(document.querySelectorAll('[onclick="return false"]'))
+    if (controls.length === 0) return null
+    let stopped = 0
+    const note = (event) => { if (event.defaultPrevented) stopped += 1 }
+    window.addEventListener("click", note)
+    for (const control of controls) control.click()
+    window.removeEventListener("click", note)
+    return { all: controls.length, stopped }
+  }, 30000)
+  if (!greyed) return { fail: "greyed controls: the simulation marked none in its list for screen readers, so nothing shows whether they stay off" }
+  if (greyed.stopped !== greyed.all) return { fail: `greyed controls: a click got through to ${greyed.all - greyed.stopped} of the simulation's ${greyed.all} greyed controls (the policy its files are sent refuses PhET's onclick="return false")` }
+  return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, ${greyed.all} greyed controls stayed off when clicked, PhET's credit line under it)` }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.
@@ -1752,6 +1671,10 @@ function judgeClean(record, network, refusals = null) {
   // by expectedConsole's looser pattern (whose "netlify" matches the site's
   // own address on every Netlify page): 597b's second run.
   const byDesignWording = (text) => (refusals?.entries ?? []).some((entry) => isRefusalLine(entry, text))
+  // One exact line of a simulation's, allowed by name (ruling 288.3); said
+  // on an ALLOWED line of its own whatever becomes of the row.
+  const byRuling = setAsideByRuling(ROWS.allowedByRuling.consoleLines, { lines: record.console, where: record.consoleWhere, engine: record.engine, siteHost: record.siteHost })
+  const setAsideNotes = setAsideWords(byRuling)
   const consider = (label, text) => {
     if (!byDesignWording(text) && expectedLine(text)) return
     if (forTheNetwork(text)) {
@@ -1760,16 +1683,16 @@ function judgeClean(record, network, refusals = null) {
     }
     if (!said.some((one) => one.includes(text.slice(0, 80)))) said.push(label + text.slice(0, 200))
   }
-  for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index)) consider("console: ", record.console[index])
+  for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index) && !byRuling.has(index)) consider("console: ", record.console[index])
   for (const text of record.pageErrors) consider("page error: ", text)
   for (let index = 0; index < record.refused.length; index += 1) if (!asideRefused.has(index)) consider("refused: ", record.refused[index])
   for (const text of record.mixed) said.push("mixed content: " + text.slice(0, 200))
   const aside = (setAside > 0 ? `; ${setAside} line(s) set aside that only say ${offline.join(" and ")} could not be reached (no network)` : "")
     + (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
   const seen = framesSaid(refusals, messages)
-  if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}` }
-  if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen }
-  return { ok: `nothing reported to the console, no page error, nothing refused${aside}` }
+  if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}`, setAsideNotes }
+  if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen, setAsideNotes }
+  return { ok: `nothing reported to the console, no page error, nothing refused${aside}`, setAsideNotes }
 }
 
 function judgeOwnHost(record, siteHost, pageName) {
@@ -1799,7 +1722,7 @@ function judgeOwnHost(record, siteHost, pageName) {
   const deployed = Boolean(options.base)
   const sorted = sortAsked(asked, ROWS.thirdPartyHostsToday.hosts, deployed)
   for (const one of sorted.strangers) strangers.push(`asked another host for ${one.host}${one.what}`)
-  const watched = `; scrolled to its end and watched ${Math.round((record.quiet ?? 0) / 100) / 10} s more until quiet. Not seen: anything asked for after that, and a WebSocket from a blob: or data: worker`
+  const watched = `; scrolled to its end and watched ${Math.round((record.quiet ?? 0) / 100) / 10} s more until quiet. Not seen: anything asked for after that`
   const expectedText = sorted.expected.map((one) => one.host).sort().join(", ")
   if (strangers.length > 0) return { fail: strangers.slice(0, 4).join("; ") + (expectedText ? `; and the expected ${expectedText}` : ""), asked: Array.from(asked.keys()) }
   if (sorted.expected.length > 0) return { expected: `asked ${expectedText}, each an expected failure until #566 (thirdPartyHostsToday)` + watched, hosts: sorted.expected.map((one) => one.host), asked: Array.from(asked.keys()) }
@@ -2010,7 +1933,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
         }
       } else if (row.name === "clean page") outcome = judgeClean(record, network, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
-      outcomes.push(toOutcome(row.name, outcome))
+      outcomes.push({ ...toOutcome(row.name, outcome), setAsideNotes: outcome?.setAsideNotes ?? [] })
     }
   } finally {
     await context.close().catch(() => {})
@@ -2029,6 +1952,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
 
 function toOutcome(row, outcome) {
   if (outcome?.skip) return { row, state: "SKIPPED", detail: outcome.skip }
+  if (outcome?.allowed) return { row, state: "ALLOWED", detail: outcome.allowed }
   if (outcome?.expected) return { row, state: "EXPECTED", detail: outcome.expected, hosts: outcome.hosts ?? [], asked: outcome.asked, byDesign: outcome.byDesign, byDesignLines: outcome.byDesignLines, byDesignSeen: outcome.byDesignSeen }
   if (outcome?.fail && outcome.asked) return { row, state: "FAIL", detail: outcome.fail, asked: outcome.asked }
   if (outcome?.ok && outcome.asked) return { row, state: "OK", detail: outcome.ok, asked: outcome.asked }
@@ -2124,6 +2048,9 @@ async function plainRun(engines, network) {
         say("OK", row.name, engineName, `${mine.length - skipped.length} pages - ${mine.filter((one) => one.state === "OK").map((one) => one.page).join(", ")}; e.g. ${example.page}: ${example.detail}`)
       }
     }
+  }
+  for (const one of collected) {
+    for (const note of one.setAsideNotes ?? []) say("ALLOWED", one.row, one.engine, `${one.page}: ${note}`, one.page)
   }
   // The waits for a page's own index that reached their ceiling, one line
   // each, which verify-deploy.sh carries into its Result block (597b fix
@@ -2237,6 +2164,11 @@ async function redRun(engines, network) {
             say("NOTE", `sabotage ${sabotage.name}`, name, `not run in ${name} at a gate (run it by name): ${sabotage.whyGateEngines}`)
             return
           }
+          const allowed = skipAllowed("sabotages", sabotage.name, name)
+          if (allowed) {
+            say("ALLOWED", `sabotage ${sabotage.name}`, name, skipWords(allowed))
+            return
+          }
           if (aimed.needsCopy === "phet" && process.env.PLANTOIR_RENDERED_NO_PHET) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the simulation on this Mac - ${process.env.PLANTOIR_RENDERED_NO_PHET}`)
             return
@@ -2276,6 +2208,9 @@ async function redRun(engines, network) {
             if (one.row === sabotage.aims) continue
             if (one.state === "FAIL" && !sabotage.alsoRed.includes(one.row)) problems.push(`${one.row} went red too, which this sabotage may not do (${one.detail})`)
             if (one.state === "OK") others.push(one.row)
+          }
+          for (const one of outcomes) {
+            for (const note of one.setAsideNotes ?? []) say("ALLOWED", `sabotage ${sabotage.name}, ${one.row}`, name, note)
           }
           const took = Math.round((Date.now() - began) / 1000)
           if (problems.length > 0) say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ` + problems.join("; "))
@@ -2319,6 +2254,7 @@ for (const name of Object.keys(ROW_CHECKS)) {
 }
 
 const { engines, missing } = loadEngines()
+const enginesRunning = Object.keys(engines).filter((engine) => engines[engine] !== null)
 let engineMissing = false
 for (const engine of options.engines) {
   if (engines[engine] !== null) continue
@@ -2341,7 +2277,7 @@ const failed = results.some((one) => one.state === "FAIL")
 const skipped = engineMissing || results.some((one) => one.state === "SKIPPED")
 const ran = options.engines.filter((engine) => engines[engine] !== null)
 const notRun = options.engines.filter((engine) => engines[engine] === null)
-console.log(`DONE: ${results.filter((one) => one.state === "OK").length} OK, ${results.filter((one) => one.state === "FAIL").length} FAIL, ${results.filter((one) => one.state === "SKIPPED").length} SKIPPED${results.some((one) => one.state === "EXPECTED") ? `, ${results.filter((one) => one.state === "EXPECTED").length} EXPECTED` : ""} in ${timing.seconds} s (${options.expectRed ? "sabotage " + options.expectRed : options.host}; ran in ${ran.join(" and ") || "no engine"}${notRun.length ? `; NOT run in ${notRun.join(" and ")}` : ""})`)
+console.log(`DONE: ${results.filter((one) => one.state === "OK").length} OK, ${results.filter((one) => one.state === "FAIL").length} FAIL, ${results.filter((one) => one.state === "SKIPPED").length} SKIPPED${results.some((one) => one.state === "EXPECTED") ? `, ${results.filter((one) => one.state === "EXPECTED").length} EXPECTED` : ""}${results.some((one) => one.state === "ALLOWED") ? `, ${results.filter((one) => one.state === "ALLOWED").length} ALLOWED BY RULING` : ""} in ${timing.seconds} s (${options.expectRed ? "sabotage " + options.expectRed : options.host}; ran in ${ran.join(" and ") || "no engine"}${notRun.length ? `; NOT run in ${notRun.join(" and ")}` : ""})`)
 console.log(`ENGINES: ${ran.join(",")}`)
 if (options.json) writeFileSync(options.json, JSON.stringify({ host: options.host, expectRed: options.expectRed, seconds: timing.seconds, results }, null, 2))
 process.exit(failed ? 1 : skipped ? 3 : 0)

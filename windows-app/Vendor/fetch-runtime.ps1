@@ -144,11 +144,13 @@ $VegaUrl         = "https://registry.npmjs.org/vega/-/vega-6.4.4.tgz"
 $VegaLiteUrl     = "https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz"
 $NodeTikzjaxSpec = "node-tikzjax@1.0.5"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
-# GeoGebra's own host first, then plantoir.app's mirror of the SAME zip
+# GeoGebra's own host first, then plantoir.app's mirror of the SAME zip, then
+# the SAME zip attached to a release of Plantoir's repository on GitHub (#1231)
 # (pins -> geogebra -> urls, in that order). The address spells the version
 # with hyphens, 5-4-933-1.
 $GeogebraUrl       = "https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip"
 $GeogebraMirrorUrl = "https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip"
+$GeogebraGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip"
 foreach ($pair in @(
         @($PagedjsUrl, "pagedjs-$PagedjsVersion.tgz"),
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
@@ -160,7 +162,8 @@ foreach ($pair in @(
         @($NodeTikzjaxSpec, "node-tikzjax@$NodeTikzjaxVersion"),
         @($PyodideUrl, "$PyodideVersion/pyodide-core-$PyodideVersion.tar.bz2"),
         @($GeogebraUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
-        @($GeogebraMirrorUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"))) {
+        @($GeogebraMirrorUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
+        @($GeogebraGitHubUrl, "mirror-geogebra-$GeogebraVersion/geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"))) {
     if (-not $pair[0].EndsWith($pair[1], [StringComparison]::Ordinal)) {
         throw "$($pair[0]) does not carry $($pair[1]): a version above was changed without its address."
     }
@@ -1079,7 +1082,9 @@ if missing:
     # here. Its `version` must name the pin first, as the Dockerfile tests.
     # download.geogebra.org timed out on 4 of 8 connections (2026-10-23,
     # Ontario) and keeps no old versions: the Dockerfile's curl flags, then
-    # plantoir.app's mirror of the same zip, one SHA-256 whichever answered.
+    # plantoir.app's mirror of the same zip, then the same zip on a GitHub
+    # release (#1231), one SHA-256 whichever answered (Fetch refuses, and
+    # removes, any other file, so the next address is tried).
     $ggbRecipe = Join-Path $RepoRoot "scripts\geogebra_engine.py"
     $ggbSays = (& "$pyDir\python.exe" -I $ggbRecipe version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $ggbSays -ne $GeogebraVersion) {
@@ -1089,14 +1094,19 @@ if missing:
                  "--speed-limit", "1024", "--speed-time", "60")
     $ggbZip = Join-Path $Temp "geogebra-math-apps-bundle.zip"
     $ggbClock = [Diagnostics.Stopwatch]::StartNew()
-    try {
-        Fetch $GeogebraUrl $ggbZip $GeogebraZipSha256 $ggbCurl
+    $ggbFetched = $false
+    foreach ($ggbAddress in @($GeogebraUrl, $GeogebraMirrorUrl, $GeogebraGitHubUrl)) {
+        try {
+            Fetch $ggbAddress $ggbZip $GeogebraZipSha256 $ggbCurl
+            $ggbFetched = $true
+            break
+        }
+        catch {
+            Write-Host "$ggbAddress did not give GeoGebra's pinned file ($($_.Exception.Message))" -ForegroundColor Yellow
+            Remove-Item -LiteralPath $ggbZip -Force -ErrorAction SilentlyContinue
+        }
     }
-    catch {
-        Write-Host "GeoGebra's own download did not answer ($($_.Exception.Message)); trying plantoir.app's copy of the same file" -ForegroundColor Yellow
-        Remove-Item -LiteralPath $ggbZip -Force -ErrorAction SilentlyContinue
-        Fetch $GeogebraMirrorUrl $ggbZip $GeogebraZipSha256 $ggbCurl
-    }
+    if (-not $ggbFetched) { throw "None of GeoGebra's three addresses gave its pinned file." }
     Assert-Sha256 $ggbZip $GeogebraZipSha256 $GeogebraZipLength
     Write-Host ("GeoGebra downloaded in {0:N0} s." -f $ggbClock.Elapsed.TotalSeconds)
     & "$pyDir\python.exe" -I $ggbRecipe adapt $ggbZip (Join-Path $VendorOut "geogebra")

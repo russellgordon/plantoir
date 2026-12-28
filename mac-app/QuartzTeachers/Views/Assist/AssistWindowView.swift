@@ -797,9 +797,10 @@ private struct AssistEntryView: View {
 /// What the assistant is about to do, waiting on a button.
 ///
 /// Two shapes, one box. A DEPLOY always asks, because it puts something in
-/// front of students immediately and cannot be taken back by us. Everything
-/// else asks only while plan mode is on, and what it shows is the `plan_`
-/// twin's own words rather than a tool name a teacher would have to decode.
+/// front of students straight away; Undo Deploy takes it back, but not what
+/// they have already seen. Everything else asks only while plan mode is on,
+/// and what it shows is the `plan_` twin's own words rather than a tool name
+/// a teacher would have to decode.
 /// The two buttons, and nothing else.
 ///
 /// It used to carry a heading and a copy of the plan. Both have moved into the
@@ -834,8 +835,8 @@ private struct AssistApprovalView: View {
                 .accessibilityIdentifier("assistDeclineButton")
             Button(goTitle, action: approve)
                 .keyboardShortcut(.defaultAction)
-                // A deploy is the one act that cannot be taken back, so its
-                // button says so in the way macOS says it.
+                // A deploy is the one act that students see at once, so its
+                // button does not look like an ordinary plan's.
                 .buttonStyle(.borderedProminent)
                 .tint(isDeploy ? DeployButtonTint.color : GoButtonTint.color(accentIsBlue: accentIsBlue))
                 .accessibilityIdentifier("assistApproveButton")
@@ -931,23 +932,16 @@ private struct AssistStopAskingOfferView: View {
 
     // MARK: - Computed properties
 
-    private var message: String {
-        return "You have said yes to \(AssistPlanMode.plansBeforeMentioningTheSetting) of my "
-             + "plans now. If you would rather I just did what you ask, there is a switch for "
-             + "it in Plantoir ▸ Settings — “Ask me before changing anything”. You can turn it "
-             + "back on there whenever you like, and “Undo that” still takes back anything I do."
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("There is a setting for this", systemImage: "checkmark.seal")
+            Label(AssistWording.stopAskingOfferTitle, systemImage: "checkmark.seal")
                 .font(.headline)
-            Text(message)
+            Text(AssistWording.stopAskingOffer(plans: AssistPlanMode.plansBeforeMentioningTheSetting))
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button("Just Do It", action: stopAsking)
+                Button(AssistWording.stopAskingOfferJustDoIt, action: stopAsking)
                     .accessibilityIdentifier("assistStopAskingButton")
-                Button("Keep Checking", action: keepAsking)
+                Button(AssistWording.stopAskingOfferKeepChecking, action: keepAsking)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("assistKeepAskingButton")
             }

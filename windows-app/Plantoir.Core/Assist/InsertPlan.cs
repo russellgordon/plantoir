@@ -109,8 +109,7 @@ public sealed class InsertPlan
                 : AssistWording.MovedToLaterDays(Moves.Count));
             foreach (var move in Moves.Take(MostShown))
             {
-                string fromText = move.From.HasValue ? DateText.Iso(move.From.Value) : "no date";
-                lines.Add($"  {move.Title}  {fromText} → {DateText.Iso(move.To)}");
+                lines.Add($"  {move.Title}  {DateOrNone(move.From)} → {DateText.Iso(move.To)}");
             }
             if (Moves.Count > MostShown)
                 lines.Add($"  …and {Moves.Count - MostShown} more.");

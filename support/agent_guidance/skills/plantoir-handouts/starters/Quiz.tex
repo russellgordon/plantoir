@@ -114,6 +114,10 @@
 \definecolor{balance}{RGB}{225,110,110}
 \newcommand{\work}[1]{{\color{working}#1}}
 \newcommand{\bal}[1]{{\color{balance}#1}}
+% A side note beside a line of working in the full solutions, always red (the
+% skill's section 6): \stepnote{divide by 2}, after && in an alignedat.
+\definecolor{stepred}{RGB}{200,30,30}
+\newcommand{\stepnote}[1]{\text{\small\sffamily\color{stepred}#1}}
 % The marking key, in grey on the Solutions copy only (the skill's section 6).
 % \markflag{K} stands beside each line of working that earns a mark, inside or
 % outside mathematics; \markernote{...} goes under the answer: what earns each

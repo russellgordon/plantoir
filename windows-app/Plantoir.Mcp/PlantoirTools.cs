@@ -1094,8 +1094,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 {
                     upcomingDates.Add(remembered.Dates[i]);
                 }
-                string countStr = upcomingDates.Count == 1 ? "first class is" : $"first {upcomingDates.Count} classes are";
-                Said($"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The {countStr}:",
+                // With one date on file the count is not said, and the contract has no entry for that form.
+                Said(upcomingDates.Count == 1
+                         ? $"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The first class is:"
+                         : AssistWording.TheSemesterBegins($"{firstDate:dddd}", DateText.Iso(firstDate), upcomingDates.Count),
                          AssistWording.TheSemesterBeginsForAMeeting($"{firstDate:dddd}", DateText.Iso(firstDate), upcomingDates.Count));
             }
             else
@@ -1109,13 +1111,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 }
                 if (upcomingDates.Count == 0)
                 {
-                    Said($"All {remembered.Dates.Count} scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)}).",
+                    // With one date on file the words are not the contract's ("classes"), so they stay here.
+                    Said(remembered.Dates.Count == 1
+                             ? $"All 1 scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)})."
+                             : AssistWording.AllScheduledDatesHaveConcluded(remembered.Dates.Count, found.Code, numberSaid, $"{lastDate:dddd}", DateText.Iso(lastDate)),
                          AssistWording.AllScheduledDatesHaveConcludedForAMeeting(remembered.Dates.Count, found.Code, numberSaid, $"{lastDate:dddd}", DateText.Iso(lastDate)));
                 }
                 else
                 {
-                    string countStr = upcomingDates.Count == 1 ? "upcoming class" : $"{upcomingDates.Count} upcoming classes";
-                    Said($"Your next {countStr} for {where}:",
+                    // The last date on file is said with no count, and the contract has no entry for that form.
+                    Said(upcomingDates.Count == 1
+                             ? $"Your next upcoming class for {where}:"
+                             : AssistWording.YourNextUpcoming(upcomingDates.Count, found.Code, numberSaid),
                          AssistWording.YourNextUpcomingForAMeeting(upcomingDates.Count, found.Code, numberSaid));
                 }
             }
@@ -1154,7 +1161,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             Same("");
             int spare = Math.Max(0, remembered.Dates.Count - existingClasses.Count);
-            Said($"{where} has {existingClasses.Count} class {(existingClasses.Count == 1 ? "page" : "pages")} across {remembered.Dates.Count} recorded dates ({spare} spare).",
+            Said(AssistWording.PagesAcrossTheDates(found.Code, numberSaid, existingClasses.Count, remembered.Dates.Count, spare),
                          AssistWording.PagesAcrossTheDatesForAMeeting(found.Code, numberSaid, existingClasses.Count, remembered.Dates.Count, spare));
             if (spare == 0)
             {
@@ -1513,7 +1520,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             bool isRollover = IsARollover(website, rollover);
             if (isRollover) website = TheWebsiteAnswer(found, number, website);
-            string already = $"Every page in {found.Code} Section {number} is already on the day it should be.";
+            string already = AssistWording.EveryPageIsAlreadyOnItsDay(found.Code, number.ToString());
 
             if (!apply)
             {

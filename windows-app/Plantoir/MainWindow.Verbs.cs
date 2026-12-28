@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             WorkingFolder = folder,
             ShowPreviewInApp = () => ShowPreviewFor(code, section),
             RebuildPreviewInApp = () => RebuildPreviewFor(code, section),
-            RebuildPreviewAskedForInApp = () => RebuildPreviewFor(code, section, isAskedFor: true),
+            RebuildPreviewAnsweredInApp = () => RebuildPreviewAnsweredFor(code, section, isAskedFor: true),
             PreviewIsShowing = () => PreviewLeases.Active.Any(lease =>
                 WorkingFolder.IsTheSame(lease.FolderPath, folder)
                 && string.Equals(lease.CourseCode, code, StringComparison.OrdinalIgnoreCase)
@@ -405,23 +405,30 @@ public sealed partial class MainWindow
     /// <param name="isAskedFor">Somebody asked for it: a front page left refused is changed first (#1175). False for one Plantoir makes by itself after a change.</param>
     /// <returns>
     /// The start's answer, once it is decided (#928 review 2, M3): null when it
-    /// went ahead, otherwise the sentence the window is showing under "Cannot
-    /// Preview Yet", or that nothing was built (#1125), which the menu and the
-    /// assistant then say instead of "rebuilding".
+    /// went ahead, otherwise why not, or that nothing was built (#1125), which
+    /// the assistant then says instead of "rebuilding".
     /// </returns>
-    public Task<string?> RebuildPreviewFor(string courseCode, int section, bool isAskedFor = false)
+    public async Task<string?> RebuildPreviewFor(string courseCode, int section, bool isAskedFor = false)
     {
-        var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        string nothingStarted = AssistWording.PreviewDidNotBuild(courseCode, section.ToString());
+        PreviewAnswer answer = await RebuildPreviewAnsweredFor(courseCode, section, isAskedFor);
+        return answer.Sentence;
+    }
+
+    /// <summary><see cref="RebuildPreviewFor"/>, with whether this window has shown the sentence: the Section menu says it only when it has not (#1022).</summary>
+    private Task<PreviewAnswer> RebuildPreviewAnsweredFor(string courseCode, int section, bool isAskedFor)
+    {
+        var decided = new TaskCompletionSource<PreviewAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nothingStarted = new PreviewAnswer(AssistWording.PreviewDidNotBuild(courseCode, section.ToString()));
         bool queued = DispatcherQueue.TryEnqueue(async () =>
         {
             try
             {
                 if (ToolchainReadiness.Refusal(Workspace.WorkspacePath) is { } notReady)   // #473
                 {
-                    // Answered first: the assistant never waits on the OK (#1125).
-                    decided.TrySetResult(notReady);
-                    await RefusedWhileTheFolderIsGettingReady(Workspace.WorkspacePath, "Cannot Preview Yet");
+                    // Answered once it is up: the assistant never waits on the OK (#1125).
+                    await RefusedWhileTheFolderIsGettingReady(Workspace.WorkspacePath, "Cannot Preview Yet",
+                        isUp: () => decided.TrySetResult(new PreviewAnswer(notReady, IsShownInTheWindow: true)));
+                    decided.TrySetResult(new PreviewAnswer(notReady));   // when it could not be shown
                     return;
                 }
                 if (DetailHost.Content is not SectionDetailView existing ||
@@ -430,10 +437,10 @@ public sealed partial class MainWindow
                 {
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
-                string? refused = nothingStarted;
-                if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync(isAskedFor);
+                PreviewAnswer answer = nothingStarted;
+                if (DetailHost.Content is SectionDetailView detail) answer = await detail.RebuildPreviewAsync(isAskedFor);
                 ComeForwardIfHidden();
-                decided.TrySetResult(refused);
+                decided.TrySetResult(answer);
             }
             catch (Exception ex)
             {

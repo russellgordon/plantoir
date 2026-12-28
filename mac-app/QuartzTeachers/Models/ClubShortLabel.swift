@@ -29,23 +29,34 @@ nonisolated enum ClubShortLabel {
         if trimmedLabel.isEmpty {
             return code.uppercased()
         }
-        if isRecordedAsAClub || SectionAdder.gradeLabel(forCourseCode: code).isEmpty {
+        if websiteShowsALabel(code: code, isRecordedAsAClub: isRecordedAsAClub) {
             return trimmedLabel
         }
         return code.uppercased()
     }
 
+    /// Whether the website shows a label at all, once there is one: for a
+    /// course recorded as a club, and for any other whose code has no grade in it.
+    @MainActor
+    private static func websiteShowsALabel(code: String, isRecordedAsAClub: Bool) -> Bool {
+        return isRecordedAsAClub || SectionAdder.gradeLabel(forCourseCode: code).isEmpty
+    }
+
     /// Whether Course Settings has the box (`clubShortLabel.shownWhen`,
-    /// rulings 233.6 and 237.6): for a club, and for any other course whose
-    /// website shows a saved label, which its teacher must be able to change
-    /// or clear.
+    /// rulings 233.6, 237.6 and 239.9): never where the website shows the code
+    /// whatever is typed, as for ROBOT12 made before a club was recorded as
+    /// one. Otherwise for a club, and for any other course with a saved label,
+    /// which its teacher must be able to change or clear.
     @MainActor
     static func hasABox(code: String, isRecordedAsAClub: Bool, savedLabel: String) -> Bool {
+        if !websiteShowsALabel(code: code, isRecordedAsAClub: isRecordedAsAClub) {
+            return false
+        }
         if isAClub(code: code, isRecordedAsAClub: isRecordedAsAClub) {
             return true
         }
         let trimmedLabel: String = OneLineText.cleaned(savedLabel).trimmingCharacters(in: .whitespaces)
-        return !trimmedLabel.isEmpty && SectionAdder.gradeLabel(forCourseCode: code).isEmpty
+        return !trimmedLabel.isEmpty
     }
 
     /// What Course Settings calls the box (`clubShortLabel.shownWhen.names`).

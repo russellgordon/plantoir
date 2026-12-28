@@ -162,7 +162,8 @@ The image is layered as follows (in order):
    layer straight after the security layer it downloads through (curl, on
    libbrotli1 and libssl3t64 as that layer left them): the zip
    from download.geogebra.org, retried, then from plantoir.app's mirror of the
-   same file, one `sha256sum -c` whichever answered, then
+   same file, then from the same file on a GitHub release (#1231), one
+   `sha256sum -c` whichever answered, then
    `scripts/geogebra_engine.py adapt`. Only that script is copied in (to
    `/tmp`, never baked), so editing any other script never downloads the
    33.5 MB again. What it keeps, the six replacements and the mirror:
@@ -574,7 +575,7 @@ from). Gated like the engines above:
 (`static/geogebra/`) only while a page students can see has a sketch, and a
 site without one is byte for byte as before.
 
-**Where it comes from, and why twice.** `https://download.geogebra.org/
+**Where it comes from, and why from three places.** `https://download.geogebra.org/
 installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip` — 33,461,640 bytes,
 SHA-256 `40909594…15ec0c`, Last-Modified 2026-10-19. **The host is flaky:**
 4 of 8 connections timed out on 2026-10-23 (about 20:35 EDT), and guessed
@@ -582,11 +583,19 @@ older version URLs 404, so a pinned version can vanish upstream. The layer
 therefore runs `curl --retry 6 --retry-all-errors --retry-delay 5
 --connect-timeout 30 --speed-limit 1024 --speed-time 60` against it and, if
 that fails, the same command against **`https://plantoir.app/mirror/geogebra/
-geogebra-math-apps-bundle-5-4-933-1.zip`** — then ONE `sha256sum -c`, so
-whichever host answered, only the pinned bytes get past it. The two addresses
-are `contracts/toolchain.json` → `pins` → `geogebra` → `urls`, and the
-Dockerfile's `ARG GEOGEBRA_URL`/`GEOGEBRA_MIRROR` must be those two exactly
-(`scripts/test_geogebra_engine.py`). The mirror is `website/mirror.py`: the
+geogebra-math-apps-bundle-5-4-933-1.zip`**, and then (#1231, ruling 290)
+against the same zip attached to the release **`mirror-geogebra-5.4.933.1`** of
+this repository on GitHub. ONE `sha256sum -c` judges whatever arrives, so only
+the pinned bytes get past it, and an address that gives any other file (a
+school's sign-in page, say) is passed over like one that did not answer. The
+three addresses are `contracts/toolchain.json` → `pins` → `geogebra` → `urls`,
+and the Dockerfile's `ARG GEOGEBRA_URL`/`GEOGEBRA_MIRROR`/`GEOGEBRA_GITHUB`
+must be those three exactly (`scripts/test_geogebra_engine.py`, which also runs
+the layer's own command against stand-in addresses); Windows'
+`fetch-runtime.ps1` tries the same three in the same order. The GitHub release
+is a pre-release, never `latest`, with a tag that is no version's: why, and how
+a moved pin gets a new one, is in RELEASING.md step 6. REJECTED: a copy on a
+second web host (ruling 290), and the zip committed to the repository. The mirror is `website/mirror.py`: the
 file is NEVER committed (33.5 MB in every clone, and every bump kept in
 history), `site/mirror/` is git-ignored and filled by `website/build.py` from a
 cache outside the repository, and `build.py --deploy` refuses while it is

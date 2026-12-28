@@ -104,8 +104,10 @@ public class AssistWordingBothComputersTests : IDisposable
         Assert.Equal("Set this PC to deploy ICS3U Section 1 to Netlify at Monday 9 September, 6:30 AM. It has to be on and " +
                      "awake then, with the lid open and you signed in. Plantoir cannot wake it up.",
                      AssistWording.ScheduleDeployCard("ICS3U Section 1", "Netlify", "Monday 9 September, 6:30 AM"));
-        Assert.Equal("The assistant shows what it is about to do before doing it. You can change that in " +
-                     "File ▸ Settings ▸ Assistant.", AssistWording.WhereToChangeAskingFirst());
+        Assert.Equal("You have said yes to 15 of my plans now. If you would rather I just did what you ask, there is a " +
+                     "switch for it in File ▸ Settings ▸ Assistant — “Ask me before changing anything”. You can turn it " +
+                     "back on there whenever you like, and “Undo that” still takes back anything I do. I always ask " +
+                     "before deploying.", AssistWording.StopAskingOffer());
     }
 
     /// <summary>A bare time and one nobody could read, at the plan and at the act.</summary>
@@ -130,7 +132,7 @@ public class AssistWordingBothComputersTests : IDisposable
         var rules = ContractLoader.LoadJson("shared-rules.json");
         var records = rules["specialNames"]!["platformWording"]!;
         Assert.Equal(records["awakeThen"]!["windows"]!.ToString(), ScheduledDeploy.AwakeThenWithTheLidOpen);
-        Assert.Contains(records["assistantSettings"]!["windows"]!.ToString(), AssistWording.WhereToChangeAskingFirst());
+        Assert.Contains(records["assistantSettings"]!["windows"]!.ToString(), AssistWording.StopAskingOffer());
 
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject();
         foreach (string record in new[] { "awakeThen", "assistantSettings" })
@@ -144,13 +146,49 @@ public class AssistWordingBothComputersTests : IDisposable
         }
     }
 
-    /// <summary>The assistant window reads the sentence, and types none of it.</summary>
+    /// <summary>
+    /// The card after fifteen accepted plans (ruling 286.1): the window reads
+    /// its four words and types none of them, its buttons stand in the
+    /// contract's order, and the default one wears the accent.
+    /// </summary>
     [Fact]
-    public void TheWindowReadsWhereToChangeTheWayItAsks()
+    public void TheWindowShowsTheCardInTheContractsWords()
     {
-        string window = File.ReadAllText(Path.Combine(
-            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
-        Assert.Contains("AssistWording.WhereToChangeAskingFirst()", window);
-        Assert.DoesNotContain("about to do before doing it", window);
+        string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
+        string code = File.ReadAllText(Path.Combine(views, "AssistWindow.xaml.cs"));
+        string xaml = File.ReadAllText(Path.Combine(views, "AssistWindow.xaml"));
+        var shownAs = ContractLoader.LoadJson("shared-rules.json")["assistantConfirmation"]!["mentionedAfter"]!["shownAs"]!;
+        Assert.Equal("card", shownAs["form"]!.ToString());
+
+        // Where each word goes: the control's name in the XAML, by contract key.
+        string ControlOf(string key)
+        {
+            string member = "AssistWording." + char.ToUpperInvariant(key[0]) + key[1..];
+            var set = System.Text.RegularExpressions.Regex.Match(
+                code, @"(\w+)\.(?:Text|Content) = " + System.Text.RegularExpressions.Regex.Escape(member) + @"(?:\(\))?;");
+            Assert.True(set.Success, $"The window does not show {member}");
+            return set.Groups[1].Value;
+        }
+        Assert.Equal("StopAskingTitle", ControlOf(shownAs["title"]!.ToString()));
+        Assert.Equal("StopAskingMessage", ControlOf(shownAs["message"]!.ToString()));
+
+        var buttons = shownAs["buttons"]!.AsArray().Select(key => ControlOf(key!.ToString())).ToList();
+        var places = buttons.Select(name => xaml.IndexOf($"x:Name=\"{name}\"", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, places.Count);
+        Assert.True(places[0] >= 0 && places[0] < places[1], "The buttons do not stand in the contract's order");
+        string defaultButton = ControlOf(shownAs["defaultButton"]!.ToString());
+        foreach (string name in buttons)
+        {
+            int start = xaml.IndexOf($"x:Name=\"{name}\"", StringComparison.Ordinal);
+            string button = xaml[start..xaml.IndexOf("/>", start, StringComparison.Ordinal)];
+            Assert.Equal(name == defaultButton, button.Contains("AccentButtonStyle", StringComparison.Ordinal));
+        }
+
+        Assert.DoesNotContain("about to do before doing it", code);
+        foreach (string typed in new[] { "You have said yes", "Just Do It", "Keep Checking" })
+        {
+            Assert.DoesNotContain(typed, code);
+            Assert.DoesNotContain(typed, xaml);
+        }
     }
 }

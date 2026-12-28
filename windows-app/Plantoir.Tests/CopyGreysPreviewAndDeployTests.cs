@@ -161,7 +161,7 @@ public sealed class CopyGreysPreviewAndDeployTests
 
     [Theory]
     [InlineData("private async void RunTheAutomatedStart(", "StopPreview();")]
-    [InlineData("public async Task<string?> RebuildPreviewAsync(", "StopPreviewIfRunningAsync(")]
+    [InlineData("public async Task<PreviewAnswer> RebuildPreviewAsync(", "StopPreviewIfRunningAsync(")]
     public void TheAssistantsPreviewAndRebuildAnswerTheCopyWithNoDialogBeforeAnythingIsStopped(string method, string stopCall)
     {
         string body = MethodBody(ViewText, method);

@@ -1640,7 +1640,7 @@ public sealed class NewCourseDialog : ContentDialog
     /// <summary>
     /// Whether the "Short label" box shows, and is written: while "This is a
     /// club" is on, whatever the code (ruling 233.6), and for a club's code
-    /// however the box is set.
+    /// with no grade in it however the box is set.
     /// </summary>
     private bool HasAShortLabelBox(string code) =>
         ClubShortLabel.HasABox(code, IsClub, savedLabel: "", _nameCatalog);
