@@ -565,6 +565,8 @@ public class ContractTests
         Assert.Equal(wording["planHidingPages"]!.ToString(), AssistWording.PlanHidingPages("{course}", "{section}"));
         Assert.Equal(wording["planPublishingAUnit"]!.ToString(), AssistWording.PlanPublishingAUnit("{course}", "{section}", "Unit 4"));
         Assert.Equal(wording["planHidingAUnit"]!.ToString(), AssistWording.PlanHidingAUnit("{course}", "{section}", "Unit 4"));
+        Assert.Equal(wording["workedOutPublishingAUnit"]!.ToString(), AssistWording.WorkedOutPublishingAUnit("Unit 4"));
+        Assert.Equal(wording["workedOutHidingAUnit"]!.ToString(), AssistWording.WorkedOutHidingAUnit("Unit 4"));
         Assert.Equal(wording["planClassesWouldBePublished"]!.ToString(), AssistWording.PlanClassesWouldBePublished(3, "Unit 4, Day 3"));
         Assert.Equal(wording["planClassesWouldBeHidden"]!.ToString(), AssistWording.PlanClassesWouldBeHidden(3, "Unit 4, Day 1"));
 
@@ -673,8 +675,11 @@ public class ContractTests
     /// #1105: assist-wording.json sentences that are never said on Windows (one
     /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
     /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
+    /// workedOutHidingPages and previewNotRebuiltForAHiddenPage (#1001): a plan for pages
+    /// is answered here with the plan alone, and an added class without a word of the preview.
     /// </summary>
-    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack"];
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack",
+        "workedOutHidingPages", "previewNotRebuiltForAHiddenPage"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

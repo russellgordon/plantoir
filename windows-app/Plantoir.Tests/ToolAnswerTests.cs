@@ -304,8 +304,9 @@ public class ToolAnswerTests : IDisposable
 
         Assert.Contains("ICS3U Section 1: hiding Unit 1.", plan);
         Assert.Contains("3 classes would be hidden, starting from “Unit 1, Day 3”.", plan);
-        // The short line that goes with the plan, as the Mac says it (ruling 224, "only to tell you").
-        Assert.Equal("Worked out what hiding Unit 1 would do.",
+        // The short line that goes with the plan is the contract's (#1001).
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        Assert.Equal(wording["workedOutHidingAUnit"]!.ToString().Replace("Unit 4", "Unit 1"),
                      workspace.PlanWholeUnit("ICS3U", 1, 1, publishing: false).Summary);
         Assert.Contains("Pages only they use come down too; anything still needed stays.", plan);
     }
@@ -326,7 +327,12 @@ public class ToolAnswerTests : IDisposable
             File.WriteAllText(page, File.ReadAllText(page).Replace("draft: false", "draft: true"));
         }
 
-        var tools = new Plantoir.Mcp.PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: new UndoHistory()));
+        var workspace = new AssistWorkspace(_folder, _launcher, undo: new UndoHistory());
+        var tools = new Plantoir.Mcp.PlantoirTools(workspace);
+        // The short line that goes with the plan is the contract's (#1001).
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        Assert.Equal(wording["workedOutPublishingAUnit"]!.ToString().Replace("Unit 4", "Unit 1"),
+                     workspace.PlanWholeUnit("ICS3U", 1, 1, publishing: true).Summary);
         string two = tools.PlanPublishPages("ICS3U", 1, pages: new[] { "Unit 1" }).Summary();
         string one = tools.PlanPublishPages("ICS3U", 1, pages: new[] { "Unit 2" }).Summary();
 
