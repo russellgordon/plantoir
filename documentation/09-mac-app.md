@@ -1133,7 +1133,8 @@ now, asked of `PageVisibilityReader` as each record is read
 rewritten: the store keeps it as written beside what it shows, so Undo brings
 the row back, still answered if it was, and `seen` and the trail are worked out
 from the record as written. Whatever hides or shows pages calls
-`noteThePagesChanged()` once they are written (`AssistPublishPlan`,
+`noteThePagesChanged()` once they are written (`AssistPublishPlan`;
+`AssistToolRunner` for a whole unit, a re-date and a rollover;
 `StartOfYearPlanner`, `LinksChecklistPublisher`, and `WorkspaceModel` for an
 Undo or Redo), and the records are read again at once. **Rejected: taking the
 row out of the file**, which the build owns and an Undo would then have to mend.
