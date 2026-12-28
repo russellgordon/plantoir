@@ -27985,11 +27985,11 @@
       {"name": "a longer label from the file can be shortened", "had": "Robotics and Coding", "typed": "Robotics and Codin", "holds": "Robotics and Codin"}
     ],
     "shownWhen": {
-      "why": "Russell 2026-12-25. Ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”: the teacher says it is a club when making it, and that is better evidence than its code. Ruling 237.6 (page twenty-three, 6a): “A course such as ESLAO gets the short label box only if it already has a label; the box's name drops ‘clubs’”: an earlier version filled that label in, its website shows it, and the teacher must be able to change or clear it.",
+      "why": "Russell 2026-12-25. Ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”: the teacher says it is a club when making it, and that is better evidence than its code. Ruling 237.6 (page twenty-three, 6a): “A course such as ESLAO gets the short label box only if it already has a label; the box's name drops ‘clubs’”: an earlier version filled that label in, its website shows it, and the teacher must be able to change or clear it. Ruling 239.9 (page twenty-five, 9a): “An older club that was never recorded as a club (ROBOT12, MFR--10 made before the record existed): no short label box, and its website stays as it is”: its website shows the code whatever is typed.",
       "isAClub": "A course is a club when it is recorded as one, `class_page_scheme` \"numbered\", which only “This is a club” writes (`class_noun` is not asked, because a club may call its pages classes); or when its code is a club's (course-management.json → courseCode.clubDetection), for a club made before that was recorded.",
-      "rule": "Course Settings shows the box for a club, and for any other course whose website shows a saved label (onTheWebsite). Any other course has no box. A label of only spaces, once cleaned, is no label.",
+      "rule": "Course Settings shows the box only where the website shows what is typed in it (onTheWebsite): for a course recorded as a club, whatever its code; for a club by its code alone, when there is no grade in that code; and for any other course whose website shows a saved label. Any other course has no box, a club never recorded as one with a grade in its code (ROBOT12) among them, whether or not a label is saved. A label of only spaces, once cleaned, is no label.",
       "whileOpen": "The box stays while the form it was drawn in is open: clearing the label does not take the box away from under the teacher.",
-      "newCourseWindow": "The New Course window shows the box for a club alone, by what is chosen there: while “This is a club” is on, whatever the code, and for a club's code however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
+      "newCourseWindow": "The New Course window shows the box for a club alone, by what is chosen there: while “This is a club” is on, whatever the code, and for a club's code with no grade in it however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
       "called": "What Course Settings calls the box, on a club and on a course that is not one; `called` in a case says which. A club made before it was recorded, whose code is not a club's (CHS), cannot be told from a course like AP1 and has the course's name.",
       "names": {
         "club": "Short label beside emoji (clubs, ≤ 12 characters)",
@@ -28010,7 +28010,12 @@
         {"name": "a British Columbia course with a label saved, which its website never shows", "config": {"course_code": "MTEL-12", "custom_short_name": "Mine"}, "expect": false},
         {"name": "a listed course with no digit fourth and no label", "config": {"course_code": "ESLAO", "custom_short_name": ""}, "expect": false},
         {"name": "a listed course with no digit fourth and a label saved", "config": {"course_code": "ESLAO", "custom_short_name": "English"}, "expect": true, "called": "course"},
-        {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false}
+        {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false},
+        {"name": "a club made before it was recorded, by its code, with a label saved", "config": {"course_code": "CODING", "custom_short_name": "Code Club"}, "expect": true, "called": "club"},
+        {"name": "a club made before it was recorded, with a grade in its code", "config": {"course_code": "ROBOT12"}, "expect": false},
+        {"name": "a club made before it was recorded, with a grade in its code and a label saved, which its website never shows", "config": {"course_code": "ROBOT12", "custom_short_name": "Robotics"}, "expect": false},
+        {"name": "a club with a grade in its code", "config": {"course_code": "ROBOT12", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true, "called": "club"},
+        {"name": "a British Columbia course in no list here", "config": {"course_code": "MFR--10"}, "expect": false}
       ]
     },
     "onTheWebsite": {

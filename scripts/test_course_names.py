@@ -575,7 +575,21 @@ class TheLabels(unittest.TestCase):
                 shown = build_site.resolve_header_label(config, config["course_code"])
                 self.assertEqual(shown == label, case["expect"])
                 labels_seen += 1
-        self.assertEqual(labels_seen, 6)
+        self.assertEqual(labels_seen, 8)
+
+    def test_whatever_is_typed_in_a_box_shows_on_the_website(self):
+        """Ruling 239.9 (#1185): no course has a box that does nothing."""
+        import build_site
+        boxes_seen = 0
+        for case in self.short_label_rule()["shownWhen"]["cases"]:
+            if not case["expect"]:
+                continue
+            with self.subTest(case=case["name"]):
+                config = dict(case["config"], custom_short_name="Typed here")
+                shown = build_site.resolve_header_label(config, config["course_code"])
+                self.assertEqual(shown, "Typed here")
+                boxes_seen += 1
+        self.assertEqual(boxes_seen, 10)
 
     def test_a_club_is_what_the_apps_say_it_is(self):
         """The apps' own cases of what a club's code is, asked here too."""
