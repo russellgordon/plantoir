@@ -34,6 +34,8 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     private readonly string _root = RunOwnedTempFolders.Create("plantoir-connection-change-");
     private readonly string _trail;
     private readonly UndoLists _lists;
+    /// <summary>The test's own changes left part way, whose tries are as good as never made by themselves.</summary>
+    private readonly ChangesLeftPartWay _changes = new() { KeepsTryingEvery = TimeSpan.FromHours(1) };
     private readonly List<Process> _children = [];
 
     /// <summary>The working folder in use: each contract case has one of its own.</summary>
@@ -62,6 +64,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     {
         CourseActivity.Reset();
         AssistActivity.Reset();
+        _changes.ForgetAll();
         ActivityTrail.SetCustomLogPathForTesting(null);
         foreach (Process child in _children)
         {
@@ -126,7 +129,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
     private CurriculumConnectionsChoice Choice(Course course, Func<Task>? whenTheSettingsAreWritten = null, SavePatience? patience = null) =>
         new(course, whenTheSettingsAreWritten ?? (() => Task.CompletedTask))
         {
-            Lists = _lists, Patience = patience ?? EverythingStaysInUse.Brief, Programs = new Says(Program),
+            Lists = _lists, Patience = patience ?? EverythingStaysInUse.Brief, Programs = new Says(Program), Changes = _changes,
         };
 
     /// <summary>The lists of changes outside Undo on the disk now.</summary>
@@ -363,15 +366,101 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         },
     };
 
+    /// <summary>Folded into a box pressed, with one page that can be neither saved nor put back until <paramref name="inUse"/> lets go.</summary>
+    private async Task<ChangeLeftPartWay> StopsPartWay(CurriculumConnectionsChoice choice, EverythingStaysInUse inUse)
+    {
+        _lists.OutsideUndo.Seams = inUse.Seams;
+        return (await Assert.ThrowsAsync<CurriculumConnectionsLeftPartWayException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded))).Left;
+    }
+
     /// <summary>
-    /// A page that could not be put back either: the course is half changed,
-    /// so nothing says "Nothing was changed." and the change is thrown, with
-    /// the page in the way (<c>owed</c>, <c>aChangeLeftPartWay</c>), at this
-    /// press and at the next. A press during which the page is let go puts the
-    /// course back first, then changes all of it.
+    /// The message of a change left part way (<c>courseChange.leftPartWay</c>):
+    /// the title of the button chosen, how many pages are done and are not,
+    /// the likely cause, and Finish, Put Everything Back and Not Now.
     /// </summary>
     [Fact]
-    public async Task AChangeThatCannotBePutBackIsThrownNamingThePageUntilItIsLetGo()
+    public async Task AChangeLeftPartWayIsSaidWithItsThreeButtons()
+    {
+        JsonNode titles = Contract["leftPartWay"]!["titles"]!;
+        Assert.Equal(2, titles.AsObject().Count);
+        foreach (CurriculumConnectionForm form in new[] { CurriculumConnectionForm.Folded, CurriculumConnectionForm.Listed })
+            Assert.Equal(titles[form.Stored()]!.ToString(), ChangeLeftPartWay.TitleOf(new SaveThatStopped.Change.CurriculumConnections(form), ClassNoun.Class, []));
+
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        ChangeLeftPartWay left = await StopsPartWay(choice, inUse);
+        FactsQuestion said = left.AsQuestion;
+        Assert.Equal(titles["folded"]!.ToString(), said.Title);
+        Assert.Equal(ChangeLeftPartWay.CanPutBackOrFinish, said.Message);
+        Assert.Equal(new[] { "Done: 1 page", "Still to do: 1 page", "Likely cause: " + ChangeLeftPartWay.DriveOrAnotherProgram }, left.Rows.Select(row => row.Label + ": " + row.Value));
+        Assert.Equal((ChangeLeftPartWay.FinishButton, ChangeLeftPartWay.PutEverythingBackButton, ChangeLeftPartWay.NotNowButton), (said.Action, said.OtherAction, said.Cancel));
+        Assert.True(left.IsOfTheWholeCourse);
+        Assert.False(left.IsSaidInATable);
+        Assert.Null(choice.LeftPartWay);   // the message is up: no line yet
+        Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
+    }
+
+    /// <summary>
+    /// Ruling 240.1: after Not Now the line stands on the course's page and on
+    /// no section's, the choices are not greyed for it, and it goes once Finish
+    /// or Put Everything Back has worked, with every page and the setting in
+    /// one form.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AfterNotNowTheLineStandsUntilAButtonHasWorked(bool finishing)
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        _changes.NotNow(await StopsPartWay(choice, inUse));
+        ChangeLeftPartWay line = Assert.IsType<ChangeLeftPartWay>(choice.LeftPartWay);
+        Assert.Equal(ChangeLeftPartWay.OnlySomeConnectionsFolded, line.Title);
+        Assert.Null(_changes.ChangeOf(_folder, Code, 1));
+        Assert.Null(_changes.ChangeOf(_folder, "TST2O", null));
+        Assert.True(choice.MayChoose);
+        Assert.Null(choice.WhyGreyed);
+
+        ChangeLeftPartWay? shown = null;
+        _changes.ShowTheSectionAsItIsNow = change => { shown = change; return Task.CompletedTask; };
+        inUse.LetGo();
+        Assert.Null(finishing ? await _changes.Finish(line) : await _changes.PutEverythingBack(line));
+        Assert.Null(choice.LeftPartWay);
+        AssertPagesAre(finishing ? Folded : Listed);
+        Assert.Equal(finishing ? "folded" : null, SettingOnDisk);
+        Assert.True(shown is { IsOfTheWholeCourse: true }, "the windows are not told to read the settings again");
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>The other button pressed again while the line stands: the same message while the pages cannot be put back; once they can, the whole change is made and the line goes.</summary>
+    [Fact]
+    public async Task PressedAgainWhileTheLineStands()
+    {
+        CurriculumConnectionsChoice choice = Choice(AnOrdinaryCourse());
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: 1, putBackFailsAt: 0);
+        ChangeLeftPartWay left = await StopsPartWay(choice, inUse);
+        _changes.NotNow(left);
+
+        ChangeLeftPartWay again = await StopsPartWay(choice, inUse);
+        Assert.Equal((left.Id, left.Title), (again.Id, again.Title));
+        Assert.NotNull(choice.LeftPartWay);
+
+        inUse.LetGo();
+        Assert.Null(await choice.ChooseAsync(CurriculumConnectionForm.Folded));
+        Assert.Null(choice.LeftPartWay);
+        AssertPagesAre(Folded);
+        Assert.Equal("folded", SettingOnDisk);
+        Assert.Empty(ChangesLeft());
+    }
+
+    /// <summary>
+    /// A page that could not be put back either: the course is half changed,
+    /// so nothing says "Nothing was changed.", at this press and at the next. A
+    /// press during which the page is let go puts the course back first, then
+    /// changes all of it.
+    /// </summary>
+    [Fact]
+    public async Task AChangeThatCannotBePutBackIsSaidUntilThePageIsLetGo()
     {
         Course course = AnOrdinaryCourse();
         CurriculumConnectionsChoice choice = Choice(course);
@@ -379,8 +468,8 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         _lists.OutsideUndo.Seams = inUse.Seams;
         for (int press = 1; press <= 2; press++)
         {
-            var stopped = await Assert.ThrowsAsync<ChangeOutsideUndoNotPutBackException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
-            Assert.Equal(FileOf("Concepts/Loops.md"), stopped.WhatIsInTheWay, ignoreCase: true);
+            if (press == 1) _changes.NotNow((await Assert.ThrowsAsync<CurriculumConnectionsLeftPartWayException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded))).Left);
+            else await Assert.ThrowsAsync<CurriculumConnectionsLeftPartWayException>(() => choice.ChooseAsync(CurriculumConnectionForm.Folded));
             Assert.Equal(CurriculumConnectionForm.Listed, choice.Form);
             Assert.Equal(Folded, File.ReadAllText(FileOf("Concepts/Loops.md")));
             Assert.Null(SettingOnDisk);
@@ -650,6 +739,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             case "renameFolder": return CourseActivity.BeginFolderRename(_folder, Code)!;
             case "renameCourse": return CourseActivity.BeginCourseRename(_folder, Code, "TST3O")!;
             case "restoreCourse": return CourseActivity.BeginRestore(_folder, Code);
+            case "anotherProgram": return AnotherPrograms(WorkLease.Building);
             case "undo":
                 var step = new UndoStepLease(_folder, Code, null);
                 CourseActivity.BeginUndoMove(step);
@@ -694,7 +784,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
                 if (press is not null) await press;
             }
         }
-        Assert.True(run >= 14, $"only {run} of the contract's lines were run");
+        Assert.True(run >= 16, $"only {run} of the contract's lines were run");
     }
 
     /// <summary>Greyed by its own press, and by nothing else: only then does the keyboard come back to it (#1215).</summary>
@@ -721,7 +811,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
         return new Course(Code, course.DirectoryPath, CourseConfiguration.Load(copy));
     }
 
-    /// <summary>A preview, a deploy or a copy counts whichever program makes it; any other work of another program greys the buttons with no line; an assistant's open session greys nothing.</summary>
+    /// <summary>A preview, a deploy or a copy counts whichever program makes it; any other work of another program has the line of its own (ruling 240.2); an assistant's open session greys nothing.</summary>
     [Fact]
     public void AnotherProgramsWorkIsSaidAsThisOnes()
     {
@@ -731,7 +821,7 @@ public sealed class CurriculumConnectionChangeTests : IDisposable
             (WorkLease.Copying, CourseActivity.AvailableOnceTheCopyIsSaved, false),
             (WorkLease.Previewing, CourseActivity.AvailableOncePreviewCompleted, false),
             (WorkLease.Publishing, CourseActivity.AvailableOnceDeployCompleted, false),
-            (WorkLease.Building, null, false),
+            (WorkLease.Building, CourseActivity.AvailableOnceAnotherProgramHasFinished, false),
             (WorkLease.Assisting, null, true),
         })
         {

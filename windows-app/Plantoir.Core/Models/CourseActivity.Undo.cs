@@ -222,8 +222,8 @@ public static partial class CourseActivity
     /// choices are greyed (#1070, ruling 238.5;
     /// <c>connectionForms.courseSettings.whyGreyed</c>): of what is in the way,
     /// the first in the contract's order. A preview, a deploy or a copy counts
-    /// whichever program makes it. Null for anything else, an Undo and any
-    /// other work of another program among it: nothing is said of those. Not
+    /// whichever program makes it; any other work of another program comes last
+    /// (ruling 240.2). Null for anything else, an Undo among it: nothing is said of that. Not
     /// <see cref="BusyReason"/>, which knows nothing of a copy and names an
     /// assistant's open session, which greys nothing here.
     /// </summary>
@@ -242,7 +242,8 @@ public static partial class CourseActivity
         bool deploying = IsPublishing(folderPath, courseCode) || elsewhere.Contains(Assist.WorkLease.Publishing);
         if (previewing && deploying) return AvailableOncePreviewAndDeployComplete;
         if (previewing) return AvailableOncePreviewCompleted;
-        return deploying ? AvailableOnceDeployCompleted : null;
+        if (deploying) return AvailableOnceDeployCompleted;
+        return elsewhere.Contains(Assist.WorkLease.Building) ? AvailableOnceAnotherProgramHasFinished : null;
     }
 
     /// <summary>True while a Rename Unit Word of the course is under way, in any window (the mac's <c>courseIsRenamingItsUnitWord</c>).</summary>

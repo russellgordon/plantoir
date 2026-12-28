@@ -198,6 +198,10 @@ final class CurriculumConnectionChoice {
                 throw error
             }
             stopped = StoppedChange(said)
+            if let leftBefore {
+                // Put back on this press's way, so the line goes too.
+                await ChangesLeftPartWay.shared.tryNow(leftBefore)
+            }
         }
     }
 

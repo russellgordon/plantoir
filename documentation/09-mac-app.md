@@ -22436,7 +22436,10 @@ window reads that file again (`WorkspaceModel.followTheFile`). And its list is
 its own and goes once anything has settled it, so a list that is gone counts as
 settled (`UndoLeftPartWay.settle`): pressing a choice again while the line
 stands puts the pages back first, and the line goes with it. The choices are not
-greyed for the line, because that press can work.
+greyed for the line, because that press can work. The line's two buttons are
+grey while the folder's drive is not connected, as a section's are, and another
+program's versions of several pages are said in the same table
+(`versionsKeptSheet`).
 
 The last of the reasons under the greyed choices is another program at work in
 some other way ("Available once another program has finished with this course",

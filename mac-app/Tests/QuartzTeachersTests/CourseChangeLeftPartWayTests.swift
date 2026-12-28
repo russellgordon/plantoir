@@ -265,9 +265,11 @@ final class CourseChangeLeftPartWayTests: XCTestCase {
             for tabs in tabsShown {
                 XCTAssertLessThanOrEqual(finish.frame.maxY, tabs.frame.minY, "the line is not above the tabs")
             }
-            // The first thing on the page: the window's title bar, then it.
-            let windowTop: CGFloat = (NSScreen.screens.first?.frame.maxY ?? 0) - shown.window.frame.maxY
-            XCTAssertLessThan(line.frame.minY - windowTop, 60, "the line is not at the top")
+            // The first thing on the page: the window's title bar and
+            // toolbar, then it, no further down than its own padding.
+            let pageTop: CGFloat = (NSScreen.screens.first?.frame.maxY ?? 0)
+                - shown.window.convertToScreen(shown.window.contentLayoutRect).maxY
+            XCTAssertEqual(line.frame.minY - pageTop, 14, accuracy: 10, "the line is not at the top")
             XCTAssertEqual([back.enabled, finish.enabled], ["1", "1"])
         }
         StartOfYearLeftPartWayTests.Door.open()

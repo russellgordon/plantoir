@@ -255,6 +255,13 @@ public static partial class CourseActivity
     public const string AvailableOnceTheCopyIsSaved = "Available once the copy is saved";
 
     /// <summary>
+    /// Another program is at work on the course, and it is no preview, deploy
+    /// or copy: a lease does not say which of the others it is
+    /// (<c>courseSettings.whyGreyed.wording.anotherProgram</c>, ruling 240.2).
+    /// </summary>
+    public const string AvailableOnceAnotherProgramHasFinished = "Available once another program has finished with this course";
+
+    /// <summary>
     /// Whether Review… on a section's page is greyed (#991): the same facts as
     /// the menu bar's Publish Pages That Links Lead To…, through the same rule
     /// (<see cref="SubjectMenuRules.StartOfYearGroupWaits"/>).
