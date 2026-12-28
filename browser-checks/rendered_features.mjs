@@ -37,7 +37,8 @@
 // (lib/expected_failures.mjs, #597's second half). On a deployed site the
 // cold visit also takes the two routes of #625's sightings, by a real press.
 // Exit 0 when every row asked for passed in every engine asked for (an
-// EXPECTED line does not change it); 1 when
+// EXPECTED line does not change it, nor an ALLOWED one: what the owner let
+// the check leave out, by name, rendered_rows.json -> allowedByRuling); 1 when
 // anything FAILED (a missing engine never hides a failure); 3 when nothing
 // failed but an engine, or the network a row needs, was not there (a SKIP
 // the caller reports by name, never a pass). PLANTOIR_REQUIRE_ENGINES=
@@ -59,6 +60,7 @@ import { createRequire } from "node:module"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { allowedSkip, setAsideByRuling, setAsideWords, skipWords } from "./lib/allowed_by_ruling.mjs"
 import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib/expected_failures.mjs"
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
@@ -208,6 +210,12 @@ function loadEngines() {
     }
   }
   return { engines, missing }
+}
+
+// The owner's leave to skip a row or a sabotage in this engine, on the
+// platform this runs on, or null (lib/allowed_by_ruling.mjs).
+function skipAllowed(kind, name, engine) {
+  return allowedSkip(ROWS.allowedByRuling.skips, { kind, name, engine, platform: process.platform, running: enginesRunning })
 }
 
 // -------------------- results --------------------
@@ -1036,7 +1044,7 @@ ROW_CHECKS.progress = async ({ page, base, record }) => {
 // copy, its frame's address is the contract's (phetFences.address), it is
 // never cropped, and PhET's credit line is under it. The own-host row on
 // the same page judges every request the simulation's frame made.
-ROW_CHECKS.phet = async ({ page, record }) => {
+ROW_CHECKS.phet = async ({ page, record, engine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_PHET
   if (absent) return { skip: `no copy of the simulation on this Mac - ${absent}` }
   const fixture = ROWS.phetFixture
@@ -1058,6 +1066,11 @@ ROW_CHECKS.phet = async ({ page, record }) => {
   if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Simulation page is not cross-origin isolated on ${options.host}` }
   const early = record.sitePaths.filter((path) => path.startsWith("/static/phet/") && !path.endsWith(".png"))
   if (early.length > 0) return { fail: `the simulation was fetched before any press: ${early[0]}` }
+  // Up to here the row is judged everywhere. In the one browser that cannot
+  // start a simulation the press is left out, by name (ruling 288.1), so
+  // nothing the simulation would then say there has to be excused.
+  const allowed = skipAllowed("rows", "phet", engine)
+  if (allowed) return { allowed: skipWords(allowed) }
   await figure.locator(".pl-phet-open").click({ timeout: 15000 })
   const started = Date.now()
   const outcome = await waitInPage(page, () => {
@@ -1752,6 +1765,10 @@ function judgeClean(record, network, refusals = null) {
   // by expectedConsole's looser pattern (whose "netlify" matches the site's
   // own address on every Netlify page): 597b's second run.
   const byDesignWording = (text) => (refusals?.entries ?? []).some((entry) => isRefusalLine(entry, text))
+  // One exact line of a simulation's, allowed by name (ruling 288.3); said
+  // on an ALLOWED line of its own whatever becomes of the row.
+  const byRuling = setAsideByRuling(ROWS.allowedByRuling.consoleLines, { lines: record.console, where: record.consoleWhere, engine: record.engine, siteHost: record.siteHost })
+  const setAsideNotes = setAsideWords(byRuling)
   const consider = (label, text) => {
     if (!byDesignWording(text) && expectedLine(text)) return
     if (forTheNetwork(text)) {
@@ -1760,16 +1777,16 @@ function judgeClean(record, network, refusals = null) {
     }
     if (!said.some((one) => one.includes(text.slice(0, 80)))) said.push(label + text.slice(0, 200))
   }
-  for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index)) consider("console: ", record.console[index])
+  for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index) && !byRuling.has(index)) consider("console: ", record.console[index])
   for (const text of record.pageErrors) consider("page error: ", text)
   for (let index = 0; index < record.refused.length; index += 1) if (!asideRefused.has(index)) consider("refused: ", record.refused[index])
   for (const text of record.mixed) said.push("mixed content: " + text.slice(0, 200))
   const aside = (setAside > 0 ? `; ${setAside} line(s) set aside that only say ${offline.join(" and ")} could not be reached (no network)` : "")
     + (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
   const seen = framesSaid(refusals, messages)
-  if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}` }
-  if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen }
-  return { ok: `nothing reported to the console, no page error, nothing refused${aside}` }
+  if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}`, setAsideNotes }
+  if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen, setAsideNotes }
+  return { ok: `nothing reported to the console, no page error, nothing refused${aside}`, setAsideNotes }
 }
 
 function judgeOwnHost(record, siteHost, pageName) {
@@ -2010,7 +2027,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
         }
       } else if (row.name === "clean page") outcome = judgeClean(record, network, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
-      outcomes.push(toOutcome(row.name, outcome))
+      outcomes.push({ ...toOutcome(row.name, outcome), setAsideNotes: outcome?.setAsideNotes ?? [] })
     }
   } finally {
     await context.close().catch(() => {})
@@ -2029,6 +2046,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
 
 function toOutcome(row, outcome) {
   if (outcome?.skip) return { row, state: "SKIPPED", detail: outcome.skip }
+  if (outcome?.allowed) return { row, state: "ALLOWED", detail: outcome.allowed }
   if (outcome?.expected) return { row, state: "EXPECTED", detail: outcome.expected, hosts: outcome.hosts ?? [], asked: outcome.asked, byDesign: outcome.byDesign, byDesignLines: outcome.byDesignLines, byDesignSeen: outcome.byDesignSeen }
   if (outcome?.fail && outcome.asked) return { row, state: "FAIL", detail: outcome.fail, asked: outcome.asked }
   if (outcome?.ok && outcome.asked) return { row, state: "OK", detail: outcome.ok, asked: outcome.asked }
@@ -2124,6 +2142,9 @@ async function plainRun(engines, network) {
         say("OK", row.name, engineName, `${mine.length - skipped.length} pages - ${mine.filter((one) => one.state === "OK").map((one) => one.page).join(", ")}; e.g. ${example.page}: ${example.detail}`)
       }
     }
+  }
+  for (const one of collected) {
+    for (const note of one.setAsideNotes ?? []) say("ALLOWED", one.row, one.engine, `${one.page}: ${note}`, one.page)
   }
   // The waits for a page's own index that reached their ceiling, one line
   // each, which verify-deploy.sh carries into its Result block (597b fix
@@ -2237,6 +2258,11 @@ async function redRun(engines, network) {
             say("NOTE", `sabotage ${sabotage.name}`, name, `not run in ${name} at a gate (run it by name): ${sabotage.whyGateEngines}`)
             return
           }
+          const allowed = skipAllowed("sabotages", sabotage.name, name)
+          if (allowed) {
+            say("ALLOWED", `sabotage ${sabotage.name}`, name, skipWords(allowed))
+            return
+          }
           if (aimed.needsCopy === "phet" && process.env.PLANTOIR_RENDERED_NO_PHET) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the simulation on this Mac - ${process.env.PLANTOIR_RENDERED_NO_PHET}`)
             return
@@ -2276,6 +2302,9 @@ async function redRun(engines, network) {
             if (one.row === sabotage.aims) continue
             if (one.state === "FAIL" && !sabotage.alsoRed.includes(one.row)) problems.push(`${one.row} went red too, which this sabotage may not do (${one.detail})`)
             if (one.state === "OK") others.push(one.row)
+          }
+          for (const one of outcomes) {
+            for (const note of one.setAsideNotes ?? []) say("ALLOWED", `sabotage ${sabotage.name}, ${one.row}`, name, note)
           }
           const took = Math.round((Date.now() - began) / 1000)
           if (problems.length > 0) say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ` + problems.join("; "))
@@ -2319,6 +2348,7 @@ for (const name of Object.keys(ROW_CHECKS)) {
 }
 
 const { engines, missing } = loadEngines()
+const enginesRunning = Object.keys(engines).filter((engine) => engines[engine] !== null)
 let engineMissing = false
 for (const engine of options.engines) {
   if (engines[engine] !== null) continue
@@ -2341,7 +2371,7 @@ const failed = results.some((one) => one.state === "FAIL")
 const skipped = engineMissing || results.some((one) => one.state === "SKIPPED")
 const ran = options.engines.filter((engine) => engines[engine] !== null)
 const notRun = options.engines.filter((engine) => engines[engine] === null)
-console.log(`DONE: ${results.filter((one) => one.state === "OK").length} OK, ${results.filter((one) => one.state === "FAIL").length} FAIL, ${results.filter((one) => one.state === "SKIPPED").length} SKIPPED${results.some((one) => one.state === "EXPECTED") ? `, ${results.filter((one) => one.state === "EXPECTED").length} EXPECTED` : ""} in ${timing.seconds} s (${options.expectRed ? "sabotage " + options.expectRed : options.host}; ran in ${ran.join(" and ") || "no engine"}${notRun.length ? `; NOT run in ${notRun.join(" and ")}` : ""})`)
+console.log(`DONE: ${results.filter((one) => one.state === "OK").length} OK, ${results.filter((one) => one.state === "FAIL").length} FAIL, ${results.filter((one) => one.state === "SKIPPED").length} SKIPPED${results.some((one) => one.state === "EXPECTED") ? `, ${results.filter((one) => one.state === "EXPECTED").length} EXPECTED` : ""}${results.some((one) => one.state === "ALLOWED") ? `, ${results.filter((one) => one.state === "ALLOWED").length} ALLOWED BY RULING` : ""} in ${timing.seconds} s (${options.expectRed ? "sabotage " + options.expectRed : options.host}; ran in ${ran.join(" and ") || "no engine"}${notRun.length ? `; NOT run in ${notRun.join(" and ")}` : ""})`)
 console.log(`ENGINES: ${ran.join(",")}`)
 if (options.json) writeFileSync(options.json, JSON.stringify({ host: options.host, expectRed: options.expectRed, seconds: timing.seconds, results }, null, 2))
 process.exit(failed ? 1 : skipped ? 3 : 0)
