@@ -4665,6 +4665,28 @@
     "say": "shared-rules#pictureEnlarger.words.close"
    }
   },
+  "plantoirSettingsGeneralPane": {
+   "label": "General",
+   "mac": {
+    "say": "shared-rules#tips.settingsSwitch.pane"
+   },
+   "windows": {
+    "label": "General",
+    "say": "shared-rules#tips.settingsSwitch.pane",
+    "file": "windows-app/Plantoir.Core/Models/Tips.cs"
+   }
+  },
+  "showTipsSwitch": {
+   "label": "Show tips",
+   "mac": {
+    "say": "shared-rules#tips.settingsSwitch.label"
+   },
+   "windows": {
+    "label": "Show tips",
+    "say": "shared-rules#tips.settingsSwitch.label",
+    "file": "windows-app/Plantoir.Core/Models/Tips.cs"
+   }
+  },
   "plantoirSettingsBackupsPane": {
    "label": "Backups",
    "mac": {

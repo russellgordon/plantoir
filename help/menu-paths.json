@@ -199,6 +199,10 @@
    "mac": "Help \u25b8 Report a Problem\u2026",
    "windows": "Help \u25b8 Report a Problem\u2026"
   },
+  "helpShowTipsAgain": {
+   "mac": "Help \u25b8 Show Tips Again",
+   "windows": "Help \u25b8 Show Tips Again"
+  },
   "reviseWithSetUpAnAssistant": {
    "mac": "Course \u25b8 Revise With \u25b8 Set Up an Assistant\u2026",
    "windows": "Course \u25b8 Revise With \u25b8 Set Up an Assistant\u2026"

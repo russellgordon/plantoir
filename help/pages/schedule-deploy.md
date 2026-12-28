@@ -29,6 +29,10 @@ keywords:
 - notification
 - clock
 - asleep
+- scheduled deploy failed
+- scheduled deploy did not run
+- yellow triangle
+- red circle
 - switched off
 - shut down
 description: Schedule Deploy sets a section to deploy on its own at a date and time, as long as this {{machine}} is on and awake then.
@@ -107,7 +111,16 @@ A scheduled deploy asks no questions. It does not ask about classes dated later,
 
 Afterwards, one notification says how it went. When all is well, it names the section, says where it deployed to on its own, and says your website has the new pages.
 
-Click the notification to open that section in Plantoir. The section's window shows the same sentence. If the deploy did not run or did not finish, a warning also appears beside the section in the sidebar.
+Click the notification to open that section in Plantoir. The section's window shows the same sentence.
+
+If the deploy did not go out, a mark shows with that sentence and beside the section in the sidebar. The mark's shape says which of two things happened:
+
+- **A yellow triangle: Plantoir did not start the deploy.** For example, it was too late by the time this {{machine}} was awake, or the course was busy. Hold the pointer over the triangle in the sidebar and it says:
+  {{say:app-rules#sidebarRowMarks.words.deployNotStarted}}
+- **A red circle with an exclamation mark: the deploy failed.** For example, the website could not be made, or the service could not be reached. Hold the pointer over the circle in the sidebar and it says:
+  {{say:app-rules#sidebarRowMarks.words.deployFailed}}
+
+The sentence in the section's window says why, and what to do next. The mark goes when you dismiss that sentence, or when a later scheduled deploy goes out.
 
 {{picture:schedule-deploy-3}}
 alt: The notification macOS shows after a scheduled deploy, which opens the section when clicked.
