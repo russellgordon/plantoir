@@ -267,8 +267,8 @@ async function waitInPage(page, test, ceiling, argument) {
 }
 
 // What the router cannot see, made visible (#597a implementation review M1,
-// measured 2026-11-13): a shared worker's requests in both engines, a
-// service worker's in WebKit. The site uses neither, so starting one is
+// measured 2026-11-13): a shared worker's requests in both engines,
+// and a service worker's in WebKit. The site uses neither, so starting one is
 // itself a request the check cannot judge: the page's own constructors
 // record it and refuse it.
 const PAGE_WATCH = `(() => {

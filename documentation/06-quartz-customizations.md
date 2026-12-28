@@ -5303,7 +5303,9 @@ not judged, since the curve carries the meaning.
   | a sound or film of another host's | refused unrecorded | refused unrecorded | recorded before it is refused (media is never played), which fails the row |
 
   Still out of sight, and said in the own-host row's line: anything asked for
-  after the quiet period. A
+  after the quiet period. An open connection (a WebSocket, WebRTC) is not
+  judged at all, on purpose: it is not a file loaded from another website
+  (rulings 289 and 291). A
   `preconnect` opens a connection and asks nothing, so there is nothing to
   judge. The site uses none of these today.
 - **Rendered, but wrongly.** Four faults the first version passed in both
