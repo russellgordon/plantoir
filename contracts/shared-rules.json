@@ -48679,7 +48679,7 @@
       "columnLastFound": "Last found",
       "wholeSection": "Whole section",
       "wholeCourse": "Whole course",
-      "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.",
+      "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.",
       "fixedInTheSource": "Fixed on the page — preview or deploy this section to update it.",
       "bandOne": "A new problem in {course} Section {section}.",
       "bandSeveral": "{count} new problems in {course} Section {section}.",
