@@ -1980,7 +1980,7 @@ STUB
   st_stop
 
   # The page count is read from rendered_rows.json -> pages, never typed
-  # here (13 since #679 added the Music page; 12 since #674 added the
+  # here (14 since #679 added the Music page; 12 since #674 added the
   # Simulation page; 11 before).
   st_pages=$(rendered_pages | wc -l | tr -d ' ')
   ps_start 404:2

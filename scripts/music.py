@@ -97,11 +97,8 @@ def words() -> dict:
 
 
 def sound_pin() -> dict:
-    """contracts/toolchain.json -> pins -> fluidR3Sounds."""
-    for pin in contracts.load("toolchain")["pins"]:
-        if pin.get("pin") == "fluidR3Sounds":
-            return pin
-    raise KeyError("fluidR3Sounds")
+    """contracts/toolchain.json -> fluidR3Sounds."""
+    return contracts.load("toolchain")["fluidR3Sounds"]
 
 
 # ---- Finding the tunes --------------------------------------------------------

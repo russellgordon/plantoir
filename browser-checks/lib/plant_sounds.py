@@ -10,7 +10,7 @@ nothing.
 
 The repository never carries a sound file. `fetch` downloads each sound
 rendered_rows.json -> soundsFixture names, from the address and commit
-contracts/toolchain.json -> pins -> fluidR3Sounds pins, into
+contracts/toolchain.json -> fluidR3Sounds pins, into
 `${PLANTOIR_SOUNDS_CACHE:-~/Library/Caches/Plantoir-dev/sounds}/<commit>/`,
 refusing any file whose SHA-256 is not the pinned one. `plant` keeps them in
 `<builds folder>/.downloaded/sounds/<name>/<version>/` through the build's
@@ -48,10 +48,7 @@ def _scripts():
 
 
 def _pin() -> dict:
-    for pin in json.loads((REPOSITORY / "contracts" / "toolchain.json").read_text(encoding="utf-8"))["pins"]:
-        if pin["pin"] == "fluidR3Sounds":
-            return pin
-    raise SystemExit("plant_sounds: contracts/toolchain.json has no fluidR3Sounds pin")
+    return json.loads((REPOSITORY / "contracts" / "toolchain.json").read_text(encoding="utf-8"))["fluidR3Sounds"]
 
 
 def cache_folder() -> Path:

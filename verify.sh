@@ -1166,7 +1166,7 @@ fi
 # server of the test's own, the stop and where it stands in the build, and
 # the folder problem. Stdlib only; its RealEngineTests SKIP here (no engine
 # on the host) and run in the image through check_music_rules_against_the_site.py.
-if (cd scripts && python3 test_music.py) >/tmp/verify_music_test.log 2>&1; then
+if (cd scripts && python3 "$(ran_by_name test_music.py)") >/tmp/verify_music_test.log 2>&1; then
   pass "Tunes: the fences, settings, sounds and the directives the build writes, %% lines, descriptions, line numbers, the kept sounds and their pins, the build stopping before Quartz when a sound cannot be downloaded, the site's files and the folder problem - $(grep '^Ran ' /tmp/verify_music_test.log) (scripts/test_music.py, #679)"
 else
   fail "Tunes (scripts/test_music.py, #679)"

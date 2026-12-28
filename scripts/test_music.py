@@ -6,7 +6,7 @@ The cases are not retyped here. They are deserialised from
 `contracts/shared-rules.json` -> `musicFences` (fences, settings, sounds,
 percentPercent, describe, lines, siteCarries), `keptDownloads` (the kind
 `sounds`) and `siteHealth.checks` (musicTunesNotRight), and from
-`contracts/toolchain.json` -> pins (abcjs, linkedom, fluidR3Sounds).
+`contracts/toolchain.json` -> pins (abcjs, linkedom) and fluidR3Sounds.
 
 No sound set is ever asked: a local server of the test's own answers small
 stand-in sound files, whose SHA-256s the test pins in place of the real
@@ -346,7 +346,7 @@ class PinTests(unittest.TestCase):
         self.assertIn("/opt/vendor/" + music.ENGINE_FOLDER, dockerfile)
 
     def test_every_sound_is_pinned_by_its_one_file(self):
-        pin = self.pins["fluidR3Sounds"]
+        pin = music.sound_pin()
         names = music.sound_names()
         self.assertEqual(sorted(pin["files"]), sorted(names + ["percussion"]))
         self.assertEqual(pin["fileCount"], len(pin["files"]))

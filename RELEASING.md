@@ -581,7 +581,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    Fetch PhET's simulation for the rendered check once per Mac too, with
    `python3 browser-checks/lib/plant_phet.py fetch` (#674): with the variable
    set, a Mac with no copy and no network FAILS the run, which is the one
-   network row the variable does cover.
+   network row the variable does cover. The two sounds the Music page plays
+   are the same: `python3 browser-checks/lib/plant_sounds.py fetch` (#679).
    `documentation/06-quartz-customizations.md` → R.
 
    **On Windows, the same audit over the runtime** (#685): run

@@ -18,7 +18,7 @@
     "Music": "Rendered-Check/Music"
   },
   "soundsFixture": {
-    "why": "#679. The sounds the Music page and the page-authoring skill's music example play, which the repository never carries. browser-checks/lib/plant_sounds.py fetch downloads each once into the dev cache (PLANTOIR_SOUNDS_CACHE, else ~/Library/Caches/Plantoir-dev/sounds), from the address and commit contracts/toolchain.json -> pins -> fluidR3Sounds names, refusing any file whose SHA-256 is not the pin's, and plant_sounds.py plant keeps them where a build keeps its downloads (keptDownloads.where), so the fixture builds ask GitHub nothing. No copy on the Mac: the Music page is left out of the build and is not opened, so the music rows, their sabotages and the every-page rows for that page are SKIPS by name.",
+    "why": "#679. The sounds the Music page and the page-authoring skill's music example play, which the repository never carries. browser-checks/lib/plant_sounds.py fetch downloads each once into the dev cache (PLANTOIR_SOUNDS_CACHE, else ~/Library/Caches/Plantoir-dev/sounds), from the address and commit contracts/toolchain.json -> fluidR3Sounds names, refusing any file whose SHA-256 is not the pin's, and plant_sounds.py plant keeps them where a build keeps its downloads (keptDownloads.where), so the fixture builds ask GitHub nothing. No copy on the Mac: the Music page is left out of the build and is not opened, so the music rows, their sabotages and the every-page rows for that page are SKIPS by name.",
     "sounds": ["acoustic_grand_piano", "flute"],
     "notes": 13,
   "longLineAtLeast": 0.6,
