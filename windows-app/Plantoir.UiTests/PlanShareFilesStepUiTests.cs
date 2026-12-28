@@ -20,7 +20,7 @@ public class PlanShareFilesStepUiTests
 
     private const string Shared = "planShareSharedTable";
     private const string NotShared = "planShareNotSharedTable";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);

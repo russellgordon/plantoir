@@ -129,7 +129,7 @@ public class LightAndDarkUiTests
             int now = 0, other = 0;
             bool Wears(Color red, Color not) =>
                 Retry.WhileFalse(() => (now = WindowPicture.Pixels(app.Window, red)) > 0 & (other = WindowPicture.Pixels(app.Window, not)) == 0,
-                                 TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                                 DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
 
             bool light = Wears(RedInLight, RedInDark);
             WindowPicture.IfAsked(app.Window, "bars-in-light");
@@ -163,7 +163,7 @@ public class LightAndDarkUiTests
         app.SelectSection(Code, 2);
         // On the row, which Narrator reads, whether or not Windows lists a drawn
         // icon by itself.
-        Assert.True(Retry.WhileFalse(() => SaysTheDeployStopped(app, ended), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300), ignoreException: true).Result,
+        Assert.True(Retry.WhileFalse(() => SaysTheDeployStopped(app, ended), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300), ignoreException: true).Result,
                     "Section 1's row does not say whether its deploy failed or was not started");
         return app;
     }
@@ -185,7 +185,7 @@ public class LightAndDarkUiTests
             {
                 Choose(light);
                 bool wears = Retry.WhileFalse(() => WindowPicture.Pixels(app.Window, red) > 0 && WindowPicture.Pixels(app.Window, other) == 0,
-                                              TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                                              DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
                 WindowPicture.IfAsked(app.Window, "list-circle-in-" + name);
                 Assert.True(wears, $"in {name}: the circle is not in its red");
                 foreach (Color orange in new[] { OrangeInLight, OrangeInDark }) Assert.Equal(0, WindowPicture.Pixels(app.Window, orange));
@@ -205,7 +205,7 @@ public class LightAndDarkUiTests
         {
             using var app = WithAStoppedDeployInTheList(ScheduledPublishOutcome.Kind.TooLateToRun);
             Assert.True(Retry.WhileFalse(() => WindowPicture.Pixels(app.Window, OrangeInLight) > 0,
-                                         TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result, "the triangle is not in the list");
+                                         DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result, "the triangle is not in the list");
             Assert.Equal(0, WindowPicture.Pixels(app.Window, RedInLight));
         }
         finally { Choose(before); }
@@ -252,7 +252,7 @@ public class LightAndDarkUiTests
             foreach (string bar in new[] { "scheduledPublishNotice", "deployAccountNeedNotice" })
             {
                 bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, app.Find(bar, "the bar"), ContrastTheme.Highlight()) > 0,
-                                              TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result;
+                                              DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
                 if (!drawn) WindowPicture.IfAsked(app.Window, "bars-in-a-contrast-theme-no-sign");
                 Assert.True(drawn, $"the sign of {bar} was never drawn in the theme's highlight colour");
             }
@@ -271,7 +271,7 @@ public class LightAndDarkUiTests
         var bar = app.Find("deployAccountNeedNotice", "the red bar");
         Assert.True(Retry.WhileFalse(() => WindowPicture.PixelsInTheSignOf(app.Window, bar, RedInLight) > 0
                                            || WindowPicture.PixelsInTheSignOf(app.Window, bar, RedInDark) > 0,
-                                     TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result, "the red circle was never drawn");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result, "the red circle was never drawn");
         Assert.Empty(bar.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Image)));
     }
 }

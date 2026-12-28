@@ -30,7 +30,7 @@ public class AppWaitsOnTheThingTests
     private static readonly Regex AComment = new(@"(?<!:)//.*$", RegexOptions.CultureInvariant);
     private static readonly Regex ATimedWait = new(
         @"\bTask\.Delay\b|\bThread\.Sleep\b|\bSpinWait\b|\bSpinUntil\b"
-        + @"|\bnew\s+(?:[\w.]+\.)?(?:Dispatcher|Periodic)?Timer\s*[({]|\bTimer\??\s+\w+\s*=\s*new\s*\(|\.CreateTimer\s*\(",
+        + @"|\bnew\s+(?:[\w.]+\.)?(?:Dispatcher|Periodic)?Timer\s*[({]|\b\w*Timer\??\s+\w+\s*=\s*new\s*\(|\.CreateTimer\s*\(",
         RegexOptions.CultureInvariant);
     private static readonly Regex AReason = new(@"// timed: (?<why>\S.{9,})$", RegexOptions.CultureInvariant);
     // Words for a guess: each says that something is waited for, and not what tells that it has come.

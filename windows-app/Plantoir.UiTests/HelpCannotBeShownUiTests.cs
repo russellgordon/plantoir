@@ -33,7 +33,7 @@ public sealed class HelpCannotBeShownUiTests : IDisposable
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement help, string id) =>
-        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
 
     [UiFact]
@@ -57,10 +57,10 @@ public sealed class HelpCannotBeShownUiTests : IDisposable
 
         button.AsButton().Invoke();
         string opened = Path.Combine(app.StateDirectory, WindowsDefaultBrowser.OpenedFileName);
-        Assert.True(Retry.WhileFalse(() => File.Exists(opened), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "no browser was asked");
+        Assert.True(Retry.WhileFalse(() => File.Exists(opened), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "no browser was asked");
         Assert.EndsWith($"/Help/{page}.html", File.ReadAllText(opened).TrimEnd());
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.InTheBrowserTrailLineFor(page, opened: true)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the browser opened it");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the browser opened it");
         Assert.NotNull(help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")));
     }
 }
@@ -96,7 +96,7 @@ public sealed class HelpPageMissingUiTests : IDisposable
         EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
         AutomationElement help = app.FindTopLevel("helpSearch", "the Help window");
         AutomationElement? title = Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")),
-                                                   TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result;
+                                                   DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(title is not null, "a missing page is not said");
         Assert.Contains(PlantoirHelp.CouldNotShowTrailLineFor(Id), MenuBar.Trail(app));
         Assert.DoesNotContain(PlantoirHelp.TrailLineFor(Id), MenuBar.Trail(app));
@@ -105,7 +105,7 @@ public sealed class HelpPageMissingUiTests : IDisposable
         EndToEnd.PressMenuBarItem(app, "Help", "helpPlantoirHelp");
         PlantoirHelpUiTests.IsAt(help, "/Help/index.html");
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(PlantoirHelp.TrailLineFor(PlantoirHelp.ContentsId)),
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the contents opened");
+                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result, "the trail does not say the contents opened");
         Assert.Null(help.FindFirstDescendant(cf => cf.ByAutomationId("helpCannotShowTitle")));
     }
 }

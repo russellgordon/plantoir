@@ -109,7 +109,7 @@ public class ClubSettingsUiTests
         app.SelectCourse(CourseFixtures.NeverAsked);
         bool HasTheKeyboard() => Retry.WhileFalse(() => app.Find("renameUnitWordButton", "Rename…") is { IsEnabled: true } rename
                                                         && rename.Properties.HasKeyboardFocus.ValueOrDefault,
-                                                  TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+                                                  DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
         CopyAPageEscapeUiTests.Front(app);
         app.Find("renameUnitWordButton", "Rename…").Focus();
         Assert.True(HasTheKeyboard(), "Rename… never had the keyboard: " + WhoHasTheKeyboard(app));

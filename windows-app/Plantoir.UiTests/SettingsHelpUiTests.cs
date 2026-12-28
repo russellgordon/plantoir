@@ -20,7 +20,7 @@ public class SettingsHelpUiTests
         settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsHelpButton"));
 
     private static AutomationElement WaitForTheButton(AutomationElement settings) =>
-        Retry.WhileNull(() => HelpButton(settings), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => HelpButton(settings), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException("the pane has no Help button");
 
     [UiFact]

@@ -31,7 +31,7 @@ public static class DialogButtons
                 break;
         }
         if (kind == PrimaryKind.NotTheDefault) return;
-        // Taken back to the dialog's own, never to null: ContentDialog's style
+        // Taken back to the dialog's own, never to null, because ContentDialog's style
         // gives each button DefaultButtonStyle, which has the round corners, and a
         // null there leaves WinUI's bare square button (#992).
         if (look.AccentStyle) dialog.PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"];
