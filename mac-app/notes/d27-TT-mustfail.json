@@ -1,0 +1,35 @@
+[
+ {
+  "row": 1,
+  "what": "Rename Folder's waiting line is red",
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift",
+  "find": "                Text(whyItWaits)\n                    .font(.callout)\n                    .foregroundStyle(.secondary)\n",
+  "replace": "                Text(whyItWaits)\n                    .font(.callout)\n                    .foregroundStyle(StatusColour.blocking.style)\n",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": "testRenameFoldersWaitingLineIsGreyAndARefusedNameAndAFailureAreRed"
+ },
+ {
+  "row": 2,
+  "what": "A rename that failed is grey while the course is busy",
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift",
+  "find": "let whyItWaits: String? = renameFailure == nil && courseIsBusy() ? problem : nil",
+  "replace": "let whyItWaits: String? = courseIsBusy() ? (renameFailure ?? problem) : nil",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": "testRenameFoldersWaitingLineIsGreyAndARefusedNameAndAFailureAreRed"
+ },
+ {
+  "row": 3,
+  "what": "A refused name is grey",
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift",
+  "find": "let whyItWaits: String? = renameFailure == nil && courseIsBusy() ? problem : nil",
+  "replace": "let whyItWaits: String? = renameFailure == nil ? problem : nil",
+  "classes": [
+   "OneRedMarkTests"
+  ],
+  "mustFail": "testRenameFoldersWaitingLineIsGreyAndARefusedNameAndAFailureAreRed"
+ }
+]

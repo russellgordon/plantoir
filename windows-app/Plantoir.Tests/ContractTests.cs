@@ -567,6 +567,30 @@ public class ContractTests
         Assert.Equal(wording["planHidingAUnit"]!.ToString(), AssistWording.PlanHidingAUnit("{course}", "{section}", "Unit 4"));
         Assert.Equal(wording["workedOutPublishingAUnit"]!.ToString(), AssistWording.WorkedOutPublishingAUnit("Unit 4"));
         Assert.Equal(wording["workedOutHidingAUnit"]!.ToString(), AssistWording.WorkedOutHidingAUnit("Unit 4"));
+        // #1001, the last sweep: sentences the answers typed where they were said.
+        const string place = "{course} Section {section}";
+        Assert.Equal(wording["foundPages"]!.ToString(), AssistWording.FoundPages(12, place));
+        Assert.Equal(wording["foundPagesNamingOne"]!.ToString(), AssistWording.FoundPages(1, place));
+        Assert.Equal(wording["nothingMatchedInASection"]!.ToString(), AssistWording.NothingMatchedInASection(place));
+        Assert.Equal(wording["sectionHasNoPages"]!.ToString(), AssistWording.SectionHasNoPages(place));
+        Assert.Equal(wording["noPageMatches"]!.ToString(), AssistWording.NoPageMatches("Day 3", place));
+        Assert.Equal(wording["studentsWouldSee"]!.ToString(), AssistWording.StudentsWouldSee(12, place));
+        Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSee(1, place));
+        Assert.Equal(wording["linksToAPageThatIsNotThere"]!.ToString(), AssistWording.LinksToAPageThatIsNotThere(12));
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOne"]!.ToString(), AssistWording.LinksToAPageThatIsNotThere(1));
+        Assert.Equal(wording["previewIsBuildingNow"]!.ToString(), AssistWording.PreviewIsBuildingNow(12));
+        Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNow(1));
+        Assert.Equal(wording["noDeployScheduled"]!.ToString(), AssistWording.NoDeployScheduled(place));
+        Assert.Equal(wording["noDeployScheduledSoNothingToCallOff"]!.ToString(), AssistWording.NoDeployScheduledSoNothingToCallOff(place));
+        Assert.Equal(wording["cancelledTheScheduledDeploy"]!.ToString(), AssistWording.CancelledTheScheduledDeploy(place));
+        Assert.Equal(wording["everyDateOnFile"]!.ToString(), AssistWording.EveryDateOnFile(place));
+        Assert.Equal(wording["thereAreMoreDates"]!.ToString(), AssistWording.ThereAreMoreDates(3));
+        Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDates(1));
+        Assert.Equal(wording["foundPagesNamingOne"]!.ToString(), AssistWording.FoundPagesNamingOne(place));
+        Assert.Equal(wording["studentsWouldSeeNamingOne"]!.ToString(), AssistWording.StudentsWouldSeeNamingOne(place));
+        Assert.Equal(wording["linksToAPageThatIsNotThereNamingOne"]!.ToString(), AssistWording.LinksToAPageThatIsNotThereNamingOne());
+        Assert.Equal(wording["previewIsBuildingNowNamingOne"]!.ToString(), AssistWording.PreviewIsBuildingNowNamingOne());
+        Assert.Equal(wording["thereAreMoreDatesNamingOne"]!.ToString(), AssistWording.ThereAreMoreDatesNamingOne());
         Assert.Equal(wording["planClassesWouldBePublished"]!.ToString(), AssistWording.PlanClassesWouldBePublished(3, "Unit 4, Day 3"));
         Assert.Equal(wording["planClassesWouldBeHidden"]!.ToString(), AssistWording.PlanClassesWouldBeHidden(3, "Unit 4, Day 1"));
 
@@ -591,6 +615,29 @@ public class ContractTests
         Assert.Equal(wording["openInObsidianFoundNoWindow"]!.ToString(), AssistWording.OpenInObsidianFoundNoWindow("{course}", "{section}"));
         Assert.Equal(wording["openInObsidianDidNotOpen"]!.ToString(), AssistWording.OpenInObsidianDidNotOpen("{course}", "{section}"));
         Assert.Equal(MachineWord.Fill(wording["obsidianIsNotOnThisMachine"]!.ToString()), AssistWording.ObsidianIsNotOnThisMachine());
+
+        // Rulings 283, 211.F3 and 211.19: one wording for both computers. The
+        // three with a platform's own words in them are compared filled.
+        string AsAPcSaysIt(string key)
+        {
+            var records = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["platformWording"]!;
+            string sentence = wording[key]!.ToString();
+            foreach (string record in new[] { "machine", "awakeThen", "assistantSettings" })
+                sentence = sentence.Replace(records[record]!["placeholder"]!.ToString(), records[record]!["windows"]!.ToString());
+            return sentence;
+        }
+        Assert.Equal(wording["noSuchCourse"]!.ToString(), AssistWording.NoSuchCourse("{otherCourse}", new[] { "ICS3U", "MPM2D" }));
+        Assert.Equal(wording["noSuchCourseNamingOne"]!.ToString(), AssistWording.NoSuchCourseNamingOne("{otherCourse}", "ICS3U"));
+        Assert.Equal(AsAPcSaysIt("scheduledDeployNeedsTheComputerAwake"), AssistWording.ScheduledDeployNeedsTheComputerAwake());
+        Assert.Equal(AsAPcSaysIt("scheduleDeployCard"),
+                     AssistWording.ScheduleDeployCard("{course} Section {section}", "{destination}", "{moment}"));
+        Assert.Equal(AsAPcSaysIt("whereToChangeAskingFirst"), AssistWording.WhereToChangeAskingFirst());
+        Assert.Equal(wording["unreadableTime"]!.ToString(), AssistWording.UnreadableTime("{given}"));
+        Assert.Equal(wording["unreadableDate"]!.ToString(), AssistWording.UnreadableDate("{given}", "{argument}"));
+        Assert.Equal(wording["noClassPagesInTheUnit"]!.ToString(), AssistWording.NoClassPagesInTheUnit("Unit", 9, "{course} Section {section}"));
+        Assert.Equal(wording["visiblePagesLinkedFromNowhere"]!.ToString(), AssistWording.VisiblePagesLinkedFromNowhere(2));
+        Assert.Equal(wording["visiblePagesLinkedFromNowhereNamingOne"]!.ToString(), AssistWording.VisiblePagesLinkedFromNowhereNamingOne());
+        Assert.Equal(wording["doNotKnowWhenItMeets"]!.ToString(), AssistWording.DoNotKnowWhenItMeets("{course} Section {section}"));
 
         // A sentence held as said differently here must be one this test
         // compares by hand, or its entry would hold nothing open.
@@ -679,7 +726,12 @@ public class ContractTests
     /// is answered here with the plan alone, and an added class without a word of the preview.
     /// </summary>
     internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly", "backedUpFirstThenTheWayBack",
-        "workedOutHidingPages", "previewNotRebuiltForAHiddenPage"];
+        "workedOutHidingPages", "previewNotRebuiltForAHiddenPage",
+        // #1001, the last sweep: twelve plan summaries only the Mac makes.
+        "workedOutPublishingAClassOnADay", "workedOutPublishingPages", "workedOutTheStartOfTheYear",
+        "workedOutSchedulingADeploy", "workedOutTheNextClassPage", "workedOutDuplicatingAPage",
+        "workedOutRollingOver", "workedOutReDating", "workedOutMakingRoom", "workedOutPointingAtExpectations",
+        "workedOutWhereHowITeachGoes", "workedOutReplacingHowITeach"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

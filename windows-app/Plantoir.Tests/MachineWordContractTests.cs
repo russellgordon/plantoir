@@ -43,6 +43,14 @@ public class MachineWordContractTests
         // #720 (the mac's #698): the assistant's Open in Obsidian where Obsidian is not installed.
         ["assist-wording.json:wording.obsidianIsNotOnThisMachine"] = filled =>
             filled == AssistWording.ObsidianIsNotOnThisMachine() ? null : $"AssistWording says \"{AssistWording.ObsidianIsNotOnThisMachine()}\"",
+        // Ruling 283.2 and 211.19: the two about a deploy set for later, which carry {awakeThen} too.
+        ["assist-wording.json:wording.scheduledDeployNeedsTheComputerAwake"] = filled =>
+            filled.Replace("{awakeThen}", ScheduledDeploy.AwakeThenWithTheLidOpen) == AssistWording.ScheduledDeployNeedsTheComputerAwake()
+                ? null : $"AssistWording says \"{AssistWording.ScheduledDeployNeedsTheComputerAwake()}\"",
+        ["assist-wording.json:wording.scheduleDeployCard"] = filled =>
+            filled.Replace("{awakeThen}", ScheduledDeploy.AwakeThenWithTheLidOpen)
+                == AssistWording.ScheduleDeployCard("{course} Section {section}", "{destination}", "{moment}")
+                ? null : $"AssistWording says \"{AssistWording.ScheduleDeployCard("{course} Section {section}", "{destination}", "{moment}")}\"",
         ["app-rules.json:previewPorts.whenThePreviewNeverAppears.cases[1].sentence"] = filled =>
             filled == PreviewReachability.Sentence(PreviewReachability.Verdict.TheSiteNeverAnswered)
                 ? null : $"PreviewReachability says \"{PreviewReachability.Sentence(PreviewReachability.Verdict.TheSiteNeverAnswered)}\"",

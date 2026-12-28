@@ -107,7 +107,7 @@ public class TimeAskedInCodeTests : IDisposable
             RelativeDayFreshnessTests.ACourseThatHasDeployedBefore(folder);
             var tools = new Plantoir.Mcp.PlantoirTools(new AssistWorkspace(folder, new FakeLauncher()));
             string planned = tools.PlanScheduledDeploy("ICS3U", 1, "23:59").Detail();
-            Assert.Contains("isn't a time I can read", planned);
+            Assert.Contains("“23:59” isn’t a time I can read. Use YYYY-MM-DD HH:MM, for example 2026-09-09 06:30.", planned);
             Assert.DoesNotContain(DateTime.Now.ToString("dddd d MMMM"), planned);
         }
         finally

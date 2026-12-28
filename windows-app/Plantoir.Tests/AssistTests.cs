@@ -46,7 +46,7 @@ public class AssistWorkspaceTests : IDisposable
         // course", the small model proposed backing up MCV4U — a code it made
         // up, for a request naming no course at all.
         var refusal = Assert.Throws<AssistRefusal>(() => Open().Course("MCV4U"));
-        Assert.Equal("There’s no course called “MCV4U” in this working folder. The courses here are ICS3U.",
+        Assert.Equal("There is no course called “MCV4U” in this working folder. The only course here is ICS3U.",
             refusal.Message);
     }
 

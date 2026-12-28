@@ -1,3 +1,4 @@
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Row = Plantoir.Core.Models.SubjectMenuRules.Row;
 using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
@@ -322,6 +323,38 @@ public sealed class FolderRenameGreysTests : IDisposable
         claim!.Dispose();
         var after = EnabledOn(Row.Section);
         foreach (Item one in eight) Assert.Contains(one, after);
+    }
+
+    /// <summary>
+    /// Ruling 282.1: why the Rename Folder sheet's Rename waits, in the Mac's
+    /// words and its order (<c>whyAFolderRenameWaits</c>): a folder of the
+    /// course, the course, a restore, its Unit word, a copy.
+    /// </summary>
+    [Fact]
+    public void RenameFolderSaysWhyItWaitsInTheMacsWords()
+    {
+        string? Why() => CourseActivity.FolderRenameWaits(_folder, "ICS3U");
+        const string copy = "A copy of ICS3U is being saved in Plantoir. Wait for that to finish, then try again.";
+
+        Assert.Null(Why());
+        // A copy is said last, so one is held under each of the others.
+        using (CourseActivity.BeginCopy(_folder, "ICS3U"))
+        {
+            Assert.Equal(copy, Why());
+            using (CourseActivity.BeginFolderRename(_folder, "ICS3U"))
+                Assert.Equal("A folder in ICS3U is being renamed right now. Try again once the rename has finished.", Why());
+            using (CourseActivity.BeginCourseRename(_folder, "ICS3U", "ICS4U"))
+                Assert.Equal("ICS3U is being renamed right now. Try again once the rename has finished.", Why());
+            using (CourseActivity.BeginRestore(_folder, "ICS3U"))
+                Assert.Equal("Available once the course restore has finished", Why());
+            using (CourseActivity.BeginUnitWordRename(_folder, "ICS3U"))
+                Assert.Equal("Available once the Unit word has been renamed", Why());
+        }
+        // Another program's copy, which only its lease tells of.
+        using (WorkLease.Take(_folder, "ICS3U", WorkLease.Copying)) Assert.Equal(copy, Why());
+
+        Assert.Null(Why());
+        using (CourseActivity.BeginFolderRename(_folder, "MPM2D")) Assert.Null(Why());
     }
 
     /// <summary>The text with every run of white space made one space.</summary>

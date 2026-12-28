@@ -487,6 +487,66 @@ enum AssistContract {
             // name for the same reason.
             "duplicated": AssistWording.duplicated(page: pagePlaceholder, as: copyPlaceholder),
             "everyLinkWorks": AssistWording.everyLinkWorks,
+            // The last sweep of #1001 (2026-12-27): sentences the answers
+            // typed where they were said. `AssistWordingLastSweep.swift`.
+            "planPagesOnlyTheyUseComeDown": AssistWording.planPagesOnlyTheyUseComeDown,
+            "foundPages": AssistWording.foundPages(12, in: place),
+            "foundPagesNamingOne": AssistWording.foundPages(1, in: place),
+            "nothingMatchedInASection": AssistWording.nothingMatchedInASection(place),
+            "sectionHasNoPages": AssistWording.sectionHasNoPages(place),
+            "noPageMatches": AssistWording.noPageMatches("Day 3", in: place),
+            "studentsWouldSee": AssistWording.studentsWouldSee(12, in: place),
+            "studentsWouldSeeNamingOne": AssistWording.studentsWouldSee(1, in: place),
+            "linksToAPageThatIsNotThere": AssistWording.linksToAPageThatIsNotThere(12),
+            "linksToAPageThatIsNotThereNamingOne": AssistWording.linksToAPageThatIsNotThere(1),
+            "eitherPublishOrTakeTheLinkOff": AssistWording.eitherPublishOrTakeTheLinkOff,
+            "previewIsBuildingNow": AssistWording.previewIsBuildingNow(showing: 12),
+            "previewIsBuildingNowNamingOne": AssistWording.previewIsBuildingNow(showing: 1),
+            "nothingIsBeingPreviewed": AssistWording.nothingIsBeingPreviewed,
+            "noDeployScheduled": AssistWording.noDeployScheduled(place),
+            "noDeployScheduledSoNothingToCallOff": AssistWording.noDeployScheduledSoNothingToCallOff(place),
+            "cancelledTheScheduledDeploy": AssistWording.cancelledTheScheduledDeploy(place),
+            "nothingWasScheduled": AssistWording.nothingWasScheduled,
+            "thatCouldNotBeCancelled": AssistWording.thatCouldNotBeCancelled,
+            "theNextClassPageAlreadyExists": AssistWording.theNextClassPageAlreadyExists(),
+            "theNextClassPageAlreadyExistsForAMeeting": AssistWording.theNextClassPageAlreadyExists(noun: .meeting),
+            "nothingNeededAddingThePageExists": AssistWording.nothingNeededAddingThePageExists,
+            "everyDateOnFile": AssistWording.everyDateOnFile(place),
+            "thereAreMoreDates": AssistWording.thereAreMoreDates(3),
+            "thereAreMoreDatesNamingOne": AssistWording.thereAreMoreDates(1),
+            "lookThePageOverInPlantoir": AssistWording.lookThePageOverInPlantoir,
+            "workedOutPublishingAClassOnADay": AssistWording.workedOutPublishingAClassOnADay("2026-09-15"),
+            "workedOutPublishingPages": AssistWording.workedOutPublishingPages,
+            "workedOutTheStartOfTheYear": AssistWording.workedOutTheStartOfTheYear(course: course, section: section),
+            "workedOutSchedulingADeploy": AssistWording.workedOutSchedulingADeploy,
+            "workedOutTheNextClassPage": AssistWording.workedOutTheNextClassPage,
+            "workedOutDuplicatingAPage": AssistWording.workedOutDuplicatingAPage(pagePlaceholder),
+            "workedOutRollingOver": AssistWording.workedOutRollingOver,
+            "workedOutReDating": AssistWording.workedOutReDating,
+            "workedOutMakingRoom": AssistWording.workedOutMakingRoom,
+            "workedOutPointingAtExpectations": AssistWording.workedOutPointingAtExpectations(pagePlaceholder),
+            "workedOutWhereHowITeachGoes": AssistWording.workedOutWhereHowITeachGoes,
+            "workedOutReplacingHowITeach": AssistWording.workedOutReplacingHowITeach,
+            // One wording for both computers (rulings 283, 211.F3 and 211.19).
+            // `AssistWordingBothComputers.swift`.
+            "noSuchCourse": AssistWording.noSuchCourse("{otherCourse}", courses: ["ICS3U", "MPM2D"]),
+            "noSuchCourseNamingOne": AssistWording.noSuchCourse("{otherCourse}", courses: ["ICS3U"]),
+            "scheduledDeployNeedsTheComputerAwake": AssistWording.scheduledDeployNeedsTheComputerAwake(
+                machine: MachineWord.placeholder, awakeThen: AssistWording.awakeThenPlaceholder
+            ),
+            "scheduleDeployCard": AssistWording.scheduleDeployCard(
+                place, to: "{destination}", at: "{moment}",
+                machine: MachineWord.placeholder, awakeThen: AssistWording.awakeThenPlaceholder
+            ),
+            "whereToChangeAskingFirst": AssistWording.whereToChangeAskingFirst(
+                settings: AssistWording.assistantSettingsPlaceholder
+            ),
+            "unreadableTime": AssistWording.unreadableTime("{given}"),
+            "unreadableDate": AssistWording.unreadableDate("{given}", for: "{argument}"),
+            "noClassPagesInTheUnit": AssistWording.noClassPagesInTheUnit(unitWord: "Unit", unit: 9, in: place),
+            "visiblePagesLinkedFromNowhere": AssistWording.visiblePagesLinkedFromNowhere(2),
+            "visiblePagesLinkedFromNowhereNamingOne": AssistWording.visiblePagesLinkedFromNowhere(1),
+            "doNotKnowWhenItMeets": AssistWording.doNotKnowWhenItMeets(place),
             "pageIsNowHidden": AssistWording.pagesAreNowHidden(1),
             "pagesAreNowHidden": AssistWording.pagesAreNowHidden(3),
             // The How I Teach page (#209): shared-rules.json -> howITeachPage.
@@ -1174,7 +1234,7 @@ enum AssistContract {
                 "course": "a course code, e.g. ICS3U",
                 "section": "a section number, e.g. 1",
                 "otherCourse": "the course the model named instead of the window's own, "
-                             + "e.g. MCV4U — or, in askedAboutACourseThatIsNotHere, a code "
+                             + "e.g. MCV4U — or, in askedAboutACourseThatIsNotHere and noSuchCourse, a code "
                              + "naming no course in the working folder at all",
                 "change": "what was done, as a past-tense clause naming it: "
                         + "\"hid Unit 4, Day 23\". Never a bare count — the "
@@ -1186,7 +1246,8 @@ enum AssistContract {
                        + "Undo Add Section, Redo Add Section",
                 "step": "the step's own name, the Edit menu item's title without its Undo or Redo: "
                       + "Rename Course",
-                "moment": "when a deploy already scheduled for the section was set for, "
+                "moment": "when a deploy already scheduled for the section was set for — or, in "
+                        + "scheduleDeployCard, when the one being asked for would run — "
                         + "written the way the scheduled card writes its own moment "
                         + "(day, date and time in this Mac's own style), e.g. "
                         + "Friday 25 September, 6:30 AM",
@@ -1214,6 +1275,17 @@ enum AssistContract {
                            + "in menu order; all three when the hold names none (#783). Filled from "
                            + "the assist lease's fifth line by shared-rules.json -> "
                            + "doorCourseHold.naming",
+                "awakeThen": "what the computer has to be when a scheduled deploy runs, full stop "
+                           + "included, which each app puts in itself, since a PC also needs the "
+                           + "teacher signed in (ruling 257.2). Recorded in shared-rules.json "
+                           + "-> specialNames.platformWording.awakeThen",
+                "assistantSettings": "the path to the Assistant settings, which each app puts in "
+                                   + "itself, since Settings is in another menu on a PC (ruling "
+                                   + "283.3). Recorded in shared-rules.json -> "
+                                   + "specialNames.platformWording.assistantSettings",
+                "destination": "every place the deploy goes, by type, e.g. Netlify and Cloudflare Pages",
+                "given": "what was given for a date or a time, as it was given, e.g. 06:30",
+                "argument": "the name of the argument the date was given for, e.g. onOrAfter",
             ],
             "wording": table,
             "staysClass": AssistContract.wordingThatStaysClass,
@@ -1239,6 +1311,9 @@ enum AssistContract {
         "nextClassNeedsItsOwnPhrasingInAModuleCourse": "a course whose unit word is module only",
         "planClassesWouldBePublished": "about a whole unit: a club numbers its pages without units",
         "planClassesWouldBeHidden": "about a whole unit: a club numbers its pages without units",
+        "noClassPagesInTheUnit": "about a whole unit: a club numbers its pages without units",
+        "workedOutPublishingAClassOnADay": "a plan's summary, which no teacher is shown",
+        "workedOutTheNextClassPage": "a plan's summary, which no teacher is shown",
     ]
 
     /// The generated half of the cases file, by top-level key.

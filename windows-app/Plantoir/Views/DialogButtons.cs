@@ -122,6 +122,25 @@ public static class DialogButtons
     public static void FocusTheTable(ContentDialog dialog, Control table) =>
         FocusInItsWindow(dialog, () => table.IsLoaded ? table : null);
 
+    /// <summary>
+    /// Called BEFORE the main button greys for something begun elsewhere: when
+    /// it has the keyboard, the keyboard goes to <paramref name="standIn"/>, a
+    /// control on which a second Enter does nothing. Left alone, WinUI chooses
+    /// another button, Help or Cancel, which that Enter would press. Does
+    /// nothing when the keyboard is elsewhere (<see cref="KeyboardWhileGreyed"/> is the same for
+    /// a control on a page).
+    /// </summary>
+    /// <remarks>
+    /// What greys it is often done in another window, so the focus waits for
+    /// this dialog's window to come back, and never brings it over the other.
+    /// </remarks>
+    public static void MoveTheKeyboardOffPrimary(ContentDialog dialog, Control standIn)
+    {
+        if (dialog.XamlRoot is not { } root || TemplatePart(dialog, "PrimaryButton") is not Control { IsEnabled: true } primary) return;
+        if (!ReferenceEquals(FocusManager.GetFocusedElement(root), primary)) return;
+        FocusInItsWindow(dialog, () => standIn.IsEnabled ? standIn : null);
+    }
+
     /// <summary>What a dialog waits to focus when its window comes back; an entry goes with its dialog.</summary>
     private static readonly ConditionalWeakTable<ContentDialog, Action> LetsGoOfTheWait = new();
 

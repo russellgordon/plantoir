@@ -85,8 +85,7 @@ final class AssistPlanMode {
     /// stopped being true the day the switch arrived, and a line describing
     /// what a feature used to do is worse than no line.
     var explanation: String {
-        return "The assistant shows what it is about to do before doing it. "
-             + "You can change that in Plantoir ▸ Settings."
+        return AssistWording.whereToChangeAskingFirst()
     }
 
     // MARK: - Initializer

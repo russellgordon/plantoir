@@ -139,6 +139,75 @@ public sealed class RenameFolderBusyUiTests : IDisposable
     private static AutomationElement? RestoreButtonIn(AutomationElement window) =>
         Retry.WhileNull(() => FirstIn(window, cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))), Patience).Result;
 
+    private static bool EnabledOrFalse(AutomationElement? element)
+    {
+        if (element is null) return false;
+        try { return element.IsEnabled; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    private static bool HasTheKeyboard(AutomationElement? element) =>
+        element is not null && element.Properties.HasKeyboardFocus.ValueOrDefault;
+
+    /// <summary>
+    /// Ruling 282.1: the Rename Folder sheet is open in window 2 with a new
+    /// name typed and the keyboard on Rename; window 1 renames another folder
+    /// of the course, held. With no press, window 2's Rename greys, the line
+    /// under the explanation says why in the mac's words, the box is not
+    /// marked, and the keyboard is in the name's box and not on Cancel. The
+    /// rename ends: Rename is back and the line gone.
+    /// </summary>
+    [UiFact]
+    public void ARenameInAnotherWindowGreysTheOpenSheetsRenameAndSaysWhy()
+    {
+        _app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Rename Busy Course", new[] { "Concepts", "Extras" }),
+                             extraArguments: new[] { HoldArgument, ReleaseFile });
+        var app = _app;
+        string sentence = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
+            ["undo"]!["wording"]!["renameFolderUnderWay"]!.ToString().Replace("{course}", Code);
+
+        app.BringToFront();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
+        var second = Retry.WhileNull(() => SecondWindow(app), Patience).Result;
+        Assert.True(second is not null, "File ▸ New Window opened no second window on the folder");
+
+        // Window 2: the sheet, a new name, Rename live and holding the keyboard.
+        ClickIn(second!, "sidebar-" + Code, "the course's sidebar entry");
+        In(second!, "rename:Extras", "Rename Extras…").AsButton().Invoke();
+        In(second!, "renameField", "the new name").AsTextBox().Text = "More";
+        AutomationElement? Rename() => FirstIn(second!, cf => cf.ByAutomationId("PrimaryButton"));
+        AutomationElement? Line() => FirstIn(second!, cf => cf.ByAutomationId("renameWaits"));
+        DrivenApp.Until(() => EnabledOrFalse(Rename()), "window 2's Rename never became enabled");
+        Assert.Null(Line());
+        app.BringToFront(second);
+        DrivenApp.FocusOn(Rename()!, "window 2's Rename");
+
+        // Window 1: another folder's rename, now held.
+        app.SelectCourse(Code);
+        app.Find("rename:Concepts", "Rename Concepts…").AsButton().Invoke();
+        app.Find("renameFolderDialog", "the Rename folder sheet");
+        app.Find("renameField", "the new name").AsTextBox().Text = "Ideas";
+        AutomationElement? FirstRename() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
+        DrivenApp.Until(() => EnabledOrFalse(FirstRename()), "window 1's Rename never became enabled");
+        FirstRename()!.AsButton().Invoke();
+        app.Find("renameSpinner", "window 1's spinner");
+
+        // Window 2, untouched.
+        DrivenApp.Until(() => Rename() is { } greyed && !greyed.IsEnabled && Line()?.Name == sentence,
+                        "window 2's Rename did not grey with the line that says why");
+        Assert.Null(FirstIn(second!, cf => cf.ByAutomationId("renameProblem")));
+        Assert.Null(FirstIn(second!, cf => cf.ByAutomationId("renameFailure")));
+        app.BringToFront(second);
+        DrivenApp.Until(() => HasTheKeyboard(FirstIn(second!, cf => cf.ByAutomationId("renameField"))),
+                        "the keyboard is not in the name's box after Rename greyed");
+
+        // The rename ends: Rename is back, with nothing said.
+        File.WriteAllText(ReleaseFile, "");
+        DrivenApp.Until(() => EnabledOrFalse(Rename()) && Line() is null, "window 2's Rename did not come back once the rename had ended");
+        In(second!, "CloseButton", "window 2's Cancel").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => DialogIn(second!) is null, Patience).Result, "Cancel left window 2's sheet up");
+    }
+
     [UiFact]
     public void InASecondWindowAChangeAndRestoreWaitWhileARenameIsHeld_AndBothGoAheadAfter()
     {

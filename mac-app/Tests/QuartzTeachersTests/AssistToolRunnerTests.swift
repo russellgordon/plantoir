@@ -1179,7 +1179,15 @@ final class AssistToolRunnerTests: XCTestCase {
         // a model lap after it could only restate the same facts as a second
         // bubble, which is what the transcript used to show.
         XCTAssertFalse(outcome.shouldContinue)
-        XCTAssertTrue(outcome.detail.contains("Students would see 2 pages in ICS3U Section 1."))
+        // The contract's sentence, with this section's own count (#1001, the last sweep).
+        let wouldSee: String = try XCTUnwrap(
+            try WorkLeaseLivenessTests.contract("assist-wording.json", ["wording"])["studentsWouldSee"] as? String
+        )
+        XCTAssertTrue(outcome.detail.contains(
+            wouldSee.replacingOccurrences(of: "12 pages", with: "2 pages")
+                .replacingOccurrences(of: "{course}", with: "ICS3U")
+                .replacingOccurrences(of: "{section}", with: "1")
+        ), outcome.detail)
         XCTAssertTrue(outcome.detail.contains("Loops"))
         XCTAssertTrue(outcome.detail.contains("(hidden)"))
         XCTAssertTrue(outcome.detail.contains("linked from nowhere"))
@@ -1801,7 +1809,7 @@ final class AssistToolRunnerTests: XCTestCase {
             "read_remembered_timetable", arguments: ["course": "ICS3U", "section": 1]
         ))
         XCTAssertEqual(
-            outcome.summary, "I don't know when ICS3U Section 1 meets yet. " + AssistWording.mayIAskForYourDates
+            outcome.summary, "I don’t know when ICS3U Section 1 meets yet. " + AssistWording.mayIAskForYourDates
         )
         let offer = try XCTUnwrap(SectionSchedulePrompt.shared.offer)
         XCTAssertEqual(offer.reason, "", "the offer has a line that says nothing is on file")
@@ -1989,7 +1997,14 @@ final class AssistToolRunnerTests: XCTestCase {
         )
 
         XCTAssertFalse(outcome.shouldContinue)
-        XCTAssertTrue(outcome.summary.contains("Every date on file for ICS3U Section 1:"), outcome.summary)
+        // The contract's heading (#1001, the last sweep).
+        let everyDate: String = try XCTUnwrap(
+            try WorkLeaseLivenessTests.contract("assist-wording.json", ["wording"])["everyDateOnFile"] as? String
+        )
+        XCTAssertTrue(outcome.summary.contains(
+            everyDate.replacingOccurrences(of: "{course}", with: "ICS3U")
+                .replacingOccurrences(of: "{section}", with: "1")
+        ), outcome.summary)
         for every in ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-24"] {
             XCTAssertTrue(outcome.summary.contains(every), "\(every) missing: \(outcome.summary)")
         }
@@ -2549,7 +2564,7 @@ final class AssistToolRunnerTests: XCTestCase {
         let outcome: AssistToolOutcome = await made.runner.run(call: call(
             "unpublish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 9"]
         ))
-        XCTAssertTrue(outcome.summary.contains("can't find any class pages in Unit 9"),
+        XCTAssertTrue(outcome.summary.contains("can’t find any class pages in Unit 9 of ICS3U Section 1."),
                       outcome.summary)
     }
 
@@ -3021,6 +3036,13 @@ final class AssistToolRunnerTests: XCTestCase {
             ))
             XCTAssertEqual(planned.summary, one.line, "\(one.tool) \(one.pages)")
         }
+
+        // The line under a plan to hide a whole unit is the contract's (#1001, the last sweep).
+        let comeDownToo: String = try XCTUnwrap(wording["planPagesOnlyTheyUseComeDown"] as? String)
+        let hidingAUnit: AssistToolOutcome = await made.runner.run(call: call(
+            "plan_unpublish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 4"]
+        ))
+        XCTAssertTrue(hidingAUnit.detail.contains(comeDownToo), hidingAUnit.detail)
 
         let nothing: AssistPublishPlan = AssistPublishPlan(
             courseCode: "ICS3U", sectionNumber: 1, publishes: false, unknownNames: ["Bananas"],
@@ -5180,7 +5202,9 @@ final class AssistToolRunnerTests: XCTestCase {
             "schedule_deploy",
             arguments: ["course": "ICS3U", "section": 1, "when": "half six tomorrow"]
         ))
-        XCTAssertTrue(unreadable.summary.contains("isn't a time I can read"))
+        XCTAssertTrue(unreadable.summary.contains(
+            "“half six tomorrow” isn’t a time I can read. Use YYYY-MM-DD HH:MM, for example 2026-09-09 06:30."
+        ), unreadable.summary)
     }
 
     /// A course the teacher does not have is a sentence, not a stack trace.

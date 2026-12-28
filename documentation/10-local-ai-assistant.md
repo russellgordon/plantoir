@@ -6722,9 +6722,8 @@ scenario "a plan card is cancelled", whose fixture pins the runner to
   `14 September 2026`; the mac's `CalendarDay(text:)` is strict ten-character
   `yyyy-MM-dd`. Only the relative WORDS are now the same on both. Worth
   knowing before anybody writes a contract case asserting otherwise.
-- **`“x” isn't a date date can use.”`** Both platforms build that sentence
-  from the parameter's own name (`AssistPublishPlan.unreadableDate`,
-  `PlantoirTools.ParseDate`), so the class-date path reads "a date date can
+- **`“x” isn’t a date date can use.”`** Both platforms build that sentence
+  from the parameter's own name (`unreadableDate` in `assist-wording.json`), so the class-date path reads "a date date can
   use". It is a shared wording defect rather than a Windows one, unreachable
   from any of the eight phrasings, and fixing it on one side alone would make
   the two apps say different things — so it is written down here instead.

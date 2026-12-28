@@ -174,8 +174,12 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>The Rename folder started from this page's sheet, if any (#899 W8b-20a2): what the page's going away halts.</summary>
     private FolderRenameRun? _renameRun;
 
-    /// <summary>While the Rename folder sheet is up: draws its Cancel as the rename allows (enabled unless its swap has begun).</summary>
-    private Action? _showTheSheetsCancel;
+    /// <summary>
+    /// While the Rename folder sheet is up: draws its Cancel as the rename
+    /// allows (enabled unless its swap has begun), and its Rename and the line
+    /// that says why Rename waits.
+    /// </summary>
+    private Action? _showTheSheetsButtons;
 
     /// <summary>
     /// The window this page is in is closing (#899 W8b-20b1): the Rename
@@ -205,11 +209,15 @@ public sealed partial class CourseSettingsView : UserControl
         StopFollowingTheQuit();
     }
 
-    /// <summary>While the Rename folder sheet is up: its handler for THE flag's notice (#899 W8b-20b2).</summary>
+    /// <summary>
+    /// While the Rename folder sheet is up: its handler for THE flag's notice
+    /// (#899 W8b-20b2), and for a copy of the course beginning or ending, here
+    /// or in another program (ruling 282.1).
+    /// </summary>
     private Action? _followTheQuit;
 
     /// <summary>
-    /// Lets go of THE flag's notice, from the sheet's closing and from
+    /// Lets go of THE flag's notice and the copies', from the sheet's closing and from
     /// LetGo, so a window closed with the sheet up does not rely on
     /// ShowAsync returning (20b review 1, LOW 1). Safe twice.
     /// </summary>
@@ -217,6 +225,8 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_followTheQuit is null) return;
         QuitGoingAhead.Shared.HasGoneAheadChanged -= _followTheQuit;
+        CourseActivity.UndoHoldsChanged -= _followTheQuit;
+        Plantoir.Core.Assist.LeaseWatcher.Changed -= _followTheQuit;
         _followTheQuit = null;
     }
 
@@ -251,8 +261,9 @@ public sealed partial class CourseSettingsView : UserControl
     {
         RefreshUnitWordButton();
         // #899 W8b-20a2: the swap beginning (or the rename ending) greys or
-        // frees the sheet's Cancel.
-        _showTheSheetsCancel?.Invoke();
+        // frees the sheet's Cancel; a long change beginning or ending, its
+        // Rename (ruling 282.1).
+        _showTheSheetsButtons?.Invoke();
     });
 
 
@@ -1135,6 +1146,9 @@ public sealed partial class CourseSettingsView : UserControl
         };
         StatusColour.Wear(problem, StatusKind.Blocking);
         AutomationProperties.SetAutomationId(problem, "renameFailure");
+        // Why Rename only has to wait, in the same place, in the quiet grey (ruling 282.1).
+        var waiting = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetAutomationId(waiting, "renameWaits");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
@@ -1146,6 +1160,7 @@ public sealed partial class CourseSettingsView : UserControl
         body.Children.Add(entry);
         body.Children.Add(explanation);
         body.Children.Add(StatusColour.WithItsMark(problem));   // what failed (ruling 282.2)
+        body.Children.Add(waiting);
         // While the rename runs (#899 W8b-19b3, the mac's ring between Cancel
         // and Rename, named renamingSpinnerLabel): a real indeterminate
         // ProgressRing, shown only then. A ContentDialog's button row takes no
@@ -1181,17 +1196,33 @@ public sealed partial class CourseSettingsView : UserControl
             && interruptedTarget.Equals(field.Text.Trim(), StringComparison.OrdinalIgnoreCase);
         // Whether a rename started from this sheet is running (see the press below).
         bool renaming = false;
+        // Why Rename waits (ruling 282.1). Not asked while this sheet's own
+        // rename runs: that rename is the one it would otherwise name.
+        string? WhyItWaits() => !renaming && _window.Workspace.WorkspacePath is { } folder
+            ? CourseActivity.FolderRenameWaits(folder, _course.Code)
+            : null;
         // Rename (#899 W8b-20b2, the mac's canStart): enabled only while the
-        // name may be used, nothing runs from this sheet, and no quit is going
-        // ahead; otherwise in its standard disabled state, visible, with no
-        // new sentence.
-        void ShowRename() =>
-            DialogButtons.EnablePrimary(dialog,
-                FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)
-                && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
+        // name may be used, nothing runs from this sheet, no quit is going
+        // ahead and nothing else holds the course; otherwise in its standard
+        // disabled state, visible. Only what holds the course is said, in the
+        // place of a rename that failed and never beside one.
+        void ShowRename()
+        {
+            string? waits = WhyItWaits();
+            StatusColour.SayWhyItWaits(waiting, waits ?? "");
+            waiting.Visibility = waits is null || problem.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            bool canBePressed = waits is null
+                && FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)
+                && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null;
+            if (waits is not null) DialogButtons.MoveTheKeyboardOffPrimary(dialog, field);
+            DialogButtons.EnablePrimary(dialog, canBePressed);
+        }
+        // The mark is for the name typed, and no other name would help while Rename waits.
+        void ShowWhatIsWrongWithTheName() =>
+            entry.Show(WhyItWaits() is null ? SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) : null);
         void Recheck()
         {
-            entry.Show(SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()));
+            ShowWhatIsWrongWithTheName();
             problem.Visibility = Visibility.Collapsed;
             ShowRename();
         }
@@ -1254,6 +1285,13 @@ public sealed partial class CourseSettingsView : UserControl
         {
             args.Cancel = true;
             if (!FolderRenameRun.RenameCanStart(renaming, QuitGoingAhead.Shared)) return;
+            // A press that lands as Rename greys starts nothing: the line says why.
+            if (WhyItWaits() is not null)
+            {
+                ShowWhatIsWrongWithTheName();
+                ShowRename();
+                return;
+            }
             renaming = true;
             var thisRun = new FolderRenameRun();
             run = thisRun;
@@ -1299,13 +1337,25 @@ public sealed partial class CourseSettingsView : UserControl
 
         // THE flag's notice (#899 W8b-20b2): the close going ahead, or taken
         // back, redraws Rename; never a poll.
-        _showTheSheetsCancel = ShowCancel;
-        _followTheQuit = () => DispatcherQueue?.TryEnqueue(ShowRename);
+        // So does something else beginning or ending on the course (ruling
+        // 282.1): a rename or a restore comes through OnFolderRenameChanged, a
+        // copy through its own two notices.
+        void ShowTheButtons()
+        {
+            ShowCancel();
+            // Not once the rename is whole: its new name is then one the course has.
+            if (!renaming && sheetStaysUp) ShowWhatIsWrongWithTheName();
+            ShowRename();
+        }
+        _showTheSheetsButtons = ShowTheButtons;
+        _followTheQuit = () => DispatcherQueue?.TryEnqueue(ShowTheButtons);
         QuitGoingAhead.Shared.HasGoneAheadChanged += _followTheQuit;
+        CourseActivity.UndoHoldsChanged += _followTheQuit;
+        Plantoir.Core.Assist.LeaseWatcher.Changed += _followTheQuit;
         try { await dialog.ShowAsync(); }
         catch (Exception ex) { App.LogDiagnostic($"rename dialog: {ex.Message}"); }
         finally { StopFollowingTheQuit(); }
-        _showTheSheetsCancel = null;
+        _showTheSheetsButtons = null;
 
         if (renameOffer is { } offer)
         {

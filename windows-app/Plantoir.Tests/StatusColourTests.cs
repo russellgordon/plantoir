@@ -237,7 +237,64 @@ public sealed class StatusColourTests
 
         var waitingLine = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["waitingLine"]!;
         Assert.Contains("in the grey of the quiet text beside it, with NO sign, on both computers", waitingLine["rule"]!.ToString());
-        Assert.All(waitingLine["lines"]!.AsArray(), line => Assert.Matches("^(Add Section|Copy a Page): ", line!.ToString()));
+        Assert.All(waitingLine["lines"]!.AsArray(), line => Assert.Matches("^(Add Section|Copy a Page|Rename Folder): ", line!.ToString()));
+    }
+
+    /// <summary>
+    /// The Rename Folder sheet's line that says why Rename waits is in the
+    /// quiet grey, in the place of a rename that failed and never beside it;
+    /// the box is not marked meanwhile (ruling 282.1). A rename that failed
+    /// keeps its own line.
+    /// </summary>
+    [Fact]
+    public void WhyRenameFolderWaitsIsGreyInTheFailuresPlace()
+    {
+        string sheet = RenameFolderSheet();
+        Assert.Contains("body.Children.Add(StatusColour.WithItsMark(problem));   // what failed (ruling 282.2)\n        body.Children.Add(waiting);", sheet);
+        Assert.Contains("StatusColour.SayWhyItWaits(waiting, waits ?? \"\");", sheet);
+        Assert.Contains("waiting.Visibility = waits is null || problem.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;", sheet);
+        Assert.Contains("entry.Show(WhyItWaits() is null ? SpecialFolderRenamer.Problem(", sheet);
+        Assert.Contains("problem.Text = failure;", sheet);
+        Assert.DoesNotContain("SayWhyItWaits(problem", sheet);
+    }
+
+    /// <summary>
+    /// Rename is greyed while its sheet says why it waits, a press that lands
+    /// as it greys starts nothing, and the sheet follows whatever it waits for
+    /// (ruling 282.1). The keyboard leaves Rename before it greys.
+    /// </summary>
+    [Fact]
+    public void RenameFolderIsGreyWhileItWaits()
+    {
+        string sheet = RenameFolderSheet();
+        Assert.Contains("string? WhyItWaits() => !renaming && ", sheet);
+        Assert.Contains("CourseActivity.FolderRenameWaits(folder, _course.Code)", sheet);
+        Assert.Contains("bool canBePressed = waits is null\n", sheet);
+        int moves = sheet.IndexOf("if (waits is not null) DialogButtons.MoveTheKeyboardOffPrimary(dialog, field);", StringComparison.Ordinal);
+        int greys = sheet.IndexOf("DialogButtons.EnablePrimary(dialog, canBePressed);", StringComparison.Ordinal);
+        Assert.True(moves >= 0 && greys > moves, "Rename greys before the keyboard has left it");
+
+        int press = sheet.IndexOf("dialog.PrimaryButtonClick += ", StringComparison.Ordinal);
+        int asked = sheet.IndexOf("if (WhyItWaits() is not null)", press, StringComparison.Ordinal);
+        int starts = sheet.IndexOf("new FolderRenameRun()", press, StringComparison.Ordinal);
+        Assert.True(asked > press && asked < starts, "the press starts a rename without asking why it waits");
+
+        Assert.Contains("_showTheSheetsButtons = ShowTheButtons;", sheet);
+        string view = Source("CourseSettingsView.xaml.cs");
+        Assert.Contains("_showTheSheetsButtons?.Invoke();", view);   // a rename or a restore, in any window
+        foreach (string notice in new[] { "CourseActivity.UndoHoldsChanged", "Plantoir.Core.Assist.LeaseWatcher.Changed" })
+        {
+            Assert.Contains(notice + " += _followTheQuit;", sheet);
+            Assert.Contains(notice + " -= _followTheQuit;", view);
+        }
+    }
+
+    private static string RenameFolderSheet()
+    {
+        string view = Source("CourseSettingsView.xaml.cs");
+        int start = view.IndexOf("private async Task OpenRenameFolderDialog(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Course Settings has no Rename Folder sheet");
+        return view[start..view.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
     }
 
     /// <summary>

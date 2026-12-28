@@ -2032,12 +2032,19 @@ could not start, a share not put back, plans that may still be open: the bold
 sentence, then the smaller text). There bold words say that something is wrong,
 so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
+<<<<<<< HEAD
 cannot be added is red with no sign, because its box wears the mark; an Add that
 failed has the red circle; a remark about a number that can be added is orange
 with the triangle). Two red sentences have no sign because nothing was tried yet:
 that no course is ticked to import, and why a deploy cannot be scheduled as
 chosen (`savingSettings.refusedEntry.notMarked`). A line that only says why the button is greyed (Add Section,
 Copy a Page) is no problem: it is secondary grey, with no sign (ruling 281.3).
+=======
+cannot be added is red with no sign, a remark about one that can is orange
+with the triangle). A line that only says why the button is greyed (Add Section,
+Copy a Page, Rename Folder) is no problem: it is secondary grey, with no sign
+(rulings 281.3 and 282.1).
+>>>>>>> origin/trial/d27-join
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red

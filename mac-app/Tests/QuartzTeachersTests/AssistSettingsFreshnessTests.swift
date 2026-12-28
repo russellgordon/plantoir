@@ -183,12 +183,16 @@ final class AssistSettingsFreshnessTests: XCTestCase {
         _ = try saveFolderDestinationElsewhere(in: world.root)
 
         let card: String = world.runner.explain(call: call("schedule_deploy", scheduling))
-        XCTAssertTrue(card.contains(AssistToolRunner.awakeThenWithTheLidOpen), card)
+        XCTAssertTrue(card.contains(AssistWording.awakeThenOnThisPlatform), card)
+        XCTAssertTrue(card.hasPrefix("Set this Mac to deploy ICS3U Section 1 to "), card)
         XCTAssertFalse(card.contains("plugged in"), card)
 
         let outcome: AssistToolOutcome = await world.runner.run(call: call("schedule_deploy", scheduling))
         XCTAssertTrue(outcome.summary.hasPrefix("Scheduled:"), outcome.summary)
-        XCTAssertTrue(outcome.detail.contains(AssistToolRunner.awakeThenWithTheLidOpen), outcome.detail)
+        // Ruling 283.2: the sentence after setting one, whole.
+        XCTAssertTrue(
+            outcome.detail.hasSuffix("\n\n" + AssistWording.scheduledDeployNeedsTheComputerAwake()), outcome.detail
+        )
         XCTAssertFalse(outcome.detail.contains("plugged in"), outcome.detail)
     }
 

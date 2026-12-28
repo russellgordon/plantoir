@@ -11246,7 +11246,7 @@ and the empty pane's "New Course…" came with 2A.
   class-dates card's **Enter Class Dates** / **Not Now** — moved to the
   trailing end, commit button first as Windows orders a pair — and **Save and
   Continue**. The assistant's one-time reminder now says where: "…in File ▸
-  Settings, under Assistant."
+  Settings ▸ Assistant."
 - **Nothing below 12 effective pixels.** Why 12 and not a conversion: 12 is
   Fluent's **Caption**, the smallest style in Windows' type ramp and the size
   the app's captions already use. Points on the mac are logical pixels (body
@@ -12726,6 +12726,7 @@ What Windows owed:
 - **A line that only says why the button waits is grey** (ruling 281.3,
   `shared-rules.json` → `savingSettings.refusedEntry.waitingLine`): Add Section's
   and Copy a Page's, through `StatusColour.SayWhyItWaits`, with no sign, as on the
+<<<<<<< HEAD
   Mac. An Add that failed is said in the same place in red, after the red circle.
 - **A line that says something failed has the red circle before it** (ruling
   282.2, `savingSettings.refusedEntry.notMarked`), in a sheet still being filled
@@ -12735,6 +12736,12 @@ What Windows owed:
   there only while the line was given its words by `SayItFailed` or
   `WearThatItFailed`. What a marked box says has none. The circle keeps its size
   at every Windows text size, and Narrator does not read it.
+=======
+  Mac. An Add that failed is said in the same place in red. The Rename Folder sheet
+  has the line too (ruling 282.1): Rename is greyed while `CourseActivity.FolderRenameWaits`
+  gives a reason, and the sheet follows it live. Before Rename greys, the keyboard goes
+  to the name's box (`DialogButtons.MoveTheKeyboardOffPrimary`), in its own window.
+>>>>>>> origin/trial/d27-join
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

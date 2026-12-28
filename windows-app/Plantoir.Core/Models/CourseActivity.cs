@@ -545,6 +545,25 @@ public static partial class CourseActivity
         return null;
     }
 
+    /// <summary>
+    /// Why the Rename Folder sheet's Rename waits, or null when it does not
+    /// (ruling 282.1; the mac's <c>whyAFolderRenameWaits</c>, its words and its
+    /// order): a folder of the course or the course itself is being renamed,
+    /// the course is being restored, its Unit word is being renamed, or a copy
+    /// of it is being saved, by this app or by another program.
+    /// </summary>
+    public static string? FolderRenameWaits(string folderPath, string courseCode)
+    {
+        if (FolderRenameRefusal(folderPath, courseCode) is { } renaming) return renaming;
+        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        if (CourseIsRenamingItsUnitWord(folderPath, courseCode)) return SpecialNames.UnitWordRenameUnderWayMenuReason;
+        bool copying;
+        lock (_gate) copying = _copies.Any(copy => IsTheCourse(copy.FolderPath, copy.CourseCode, folderPath, courseCode));
+        return copying || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying)
+            ? Assist.AssistWording.CourseIsBeingCopiedFromTheMenu(courseCode)
+            : null;
+    }
+
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>

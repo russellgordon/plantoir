@@ -248,6 +248,9 @@ public class AssistantReadsSettingsAtTheCallTests : IDisposable
             Assert.Contains(ScheduledDeploy.AwakeThenWithTheLidOpen, said);
             Assert.DoesNotContain(ScheduledDeploy.OnBatterySleepsSooner, said);
         }
+        // Ruling 283.2: the sentence after setting one, whole.
+        Assert.EndsWith("\n\n" + AssistWording.ScheduledDeployNeedsTheComputerAwake(), result.Detail());
+        Assert.StartsWith("Set this PC to deploy ICS3U Section 1 to ", card);
         Assert.Contains("AWAKE at that moment, with the lid open", McpInstructions.Text);
     }
 

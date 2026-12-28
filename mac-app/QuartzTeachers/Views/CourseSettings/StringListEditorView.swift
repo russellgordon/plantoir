@@ -496,6 +496,9 @@ struct StringListEditorView: View {
         // The mark is for the name typed. A rename that failed, or cannot
         // begin while the course is busy, is not the box's to correct.
         let nameProblem: String? = renameFailure == nil && !courseIsBusy() ? problem : nil
+        // Why Rename only has to wait: nothing is wrong, so it is said in the
+        // quiet grey (ruling 282.1, `savingSettings.refusedEntry.waitingLine`).
+        let whyItWaits: String? = renameFailure == nil && courseIsBusy() ? problem : nil
         let cancelIsDisabled: Bool = !renameRun.canBeHalted
         VStack(alignment: .leading, spacing: 12) {
             TextField("New name", text: $proposedName)
@@ -513,7 +516,13 @@ struct StringListEditorView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let sentence = renameFailure ?? problem {
+            if let whyItWaits {
+                Text(whyItWaits)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("renameProblem")
+            } else if let sentence = renameFailure ?? problem {
                 (nameProblem == nil ? StatusColour.blocking.sentence(sentence) : RefusedEntry.sentence(sentence))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)

@@ -84,7 +84,10 @@ final class AssistPlanModeTests: XCTestCase {
             let mode: AssistPlanMode = AssistPlanMode(
                 tier: tier, settings: AppSettings(store: makeStore())
             )
-            XCTAssertTrue(mode.explanation.contains("Settings"), "\(tier): \(mode.explanation)")
+            XCTAssertTrue(
+                mode.explanation.hasSuffix("You can change that in Plantoir ▸ Settings ▸ Assistant."),
+                "\(tier): \(mode.explanation)"
+            )
             XCTAssertFalse(mode.explanation.contains("always shows"),
                            "\(tier) still claims it always shows plans: \(mode.explanation)")
         }

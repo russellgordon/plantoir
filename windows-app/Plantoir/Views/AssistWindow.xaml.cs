@@ -830,8 +830,7 @@ public sealed partial class AssistWindow : Window
             {
                 App.Settings.ConfirmationMentioned = true;
                 try { App.Settings.Save(); } catch { }
-                lines.Add(new AssistAgent.Line("assistant",
-                    "The assistant shows what it is about to do before doing it. You can change that in File ▸ Settings, under Assistant."));
+                lines.Add(new AssistAgent.Line("assistant", AssistWording.WhereToChangeAskingFirst()));
             }
             return lines;
         });
