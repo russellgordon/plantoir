@@ -46,7 +46,7 @@ public sealed record UndoWebsiteInputs(
 /// still show a page the way the course had it before the move, so Plantoir
 /// must offer to deploy? Read from the published-pages record
 /// (<c>file-formats.json</c> → <c>publishedPagesRecord</c>), which every deploy
-/// path writes (deploy.py after each Netlify or Cloudflare upload, deploy.ps1
+/// path writes (deploy.py after each Netlify, Cloudflare or GitHub Pages upload, deploy.ps1
 /// after a folder publish), and NEVER from the undo journal: nothing a
 /// launcher does touches the journal. Pure: no clock, no static state, and
 /// the one reader of the disk (<see cref="Inputs"/>) takes the folder it reads.
@@ -57,6 +57,7 @@ public static class UndoWebsite
     /// <summary>The destination types the record and the contract name.</summary>
     public const string Netlify = "netlify";
     public const string Cloudflare = "cloudflare";
+    public const string GitHub = "github";
     public const string Folder = "folder";
 
     // yyyyMMddTHHmmssZ-<destination>.json, the whole name. Anything else
@@ -68,7 +69,7 @@ public static class UndoWebsite
     /// The contract's destination for one of Windows' <c>course_config.json</c>
     /// types (<see cref="CourseConfiguration.KnownDeployTargetTypes"/>): the
     /// type deploy.ps1 names each fragment after (<c>netlify</c>,
-    /// <c>cloudflare</c>, and <c>folder</c> for <c>local_folder</c>, the plan
+    /// <c>cloudflare</c>, <c>github</c>, and <c>folder</c> for <c>local_folder</c>, the plan
     /// review's L7). Null for a type no deploy accepts: deploy.ps1 refuses it,
     /// so nothing was ever deployed there and nothing is read for it.
     /// </summary>
@@ -76,6 +77,7 @@ public static class UndoWebsite
     {
         "" or "netlify" => Netlify,
         "cloudflare_pages" => Cloudflare,
+        "github_pages" => GitHub,
         "local_folder" => Folder,
         _ => null,
     };
@@ -94,7 +96,7 @@ public static class UndoWebsite
     /// <param name="record">Every file of the section's published-pages folder;
     /// null when the folder could not be listed (every destination is then one
     /// whose newest fragment cannot be read).</param>
-    /// <param name="destinations">The contract's types (netlify, cloudflare, folder) the section deploys to now, primary and additional.</param>
+    /// <param name="destinations">The contract's types (netlify, cloudflare, github, folder) the section deploys to now, primary and additional.</param>
     /// <param name="siteMarkers">Those of <paramref name="destinations"/> that have a site marker.</param>
     public static UndoWebsiteAnswer Answer(
         IReadOnlyList<UndoWebsiteMove> moves,

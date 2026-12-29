@@ -159,6 +159,9 @@ public sealed class AppSettings
     /// <summary><see cref="CloudflareTokenNotWorking"/> for the Netlify token.</summary>
     public string NetlifyTokenNotWorking { get; set; } = "";
 
+    /// <summary><see cref="CloudflareTokenNotWorking"/> for the GitHub token (#669).</summary>
+    public string GitHubTokenNotWorking { get; set; } = "";
+
     /// <summary>
     /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
     /// Deploying, or set by an Undo or a Redo), on the thread that changed it,

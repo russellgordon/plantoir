@@ -24,7 +24,10 @@ internal readonly record struct UndoDeploySituation(bool Connected, bool TokenIn
 internal static class UndoDeployStep
 {
     internal const string Family = "website";
-    internal static readonly IReadOnlyList<string> WebHosts = ["netlify", "cloudflare_pages"];
+    internal static readonly IReadOnlyList<string> WebHosts = ["netlify", "cloudflare_pages", GitHubPages];
+
+    /// <summary>The web host that keeps no earlier version itself, so its leg keeps one here (#669, <c>githubPages.undoDeploy</c>).</summary>
+    internal const string GitHubPages = "github_pages";
     internal const double NetlifyKeepsDays = 30;
     internal const string UnknownBefore = "unknown";
 
@@ -79,15 +82,32 @@ internal static class UndoDeployStep
     {
         if (op.Path is not null || op.Target is not { } target || Parts(target) is not { } parts) return false;
         if (parts[0].Length == 0 || SectionNumberOf(target) is null || !WebHosts.Contains(parts[2])) return false;
-        string siteKey = parts[2] == "netlify" ? "site" : "project";
+        string siteKey = SiteKey(parts[2]);
         if (op.ValueAfter is not { } after || !IsAVersion(after, siteKey)) return false;
         if (op.ValueBefore is not { } before) return false;
         bool beforeKnown = before is UndoJson.Null || IsUnknown(before) || IsAVersion(before, siteKey);
         if (!beforeKnown) return false;
+        // keptIn on GitHub Pages, always and alone (#669).
+        if (parts[2] == GitHubPages)
+        {
+            if (op.KeptIn is not { } keptIn || !UndoHeldByZip.IsInTheHeldPlace(keptIn)) return false;
+        }
+        else if (op.KeptIn is not null)
+        {
+            return false;
+        }
         return op.BeforeCreated is null || parts[2] == "netlify";
     }
 
-    /// <summary><c>{site, version}</c> (or <c>{project, version}</c>): exactly those two members, each a non-empty string.</summary>
+    /// <summary>The member a version names its site by, for each web host.</summary>
+    internal static string SiteKey(string destination) => destination switch
+    {
+        "netlify" => "site",
+        GitHubPages => "repository",
+        _ => "project",
+    };
+
+    /// <summary><c>{site, version}</c> (or the host's own member): exactly those two members, each a non-empty string.</summary>
     internal static bool IsAVersion(UndoJson value, string siteKey)
     {
         if (value is not UndoJson.Members members || members.Items.Count != 2) return false;
@@ -186,7 +206,12 @@ internal static class UndoDeployStep
                 Fill(Words[prefix + "Message"], section, host) + "\n\n" + Fill(Words[prefix + "Next"], section, host));
     }
 
-    internal static string HostName(string destination) => destination == "netlify" ? "Netlify" : "Cloudflare";
+    internal static string HostName(string destination) => destination switch
+    {
+        "netlify" => "Netlify",
+        GitHubPages => "GitHub",
+        _ => "Cloudflare",
+    };
 
     private static string Fill(string text, int number, string host) =>
         text.Replace("{number}", number.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -197,13 +222,14 @@ internal static class UndoDeployStep
 
     // ---- the lines' shapes ---------------------------------------------------------
 
-    /// <summary>A <c>website</c> op as it is written: before left out when not given, <c>beforeCreated</c> when there is one.</summary>
-    internal static JsonObject WebsiteOp(string target, UndoJson? before, UndoJson after, string? beforeCreated)
+    /// <summary>A <c>website</c> op as it is written: before left out when not given, <c>beforeCreated</c> and <c>keptIn</c> when there is one.</summary>
+    internal static JsonObject WebsiteOp(string target, UndoJson? before, UndoJson after, string? beforeCreated, string? keptIn = null)
     {
         var op = new JsonObject { ["kind"] = UndoOp.External, ["target"] = target };
         if (before is not null) op["before"] = JsonNode.Parse(before.Spelled()!);
         op["after"] = JsonNode.Parse(after.Spelled()!);
         if (beforeCreated is not null) op["beforeCreated"] = beforeCreated;
+        if (keptIn is not null) op["keptIn"] = keptIn;
         return op;
     }
 

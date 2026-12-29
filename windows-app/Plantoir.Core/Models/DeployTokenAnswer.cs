@@ -7,8 +7,8 @@ using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Models;
 
-/// <summary>Which host a deploy token is for (#921, mac #696).</summary>
-public enum DeployTokenDestination { Netlify, Cloudflare }
+/// <summary>Which host a deploy token is for (#921, mac #696), GitHub Pages included (#669).</summary>
+public enum DeployTokenDestination { Netlify, Cloudflare, GitHub }
 
 /// <summary>
 /// What <c>deploy.ps1 --token ...</c> answered: one line of JSON in the shape
@@ -33,12 +33,40 @@ public sealed record DeployTokenAnswer(
         new(false, NotAnsweredWord, null, null, Array.Empty<string>(), Array.Empty<string>());
 
     /// <summary>The host's name as a teacher reads it.</summary>
-    public static string ServiceName(DeployTokenDestination destination) =>
-        destination == DeployTokenDestination.Cloudflare ? "Cloudflare" : "Netlify";
+    public static string ServiceName(DeployTokenDestination destination) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => "Cloudflare",
+        DeployTokenDestination.GitHub => "GitHub",
+        _ => "Netlify",
+    };
+
+    /// <summary>What <c>course_config.json</c> calls a destination that uses this service.</summary>
+    public static string DestinationType(DeployTokenDestination destination) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => "cloudflare_pages",
+        DeployTokenDestination.GitHub => "github_pages",
+        _ => "netlify",
+    };
+
+    /// <summary>
+    /// The service a destination needs a token for, or null for a folder.
+    /// Anything unknown is Netlify, as an absent <c>deploy_target</c> is.
+    /// </summary>
+    public static DeployTokenDestination? ServiceFor(string destinationType) => destinationType switch
+    {
+        "local_folder" => null,
+        "cloudflare_pages" => DeployTokenDestination.Cloudflare,
+        "github_pages" => DeployTokenDestination.GitHub,
+        _ => DeployTokenDestination.Netlify,
+    };
 
     /// <summary>What the launcher's <c>--target</c> is given.</summary>
-    public static string LauncherTarget(DeployTokenDestination destination) =>
-        destination == DeployTokenDestination.Cloudflare ? "cloudflare" : "netlify";
+    public static string LauncherTarget(DeployTokenDestination destination) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => "cloudflare",
+        DeployTokenDestination.GitHub => "github",
+        _ => "netlify",
+    };
 
     /// <summary>
     /// The answer in a launcher's output, or null when there is none: the last

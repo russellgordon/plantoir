@@ -132,6 +132,33 @@ public static class TaskMilestones
         new TaskMilestone("Finishing up…", "Deploy complete"),
     };
 
+    /// <summary>
+    /// Deploying to GitHub Pages (#669). The website is live only when GitHub
+    /// has put it up, about a minute after the upload, so that wait is a step
+    /// of its own. The last three are deploy.py's own lines
+    /// (<c>shared-rules.json</c>, <c>githubPages.progress</c>).
+    /// </summary>
+    public static readonly IReadOnlyList<TaskMilestone> DeployToGitHubPages = new[]
+    {
+        new TaskMilestone("Getting things ready…", "Host timezone offset"),
+        new TaskMilestone("Starting up…", "from this PC"),
+        new TaskMilestone("Checking your site…", "Deploying from local build"),
+        new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
+        new TaskMilestone("Waiting for GitHub to put it up…", "Waiting for GitHub to put the new version up"),
+        new TaskMilestone("Finishing up…", "Deploy complete"),
+    };
+
+    /// <summary>Rebuild + a deploy to GitHub Pages presented as ONE task with one bar.</summary>
+    public static readonly IReadOnlyList<TaskMilestone> BuildAndDeployToGitHubPages = new[]
+    {
+        new TaskMilestone("Getting things ready…", "Running the website builder on this PC"),
+        new TaskMilestone("Gathering your content…", "Copying shared folders"),
+        new TaskMilestone("Building your site…", "Quartz v4"),
+        new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
+        new TaskMilestone("Waiting for GitHub to put it up…", "Waiting for GitHub to put the new version up"),
+        new TaskMilestone("Finishing up…", "Deploy complete"),
+    };
+
     public static IEnumerable<IReadOnlyList<TaskMilestone>> AllLists
     {
         get
@@ -145,6 +172,8 @@ public static class TaskMilestones
             yield return BuildAndDeployToFolder;
             yield return DeployToCloudflare;
             yield return BuildAndDeployToCloudflare;
+            yield return DeployToGitHubPages;
+            yield return BuildAndDeployToGitHubPages;
         }
     }
 }

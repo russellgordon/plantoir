@@ -42,6 +42,13 @@ public static class PublishingDestinations
     /// <summary>Under Cloudflare Pages wherever it is chosen, primary or additional.</summary>
     public const string CloudflareCaption = "Recommended. Free, with no limit on visitors.";
 
+    /// <summary>
+    /// Under GitHub Pages wherever it is chosen, primary or additional
+    /// (<c>sentences.githubPagesCaption</c>, #669, ruling 303.2).
+    /// </summary>
+    public const string GitHubPagesCaption =
+        "Free. The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.";
+
     /// <summary>Under Netlify wherever it is chosen, primary or additional, in the new-course dialog and Course Settings.</summary>
     public const string NetlifyNote =
         "A note about Netlify’s free plan: Netlify accounts made since September 2025 get a fixed monthly allowance, and every deploy of every section uses part of it. When the allowance runs out, Netlify pauses every site on the account until the next month. Cloudflare Pages’ free plan has no limit on visitors, which is why Plantoir suggests it. If your Netlify account is older than that, or you deploy only now and then, Netlify works well.";
@@ -62,7 +69,7 @@ public static class PublishingDestinations
         "Documents, images, and slide decks are almost always comfortably under that — a long video usually isn’t. " +
         "Most teachers embed video from YouTube or Vimeo rather than uploading it, which avoids the limit entirely.";
 
-    /// <summary>The order the destination picker and the additional list offer the three (<c>pickerOrder</c>).</summary>
+    /// <summary>The order the destination picker and the additional list offer them (<c>pickerOrder</c>).</summary>
     public static IReadOnlyList<string> PickerOrder => CourseConfiguration.KnownDeployTargetTypes;
 
     /// <summary>
@@ -79,6 +86,10 @@ public static class PublishingDestinations
     /// <summary>Whether the Cloudflare caption belongs on screen: wherever Cloudflare Pages is configured, primary or additional.</summary>
     public static bool ShowsCloudflareCaption(string primary, IEnumerable<string> additional) =>
         primary == "cloudflare_pages" || additional.Contains("cloudflare_pages");
+
+    /// <summary>Whether the GitHub Pages caption belongs on screen: wherever GitHub Pages is configured, primary or additional.</summary>
+    public static bool ShowsGitHubPagesCaption(string primary, IEnumerable<string> additional) =>
+        primary == "github_pages" || additional.Contains("github_pages");
 
     /// <summary>
     /// <see cref="NetlifyScheduleNote"/> when these SAVED settings deploy to

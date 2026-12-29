@@ -98,8 +98,9 @@ internal static class UndoHeldByZip
         foreach (UndoOp op in step.Ops)
         {
             if (op.HeldBy is not null || op.Kind == UndoOp.ReplaceContents) return true;
-            // #1071 D2b: a deploy's folder leg keeps what it replaced in a folder of its own in the held place.
-            if (op.Kind == UndoOp.FolderDeploy && op.KeptIn is not null) return true;
+            // #1071 D2b: a deploy's folder leg keeps what it replaced in a folder
+            // of its own in the held place; so does its GitHub Pages leg (#669).
+            if (op.Kind is UndoOp.FolderDeploy or UndoOp.External && op.KeptIn is not null) return true;
         }
         return false;
     }
@@ -395,7 +396,8 @@ internal static class UndoHeldByZip
             // A deploy's folder leg keeps what it replaced in a folder of its
             // own in the held place (#1071 D2b, the mac's D3a), made by
             // deploy.ps1 --keep-replaced-in for that step alone: it goes with it.
-            if (op.Kind == UndoOp.FolderDeploy && op.KeptIn is { } keptIn && IsInTheHeldPlace(keptIn))
+            // So does a GitHub Pages leg's (#669).
+            if (op.Kind is UndoOp.FolderDeploy or UndoOp.External && op.KeptIn is { } keptIn && IsInTheHeldPlace(keptIn))
             {
                 string keptPath = UndoDoor.FullPath(root, keptIn);
                 UndoFolderDeploy.DeleteTheKeptFolder(keptPath);

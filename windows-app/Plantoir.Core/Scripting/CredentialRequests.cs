@@ -72,6 +72,34 @@ public static class CredentialRequests
             "Copy the long code Cloudflare shows you — it is only shown once — and paste it below."
         ]);
 
+    /// <summary>
+    /// GitHub's token, as page thirty-nine has its sheet (#669, ruling 303.3:
+    /// <c>shared-rules.json</c>, <c>githubPages.words</c>). Its link is of the day
+    /// this program started; <see cref="GitHubTokenOn"/> gives any day's.
+    /// </summary>
+    public static readonly CredentialRequest GitHubToken = GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today));
+
+    /// <summary>The same sheet on a day: its link carries the end date to fill in.</summary>
+    public static CredentialRequest GitHubTokenOn(DateOnly today) => new(
+        Name: "githubToken",
+        Title: "Add your GitHub token",
+        Explanation: "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.\n\n" +
+                     "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.\n\n" +
+                     "This token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password.",
+        FieldLabel: "GitHub token",
+        IsSecret: true,
+        LinkAddress: GitHubTokenLink.Address(today),
+        LinkTitle: "Open GitHub’s token page, filled in",
+        Steps:
+        [
+            "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. " +
+            "After that date, deploys stop until you make a new token.",
+            "Under “Repository access”, choose “All repositories”.",
+            "Choose “Generate token”.",
+            "Copy the long code GitHub shows you before you leave that page.",
+            "Paste it below."
+        ]);
+
     public static readonly CredentialRequest CloudflareAccountID = new(
         Name: "cloudflareAccountID",
         Title: "One more thing from Cloudflare",
@@ -190,6 +218,8 @@ public static class CredentialRequests
             return CloudflareAccountID;
         if (lower.Contains("cloudflare") && lower.Contains("token"))
             return CloudflareToken;
+        if (lower.Contains("github") && lower.Contains("token"))
+            return GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today));
         return null;
     }
 }

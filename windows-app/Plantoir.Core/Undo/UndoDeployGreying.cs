@@ -161,6 +161,7 @@ internal static class UndoDeployTokens
         {
             "netlify" => UndoWebsiteSecrets.NetlifyTokenTarget,
             "cloudflare_pages" => UndoWebsiteSecrets.CloudflareTokenTarget,
+            UndoDeployStep.GitHubPages => UndoWebsiteSecrets.GitHubTokenTarget,
             _ => null,
         };
         if (target is null) return null;
