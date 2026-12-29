@@ -902,6 +902,142 @@ ROW_CHECKS.quiz = async ({ page }) => {
   return { ok: "a wrong choice, then the right one, each answered in the contract's words" }
 }
 
+// Every kind of drawing on the Quiz Diagrams page (#511), in the order the page
+// has them in each of its places: what draws it, what search reads of it, and
+// what search must never read. A Mermaid diagram has no description, and its
+// lines are in search on every page, so nothing is asked of its words.
+const QUIZ_DRAWINGS = [
+  { name: "the diagram", find: ".pl-tikz", at: 0, described: "A right triangle with its longest side named", never: "zebra" },
+  { name: "the circuit", find: ".pl-tikz", at: 1, described: "A battery and a resistor in one loop", never: "giraffe" },
+  { name: "the graph", find: ".pl-functionplot", at: 0, described: "A line going up", never: "3.25" },
+  { name: "the statistical plot", find: ".pl-statplot", at: 0, described: "Dot plot: Pets. Pets at home.", never: "5, 6, 6" },
+  { name: "the Mermaid diagram", find: "code.mermaid", at: 0 },
+  { name: "the pie chart", find: "code.mermaid", at: 1 },
+]
+
+ROW_CHECKS["quiz drawings"] = async ({ page }) => {
+  // Each drawing as it is seen in one place: its size, its marks that take up
+  // room themselves, and whether anything around it cuts it off.
+  const look = ({ place, kinds }) => {
+    const article = document.querySelector("article")
+    const quizzes = article.querySelectorAll(".plantoir-quiz")
+    const holder = { outside: article, question: quizzes[0], choice: quizzes[1], explanation: quizzes[2]?.querySelector(".plantoir-quiz-explain") }[place]
+    if (!holder) return null
+    const seen = []
+    for (const kind of kinds) {
+      const all = Array.from(holder.querySelectorAll(kind.find)).filter((one) => place !== "outside" || one.closest(".plantoir-quiz") === null)
+      const drawing = all[kind.at]
+      const svg = kind.find === ".pl-functionplot" ? drawing?.querySelector(".pl-plot svg") : drawing?.querySelector("svg")
+      if (!svg) { seen.push(null); continue }
+      const box = svg.getBoundingClientRect()
+      let marks = 0
+      for (const mark of svg.querySelectorAll("path, line, polyline, polygon, rect, circle, ellipse, text, use, foreignObject")) {
+        const r = mark.getBoundingClientRect()
+        if ((r.width > 0 || r.height > 0) && getComputedStyle(mark).visibility !== "hidden") marks += 1
+      }
+      let cut = false
+      for (let around = drawing.parentElement; around && around !== article; around = around.parentElement) {
+        if (getComputedStyle(around).overflowY !== "hidden") continue
+        const outer = around.getBoundingClientRect()
+        if (box.bottom > outer.bottom + 1 || box.top < outer.top - 1) cut = true
+      }
+      const quiz = drawing.closest(".plantoir-quiz")?.getBoundingClientRect()
+      const past = quiz !== undefined && (box.right > quiz.right + 1 || box.left < quiz.left - 1)
+      seen.push({ width: box.width, height: box.height, marks, cut, past, inChoice: drawing.closest(".plantoir-quiz-choice") !== null })
+    }
+    return seen
+  }
+  // A graph is drawn when it comes into view, so each is brought there, at
+  // once: the site scrolls smoothly, and the next step would stop it short.
+  const seenIn = async (place) => {
+    let seen = null
+    for (let tries = 0; tries < 60; tries += 1) {
+      seen = await page.evaluate(look, { place, kinds: QUIZ_DRAWINGS })
+      if (seen !== null && seen.every((one) => one !== null && one.width > 0 && one.marks > 0)) return seen
+      await page.evaluate((step) => {
+        const graphs = document.querySelectorAll("article .pl-functionplot")
+        graphs[step % graphs.length]?.scrollIntoView({ block: "center", behavior: "instant" })
+      }, tries)
+      await page.waitForTimeout(250)
+    }
+    return seen
+  }
+  const outside = await seenIn("outside")
+  for (const [index, kind] of QUIZ_DRAWINGS.entries()) {
+    if (!outside?.[index]?.marks) return { fail: `${kind.name} outside a quiz is not drawn` }
+  }
+  const early = await page.evaluate(look, { place: "explanation", kinds: QUIZ_DRAWINGS })
+  if (early === null) return { fail: "there is no explanation on the page" }
+  if (early.some((one) => one !== null && one.width > 0)) return { fail: "a drawing in an explanation was seen before Check was pressed" }
+  const quizzes = page.locator("article .plantoir-quiz")
+  const answer = async (index, words) => {
+    const quiz = quizzes.nth(index)
+    await quiz.locator(".plantoir-quiz-choice").filter({ hasText: words }).locator("input").first().click({ timeout: 10000 })
+    await quiz.locator(".plantoir-quiz-check").click({ timeout: 10000 })
+    return ((await quiz.locator(".plantoir-quiz-feedback").textContent({ timeout: 5000 })) ?? "").trim()
+  }
+  for (const [index, words] of [[1, "Drawing 2"], [2, "Three"]]) {
+    const said = await answer(index, words)
+    if (said !== QUIZ_WORDS.right) return { fail: `the right choice did not answer with quizCallouts.words.site.right: it said "${said}"` }
+  }
+  const problems = []
+  for (const place of ["question", "choice", "explanation"]) {
+    const where = place === "explanation" ? "in an explanation" : `in a ${place}`
+    const seen = await seenIn(place)
+    for (const [index, kind] of QUIZ_DRAWINGS.entries()) {
+      const here = seen?.[index]
+      const there = outside[index]
+      if (!here) { problems.push(`${kind.name} ${where} is not drawn`); continue }
+      if (here.marks !== there.marks) { problems.push(`${kind.name} ${where} has ${here.marks} of its ${there.marks} marks`); continue }
+      if (here.inChoice !== (place === "choice")) problems.push(`${kind.name} ${where} is not where it was written`)
+      if (here.cut) problems.push(`${kind.name} ${where} is cut off`)
+      if (here.past) problems.push(`${kind.name} ${where} reaches past its quiz`)
+      const shape = (here.width / here.height) / (there.width / there.height)
+      if (shape < 0.9 || shape > 1.1) problems.push(`${kind.name} ${where} has lost its shape (${Math.round(here.width)} by ${Math.round(here.height)} px, against ${Math.round(there.width)} by ${Math.round(there.height)} outside a quiz)`)
+    }
+  }
+  const found = await page.evaluate(async () => {
+    const script = document.querySelector('script[src$="postscript.js"], script[src$="prescript.js"]')
+    const index = await (await fetch(new URL("static/contentIndex.json", script.src))).json()
+    return Object.values(index).find((one) => one.title === "Quiz Diagrams")?.content ?? ""
+  })
+  for (const kind of QUIZ_DRAWINGS) {
+    if (kind.described === undefined) continue
+    if (!found.includes(kind.described)) problems.push(`${kind.name}'s description is not in search`)
+    if (found.includes(kind.never)) problems.push(`${kind.name}'s own words are in search ("${kind.never}")`)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `${QUIZ_DRAWINGS.length} kinds of drawing, each seen in a question, a choice and an explanation as it is outside a quiz (${outside.map((one) => one.marks).join(", ")} marks), and search has their descriptions alone` }
+}
+
+ROW_CHECKS["quiz stays put"] = async ({ page }) => {
+  // How many of the page's diagrams have their words, each word with room.
+  const worded = () => {
+    let count = 0
+    for (const code of document.querySelectorAll("article code.mermaid")) {
+      const labels = Array.from(code.querySelectorAll("svg foreignObject"))
+      const seen = labels.filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent))
+      if (seen.length >= 2) count += 1
+    }
+    return count
+  }
+  if (!(await waitInPage(page, worded, 30000))) return { fail: "the tall diagram is not drawn" }
+  const quiz = page.locator("article .plantoir-quiz").last()
+  await quiz.evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }))
+  await quiz.locator("input").first().click({ timeout: 10000 })
+  const top = () => quiz.evaluate((one) => Math.round(one.getBoundingClientRect().top))
+  const before = await top()
+  await quiz.locator(".plantoir-quiz-check").click({ timeout: 10000 })
+  const drawn = await waitInPage(page, () => {
+    const labels = document.querySelectorAll("article .plantoir-quiz-explain:not([hidden]) code.mermaid svg foreignObject")
+    return Array.from(labels).filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent)).length >= 2
+  }, 15000)
+  const after = await top()
+  if (!drawn) return { fail: "the diagram in the explanation has no words" }
+  if (Math.abs(after - before) > 4) return { fail: `the quiz moved in the window when Check was pressed: from ${before} to ${after} px` }
+  return { ok: `Check pressed, the explanation's diagram drawn with its words, and the quiz at ${after} px in the window, from ${before}` }
+}
+
 ROW_CHECKS.tasks = async ({ page, context, record, base }) => {
   const box = page.locator("input.plantoir-task").first()
   try {

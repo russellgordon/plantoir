@@ -118,6 +118,50 @@ def quiz_answers(site: Path) -> str:
     return "the quiz's answer marks stripped"
 
 
+def quiz_drawing_empty(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-empty.js",
+               "document.addEventListener('DOMContentLoaded', () => { "
+               "document.querySelectorAll('.plantoir-quiz-choice .pl-tikz svg')[1].replaceChildren() })\n")
+    return "the circuit in a choice emptied, its size kept"
+
+
+def quiz_drawing_squashed(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-squashed.js",
+               "document.addEventListener('DOMContentLoaded', () => { "
+               "const svg = document.querySelector('.plantoir-quiz-explain .pl-tikz svg'); "
+               "svg.style.setProperty('height', '20px', 'important'); "
+               "svg.setAttribute('preserveAspectRatio', 'none') })\n")
+    return "a diagram in an explanation given a height of 20 px"
+
+
+def quiz_drawing_in_search(site: Path) -> str:
+    path = site / "static" / "contentIndex.json"
+    text = path.read_text(encoding="utf-8")
+    if text.count("plantoir-quiz-diagrams-511") == 0:
+        raise SystemExit("sabotage: the Quiz Diagrams page is not in the search file")
+    path.write_text(text.replace("plantoir-quiz-diagrams-511", "plantoir-quiz-diagrams-511 zebra"), encoding="utf-8")
+    return "a diagram's lettering put in the search file"
+
+
+def quiz_drawing_wordless(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-wordless.js",
+               "document.addEventListener('click', (event) => {\n"
+               "  if (!event.target.closest('.plantoir-quiz-check')) return\n"
+               "  const hidden = new Map()\n"
+               "  for (const code of document.querySelectorAll('.plantoir-quiz-explain[hidden] code.mermaid')) hidden.set(code, code.innerHTML)\n"
+               "  window.mermaid.run = async ({ nodes }) => { for (const code of nodes) code.innerHTML = hidden.get(code) }\n"
+               "}, true)\n")
+    return "an explanation's diagrams put back as they were drawn while hidden"
+
+
+def quiz_page_redrawn(site: Path) -> str:
+    add_script(site, "Quiz Last", "quiz-page-redrawn.js",
+               "document.addEventListener('click', (event) => { "
+               "if (event.target.closest('.plantoir-quiz-check')) "
+               "document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: 'light' } })) })\n")
+    return "every diagram on the page drawn again when Check is pressed"
+
+
 def task_key(site: Path) -> str:
     add_script(site, "Tasks", "task-key.js",
                "document.addEventListener('DOMContentLoaded', () => {\n"
@@ -663,6 +707,11 @@ DOERS = {
     "python wasm type": python_wasm_type,
     "swift program": swift_program,
     "quiz answers": quiz_answers,
+    "quiz drawing empty": quiz_drawing_empty,
+    "quiz drawing squashed": quiz_drawing_squashed,
+    "quiz drawing in search": quiz_drawing_in_search,
+    "quiz drawing wordless": quiz_drawing_wordless,
+    "quiz page redrawn": quiz_page_redrawn,
     "task key": task_key,
     "progress manifest": progress_manifest,
     "geogebra file": geogebra_file,
