@@ -42,7 +42,6 @@
   {"phrase": "3D model", "pages": ["models-3d"], "why": "As above, singular."},
   {"phrase": "models", "pages": ["models-3d"], "why": "3D models throughout (#691), never a language model."},
   {"phrase": "model", "pages": ["models-3d"], "why": "As above, singular."},
-  {"phrase": "Control on a Mac", "pages": ["models-3d"], "why": "The key a STUDENT holds on a class website, who may be at either kind of computer whatever the teacher has (#1237), so both keys are named in every copy of the page."},
   {"phrase": "Python", "pages": ["code-blocks", "subject-mathematics"], "why": "Python is the language of the code these pages show (the ready-made courses' code blocks, MTH1W's Coding pages); it is what a teacher writes, not the machinery that runs anything."},
   {"phrase": "Getting Started with Python", "pages": ["subject-science"], "why": "The name of SNC1W's own page in Tutorials, which shows programs for students to read; a page's name is quoted as the course has it."},
   {"phrase": "Models", "pages": ["subject-canadian-and-world-studies"], "why": "Models is the name of a folder in the ready-made course CIA4U (its pages are economic models such as Supply and Demand); it is not a language model."},

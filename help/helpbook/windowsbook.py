@@ -34,12 +34,12 @@ PAGES_FILE = "pages.json"
 # What only a Mac has, or what only a Mac calls it. Not here: "iCloud",
 # "Terminal" and "MacBook" (iCloud Drive and a Terminal are on Windows too, and
 # a MacBook is a thing a PC's user may name), "menu bar", "Escape" and "Delete"
-# (Plantoir's window and a PC's keyboard have them), "Command or Ctrl" and
-# "Control on a Mac" (a student on any computer) and "Command Prompt".
+# (Plantoir's window and a PC's keyboard have them), "Command or Ctrl" (a
+# student on any computer) and "Command Prompt".
 MAC_WORDS = re.compile(
     "|".join(
         [
-            r"(?<!\bControl on a )\bMac\b",
+            r"\bMac\b",
             r"\bmacOS\b",
             r"\bFinder\b",
             r"\bSystem (?:Settings|Preferences)\b",
