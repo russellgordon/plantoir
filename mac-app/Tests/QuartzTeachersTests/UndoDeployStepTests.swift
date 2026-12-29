@@ -101,8 +101,9 @@ final class UndoDeployStepTests: XCTestCase {
 
     /// A stand-in `deploy.sh`: writes down the words it was given, then for
     /// its destination (`leg-<destination>.*` beside it) waits for a go file
-    /// if told to, exits non-zero if told to (printing its line first, so
-    /// a failed leg's line is there to be wrongly read), else writes its fragment,
+    /// if told to, exits non-zero if told to (printing its line first only
+    /// when told that it `wentout`, as the real one does; waiting to be
+    /// cancelled after it when told to `linger`), else writes its fragment,
     /// makes the change to a folder destination (keeping what it replaces
     /// where `--keep-replaced-in` says), writes a site record if told to,
     /// and prints its line.
@@ -132,7 +133,8 @@ final class UndoDeployStepTests: XCTestCase {
         if [[ "$code" != "0" && -f "$leg.keepfirst" && -n "$kept" ]]; then
           mkdir -p "$kept" && cp -p "$folder/index.html" "$kept/index.html"
         fi
-        if [[ "$code" != "0" && -f "$leg.line" ]]; then cat "$leg.line"; echo; fi
+        if [[ "$code" != "0" && -f "$leg.wentout" ]]; then cat "$leg.line"; echo; fi
+        [[ -f "$leg.linger" ]] && exec sleep 60
         [[ "$code" == "0" ]] || exit "$code"
         if [[ "$dest" == "local_folder" ]]; then
           keptok=""
@@ -181,9 +183,9 @@ final class UndoDeployStepTests: XCTestCase {
 
     func deploy(
         to destinations: [CourseConfiguration.DeployDestination],
-        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
+        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey),
+        runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
     ) async throws {
-        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
         await runner.run(
             course: try course(),
             sectionNumber: 1,
@@ -454,6 +456,73 @@ final class UndoDeployStepTests: XCTestCase {
         try tell("netlify", "exit", "1")
         try tell("cloudflare_pages", "exit", "1")
         try await deploy(to: [netlify, cloudflare])
+        XCTAssertEqual(try steps().count, 0)
+    }
+
+    /// Returns once the run's shown leg has printed its line.
+    func waitForTheLine(of runner: MultiDestinationDeployRunner) async {
+        while runner.activeRunner.deployReplacedLines.isEmpty {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                withObservationTracking {
+                    _ = runner.activeRunner.deployReplacedLines
+                } onChange: {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    /// #1136: a Cancel after Cloudflare's website has gone out, while old
+    /// versions are being deleted: the deploy is a step, and the next
+    /// destination is never started.
+    func testACancelAfterTheWebsiteHasGoneOutKeepsTheStep() async throws {
+        try tell("cloudflare_pages", "line", UndoDeployStepTests.cloudflareLine)
+        try tell("cloudflare_pages", "exit", "130")
+        try tell("cloudflare_pages", "wentout", "yes")
+        try tell("cloudflare_pages", "linger", "yes")
+        try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
+        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
+        let destinations: [CourseConfiguration.DeployDestination] = [cloudflare, netlify]
+        let run: Task<Void, any Error> = Task { @MainActor in
+            try await deploy(to: destinations, runner: runner)
+        }
+        await waitForTheLine(of: runner)
+        runner.cancel()
+        try await run.value
+        XCTAssertTrue(runner.wasCancelled)
+        let step: UndoStep = try XCTUnwrap(try steps().first, "the deploy that went out is a step")
+        let website: [UndoOp] = websiteOps(in: step)
+        XCTAssertEqual(website.count, 1)
+        XCTAssertEqual(website.first?.target, "website:ICS3U/section1/cloudflare_pages")
+        XCTAssertFalse(paths(in: step).contains(UndoDeployStepTests.stampPath), "Netlify never got the site")
+    }
+
+    /// #1136: with one destination, every website has gone out, so the
+    /// section is stamped as deployed too, whatever the shell's ending.
+    func testAWebsiteThatWentOutIsDeployedHoweverItsRunEnded() async throws {
+        try tell("cloudflare_pages", "line", UndoDeployStepTests.cloudflareLine)
+        try tell("cloudflare_pages", "exit", "130")
+        try tell("cloudflare_pages", "wentout", "yes")
+        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
+        try await deploy(to: [cloudflare], runner: runner)
+        XCTAssertTrue(runner.outcome.allSucceeded)
+        let step: UndoStep = try XCTUnwrap(try steps().first)
+        XCTAssertEqual(websiteOps(in: step).count, 1)
+        XCTAssertTrue(paths(in: step).contains(UndoDeployStepTests.stampPath))
+    }
+
+    /// #1136: a folder is judged by its run's ending alone, line or no line.
+    func testAFolderWhoseRunFailedIsNotDeployedByItsLine() async throws {
+        try tell(
+            "local_folder", "line",
+            "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"local_folder\",\"before\":null,"
+                + "\"after\":null,\"kept\":null,\"added\":[]}"
+        )
+        try tell("local_folder", "exit", "130")
+        try tell("local_folder", "wentout", "yes")
+        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
+        try await deploy(to: [folder], runner: runner)
+        XCTAssertFalse(runner.outcome.allSucceeded)
         XCTAssertEqual(try steps().count, 0)
     }
 

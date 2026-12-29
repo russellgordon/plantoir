@@ -1908,6 +1908,12 @@ and now names the second and the third, which never got the site either (the
 contract case "stopped during the second of three", #1009's fourth review). A
 stop in the first of two legs now lists the second as not deployed too, which
 is never said, since no leg went out.
+A web host's destination counts as deployed once its run has printed
+`PLANTOIR_DEPLOY_REPLACED:`, however the run then ended (#1136): the line comes
+only after the website has gone out, and `deploy.py` may go on for about ten
+seconds deleting old Cloudflare versions. A Cancel there keeps the deploy's
+Undo step, and no later destination starts. A folder is judged by its run's
+ending alone.
 Rejected: one setting for both (above), and
 Xcode's "Reset all questions" button, which says nothing about which
 question it brings back.

@@ -471,9 +471,15 @@ class MultiDestinationDeployRunner {
             }
             let deployed: Bool = await runner.waitUntilFinished()
             legs[index].isFinished = true
-            legs[index].succeeded = deployed
-            legs[index].neededAnAnswer = !deployed && unattended && runner.lastExitCode == 3
-            if !deployed {
+            // A web host's line is printed only once its website has gone
+            // out, so however the run then ended (a Cancel while old versions
+            // are being deleted, #1136) it is deployed, and Undo needs its
+            // step. A folder is judged by the ending alone.
+            let wentOut: Bool = destination.type != "local_folder" && !runner.deployReplacedLines.isEmpty
+            let succeeded: Bool = deployed || wentOut
+            legs[index].succeeded = succeeded
+            legs[index].neededAnAnswer = !succeeded && unattended && runner.lastExitCode == 3
+            if !succeeded {
                 legs[index].refusedWhileItsSectionDeploys = FailureExplainer.sectionDeployRefusal(
                     in: runner.transcript.recentText(maximumCharacters: 8000)
                 )

@@ -2132,7 +2132,8 @@ holds both apps' Undo constants to the same key.
   about 10 seconds, the list included; an error is passed over, and what is
   left is tried again after the next deploy.
 - **A Cancel in those seconds only stops the deleting.** The website has gone
-  out, so `deploy.py` ends 0 and the Mac app makes the deploy's Undo step.
+  out, so `deploy.py` ends 0 and the Mac app makes the deploy's Undo step (it
+  goes by the machine line, whatever the ending: 09).
   `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
   gets the same Cancel and would end 130 by itself. On Windows a cancelled
   destination still counts as not deployed
