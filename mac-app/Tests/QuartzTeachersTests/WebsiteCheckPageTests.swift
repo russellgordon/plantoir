@@ -268,9 +268,9 @@ final class WebsiteCheckPageTests: XCTestCase {
 
     /// Plantoir tries a page again before it says anything (page thirty-eight).
     func testWhatIsBrokenOnceAndWorksTheNextTimeIsNoProblem() async throws {
-        let video: String = "<iframe class=\"plantoir-video vimeo\" src=\"./player/76979871\"></iframe>"
+        let video: String = "<iframe class=\"plantoir-video youtube\" src=\"./player/WUvTyaaNkzM\"></iframe>"
         let request: WebsiteCheckRun.Request = try await makeRequest(
-            pages: ["Welcome": video], files: ["player/76979871.html": Data("<!doctype html>".utf8)]
+            pages: ["Welcome": video], files: ["player/WUvTyaaNkzM.html": Data("<!doctype html>".utf8)]
         )
         let run: WebsiteCheckRun = WebsiteCheckRun()
         run.start(request, tools: try tools(videoAnswers: [404, 200])) {}

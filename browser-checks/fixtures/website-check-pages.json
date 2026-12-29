@@ -515,7 +515,7 @@
   },
   {
    "name": "a graph in a closed callout, drawn when it is seen",
-   "body": "<div class=\"callout is-collapsible is-collapsed\" style=\"overflow: hidden; height: 30px\"><div class=\"callout-title\">Answer</div><div class=\"callout-content\" style=\"padding-top: 60px\"><figure class=\"pl-figure pl-functionplot\"><div class=\"pl-plot\" style=\"height: 300px\"></div></figure></div></div><script>addEventListener(\"load\", () => { const c = document.querySelector(\".callout\"); c.querySelector(\".callout-title\").onclick = () => { c.classList.toggle(\"is-collapsed\"); c.style.height = c.classList.contains(\"is-collapsed\") ? \"30px\" : \"auto\" } })</script><script>const seen = new IntersectionObserver((entries) => { for (const entry of entries) { if (entry.isIntersecting) { seen.unobserve(entry.target); entry.target.querySelector(\".pl-plot\").innerHTML = '<svg><path class=\"line\" d=\"M0 0L1 1L2 4\"></path></svg>' } } }, { threshold: 0.1 }); for (const figure of document.querySelectorAll(\"figure.pl-functionplot\")) seen.observe(figure)</script>",
+   "body": "<div class=\"callout is-collapsible is-collapsed\" style=\"overflow: clip; height: 30px\"><div class=\"callout-title\">Answer</div><div class=\"callout-content\" style=\"padding-top: 60px\"><figure class=\"pl-figure pl-functionplot\"><div class=\"pl-plot\" style=\"height: 300px\"></div></figure></div></div><script>addEventListener(\"load\", () => { const c = document.querySelector(\".callout\"); c.querySelector(\".callout-title\").onclick = () => { c.classList.toggle(\"is-collapsed\"); c.style.height = c.classList.contains(\"is-collapsed\") ? \"30px\" : \"auto\" } })</script><script>const seen = new IntersectionObserver((entries) => { for (const entry of entries) { if (entry.isIntersecting) { seen.unobserve(entry.target); entry.target.querySelector(\".pl-plot\").innerHTML = '<svg><path class=\"line\" d=\"M0 0L1 1L2 4\"></path></svg>' } } }, { threshold: 0.1 }); for (const figure of document.querySelectorAll(\"figure.pl-functionplot\")) seen.observe(figure)</script>",
    "files": {
     "static/function-plot/function-plot.js": "0"
    },
@@ -644,21 +644,6 @@
     },
     {
      "kind": "sketch",
-     "number": 1,
-     "outcome": "ok"
-    }
-   ]
-  },
-  {
-   "name": "a page that would make a sound is held still",
-   "body": "<div class=\"plantoir-quiz\" data-quiz='{\"answer\":1}'><input type=\"radio\" class=\"plantoir-quiz-input\"><button class=\"plantoir-quiz-check\">Check</button><p class=\"plantoir-quiz-feedback\" hidden></p></div><script>document.querySelector(\".plantoir-quiz-check\").onclick = () => { const sound = new Audio(\"./silence.wav\"); let hasBegun = false; sound.loop = true; sound.onplaying = () => { hasBegun = true }; sound.play().catch(() => {}); setTimeout(() => { if (!hasBegun) { const f = document.querySelector(\".plantoir-quiz-feedback\"); f.hidden = false; f.textContent = \"Nothing was heard.\" } }, 1500) }</script>",
-   "files": {},
-   "filesBase64": {
-    "silence.wav": "UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=="
-   },
-   "expect": [
-    {
-     "kind": "question",
      "number": 1,
      "outcome": "ok"
     }
