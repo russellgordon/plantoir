@@ -3218,6 +3218,7 @@
       "Example Course installed to" : "shared-python",
       "EXAMPLE_COURSE_CODE=" : "shared-python",
       "Getting this folder's website builder ready" : "launcher",
+      "GitHub repository" : "shared-python",
       "Host timezone offset" : "launcher",
       "Installing dependencies" : "shared-python",
       "Launching Quartz preview" : "shared-python",
@@ -3232,6 +3233,7 @@
       "to a folder" : "launcher",
       "Updated pageTitle" : "shared-python",
       "Uploading the built site" : "shared-python",
+      "Waiting for GitHub to put the new version up" : "shared-python",
       "Welcome to the Course Setup Script" : "shared-python"
     }
   },
