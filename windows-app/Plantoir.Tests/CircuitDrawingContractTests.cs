@@ -71,12 +71,16 @@ public sealed class CircuitDrawingContractTests : IDisposable
 
     [Theory]
     [InlineData("blob:http://127.0.0.1:8091/3f0c", true)]
+    [InlineData("blob:http://localhost:8091/3f0c", true)]
+    [InlineData("blob:http://127.0.0.1:8101/3f0c", false)]
+    [InlineData("blob:https://example.com/3f0c", false)]
+    [InlineData("blob:null/3f0c", false)]
     [InlineData("data:image/png;base64,AAAA", true)]
     [InlineData("http://127.0.0.1:8091/Media/Handout.pdf", false)]
     [InlineData("https://example.com/Handout.pdf", false)]
     [InlineData(null, false)]
     public void OnlyAFileMadeInThePageAsksWhereToSave(string? address, bool asks) =>
-        Assert.Equal(asks, CircuitDrawing.WasMadeInThePage(address));
+        Assert.Equal(asks, CircuitDrawing.WasMadeInThePage(address, Root));
 
     [Fact]
     public void SavingStartsInMediaThenTheCourseThenNowhere()
@@ -104,6 +108,7 @@ public sealed class CircuitDrawingContractTests : IDisposable
         int opens = pane.IndexOf("NavigateAsAppAsync(CircuitDrawing.PageOn(root))", StringComparison.Ordinal);
         Assert.True(same >= 0 && opens > same, "a circuit half drawn is not left alone");
 
+        Assert.Contains("if (!CircuitDrawing.WasMadeInThePage(args.DownloadOperation.Uri, root)) return;", pane);
         int held = pane.IndexOf("var held = args.GetDeferral();", StringComparison.Ordinal);
         int asked = pane.IndexOf("await SaveDialog.AskAsync(", StringComparison.Ordinal);
         Assert.True(held >= 0 && asked > held, "the download is not held before the teacher is asked");

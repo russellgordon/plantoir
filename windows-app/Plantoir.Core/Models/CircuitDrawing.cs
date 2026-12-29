@@ -36,10 +36,14 @@ public static class CircuitDrawing
     /// <summary>Whether <paramref name="shown"/> is the drawing page of the preview at <paramref name="root"/>.</summary>
     public static bool IsTheDrawingPage(string? shown, Uri root) =>
         Uri.TryCreate(shown, UriKind.Absolute, out var page)
-        && page.Scheme is "http" or "https"
-        && PreviewStartPage.SameMachine(page.Host, root.Host)
-        && page.Port == root.Port
+        && IsOnThePreview(page, root)
         && IsItsPath(page.AbsolutePath);
+
+    /// <summary>Whether <paramref name="page"/> is served by the preview whose front page is <paramref name="root"/>.</summary>
+    private static bool IsOnThePreview(Uri page, Uri root) =>
+        page.Scheme is "http" or "https"
+        && PreviewStartPage.SameMachine(page.Host, root.Host)
+        && page.Port == root.Port;
 
     /// <summary>Whether a path below the preview's front page is the drawing page's.</summary>
     internal static bool IsItsPath(string path) =>
@@ -48,15 +52,21 @@ public static class CircuitDrawing
     // ---- Saving (drawingPage.saving) ----
 
     /// <summary>
-    /// Whether a download is a file made in the page itself, as every file of
-    /// the simulator's is, on the drawing page or in a circuit on a page of
-    /// the preview. A file the website holds, such as a handout a page links
-    /// to, is not one, and downloads as it always has.
+    /// Whether a download is a file made in a page of the preview at
+    /// <paramref name="root"/>, as every file of the simulator's is, on the
+    /// drawing page or in a circuit on a page. A file the website holds, such
+    /// as a handout a page links to, is not one, nor is a file made by another
+    /// website shown in a frame: those download as they always have. A
+    /// <c>blob:</c> address says which site made it; a <c>data:</c> one says none.
     /// </summary>
-    public static bool WasMadeInThePage(string? address) =>
-        address is not null
-        && (address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)
-            || address.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
+    public static bool WasMadeInThePage(string? address, Uri root)
+    {
+        if (address is null) return false;
+        if (address.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return true;
+        return address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)
+            && Uri.TryCreate(address["blob:".Length..], UriKind.Absolute, out var maker)
+            && IsOnThePreview(maker, root);
+    }
 
     /// <summary>
     /// The folder the save dialog starts in: the course's Media, the course's

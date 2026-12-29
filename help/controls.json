@@ -3527,7 +3527,8 @@
    },
    "windows": {
     "label": "Circuit",
-    "say": "shared-rules#sectionProblems.kinds[17].label"
+    "say": "shared-rules#sectionProblems.kinds[17].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
   "problemsTabKindFileTooLarge": {

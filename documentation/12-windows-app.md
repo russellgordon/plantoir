@@ -14397,8 +14397,9 @@ no npm packages, so `audit-runtime.ps1` has no tree of it to audit.
 `NativeCircuitsTests` holds the files to the pin. Section > Draw a Circuit
 opens it from the section's own preview, which answers
 `/plantoir/draw-a-circuit/` without writing anything into the site. The
-simulator saves by downloading a file it made in the page (a `blob:` or
-`data:` address), and `SectionDetailView.Circuits.cs` holds such a download by
+simulator saves by downloading a file it made in the page (a `blob:` address
+of the preview's own, or a `data:` one; another website's `blob:` in a frame
+downloads as before), and `SectionDetailView.Circuits.cs` holds such a download by
 its deferral until the teacher answers a Save As dialog that starts in the
 course's Media. WinUI's `FileSavePicker` can start only in one of Windows' own
 places, so `SaveDialog.cs` asks the shell's `IFileDialog`. Written on the Mac

@@ -39,9 +39,10 @@ public sealed partial class SectionDetailView
     private void AskWhereToSaveACircuit()
     {
         if (Preview.CoreWebView2 is not { } core) return;
-        core.DownloadStarting += (_, args) =>
+        core.DownloadStarting += (sender, args) =>
         {
-            if (_isTornDown || !CircuitDrawing.WasMadeInThePage(args.DownloadOperation.Uri)) return;
+            if (_isTornDown || _previewUrl is not { } root) return;
+            if (!CircuitDrawing.WasMadeInThePage(args.DownloadOperation.Uri, root)) return;
             _ = SaveWhereTheTeacherChoosesAsync(args);
         };
     }
@@ -68,7 +69,7 @@ public sealed partial class SectionDetailView
                 return;
             }
             args.ResultFilePath = chosen;
-            args.DownloadOperation.StateChanged += (operation, _) =>
+            args.DownloadOperation.StateChanged += (operation, change) =>
             {
                 if (operation.State == CoreWebView2DownloadState.Interrupted) _ = SayTheCircuitWasNotSavedAsync();
             };
