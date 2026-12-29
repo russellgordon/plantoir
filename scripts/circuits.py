@@ -62,6 +62,9 @@ LANGUAGE = "circuit"
 ENGINE = "circuitjs"
 WORKSPACE = "plantoir-circuits"
 SITE_FOLDER = "circuit-files"
+# How many parts a problem names. No more are looked for: a file of nothing but
+# unknown parts otherwise held the build for a minute.
+NAMED_PARTS = 3
 
 
 def rules(*keys):
@@ -188,7 +191,7 @@ def _megabytes(count: int) -> str:
 
 
 def _some(names: list) -> str:
-    return ", ".join(names[:3])
+    return ", ".join(names[:NAMED_PARTS])
 
 
 def circuit_problem(text: str, parts: dict) -> dict:
@@ -210,7 +213,7 @@ def circuit_problem(text: str, parts: dict) -> dict:
         for part in root:
             if part.tag == "adj":
                 sliders = True
-            if part.tag not in parts["tags"] and part.tag not in unknown:
+            if len(unknown) < NAMED_PARTS and part.tag not in parts["tags"] and part.tag not in unknown:
                 unknown.append(part.tag)
     elif text.startswith("$"):
         for line in text.splitlines():
@@ -223,7 +226,7 @@ def circuit_problem(text: str, parts: dict) -> dict:
             # A line the simulator starts with a letter is known by that letter alone.
             if not kind.isdigit():
                 kind = kind[0]
-            if kind not in parts["lines"] and kind not in unknown:
+            if len(unknown) < NAMED_PARTS and kind not in parts["lines"] and kind not in unknown:
                 unknown.append(kind)
     else:
         return {"reason": "notACircuit"}

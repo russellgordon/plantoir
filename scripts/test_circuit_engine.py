@@ -13,9 +13,11 @@ checks what the image really carries. Stdlib only. Run with:
     python3 scripts/test_circuit_engine.py
 """
 import hashlib
+import html
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -37,6 +39,10 @@ def the_pin() -> dict:
     raise AssertionError("contracts/toolchain.json has no circuitjs pin")
 
 
+MENU_LABEL = '<span class="itemLabel">${Locale.LS(label)}</span>'
+HELP_LINK = 'return `<a href="${file}" target="_blank">${text}</a>`;'
+
+
 def a_source() -> dict:
     """Every file a change touches, holding what the change looks for, and the
     few others the recipe reads."""
@@ -48,6 +54,10 @@ def a_source() -> dict:
         if end is not None and end not in text[text.index(start):]:
             text += end + "\n"
         files[file] = text
+    # Two lines as the simulator has them, whatever the list of changes says.
+    for file, line in (("ts/Menus.ts", MENU_LABEL), ("ts/EditInfo.ts", HELP_LINK)):
+        if line not in files.get(file, ""):
+            files[file] = files.get(file, "") + line + "\n"
     files["ts/registerElements.ts"] = (
         'registerLazy({ dumpType: 209, xmlDumpType: "PolarCapacitor" });\nregisterClass("ResistorElm");\n')
     files["ts/ResistorElm.ts"] = ("export class ResistorElm {\n  getDumpType(): number { return 'r'.charCodeAt(0); }\n}\n")
@@ -108,6 +118,33 @@ class AdaptTests(EngineTestCase):
         changed = source.read("circuitjs1/ts/Menus.ts").decode("utf-8")
         self.assertIn("Changed for Plantoir on " + circuit_engine.CHANGED_ON, changed.split("\n")[0])
         self.assertNotIn("importFromDropboxItem", changed)
+
+    def changed_file(self, name: str) -> str:
+        self.adapt(a_source())
+        return zipfile.ZipFile(self.out / "source.zip").read("circuitjs1/" + name).decode("utf-8")
+
+    def test_a_parts_name_in_a_circuits_file_is_never_read_as_html(self):
+        """A circuit may bring parts of its own, and their names go in a menu.
+        Anybody can have made the file, so a name is text and nothing else."""
+        menus = self.changed_file("ts/Menus.ts")
+        self.assertNotIn(MENU_LABEL, menus)
+        label = menus[menus.index('<span class="itemLabel">'):]
+        label = label[:label.index("</span>") + len("</span>")]
+        self.assertIn('.replace(/&/g, "&amp;").replace(/</g, "&lt;")', label)
+        node = shutil.which("node")
+        if node is None:
+            return
+        hostile = "<img src='https://example.org/x' onerror='top.ran=1'> & <b>"
+        made = subprocess.run(
+            [node, "-e", "const Locale = { LS: (s) => s }; const label = process.argv[1]; "
+                         "process.stdout.write(`" + label + "`)", hostile],
+            capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        inside = made[len('<span class="itemLabel">'):-len("</span>")]
+        self.assertNotIn("<", inside)
+        self.assertEqual(html.unescape(inside), hostile)
+
+    def test_no_setting_links_to_a_help_page_the_site_does_not_carry(self):
+        self.assertNotIn("<a href=", self.changed_file("ts/EditInfo.ts"))
 
     def test_what_is_not_used_is_left_out(self):
         self.adapt(a_source())
@@ -230,6 +267,16 @@ class SourcesTests(unittest.TestCase):
 class PinTests(unittest.TestCase):
     """The recipe, the contract, the Dockerfile, the mirror and Windows'
     runtime name one source."""
+
+    def test_the_installers_rehearsal_takes_away_the_folders_the_installer_does(self):
+        """run-harness.ps1 stops when the two lists differ, order included."""
+        def taken_away(script):
+            text = (REPO / "windows-app" / script).read_text(encoding="utf-8-sig")
+            return re.findall(r'^Type: filesandordirs; Name: "(\{app\}[^"]*)"', text, re.M)
+
+        listed = taken_away("installer.iss")
+        self.assertIn("{app}\\runtime\\vendor\\circuitjs", listed)
+        self.assertEqual(taken_away("installer-tests/harness.iss"), listed)
 
     def test_one_source_is_named_everywhere(self):
         pin = the_pin()

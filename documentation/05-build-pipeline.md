@@ -4798,6 +4798,13 @@ pin**: change `VERSION`, `TARBALL_SHA256` and `CHANGED_ON`, the pin in
 `website/site.json`, then run `test_circuit_engine.py` with
 `PLANTOIR_CIRCUITJS_SOURCE` and `PLANTOIR_CIRCUITJS_MODULES` set.
 
+**A circuit file is somebody else's text.** A circuit can bring parts of its
+own, and the simulator wrote their names into a menu as HTML: a file named so
+ran a script in the course's page at one right click (tried in Chromium and
+WebKit, 2026-12-28). The recipe makes the name text. When the pin moves, look
+again at every `innerHTML` in the source that takes a name from a file. The
+build cannot be the guard, since a student opens files of their own too.
+
 **Why TypeScript's version and not the older one:** the older is a 4.6 MB
 program that writes inline scripts, which a published site's policy refuses.
 

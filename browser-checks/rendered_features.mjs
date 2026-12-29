@@ -1054,10 +1054,6 @@ ROW_CHECKS["music play"] = async ({ page, record }) => {
   return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it` }
 }
 
-// PhET (#674): the simulation opens on a real press from the site's own
-// copy, its frame's address is the contract's (phetFences.address), it is
-// never cropped, and PhET's credit line is under it. The own-host row on
-// the same page judges every request the simulation's frame made.
 // Circuits (#487): the licence under each, nothing fetched before a press, and
 // each opened for real from the site's own simulator: one a student can
 // change, put back by Start over, and one locked.
@@ -1114,6 +1110,10 @@ ROW_CHECKS.circuit = async ({ page, record }) => {
   return { ok: "both circuits opened from the site's own simulator on a real press; one runs and Start over puts it back, one is locked; both have a picture for paper" }
 }
 
+// PhET (#674): the simulation opens on a real press from the site's own
+// copy, its frame's address is the contract's (phetFences.address), it is
+// never cropped, and PhET's credit line is under it. The own-host row on
+// the same page judges every request the simulation's frame made.
 ROW_CHECKS.phet = async ({ page, record, engine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_PHET
   if (absent) return { skip: `no copy of the simulation on this Mac - ${absent}` }

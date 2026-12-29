@@ -330,6 +330,23 @@ class DrawingPageTests(Scratch):
         # Inside `if (argv.serve)`: a deploy's build has no server to answer it.
         self.assertLess(after.index("argv.serve"), after.index("answerDrawing"))
 
+    def test_a_file_of_nothing_but_unknown_parts_is_given_up_on_at_the_third(self):
+        """Two hundred thousand of them held the build for a minute."""
+        looked = []
+
+        class Known(dict):
+            def __contains__(self, part):
+                looked.append(part)
+                return False
+
+        parts = {"tags": Known(), "lines": Known()}
+        old = "$ 1 0.000005 10.2 50 5 50\n" + "".join(f"{number} 1 2 3 4\n" for number in range(1000, 3000))
+        new = "<cir>" + "".join(f"<P{number}/>" for number in range(2000)) + "</cir>"
+        for text, first in ((old, "$, 1000, 1001"), (new, "P0, P1, P2")):
+            looked.clear()
+            self.assertEqual(circuits.circuit_problem(text, parts), {"reason": "partNotKnown", "value": first})
+            self.assertEqual(len(looked), circuits.NAMED_PARTS)
+
     def test_the_preview_is_wired_for_the_drawing_page_on_every_build(self):
         import build_site
         handlers = self.output / "quartz" / "cli" / "handlers.js"

@@ -11222,7 +11222,7 @@
         "name": "circuitsNotReady",
         "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
         "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
-        "detail": "Until a circuit is fixed, students see its block as text. {circuits}",
+        "detail": "A circuit that can’t be shown stays a block of text until it is fixed. {circuits}",
         "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
         "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
         "andMore": "And {count} more.",
@@ -11244,7 +11244,7 @@
               }
             ],
             "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
-            "detail": "Until a circuit is fixed, students see its block as text. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
           },
           {
             "name": "two, one with no line",
@@ -11266,7 +11266,7 @@
               }
             ],
             "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
-            "detail": "Until a circuit is fixed, students see its block as text. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
           }
         ]
       }
@@ -41646,7 +41646,7 @@
       ]
     },
     "address": {
-      "rule": "The frame's address is <root>/static/circuitjs/index.html? and exactly this, so nothing a student's browser kept from another circuit decides how this one shows: `fixed`, then conventionalCurrent, then editable, and for a locked circuit hideMenu=true, and hideSidebar=true too when it has no slider (page forty: a locked circuit with no sliders shows only itself). The circuit itself is never in the address: the loader fetches it, checks that it is one, and hands its text to the frame, because the simulator reads a missing file's error page as a circuit.",
+      "rule": "The frame's address is <root>/static/circuitjs/index.html? and exactly this, so the student's kept options decide neither the current's direction, the white background nor whether it is locked: `fixed`, then conventionalCurrent, then editable, and for a locked circuit hideMenu=true, and hideSidebar=true too when it has no slider (page forty: a locked circuit with no sliders shows only itself). The circuit itself is never in the address: the loader fetches it, checks that it is one, and hands its text to the frame, because the simulator reads a missing file's error page as a circuit.",
       "fixed": [
         "whiteBackground=true",
         "running=true"
@@ -41789,7 +41789,7 @@
       ]
     },
     "words": {
-      "note": "English, as data. site: what a student reads, page forty's words. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
+      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, siteHealth's circuitsNotReady sentences, drawingPage.missing and quizCallouts' circuitInAChoice have not been shown to Russell. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
       "site": {
         "open": "Open the circuit ({size})",
         "size": "about {megabytes} MB",
@@ -41909,7 +41909,7 @@
     },
     "knownLimits": [
       "`file` and `picture` are plain text: renaming the file in Obsidian does not change the block, and copying a page does not carry the file. Both are then said as fileNotFound.",
-      "A student's browser keeps their last change for the simulator's own File > Recover Auto-Save, one for the whole class website (page forty says so).",
+      "A student's browser keeps their last change (for the simulator's own File > Recover Auto-Save), a copied part, their own saved parts and the simulator's options, one of each for the whole class website (page forty says so of the last change).",
       "While the pointer is over an open circuit, the wheel zooms the circuit and does not scroll the page: the simulator's own behaviour.",
       "The simulator follows the browser's language, one of 17, not the course's."
     ]

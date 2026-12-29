@@ -98,6 +98,13 @@ CHANGES = (
      "        fileMenu.addMenuItem(this.importFromDropboxItem,\n", "\n        if (this.isElectron()) {\n            fileMenu", ""),
     ("ts/Menus.ts", "no link to share in the File menu",
      "        fileMenu.addMenuItem(this.exportAsUrlItem,\n", "        fileMenu.addMenuItem(this.exportAsTextItem,\n", ""),
+    # A circuit's file names the parts it brings with it, and anybody may have
+    # made the file: a name written as HTML ran in the course's own page.
+    ("ts/Menus.ts", "a part's name from a circuit's file is shown as text, never read as HTML",
+     '<span class="itemLabel">${Locale.LS(label)}</span>', None,
+     '<span class="itemLabel">${Locale.LS(label).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>'),
+    ("ts/EditInfo.ts", "no links to the simulator's help pages, which are not carried",
+     'return `<a href="${file}" target="_blank">${text}</a>`;', None, "return text;"),
     ("ts/CommandPaletteRegistry.ts", "no Dropbox in the search of commands",
      '        CommandPaletteRegistry.add("file:importfromdropbox", "Import From Dropbox...", "File", '
      '"import dropbox", "file", "importfromdropbox");\n', None, ""),
