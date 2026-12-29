@@ -1531,7 +1531,7 @@
         "carries": "the course and section, what started the check, how it ended, how many pages were opened and how many could not be checked, and how many problems it found with their KINDS (sectionProblems.kinds' names) - never a page or an address",
         "line": "{course}/{section} · {how}: {checked} pages checked, {notChecked} not, {problems} problems ({kinds})",
         "how": {"finished": "checked the website {why}", "cancelled": "stopped checking the website {why}", "notReached": "could not reach the website {why}"},
-        "whyStarted": {"deploy": "after a deploy", "owed": "for a deploy made while Plantoir was closed", "command": "from the menu"},
+        "whyStarted": {"deploy": "after a deploy", "owed": "for a deploy not checked yet", "command": "from the menu"},
         "why": "#1233. 'Plantoir said my website was fine' and 'it says a sketch is broken and it is not' both start here: when it looked, and how much it could see."
       },
       {
@@ -49776,7 +49776,7 @@
     "note": "GitHub #1233 (rulings 294 and 296, page thirty-eight). Plantoir opens the pages of a DEPLOYED class website that hold something that runs, out of the teacher's sight, and says which of them do not work. Built on a measurement (296.8): 1,535 checks of healthy pages, none called broken. That is the bar: a check that is wrong once teaches a teacher to ignore it, so whatever is not certain is `unknown`, never `broken`.",
     "appliesOn": ["mac", "windows"],
     "when": {
-      "byItself": "After a deploy that put the website on Netlify or Cloudflare Pages, as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder: a scheduled deploy that ran with Plantoir closed. A section Plantoir has never checked is not checked for that reason (`owed.cases`).",
+      "byItself": "After a deploy that put the website on Netlify or Cloudflare Pages, as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
       "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify or Cloudflare Pages (no fragment for either), while its deploy is running, or while a check of it is running.",
       "stops": "Cancel stops only the check. A new deploy of the section stops it, and so does quitting. A check that was stopped writes nothing: the Problems tab keeps what the last whole check found.",
       "owed": {
@@ -49868,7 +49868,7 @@
       "judgements": "judgements.js: window.plantoirWebsiteCheck.judge() answers a JSON text and may be called again and again. The one source of every judgement of a page, for both apps and for browser-checks/rendered_features.mjs, which calls diagramsDrawn() and simulationStarted() from this same file.",
       "drawingClock": "drawing-clock.js, at each document's start, every frame.",
       "videoPlayer": "video-player.js, run INSIDE the player's own frame, only for the second opinion.",
-      "answer": "{ready, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `state` is ok | broken | wait | ask (a video: the app asks its host). Fields that do not apply are absent."
+      "answer": "{ready, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask). Fields that do not apply are absent."
     },
     "judged": {
       "sketch": "A GeoGebra sketch. Its button is pressed. ok: it is open, every line has been tried and none refused, and something is drawn on it. broken: the page says it could not be opened (secondsAPageGivesUpAfter). A line GeoGebra refused is an item of its own, sketchLine, with its line and the words the teacher typed there.",
@@ -49883,14 +49883,15 @@
       "video": "A YouTube or Vimeo video (296.6): see `videos`. Any other frame from another website is not judged (253.3)."
     },
     "outcomes": {
-      "rule": "For each item: ok, broken or unknown. A refusal that the page or its host STATES is broken. Time running out is NEVER broken: an item still `wait` or `ask` at the limit is unknown, and so is everything on a page that did not arrive or that the website answers with an error. An item broken on one try and anything else on the other takes the other's outcome. A page with an unknown item and none broken is a page that could not be checked.",
+      "rule": "For each item: ok, broken or unknown. A refusal that the page or its host STATES is broken. Time running out is NEVER broken: an item still `wait` or `ask` at the limit is unknown, and so is everything on a page that did not arrive, that the website answers with an error, or on which nothing that runs is found (a school network's own page in its place). notSaid is ok here: a video's host answered and its answer does not settle whether the video is there, so nothing is said about it. An item broken on one try and anything else on the other takes the other's outcome. A page with an unknown item and none broken is a page that could not be checked.",
       "cases": [
         {"name": "it works", "tries": ["ok"], "outcome": "ok"},
         {"name": "broken twice", "tries": ["broken", "broken"], "outcome": "broken"},
         {"name": "broken, then it works", "tries": ["broken", "ok"], "outcome": "ok"},
         {"name": "broken, then time ran out", "tries": ["broken", "wait"], "outcome": "unknown"},
         {"name": "time ran out", "tries": ["wait"], "outcome": "unknown"},
-        {"name": "a host that would not say", "tries": ["ask"], "outcome": "unknown"}
+        {"name": "a host that did not answer", "tries": ["ask"], "outcome": "unknown"},
+        {"name": "a host whose answer does not settle it", "tries": ["notSaid"], "outcome": "ok"}
       ]
     },
     "videos": {
@@ -49906,12 +49907,12 @@
         {"status": 500, "means": "askThePlayer"},
         {"status": null, "means": "askThePlayer"}
       ],
-      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404. OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE), and no word at all, is unknown: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking.",
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404. OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. No word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
       "playerCases": [
         {"name": "it can be played", "host": "youtube", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "gone", "host": "youtube", "answered": 200, "status": "ERROR", "video": false, "outcome": "broken"},
-        {"name": "asks to sign in", "host": "youtube", "answered": 200, "status": "LOGIN_REQUIRED", "video": false, "outcome": "unknown"},
-        {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "unknown"},
+        {"name": "asks to sign in", "host": "youtube", "answered": 200, "status": "LOGIN_REQUIRED", "video": false, "outcome": "notSaid"},
+        {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "wait"},
         {"name": "Vimeo has it", "host": "vimeo", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"}
       ],
@@ -49920,7 +49921,7 @@
         {"player": "https://player.vimeo.com/video/76979871?dnt=1", "host": "vimeo", "video": "https://vimeo.com/76979871"},
         {"player": "https://www.youtube-nocookie.com/embed/videoseries?list=PLexample0123456789", "host": "youtube", "video": null}
       ],
-      "addressCasesWhy": "A playlist has no video of its own to ask about: unknown, never broken."
+      "addressCasesWhy": "A playlist has no video of its own to ask about: notSaid."
     },
     "record": {
       "path": "<the section's built output>/.website-check.json, beside .problems.json. Written by the APP, whole and in one step, when a check has finished; never by the shared Python, which goes on owning .problems.json. A build leaves it alone, because a preview changes nothing on the website.",

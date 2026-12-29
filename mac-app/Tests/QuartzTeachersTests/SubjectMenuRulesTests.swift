@@ -51,6 +51,8 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.canGoForward = try XCTUnwrap(merged["canGoForward"] as? Bool)
         situation.deployedFolderReady = try XCTUnwrap(merged["deployedFolderReady"] as? Bool)
         situation.deployedFolderShown = try XCTUnwrap(merged["deployedFolderShown"] as? Bool)
+        situation.hasWebsiteToCheck = try XCTUnwrap(merged["hasWebsiteToCheck"] as? Bool)
+        situation.websiteCheckIsRunning = try XCTUnwrap(merged["websiteCheckIsRunning"] as? Bool)
         let kindName: String = try XCTUnwrap(merged["groupKind"] as? String)
         situation.groupKind = try XCTUnwrap(SubjectMenuRules.GroupKind(rawValue: kindName), "Unknown group \(kindName)")
         situation.groupsCannotChange = try XCTUnwrap(merged["groupsCannotChange"] as? Bool)

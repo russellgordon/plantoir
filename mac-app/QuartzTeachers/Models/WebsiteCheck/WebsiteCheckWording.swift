@@ -1,0 +1,214 @@
+import Foundation
+
+/// Every sentence of the website check (#1233): page thirty-eight's words
+/// (ruling 296), retyped from `contracts/shared-rules.json` →
+/// `websiteCheck.words` and `websiteCheck.rows` and pinned against them key by
+/// key (`WebsiteCheckWordingTests`), as `SectionProblemsWording` is.
+nonisolated enum WebsiteCheckWording {
+
+    // MARK: - Types
+
+    /// A Problems row's words, as templates.
+    struct RowTemplate: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let kind: String
+        let item: String
+        let sentence: String
+        let detail: String
+    }
+
+    /// The same, filled in for one row.
+    struct RowWords: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let kind: String
+        /// What the row says, the section's front page by its name.
+        let item: String
+        /// The same with every page by its place, for an outside assistant.
+        let itemWithThePlace: String
+        let sentence: String
+        let detail: String
+    }
+
+    // MARK: - Stored properties
+
+    static let menuItem: String = "Check Website"
+
+    static let done: String = "Done"
+
+    static let cancel: String = "Cancel"
+
+    static let noProblems: String = "No problems found."
+
+    static let nothingToCheck: String = "This website has no pages that need checking."
+
+    static let websiteNotReached: String =
+        "The website could not be checked. Make sure that you are connected to the internet, then choose Section ▸ Check Website."
+
+    static let languageNames: [String: String] = ["python": "Python", "swift": "Swift"]
+
+    static let hostNames: [String: String] = ["youtube": "YouTube", "vimeo": "Vimeo"]
+
+    /// `websiteCheck.rows`, by what was judged.
+    static let rows: [String: RowTemplate] = [
+        "sketch": RowTemplate(
+            kind: "sketchNotOpenOnTheWebsite",
+            item: "“{page}”, sketch {number}: it did not open on the website.",
+            sentence: "A GeoGebra sketch on “{page}” in {course} Section {section} did not open on the website.",
+            detail: "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again."
+        ),
+        "sketchLine": RowTemplate(
+            kind: "sketchLineNotUnderstood",
+            item: "“{page}”, sketch {number}, line {line}: GeoGebra did not understand “{text}”.",
+            sentence: "GeoGebra did not understand a line of a sketch on “{page}” in {course} Section {section}.",
+            detail: "Correct the line in your notes, then deploy the section again."
+        ),
+        "simulation": RowTemplate(
+            kind: "simulationNotStartedOnTheWebsite",
+            item: "“{page}”, simulation {number}: it did not start on the website.",
+            sentence: "A science simulation on “{page}” in {course} Section {section} did not start on the website.",
+            detail: "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again."
+        ),
+        "code": RowTemplate(
+            kind: "codeNotStartedOnTheWebsite",
+            item: "“{page}”: {language} did not start on the website, so its programs cannot run.",
+            sentence: "{language} did not start on “{page}” in {course} Section {section}.",
+            detail: "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again."
+        ),
+        "diagram": RowTemplate(
+            kind: "diagramNotDrawnOnTheWebsite",
+            item: "“{page}”, diagram {number}: it was not drawn on the website.",
+            sentence: "A diagram on “{page}” in {course} Section {section} was not drawn on the website.",
+            detail: "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."
+        ),
+        "graph": RowTemplate(
+            kind: "graphNotDrawnOnTheWebsite",
+            item: "“{page}”, graph {number}: it was not drawn on the website.",
+            sentence: "A graph on “{page}” in {course} Section {section} was not drawn on the website.",
+            detail: "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again."
+        ),
+        "question": RowTemplate(
+            kind: "questionNotAnsweredOnTheWebsite",
+            item: "“{page}”, question {number}: it could not be answered on the website.",
+            sentence: "A self-check question on “{page}” in {course} Section {section} could not be answered on the website.",
+            detail: "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again."
+        ),
+        "mathematics": RowTemplate(
+            kind: "mathematicsNotShownOnTheWebsite",
+            item: "“{page}”: some mathematics did not show properly on the website.",
+            sentence: "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
+            detail: "The mathematics may have a typing mistake. Open the page on the website and look for words in red. Correct them in your notes, then deploy the section again."
+        ),
+        "picture": RowTemplate(
+            kind: "pictureMissingOnTheWebsite",
+            item: "“{page}”, picture {number}: it is missing from the website.",
+            sentence: "A picture on “{page}” in {course} Section {section} is missing from the website.",
+            detail: "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again."
+        ),
+        "video": RowTemplate(
+            kind: "videoNotLoadedOnTheWebsite",
+            item: "“{page}”: the {host} video did not load.",
+            sentence: "A {host} video on “{page}” in {course} Section {section} did not load.",
+            detail: "Its owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+        ),
+    ]
+
+    // MARK: - Functions
+
+    static func title(course: String, section: String) -> String {
+        return "Checking \(course)-S\(section)"
+    }
+
+    static func progress(page: String, count: String) -> String {
+        return "Checking the website: page \(page) of \(count)"
+    }
+
+    static func pagesChecked(count: String) -> String {
+        return "\(count) pages checked."
+    }
+
+    static let pagesCheckedOne: String = "1 page checked."
+
+    static func problems(count: String) -> String {
+        return "\(count) problems found."
+    }
+
+    static let problemsOne: String = "1 problem found."
+
+    static func couldNotBeChecked(count: String) -> String {
+        return "\(count) pages could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website."
+    }
+
+    static let couldNotBeCheckedOne: String =
+        "1 page could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website."
+
+    /// What a finished check says, a line at a time (`words.summaryCases`).
+    static func summary(_ count: WebsiteCheckEnding.Count) -> [String] {
+        if count.checked == 0 && count.notChecked == 0 {
+            return [nothingToCheck]
+        }
+        var lines: [String] = []
+        if count.checked > 0 {
+            let pages: String = count.checked == 1 ? pagesCheckedOne : pagesChecked(count: String(count.checked))
+            var found: String = noProblems
+            if count.problems == 1 {
+                found = problemsOne
+            } else if count.problems > 1 {
+                found = problems(count: String(count.problems))
+            }
+            lines.append(pages + " " + found)
+        }
+        if count.notChecked == 1 {
+            lines.append(couldNotBeCheckedOne)
+        } else if count.notChecked > 1 {
+            lines.append(couldNotBeChecked(count: String(count.notChecked)))
+        }
+        return lines
+    }
+
+    /// The Problems row for a broken `item`, or nil for a kind that has none.
+    static func row(for item: WebsiteCheckItem, page: String, courseShown: String, section: Int) -> RowWords? {
+        guard let template = rows[item.kind] else {
+            return nil
+        }
+        var values: [(name: String, value: String)] = [
+            (name: "{number}", value: String(item.number)),
+            (name: "{line}", value: String(item.line ?? 0)),
+            (name: "{course}", value: courseShown),
+            (name: "{section}", value: String(section)),
+            (name: "{language}", value: languageNames[item.language ?? ""] ?? ""),
+            (name: "{host}", value: hostNames[item.host ?? ""] ?? ""),
+        ]
+        // What a teacher typed goes in last, so a brace in it is never filled.
+        values.append((name: "{page}", value: page))
+        values.append((name: "{text}", value: item.text ?? ""))
+        let isTheFrontPage: Bool = page == "section\(section)/index"
+        return RowWords(
+            kind: template.kind,
+            item: filled(namingTheFrontPage(template.item, isTheFrontPage: isTheFrontPage), with: values),
+            itemWithThePlace: filled(template.item, with: values),
+            sentence: filled(namingTheFrontPage(template.sentence, isTheFrontPage: isTheFrontPage), with: values),
+            detail: template.detail
+        )
+    }
+
+    /// The section's own front page by its name, without quotation marks
+    /// (`sectionProblems.theFrontPage`).
+    private static func namingTheFrontPage(_ template: String, isTheFrontPage: Bool) -> String {
+        if !isTheFrontPage {
+            return template
+        }
+        return template.replacingOccurrences(of: "“{page}”", with: SaveThatStopped.Wording.frontPage)
+    }
+
+    private static func filled(_ template: String, with values: [(name: String, value: String)]) -> String {
+        var text: String = template
+        for value in values {
+            text = text.replacingOccurrences(of: value.name, with: value.value)
+        }
+        return text
+    }
+}

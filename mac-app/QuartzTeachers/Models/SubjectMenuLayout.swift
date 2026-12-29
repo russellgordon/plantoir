@@ -49,7 +49,10 @@ nonisolated enum SubjectMenuLayout {
         [
             .item(.publishClassForADate), .item(.publishPages), .item(.hidePages), .item(.publishPagesLinksLeadTo),
         ],
-        [.item(.deploy), .item(.scheduleDeploy), .item(.changeDeployTime), .item(.cancelScheduledDeploy)],
+        [
+            .item(.deploy), .item(.scheduleDeploy), .item(.changeDeployTime), .item(.cancelScheduledDeploy),
+            .item(.checkWebsite),
+        ],
         [.submenu(.sectionReviseWith)],
         [.item(.sectionOpenInObsidian), .item(.sectionShowInFinder), .item(.sectionNewTerminalAtFolder)],
         [.item(.removeSection)],

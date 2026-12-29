@@ -45,6 +45,7 @@ final class FixWithAssistantTests: XCTestCase {
             "closingPreview": FixWithAssistant.closingPreview,
             "closingDeploy": FixWithAssistant.closingDeploy,
             "closingBoth": FixWithAssistant.closingBoth,
+            "closingDeployAgain": FixWithAssistant.closingDeployAgain,
         ]
         XCTAssertEqual(swiftPieces, pieces)
 
@@ -85,7 +86,7 @@ final class FixWithAssistantTests: XCTestCase {
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) {
             kinds.insert(try XCTUnwrap(kind["kind"] as? String))
         }
-        XCTAssertEqual(kinds.count, 18)
+        XCTAssertEqual(kinds.count, 28)
         var deployKinds: Set<String> = []
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) where (kind["from"] as? String) == "deploy" {
             deployKinds.insert(try XCTUnwrap(kind["kind"] as? String))

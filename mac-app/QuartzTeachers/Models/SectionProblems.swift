@@ -117,13 +117,17 @@ final class SectionProblems {
             let url: URL = SectionProblemsRecord.url(courseFolder: course.directoryURL, sectionNumber: sectionNumber)
             let read: SectionProblemsRecord? = SectionProblemsRecord.read(url)
             let sectionKey: String = key(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
+            // The website check's rows join the build's (#1233).
+            let written: SectionProblemsRecord? = joinedWithTheCheck(
+                read, folder: folder, course: course, sectionNumber: sectionNumber
+            )
             var shown: SectionProblemsRecord?
-            if let read {
-                shown = SectionProblemsRules.withoutPagesHiddenSince(read, forSection: sectionNumber) { (page: String) in
+            if let written {
+                shown = SectionProblemsRules.withoutPagesHiddenSince(written, forSection: sectionNumber) { (page: String) in
                     return SectionProblems.textOfPage(page, in: course)
                 }
             }
-            recordsAsWritten[sectionKey] = read
+            recordsAsWritten[sectionKey] = written
             if records[sectionKey] != shown {
                 records[sectionKey] = shown
             }
@@ -132,6 +136,24 @@ final class SectionProblems {
             }
             workOutWhatIsUnanswered(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
         }
+    }
+
+    /// The build's record with what the last website check found
+    /// (`websiteCheck.record.joinedWithTheBuild`).
+    private func joinedWithTheCheck(
+        _ build: SectionProblemsRecord?, folder: URL, course: Course, sectionNumber: Int
+    ) -> SectionProblemsRecord? {
+        let check: WebsiteCheckRecord? = WebsiteCheckRecord.read(
+            WebsiteCheckRecord.url(courseFolder: course.directoryURL, sectionNumber: sectionNumber)
+        )
+        guard let check, !check.rows.isEmpty else {
+            return build
+        }
+        let kept: ProblemsAcknowledgements = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
+        let answered: Set<String> = kept.answered(courseCode: course.code, sectionNumber: sectionNumber)
+        return WebsiteCheckRules.joined(
+            build: build, check: check, buildWasAnswered: answered.contains(build?.alertKey ?? "")
+        )
     }
 
     /// The text of the page at `place` in the course folder, as a row names it.
@@ -240,6 +262,11 @@ final class SectionProblems {
         }
         var kept: ProblemsAcknowledgements = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
         kept.remember(answered: record.alertKey, courseCode: courseCode, sectionNumber: sectionNumber)
+        // The build's own key too, so its problems are not new again when the
+        // website check's have gone (`websiteCheck.record`).
+        if let buildKey = WebsiteCheckRules.buildKey(ofJoined: record.alertKey) {
+            kept.remember(answered: buildKey, courseCode: courseCode, sectionNumber: sectionNumber)
+        }
         kept.write(in: acknowledgementFolder, forWorkingFolder: folder)
         workOutWhatIsUnanswered(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
         ActivityTrail.note(.problemsChanged, SectionProblemsRules.answerLine(answer), course: courseCode, section: sectionNumber)

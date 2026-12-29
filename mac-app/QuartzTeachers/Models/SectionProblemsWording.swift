@@ -38,7 +38,7 @@ nonisolated enum SectionProblemsWording {
     static let wholeCourse: String = "Whole course"
 
     static func intro(course: String, section: String) -> String {
-        return "What the last preview or deploy of \(course) Section \(section) found. "
+        return "What the last preview, deploy or check of \(course) Section \(section) found. "
             + "A problem leaves this list when Plantoir no longer finds it."
     }
 
@@ -61,7 +61,7 @@ nonisolated enum SectionProblemsWording {
     // MARK: - The marker
 
     static let markerHelp: String =
-        "The last preview or deploy of this section found problems. Open its Problems tab to see them."
+        "The last preview, deploy or check of this section found problems. Open its Problems tab to see them."
 
     // MARK: - Kinds
 
@@ -85,6 +85,16 @@ nonisolated enum SectionProblemsWording {
         "phetSimulationsNotReady": "Science simulation",
         "musicTunesNotRight": "Music",
         "filesTooLargeForCloudflare": "File too large",
+        "sketchNotOpenOnTheWebsite": "GeoGebra sketch",
+        "sketchLineNotUnderstood": "GeoGebra sketch",
+        "simulationNotStartedOnTheWebsite": "Science simulation",
+        "codeNotStartedOnTheWebsite": "Runnable code",
+        "diagramNotDrawnOnTheWebsite": "Diagram, graph or plot",
+        "graphNotDrawnOnTheWebsite": "Diagram, graph or plot",
+        "questionNotAnsweredOnTheWebsite": "Self-check question",
+        "mathematicsNotShownOnTheWebsite": "Mathematics",
+        "pictureMissingOnTheWebsite": "Picture",
+        "videoNotLoadedOnTheWebsite": "Video",
     ]
 
     /// `sectionProblems.kinds` → each kind's `scope`.
@@ -107,6 +117,16 @@ nonisolated enum SectionProblemsWording {
         "phetSimulationsNotReady": "page",
         "musicTunesNotRight": "page",
         "filesTooLargeForCloudflare": "section",
+        "sketchNotOpenOnTheWebsite": "page",
+        "sketchLineNotUnderstood": "page",
+        "simulationNotStartedOnTheWebsite": "page",
+        "codeNotStartedOnTheWebsite": "page",
+        "diagramNotDrawnOnTheWebsite": "page",
+        "graphNotDrawnOnTheWebsite": "page",
+        "questionNotAnsweredOnTheWebsite": "page",
+        "mathematicsNotShownOnTheWebsite": "page",
+        "pictureMissingOnTheWebsite": "page",
+        "videoNotLoadedOnTheWebsite": "page",
     ]
 
     // MARK: - Functions
