@@ -49,7 +49,7 @@ enum AppRulesContract {
     }
 
     /// Everything a teacher is shown when a launcher stops to ask for a
-    /// Netlify or Cloudflare credential.
+    /// Netlify, Cloudflare or GitHub credential.
     ///
     /// A readout rather than an authored list, for the same reason the
     /// assistant's sentences are: this is the WORDING, and the point of
@@ -59,7 +59,7 @@ enum AppRulesContract {
     /// and that is authored, in `credentialPrompts`.
     private static func credentialRequests() -> [String: Any] {
         var written: [String: Any] = [
-            "note": "What a teacher reads when a first deploy stops to ask for a Netlify or Cloudflare "
+            "note": "What a teacher reads when a first deploy stops to ask for a Netlify, Cloudflare or GitHub "
                   + "credential. The launcher's own prompt is one line — \"Paste Netlify token:\" — which "
                   + "names something most teachers have never heard of and does not say where to get "
                   + "one, so both apps answer it with a dialog: what the credential is for, the steps "
@@ -71,13 +71,20 @@ enum AppRulesContract {
         // (#863), so Windows fills in "PC" rather than showing "Mac":
         // `shared-rules.json` -> `specialNames.platformWording.machine`.
         for request in CredentialRequest.all(machine: MachineWord.placeholder) {
+            var linkAddress: String = request.linkAddress?.absoluteString ?? ""
+            if request.name == "githubToken" {
+                // Only its start: the rest is worked out from the day's date
+                // (`shared-rules.json` -> `githubPages.token.link`), and a
+                // readout must not change from one day to the next.
+                linkAddress = GitHubTokenLink.base
+            }
             requests.append([
                 "name": request.name,
                 "title": request.title,
                 "explanation": request.explanation,
                 "steps": request.steps,
                 "linkTitle": request.linkTitle,
-                "linkAddress": request.linkAddress?.absoluteString ?? "",
+                "linkAddress": linkAddress,
                 "fieldLabel": request.fieldLabel,
                 "isSecret": request.isSecret,
             ])

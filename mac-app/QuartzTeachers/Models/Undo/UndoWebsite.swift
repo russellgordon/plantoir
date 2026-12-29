@@ -98,6 +98,21 @@ nonisolated enum UndoWebsite {
 
     // MARK: - Functions
 
+    /// The word a published-pages fragment's name has for a destination type
+    /// (`file-formats.json` -> `publishedPagesRecord.writtenBy`).
+    static func recordWord(forDestinationType type: String) -> String {
+        switch type {
+        case "cloudflare_pages":
+            return "cloudflare"
+        case "github_pages":
+            return "github"
+        case "local_folder":
+            return "folder"
+        default:
+            return type
+        }
+    }
+
     /// The answer for one move of one section.
     ///
     /// - `moves`: every page the step changes, visibility before and after.

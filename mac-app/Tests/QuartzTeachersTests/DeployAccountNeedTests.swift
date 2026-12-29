@@ -23,7 +23,8 @@ final class DeployAccountNeedTests: XCTestCase {
                 deployTypes: try XCTUnwrap(testCase["destinations"] as? [String]),
                 accountID: try XCTUnwrap(testCase["accountID"] as? String),
                 cloudflareToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["cloudflare"] ?? "")),
-                netlifyToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["netlify"] ?? ""))
+                netlifyToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["netlify"] ?? "")),
+                githubToken: DeployAccountNeed.TokenState(rawValue: tokens["github"] ?? "") ?? .unknown
             )
             let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
             XCTAssertEqual(need != nil, expect["greyed"] as? Bool, name)

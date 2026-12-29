@@ -438,6 +438,38 @@ final class RollOverAddressWordTests: XCTestCase {
         XCTAssertNotNil(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL))
     }
 
+    /// #669: a section on GitHub Pages is asked for a word as one on
+    /// Cloudflare is, sees its own address, and the name is left for the
+    /// deploy in GitHub's own folder.
+    func testAGitHubSectionIsAskedForAWordAndTheNameIsLeftForItsDeploy() async throws {
+        let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        let course: Course = try RollOverFromTheMenuTests.deployingTo("github_pages", made.course)
+        try FileManager.default.removeItem(at: course.directoryURL.appendingPathComponent(".cloudflare_sites"))
+        let folder: URL = course.directoryURL.appendingPathComponent(".github_sites")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{\"name\": \"\(oldName)\", \"owner\": \"Quill\", \"id\": 7}".utf8)
+            .write(to: folder.appendingPathComponent("section1.json"))
+        var question: RollOverAddressWord.Question = try XCTUnwrap(
+            RollOverFromTheMenu.wordQuestion(forSection: 1, in: course, today: CalendarDay.today())
+        )
+        XCTAssertEqual(question.address, "quill.github.io/" + oldName + "-…")
+        question.word = "fall"
+        XCTAssertEqual(question.address, "quill.github.io/" + oldName + "-fall")
+        _ = await made.runner.run(
+            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", word: "fall", planning: false)
+        )
+        let waiting: URL = folder.appendingPathComponent("section1.address.json")
+        let left: [String: String] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: waiting)) as? [String: String]
+        )
+        XCTAssertEqual(left, ["name": oldName + "-fall", "word": "fall"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("section1.json").path))
+        XCTAssertEqual(
+            RollOverFromTheMenu.website(forSection: 1, in: course, today: CalendarDay.today()), .notDeployedYet
+        )
+    }
+
     // MARK: - Functions
 
     /// The same, its record set aside earlier this year and no name waiting.

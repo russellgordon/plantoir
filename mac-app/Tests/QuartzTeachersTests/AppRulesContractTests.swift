@@ -796,6 +796,7 @@ final class AppRulesContractTests: XCTestCase {
         XCTAssertEqual(CredentialRequest.matching("Paste Netlify access token:")?.name, "netlifyToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Netlify token:")?.name, "netlifyToken")
         XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare API token:")?.name, "cloudflareToken")
+        XCTAssertEqual(CredentialRequest.matching("Paste your GitHub token:")?.name, "githubToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare token:")?.name, "cloudflareToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare Account ID:")?.name, "cloudflareAccountID")
         XCTAssertEqual(CredentialRequest.matching("First time setup... what is your last name? (letters only):")?.name, "teacherSurname")
@@ -821,11 +822,12 @@ final class AppRulesContractTests: XCTestCase {
             let request: CredentialRequest = try XCTUnwrap(found, "No credential request named \(name)")
             XCTAssertEqual(request.isSecret, try XCTUnwrap(testCase["expectSecret"] as? Bool), name)
             let expectLink: String = try XCTUnwrap(testCase["expectLink"] as? String)
-            XCTAssertEqual(
-                request.linkAddress?.absoluteString ?? "",
-                expectLink,
-                name
-            )
+            let address: String = request.linkAddress?.absoluteString ?? ""
+            if testCase["linkIsTheStartOf"] == nil {
+                XCTAssertEqual(address, expectLink, name)
+            } else {
+                XCTAssertTrue(address.hasPrefix(expectLink + "?"), name)
+            }
             XCTAssertFalse(request.title.isEmpty, name)
             XCTAssertFalse(request.explanation.isEmpty, name)
             XCTAssertFalse(request.fieldLabel.isEmpty, name)

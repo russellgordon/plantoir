@@ -44,7 +44,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         let site: String
 
         /// The number GitHub gave the repository when Plantoir made it
-        /// (#669); nil on the other hosts, or when the record has none.
+        /// (#669); nil on the other hosts.
         var repositoryNumber: Int? = nil
 
         /// The record's place, from the working folder (the op's `from`).
@@ -139,15 +139,25 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             let lastYearsSite: String? = site(inRecordAt: root.appendingPathComponent(to), destination: destination)
             // Without last year's kept record nothing says which website
             // is new, so nothing is offered.
-            guard let lastYearsSite, lastYearsSite != newSite else {
+            guard let lastYearsSite else {
+                continue
+            }
+            var newNumber: Int?
+            if destination == "github_pages" {
+                // By the number GitHub gave each, never by name (#669): a
+                // repository can be renamed, and a name used again.
+                newNumber = repositoryNumber(inRecordAt: root.appendingPathComponent(from))
+                let lastYearsNumber: Int? = repositoryNumber(inRecordAt: root.appendingPathComponent(to))
+                if newNumber == nil || lastYearsNumber == nil || newNumber == lastYearsNumber {
+                    continue
+                }
+            } else if lastYearsSite == newSite {
                 continue
             }
             var website: NewWebsite = NewWebsite(
                 destination: destination, site: newSite, recordPath: from, keptPath: to
             )
-            if destination == "github_pages", let record = try? Data(contentsOf: root.appendingPathComponent(from)) {
-                website.repositoryNumber = UndoWebsiteHostOverHTTPS.repositoryNumber(in: record)
-            }
+            website.repositoryNumber = newNumber
             found.append(website)
         }
         // One website in the ruled words: a section deployed since to two
@@ -180,6 +190,14 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             return nil
         }
         return site(inRecord: data, destination: destination)
+    }
+
+    /// The number GitHub gave the repository a record names, or nil.
+    static func repositoryNumber(inRecordAt url: URL) -> Int? {
+        guard let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        return UndoWebsiteHostOverHTTPS.repositoryNumber(in: data)
     }
 
     /// The same, from a record's bytes.

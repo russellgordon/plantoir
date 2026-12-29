@@ -81,6 +81,8 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
 
     static let cloudflarePath: String = "courses/ICS3U/.cloudflare_sites/section1.json"
 
+    static let gitHubPath: String = "courses/ICS3U/.github_sites/section1.json"
+
     static let lastYear: String = "{\"site_id\": \"last-year\"}"
 
     static let thisYear: String = "{\"site_id\": \"this-year\"}"
@@ -114,7 +116,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
 
     /// A section on last year's Netlify website, an earlier step, then
     /// Roll Over with a new website.
-    func rolledOver(cloudflareRecord: String? = nil) async throws -> AssistFixture.Made {
+    func rolledOver(cloudflareRecord: String? = nil, gitHubRecord: String? = nil) async throws -> AssistFixture.Made {
         let made: AssistFixture.Made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
         freshList()
         ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
@@ -126,6 +128,13 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
             let place: URL = url(UndoNewWebsiteAfterRollOverTests.cloudflarePath, made)
             try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
             try cloudflareRecord.write(to: place, atomically: true, encoding: .utf8)
+        }
+        if let gitHubRecord {
+            // The section's one website is on GitHub Pages (#669).
+            try FileManager.default.removeItem(at: url(UndoNewWebsiteAfterRollOverTests.markerPath, made))
+            let place: URL = url(UndoNewWebsiteAfterRollOverTests.gitHubPath, made)
+            try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try gitHubRecord.write(to: place, atomically: true, encoding: .utf8)
         }
         try RollOverFromTheMenuTests.writePublishedRecord(in: made.course)
         try "{\"offered\": [], \"leftUnticked\": []}\n".write(
@@ -352,6 +361,67 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     /// "Offered, not deleted" says why on the support log (#899 u7-11b-3,
     /// the sweep of tree 35, LOW 3): the kind of error, never a token, a
     /// site id or the host's address. MUST FAIL with the line saying no why.
+    /// #669: which GitHub website is asked about, and what GitHub's answers
+    /// leave to do, from the contract's own cases.
+    func testAGitHubWebsiteIsDeletedOnlyWhenItIsTheOnePlantoirMade() async throws {
+        let rules: [String: Any] = try SharedRulesContractTests.section("githubPages")
+        let undoDeploy: [String: Any] = try XCTUnwrap(rules["undoDeploy"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(undoDeploy["removingTheWebsiteCases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 7)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String, name)
+            let newRecord: [String: Any] = try XCTUnwrap(testCase["newRecord"] as? [String: Any], name)
+            let root: URL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("github-website-" + UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(".github_sites"), withIntermediateDirectories: true
+            )
+            defer {
+                try? FileManager.default.removeItem(at: root)
+            }
+            let place: String = ".github_sites/section1.json"
+            let keptPlace: String = ".github_sites/section1.previous-2027-09-01_080000.json"
+            try JSONSerialization.data(withJSONObject: newRecord).write(to: root.appendingPathComponent(place))
+            if let kept = testCase["keptRecord"] as? [String: Any] {
+                try JSONSerialization.data(withJSONObject: kept).write(to: root.appendingPathComponent(keptPlace))
+            }
+            var op: UndoOp = UndoOp(kind: UndoOpKind.moveApart.rawValue, path: nil)
+            op.from = place
+            op.to = keptPlace
+            let step: UndoStep = UndoStep(
+                seq: 1, madeAt: "2027-09-01T08:00:00Z", action: UndoAction(key: "rollOver", arguments: [:]),
+                madeBy: "menu", workingFolder: UndoWorkingFolder(id: "x", pathAtTheTime: root.path),
+                course: "ICS3U", section: 1, actionClass: nil, holds: "section", ops: [op]
+            )
+            let found: UndoNewWebsiteAfterRollOver.NewWebsite? = UndoNewWebsiteAfterRollOver.newWebsite(
+                step: step, leftApart: [place], root: root
+            )
+            guard let found else {
+                XCTAssertEqual(expected, "notOffered", name)
+                continue
+            }
+            XCTAssertEqual(found.destination, "github_pages", name)
+            let github: [String: Any] = try XCTUnwrap(testCase["github"] as? [String: Any], name)
+            let deletion: UndoWebsiteHostOverHTTPS.RepositoryDeletion = UndoWebsiteHostOverHTTPS.repositoryDeletion(
+                owner: try XCTUnwrap(newRecord["owner"] as? String), tokenIsFor: testCase["tokenIsFor"] as? String,
+                number: try XCTUnwrap(found.repositoryNumber, name),
+                status: github["status"] as? Int, foundNumber: github["id"] as? Int
+            )
+            switch deletion {
+            case .delete:
+                XCTAssertEqual(expected, "delete", name)
+            case .countsAsDeleted:
+                XCTAssertEqual(expected, "countsAsDeleted", name)
+            case .notDeleted:
+                XCTAssertEqual(expected, "notDeleted", name)
+            }
+        }
+        XCTAssertTrue(
+            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "github_pages", section: 1).hasPrefix("GitHub didn't answer")
+        )
+    }
+
     func testNotDeletedSaysWhy() {
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.notDeleted, why: "no token"),

@@ -1040,33 +1040,86 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         return UndoWebsiteHostOverHTTPS.onePageVersion(in: data)
     }
 
-    /// #669: the repository a new website is in, deleted on GitHub: only
-    /// after GitHub says it still has the number in the section's record. One
-    /// already gone counts as deleted.
+    /// #669: the repository a new website is in, deleted on GitHub, only
+    /// after the two checks a deploy makes
+    /// (`githubPages.undoDeploy.removingTheWebsite`): the token's account is
+    /// the repository's owner, and the repository still has the number in the
+    /// section's record.
     func whyTheRepositoryWasNotDeleted(_ repository: String, number: Int) async -> String? {
         let token: String? = token(for: "github_pages")
         let address: String? = repositoryAddress(repository)
-        guard let token, let address, let asking = request("GET", address, token: token),
-              let deleting = request("DELETE", address, token: token) else {
+        guard let token, let address, let deleting = request("DELETE", address, token: token) else {
             return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: token != nil, hasAddress: address != nil, status: nil)
         }
-        guard let (data, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: asking),
-              let found = response as? HTTPURLResponse else {
-            return "did not answer"
+        let account: (status: Int, data: Data)? = await answer(from: "https://api.github.com/user", token: token)
+        guard let account, account.status == 200 else {
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: account?.status)
+                ?? "the host did not say whose token it is"
         }
-        if found.statusCode == 404 {
+        let owner: String = String(repository.split(separator: "/").first ?? "")
+        let found: (status: Int, data: Data)? = await answer(from: address, token: token)
+        let deletion: RepositoryDeletion = UndoWebsiteHostOverHTTPS.repositoryDeletion(
+            owner: owner, tokenIsFor: UndoWebsiteHostOverHTTPS.accountName(in: account.data),
+            number: number, status: found?.status,
+            foundNumber: UndoWebsiteHostOverHTTPS.repositoryNumber(in: found?.data ?? Data())
+        )
+        switch deletion {
+        case .countsAsDeleted:
+            return nil
+        case .notDeleted(let why):
+            return why
+        case .delete:
+            let deleted: (Data, URLResponse)? = try? await UndoWebsiteHostOverHTTPS.session.data(for: deleting)
+            let response: HTTPURLResponse? = deleted?.1 as? HTTPURLResponse
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: response?.statusCode)
+        }
+    }
+
+    /// What GitHub's two answers leave to do about a repository.
+    enum RepositoryDeletion: Equatable {
+        case delete
+        /// It is gone from the account it was made in.
+        case countsAsDeleted
+        case notDeleted(why: String)
+    }
+
+    /// The account first, then the repository's number: either one wrong
+    /// deletes nothing. `status` is GitHub's answer about the repository.
+    static func repositoryDeletion(
+        owner: String, tokenIsFor account: String?, number: Int, status: Int?, foundNumber: Int?
+    ) -> RepositoryDeletion {
+        guard let account, account.lowercased() == owner.lowercased() else {
+            return .notDeleted(why: "the token is for another account")
+        }
+        guard let status else {
+            return .notDeleted(why: "did not answer")
+        }
+        if status == 404 {
+            return .countsAsDeleted
+        }
+        if status != 200 {
+            return .notDeleted(why: "the host answered \(status)")
+        }
+        if foundNumber != number {
+            return .notDeleted(why: "it is not the repository Plantoir made")
+        }
+        return .delete
+    }
+
+    /// One GET, awaited without holding a thread, or nil with no answer.
+    func answer(from address: String, token: String) async -> (status: Int, data: Data)? {
+        guard let request = request("GET", address, token: token),
+              let (data, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
+              let http = response as? HTTPURLResponse else {
             return nil
         }
-        if found.statusCode != 200 {
-            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: found.statusCode)
-                ?? "the host answered \(found.statusCode)"
-        }
-        if UndoWebsiteHostOverHTTPS.repositoryNumber(in: data) != number {
-            return "it is not the repository Plantoir made"
-        }
-        let answer: (Data, URLResponse)? = try? await UndoWebsiteHostOverHTTPS.session.data(for: deleting)
-        let deleted: HTTPURLResponse? = answer?.1 as? HTTPURLResponse
-        return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: deleted?.statusCode)
+        return (http.statusCode, data)
+    }
+
+    /// The account a token signs in as, in GitHub's answer about it.
+    static func accountName(in data: Data) -> String? {
+        let object: [String: Any]? = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return object?["login"] as? String
     }
 
     /// The number GitHub gives a repository, in its answer about one.

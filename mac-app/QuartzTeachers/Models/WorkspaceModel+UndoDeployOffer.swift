@@ -117,8 +117,11 @@ extension WorkspaceModel {
             return
         }
         var destinations: [String] = []
-        for destination in course.configuration.allDeployDestinations where !destinations.contains(destination.type) {
-            destinations.append(destination.type)
+        for destination in course.configuration.allDeployDestinations {
+            let word: String = UndoWebsite.recordWord(forDestinationType: destination.type)
+            if !destinations.contains(word) {
+                destinations.append(word)
+            }
         }
         var sections: [UndoDeployOffer.SectionRecord] = []
         for section in course.sectionNumbers {
