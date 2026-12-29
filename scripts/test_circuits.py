@@ -16,6 +16,8 @@ runs it too. Run with:
 
     python3 scripts/test_circuits.py
 """
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -323,8 +325,20 @@ class DrawingPageTests(Scratch):
         self.assertEqual(after.count(build_site.DRAWING_SERVE_MARKER), 1)
         self.assertLess(after.index("baseDir.length"), after.index("answerDrawing"))
         self.assertLess(after.index("answerDrawing"), after.index("const serve ="))
+        # Answered once: the server goes no further with it.
+        self.assertIn('if (drawing.answerDrawing(req.url ?? "/", res)) return', after)
         # Inside `if (argv.serve)`: a deploy's build has no server to answer it.
         self.assertLess(after.index("argv.serve"), after.index("answerDrawing"))
+
+    def test_the_preview_is_wired_for_the_drawing_page_on_every_build(self):
+        import build_site
+        handlers = self.output / "quartz" / "cli" / "handlers.js"
+        handlers.parent.mkdir(parents=True)
+        handlers.write_text("      // strip baseDir prefix\n      req.url = req.url?.slice(argv.baseDir.length)\n",
+                            encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site.wire_quartz_additions(self.output)
+        self.assertIn("answerDrawing", handlers.read_text(encoding="utf-8"))
 
     @unittest.skipIf(shutil.which("node") is None, "Node is not on this computer: the drawing page's server half")
     def test_every_drawing_page_case_in_node(self):
@@ -379,6 +393,15 @@ class NothingFromAnotherWebsiteTests(unittest.TestCase):
             self.assertEqual(re.findall(r'url\(\s*["\']?(?:https?:)?//', text), [], path.name)
         loader = (REPO / "support/quartz/components/scripts/circuits.inline.ts").read_text(encoding="utf-8")
         self.assertNotIn("http", loader)
+
+    def test_a_preview_and_a_published_site_let_the_same_frames_open_beside_live_input(self):
+        """The preview's own list is the contract's, the simulator among them."""
+        listed = contracts.section("shared-rules", "codeRunnerBlocks", "isolation", "engineFolders")
+        listed = listed.get("folders", listed) if isinstance(listed, dict) else listed
+        preview = (REPO / "support/quartz/cli/plantoirIsolation.mjs").read_text(encoding="utf-8")
+        folders = re.findall(r'"([^"]+)"', re.search(r"ENGINE_FOLDERS = \[(.*?)\]", preview, re.S).group(1))
+        self.assertIn("static/circuitjs", folders)
+        self.assertEqual(sorted(folders), sorted(listed))
 
 
 if __name__ == "__main__":

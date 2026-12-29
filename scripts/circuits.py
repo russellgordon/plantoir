@@ -201,8 +201,6 @@ def circuit_problem(text: str, parts: dict) -> dict:
     unknown = []
     sliders = False
     if text.startswith("<cir"):
-        if "<!DOCTYPE" in text or "<!ENTITY" in text:
-            return {"reason": "notACircuit"}
         try:
             root = ElementTree.fromstring(text)
         except ElementTree.ParseError:

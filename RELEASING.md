@@ -959,6 +959,11 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    keep the old one while any supported release still names it: a released
    app's Dockerfile names its own mirror address.
 
+   **The circuit simulator's source is held in the same two places (#487)**:
+   `mirror/circuitjs/…` in `site.json`, and a release tagged
+   `mirror-circuitjs-<commit>`, made the same way with its licence's name (GNU
+   GPL version 2 or later) in the notes.
+
    **The third source is a file on GitHub (#1231), and a moved pin needs its
    own.** The same zip is attached to a release of this repository whose tag is
    `mirror-geogebra-<version>`, the third address in `urls`. It is NOT a version

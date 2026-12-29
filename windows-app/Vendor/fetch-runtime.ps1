@@ -30,9 +30,11 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         locked dependencies, run at build time only),
                         music-engine\ (abcjs 6.7.2, which draws tunes at
                         build time and plays them in a student's browser, and
-                        linkedom 0.18.15, build time only, #679) and
+                        linkedom 0.18.15, build time only, #679),
                         geogebra\ (GeoGebra Math Apps 5.4.933.1, adapted by
                         scripts\geogebra_engine.py, for sketches, #578/#687)
+                        and circuitjs\ (CircuitJS1 at one commit, built by
+                        scripts\circuit_engine.py, for circuits, #487)
     runtime\manifest.json
 
 Pins mirror the Dockerfile deliberately: Node 22.23.4 because that is the
