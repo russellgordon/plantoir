@@ -183,10 +183,12 @@ final class WebsiteCheckRulesTests: XCTestCase {
             courseShown: "MPM2D", section: 1, checkedAt: "T2", before: first
         )
         XCTAssertEqual(second.count, 2, "c works now, so its row goes")
-        XCTAssertEqual(second[0]["firstSeen"] as? String, "T1")
-        XCTAssertEqual(second[0]["lastSeen"] as? String, "T2")
-        XCTAssertEqual(second[1]["page"] as? String, "b")
-        XCTAssertEqual(second[1]["carried"] as? Bool, true)
+        let still: [String: Any] = try XCTUnwrap(second.first)
+        XCTAssertEqual(still["firstSeen"] as? String, "T1")
+        XCTAssertEqual(still["lastSeen"] as? String, "T2")
+        let kept: [String: Any] = try XCTUnwrap(second.last)
+        XCTAssertEqual(kept["page"] as? String, "b")
+        XCTAssertEqual(kept["carried"] as? Bool, true)
     }
 
     func testTheChecksRowsJoinTheBuilds() throws {
