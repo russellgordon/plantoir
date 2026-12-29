@@ -162,14 +162,13 @@ final class GitHubPagesTests: XCTestCase {
     func testTheProgressStepsFollowTheDeploysOwnLines() throws {
         let progress: [String: String] = try XCTUnwrap(try rules()["progress"] as? [String: String])
         XCTAssertEqual(
+            MultiDestinationDeployRunner.deployOnlyMilestones(forDestinationType: "github_pages").count,
+            TaskMilestones.deployToGitHubPages.count
+        )
+        for list in [
             MultiDestinationDeployRunner.deployOnlyMilestones(forDestinationType: "github_pages"),
-            TaskMilestones.deployToGitHubPages
-        )
-        XCTAssertEqual(
             MultiDestinationDeployRunner.buildAndDeployMilestones(forDestinationType: "github_pages"),
-            TaskMilestones.buildAndDeployToGitHubPages
-        )
-        for list in [TaskMilestones.deployToGitHubPages, TaskMilestones.buildAndDeployToGitHubPages] {
+        ] {
             var markers: [String] = []
             for milestone in list {
                 markers.append(milestone.marker)

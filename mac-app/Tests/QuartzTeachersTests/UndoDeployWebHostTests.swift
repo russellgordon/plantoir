@@ -400,13 +400,18 @@ final class UndoDeployWebHostTests: XCTestCase {
     }
 
     /// The Edit menu's answer for the step, judged as the menu judges it.
-    func judged(_ direction: UndoDirection) throws -> UndoMenuAnswer.Judged {
+    func judged(_ direction: UndoDirection) async throws -> UndoMenuReading.Judged {
         let record: UndoStepRecord = try XCTUnwrap(direction == .backward ? try head() : try redoCandidate())
         let folder: URL = root
-        return UndoMenuAnswer.judge(
-            record.step, direction: direction, journal: try journal(), resolveRoot: { _ in folder },
-            places: UndoMovePlaces(website: host)
-        )
+        let step: UndoStep = record.step
+        let list: UndoJournal = try journal()
+        let places: UndoMovePlaces = UndoMovePlaces(website: host)
+        // Off the main thread, as the menu does: it asks the web host.
+        return await Task.detached {
+            return UndoMenuReading.judge(
+                step, direction: direction, journal: list, resolveRoot: { _ in folder }, places: places
+            )
+        }.value
     }
 
     /// Undo sends the kept version again, in place of the one shown, and Redo
@@ -465,13 +470,18 @@ final class UndoDeployWebHostTests: XCTestCase {
         try tell("github_pages", line: UndoDeployWebHostTests.gitHubLine(before: "\"" + UndoDeployWebHostTests.gitHubBefore + "\""))
         try await deploy(to: [gitHub])
         let folder: URL = try keptFolder()
-        XCTAssertEqual(try judged(.backward), .changedSince, "nothing was kept")
+        host.show("github_pages", "Quill/ics3u-s1", .version(UndoDeployWebHostTests.gitHubAfter))
+        var judgement: UndoMenuReading.Judged = try await judged(.backward)
+        XCTAssertEqual(judgement, .changedSince, "nothing was kept")
         try keep(UndoDeployWebHostTests.gitHubBefore, files: ["index.html": "one", "a": "both"], holding: ["one"], in: folder)
-        XCTAssertEqual(try judged(.backward), .goesAhead)
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .goesAhead)
         try keep(UndoDeployWebHostTests.gitHubAfter, files: ["index.html": "two", "a": "both"], holding: [], in: folder)
-        XCTAssertEqual(try judged(.backward), .goesAhead, "a file both versions have is on GitHub")
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .goesAhead, "a file both versions have is on GitHub")
         try FileManager.default.removeItem(at: folder.appendingPathComponent("files/one"))
-        XCTAssertEqual(try judged(.backward), .changedSince, "a kept file is gone")
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .changedSince, "a kept file is gone")
     }
 
     // MARK: - Tests

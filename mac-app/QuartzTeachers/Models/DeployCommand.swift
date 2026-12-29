@@ -204,7 +204,7 @@ enum DeployCommand {
     }
 
     /// The folder in a course that holds its records of one web host.
-    static func markerFolderName(destinationType: String) -> String {
+    nonisolated static func markerFolderName(destinationType: String) -> String {
         switch destinationType {
         case "cloudflare_pages":
             return ".cloudflare_sites"

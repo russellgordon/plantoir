@@ -361,13 +361,15 @@ struct CredentialRequest: Equatable {
             CredentialRequest.cloudflareToken,
             CredentialRequest.cloudflareAccountID,
             CredentialRequest.cloudflareAccountIDHelp,
-            CredentialRequest.githubToken,
             CredentialRequest.teacherSurname,
             CredentialRequest.siteName,
             CredentialRequest.siteNameConflict,
-            CredentialRequest.repositoryNameConflict,
             CredentialRequest.unitPlanUsername(machine: machine),
             CredentialRequest.unitPlanPassword,
+            // Last, so each request above keeps its place in the contract's
+            // readout, where other lists point at them by number (#669).
+            CredentialRequest.githubToken,
+            CredentialRequest.repositoryNameConflict,
         ]
     }
 

@@ -175,6 +175,17 @@ final class AppRulesContractTests: XCTestCase {
             }
         }
 
+        // What a deploy to GitHub Pages prints is in the contract, and
+        // `deploy.py` reads it there (#669).
+        let gitHubPages: [String: Any] = try SharedRulesContractTests.section("githubPages")
+        let progress: [String: String] = try XCTUnwrap(gitHubPages["progress"] as? [String: String])
+        func isInADeployToGitHub(_ marker: String) -> Bool {
+            for (key, line) in progress where key != "note" && line.contains(marker) {
+                return true
+            }
+            return false
+        }
+
         for marker in seen.sorted() {
             let origin: String = try XCTUnwrap(
                 origins[marker],
@@ -184,7 +195,8 @@ final class AppRulesContractTests: XCTestCase {
             switch origin {
             case "shared-python":
                 XCTAssertTrue(
-                    AppRulesContractTests.text(marker, appearsUnder: repository.appendingPathComponent("scripts")),
+                    AppRulesContractTests.text(marker, appearsUnder: repository.appendingPathComponent("scripts"))
+                        || isInADeployToGitHub(marker),
                     "\"\(marker)\" is classified as shared Python and is not printed by anything in "
                     + "scripts/ — so Windows would be told to match a string that no longer exists."
                 )

@@ -1213,7 +1213,7 @@
     "whyNoBrowserOpens" : "The launchers used to run `open` (macOS) or `Start-Process` (Windows) on the token page the moment they asked, so a browser tab appeared unasked while the teacher was looking at the app. Reported as disconcerting: an application that takes over the screen reads as something going wrong, not as help. The address is now offered as a link in the dialog and printed in the launcher's own output, and the teacher decides when to follow it. Neither app may open a page on the teacher's behalf here."
   },
   "credentialRequests" : {
-    "note" : "What a teacher reads when a first deploy stops to ask for a Netlify or Cloudflare credential. The launcher's own prompt is one line — \"Paste Netlify token:\" — which names something most teachers have never heard of and does not say where to get one, so both apps answer it with a dialog: what the credential is for, the steps that produce one, and the page to make it on as a LINK. The link is never opened for them; see credentialPrompts.whyNoBrowserOpens.",
+    "note" : "What a teacher reads when a first deploy stops to ask for a Netlify, Cloudflare or GitHub credential. The launcher's own prompt is one line — \"Paste Netlify token:\" — which names something most teachers have never heard of and does not say where to get one, so both apps answer it with a dialog: what the credential is for, the steps that produce one, and the page to make it on as a LINK. The link is never opened for them; see credentialPrompts.whyNoBrowserOpens.",
     "requests" : [
       {
         "explanation" : "Netlify hosts this section's website for free, and it needs to know that the deploys are coming from you. It does that with an access token — a long code that acts like a password made just for this app. Creating one takes about a minute, and you will not be asked again: it is saved securely on this computer.",
@@ -1347,6 +1347,36 @@
           "Keep a copy somewhere safe to give to colleagues: Plantoir does not show it again."
         ],
         "title" : "Choose a Password for These Plans"
+      },
+      {
+        "explanation" : "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.\n\nThe website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.\n\nThis token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password.",
+        "fieldLabel" : "GitHub token",
+        "isSecret" : true,
+        "linkAddress" : "https://github.com/settings/personal-access-tokens/new",
+        "linkTitle" : "Open GitHub’s token page, filled in",
+        "name" : "githubToken",
+        "steps" : [
+          "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
+          "Under “Repository access”, choose “All repositories”.",
+          "Choose “Generate token”.",
+          "Copy the long code GitHub shows you before you leave that page.",
+          "Paste it below."
+        ],
+        "title" : "Add your GitHub token"
+      },
+      {
+        "explanation" : "You already have a repository with that name on GitHub.",
+        "fieldLabel" : "Website address",
+        "isSecret" : false,
+        "linkAddress" : "",
+        "linkTitle" : "",
+        "name" : "repositoryNameConflict",
+        "steps" : [
+          "Add a number suffix (such as -2, pre-filled below).",
+          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Use only lowercase letters, numbers, and hyphens."
+        ],
+        "title" : "Website Address Already Taken"
       }
     ]
   },
@@ -3336,6 +3366,44 @@
         "marker" : "PUBLISHED_FOLDER="
       }
     ],
+    "buildAndDeployToGitHubPages" : [
+      {
+        "label" : "Getting this Mac ready…",
+        "marker" : "Setting up this Mac"
+      },
+      {
+        "label" : "Building your website builder…",
+        "marker" : "Building your website builder"
+      },
+      {
+        "label" : "Starting up…",
+        "marker" : "Getting this folder's website builder ready"
+      },
+      {
+        "label" : "Gathering your content…",
+        "marker" : "Copying shared folders"
+      },
+      {
+        "label" : "Building your site…",
+        "marker" : "Quartz v4"
+      },
+      {
+        "label" : "Connecting to GitHub…",
+        "marker" : "GitHub repository"
+      },
+      {
+        "label" : "Uploading your pages…",
+        "marker" : "Uploading the built site"
+      },
+      {
+        "label" : "Waiting for GitHub to put the new version up. This takes about a minute…",
+        "marker" : "Waiting for GitHub to put the new version up"
+      },
+      {
+        "label" : "Finishing up…",
+        "marker" : "Deploy complete"
+      }
+    ],
     "courseCreation" : [
       {
         "label" : "Getting this Mac ready…",
@@ -3446,6 +3514,40 @@
       {
         "label" : "Finishing up…",
         "marker" : "PUBLISHED_FOLDER="
+      }
+    ],
+    "deployToGitHubPages" : [
+      {
+        "label" : "Getting this Mac ready…",
+        "marker" : "Setting up this Mac"
+      },
+      {
+        "label" : "Building your website builder…",
+        "marker" : "Building your website builder"
+      },
+      {
+        "label" : "Starting up…",
+        "marker" : "Getting this folder's website builder ready"
+      },
+      {
+        "label" : "Checking your site…",
+        "marker" : "Deploying from local build"
+      },
+      {
+        "label" : "Connecting to GitHub…",
+        "marker" : "GitHub repository"
+      },
+      {
+        "label" : "Uploading your pages…",
+        "marker" : "Uploading the built site"
+      },
+      {
+        "label" : "Waiting for GitHub to put the new version up. This takes about a minute…",
+        "marker" : "Waiting for GitHub to put the new version up"
+      },
+      {
+        "label" : "Finishing up…",
+        "marker" : "Deploy complete"
       }
     ],
     "exampleCourse" : [

@@ -528,9 +528,9 @@ final class DeployTokenTests: XCTestCase {
 
     /// The pane asks both services at once: offline, one may take many
     /// seconds, and the other must not wait for it.
-    func testThePaneAsksBothServicesAtOnce() async throws {
-        let bothAsked: XCTestExpectation = expectation(description: "both services asked before either answered")
-        bothAsked.expectedFulfillmentCount = 2
+    func testThePaneAsksEveryServiceAtOnce() async throws {
+        let bothAsked: XCTestExpectation = expectation(description: "every service asked before any answered")
+        bothAsked.expectedFulfillmentCount = DeployTokenDestination.allCases.count
         var waiting: [CheckedContinuation<Void, Never>] = []
         var isReleased: Bool = false
         var panels: [DeployTokenPanel] = []
@@ -562,7 +562,7 @@ final class DeployTokenTests: XCTestCase {
         }
         await checking.value
         let pane: String = try AccessibilityNamesTests.source("Views/Settings/DeployingSettingsView.swift")
-        XCTAssertTrue(pane.contains("await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])"))
+        XCTAssertTrue(pane.contains("await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken, githubToken])"))
     }
 
     /// Remove Token cannot be pressed with no working folder, though the
