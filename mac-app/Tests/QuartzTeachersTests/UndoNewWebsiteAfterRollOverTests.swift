@@ -423,7 +423,11 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     }
 
     /// Ruling 304.8: on GitHub the repository goes too, and only there is it said.
-    func testOnlyGitHubsQuestionSaysTheRepositoryGoesToo() {
+    func testOnlyGitHubsQuestionSaysTheRepositoryGoesToo() throws {
+        let undo: [String: Any] = try SharedRulesContractTests.section("undo")
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        let also: [String: Any] = try XCTUnwrap(wording["undoRollOverNewWebsiteAlsoDeleted"] as? [String: Any])
+        XCTAssertEqual(UndoNewWebsiteAfterRollOver.repositoryGoesToo, also["github_pages"] as? String)
         let words: String = UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1)
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1, destination: "github_pages"),

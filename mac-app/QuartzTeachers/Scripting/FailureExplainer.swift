@@ -651,9 +651,10 @@ struct FailureExplainer {
     static let gitHubPagesFailureMarkers: [String] = [
         "No GitHub token was given to this deploy, so nothing was deployed.",
         "GitHub did not accept your token, so nothing was deployed.",
-        "Your GitHub token is not allowed to make or change this section's website, so nothing was deployed.",
+        "Your GitHub token is not allowed to make or change this section",
         "This section's website belongs to the GitHub account ",
         "Your GitHub account already has a repository named ",
+        "No other name was chosen, so nothing was deployed.",
         "Some files are too large for GitHub Pages, so nothing was deployed.",
         "This website is too large for GitHub Pages, so nothing was deployed.",
         "GitHub is refusing more requests for now, so nothing was deployed.",

@@ -100,6 +100,7 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: CredentialRequestSheet (teacherSurname)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteName)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteNameConflict)": ("CredentialRequestSheet", .siteAddress),
+        "sheet: CredentialRequestSheet (repositoryNameConflict)": ("CredentialRequestSheet", .siteAddress),
         "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)": ("CredentialRequestSheet", .deployTokens),
         "sheet: SectionVerbSheet (.addClass: the ways, then the answer or the copy's plan)": ("SectionVerbSheet", .addNextClass),
         "sheet: SectionVerbSheet (.publishPages)": ("SectionVerbSheet", .publishPages),

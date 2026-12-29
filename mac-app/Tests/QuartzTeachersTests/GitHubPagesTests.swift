@@ -78,6 +78,14 @@ final class GitHubPagesTests: XCTestCase {
             )))
             let days: Int = try XCTUnwrap(testCase["days"] as? Int)
             XCTAssertEqual(GitHubTokenLink.daysUntilTheEndDate(from: today, calendar: calendar), days, day)
+            let endsInJune: Bool = try XCTUnwrap(testCase["endsInJune"] as? Bool, day)
+            XCTAssertEqual(GitHubTokenLink.endsInJune(from: today, calendar: calendar), endsInJune, day)
+            let firstStep: Any? = endsInJune
+                ? try words()["sheetFirstStepWhenItEndsInJune"]
+                : (try words()["sheetSteps"] as? [String])?.first
+            XCTAssertEqual(
+                CredentialRequest.githubToken(today: today, calendar: calendar).steps.first, firstStep as? String, day
+            )
             if day == "2026-12-28" {
                 XCTAssertEqual(
                     CredentialRequest.githubToken(today: today, calendar: calendar).linkAddress?.absoluteString,
@@ -214,7 +222,11 @@ final class GitHubPagesTests: XCTestCase {
             XCTAssertEqual(FailureExplainer.explanation(in: output), expected, key)
             explained += 1
         }
-        XCTAssertEqual(explained, FailureExplainer.gitHubPagesFailureMarkers.count)
+        // And the one said when the teacher chose no other name (304.7).
+        let taken: [String: Any] = try XCTUnwrap(try rules()["nameTaken"] as? [String: Any])
+        let cancelled: String = try XCTUnwrap(taken["cancelled"] as? String)
+        XCTAssertEqual(FailureExplainer.explanation(in: cancelled), String(cancelled.dropFirst(2)))
+        XCTAssertEqual(explained + 1, FailureExplainer.gitHubPagesFailureMarkers.count)
     }
 
     /// The files that are too large are the rows of a table, never one line.
@@ -244,15 +256,18 @@ final class GitHubPagesTests: XCTestCase {
     /// A repository with the website's name is there already: the sheet asks
     /// for another, with the launcher's next one filled in (ruling 304.7).
     func testATakenRepositoryNameAsksForAnother() throws {
+        let taken: [String: Any] = try XCTUnwrap(try rules()["nameTaken"] as? [String: Any])
+        let sheet: [String: Any] = try XCTUnwrap(taken["sheet"] as? [String: Any])
         let asked = ScriptRunner.separateDefaultAnswer(
-            from: "Choose a different GitHub repository name (or 'q' to cancel) [ics3u-s1-2026-quillfeather-2]:"
+            from: try XCTUnwrap(taken["question"] as? String) + " [ics3u-s1-2026-quillfeather-2]:"
         )
         XCTAssertEqual(asked.suggestedAnswer, "ics3u-s1-2026-quillfeather-2")
         let request: CredentialRequest = try XCTUnwrap(CredentialRequest.matching(asked.question))
         XCTAssertEqual(request.name, "repositoryNameConflict")
-        XCTAssertEqual(request.title, "Website Address Already Taken")
-        XCTAssertEqual(request.explanation, "You already have a repository with that name on GitHub.")
-        XCTAssertEqual(request.fieldLabel, "Website address")
+        XCTAssertEqual(request.title, sheet["title"] as? String)
+        XCTAssertEqual(request.explanation, sheet["explanation"] as? String)
+        XCTAssertEqual(request.steps, sheet["steps"] as? [String])
+        XCTAssertEqual(request.fieldLabel, sheet["fieldLabel"] as? String)
         XCTAssertFalse(request.isSecret)
     }
 
