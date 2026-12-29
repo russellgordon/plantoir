@@ -926,8 +926,8 @@ delete_github_token_keychain() {
 # The page GitHub's token is made on, with its form filled in, for a day
 # written yyyy-mm-dd: shared-rules.json -> githubPages.token.link. The days
 # run to the next 31 July at least 60 days away, and GitHub takes at most 366.
-# BEGIN github_token_link
-github_token_link() {
+# BEGIN github_token_days
+github_token_days() {
   local today="$1" year days
   year="${today%%-*}"
   days_until_31_july() {
@@ -936,9 +936,25 @@ github_token_link() {
   days="$(days_until_31_july "$year")"
   if (( days < 60 )); then days="$(days_until_31_july "$((year + 1))")"; fi
   if (( days > 366 )); then days=366; fi
-  echo "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=${days}&administration=write&contents=write&pages=write"
+  echo "$days"
+}
+# END github_token_days
+# BEGIN github_token_link
+github_token_link() {
+  echo "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=$(github_token_days "$1")&administration=write&contents=write&pages=write"
 }
 # END github_token_link
+# When that token ends, in the words of the first step. One that ends in June
+# ends before the last classes, so it is not said to end after the school year.
+# BEGIN github_token_ends
+github_token_ends() {
+  if [[ "$(date -j -u -v "+$(github_token_days "$1")d" -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%m)" == "06" ]]; then
+    echo "next June"
+  else
+    echo "after your school year"
+  fi
+}
+# END github_token_ends
 
 # Does Cloudflare still recognise this token at all? Kept separate from the
 # account lookup below, because the two can disagree: a token can be
@@ -3852,8 +3868,9 @@ private ones too. Keep it private, as you would a password.
 
   1. Open this page, and sign in if you are asked to:
      $(github_token_link "$(date +%Y-%m-%d)")
-     Most of the form is already filled in, with an end date after your
-     school year. After that date, deploys stop until you make a new token.
+     Most of the form is already filled in, with an end date
+     $(github_token_ends "$(date +%Y-%m-%d)"). After that date, deploys stop
+     until you make a new token.
   2. Under “Repository access”, choose “All repositories”.
   3. Choose “Generate token”.
   4. Copy the long code GitHub shows you before you leave that page.

@@ -892,7 +892,7 @@ def load_name_for_a_new_website(course_dir: Path, section: str | int,
     deploy: the section's marker comes first from then on, and a first deploy
     that is undone and made again gets the same name. None when there is none.
     `records` is `.github_sites` for GitHub Pages (#669), where a name that is
-    taken stops the deploy instead.
+    taken is asked about instead.
     """
     p = course_dir / records / f"section{section}.address.json"
     try:
@@ -1364,20 +1364,76 @@ def github_token() -> str:
     return token
 
 
+def another_repository_name(tried: list[str]) -> str:
+    """The name to fill in when the last of `tried` is taken on GitHub: that
+    name, then -2, -3 and so on (githubPages.nameTaken.cases). Counted from the
+    names tried, never read off the name, which can end in the year."""
+    suggested = ""
+    for name in tried:
+        if name != suggested:
+            base, number = name, 1
+        number += 1
+        ending = f"-{number}"
+        suggested = base[:58 - len(ending)].rstrip("-") + ending
+    return suggested
+
+
+def ask_for_another_repository_name(tried: list[str]) -> str:
+    """The Netlify question for a taken name, for GitHub (ruling 304.7). The
+    next name is filled in and never taken by itself: with nobody to answer,
+    or at the end of the input, the deploy stops."""
+    words = github_pages.rules()["nameTaken"]
+    taken, suggested = tried[-1], another_repository_name(tried)
+    if NON_INTERACTIVE or not sys.stdin.isatty():
+        refuse_to_ask(
+            f"{words['sheet']['explanation']} ({taken}) What should this section's website be called?",
+            "Deploy this section once from Plantoir, where you can answer it, "
+            "and it can deploy on its own after that.")
+    print(f"\n⚠️ {words['sheet']['title']}.")
+    print(words["sheet"]["explanation"])
+    print(f"It is named '{taken}', and it will be left as it is.\n")
+    try:
+        typed = machine_line.ask("repositoryNameConflict", f"{words['question']} [{suggested}]: ",
+                                 taken=taken, suggested=suggested).strip()
+    except (EOFError, OSError):
+        typed = "q"
+    if typed.lower() in {"q", "quit", "exit"}:
+        print(words["cancelled"])
+        sys.exit(1)
+    return sanitize_pages_name(tidy_typed_site_name(typed, suggested))
+
+
+def make_a_repository_named(github: github_pages.GitHub, name: str) -> dict:
+    """A new repository of this name, or of the one the teacher chooses when
+    it is taken. What is there already is never touched."""
+    tried = [name]
+    while True:
+        try:
+            return github_pages.make_repository(github, tried[-1])
+        except github_pages.GitHubProblem as problem:
+            if problem.key != "nameTaken":
+                raise
+        tried.append(ask_for_another_repository_name(tried))
+
+
 def github_repository_for(github: github_pages.GitHub, course_dir: Path, course_code: str, section: str,
                           teacher_last_name: str | None) -> dict:
     """This section's repository: the recorded one, or a new one, recorded the
     moment it is made so that a Cancel after it loses nothing."""
     record = github_pages.load_record(course_dir, section)
     if record:
-        found = github_pages.recorded_repository(github, record)
+        try:
+            found = github_pages.recorded_repository(github, record)
+        except github_pages.GitHubProblem as problem:
+            if problem.key != "nameTaken":
+                raise
+            found = None  # Another repository has the name now: asked about below.
         if found:
             say_github("existing", repository=found["name"])
         else:
-            # The name was chosen already, so nothing needs asking.
-            found = github_pages.make_repository(github, record["name"])
-            say_github("madeAgain", repository=found["name"])
-        if record.get("word"):
+            found = make_a_repository_named(github, record["name"])
+            say_github("madeAgain" if found["name"] == record["name"] else "ready", repository=found["name"])
+        if record.get("word") and record["word"] in found["name"]:
             found["word"] = record["word"]
         github_pages.save_record(course_dir, section, found)
         return found
@@ -1388,8 +1444,8 @@ def github_repository_for(github: github_pages.GitHub, course_dir: Path, course_
     else:
         name = suggest_pages_name(course_code, section, teacher_last_name or get_or_prompt_teacher_last_name())
     say_github("making")
-    made = github_pages.make_repository(github, name)
-    if word:
+    made = make_a_repository_named(github, name)
+    if word and word in made["name"]:
         made["word"] = word
     github_pages.save_record(course_dir, section, made)
     say_github("ready", repository=made["name"])
