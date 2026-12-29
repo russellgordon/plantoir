@@ -145,7 +145,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(config.count("Plugin.PlantoirMusic(),"), 1)
         self.assertEqual(self.text("transformers").count('export { PlantoirMusic } from "./plantoirMusic"'), 1)
         self.assertIn("      Plugin.Description(),\n      Plugin.PlantoirFigures(),\n      Plugin.PlantoirGeoGebra(),\n"
-                      "      Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n      Plugin.PlantoirQuizzes(),\n", config,
+                      "      Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n      Plugin.PlantoirModels(),\n      Plugin.PlantoirQuizzes(),\n", config,
                       "the quizzes' transformer goes straight after the figures', so after Description, at its indent")
         self.assertEqual(self.text("transformers").count('export { PlantoirTasks } from "./plantoirTasks"'), 1)
         self.assertEqual(config.count("Plugin.PlantoirTasks(),"), 1)
@@ -259,7 +259,7 @@ class WiringTests(unittest.TestCase):
         config = self.text("config")
         self.assertEqual(config.count("Plugin.PlantoirFigures("), 1)
         self.assertIn("Plugin.PlantoirFigures(),\n      Plugin.PlantoirGeoGebra(),\n      Plugin.PlantoirPhet(),\n"
-                      "      Plugin.PlantoirMusic(),\n      Plugin.PlantoirQuizzes(),\n", config)
+                      "      Plugin.PlantoirMusic(),\n      Plugin.PlantoirModels(),\n      Plugin.PlantoirQuizzes(),\n", config)
 
     def test_a_section_wired_before_674_gets_the_simulations_after_its_sketches(self):
         self.files["config"].write_text(CONFIG.replace(
@@ -272,7 +272,7 @@ class WiringTests(unittest.TestCase):
         config = self.text("config")
         self.assertEqual(config.count("Plugin.PlantoirPhet("), 1)
         self.assertIn("Plugin.PlantoirGeoGebra(),\n      Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n"
-                      "      Plugin.PlantoirQuizzes(),\n", config)
+                      "      Plugin.PlantoirModels(),\n      Plugin.PlantoirQuizzes(),\n", config)
 
     def test_a_section_wired_before_679_gets_the_tunes_after_its_simulations(self):
         self.files["config"].write_text(CONFIG.replace(
@@ -284,7 +284,20 @@ class WiringTests(unittest.TestCase):
         build_site.wire_quartz_additions(self.output)
         config = self.text("config")
         self.assertEqual(config.count("Plugin.PlantoirMusic("), 1)
-        self.assertIn("Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n      Plugin.PlantoirQuizzes(),\n", config)
+        self.assertIn("Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n      Plugin.PlantoirModels(),\n      Plugin.PlantoirQuizzes(),\n", config)
+
+    def test_a_section_wired_before_691_gets_the_models_after_its_tunes(self):
+        self.files["config"].write_text(CONFIG.replace(
+            "      Plugin.Description(),\n",
+            "      Plugin.Description(),\n      Plugin.PlantoirFigures(),\n      Plugin.PlantoirGeoGebra(),\n"
+            "      Plugin.PlantoirPhet(),\n      Plugin.PlantoirMusic(),\n      Plugin.PlantoirQuizzes(),\n", 1),
+            encoding="utf-8")
+        build_site.wire_quartz_additions(self.output)
+        build_site.wire_quartz_additions(self.output)
+        config = self.text("config")
+        self.assertEqual(config.count("Plugin.PlantoirModels("), 1)
+        self.assertEqual(self.text("transformers").count('export { PlantoirModels } from "./plantoirModels"'), 1)
+        self.assertIn("Plugin.PlantoirMusic(),\n      Plugin.PlantoirModels(),\n      Plugin.PlantoirQuizzes(),\n", config)
 
     def test_a_section_wired_before_519_gets_the_task_boxes_after_its_quizzes(self):
         self.files["config"].write_text(CONFIG.replace(

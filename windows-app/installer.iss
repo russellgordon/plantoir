@@ -91,7 +91,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; carries (10.9.9 now), and the files an older npm had that the new one does not
 ; would otherwise stay inside it, for Node to resolve. And
 ; runtime\vendor\geogebra (#687): scripts\geogebra_engine.py makes the folder
-; whole, so the next GeoGebra version must not inherit this one's files.
+; whole, so the next GeoGebra version must not inherit this one's files; and
+; runtime\vendor\three (#691, scripts\models_engine.py) is the same.
 ; runtime\wrangler (#719): wrangler 4.80.0 -> 4.156.0 is an npm prefix
 ; install whose dependencies are hoisted into runtime\wrangler\node_modules,
 ; and the move changes most of them in place (89 -> 91 packages; sharp
@@ -119,6 +120,7 @@ Type: filesandordirs; Name: "{app}\runtime\vendor\tikz-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\vendor\music-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\node"
 Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
+Type: filesandordirs; Name: "{app}\runtime\vendor\three"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"
 Type: filesandordirs; Name: "{app}\runtime\python"
 Type: filesandordirs; Name: "{app}\Toolchain\scripts\__pycache__"

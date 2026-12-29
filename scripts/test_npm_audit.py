@@ -412,13 +412,13 @@ class RealContractTests(unittest.TestCase):
     def test_the_list_is_well_formed(self) -> None:
         self.assertEqual(npm_audit.contract_problems(self.npm_audit, self.toolchain["pins"]), [])
 
-    def test_it_names_the_nine_trees_and_where_windows_keeps_each(self) -> None:
+    def test_it_names_the_ten_trees_and_where_windows_keeps_each(self) -> None:
         names: list[str] = []
         for entry in self.npm_audit["trees"]:
             names.append(entry["tree"])
             self.assertTrue(entry.get("windowsRuntime", "").startswith("runtime\\"), entry["tree"])
         self.assertEqual(names, ["quartz", "tikz-engine", "music-engine", "wrangler", "pagedjs", "function-plot",
-                                 "mermaid", "vega", "vega-lite"])
+                                 "mermaid", "vega", "vega-lite", "three"])
 
     def test_it_fails_on_high_and_critical(self) -> None:
         self.assertEqual(self.npm_audit["failsOn"], ["high", "critical"])
@@ -437,7 +437,9 @@ class RealContractTests(unittest.TestCase):
                   "function-plot": load("tikz-engine-clean.json"), "mermaid": load("tikz-engine-clean.json"),
                   "vega": load("tikz-engine-clean.json"), "vega-lite": load("tikz-engine-clean.json"),
                   # #679: no advisory on 2026-12-28, domutils overridden.
-                  "music-engine": load("tikz-engine-clean.json")}
+                  "music-engine": load("tikz-engine-clean.json"),
+                  # #691: no dependencies.
+                  "three": load("tikz-engine-clean.json")}
         report = npm_audit.compare(audits, self.npm_audit)
         self.assertEqual(report["blocking"], [])
         self.assertEqual(report["failed_trees"], [])

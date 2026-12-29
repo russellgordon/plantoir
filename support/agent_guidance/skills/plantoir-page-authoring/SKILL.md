@@ -780,6 +780,38 @@ the simulation has no version in) is shown on
 the site anyway and is not on the Problems tab. Fix the block and preview
 again.
 
+**A 3D model** students turn is a ` ```3d ` block, or the model's file
+named as a picture is. The class website serves the model and what opens it
+itself. A student presses a button that says the size, then drags the model
+or uses the buttons under it; nothing can be changed or saved.
+
+````markdown
+```3d
+file: phone-stand.stl
+title: Phone stand
+alt: A phone stand with a slot for the cable.
+colour: "#d35400"
+download: true
+```
+
+![[robot.glb|A robot with two arms.]]
+````
+
+- **STL and GLB only.** Any other kind (3MF, OBJ, glTF in several files) is
+  a problem: save it again as STL or GLB. Put the file in `Media`.
+- **`alt:` always**: what is under the title on the page and on paper, and
+  what a screen reader says. Without it the name of the file stands there.
+- `colour:` is for an STL, which has none of its own, in quotes. `view:` is
+  how it opens: front, back, left, right, top, bottom, or iso. `height:` is
+  a number, 400 when left out. `download: true` adds a link to the file.
+  `picture:` names a picture shown until the model is opened, and on paper.
+- After a file's name in `![[...]]`, a number is the height and words are
+  the description. A model named that way cannot stand in a table.
+- In a self-check question, put a model in the question or in the
+  explanation, never inside a choice.
+- What cannot be shown stays a block of text, and is on the section's
+  Problems tab in Plantoir, as a 3D model row, with its page and line.
+
 **Music notation** is a ` ```abc ` block: a tune in ABC notation, the
 plain-text notation the Obsidian plugin "ABC Music Notation" draws. The
 class website draws it when it is built (it prints), and puts a Play

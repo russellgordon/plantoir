@@ -131,6 +131,7 @@ function New-Payload([string]$version) {
         "runtime\wrangler\node_modules\pkg-v$version\index.js" = $version
         "runtime\wrangler\bin\wrangler.js" = $version
         "runtime\vendor\geogebra\ggb-v$version.txt" = $version
+        "runtime\vendor\three\three-v$version.txt" = $version
         "runtime\vendor\tikz-engine\node_modules\tikz-v$version\index.js" = $version
         "runtime\vendor\music-engine\node_modules\music-v$version\index.js" = $version
         "runtime\quartz\quartz.layout.ts" = $version
