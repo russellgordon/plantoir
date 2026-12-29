@@ -32,16 +32,24 @@ public static class GitHubPagesFailures
         "The earlier website Plantoir kept on this computer is no longer whole",
     };
 
+    /// <summary>How deploy.py writes a file that is too large and its size.</summary>
+    private const string SizeMark = " — ";
+
+    /// <summary>The failure as text alone, or null when the output holds none.</summary>
+    public static string? Explanation(string output) => Read(output)?.Text;
+
     /// <summary>
-    /// The failure's lines, one paragraph each, or null when the output holds
-    /// none. A failure's other lines are set in by three spaces, and the files
-    /// it lists by more: those stay with the line above them. GitHub's own
+    /// The failure in the output, or null when it holds none. Its other lines
+    /// are set in by three spaces, and the files it lists by more. GitHub's own
     /// answer ("Details: ...") is not among them; it is in the full output.
     /// </summary>
-    public static string? Explanation(string output)
+    public static GitHubPagesFailure? Read(string output)
     {
         const string setIn = "   ";
         var paragraphs = new List<string>();
+        var files = new List<IReadOnlyList<string>>();
+        string notListed = "";
+        var afterTheFiles = new List<string>();
         foreach (string line in output.Replace("\r", "").Split('\n'))
         {
             if (paragraphs.Count == 0)
@@ -53,9 +61,44 @@ public static class GitHubPagesFailures
                 continue;
             }
             if (!line.StartsWith(setIn, StringComparison.Ordinal) || line.Trim().Length == 0) break;
-            if (line.Length > setIn.Length && line[setIn.Length] == ' ') paragraphs[^1] += "\n" + line.Trim();
-            else paragraphs.Add(line.Trim());
+            string words = line.Trim();
+            if (line[setIn.Length] == ' ')
+            {
+                int mark = words.LastIndexOf(SizeMark, StringComparison.Ordinal);
+                if (mark < 0) notListed = words;
+                else files.Add([words[..mark], words[(mark + SizeMark.Length)..]]);
+                continue;
+            }
+            // deploy.py's line is for both computers; the teacher reads "This PC" (ruling 304.5).
+            words = words.Replace("This computer may be offline", $"This {Models.MachineWord.Name} may be offline", StringComparison.Ordinal);
+            (files.Count == 0 ? paragraphs : afterTheFiles).Add(words);
         }
-        return paragraphs.Count == 0 ? null : string.Join("\n\n", paragraphs);
+        return paragraphs.Count == 0 ? null : new GitHubPagesFailure(paragraphs, files, notListed, afterTheFiles);
+    }
+}
+
+/// <summary>
+/// Why a deploy to GitHub Pages stopped, in the parts the window shows (#669,
+/// ruling 304.5): short paragraphs, and the files that are too large between them.
+/// </summary>
+/// <param name="Paragraphs">What went wrong, then the paragraphs before any list of files.</param>
+/// <param name="Files">The files that are too large, each its name and its size: the rows of a table (ruling 190).</param>
+/// <param name="FilesNotListed">The last line of a list cut short, "…and 3 more."; empty when it is whole.</param>
+/// <param name="ParagraphsAfterTheFiles">What to do, after the files; empty when there are none.</param>
+public sealed record GitHubPagesFailure(IReadOnlyList<string> Paragraphs, IReadOnlyList<IReadOnlyList<string>> Files,
+                                        string FilesNotListed, IReadOnlyList<string> ParagraphsAfterTheFiles)
+{
+    /// <summary>Everything, for a place that shows only text.</summary>
+    public string Text
+    {
+        get
+        {
+            var blocks = new List<string>(Paragraphs);
+            var lines = Files.Select(file => string.Join(" — ", file)).ToList();
+            if (FilesNotListed.Length > 0) lines.Add(FilesNotListed);
+            if (lines.Count > 0) blocks.Add(string.Join("\n", lines));
+            blocks.AddRange(ParagraphsAfterTheFiles);
+            return string.Join("\n\n", blocks);
+        }
     }
 }

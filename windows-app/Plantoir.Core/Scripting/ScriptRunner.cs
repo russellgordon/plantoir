@@ -1514,6 +1514,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     public string? FailureExplanation => FailureExplainer.Explanation(Transcript.RecentText(8000));
 
+    /// <summary>A deploy to GitHub Pages stopped by files that are too large, for the table that lists them (#669); null for any other ending.</summary>
+    public GitHubPagesFailure? GitHubFilesTooLarge =>
+        GitHubPagesFailures.Read(Transcript.RecentText(8000)) is { Files.Count: > 0 } failure ? failure : null;
+
     public bool LastRunSucceeded => LastExitCode == 0;
 
     // ---- Plumbing --------------------------------------------------------

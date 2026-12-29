@@ -271,6 +271,7 @@ public sealed partial class TaskProgressView : UserControl
         OutcomeMark.Visibility = Visibility.Collapsed;
         MakeTheLineBold(false);
         PhaseText.Text = "Preparing to deploy…";
+        FilesTooLarge.Visibility = Visibility.Collapsed;
         _outcomeColour = Secondary;
         ColourTheOutcome();
         Bar.IsIndeterminate = true;
@@ -439,6 +440,7 @@ public sealed partial class TaskProgressView : UserControl
             DestinationLinks.Visibility = Visibility.Collapsed;
         }
 
+        ShowTheFilesTooLarge(_runner);
         ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
         if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun)) EnsureTicking(false);
@@ -570,6 +572,35 @@ public sealed partial class TaskProgressView : UserControl
             DestinationLinks.Children.Add(block);
         }
         DestinationLinks.Visibility = DestinationLinks.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The failure <c>FilesTooLarge</c> is drawn for: drawn once, so the table keeps its place as this view is drawn again.</summary>
+    private string? _filesTooLargeDrawnFor;
+
+    /// <summary>
+    /// A deploy to GitHub Pages stopped by files that are too large: the
+    /// failure's first paragraphs stay where every failure's words are, with
+    /// the files in a table under them, then what to do (#669, ruling 190).
+    /// Nothing when the failure is not what this view is showing.
+    /// </summary>
+    private void ShowTheFilesTooLarge(ScriptRunner runner)
+    {
+        GitHubPagesFailure? failure = OutcomeDetail.Visibility == Visibility.Visible ? runner.GitHubFilesTooLarge : null;
+        if (failure is null || OutcomeDetail.Text != failure.Text)
+        {
+            FilesTooLarge.Visibility = Visibility.Collapsed;
+            return;
+        }
+        OutcomeDetail.Text = string.Join("\n\n", failure.Paragraphs);
+        FilesTooLarge.Visibility = Visibility.Visible;
+        if (_filesTooLargeDrawnFor == failure.Text) return;
+        _filesTooLargeDrawnFor = failure.Text;
+        FilesTooLarge.Children.Clear();
+        FilesTooLarge.Children.Add(new PageListTable("filesTooLargeForGitHub", ["File", "Size"], failure.Files).Table);
+        foreach (string words in new[] { failure.FilesNotListed, string.Join("\n\n", failure.ParagraphsAfterTheFiles) })
+        {
+            if (words.Length > 0) FilesTooLarge.Children.Add(new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+        }
     }
 
     private const double BottomThreshold = 24;

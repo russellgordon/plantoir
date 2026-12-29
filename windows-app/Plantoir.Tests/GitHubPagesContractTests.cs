@@ -102,12 +102,30 @@ public class GitHubPagesContractTests
     [Fact]
     public void ANameInUseOnGitHubIsAskedAboutInTheWebsiteAddressSheet()
     {
-        CredentialRequest? asked = CredentialRequests.MatchPrompt("Choose a different GitHub repository name (or 'q' to cancel):");
-        Assert.Same(CredentialRequests.GitHubNameConflict, asked);
+        CredentialRequest? asked = CredentialRequests.MatchPrompt("Choose a different GitHub repository name (or 'q' to cancel) [ics3u-s1-2026-quillfeather-2]:");
+        Assert.Same(CredentialRequests.RepositoryNameConflict, asked);
         Assert.Equal("You already have a repository with that name on GitHub.", asked!.Explanation);
         Assert.Equal(CredentialRequests.SiteNameConflict.Title, asked.Title);
         Assert.Equal(CredentialRequests.SiteNameConflict.FieldLabel, asked.FieldLabel);
         Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
+    }
+
+    /// <summary>The files that are too large are the rows of a table (ruling 190), and the window draws it.</summary>
+    [Fact]
+    public void FilesTooLargeAreTheRowsOfATable()
+    {
+        string output = "❌ Some files are too large for GitHub Pages, so nothing was deployed.\n"
+                      + "   GitHub refuses any single file bigger than 100 MB:\n"
+                      + "      Media/film — take 2.mp4 — 120.0 MB\n"
+                      + "      Media/song.wav — 101.0 MB\n"
+                      + "      …and 3 more.\n"
+                      + "   Make each one smaller, or take it out of the course. Then choose Deploy again.\n";
+        GitHubPagesFailure failure = GitHubPagesFailures.Read(output)!;
+        Assert.Equal(2, failure.Paragraphs.Count);
+        Assert.Equal(new[] { "Media/film — take 2.mp4|120.0 MB", "Media/song.wav|101.0 MB" }, failure.Files.Select(file => string.Join("|", file)).ToArray());
+        Assert.Equal("…and 3 more.", failure.FilesNotListed);
+        Assert.Equal("Make each one smaller, or take it out of the course. Then choose Deploy again.", Assert.Single(failure.ParagraphsAfterTheFiles));
+        Assert.Contains("new PageListTable(\"filesTooLargeForGitHub\", [\"File\", \"Size\"], failure.Files)", View("TaskProgressView.xaml.cs"));
     }
 
     /// <summary>The four commonest failures in ruling 304.5's words are lifted, three paragraphs each.</summary>
@@ -236,13 +254,13 @@ public class GitHubPagesContractTests
             foreach (JsonNode? line in failure!["lines"]!.AsArray())
             {
                 printed.Add(Filled((string)line!));
-                expected.Add(WithoutItsStart(Filled((string)line!)));
+                expected.Add(WithoutItsStart(Filled((string)line!)).Replace("This computer may", "This PC may"));
             }
             if (failure["after"] is JsonArray after)
             {
-                // The files stay with the line that introduces them.
-                printed.Add("      Media/long-film.mp4 (312 MB)");
-                expected[^1] += "\nMedia/long-film.mp4 (312 MB)";
+                // The files are a paragraph of their own where only text is shown.
+                printed.Add("      Media/long-film.mp4 — 312.0 MB");
+                expected.Add("Media/long-film.mp4 — 312.0 MB");
                 foreach (JsonNode? line in after)
                 {
                     printed.Add(Filled((string)line!));

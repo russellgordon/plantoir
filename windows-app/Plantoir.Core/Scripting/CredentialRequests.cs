@@ -173,8 +173,8 @@ public static class CredentialRequests
     /// A first deploy to GitHub Pages whose name the teacher's account already
     /// uses (#669, ruling 304.7): the sheet Netlify has, with its own first line.
     /// </summary>
-    public static readonly CredentialRequest GitHubNameConflict = new(
-        Name: "githubNameConflict",
+    public static readonly CredentialRequest RepositoryNameConflict = new(
+        Name: "repositoryNameConflict",
         Title: "Website Address Already Taken",
         Explanation: "You already have a repository with that name on GitHub.",
         FieldLabel: "Website address",
@@ -229,8 +229,8 @@ public static class CredentialRequests
             return TeacherSurname;
         if (lower.Contains("choose a different netlify site name") || lower.Contains("different netlify site name"))
             return SiteNameConflict;
-        if (lower.Contains("different github repository name"))
-            return GitHubNameConflict;
+        if (lower.Contains("github") && lower.Contains("name") && !lower.Contains("token"))
+            return RepositoryNameConflict;
         if (lower.Contains("enter netlify site name") || lower.Contains("netlify site name") || lower.Contains("website name"))
             return SiteName;
         if (lower.Contains("netlify") && (lower.Contains("token") || lower.Contains("personal access")))

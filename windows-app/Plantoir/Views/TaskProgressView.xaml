@@ -42,6 +42,9 @@
                        AutomationProperties.AutomationId="taskMilestoneLabel" />
             <TextBlock x:Name="OutcomeDetail" Visibility="Collapsed" TextWrapping="Wrap" Opacity="0.8"
                        AutomationProperties.AutomationId="failureExplanation" />
+            <!-- #669: the files too large for GitHub Pages, in the house's
+                 table (ruling 190), and what to do about them. -->
+            <StackPanel x:Name="FilesTooLarge" Visibility="Collapsed" Spacing="10" />
             <StackPanel x:Name="LiveLink" Visibility="Collapsed" Spacing="4"
                         AutomationProperties.AutomationId="publishedSiteLink">
                 <TextBlock Text="Your website is live." />
