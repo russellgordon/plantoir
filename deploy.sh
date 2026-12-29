@@ -2165,7 +2165,7 @@ while [[ $# -gt 0 ]]; do
       ONE_PAGE="$2"; shift ;;
     --one-page=*)
       ONE_PAGE="${1#*=}" ;;
-    --put-back-version|--replacing)
+    --replacing|--put-back-version)
       if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       if [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then echo "❌ $1 takes a version, 40 letters and digits."; exit 1; fi
       if [[ "$1" == "--replacing" ]]; then REPLACING_VERSION="$2"; else PUT_BACK_VERSION="$2"; fi

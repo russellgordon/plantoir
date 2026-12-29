@@ -17,6 +17,7 @@ import base64
 import contextlib
 import datetime
 import hashlib
+import http.server
 import io
 import json
 import os
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 import urllib.error
 import urllib.parse
@@ -83,8 +85,8 @@ class FakeGitHub:
         assert len(self.repositories) == 1, self.repositories.keys()
         return next(iter(self.repositories.values()))
 
-    def files(self, repository, commit=None):
-        """{path: bytes} of a version."""
+    def files(self, repository, commit=None, tree=None):
+        """{path: (id, bytes)} of a version, by its commit or its top folder."""
         commit = commit or repository["head"]
         found = {}
 
@@ -101,7 +103,7 @@ class FakeGitHub:
                 else:
                     found[before + name] = (identity, repository["objects"][identity][1])
                 position = zero + 21
-        walk(repository["objects"][commit][1][5:45].decode(), "")
+        walk(tree or repository["objects"][commit][1][5:45].decode(), "")
         return found
 
     def send(self, request, data=None, *, timeout, into=None):
@@ -159,7 +161,7 @@ class FakeGitHub:
                          "committer": {"date": moment.strftime("%Y-%m-%dT%H:%M:%SZ")}})
         if rest.startswith("/git/trees/"):
             entries = [{"path": "Concepts", "type": "tree", "sha": "0" * 40}]
-            for name, (identity, _) in self.files(repository).items():
+            for name, (identity, _) in self.files(repository, tree=rest.split("/")[-1].split("?")[0]).items():
                 entries.append({"path": name, "type": "blob", "sha": identity})
             return said({"tree": entries, "truncated": False})
         if rest.startswith("/git/blobs/"):
@@ -182,6 +184,22 @@ class FakeGitHub:
         if rest == "/pages/builds/latest":
             return said({"commit": repository["head"], "status": self.build_status, "error": {"message": "Page build failed."}})
         raise AssertionError(f"not made up: {method} {path}")
+
+    def add_by_hand(self, repository, path, data):
+        """A file added on GitHub's own pages: a commit with a parent, by a
+        person, on the branch the website is served from."""
+        files = {name: identity for name, (identity, _) in self.files(repository).items()}
+        files[path] = github_pages.git_id("blob", data)
+        repository["objects"][files[path]] = ("blob", data)
+        top, folders = github_pages.folders_of(files)
+        for identity, folder in folders.items():
+            repository["objects"][identity] = ("tree", folder)
+        who = "Quill <quill@example.com> 1800000500 +0000"
+        commit = f"tree {top}\nparent {repository['head']}\nauthor {who}\ncommitter {who}\n\nAdd {path}\n".encode()
+        repository["head"] = github_pages.git_id("commit", commit)
+        repository["objects"][repository["head"]] = ("commit", commit)
+        self.put_up(repository)
+        return repository["head"]
 
     def put_up(self, repository):
         if self.builds_put_up and repository["pages"]:
@@ -530,6 +548,53 @@ class WhatStopsADeploy(WithAFakeGitHub):
         with mock.patch.object(github_pages.time, "sleep", later):
             self.deployed()
 
+    def test_a_first_deploy_whose_website_is_not_turned_on_says_the_files_are_there(self):
+        for answer in (urllib.error.URLError("dropped"), refused(403, "Resource not accessible by personal access token")):
+            with self.subTest(answer=answer):
+                self.hub.repositories.clear()
+                self.hub.answers_first = [("POST /repos/", answer)]
+                status, out = self.run_deploy()
+                self.assertStoppedBy("sentButNotUp", status, out)
+                self.assertNotIn("nothing was deployed", out)
+                self.assertIsNotNone(self.hub.only()["head"])
+        self.deployed()  # And the next one puts it right.
+
+    def test_a_later_deploy_that_cannot_turn_the_website_on_has_changed_nothing(self):
+        first, _ = self.deployed()
+        self.write("index.html", "<html>two</html>")
+        self.hub.answers_first = [("/pages", urllib.error.URLError("dropped"))]
+        self.assertStoppedBy("didNotAnswer", *self.run_deploy())
+        self.assertEqual(self.hub.only()["head"], first["after"])
+        self.assertEqual(self.hub.only()["served"], first["after"])
+
+    def test_a_token_refused_during_the_wait_does_not_undo_the_words(self):
+        self.deployed()
+        self.write("index.html", "<html>two</html>")
+        self.hub.builds_put_up = False
+        real = github_pages.time.sleep
+
+        def later(seconds):
+            real(seconds)
+            self.hub.builds_put_up = True
+            self.hub.put_up(self.hub.only())
+        self.hub.answers_first = [("/pages/builds/latest", refused(401, "Bad credentials"))]
+        with mock.patch.object(github_pages.time, "sleep", later):
+            self.deployed()
+        self.assertEqual(self.page(), "<html>two</html>")
+
+    def test_a_token_that_cannot_be_sent_is_not_printed(self):
+        """The made-up GitHub stands aside: the real door refuses the header."""
+        def the_real_refusal(request, *_, **__):
+            raise ValueError(f"Invalid header value {request.get_header('Authorization').encode()!r}")
+        with mock.patch.object(github_pages, "send", the_real_refusal):
+            status, out = self.run_deploy()  # run_deploy looks for the token.
+        self.assertStoppedBy("didNotAnswer", status, out)
+
+    def test_the_words_for_a_taken_name_never_say_to_delete_or_rename(self):
+        words = " ".join(RULES["failures"]["nameTaken"]["lines"]).lower()
+        for word in ("delete", "rename", "remove"):
+            self.assertNotIn(word, words)
+
     def test_nobody_is_there_to_give_a_surname(self):
         with mock.patch.object(deploy, "load_teacher_last_name", lambda: None):
             status, _ = self.run_deploy("--non-interactive")
@@ -566,12 +631,68 @@ class UndoDeploy(WithAFakeGitHub):
         self.assertEqual(self.hub.only()["head"], line["after"])
         self.assertEqual(self.page(), "<html>two</html>")
 
+    def test_a_file_added_by_hand_on_github_is_replaced_and_undo_has_it(self):
+        for many in (False, True):  # One by one, and as one archive.
+            with self.subTest(many=many), mock.patch.object(
+                    github_pages, "MOST_FILES_FETCHED_ONE_BY_ONE", 0 if many else 100):
+                self.hub.repositories.clear()
+                self.deployed("--keep-replaced-in", str(self.kept))
+                repository = self.hub.only()
+                by_hand = self.hub.add_by_hand(repository, "README.md", b"mine")
+                self.write("index.html", f"<html>two {many}</html>")
+                line, out = self.deployed("--keep-replaced-in", str(self.kept))
+                self.assertNotIn(RULES["progress"]["notKept"], out)
+                self.assertNotIn("README.md", self.hub.files(repository))
+                self.assertRegex(line["before"], "^[0-9a-f]{40}$")
+                self.assertNotEqual(line["before"], by_hand)
+                status, out = self.put_back(line["before"], line["after"])
+                self.assertEqual(status, 0, out)
+                self.assertTrue(self.marker(out, "PLANTOIR_PUT_BACK:")["served"], out)
+                self.assertEqual(self.page("README.md"), "mine")
+                status, out = self.put_back(line["after"], line["before"])
+                self.assertEqual(status, 0, out)
+                self.assertNotIn("README.md", self.hub.files(repository))
+                shutil.rmtree(self.kept)
+
+    def test_the_same_pages_again_after_a_change_by_hand(self):
+        """What a hand-changed website is read as holds a version file GitHub
+        never had, so a deploy may not count on it being there."""
+        self.deployed()
+        self.hub.add_by_hand(self.hub.only(), "README.md", b"mine")
+        self.write("README.md", "mine")
+        line, _ = self.deployed("--keep-replaced-in", str(self.kept))
+        self.assertEqual(self.hub.only()["served"], line["after"])
+
+    def test_a_dropped_connection_after_the_pages_question_leaves_an_undo_done(self):
+        """Everything that can stop an Undo is asked before the push, so exit
+        1 always means nothing was changed."""
+        line = self.two_deploys()
+        self.hub.answers_first = [("/pages", urllib.error.URLError("dropped"))]
+        self.assertEqual(self.put_back(line["before"], line["after"])[0], 1)
+        self.assertEqual(self.hub.only()["head"], line["after"])
+        real = self.hub.send
+        sent = []
+
+        def dropped_after_the_push(request, data=None, **more):
+            if sent:
+                raise urllib.error.URLError("dropped")
+            if "git-receive-pack" in request.full_url:
+                sent.append(True)
+            return real(request, data, **more)
+        with mock.patch.object(github_pages, "send", dropped_after_the_push):
+            status, out = self.put_back(line["before"], line["after"])
+        self.assertEqual(status, 0, out)
+        self.assertFalse(self.marker(out, "PLANTOIR_PUT_BACK:")["served"])
+        self.assertEqual(self.hub.only()["head"], line["before"])
+
     def test_a_website_changed_since_is_left_alone(self):
         line = self.two_deploys()
         self.write("index.html", "<html>three</html>")
         third, _ = self.deployed()
+        self.hub.calls.clear()
         self.assertEqual(self.put_back(line["before"], line["after"])[0], 4)
         self.assertEqual(self.hub.only()["head"], third["after"])
+        self.assertFalse(any("git-receive-pack" in call for call in self.hub.calls), "nothing is even sent")
 
     def test_a_kept_file_gone_or_changed_changes_nothing(self):
         line = self.two_deploys()
@@ -721,6 +842,40 @@ class TheRules(WithAFakeGitHub):
         self.assertEqual(set(listed) - {""}, set(contents))
 
 
+class TheOneDoor(unittest.TestCase):
+    """github_pages.send itself, between two servers on this computer."""
+
+    def test_the_token_does_not_follow_a_redirect_to_another_host(self):
+        heard = {}
+
+        def server(name, answer):
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    heard[name + self.path] = self.headers.get("Authorization")
+                    status, where = answer(self.path)
+                    self.send_response(status)
+                    if where:
+                        self.send_header("Location", where)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+
+                def log_message(self, *_):
+                    pass
+            made = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+            self.addCleanup(made.server_close)
+            self.addCleanup(made.shutdown)
+            threading.Thread(target=made.serve_forever, daemon=True).start()
+            return f"http://127.0.0.1:{made.server_port}"
+        other = server("other", lambda path: (200, None))
+        first = server("first", lambda path: {"/away": (302, other + "/there"), "/home": (302, "/here")}.get(path, (200, None)))
+        with mock.patch.object(github_pages, "API", first):
+            for path in ("/away", "/home"):
+                self.assertEqual(github_pages.GitHub(TOKEN).ask("GET", path).status, 200)
+        signed_in = f"Bearer {TOKEN}"
+        self.assertEqual(heard, {"first/away": signed_in, "other/there": None,
+                                 "first/home": signed_in, "first/here": signed_in})
+
+
 @unittest.skipUnless(launcher_harness.ON_A_MAC and shutil.which("bash"), "deploy.sh runs only on a Mac")
 class TheLauncher(unittest.TestCase):
     """deploy.sh's own part, with its token store and curl stood in for."""
@@ -775,6 +930,13 @@ class TheLauncher(unittest.TestCase):
         self.assertIn("takes a folder inside courses", out)
         code, out, err = self.run_launcher("--keep-replaced-in", str(self.folder.folder / "courses" / "_backups" / "one"))
         self.assertIn("REACHED-THE-WEBSITE-BUILDER", out, err)
+
+    def test_the_launcher_answers_to_each_flag_the_contract_gives(self):
+        """Read as the Mac's own test reads it: the word, then a bracket."""
+        rules = json.loads((REPO / "contracts" / "app-rules.json").read_text(encoding="utf-8"))
+        launcher = (REPO / "deploy.sh").read_text(encoding="utf-8")
+        for entry in rules["launcherFlags"]["deployExtras"]:
+            self.assertIn(entry["flag"].split(" ")[0] + ")", launcher)
 
     def test_an_undo_needs_all_three_and_github(self):
         self.ready()

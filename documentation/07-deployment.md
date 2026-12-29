@@ -2787,11 +2787,31 @@ down pages. It is not a promise of erasure: GitHub says a replaced commit stays
 reachable to somebody who has its number, which is why the teacher is told that
 a page hidden later may still be found.
 
+**A file added by hand on GitHub** to the section's own repository goes at the
+next deploy, as everything there does. The deploy is an ordinary one: what it
+replaces is kept, the added file with it, and Undo sends it back. The
+kept version is given a version file of its own: the one on GitHub still names
+the deploy before the change, and an Undo waited twelve minutes for a name that
+never came (seen live on 2026-12-28, then mended).
+
+**What can fail after the push.** Turning the website on is asked before the
+push whenever a version is already there, so a refusal then has changed
+nothing. Only a first deploy asks after it, and says `sentButNotUp`: the files
+are on GitHub and the website is not up. A token refused during the wait does
+not end it, because the website itself is what is asked.
+
+**The token goes to GitHub's own hosts it was meant for and no further.** The
+archive of an earlier version is handed on to a download host of GitHub's; the
+token is left off a request that leads to another host.
+
 **Never a repository Plantoir did not make.** Two things are asked before
 anything is changed: that the token's account is the record's `owner`, and that
 the repository still has the number GitHub gave it when it was made. A name
 that is taken stops the deploy, where a Cloudflare project of the same name is
-gone on with.
+gone on with. The sentence for a taken name never says to delete or rename
+that repository, which may hold the teacher's work. Plantoir deletes a
+repository in one place only: Delete Website, chosen by the teacher after Edit
+▸ Undo of Roll Over, as for the other two services.
 
 **Links typed from the top.** The website is under a folder of its address. The
 build handles that by itself when given the address (page links, search,

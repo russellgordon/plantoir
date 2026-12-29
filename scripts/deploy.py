@@ -1399,20 +1399,22 @@ def github_repository_for(github: github_pages.GitHub, course_dir: Path, course_
 def keep_what_github_shows(github: github_pages.GitHub, repository: str, files: dict,
                            keep_in: Path | None) -> tuple[str | None, str | None, set]:
     """(the version there now, what the deploy's own line says of it, the
-    files GitHub already has). The second is BEFORE_UNKNOWN when there is no
-    copy an Undo could send again; the deploy goes ahead all the same."""
+    files GitHub already has). The second names what was kept, so
+    it is another number when the website was changed by hand on GitHub, and
+    BEFORE_UNKNOWN when there is no copy an Undo could send again; the deploy
+    goes ahead all the same."""
     showing = github_pages.live_version(github, repository)
     if showing is None:
         return None, None, set()
     on_github: set = set()
     try:
         version = github_pages.read_version(github, repository, showing)
-        on_github = set(version.files.values())
+        on_github = set(version.files.values()) - set(version.added_here)
         if keep_in is None:
             return showing, BEFORE_UNKNOWN, on_github
         say_github("keeping")
-        github_pages.keep_version(github, repository, version, set(files.values()), keep_in)
-        return showing, showing, on_github
+        github_pages.keep_version(github, repository, showing, version, set(files.values()), keep_in)
+        return showing, version.identity, on_github
     except (github_pages.GitHubProblem, OSError):
         if keep_in is not None:
             say_github("notKept")
@@ -1432,10 +1434,9 @@ def publish_to_github(public_dir: Path, course_dir: Path, course_code: str, sect
         version = github_pages.Version(files, int(time.time()))
         showing, before, on_github = keep_what_github_shows(github, repository, files, keep_in)
         say_github("uploading")
-        github_pages.replace_website(github, repository, version, sources, showing, on_github)
+        github_pages.put_in_place(github, repository, version, sources, showing, on_github)
         # Now, not after the wait: GitHub has it, so students may see it.
         record_published_pages(course_dir, public_dir.parent, section, "github")
-        github_pages.turn_the_website_on(github, repository)
         say_github("waiting")
         github_pages.wait_until_served(github, repository, record["address"], version)
     except github_pages.GitHubProblem as problem:
@@ -1463,7 +1464,6 @@ def put_back_on_github(course_dir: Path, section: str, version: str, replacing: 
     try:
         repository, record = recorded_github_website(github, course_dir, section)
         sent = github_pages.put_back(github, repository, version, replacing, keep_in)
-        github_pages.turn_the_website_on(github, repository)
     except github_pages.GitHubProblem as problem:
         stop_for_github(problem, {"changedMeanwhile": WEBSITE_SHOWS_ANOTHER_VERSION,
                                   "keptCopyGone": KEPT_COPY_IS_GONE}.get(problem.key, 1))
@@ -1480,8 +1480,7 @@ def upload_one_page_to_github(folder: Path, course_dir: Path, section: str, keep
         files, sources = github_pages.files_to_send(folder, list(_iter_public_files(folder)), record["name"])
         version = github_pages.Version(files, int(time.time()), ONE_PAGE_COMMIT_MESSAGE)
         showing, before, on_github = keep_what_github_shows(github, repository, files, keep_in)
-        github_pages.replace_website(github, repository, version, sources, showing, on_github)
-        github_pages.turn_the_website_on(github, repository)
+        github_pages.put_in_place(github, repository, version, sources, showing, on_github)
     except github_pages.GitHubProblem as problem:
         stop_for_github(problem)
     github_pages.is_served_in_time(github, repository, record["address"], version)

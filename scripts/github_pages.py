@@ -28,6 +28,7 @@ import base64
 import datetime as dt
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -132,11 +133,25 @@ class Answer:
         return f"HTTP {self.status}: {joined}"
 
 
+class _TheTokenStaysHome(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect, without the token when it leads to another host.
+    An archive is handed on so, and a public repository's needs none."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        following = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if following is not None:
+            here = urllib.parse.urlsplit(req.full_url)
+            there = urllib.parse.urlsplit(following.full_url)
+            if (here.scheme, here.netloc) != (there.scheme, there.netloc):
+                following.remove_header("Authorization")
+        return following
+
+
 def send(request, data=None, *, timeout, into=None) -> Answer:
     """The one door to the network; the tests stand a made-up GitHub here.
     A good answer goes into the open file `into`, when one is given."""
     try:
-        with https_trust.open_address(request, data=data, timeout=timeout) as response:
+        with https_trust.opener(_TheTokenStaysHome()).open(request, data=data, timeout=timeout) as response:
             if into is not None:
                 shutil.copyfileobj(response, into)
                 return Answer(response.status, response.headers, b"")
@@ -195,10 +210,13 @@ class GitHub:
     def _send(self, request, body, timeout, into=None) -> Answer:
         try:
             return send(request, body, timeout=timeout, into=into)
-        except (OSError, ValueError) as error:
+        except (OSError, http.client.HTTPException) as error:
             # URLError, a timeout, a dropped connection and a certificate
             # refused are all OSErrors.
             raise GitHubProblem("didNotAnswer", str(error)) from error
+        except ValueError:
+            # Its words can hold the header they refuse, so the token.
+            raise GitHubProblem("didNotAnswer", "the request could not be made") from None
 
     @staticmethod
     def problem(answer: Answer) -> GitHubProblem:
@@ -347,6 +365,8 @@ class Version:
         self.files = files
         self.seconds = seconds
         self.message = message
+        #: {id: bytes} of files in it that GitHub has never held.
+        self.added_here: dict[str, bytes] = {}
         tree, self.folders = folders_of(files)
         self.data = commit_data(tree, seconds, message)
         self.identity = git_id("commit", self.data)
@@ -531,6 +551,12 @@ def files_to_send(public_dir: Path, built_files, repository_name: str) -> tuple[
         files[relative] = identity
         sources[identity] = source
 
+    add_the_two_beside_the_pages(files, sources)
+    return files, sources
+
+
+def add_the_two_beside_the_pages(files: dict, sources: dict) -> None:
+    """`.nojekyll`, and the version file, which names all the others."""
     def add(relative: str, data: bytes) -> None:
         identity = git_id("blob", data)
         files[relative] = identity
@@ -539,7 +565,6 @@ def files_to_send(public_dir: Path, built_files, repository_name: str) -> tuple[
     files.pop(VERSION_FILE, None)
     add(NO_JEKYLL_FILE, b"")
     add(VERSION_FILE, folders_of(files)[0].encode("ascii") + b"\n")
-    return files, sources
 
 
 def too_large(public_dir: Path, built_files) -> tuple[list, int]:
@@ -566,8 +591,12 @@ def too_large(public_dir: Path, built_files) -> tuple[list, int]:
 # Named by content, so an Undo and a Redo of one step share the folder.
 
 def read_version(github: GitHub, repository: str, identity: str) -> Version:
-    """A version now on GitHub, as a Version that can be sent again. One that
-    Plantoir could not make again exactly is refused, never guessed at."""
+    """A version now on GitHub, as a Version that can be sent again. One made
+    by hand on GitHub (a file added there) cannot be made again by the same
+    number, so it comes back as Plantoir's own version of the same files, with
+    a version file of its own: the one there still names the deploy before the
+    change, and an Undo would wait for a name that never comes (seen live,
+    2026-12-28)."""
     commit = github.ask("GET", f"/repos/{repository}/git/commits/{identity}").json()
     listing = github.ask("GET", f"/repos/{repository}/git/trees/{commit['tree']['sha']}?recursive=1").json()
     if listing.get("truncated"):
@@ -579,8 +608,15 @@ def read_version(github: GitHub, repository: str, identity: str) -> Version:
     moment = dt.datetime.strptime(commit["committer"]["date"], "%Y-%m-%dT%H:%M:%SZ")
     seconds = int(moment.replace(tzinfo=dt.timezone.utc).timestamp())
     version = Version(files, seconds, commit["message"].rstrip("\n"))
-    if version.identity != identity:
-        raise GitHubProblem("didNotAnswer", "the website on GitHub was not made by Plantoir")
+    if version.identity == identity:
+        return version
+    on_github = set(files.values())
+    added = {}
+    add_the_two_beside_the_pages(files, added)
+    version = Version(files, seconds)
+    for file_id, data in added.items():
+        if file_id not in on_github:
+            version.added_here[file_id] = data
     return version
 
 
@@ -592,11 +628,12 @@ def _keep_file(folder: Path, identity: str, data: bytes) -> None:
     os.replace(waiting, folder / identity)
 
 
-def _fetch_as_one_archive(github: GitHub, repository: str, version: Version, wanted: set, folder: Path) -> None:
+def _fetch_as_one_archive(github: GitHub, repository: str, showing: str, version: Version, wanted: set,
+                          folder: Path) -> None:
     waiting = folder / "archive.part"
     try:
         with waiting.open("wb") as handle:
-            github.ask("GET", f"/repos/{repository}/tarball/{version.identity}", timeout=600, into=handle)
+            github.ask("GET", f"/repos/{repository}/tarball/{showing}", timeout=600, into=handle)
         with tarfile.open(waiting, "r:*") as archive:
             for member in archive:
                 # The archive's own top folder comes off; nothing is written
@@ -610,19 +647,21 @@ def _fetch_as_one_archive(github: GitHub, repository: str, version: Version, wan
         waiting.unlink()
 
 
-def keep_version(github: GitHub, repository: str, version: Version, staying: set, keep_in: Path) -> None:
-    """Keep `version` in `keep_in`: its list, and the bytes of every file that
+def keep_version(github: GitHub, repository: str, showing: str, version: Version, staying: set, keep_in: Path) -> None:
+    """Keep `version`, read from `showing` on GitHub, in `keep_in`: its list, and the bytes of every file that
     is not `staying` on GitHub. The list is written last, so a folder that
     holds it holds everything."""
     folder = keep_in / "files"
     folder.mkdir(parents=True, exist_ok=True)
+    for identity, data in version.added_here.items():
+        _keep_file(folder, identity, data)
 
     def still_wanted() -> set:
         wanted = set(version.files.values()) - staying
         return {identity for identity in wanted if not (folder / identity).is_file()}
 
     if len(still_wanted()) > MOST_FILES_FETCHED_ONE_BY_ONE:
-        _fetch_as_one_archive(github, repository, version, still_wanted(), folder)
+        _fetch_as_one_archive(github, repository, showing, version, still_wanted(), folder)
     for identity in sorted(still_wanted()):
         answer = github.ask("GET", f"/repos/{repository}/git/blobs/{identity}",
                             accept="application/vnd.github.raw+json", timeout=300)
@@ -658,8 +697,8 @@ def put_back(github: GitHub, repository: str, identity: str, replacing: str, kee
         if not source.is_file() or git_id_of_file(source) != file_id:
             raise GitHubProblem("keptCopyGone", "a kept file is gone or was changed")
         sources[file_id] = source
-    keep_version(github, repository, showing, set(version.files.values()), keep_in)
-    replace_website(github, repository, version, sources, replacing, on_github)
+    keep_version(github, repository, replacing, showing, set(version.files.values()), keep_in)
+    put_in_place(github, repository, version, sources, replacing, on_github)
     return version
 
 
@@ -671,6 +710,21 @@ def turn_the_website_on(github: GitHub, repository: str) -> None:
         return
     github.ask("POST", f"/repos/{repository}/pages",
                {"build_type": "legacy", "source": {"branch": BRANCH, "path": "/"}}, allowed=(409,))
+
+
+def put_in_place(github: GitHub, repository: str, version: Version, sources: dict,
+                 replacing: str | None, already_there: set) -> None:
+    """replace_website, with the website turned on. Turned on FIRST when there
+    is something to serve, so that whatever fails, fails before anything has
+    changed. A first version can only be served once it is there."""
+    if replacing is not None:
+        turn_the_website_on(github, repository)
+    replace_website(github, repository, version, sources, replacing, already_there)
+    if replacing is None:
+        try:
+            turn_the_website_on(github, repository)
+        except GitHubProblem as problem:
+            raise GitHubProblem("sentButNotUp", problem.details) from problem
 
 
 def served_version(address: str) -> str:
@@ -714,9 +768,7 @@ def wait_until_served(github: GitHub, repository: str, address: str, version: Ve
             return
         try:
             built = github.ask("GET", f"/repos/{repository}/pages/builds/latest", allowed=(404,), timeout=20).json()
-        except GitHubProblem as problem:
-            if problem.key == "tokenRefused":
-                raise
+        except GitHubProblem:
             built = {}  # Asked again: the website's own answer is what counts.
         if built.get("commit") == version.identity and built.get("status") == "errored":
             said = (built.get("error") or {}).get("message") or ""

@@ -71735,7 +71735,7 @@
       "done": "✅ Deploy complete."
     },
     "failures": {
-      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do. GitHub's own answer follows as ' Details: ...'. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on the website has changed after any of them except neverCameUp and couldNotPutItUp.",
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do. GitHub's own answer follows as ' Details: ...'. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
       "tokenMissing": {
         "lines": [
           "❌ No GitHub token was given to this deploy, so nothing was deployed.",
@@ -71766,7 +71766,7 @@
         "lines": [
           "❌ Your GitHub account already has a repository named {repository} that Plantoir has no record of making, so nothing was deployed.",
           "   Plantoir never changes a repository it did not make.",
-          "   On GitHub, rename or delete that repository. Then choose Deploy again."
+          "   Leave that repository as it is: it may hold your own work. To deploy this section now, choose another place under Deploy to in Course Settings."
         ]
       },
       "fileTooLarge": {
@@ -71820,6 +71820,13 @@
           "   Choose Deploy again in a few minutes."
         ]
       },
+      "sentButNotUp": {
+        "lines": [
+          "❌ This section's files are on GitHub, but the website could not be put up.",
+          "   GitHub may not have answered, or your token may not be allowed to do this. GitHub's reason is below.",
+          "   Choose Deploy again. If it happens again, make a new token from the link in Plantoir's Settings, under Deploying, and change it there."
+        ]
+      },
       "neverCameUp": {
         "lines": [
           "❌ GitHub has the new website, but had not put it up after {minutes} minutes.",
@@ -71835,7 +71842,7 @@
     },
     "undoDeploy": {
       "rule": "Page thirty-nine, 'Undo Deploy on GitHub Pages: nothing to choose': each deploy replaces everything on GitHub, so Plantoir keeps the earlier website on the teacher's computer, as for a deploy to a folder, and sends it again. It is a website op like the other two (undo.deployStep.websiteOp), with a copy kept beside it.",
-      "keeping": "A deploy the app records as a step passes --keep-replaced-in <folder>, a folder of its own in the held place exactly as a folder leg's keptIn (one folder a leg; pruned for good when its step leaves the list). Before anything is replaced, deploy.py puts there <version>.json (the earlier version's whole list of files) and files/<id> (the bytes of each file the new version does not have). Without the flag nothing is kept, and `before` is \"unknown\" when a website was there. A copy that could not be made does not stop the deploy: progress.notKept is printed and `before` is \"unknown\".",
+      "keeping": "A deploy the app records as a step passes --keep-replaced-in <folder>, a folder of its own in the held place exactly as a folder leg's keptIn (one folder a leg; pruned for good when its step leaves the list). Before anything is replaced, deploy.py puts there <version>.json (the earlier version's whole list of files) and files/<id> (the bytes of each file the new version does not have). A version somebody changed by hand on GitHub (a file added there) is replaced like any other (the ruling of 2026-11-13: each deploy replaces everything) and kept like any other: `before` then names Plantoir's own version of the same files, which Undo sends. Without the flag nothing is kept, and `before` is \"unknown\" when a website was there. A copy that could not be made does not stop the deploy: progress.notKept is printed and `before` is \"unknown\".",
       "op": "target website:<course>/section<N>/github_pages; before and after {repository, version}, from PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"<owner>/<name>\",\"before\":<version|null|\"unknown\">,\"after\":<version>}; and keptIn, the folder. A version is a git commit id, 40 of 0-9a-f. A version sent again has the SAME id, so 'the live version equals after' means what it means for the other two.",
       "liveVersion": "GET https://api.github.com/repos/<owner>/<name>/git/ref/heads/site -> object.sha",
       "undo": "deploy.sh|deploy.ps1 <course> <section> --target github --put-back-version <before> --replacing <after> --keep-replaced-in <keptIn>. The version it takes down is kept in the same folder first, so Redo is the same command with the two versions exchanged. Nothing is built or asked.",
@@ -71849,7 +71856,7 @@
       "firstDeploy": "before null: the one page stands in, by --one-page with --target github, as for Cloudflare Pages (live when it ends). Pass --keep-replaced-in with it, so that Redo can bring the class website back.",
       "greyedWhenTheKeptCopyIsGone": "As a folder leg's kept file gone or changed in keptIn greys the step, Undo and Redo both, <version>.json or a files/<id> missing greys this one.",
       "redoAfterAnUndoOfTheUndo": "Nothing extra: the folder holds both versions' lists and each file only one of them has.",
-      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after GET gives the id in the section's record."
+      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after GET gives the id in the section's record; a repository that is gone (404) counts as deleted. ONLY when the teacher chooses Delete Website in that question, as for the other two: ruled 2026-12-16 (2026-12-12-RULINGS-pm, Round 22 number 1; what is said when it fails, Round 35 number 1), and built as DELETE /sites/{id} for Netlify and DELETE .../pages/projects/{name} for Cloudflare Pages (UndoNewWebsiteAfterRollOver and UndoWebsiteHost, Swift and C#). {host} in undoRollOverNewWebsiteNotDeletedMessage is GitHub. Plantoir deletes a repository nowhere else."
     },
     "notOnThePage": [
       "words.caption for New Course is the page's Course Settings line",
