@@ -183,6 +183,79 @@ class ScriptsThatLoadCodeAreAllowedTheirHostsTests(unittest.TestCase):
         self.assertEqual(hosts, ["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"])
 
 
+class ASimulationsGreyedControlsTests(unittest.TestCase):
+    """#1230: PhET marks each greyed control in a simulation's hidden list for
+    screen readers with onclick="return false". A site with a simulation gets a
+    second rule, for static/phet/ alone and AFTER the site-wide one (Netlify
+    sends only the last rule's policy, measured 2026-12-28), that lets exactly
+    that handler run and nothing wider."""
+
+    HANDLER = _digest("return false")
+
+    def site(self, tmp: str, simulation: bool = True) -> Path:
+        public_dir = Path(tmp)
+        (public_dir / "index.html").write_text("<script>1+1;</script>", encoding="utf-8")
+        if simulation:
+            folder = public_dir / "static" / "phet" / "gas-properties"
+            folder.mkdir(parents=True)
+            (folder / "index.html").write_text("<script>2+2;</script>", encoding="utf-8")
+        return public_dir
+
+    def rules(self, public_dir: Path) -> list:
+        """[(path, policy)] in the order _headers holds them."""
+        netlify_badge.write_netlify_headers_file(public_dir)
+        found = []
+        path = None
+        for line in (public_dir / "_headers").read_text(encoding="utf-8").splitlines():
+            if line.startswith("/"):
+                path = line
+            elif "Content-Security-Policy:" in line:
+                found.append((path, line.split(":", 1)[1].strip()))
+        return found
+
+    def test_the_simulations_own_rule_comes_last_and_adds_only_the_one_handler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rules = self.rules(self.site(tmp))
+        self.assertEqual([path for path, _ in rules], ["/*", "/static/phet/*"])
+        everywhere = rules[0][1].rstrip(";").split()
+        simulation = rules[1][1].rstrip(";").split()
+        self.assertEqual(simulation, everywhere + ["'unsafe-hashes'", self.HANDLER])
+
+    def test_the_rest_of_the_site_is_not_loosened_and_nothing_allows_unsafe_inline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rules = self.rules(self.site(tmp))
+        self.assertNotIn("'unsafe-hashes'", rules[0][1])
+        self.assertNotIn(self.HANDLER, rules[0][1])
+        for _, policy in rules:
+            self.assertNotIn("'unsafe-inline'", policy)
+
+    def test_a_site_with_no_simulation_gets_no_second_rule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rules = self.rules(self.site(tmp, simulation=False))
+        self.assertEqual([path for path, _ in rules], ["/*"])
+        self.assertNotIn("'unsafe-hashes'", rules[0][1])
+
+    def test_a_second_deploy_changes_no_byte_and_keeps_somebody_elses_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            public_dir = self.site(tmp)
+            (public_dir / "_headers").write_text("/static/phet/*\n  X-Teacher: kept\n", encoding="utf-8")
+            self.assertEqual(len(self.rules(public_dir)), 2)
+            first = (public_dir / "_headers").read_bytes()
+            self.assertEqual(len(self.rules(public_dir)), 2)
+            self.assertEqual((public_dir / "_headers").read_bytes(), first)
+            self.assertIn(b"/static/phet/*\n  X-Teacher: kept\n", first)
+
+    def test_the_rule_goes_when_the_last_simulation_goes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            public_dir = self.site(tmp)
+            self.rules(public_dir)
+            (public_dir / "static" / "phet" / "gas-properties" / "index.html").unlink()
+            rules = self.rules(public_dir)
+            text = (public_dir / "_headers").read_text(encoding="utf-8")
+        self.assertEqual([path for path, _ in rules], ["/*"])
+        self.assertNotIn("/static/phet/*", text)
+
+
 class DeployPyReExportsTheSameFunctionsTests(unittest.TestCase):
     """
     deploy.py imports these two functions from netlify_badge rather than

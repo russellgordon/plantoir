@@ -598,6 +598,50 @@ simulation's inline scripts into files beside it at build. No host is added: a s
 script from another site (`phetFences.download.checks`), and the analytics
 script PhET's servers sometimes add is taken out before it is kept.
 
+**A PhET simulation's greyed controls have a rule of their own (#1230,
+ruling 288.4).** PhET marks each control a simulation shows greyed, in the
+hidden list a screen reader reads, with `onclick="return false"`. That is an
+inline handler, so the site-wide policy refused it, and a click sent to a
+greyed round choice chose it. When the built site carries a simulation
+(`static/phet/<sim>/index.html`), `write_netlify_headers_file` writes a second
+marked block AFTER the site-wide one:
+
+```
+# Plantoir: lets a PhET simulation's greyed controls stay off. Rewritten on every deploy; edit the lines outside this block, not these.
+/static/phet/*
+  Content-Security-Policy: <the site-wide policy> 'unsafe-hashes' 'sha256-GZIcz60Uwd6wT3vaYke/atSr53TehbYAPepOa3d03Vw=';
+```
+
+The hash is of exactly `return false`, which does nothing but cancel a click.
+`'unsafe-hashes'` lets a hash name an inline handler; it also lets the scripts
+the policy already names run as handlers, and nothing else. `'unsafe-inline'`
+stays out. The rest of the site keeps the policy it had, a site with no
+simulation gets no second block, and Cloudflare Pages still gets no policy.
+
+Measured 2026-12-28 on a Netlify site made for it and deleted, with the real
+gas-properties 1.1.12, in Chrome for Testing 155 and WebKit 26.6:
+
+| `_headers` | Policies sent with the simulation's file | Greyed controls that stop a click |
+|---|---|---|
+| the site-wide rule alone | 1, the site-wide one | 0 of 29 |
+| the simulation's rule BEFORE `/*` | 1, the site-wide one | not asked: the same policy |
+| the simulation's rule AFTER `/*` | 1, the simulation's own | 29 of 29 |
+
+So Netlify does not join two rules' values, and the narrower rule does not win
+for being narrower: the LAST matching rule's value is sent, alone. Rules that
+set DIFFERENT headers all apply: the simulation's file was sent its
+`Cross-Origin-Embedder-Policy` from the live-input block and its policy from
+this one. An ordinary page, and an isolated one, were sent the site-wide
+policy as before. The advertisement stayed off in both browsers on all of
+them: Netlify's script was refused once in each document that carried its
+loader (`lib/refused_by_design.mjs`), and its frame stayed clipped to nothing
+(`clip-path: path("M 0 0 Z")`). With no policy at all, on the same site, the
+frame opened to a drawn box, so that reading can tell the two apart.
+(29 is every greyed control in a simulation with all its screens; the rendered
+check's page shows one screen, and has 10.) A real screen reader was not tried.
+The rendered check's `phet` row clicks every greyed control and fails if one
+click gets through.
+
 (Until #494 the host list ended `https://cdn.jsdelivr.net`, because Quartz
 linked KaTeX's copy-tex script from there on every page. Since every site
 serves KaTeX itself (06 → C2-26), that script is `'self'` and the host falls
@@ -841,11 +885,11 @@ regenerated, so it rarely showed there; plantoir.app's `site/` is never
 cleaned and its `_headers` is untracked, so it gained one identical block per
 deploy (three in the main checkout by October 2026). Harmless while every
 block carried the same hashes; the first time an inline script changed, the
-OLD block would still be there allowing only the old hash. Every CSP a
-browser is sent is enforced, so if Netlify sends both `/*` policies (how it
-merges two blocks setting the same header was NOT measured, since that needs
-a deploy), the changed script is blocked silently — the site's theme and
-navigation script, for plantoir.app. Now the block sits under the `#` marker
+OLD block would still be there allowing only the old hash. When two blocks
+that match a file set the same header, Netlify sends ONE value, the last
+block's (measured 2026-12-28, #1230, below; until then this page said it was
+not known), so an old block that ended up last would block the changed script
+silently — the site's theme and navigation script, for plantoir.app. Now the block sits under the `#` marker
 line shown above (a comment to Netlify), and every call takes out what it
 wrote before and writes it again. Blocks from before the marker are
 recognised by their exact shape — a `/*` line whose ONLY header is
@@ -896,8 +940,9 @@ too) get COEP (06 → I11 and S say why each, and what was measured).
 (`isolation_headers.publish_headers`), replaced on every publish:
 
 - **Netlify** - before the badge rule's block, which keeps lines it did not
-  write; Netlify applies every matching rule, so a page gets the `/*` policy
-  and its own. Paths as a browser asks, lower-cased (Netlify 301s a PAGE
+  write; Netlify applies every matching rule that sets a different header (of
+  two that set the same one it sends the last, #1230), so a page gets the
+  `/*` policy and its own headers. Paths as a browser asks, lower-cased (Netlify 301s a PAGE
   asked for with capitals to its lower case; every other file it serves in
   any case with a 200, measured 2026-10-23 - see "Page addresses on
   Netlify" below); no rule cap.
@@ -3380,7 +3425,12 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
   50 runs show it is reliable there. So the checker is given
   `PLANTOIR_REQUIRE_ENGINES=chromium`, exit 3 passes only when a missing WebKit
   is the one thing skipped, and the pinned counts are multiplied by the engines
-  that ran. A WebKit that is there and fails a row fails the host.
+  that ran. A WebKit that is there and fails a row fails the host, but for what
+  ruling 288 lets it leave out (documentation/06 → R, `allowedByRuling`). Each
+  of those is a `[skip]` by name on every run and is listed and counted in the
+  Result block. `Get-AllowedProblem` holds them against the list: one more, one
+  fewer, or a sabotage left to Edge that Edge did not see, is a failure. On a
+  Mac such a skip fails the run.
 - **`browser-checks/fetch-browsers.ps1`** fetches the pinned driver and WebKit
   with the runtime's own Node and npm into `%LOCALAPPDATA%\Plantoir-dev\browsers`,
   never into a teacher's runtime. `verify-deploy.ps1` runs it in its preflight.
@@ -3389,7 +3439,8 @@ on the brand-new site and 200 by hand minutes later) on wrangler 4.80.0;
   credentials (the driver, a simulation and Google's fonts still come from the
   network), and it leaves what a killed full run borrowed for the next full run.
   A changed recipe is built from scratch first (#630). A WebKit that is here
-  must see every sabotage too; one that is not is a skip, by name. For a change to what a site renders.
+  must see every sabotage too, but for those ruling 288 leaves to Edge; one that
+  is not here is a skip, by name. For a change to what a site renders.
 - A fixture page that never answers makes the host read `FAILED`, where the
   mac counts the failure and may still say `checked`.
 - The og:image is fetched after the wait for Cloudflare's production address.

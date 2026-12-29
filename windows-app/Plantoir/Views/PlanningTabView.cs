@@ -117,7 +117,7 @@ public sealed class PlanningTabView : UserControl
     private readonly Button _planWithCodex = Door(FixWithAssistant.Assistant.Codex, "planAUnitWithCodex");
     private readonly Button _planWithCopilot = Door(FixWithAssistant.Assistant.Copilot, "planAUnitWithCopilot");
     private readonly StackPanel _empty = Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, "planningEmpty");
-    private readonly StackPanel _cannotShow = Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, "planningCannotShow");
+    private readonly StackPanel _cannotShow = CannotBeShown(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, "planningCannotShow");
 
     /// <summary>Where the chosen plan's page is shown.</summary>
     internal Grid PlanArea { get; } = new() { MinHeight = 0 };
@@ -295,6 +295,14 @@ public sealed class PlanningTabView : UserControl
         };
         panel.Children.Add(titleBlock);
         panel.Children.Add(descriptionBlock);
+        return panel;
+    }
+
+    /// <summary>The same for a whole part of Plantoir that cannot be shown, the red circle above its title (ruling 288.5). Help's window says it so too.</summary>
+    internal static StackPanel CannotBeShown(string title, string description, string automationId)
+    {
+        StackPanel panel = Words(title, description, automationId);
+        panel.Children.Insert(0, StatusColour.MarkAboveATitle());
         return panel;
     }
 

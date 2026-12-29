@@ -35,6 +35,9 @@ public sealed record ChangeLeftPartWay
     public const string HiddenLabel = "Hidden";
     public const string PageColumn = "Page";
     public const string NowColumn = "Now";
+    /// <summary><c>curriculumRules.connectionForms.courseChange.leftPartWay.titles</c> (rulings 239 and 240.1), so not in <see cref="ByKey"/>.</summary>
+    public const string OnlySomeConnectionsFolded = "Only some of the curriculum connections were folded into a box.";
+    public const string OnlySomeConnectionsListed = "Only some of the curriculum connections were listed in full.";
     public const string DoneLabel = "Done";
     public const string StillToDoLabel = "Still to do";
     public const string LikelyCause = "Likely cause";
@@ -133,6 +136,9 @@ public sealed record ChangeLeftPartWay
     public string Folder => Left.Folder;
     public string CourseCode => Left.Course;
     public int Section => (int)(Left.Section ?? 0);
+
+    /// <summary>A change of the course's Curriculum connections (#1070): its line is on the course's page, and it writes the settings file too.</summary>
+    public bool IsOfTheWholeCourse => Left.Section is null;
 
     /// <summary>What is true once <see cref="WasPutBackElsewhere"/>: the ordinary stop, whose Try Again makes the change from the start.</summary>
     public SaveThatStopped NotMade => new(Change.TitleFor(Noun), null);
@@ -268,6 +274,8 @@ public sealed record ChangeLeftPartWay
         SaveThatStopped.Change.ReDated => InTheCoursesWord(OnlySomeReDated, noun),
         SaveThatStopped.Change.Added(> 1) => InTheCoursesWord(SeveralOnlyPartlyAdded, noun),
         SaveThatStopped.Change.Added => InTheCoursesWord(OnlyPartlyAdded, noun),
+        SaveThatStopped.Change.CurriculumConnections(CurriculumConnectionForm.Folded) => OnlySomeConnectionsFolded,
+        SaveThatStopped.Change.CurriculumConnections => OnlySomeConnectionsListed,
         _ => throw new System.Diagnostics.UnreachableException(),
     };
 

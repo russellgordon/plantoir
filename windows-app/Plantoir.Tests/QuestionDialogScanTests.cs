@@ -497,7 +497,7 @@ public class QuestionDialogScanTests
         Assert.True(loop >= 0 && end > loop, "the import does not go round again");
         string before = import[..loop], round = import[loop..end];
         // The ticks and the years are the sheet's own, so the sheet is made once.
-        foreach (string once in new[] { "var importDialog = new ContentDialog", "rows.Add((tick, year, trouble, course));", "importDialog.Content = body;" })
+        foreach (string once in new[] { "var importDialog = new ContentDialog", "rows.Add((tick, year, trouble, course));", "importDialog.Content = new ScrollViewer { Content = body };" })
         {
             Assert.Contains(once, before);
             Assert.DoesNotContain(once, round);
@@ -543,6 +543,7 @@ public class QuestionDialogScanTests
     [InlineData("Views/HideStoppedAtDeployDialog.cs", "internal static ContentDialog Make(", "Title = stopped.Title,")]
     [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
     [InlineData("Views/CourseSettingsView.Connections.cs", "private async Task ChangeTheConnections(", "Title = said.Title,")]
+    [InlineData("Views/CourseSettingsView.LeftPartWay.cs", "private async Task<SaveThatStopped?> SayTheChangeLeftPartWay(", "ChangeLeftPartWayDialog.SetTheButtons(dialog, left);")]
     public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
     {
         string drawn = Drawn(file, signature);

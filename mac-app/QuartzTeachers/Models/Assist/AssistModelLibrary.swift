@@ -81,13 +81,7 @@ final class AssistModelLibrary {
                 return
             }
             settings.assistantAsksBeforeChanging = newValue
-            ActivityTrail.note(
-                .assistantConfirmationChanged,
-                newValue
-                    ? "turned ON asking before the assistant changes anything"
-                    : "turned OFF asking before the assistant changes anything — "
-                      + "it will now act straight away"
-            )
+            AssistPlanMode.noteTheChange(asks: newValue)
             revision += 1
         }
     }

@@ -32,6 +32,17 @@ internal sealed class CurriculumFolderNotOpenedException(string folder, string s
 }
 
 /// <summary>
+/// Only some of the change was made and Plantoir could not put it back by
+/// itself (#1070; page twenty-five's note, and ruling 240.1): what is said, with
+/// Finish, Put Everything Back and Not Now
+/// (<c>connectionForms.courseChange.leftPartWay</c>). Its own message is never shown.
+/// </summary>
+public sealed class CurriculumConnectionsLeftPartWayException(ChangeLeftPartWay left) : Exception("the change of the curriculum connections was left part way")
+{
+    public ChangeLeftPartWay Left { get; } = left;
+}
+
+/// <summary>
 /// Changes the form of a whole course's Curriculum connections (#1070, rulings
 /// 93, 107 and 231; <c>shared-rules.json</c> →
 /// <c>curriculumRules.connectionForms.courseChange</c>): every page with a
@@ -67,10 +78,10 @@ internal static class CurriculumConnectionChange
     /// </summary>
     /// <param name="lists">This process's lists by default; a test's own in a test.</param>
     /// <param name="programs">Who holds a file; Windows' own answer when null.</param>
-    /// <exception cref="ChangeOutsideUndoNotPutBackException">This change or an earlier one stopped part way and cannot be put back yet: the
-    /// next opening, launch or press tries again. Some pages have the new form, so "Nothing was changed." is never said of it; what is said is not
-    /// ruled (<c>connectionForms.owed</c>, <c>aChangeLeftPartWay</c>).</exception>
-    /// <exception cref="UndoStepLeftPartWayException">The same, when putting it back could not be tried.</exception>
+    /// <exception cref="CurriculumConnectionsLeftPartWayException">This change stopped part way and could not be put back: what is said of it (<c>courseChange.leftPartWay</c>).</exception>
+    /// <exception cref="ChangeOutsideUndoNotPutBackException">An EARLIER one stopped part way and cannot be put back yet: no page was read. The next
+    /// opening, launch or press tries again.</exception>
+    /// <exception cref="UndoStepLeftPartWayException">This change, when the step can no longer be found to be put back or finished.</exception>
     internal static async Task<SaveThatStopped?> MakeAsync(Course course, CurriculumConnectionForm chosen, SavePatience? patience = null,
                                                            UndoLists? lists = null, IProgramUsingAFile? programs = null)
     {
@@ -96,6 +107,7 @@ internal static class CurriculumConnectionChange
         {
             ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved, StoppedTrailLine(facts.Code, chosen, error.Message));
             var change = new SaveThatStopped.Change.CurriculumConnections(chosen);
+            if (ChangeLeftPartWay.For(error, change, facts.Noun) is { } left) throw new CurriculumConnectionsLeftPartWayException(left);
             if (SaveThatStopped.For(error, change, facts.Noun, facts.ShownCode, facts.WorkingFolder, programs) is not { } stopped) throw;
             return (null, stopped);
         }
@@ -139,6 +151,8 @@ internal static class CurriculumConnectionChange
                 leftPartWay = partWay;
             }
             catch (ChangeOutsideUndoNotPutBackException earlier) when (earlier.Refusal is { } refusal && MayPass(refusal) && ThereIsTime()) { }
+            // A try of this very change is what cannot be put back: the course is half changed by it.
+            catch (ChangeOutsideUndoNotPutBackException) when (leftPartWay is not null) { throw leftPartWay.AfterItsTries(); }
             Thread.Sleep(patience.Between);   // timed: the pace of tries at a page another program holds
         }
     }

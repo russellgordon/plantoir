@@ -154,9 +154,9 @@ class WriteHeadersFileTests(unittest.TestCase):
 class TheBlockIsReplacedNotAppendedTests(unittest.TestCase):
     """#462: plantoir.app's site/ is never cleaned, so _headers survives from
     one deploy to the next. The block this writes is marked and replaced; a
-    second one beside it would keep an old script's hash in force, and two
-    `/*` policies are both enforced, so a changed inline script would be
-    blocked the day it changed."""
+    second one beside it could keep an old script's hash in force (Netlify
+    sends the last matching block's policy, #1230), so a changed inline script
+    would be blocked the day it changed."""
 
     OLD_BLOCK = "/*\n  Content-Security-Policy: script-src 'self' 'unsafe-eval' 'sha256-OLD=';\n"
 

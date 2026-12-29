@@ -25,8 +25,8 @@ public class LightAndDarkUiTests
     // App.xaml's StatusWarningBrush and StatusBlockingBrush.
     private static readonly Color OrangeInLight = ColorTranslator.FromHtml("#A84300");
     private static readonly Color OrangeInDark = ColorTranslator.FromHtml("#FF9230");
-    private static readonly Color RedInLight = ColorTranslator.FromHtml("#BF0019");
-    private static readonly Color RedInDark = ColorTranslator.FromHtml("#FF8587");
+    internal static readonly Color RedInLight = ColorTranslator.FromHtml("#BF0019");
+    internal static readonly Color RedInDark = ColorTranslator.FromHtml("#FF8587");
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr first, string second, uint flags, uint milliseconds, out IntPtr result);
@@ -141,6 +141,51 @@ public class LightAndDarkUiTests
             Assert.True(dark, $"after the change to dark: {now} pixels of the dark red, {other} of the light one");
         }
         finally { Choose(before); }
+    }
+
+    // ---- A whole part of Plantoir that cannot be shown (ruling 288.5) --------
+
+    /// <summary>The circle above "Unit Plans Can't Be Shown" changes with the PC; Help's and the map's are made by the same line of code.</summary>
+    [ThemeFact]
+    public void TheCircleAboveUnitPlansCannotBeShownChangesItsRedWithThePc()
+    {
+        object? before;
+        using (RegistryKey? settings = Registry.CurrentUser.OpenSubKey(ThemeKey)) before = settings?.GetValue(ThemeValue);
+        Choose(1);
+        try
+        {
+            CannotBeShownUiTests.WithUnitPlansThatCannotBeShown((app, title) =>
+            {
+                foreach (var (light, name, red, other) in new[] { (1, "light", RedInLight, RedInDark), (0, "dark", RedInDark, RedInLight) })
+                {
+                    Choose(light);
+                    bool wears = Retry.WhileFalse(() => WindowPicture.PixelsJustAbove(app.Window, title, red) > 0
+                                                        && WindowPicture.PixelsJustAbove(app.Window, title, other) == 0,
+                                                  DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
+                    WindowPicture.IfAsked(app.Window, "unit-plans-cannot-be-shown-in-" + name);
+                    Assert.True(wears, $"in {name}: the circle is not in its red");
+                }
+            });
+        }
+        finally { Choose(before); }
+    }
+
+    /// <summary>With a contrast theme on the circle is drawn in the theme's own colours, as the other circles are: something is there, and none of Plantoir's four colours is.</summary>
+    [ThemeFact]
+    public void InAContrastThemeTheCircleAboveUnitPlansCannotBeShownIsInTheSystemsColours()
+    {
+        using IDisposable theme = ContrastTheme.TurnOn();
+        CannotBeShownUiTests.WithUnitPlansThatCannotBeShown((app, title) =>
+        {
+            ContrastTheme.WaitUntilDrawn(app);
+            bool drawn = Retry.WhileFalse(() => WindowPicture.PixelsJustAbove(app.Window, title, ContrastTheme.WindowText()) > 0
+                                                || WindowPicture.PixelsJustAbove(app.Window, title, ContrastTheme.Highlight()) > 0,
+                                          DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300)).Result;
+            WindowPicture.IfAsked(app.Window, "unit-plans-cannot-be-shown-in-a-contrast-theme");
+            Assert.True(drawn, "the circle was never drawn in one of the theme's own colours");
+            foreach (Color own in new[] { OrangeInLight, OrangeInDark, RedInLight, RedInDark })
+                Assert.Equal(0, WindowPicture.PixelsJustAbove(app.Window, title, own));
+        });
     }
 
     // ---- A deploy set for later that failed, in the list (ruling 278.2) ------

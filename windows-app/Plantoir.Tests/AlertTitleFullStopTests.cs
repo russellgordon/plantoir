@@ -62,12 +62,14 @@ public class AlertTitleFullStopTests
     [Fact]
     public void NoTitleInTheSourceIsASentenceWithoutItsFullStop()
     {
-        // No dialog's titles: a banner, a setting's name, and a line of the activity record.
+        // No dialog's titles: a banner, a setting's name, a line of the activity record, and the
+        // assistant's card after fifteen plans, whose words are ruled (286.1).
         var notADialogs = new HashSet<string>(StringComparer.Ordinal)
         {
             "Your scheduled deploy did not go out",
             "How late a scheduled deploy may still run",
             "the build put quotes around the title of the front page ({Page}) so it could be read",
+            "There is a setting for this",
         };
         int read = 0;
         var found = new List<string>();

@@ -29,18 +29,26 @@ public static class ClubShortLabel
     public static string ShownOnTheWebsite(string code, bool isRecordedAsAClub, string savedLabel)
     {
         string label = OneLineText.Cleaned(savedLabel).Trim();
-        bool labelShows = label.Length > 0 && (isRecordedAsAClub || SectionAdder.GradeLabel(code).Length == 0);
+        bool labelShows = label.Length > 0 && WebsiteShowsALabel(code, isRecordedAsAClub);
         return labelShows ? label : code.ToUpperInvariant();
     }
 
     /// <summary>
-    /// Whether Course Settings has the box (<c>clubShortLabel.shownWhen</c>, rulings 233.6 and 237.6): for a
-    /// club, and for any other course whose website shows a saved label, which its teacher must be able to
-    /// change or clear.
+    /// Whether the website shows a label at all, once there is one: for a course recorded as a club, and for
+    /// any other whose code has no grade in it.
+    /// </summary>
+    private static bool WebsiteShowsALabel(string code, bool isRecordedAsAClub) =>
+        isRecordedAsAClub || SectionAdder.GradeLabel(code).Length == 0;
+
+    /// <summary>
+    /// Whether Course Settings has the box (<c>clubShortLabel.shownWhen</c>, rulings 233.6, 237.6 and 239.9):
+    /// never where the website shows the code whatever is typed, as for ROBOT12 made before a club was
+    /// recorded as one. Otherwise for a club, and for any other course with a saved label, which its teacher
+    /// must be able to change or clear.
     /// </summary>
     public static bool HasABox(string code, bool isRecordedAsAClub, string savedLabel, CourseNameCatalog catalog) =>
-        IsAClub(code, isRecordedAsAClub, catalog) ||
-        OneLineText.Cleaned(savedLabel).Trim().Length > 0 && SectionAdder.GradeLabel(code).Length == 0;
+        WebsiteShowsALabel(code, isRecordedAsAClub) &&
+        (IsAClub(code, isRecordedAsAClub, catalog) || OneLineText.Cleaned(savedLabel).Trim().Length > 0);
 
     /// <summary>What Course Settings calls the box (<c>clubShortLabel.shownWhen.names</c>).</summary>
     public static string BoxName(bool onAClub) => onAClub

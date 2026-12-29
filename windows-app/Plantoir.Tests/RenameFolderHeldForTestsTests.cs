@@ -185,6 +185,14 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
         OnlyInsideDebug(renamer, "PlanIsHeldForTests", "SpecialFolderRenamer.cs");
     }
 
+    /// <summary>#1070: the argument that makes a change of the Curriculum connections stop part way, and what it calls.</summary>
+    [Fact]
+    public void TheConnectionsArgumentAndHookExistOnlyInADebugBuild()
+    {
+        OnlyInsideDebug(Source("Plantoir", "App.xaml.cs"), "--connections-change-stops-part-way" + "-for-tests", "App.xaml.cs");
+        OnlyInsideDebug(Source("Plantoir.Core", "Assist", "AssistWorkspace.cs"), "public static void AWholeCoursesChangeStopsPartWayForUiTests", "AssistWorkspace.cs");
+    }
+
     [Fact]
     public void TheSwapsArgumentAndHookExistOnlyInADebugBuildAndHoldAfterTheMarkBeforeTheMake()
     {

@@ -67,7 +67,9 @@ public sealed class HelpWindow : Window
 
     /// <summary>What the window says in the page's place when it cannot be shown, and its one button.</summary>
     private readonly ScrollViewer _cannotShow = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(24) };
-    private readonly StackPanel _cannotShowWords = PlanningTabView.Words(PlantoirHelp.CannotShowTitle, PlantoirHelp.CannotShowDescription, "helpCannotShow");
+    private readonly StackPanel _cannotShowWords = PlanningTabView.CannotBeShown(PlantoirHelp.CannotShowTitle, PlantoirHelp.CannotShowDescription, "helpCannotShow");
+    /// <summary>The sentence in it, which a screen reader is told as it appears: after the red circle and the title.</summary>
+    private UIElement CannotShowSentence => _cannotShowWords.Children[2];
     private readonly Button _openInBrowser = new()
     {
         Content = PlantoirHelp.OpenInBrowser, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0),
@@ -323,13 +325,13 @@ public sealed class HelpWindow : Window
         if (id == PlantoirHelp.QuickStartPageId) App.Tips.Used("newToPlantoir");
     }
 
-    // ---- When it cannot be shown (ruling 274.1) ------------------------------
+    // ---- When it cannot be shown (rulings 274.1 and 288.5) -------------------
 
     private void BuildWhatIsSaidInstead()
     {
         AutomationProperties.SetAutomationId(_openInBrowser, "helpOpenInBrowser");
         _openInBrowser.Click += async (_, _) => await OpenInTheBrowserAsync();
-        AutomationProperties.SetLiveSetting(_cannotShowWords.Children[1], AutomationLiveSetting.Assertive);
+        AutomationProperties.SetLiveSetting(CannotShowSentence, AutomationLiveSetting.Assertive);
         _cannotShowWords.Children.Add(_openInBrowser);
         _cannotShowWords.Visibility = Visibility.Visible;
         _cannotShow.Content = _cannotShowWords;
@@ -348,7 +350,7 @@ public sealed class HelpWindow : Window
         _cannotShow.Visibility = Visibility.Visible;
         ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.CouldNotShowTrailLineFor(id));
         _cannotShow.UpdateLayout();
-        FrameworkElementAutomationPeer.CreatePeerForElement(_cannotShowWords.Children[1])?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        FrameworkElementAutomationPeer.CreatePeerForElement(CannotShowSentence)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         if (_isInFront) _openInBrowser.Focus(FocusState.Programmatic);
     }
 

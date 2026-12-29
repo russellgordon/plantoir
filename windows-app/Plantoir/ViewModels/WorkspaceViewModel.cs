@@ -33,7 +33,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     /// and its page shows it. Every window that lists the course is then told
     /// its settings were saved, the one that wrote them too.
     /// </summary>
-    public static async Task OtherCopiesReread(string configPath, CourseConfiguration written)
+    /// <param name="written">The copy that wrote them; null when none did, and every copy is another.</param>
+    public static async Task OtherCopiesReread(string configPath, CourseConfiguration? written)
     {
         foreach (var model in _windowModels.ToList())
         {

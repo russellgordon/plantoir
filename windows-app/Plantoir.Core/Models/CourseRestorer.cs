@@ -192,17 +192,27 @@ public static partial class CourseRestorer
         RestoreSwap.Restored? restored = null;
         LeftOutFoldersKept? leftOutOfTheSection = null;
         string? archivedFirst = null;
+        bool isKeptForReference = false;
         string landedAs = item.CourseCode;
         if (CourseToMoveToArchived(item, courses) is { } current)
             (restored, archivedFirst) = await RestoreOverTheCourseThere(item, current, coursesDirectory, undo: null, theArchiveOffThisThread: true);
         else if (SectionToMoveToArchived(item, courses) is { } itsCourse)
             leftOutOfTheSection = await RestoreOverTheSectionThere(item, item.SectionNumber!.Value, itsCourse, coursesDirectory, undo: null, theArchiveOffThisThread: true);
         else if (item.SectionNumber is null && IsKeptForReference(item))
+        {
+            isKeptForReference = true;
             landedAs = RestoreAReferenceCourse(item, coursesDirectory, undo: null, door: null);
+        }
         else
             Restore(item, coursesDirectory, courses);
         if (item.SectionNumber is null)
             ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup, RestoredFromArchivedTrailLine(item, coursesDirectory, archivedFirst, landedAs));
+        // A course kept for reference is not taught, so no new year starts with it.
+        if (item.SectionNumber is null && !isKeptForReference)
+        {
+            string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+            BuildOutputLocation.MarkRestoredFromArchived(BuildOutputLocation.BuildsRootFor(workingFolder), landedAs, DateTime.UtcNow);
+        }
         return new FromArchived(landedAs, restored, leftOutOfTheSection);
     }
 

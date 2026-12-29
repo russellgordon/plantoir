@@ -162,11 +162,11 @@ public sealed class PublishPlan
 
     /// <summary>A date move with no change of its own, as the card and the table's notes say it.</summary>
     internal static string OrphanedDateMoveLine(PlannedDateMove move) =>
-        $"{move.Page.Named} will take the same date as “{move.TakenFrom}”.";
+        AssistWording.PlanTakesTheSameDateAs(move.TakenFrom, move.Page.Named);
 
     /// <summary>The names the teacher gave that fit no page of the section.</summary>
     internal static string NoPageIsCalledLine(IReadOnlyList<string> unknownNames) =>
-        $"No page in this section is called {Listing(unknownNames)}.";
+        AssistWording.NoPageInThisSectionIsCalled(Listing(unknownNames));
 
     public IEnumerable<PlannedPage> Named => NamedPages.Count > 0 ? NamedPages : Pages.Where(p => !p.ViaLink);
     public IEnumerable<PlannedPage> Linked => Pages.Where(p => p.ViaLink);
@@ -248,14 +248,13 @@ public sealed class PublishPlan
         }
         else
         {
-            string word = Changes.Count == 1 ? "page" : "pages";
-            lines.Add($"{Changes.Count} {word} would change:");
+            lines.Add(AssistWording.PlanPagesWouldChange(Changes.Count));
             int listed = 0;
             foreach (var change in Changes)
             {
                 if (listed == mostListed)
                 {
-                    lines.Add($"…and {Changes.Count - listed} more.");
+                    lines.Add(AssistWording.AndSoManyMore(Changes.Count - listed));
                     break;
                 }
                 lines.Add($"{change.Page.Named} {AssistWording.PlanWillBecome(change.WillBeVisible, ClassesWhoseDatesAreTakenBy(change))}.");
@@ -265,8 +264,8 @@ public sealed class PublishPlan
 
         if (AlreadyRight.Count > 0)
         {
-            string word = AlreadyRight.Count == 1 ? "page is" : "pages are";
-            lines.Add($"{AlreadyRight.Count} {word} already {(Publishes ? "published" : "hidden")}.");
+            lines.Add(Publishes ? AssistWording.PlanPagesAlreadyPublished(AlreadyRight.Count)
+                                : AssistWording.PlanPagesAlreadyHidden(AlreadyRight.Count));
         }
 
         if (CannotBeAddedToSentence is { } declined)
@@ -278,14 +277,13 @@ public sealed class PublishPlan
         if (Kept.Count > 0)
         {
             lines.Add("");
-            string word = Kept.Count == 1 ? "page stays" : "pages stay";
-            lines.Add($"{Kept.Count} linked {word} published:");
+            lines.Add(AssistWording.PlanLinkedPagesStayPublished(Kept.Count));
             int listed = 0;
             foreach (var staying in Kept)
             {
                 if (listed == mostListed)
                 {
-                    lines.Add($"…and {Kept.Count - listed} more.");
+                    lines.Add(AssistWording.AndSoManyMore(Kept.Count - listed));
                     break;
                 }
                 lines.Add($"{staying.Page.Named} {AssistWording.PlanStaysVisibleBecause(ReasonFor(staying, noun))}");

@@ -272,6 +272,20 @@ public sealed partial class MainWindow : Window
             _ = SectionProblems.ReloadAsync(folder, course.Code, course.SectionNumbers.ToList());
         }
         SectionProblems.Changed += ProblemsChanged;
+        // #1222: pages were published or hidden here, by a sheet or the
+        // assistant, on its own thread: a link on a page now hidden is no
+        // problem, so the course's records are read again without a build.
+        void ProblemPagesChanged(string folder, string code)
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed || Workspace.WorkspacePath is not { } shown || !WorkingFolder.IsTheSame(folder, shown)) return;
+                if (Workspace.Courses.FirstOrDefault(c => c.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) is { } course)
+                    _ = SectionProblems.ReloadAsync(shown, course.Code, course.SectionNumbers.ToList());
+            });
+        }
+        SectionProblems.PagesChanged += ProblemPagesChanged;
         // #991: the links checklist's marker, the same way, for the section's line.
         void LinksMarkerArrived(Plantoir.Core.Assist.LinksChecklistMarker marker)
         {
@@ -498,6 +512,7 @@ public sealed partial class MainWindow : Window
             Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged -= ScheduledRecordsChanged;
             TaskScheduling.ListChanged -= ScheduledListChanged;   // static too (#1164)
             SectionProblems.Changed -= ProblemsChanged;
+            SectionProblems.PagesChanged -= ProblemPagesChanged;
             SectionProblems.MarkerArrived -= ProblemsMarkerArrived;
             SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;
             OpenRecentList.Changed -= OpenRecentChanged;   // static too (#488)
@@ -1513,7 +1528,8 @@ public sealed partial class MainWindow : Window
     /// taken or question asked; <c>ScriptRunner.Run</c> is only the backstop.
     /// Returns true when refused.
     /// </summary>
-    public async Task<bool> RefusedWhileTheFolderIsGettingReady(string? folder, string title)
+    /// <param name="isUp">Told once the window has taken the dialog, never when it could not be shown (#1022).</param>
+    public async Task<bool> RefusedWhileTheFolderIsGettingReady(string? folder, string title, Action? isUp = null)
     {
         if (ToolchainReadiness.Refusal(folder) is not { } notReady) return false;
         App.LogDiagnostic($"{title}: refused, the folder's tools are {ToolchainReadiness.StateOf(folder)}");
@@ -1521,13 +1537,15 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                await new ContentDialog
+                var showing = new ContentDialog
                 {
                     Title = title,
                     Content = notReady,
                     CloseButtonText = "OK",
                     XamlRoot = root,
                 }.ShowAsync();
+                isUp?.Invoke();
+                await showing;
             }
             catch (Exception ex)
             {

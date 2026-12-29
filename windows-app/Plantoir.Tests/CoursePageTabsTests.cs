@@ -39,6 +39,32 @@ public class CoursePageTabsTests
         Assert.DoesNotContain(Named("TabArea").Descendants(), e => (string?)e.Attribute(X + "Name") is "HeaderCode" or "HeaderName" or "ObsidianButton");
     }
 
+    /// <summary>
+    /// #1070, ruling 240.1: a change of the course left part way has its line
+    /// under the header and above the tabs, outside what a tab shows, with
+    /// Finish first; it is drawn again when the changes that wait, or what
+    /// greys its buttons, may have changed, and let go of with the page.
+    /// </summary>
+    [Fact]
+    public void TheLineOfAChangeLeftPartWayIsAboveTheTabs()
+    {
+        XElement line = Named("ChangeLeftPartWayNotice");
+        Assert.Equal(new[] { "1", "2", "3" }, new[] { line, Named("CourseTabs"), Named("TabArea") }.Select(e => (string?)e.Attribute("Grid.Row")));
+        Assert.Equal("Collapsed", (string?)line.Attribute("Visibility"));
+        // Beside the tabs, in the same grid. Named reads the file anew each time, so two elements it gives never share a parent object.
+        Assert.Contains(line.ElementsAfterSelf(), e => (string?)e.Attribute(X + "Name") == "CourseTabs");
+        Assert.True(int.Parse((string)Named("ChangeLeftPartWayFinish").Attribute("Grid.Column")!) < int.Parse((string)Named("ChangeLeftPartWayPutBack").Attribute("Grid.Column")!));
+        string connections = Source("CourseSettingsView.Connections.cs"), shown = Source("CourseSettingsView.LeftPartWay.cs");
+        Assert.Contains("ChangesLeftPartWay.Current.Changed += OnWhatTheConnectionsWaitForChanged;", connections);
+        Assert.Contains("ChangesLeftPartWay.Current.Changed -= OnWhatTheConnectionsWaitForChanged;", connections);
+        Assert.Contains("CanBeSettledNow(now) && !TheFolderIsAway;", shown);
+        Assert.Contains("        _planning?.ShowWhetherTheFolderIsThere();\n        ShowTheChangeLeftPartWay();", Page);
+        // The keyboard leaves a button before it greys.
+        int moved = shown.IndexOf("if (!canBe) TakeTheKeyboardOffTheLine();", StringComparison.Ordinal);
+        Assert.True(moved > 0 && moved < shown.IndexOf("ChangeLeftPartWayFinish.IsEnabled = canBe;", StringComparison.Ordinal));
+        Assert.Contains("_lineKeyboard.MoveOff(button, nearest, comesBack: true);", shown);
+    }
+
     /// <summary>The section page's bar, not there until an assistant is, opening on Settings; its words are the contract's.</summary>
     [Fact]
     public void TheBarIsASelectorBarThatOpensOnSettings()
@@ -97,8 +123,8 @@ public class CoursePageTabsTests
         Assert.Contains("PlanningTab.AfterALook(_chosen, _justChosen, _pageOnScreen, _goOnWith, look, planning,", Planning);
         Assert.Contains("foreach (PlanningTab.Choice choice in _look.Choices)", Planning);
         Assert.Contains("PlanningTab.TitleFor(choice, _look.Plans)", Planning);
-        Assert.Contains("Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, \"planningEmpty\")", Planning);
-        Assert.Contains("Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, \"planningCannotShow\")", Planning);
+        Assert.Contains("_empty = Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, \"planningEmpty\")", Planning);
+        Assert.Contains("_cannotShow = CannotBeShown(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, \"planningCannotShow\")", Planning);
         // Two windows' lists never share a group, so neither takes the other's tick.
         Assert.Contains("\"planningUnits-\" + Guid.NewGuid()", Planning);
         Assert.DoesNotContain("DispatcherTimer", Planning);

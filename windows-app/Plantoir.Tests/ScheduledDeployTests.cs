@@ -145,6 +145,28 @@ public sealed class ScheduledDeployTests : IDisposable
         Assert.Null(ScheduledDeploy.Problem(course, 1, now.AddDays(1), now));
     }
 
+    /// <summary>
+    /// Told apart from every other reason, because its line is red with the red
+    /// circle where theirs is grey (ruling 286.2): a time that has passed is
+    /// said before a section never deployed, and is the only one that is so.
+    /// </summary>
+    [Fact]
+    public void OnlyATimeThatHasPassedIsSaidToHavePassed()
+    {
+        var course = Open().Course("ICS3U");
+        var now = new DateTime(2026, 8, 14, 9, 0, 0);
+        foreach (int neverDeployed in new[] { 1, 2 })
+        {
+            foreach (DateTime when in new[] { now.AddHours(-1), now })
+            {
+                Assert.True(ScheduledDeploy.TimeHasPassed(course, when, now));
+                Assert.EndsWith("has already passed. Pick a time still to come.", ScheduledDeploy.Problem(course, neverDeployed, when, now));
+            }
+            Assert.False(ScheduledDeploy.TimeHasPassed(course, now.AddMinutes(1), now));
+            Assert.DoesNotContain("has already passed", ScheduledDeploy.Problem(course, neverDeployed, now.AddMinutes(1), now) ?? "");
+        }
+    }
+
     [Fact]
     public void ASectionNeverDeployedCannotBeScheduled()
     {
@@ -393,7 +415,7 @@ public sealed class ScheduledDeployTests : IDisposable
         foreach (string added in new[]
                  {
                      "body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));", "body.Children.Add(time);",
-                     "body.Children.Add(warning);", "body.Children.Add(note);", "body.Children.Add(factsScroller);",
+                     "body.Children.Add(StatusColour.WithItsMarkWhenItFailed(warning));", "body.Children.Add(note);", "body.Children.Add(factsScroller);",
                      "DialogScroller.KeepTheRestOnScreen(dialog, body, factsScroller);",
                  })
         {

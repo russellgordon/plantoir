@@ -42,6 +42,14 @@ try {
   expect("and the splat block applies too", python["Content-Security-Policy"] === "script-src 'self'", JSON.stringify(python))
   expect("a splat matches the rest of a path", headersFor(blocks, "/static/pyodide/pyodide.asm.wasm")["Cross-Origin-Embedder-Policy"] === "require-corp")
   expect("a page another block names gets no isolation", !("Cross-Origin-Opener-Policy" in headersFor(blocks, "/Rendered-Check/Swift")))
+  // Netlify sends ONE value for a header two rules set: the later rule's
+  // (measured 2026-12-28, #1230), whichever is the narrower.
+  const twice = (first, second) => headersFor([first, second], "/static/phet/gas-properties/")["Content-Security-Policy"]
+  const wide = { pattern: "/*", headers: [["Content-Security-Policy", "wide"]] }
+  const narrow = { pattern: "/static/phet/*", headers: [["Content-Security-Policy", "narrow"]] }
+  expect("two rules that set one header: the later one's value is sent, alone", twice(wide, narrow) === "narrow" && twice(narrow, wide) === "wide", `${twice(wide, narrow)} / ${twice(narrow, wide)}`)
+  const both = headersFor([{ pattern: "/static/phet/*", headers: [["Cross-Origin-Embedder-Policy", "require-corp"]] }, wide, narrow], "/static/phet/x/")
+  expect("and rules that set different headers all apply", both["Cross-Origin-Embedder-Policy"] === "require-corp" && both["Content-Security-Policy"] === "narrow", JSON.stringify(both))
 
   const server = await startSiteServer(site)
   try {

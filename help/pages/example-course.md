@@ -52,4 +52,4 @@ A removed course is also kept as an archive, so it can be brought back later. Se
 ## If it does not work
 
 - **{{menu:newCourse}} is greyed.** No working folder is open, or the folder is still being made ready. Open a working folder, or wait a moment and look again.
-- **{{control:addExampleCourse}} is greyed.** The working folder is still being made ready. Rest the pointer on the button to read the reason.
+- **{{control:addExampleCourse}} is greyed.** The working folder is still being made ready. Wait a moment.

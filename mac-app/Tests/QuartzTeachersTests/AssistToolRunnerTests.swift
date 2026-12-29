@@ -2469,6 +2469,42 @@ final class AssistToolRunnerTests: XCTestCase {
         XCTAssertEqual(FakePreview.shared.events.last, "start")
     }
 
+    /// Hiding a whole unit says the pages changed, so a problem of a link on
+    /// one of them goes without a build (#1222). No preview is up, so nothing
+    /// else can say it.
+    @MainActor
+    func testHidingAWholeUnitSaysThePagesChanged() async throws {
+        let made = try makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        try write(page: "Unit 4, Day 1", publish: "true", date: "2026-09-08", body: "One.", in: made.course)
+        try write(page: "Unit 4, Day 2", publish: "true", date: "2026-09-10", body: "Two.", in: made.course)
+
+        let before: Int = SectionProblems.shared.markersArrived
+        _ = await made.runner.run(call: call(
+            "unpublish_pages", arguments: ["course": "ICS3U", "section": 1, "pages": "Unit 4"]
+        ))
+        XCTAssertTrue(text(ofPage: "Unit 4, Day 2", in: made.course).contains("publish: false"))
+        XCTAssertGreaterThan(SectionProblems.shared.markersArrived, before)
+    }
+
+    /// Re-dating hides a class the timetable has no day left for, and says
+    /// the pages changed (#1222). Roll Over goes the same way.
+    @MainActor
+    func testReDatingThatHidesAClassSaysThePagesChanged() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeSectionNeedingReDating(for: self)
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        try write(page: "Unit 1, Day 2", publish: "true", date: "2026-01-16", body: "Two.", in: made.course)
+        try write(page: "Unit 1, Day 3", publish: "true", date: "2026-01-17", body: "Three.", in: made.course)
+
+        let before: Int = SectionProblems.shared.markersArrived
+        _ = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
+        XCTAssertTrue(
+            text(ofPage: "Unit 1, Day 3", in: made.course).contains("publish: false"),
+            "the timetable has two days, so the third class is hidden"
+        )
+        XCTAssertGreaterThan(SectionProblems.shared.markersArrived, before)
+    }
+
     /// Publishing keeps its one word in both places: "was published" and
     /// "you published" (ruling 225.G1 changes only a hide's).
     @MainActor

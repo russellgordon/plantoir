@@ -135,10 +135,9 @@ struct CoverageTabView: View {
         VStack(spacing: 0) {
             switch shown.kind {
             case .cannotShow:
-                ContentUnavailableView(
-                    CoverageTabWording.cannotShowTitle,
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(CoverageTabWording.sentence("cannotShowDescription"))
+                CannotBeShownView(
+                    title: CoverageTabWording.cannotShowTitle,
+                    description: CoverageTabWording.sentence("cannotShowDescription")
                 )
             case .empty:
                 ContentUnavailableView {

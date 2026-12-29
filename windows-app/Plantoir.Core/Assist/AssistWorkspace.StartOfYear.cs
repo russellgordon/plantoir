@@ -386,6 +386,7 @@ public sealed partial class AssistWorkspace
         if (frontBefore is not null && frontAfter is not null && frontAfter != frontBefore)
             written[index] = (frontBefore, frontAfter);
         recording.Done();
+        SectionProblems.NoteThePagesChanged(_folder, course.Code);
 
         // Counted from what was put into draft: a declined page is one of the
         // pages "left as they were" (the trail's one line carries it, per

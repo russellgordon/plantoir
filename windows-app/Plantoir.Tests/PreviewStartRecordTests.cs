@@ -419,9 +419,9 @@ public class PreviewStartRecordTests : IDisposable
     }
 
     /// <summary>
-    /// Review 2's M3: the automated start tells its caller the refusal before
-    /// it shows it, shows it as the press does, and the rebuild hands that
-    /// answer back to the menu and the assistant.
+    /// Review 2's M3: the automated start tells its caller the refusal it
+    /// shows, shows it as the press does, and the rebuild hands that answer
+    /// back to the menu and the assistant.
     /// </summary>
     [Fact]
     public void TheAutomatedStartAnswersWithTheRefusalItShows()
@@ -429,11 +429,10 @@ public class PreviewStartRecordTests : IDisposable
         string code = ViewSource();
         string body = Body(code, "private async void RunTheAutomatedStart(");
         int refused = body.IndexOf("if (began.Refusal is { } refusal)", StringComparison.Ordinal);
-        int told = body.IndexOf("decided.TrySetResult(refusal);", StringComparison.Ordinal);
-        int shown = body.IndexOf("await ShowPreviewRefusal(refusal);", StringComparison.Ordinal);
-        Assert.True(refused >= 0 && refused < told && told < shown, "the automated start's refusal is not answered and then shown");
+        int shown = body.IndexOf("await ShowPreviewRefusal(refusal, decided);", StringComparison.Ordinal);
+        Assert.True(refused >= 0 && refused < shown, "the automated start's refusal is not shown and answered");
         Assert.Contains("await ShowPreviewRefusal(refusal);", Body(code, "private async Task PressPreviewAsync("));
-        Assert.Contains("return await StartAutomatedPreview(isAskedFor);", Body(code, "public async Task<string?> RebuildPreviewAsync("));
+        Assert.Contains("return await StartAutomatedPreview(isAskedFor);", Body(code, "public async Task<PreviewAnswer> RebuildPreviewAsync("));
     }
 
     /// <summary>
@@ -446,16 +445,16 @@ public class PreviewStartRecordTests : IDisposable
     {
         string code = ViewSource();
         string body = Body(code, "private async void RunTheAutomatedStart(");
-        Assert.DoesNotContain("TrySetResult(null)", body);
+        Assert.Equal(2, body.Split("PreviewAnswer.UnderWay").Length);
         int run = body.IndexOf("_previewRunner.Run(", StringComparison.Ordinal);
-        int answered = body.IndexOf("decided.TrySetResult(_previewRunner.LaunchProblem);", StringComparison.Ordinal);
+        int answered = body.IndexOf("if (_previewRunner.LaunchProblem is null) decided.TrySetResult(PreviewAnswer.UnderWay);", StringComparison.Ordinal);
         Assert.True(run >= 0 && answered > run, "the start is not answered from what the run did");
         int last = body.LastIndexOf("finally", StringComparison.Ordinal);
-        Assert.Contains("decided.TrySetResult(AssistWording.PreviewDidNotBuild(", body[last..]);
-        Assert.DoesNotContain("return null;", Body(code, "public async Task<string?> RebuildPreviewAsync("));
+        Assert.Contains("decided.TrySetResult(new PreviewAnswer(AssistWording.PreviewDidNotBuild(", body[last..]);
+        Assert.DoesNotContain("PreviewAnswer.UnderWay", Body(code, "public async Task<PreviewAnswer> RebuildPreviewAsync("));
         string window = Regex.Replace(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot,
             "windows-app", "Plantoir", "MainWindow.Verbs.cs")), @"//[^\n]*", "");
-        Assert.DoesNotContain("TrySetResult(null)", Body(window, "public Task<string?> RebuildPreviewFor("));
+        Assert.DoesNotContain("PreviewAnswer.UnderWay", Body(window, "private Task<PreviewAnswer> RebuildPreviewAnsweredFor("));
     }
 
     /// <summary>Review 2's L10, the window's side: Closed hands back what the window still holds, after its view let go.</summary>

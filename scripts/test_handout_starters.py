@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 import contracts
@@ -69,6 +70,27 @@ def run_text(command, **options):
     """A tool's output as text. Every tool here writes UTF-8, whatever this
     computer's own encoding is (cp1252 on Windows, #910)."""
     return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", **options)
+
+
+def full_solutions_example():
+    """The working with side notes that the skill's section 6 shows."""
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    section = skill[skill.index("**Full solutions are the paper itself"):skill.index("\n## 7. ")]
+    found = re.search(r"```latex\n(.*?)```", section, re.DOTALL)
+    if found is None:
+        raise AssertionError("the skill's full solutions show no example of side notes")
+    return found.group(1)
+
+
+def drawing_commands(pdf):
+    """Every page's drawing commands in a PDF: its compressed streams, opened."""
+    commands = []
+    for stream in re.findall(rb"stream\r?\n(.*?)endstream", pdf.read_bytes(), re.DOTALL):
+        try:
+            commands.append(zlib.decompressobj().decompress(stream).decode("latin-1"))
+        except zlib.error:
+            continue   # a stream that is not compressed this way holds no text
+    return "\n".join(commands)
 
 
 def run_checker(*arguments):
@@ -206,6 +228,21 @@ class TheContractNamesWhatShips(unittest.TestCase):
                                  file + " " + name)
         for used in re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", page):
             self.assertIn(used, values.values(), "plantoir-page-authoring")
+
+
+    def test_a_full_solutions_side_note_is_red(self):
+        """#859 (the owner's ruling A3 of 2026-11-15): side notes beside a line of working in full solutions
+        "are all in one colour (red), every one". The handout's `\\sidenote` is blue, so Quiz.tex has its own."""
+        quiz = (SKILL / "starters" / "Quiz.tex").read_text(encoding="utf-8")
+        macro = re.search(r"\\newcommand\{\\stepnote\}\[1\]\{.*\\color\{(\w+)\}#1", quiz)
+        self.assertIsNotNone(macro, "Quiz.tex must define \\stepnote with a colour of its own")
+        colour = re.search(r"\\definecolor\{" + macro.group(1) + r"\}\{RGB\}\{(\d+),(\d+),(\d+)\}", quiz)
+        self.assertIsNotNone(colour, "Quiz.tex must define the colour " + macro.group(1))
+        red, green, blue = (int(part) for part in colour.groups())
+        self.assertGreaterEqual(red, 180, "the side notes' colour is red")
+        self.assertLessEqual(max(green, blue), 60, "the side notes' colour is red")
+        self.assertNotIn("\\sidenote", quiz, "the blue note has no place in a quiz or test")
+        self.assertIn("\\stepnote{", full_solutions_example(), "the skill's example shows a side note")
 
 
 class TheCheckerChecksItself(unittest.TestCase):
@@ -399,6 +436,39 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
             result = run_checker(source)
             self.assertEqual(result.returncode, 1, result.stdout)
             self.assertRegex(result.stdout, r"(?m)^full-solutions:")
+
+    def test_the_skills_side_notes_print_red_in_full_solutions(self):
+        """The skill's own example, put where question 2's working is, compiled: every note is drawn in red."""
+        quiz = (self.folder / "Quiz.tex").read_text(encoding="utf-8")
+        full = quiz.replace("\\ifdefined\\showanswers \\answerstrue \\fi", "\\answerstrue", 1)
+        before, body = full.split("\n\\begin{document}", 1)
+        body = re.sub(r"\\markflag\{[A-Z]\}", "", body)
+        body = re.sub(r"\\markernote\{[^{}]*\}", "", body)
+        start = body.index("\\work{$\\begin{aligned}\n  4 + 2k")
+        end = body.index("\\end{aligned}$}", start) + len("\\end{aligned}$}")
+        example = full_solutions_example()
+        notes = re.findall(r"\\stepnote\{([^{}]*)\}", example)
+        self.assertGreaterEqual(len(notes), 2)
+        body = body[:start] + example.strip() + body[end:]
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            shutil.copy(self.folder / "Quiz.pdf", folder / "Quiz.pdf")
+            shutil.copy(self.folder / "Quiz.tex", folder / "Quiz.tex")
+            source = folder / "Quiz - Full Solutions.tex"
+            source.write_text(before + "\n\\begin{document}" + body, encoding="utf-8")
+            code, log = compile_tex(folder, source.name)
+            self.assertEqual(code, 0, log[-2000:])
+            result = run_checker(source)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            printed = pdf_text(folder / "Quiz - Full Solutions.pdf")
+            for note in notes:
+                self.assertIn(note, printed)
+            reds = 0
+            for colour in re.findall(r"([\d.]+) ([\d.]+) ([\d.]+) rg", drawing_commands(folder / "Quiz - Full Solutions.pdf")):
+                red, green, blue = (float(part) for part in colour)
+                if red >= 0.7 and green <= 0.25 and blue <= 0.25:
+                    reds += 1
+            self.assertEqual(reds, len(notes), "each side note, and nothing else, is drawn in red")
 
     def test_the_checker_finds_nothing_in_any_of_them(self):
         for name in ("Handout.tex", "Quiz.tex", "worked_examples.tex", "graphs.tex", "tables.tex",

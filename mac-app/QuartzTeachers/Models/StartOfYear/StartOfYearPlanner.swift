@@ -907,6 +907,7 @@ enum StartOfYearPlanner {
         if let repointed = frontPage.savedFile {
             StartOfYearPlanner.merge(repointed, into: &files)
         }
+        SectionProblems.shared.noteThePagesChanged()
         let change: AssistChange = AssistChange(
             whatHappened: "got Section \(plan.sectionNumber) ready for the start of the year",
             courseCode: plan.courseCode,

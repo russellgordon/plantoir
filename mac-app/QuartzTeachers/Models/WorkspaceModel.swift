@@ -301,6 +301,8 @@ class WorkspaceModel {
                 model.selection = nil
             }
         }
+        // The step may have hidden pages, or shown them again (#1222).
+        SectionProblems.shared.noteThePagesChanged()
     }
 
     /// Whether `selection` names a course or a section of one of `courses`;
@@ -2956,6 +2958,9 @@ class WorkspaceModel {
                     item: item, landedIn: folderName, coursesDirectoryURL: coursesDirectoryURL
                 )
             )
+            BuildOutputLocation.markRestoredFromArchived(
+                forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: folderName
+            )
         }
         select(item, restoredIn: folderName)
     }
@@ -3063,6 +3068,9 @@ class WorkspaceModel {
                     item: item, landedIn: item.courseCode, archivedFirst: archivedFirst?.lastPathComponent,
                     coursesDirectoryURL: coursesDirectoryURL
                 )
+            )
+            BuildOutputLocation.markRestoredFromArchived(
+                forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: item.courseCode
             )
         }
         if let restored {

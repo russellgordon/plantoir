@@ -718,6 +718,39 @@ nonisolated enum BuildOutputLocation {
         return attributes[.type] as? FileAttributeType == .typeDirectory
     }
 
+    /// Where a restore from Archived says it happened, for the course's next
+    /// build to read (`contracts/shared-rules.json` →
+    /// `keptDownloads.newYearLook.signs.restored`). Outside the working
+    /// folder, so Undo finds the course as the restore left it.
+    static func restoredFromArchivedMark(forWorkingFolder workingFolderURL: URL, courseFolder: String) -> URL {
+        return buildsFolder(forWorkingFolder: workingFolderURL)
+            .appendingPathComponent(keptDownloadsFolderName)
+            .appendingPathComponent(".looks/restored")
+            .appendingPathComponent(courseFolder + ".json")
+    }
+
+    /// Says that a whole course came back from Archived, one way a teacher
+    /// starts a new year: its next builds look for newer versions of the
+    /// simulations it keeps (#1232). A course kept for reference is not
+    /// taught, so nothing is said for one. Best-effort: the restore has
+    /// succeeded, and without the mark the kept copies still serve.
+    static func markRestoredFromArchived(
+        forWorkingFolder workingFolderURL: URL, courseFolder: String, at moment: Date = Date()
+    ) {
+        let courseURL: URL = workingFolderURL.appendingPathComponent("courses").appendingPathComponent(courseFolder)
+        if CourseRestorer.keptForReferenceOnDisk(courseAt: courseURL) != nil {
+            return
+        }
+        let mark: URL = restoredFromArchivedMark(forWorkingFolder: workingFolderURL, courseFolder: courseFolder)
+        let contents: [String: String] = ["restoredAt": moment.formatted(.iso8601)]
+        do {
+            try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(contents).write(to: mark, options: .atomic)
+        } catch {
+            return
+        }
+    }
+
     /// Writes which working folder this builds folder serves.
     private static func writeWorkingFolderMarker(workingFolderURL: URL) throws {
         let builds: URL = buildsFolder(forWorkingFolder: workingFolderURL)

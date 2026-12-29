@@ -6,8 +6,8 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// The assistant's sentences the owner settled for both computers: the four of
-/// ruling 283, and the pairs that differed only in the apostrophe (ruling
+/// The assistant's sentences the owner settled for both computers: three of
+/// ruling 283, the card of ruling 286.1, and the pairs that differed only in the apostrophe (ruling
 /// 211.F3) or in the computer's name (211.19). Each is one key of
 /// <c>assist-wording.json</c> → <c>wording</c>; what a platform says its own way
 /// is a placeholder there, recorded in <c>shared-rules.json</c> →
@@ -33,8 +33,10 @@ public static partial class AssistWording
     private const string ScheduleDeployCardContract =
         "Set this {machine} to deploy {place} to {destination} at {moment}. It has to be {awakeThen} Plantoir cannot wake it up.";
 
-    private const string WhereToChangeAskingFirstContract =
-        "The assistant shows what it is about to do before doing it. You can change that in {assistantSettings}.";
+    private const string StopAskingOfferContract =
+        "You have said yes to 15 of my plans now. If you would rather I just did what you ask, there is a switch " +
+        "for it in {assistantSettings} — “Ask me before changing anything”. You can turn it back on there whenever " +
+        "you like, and “Undo that” still takes back anything I do. I always ask before deploying.";
 
     private static string SaidOnThisPlatform(string sentence) =>
         MachineWord.Fill(sentence)
@@ -66,9 +68,14 @@ public static partial class AssistWording
             .Replace("{destination}", destination, StringComparison.Ordinal)
             .Replace("{moment}", moment, StringComparison.Ordinal);
 
-    /// <summary>Where to change the way the assistant asks (ruling 283.3).</summary>
-    public static string WhereToChangeAskingFirst() =>
-        SaidOnThisPlatform(WhereToChangeAskingFirstContract);
+    // The card shown once, after fifteen accepted plans (ruling 286.1);
+    // AssistStopAskingOffer says when, and what its buttons do.
+    public const string StopAskingOfferTitle = "There is a setting for this";
+    public const string StopAskingOfferJustDoIt = "Just Do It";
+    public const string StopAskingOfferKeepChecking = "Keep Checking";
+
+    /// <summary>What the card says, with where Settings is on a PC.</summary>
+    public static string StopAskingOffer() => SaidOnThisPlatform(StopAskingOfferContract);
 
     /// <summary>A time that cannot be read (ruling 283.4).</summary>
     public static string UnreadableTime(string given) =>

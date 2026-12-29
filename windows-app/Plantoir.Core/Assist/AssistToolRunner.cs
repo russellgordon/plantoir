@@ -73,14 +73,22 @@ public sealed class AssistToolRunner
     /// serving, and still answered "rebuilding" (the plan's finding 0.7). Null
     /// falls back to <see cref="ShowPreviewInApp"/>.
     /// <para>Its answer (#928 review 2, M3): null when the start went ahead,
-    /// otherwise the sentence the window is showing under "Cannot Preview
-    /// Yet" (another window is previewing the section, say). The answer is
-    /// that sentence then, never "rebuilding".</para>
+    /// otherwise why not (another window is previewing the section, say). The
+    /// answer is that sentence then, never "rebuilding". Whether the window
+    /// has shown it is not told here (<see cref="RebuildPreviewAnsweredInApp"/>).</para>
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
     /// <summary>The same for a rebuild somebody asked for, which first changes a front page left refused (#1175, ruling 227.5); one Plantoir makes by itself does not. Null: <see cref="RebuildPreviewInApp"/>.</summary>
     public Func<Task<string?>>? RebuildPreviewAskedForInApp { get; init; }
+
+    /// <summary>
+    /// <see cref="RebuildPreviewAskedForInApp"/> for the Section menu, which must
+    /// also know whether the window has shown the sentence: only then is the
+    /// answer marked <see cref="AssistToolAnswer.ShownInTheWindow"/> (#1022, the
+    /// mac's <c>PreviewAnswer</c>). Asked first when it is given.
+    /// </summary>
+    public Func<Task<Plantoir.Core.Models.PreviewAnswer>>? RebuildPreviewAnsweredInApp { get; init; }
 
     /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
     public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
@@ -333,14 +341,24 @@ public sealed class AssistToolRunner
             && CourseIsBeingCopied?.Invoke() == true)
             return Handed(AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode));
         if (name.Equals("rebuild_preview", StringComparison.OrdinalIgnoreCase)
-            && (RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
+            && (RebuildPreviewAnsweredInApp is not null || RebuildPreviewAskedForInApp is not null || RebuildPreviewInApp is not null || ShowPreviewInApp is not null))
         {
             // REBUILD, not show (#489, Q1): a serving preview is stopped and
             // started again, so "rebuilding" is true.
-            if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
+            if (RebuildPreviewAnsweredInApp is { } rebuildAnswered)
             {
-                if (await rebuild.Invoke() is { } refused)
-                    return (AssistToolAnswer.Same(refused) with { ShownInTheWindow = true }, true);
+                var rebuilt = await rebuildAnswered.Invoke();
+                if (rebuilt.Sentence is { } sentence)
+                {
+                    // A copy that began while the old preview was stopping: the menu's own sentence, as above.
+                    if (Surface == AssistSurface.Menu && sentence == AssistWording.CourseIsBeingCopied(_courseCode))
+                        sentence = AssistWording.CourseIsBeingCopiedFromTheMenu(_courseCode);
+                    return (AssistToolAnswer.Same(sentence) with { ShownInTheWindow = rebuilt.IsShownInTheWindow }, true);
+                }
+            }
+            else if ((RebuildPreviewAskedForInApp ?? RebuildPreviewInApp) is { } rebuild)
+            {
+                if (await rebuild.Invoke() is { } refused) return Handed(refused);
             }
             else ShowPreviewInApp!.Invoke();
             return Handed(AssistWording.PreviewIsRebuilding(_courseCode, _section.ToString()));
@@ -428,6 +446,10 @@ public sealed class AssistToolRunner
         }
 
         var answer = await _tools.CallTool(name, arguments, OnToolProgress, cancellation);
+        // #1222: the server is another process, so the app says here that pages
+        // may have been hidden: a link on one is no problem from now on.
+        if (edits && WorkingFolder is { } changedFolder)
+            Plantoir.Core.Models.SectionProblems.NoteThePagesChanged(changedFolder, _courseCode);
         bool handed = IsWriteTool(name)
                       || name.Equals("check_section", StringComparison.OrdinalIgnoreCase)
                       || name.Equals("read_remembered_timetable", StringComparison.OrdinalIgnoreCase);

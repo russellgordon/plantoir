@@ -289,17 +289,18 @@ public sealed partial class SectionDetailView
             MayLaunch = mayLaunch,
             OpensAt = atLastViewed ? new StartPageRequest(AtLastViewed: true, FrontPageWasJustChanged: false) : null,
         };
-        var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var decided = new TaskCompletionSource<PreviewAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         RunTheAutomatedStart(decided, start);
-        bool began = await decided.Task is null;
+        bool began = (await decided.Task).Sentence is null;
         return new CoverageStart(began, start.Refusal);
     }
 
-    /// <summary>Whether a start's refusal is the tab's to say (<c>refusedReason</c>), so no dialog shows it.</summary>
-    private static bool SaidInTheTab(StartForTheMap? forTheMap, string sentence)
+    /// <summary>Whether a start's refusal is the tab's to say (<c>refusedReason</c>), so no dialog shows it; the tab is the window's showing of it.</summary>
+    private static bool SaidInTheTab(StartForTheMap? forTheMap, string sentence, TaskCompletionSource<PreviewAnswer>? decided)
     {
         if (forTheMap is null) return false;
         forTheMap.Refusal = sentence;
+        decided?.TrySetResult(new PreviewAnswer(sentence, IsShownInTheWindow: true));
         return true;
     }
 
@@ -348,11 +349,9 @@ public sealed partial class SectionDetailView
                 if (!DialogGate.IsOpen(EffectiveXamlRoot)) break;
             }
             if (!_isTornDown) await SayAFolderThatCouldNotBeOpenedAsync();
-            if (_repairRefusalHeldOnCoverage is null) return;
-            await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
             if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab) || _repairRefusalHeldOnCoverage is not { } refusal) return;
             _repairRefusalHeldOnCoverage = null;
-            await PresentTheRepairsRefusalAsync(refusal);
+            await PresentTheRepairsRefusalAsync(refusal);   // waits its turn, and is read again then
         }
         catch (Exception error) { App.LogDiagnostic($"Showing what waited for the Coverage tab: {error.Message}"); }
     }

@@ -1205,6 +1205,12 @@
         "line": "keptByUndoOffTheWebsite.trailLine"
       },
       {
+        "carries": "the course and section built, which of three things the build could not do (look through the pages for diagrams, put what draws diagrams on the website, or stop the diagrams coming from another website), and the computer's own reason: the system's words without a path, or the kind of error. Never a page's name or anything written on a page.",
+        "event": "diagrams could not be set up",
+        "why": "#566, ruling 232.1. The build tells the teacher what students will see; why it happened (a full disk, a file that changed shape) is said nowhere a teacher reads, so without this line a problem report cannot say. Read from the build's PLANTOIR_DIAGRAMS: line (mermaidDiagrams.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started). One line for each marker line, so a build that could neither look nor serve leaves two. A build with nothing wrong prints no line and records nothing.",
+        "line": "mermaidDiagrams.marker.trail.line"
+      },
+      {
         "carries": "the course, and that Course Settings made an EMPTY page (so no counts); or that it could not, and why.",
         "event": "How I Teach page started",
         "why": "#329: Course Settings' 'Create and Open' puts a page the teacher did not write into the course folder, and the assistant then calls it 'not written yet' (howITeachPage.emptyPageIsNotWritten) - so 'where did this page come from?' is answerable by this line and nothing else. The #209 lines cover reads and ASSISTANT writes, not this door. Opening a page that is there writes nothing, as Course Settings' Open in Obsidian writes nothing (a SECTION's Open in Obsidian writes 'page opened in Obsidian' since #518). No appliesOn: Windows gets the same row and owes the same line.",
@@ -1852,7 +1858,7 @@
     },
     "deployingAlwaysAsks": {
       "value": true,
-      "why": "Deploying puts work in front of students and cannot be taken back by us, so it is gated separately and the setting does not reach it."
+      "why": "Deploying puts work in front of students straight away, so it is gated separately and the setting does not reach it. Undo Deploy takes a deploy back (undo.deployStep), but not what a student has already seen."
     },
     "theImmediateDeployCardSaysItIsImmediate": {
       "value": true,
@@ -1864,6 +1870,17 @@
       "plansAccepted": 15,
       "appWide": true,
       "onlyOnce": true,
+      "shownAs": {
+        "form": "card",
+        "title": "stopAskingOfferTitle",
+        "message": "stopAskingOffer",
+        "buttons": [
+          "stopAskingOfferJustDoIt",
+          "stopAskingOfferKeepChecking"
+        ],
+        "defaultButton": "stopAskingOfferKeepChecking",
+        "rule": "Ruling 286.1 (2026-12-28): after the plans above are accepted, both computers show the same card at the end of the conversation, and it stays until a button is pressed. The four words are keys of assist-wording.json, in the order the buttons stand. Just Do It turns off 'Ask me before changing anything' as Settings does: one Settings step (undo.settingsSteps, assistantAsksBeforeChanging) and the trail's 'assistant confirmation changed' line. Keep Checking leaves the setting as it is: no step, no line. Either answer is the last: the card is never shown again."
+      },
       "why": "For DISCOVERABILITY, not to ask for trust: a switch nobody knows about might as well not exist. App-wide because the count used to reset with every conversation, so a teacher working in short bursts could accept a hundred plans and never be told. Once ever, because a suggestion declined is an answer and asking again is how a helpful mention becomes nagging."
     },
     "aCancelDoesNotResetTheCount": {
@@ -2104,8 +2121,8 @@
         ],
         "fixedSetIs": "Ruling 234.2, word for word: a course with no expectations of its own shows these three.",
         "whyGreyed": {
-          "rule": "Ruling 238.5: ONE line under the two choices, there only while they are greyed, in words Plantoir already says elsewhere. With more than one thing in the way, the first of these: renaming a folder of the course or the course itself (undo.wording.renameFolderUnderWayMenuReason, renameCourseUnderWayMenuReason), restoring the course (restoreCourseUnderWayMenuReason), renaming the Unit word (unitWordRenameUnderWayMenuReason), a copy of the course being saved (wording.copy), a preview and a deploy both (previewAndDeploy), a preview (preview), a deploy (deploy). The Mac's structuralHoldReason asks in this order already; Windows' BusyReason does too but knows nothing of a copy, so its line is new there. A preview, a deploy or a copy counts whichever program makes it. Nothing is said while the change of form itself or an Undo of the course is being made, since each lasts a moment. No line is ruled for a course kept for reference, or for another program at work on the course in any other way (owed): the choices are greyed and nothing is shown. An assistant's session that is only open greys nothing here.",
-          "wording": {"copy": "Available once the copy is saved", "previewAndDeploy": {"mac": "Available once preview and deploy completed", "windows": "Available once preview and deploy complete"}, "preview": "Available once preview completed", "deploy": "Available once deploy completed"},
+          "rule": "Ruling 238.5: ONE line under the two choices, there only while they are greyed, in words Plantoir already says elsewhere. With more than one thing in the way, the first of these: renaming a folder of the course or the course itself (undo.wording.renameFolderUnderWayMenuReason, renameCourseUnderWayMenuReason), restoring the course (restoreCourseUnderWayMenuReason), renaming the Unit word (unitWordRenameUnderWayMenuReason), a copy of the course being saved (wording.copy), a preview and a deploy both (previewAndDeploy), a preview (preview), a deploy (deploy), and last any other work of another program on the course (anotherProgram, ruling 240.2). The Mac's structuralHoldReason asks in this order already; Windows' BusyReason does too but knows nothing of a copy, so its line is new there. A preview, a deploy or a copy counts whichever program makes it. Nothing is said while the change of form itself or an Undo of the course is being made, since each lasts a moment. No line is ruled for a course kept for reference (owed): the choices are greyed and nothing is shown. An assistant's session that is only open greys nothing here.",
+          "wording": {"copy": "Available once the copy is saved", "previewAndDeploy": {"mac": "Available once preview and deploy completed", "windows": "Available once preview and deploy complete"}, "preview": "Available once preview completed", "deploy": "Available once deploy completed", "anotherProgram": "Available once another program has finished with this course"},
           "cases": [
             {"name": "a preview is open", "inTheWay": ["preview"], "line": "Available once preview completed"},
             {"name": "a deploy is running", "inTheWay": ["deploy"], "line": "Available once deploy completed"},
@@ -2118,6 +2135,8 @@
             {"name": "the course is being restored", "inTheWay": ["restoreCourse"], "line": "Available once the course restore has finished"},
             {"name": "a copy being saved while a preview is open", "inTheWay": ["preview", "copy"], "line": "Available once the copy is saved"},
             {"name": "the Unit word being renamed while a preview is open", "inTheWay": ["preview", "renameUnitWord"], "line": "Available once the Unit word has been renamed"},
+            {"name": "another program is at work on the course in some other way", "ruling": "240.2", "inTheWay": ["anotherProgram"], "line": "Available once another program has finished with this course"},
+            {"name": "another program at work while a preview is open here", "ruling": "240.2", "inTheWay": ["anotherProgram", "preview"], "line": "Available once preview completed"},
             {"name": "this change of form is being made", "inTheWay": ["thisChange"], "line": null},
             {"name": "an Undo of the course is being made", "inTheWay": ["undo"], "line": null},
             {"name": "a course kept for reference", "inTheWay": ["keptForReference"], "line": null},
@@ -2145,6 +2164,15 @@
           {"name": "a page that cannot be read, and no program holds it: nothing is changed", "ruling": "234.6", "chosen": "folded", "setting": "listed", "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Tasks/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "stoppedBy": {"path": "Tasks/Testing Conductivity.md", "because": "cannotBeRead", "at": "read", "platform": "both"}, "written": {}, "settingAfter": "listed", "buttonAfter": "listed", "why": "A page in a synced folder that has not reached this computer yet: message.cases, a page that cannot be read."},
           {"name": "a folder that cannot be opened: nothing is changed", "ruling": "238", "chosen": "folded", "setting": "listed", "classFolders": ["All Classes"], "pages": {"Concepts/Loops.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n", "Labs/Testing Conductivity.md": "Words.\n\n## Curriculum connection\n\n![[A1.1]]\n"}, "stoppedBy": {"folder": "Labs", "because": "cannotBeOpened", "at": "read", "platform": "both"}, "written": {}, "settingAfter": "listed", "buttonAfter": "listed", "why": "Passed over, its pages would keep the old form and nobody would be told."}
         ],
+        "leftPartWay": {
+          "rule": "Page twenty-five's note (ruling 239) and ruling 240.1: the change stopped part way and Plantoir could not put every page back by itself. The message of undo.savesOfSeveralPages.whenPuttingBackFails, as built for a change that counts its pages: these titles in place of `message.titles`, in the words of the button chosen, with no course code; canPutBackOrFinish; the rows done, stillToDo and likelyCause (the settings file is not counted); and Not Now, Put Everything Back and Finish. Over the course's settings. The change is the whole course's, so it has no section. Try the other button while the line stands and Plantoir puts the pages back first; when it still cannot, this message comes back, for the change that stands. Once a button, or Plantoir's own try, has worked, the course's settings are read from the file again, so the button shown as chosen is the form the course has.",
+          "titles": {"folded": "Only some of the curriculum connections were folded into a box.", "listed": "Only some of the curriculum connections were listed in full."},
+          "rows": ["done", "stillToDo", "likelyCause"],
+          "line": {
+            "rule": "Ruling 240.1: after Not Now, whenPuttingBackFails.banner as built for a section, with the same title, at the top of the COURSE'S page: above Settings and Planning, seen whichever is shown, and first on the page when there are no tabs. It stands until the change is finished or put back. On no section's page. The two choices are not greyed for it.",
+            "buttons": {"mac": ["putEverythingBackButton", "finishButton"], "windows": ["finishButton", "putEverythingBackButton"]}
+          }
+        },
         "message": {
           "rule": "Rulings 107 and 231.1: when the change could not be made, the message of undo.savesOfSeveralPages, as built (its look, its few seconds of trying again by itself first, how the cause is told, the front page's own sentences), over the course's settings. The title is in the words of the button chosen, with no course code; under it wording.nothingChanged, then the cause and cure, or the row of the page and the program holding it. The button has gone back to the form the course still has. A page another program holds gives the row In use whether it was the reading or the saving that failed, though savesOfSeveralPages.note leaves out a page that cannot be read; a page that cannot be read for any other reason, or for one the system does not tell, gives wording.pageCouldNotBeRead (ruling 234.6), and a folder that cannot be opened wording.folderCouldNotBeOpened. Cancel closes the message; Try Again makes the whole change again from the start, every page read again. When another change to the course began first, after the buttons were drawn, undo.wording.refusedForAnotherChange.saveCourseSettings and its waitAMoment stand in place of all of it, as for any course setting.",
           "titles": {"folded": "The curriculum connections were not folded into a box.", "listed": "The curriculum connections were not listed in full."},
@@ -2223,10 +2251,8 @@
         ]
       },
       "owed": [
-        {"id": "aChangeLeftPartWay", "status": "owed", "forTheOwner": "The change stopped part way and Plantoir could not put every page back: what does the title of that message say?"},
         {"id": "aBoxOfAnotherKind", "status": "owed", "forTheOwner": "A curriculum connection you put in a box of another kind and colour, a green tip box say: does Listed in full change it too? Folded again it would be the blue box, no longer yours."},
-        {"id": "theChoicesInACourseKeptForReference", "status": "owed", "forTheOwner": "In a course kept for reference the two choices are always grey: is anything said under them?"},
-        {"id": "anotherProgramAtWork", "status": "owed", "forTheOwner": "The two choices are grey because another program is at work on the course, and it is not a preview, a deploy or a copy being saved: is anything said under them?"}
+        {"id": "theChoicesInACourseKeptForReference", "status": "owed", "forTheOwner": "In a course kept for reference the two choices are always grey: is anything said under them?"}
       ]
     },
     "expectationWording": {
@@ -15054,6 +15080,11 @@
           "why": "Glued to the tail of somebody else's half line: hidden whole, as siteHealth.marker says."
         },
         {
+          "line": "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notCopied\", \"reason\": \"No space left on device\"}",
+          "hidden": true,
+          "why": "#566: the computer's own reason a site could not be given what draws its diagrams (mermaidDiagrams.marker). Printed by the shared build_site.py, so on both platforms."
+        },
+        {
           "line": "PLANTOIR_SOMETHING_NEW: 1",
           "hidden": true,
           "why": "A marker no app knows yet."
@@ -16769,7 +16800,7 @@
         "mac": "Plantoir ▸ Settings ▸ Assistant",
         "windows": "File ▸ Settings ▸ Assistant",
         "usedIn": [
-          "assist-wording.json:wording.whereToChangeAskingFirst"
+          "assist-wording.json:wording.stopAskingOffer"
         ],
         "rule": "The path to the Assistant settings, which is in another menu on a PC (ruling 283.3). The sentence is written ONCE and each app puts in its own path, as {deployingSettings} does for the deploy tokens."
       },
@@ -27985,11 +28016,11 @@
       {"name": "a longer label from the file can be shortened", "had": "Robotics and Coding", "typed": "Robotics and Codin", "holds": "Robotics and Codin"}
     ],
     "shownWhen": {
-      "why": "Russell 2026-12-25. Ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”: the teacher says it is a club when making it, and that is better evidence than its code. Ruling 237.6 (page twenty-three, 6a): “A course such as ESLAO gets the short label box only if it already has a label; the box's name drops ‘clubs’”: an earlier version filled that label in, its website shows it, and the teacher must be able to change or clear it.",
+      "why": "Russell 2026-12-25. Ruling 233.6 (#1185): “A club gets the short label box in Course Settings whatever its code (three-letter codes included)”: the teacher says it is a club when making it, and that is better evidence than its code. Ruling 237.6 (page twenty-three, 6a): “A course such as ESLAO gets the short label box only if it already has a label; the box's name drops ‘clubs’”: an earlier version filled that label in, its website shows it, and the teacher must be able to change or clear it. Ruling 239.9 (page twenty-five, 9a): “An older club that was never recorded as a club (ROBOT12, MFR--10 made before the record existed): no short label box, and its website stays as it is”: its website shows the code whatever is typed.",
       "isAClub": "A course is a club when it is recorded as one, `class_page_scheme` \"numbered\", which only “This is a club” writes (`class_noun` is not asked, because a club may call its pages classes); or when its code is a club's (course-management.json → courseCode.clubDetection), for a club made before that was recorded.",
-      "rule": "Course Settings shows the box for a club, and for any other course whose website shows a saved label (onTheWebsite). Any other course has no box. A label of only spaces, once cleaned, is no label.",
+      "rule": "Course Settings shows the box only where the website shows what is typed in it (onTheWebsite): for a course recorded as a club, whatever its code; for a club by its code alone, when there is no grade in that code; and for any other course whose website shows a saved label. Any other course has no box, a club never recorded as one with a grade in its code (ROBOT12) among them, whether or not a label is saved. A label of only spaces, once cleaned, is no label.",
       "whileOpen": "The box stays while the form it was drawn in is open: clearing the label does not take the box away from under the teacher.",
-      "newCourseWindow": "The New Course window shows the box for a club alone, by what is chosen there: while “This is a club” is on, whatever the code, and for a club's code however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
+      "newCourseWindow": "The New Course window shows the box for a club alone, by what is chosen there: while “This is a club” is on, whatever the code, and for a club's code with no grade in it however the switch is set. `custom_short_name` is written as typed (cleaned and trimmed) when the box shows, and empty when it does not.",
       "called": "What Course Settings calls the box, on a club and on a course that is not one; `called` in a case says which. A club made before it was recorded, whose code is not a club's (CHS), cannot be told from a course like AP1 and has the course's name.",
       "names": {
         "club": "Short label beside emoji (clubs, ≤ 12 characters)",
@@ -28010,7 +28041,12 @@
         {"name": "a British Columbia course with a label saved, which its website never shows", "config": {"course_code": "MTEL-12", "custom_short_name": "Mine"}, "expect": false},
         {"name": "a listed course with no digit fourth and no label", "config": {"course_code": "ESLAO", "custom_short_name": ""}, "expect": false},
         {"name": "a listed course with no digit fourth and a label saved", "config": {"course_code": "ESLAO", "custom_short_name": "English"}, "expect": true, "called": "course"},
-        {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false}
+        {"name": "a course recorded as named by unit and day", "config": {"course_code": "AP1", "class_page_scheme": "unit_day", "class_noun": "class"}, "expect": false},
+        {"name": "a club made before it was recorded, by its code, with a label saved", "config": {"course_code": "CODING", "custom_short_name": "Code Club"}, "expect": true, "called": "club"},
+        {"name": "a club made before it was recorded, with a grade in its code", "config": {"course_code": "ROBOT12"}, "expect": false},
+        {"name": "a club made before it was recorded, with a grade in its code and a label saved, which its website never shows", "config": {"course_code": "ROBOT12", "custom_short_name": "Robotics"}, "expect": false},
+        {"name": "a club with a grade in its code", "config": {"course_code": "ROBOT12", "class_page_scheme": "numbered", "class_noun": "meeting"}, "expect": true, "called": "club"},
+        {"name": "a British Columbia course in no list here", "config": {"course_code": "MFR--10"}, "expect": false}
       ]
     },
     "onTheWebsite": {
@@ -28551,15 +28587,18 @@
         "Pasting a token, and the other answers that sheet asks for",
         "Settings, Deploying: Cloudflare Account ID"
       ],
-      "notMarked": "Trouble that no change to the box would put right marks no BOX. In a sheet still being filled in its sentence stays where it is (ruling 221.2), in the same red, and a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2, in place of 221.2's \"without the sign\"): a rename, a copy, a group, a new course or a new section that failed when it was tried, a school year, class dates or a scheduled deploy that could not be saved, a course that is busy, other than in the places in `waitingLine`, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. So colour alone never tells a failure from the grey of `waitingLine`. A screen reader hears the words and not the circle. With no sign, as before: the sentence of a refused entry, said again beside the button or not, because its box wears the one mark (`rule`); and sentences said when nothing has failed: that no course is ticked to import, why a deploy cannot be scheduled as chosen, and, on Windows, what Class Dates needs before it can read any dates and that New Course waits while the folder is being made ready. That Schedule a Deploy could not read the course's settings is a failure, and has the circle. A line that only says what is being done is not red at all. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14).",
+      "notMarked": "Trouble that no change to the box would put right marks no BOX. In a sheet still being filled in its sentence stays where it is (ruling 221.2), in the same red, and a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2, in place of 221.2's \"without the sign\"): a rename, a copy, a group, a new course or a new section that failed when it was tried, a school year, class dates or a scheduled deploy that could not be saved, a course that is busy, other than in the places in `waitingLine`, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. So colour alone never tells a failure from the grey of `waitingLine`. A screen reader hears the words and not the circle. With no sign, as before: the sentence of a refused entry, said again beside the button or not, because its box wears the one mark (`rule`). That Schedule a Deploy could not read the course's settings is a failure, and has the circle; so has its line that says the time picked has already passed (ruling 286.2), since the time wears no mark of its own. Its other reasons are in `waitingLine`. A line that only says what is being done is not red at all. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14).",
       "waitingLine": {
         "rule": "In the places in `lines`, a line that only says why the button is greyed is in the grey of the quiet text beside it, with NO sign, on both computers, and on a line of its own: nothing is wrong, or nothing typed there would put it right. It goes when the button comes back. A screen reader reads its words like any other line's. In Add Section, a press of Add that failed is said in the red of notMarked, never in this grey.",
-        "why": "Russell 2026-12-27, ruling 281.3 (3a): in red, under the number, it read as if the number were the mistake. Rename Folder: Russell 2026-12-27, ruling 282.1 (page thirty-four, 1a).",
+        "why": "Russell 2026-12-27, ruling 281.3 (3a): in red, under the number, it read as if the number were the mistake. Rename Folder: Russell 2026-12-27, ruling 282.1 (page thirty-four, 1a). Import Courses for Reference and Schedule a Deploy: Russell 2026-12-28, rulings 284.1 (#1218), 286.2 and 287.2 (#1221), page thirty-six, 2a and 3a. New Course: by the same rulings and 273, under which Windows matches the Mac (#1234).",
         "lines": [
           "Add Section: a folder of the course, the course or its word for a unit is being renamed, or the course is being restored",
           "Copy a Page: the same of either course, or the course copied into is deploying",
           "Copy a Page: the course has no pages, there is no course to copy into, or the chosen course has nowhere to put the page",
-          "Rename Folder: a folder of the course, the course or its word for a unit is being renamed, the course is being restored, or a copy of it is being saved"
+          "Rename Folder: a folder of the course, the course or its word for a unit is being renamed, the course is being restored, or a copy of it is being saved",
+          "Import Courses for Reference: no course that can come across is ticked",
+          "Schedule a Deploy: the folder it deploys to needs attention, the Cloudflare Account ID or a deploy token is missing, the section has never been deployed to one of the places it goes to, or, on Windows, no day is picked",
+          "New Course: on Windows, the working folder is being made ready. On the Mac the greyed button's tooltip says it; a greyed button on Windows opens none"
         ]
       }
     },
@@ -36699,7 +36738,8 @@
             "\\tint",
             "\\answerroom",
             "\\markflag",
-            "\\markernote"
+            "\\markernote",
+            "\\stepnote"
           ]
         },
         "patterns": [
@@ -36794,6 +36834,7 @@
           "Task cards are left out, because they need discussion",
           "never copied into `Media`, never linked from a course page, never a page's `printPdf`",
           "Never make it by rewriting the marking key.",
+          "are all red, every one: write each with `\\stepnote`",
           "**The marking key is printed in grey on the Solutions copy.**",
           "filled in the way a student who earns full marks would fill it in",
           "**An adversarial reviewer** attacks it",
@@ -37220,7 +37261,7 @@
   "mermaidDiagrams": {
     "rule": "#566. A class site draws its Mermaid diagrams with its OWN copy of Mermaid (static/mermaid/mermaid.min.js, the version pinned in toolchain.json -> pins -> mermaid) and asks no other website for it. The build puts the file into a site only while a page students can see has a diagram, and takes it out when none does: the gate function-plot rides (figureFences.siteCarriesEngine).",
     "whatIsADiagram": "A fence the site's parser opens whose info string's first word is exactly `mermaid` (readingALink's fence rule, wherever it sits: a callout, a list, a quote), or an HTML <code> element whose tag names the class `mermaid`. A fence shown inside a longer fence is an example of one and is not a diagram. A doubtful page counts: a site carrying the engine for nothing holds one file nobody fetches, and a site without it shows a diagram's text.",
-    "where": "scripts/page_features.py (has_a_mermaid_diagram, GATED_ASSETS) and scripts/build_site.py (patch_mermaid_local, _count_mermaid_pages). Both platforms run those same files, so neither app holds a copy of the rule.",
+    "where": "scripts/page_features.py (has_a_mermaid_diagram, GATED_ASSETS) and scripts/build_site.py (patch_mermaid_local, _count_mermaid_pages, _mermaid_for_the_gate). Both platforms run those same files, so neither app holds a copy of the rule.",
     "siteCarriesEngine": {
       "cases": [
         {
@@ -37368,6 +37409,67 @@
           "carries": true
         }
       ]
+    },
+    "buildMessages": {
+      "rule": "Ruling 232.1 (2026-12-25). What a build says when a site cannot draw its own diagrams. Three messages, each in the build's own output and nowhere else: a teacher sees one under Show details, the task still says Done, and there is no row on the Problems tab and no alert. At most one is said by a build. Each `lines` entry is one line of output; the second and later ones are printed with three spaces in front.",
+      "pages": "{pages} is the number of pages students can see that hold a diagram, and {noun} is `page` for one and `pages` otherwise.",
+      "where": "Said by the shared Python (scripts/page_features.py -> ENGINE_WORDS and MERMAID_FROM_ANOTHER_WEBSITE), so on both platforms. The apps show the build's own text: neither app copies these words.",
+      "missing": {
+        "when": "What draws diagrams is not in this copy of Plantoir. Never tried again: there is nothing to copy.",
+        "lines": [
+          "⚠️ Students will see text in place of the diagrams on {pages} {noun}.",
+          "This copy of Plantoir is missing what draws diagrams.",
+          "Choose Report a Problem… from the Help menu."
+        ]
+      },
+      "notCopied": {
+        "when": "It is there, but it could not be put on the website, twice: the second time into a fresh folder.",
+        "lines": [
+          "⚠️ Students may see text in place of the diagrams on {pages} {noun}.",
+          "What draws diagrams could not be put on the website. The disk may be full.",
+          "Make some room, then preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "fromAnotherWebsite": {
+        "when": "The section's mermaid.inline.ts could not be pointed at the site's own copy, twice: the second time from the website builder's own copy of that file. The site then keeps Quartz's address, so it does not carry the unused engine, and neither message above is said.",
+        "lines": [
+          "⚠️ The diagrams on {pages} {noun} come from another website, cdnjs.cloudflare.com.",
+          "Where a school blocks that website, students see text instead.",
+          "What draws diagrams could not be put on your own website.",
+          "Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "saysNothing": [
+        "All is well: the site carries what draws its diagrams.",
+        "The first try failed and the second worked.",
+        "No page students can see has a diagram.",
+        "The pages could not be looked through: the site carries the engine, and only the marker says it."
+      ]
+    },
+    "marker": {
+      "prefix": "PLANTOIR_DIAGRAMS:",
+      "rule": "One line on stdout, after the message if there is one: the prefix, then a single-line JSON object with course, section, what and reason. The computer's own reason goes here and never into a message (ruling 232.1: into the problem report). Both apps keep it out of the console a teacher reads by transcriptStripping.machineLines, whatever its name.",
+      "what": {
+        "notChecked": "The pages could not be looked through for diagrams.",
+        "notCopied": "With the notCopied message.",
+        "notServed": "With the fromAnotherWebsite message."
+      },
+      "reason": "The system's own words for the error (`No space left on device`), never its path; for any other error the name of its kind, since its words could hold something written on a page; `changed shape` when mermaid.inline.ts is not Quartz v4.5.0's.",
+      "examples": [
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notCopied\", \"reason\": \"No space left on device\"}",
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notServed\", \"reason\": \"changed shape\"}",
+        "PLANTOIR_DIAGRAMS: {\"course\": \"ICS3U\", \"section\": 1, \"what\": \"notChecked\", \"reason\": \"RuntimeError\"}"
+      ],
+      "trail": {
+        "event": "diagrams could not be set up",
+        "line": "{course}/{section} · {whatWords}: {reason}",
+        "whatWords": {
+          "notChecked": "the build could not look through the pages for diagrams",
+          "notCopied": "the build could not put what draws diagrams on the website",
+          "notServed": "the build left the diagrams coming from another website"
+        },
+        "readers": "Both apps read the marker from the same places as PLANTOIR_KEPT_BY_UNDO: (keptByUndoOffTheWebsite.marker) and write this line on the activity trail, which a problem report carries (activityTrail.mustRecord). `{course}/{section} · ` is the place every trail line about a section starts with (activityTrail.lineShape.placeCases), so a reader words only what follows it. A line cut short, or whose `what` is not one of whatWords, records nothing."
+      }
     }
   },
   "figureFences": {
@@ -39085,11 +39187,10 @@
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
       "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
-      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. A newer version reaches a site only after the kept one is pruned or the folder is removed (knownLimits)."
+      "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. The one time a newer version is looked for is when a teacher starts a new year with the course (newYearLook)."
     },
     "prune": {
-      "days": 90,
-      "rule": "Every build that uses an entry touches its record; an entry whose record is untouched for `days` (figures.PRUNE_DAYS, the rule diagrams and GeoGebra's copies follow) goes, and so does a hidden half-written folder older than a day. A course left unbuilt over the summer can therefore need the internet for its first build in September (knownLimits).",
+      "rule": "No entry goes for being unused, however long (#1232, ruling 295.1): a simulation a teacher has used once is on their computer for good, so nothing of theirs waits on PhET a second time. At the start of a build a hidden half-written folder older than a day goes, and so do the older versions of a name whose newest version was kept more than a day ago and still matches its record (newYearLook): a day, so another section's build that is copying from the older one is never cut off. Diagrams, GeoGebra's copies and compiled Swift keep their own figure (figureFences.cache.pruneDays, geogebraFences.cache.pruneDays, runnable Swift's cache.pruneDays).",
       "cases": [
         {
           "name": "used yesterday",
@@ -39097,14 +39198,88 @@
           "kept": true
         },
         {
-          "name": "unused for 89 days",
-          "daysSinceUsed": 89,
+          "name": "unused for 401 days",
+          "daysSinceUsed": 401,
           "kept": true
         },
         {
-          "name": "unused for 91 days",
-          "daysSinceUsed": 91,
-          "kept": false
+          "name": "unused for 3,000 days",
+          "daysSinceUsed": 3000,
+          "kept": true
+        }
+      ]
+    },
+    "newYearLook": {
+      "requestSeconds": 5,
+      "rule": "#1232, rulings 295.2 and 295.3. A teacher starts a new year with a course in two ways: Roll Over, and restoring the course from Archived. After either, each simulation this computer already keeps is looked up ONCE for the section, at the first build that shows it and that PhET answers: PhET's metadata names the current version, and when its number is higher than the kept one it is downloaded, checked exactly as a first download is, kept, and used. When PhET does not answer, or the newer file fails its checks or cannot be kept, the kept copy is used and NOTHING is said: no problem, no note, no stop. After the first request PhET does not answer, that build asks for no other newer version. Any other build asks PhET nothing about a simulation it keeps. A simulation PhET did not answer about is asked about again at the section's next build. The look waits `requestSeconds` for an answer, not asking.requestSeconds, so a school that blocks PhET costs a build one short wait.",
+      "signs": {
+        "rolledOver": "{course}/.publish_state/section{section}.published-pages.previous-*",
+        "rolledOverWhy": "Roll Over is each app's own code, with no shared script, but both write this folder in the rollover's own step (file-formats.json -> publishedPagesRecord.releasedWhenASectionRollsOver), and its undo takes it away again. The newest name is what is remembered. A section never deployed has none, so its rollover is not seen.",
+        "restored": "{.downloaded}/.looks/restored/{course folder}.json",
+        "restoredWrittenBy": "Both apps, once a WHOLE course that is not kept for reference is back from Archived: {\"restoredAt\": \"yyyy-MM-ddTHH:mm:ssZ\"} (UTC). Outside the working folder, so the restore's Undo finds the course as the restore left it. A mark that cannot be written is let go: the restore has succeeded, and the kept copies still serve. Restoring one section, and restoring from a backup, write none.",
+        "looked": "{.downloaded}/.looks/looked/{course folder}-section{section}.json",
+        "lookedWrittenBy": "The build, after the look: the two signs as it found them, and `answered`, the simulations PhET has answered about since. A sign newer than the one remembered makes every simulation due a look; until then, those not in `answered` are."
+      },
+      "cases": [
+        {
+          "name": "neither rolled over nor restored: no look",
+          "before": {},
+          "after": {},
+          "due": false
+        },
+        {
+          "name": "rolled over",
+          "before": {},
+          "after": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "due": true
+        },
+        {
+          "name": "rolled over last year and looked then: no look",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "due": false
+        },
+        {
+          "name": "rolled over again a year later",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {
+            "rolledOver": "2028-08-29_090000"
+          },
+          "due": true
+        },
+        {
+          "name": "restored from Archived",
+          "before": {},
+          "after": {
+            "restored": "2027-08-30T14:15:00Z"
+          },
+          "due": true
+        },
+        {
+          "name": "restored from Archived again",
+          "before": {
+            "restored": "2027-08-30T14:15:00Z"
+          },
+          "after": {
+            "restored": "2028-08-29T13:00:00Z"
+          },
+          "due": true
+        },
+        {
+          "name": "the rollover was undone: no look",
+          "before": {
+            "rolledOver": "2027-08-30_101500"
+          },
+          "after": {},
+          "due": false
         }
       ]
     },
@@ -39389,10 +39564,10 @@
       ],
       "why": "Russell's ruling on #674, 2026-11-13: a build with no internet and a simulation not yet downloaded stops, naming the page and the simulation; no stand-in card. A damaged download stops too, because the alternative is the same site with the simulation missing; a captive portal's sign-in page answered in place of the file is the likeliest cause, and the sentence says so in plain words."
     },
-    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) once its pass is done, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
+    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
     "knownLimits": [
-      "A kept entry is never refreshed: a newer PhET version reaches a site only once the kept one is unused for 90 days, or its folder under .downloaded is removed by hand.",
-      "A course left unbuilt for 90 days (a summer) loses its kept copies, so its next build needs the internet, and may get a newer version.",
+      "A newer PhET version reaches a site only after a Roll Over or a restore from Archived (newYearLook), or once the kept one's folder under .downloaded is removed by hand.",
+      "One copy serves the working folder, so a newer version one course's look brought in is what every other course's next build uses.",
       "A scheduled deploy that meets a simulation for the first time with no internet stops at its hour with nobody there: preview once after adding a simulation, before scheduling.",
       "The kept copies belong to one working folder on one computer: the builds folder is named by a hash of the working folder's path. A working folder moved or renamed, copied to a new computer, or opened on the other platform starts with nothing kept, so its next build that shows a simulation needs the internet, or stops (implementation review, 2026-11-13). Help says to preview once with the internet after moving a working folder or changing computers.",
       "The stop's first line after a fault in the pass itself (notReady) is followed by the same `Not downloaded yet:` in the apps' sentence (stop.explained), though the copy may be kept and only the site's own files could not be written."
@@ -48180,7 +48355,8 @@
       "PLANTOIR_PREFLIGHT_CHANGES:",
       "PLANTOIR_SITE_LANDED:",
       "PLANTOIR_FOLDER_NOT_OPENED:",
-      "PLANTOIR_KEPT_BY_UNDO:"
+      "PLANTOIR_KEPT_BY_UNDO:",
+      "PLANTOIR_DIAGRAMS:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",
@@ -48518,8 +48694,23 @@
         {"name": "another kind on the page does not keep it", "kind": "quizzesNotReady", "reason": "noCorrectChoice", "page": "Unit 1/Graphs", "builtAt": "2026-11-01T09:00:00Z", "others": [{"builtAt": "2026-11-01T10:00:00Z", "pagesShown": ["Unit 1/Graphs"], "rows": [{"kind": "figuresCouldNotBeDrawn", "page": "Unit 1/Graphs"}], "siteSaidComplete": true}], "expect": "fixedInTheSource"}
       ]
     },
+    "hiddenSince": {
+      "rule": "A link that sits on a page students cannot see is not a problem (siteHealth.linksIntoHiddenPages: \"a hidden page's links are not listed\"), and that holds from the moment the page is hidden, not from the next build (#1222). So when an app reads a section's record it leaves out each row whose kind is in `kinds` and whose `page` the build would hold back from THIS section as the page stands on disk now, read by the reader every other answer about a page's visibility comes from (publishForSection<N>, publish, draftSection<N>, draft). Only a page read as hidden: a page that cannot be read, is not there, or whose settings that reader will not guess at keeps its row until the next build. The record is never rewritten: it stays the build's word, so a page shown again (Edit > Undo, or by hand) has its row back, answered if it was answered, until a build says otherwise. What is left is what the app shows everywhere: the Problems tab's rows, the sidebar's warning (sectionMarker) and the band's count (band); with none left, the tab and the warning go. The band's `seen` list and the trail's line are worked out from the record as it was written. Read again when a record can have changed (band.rule), and at once after Plantoir publishes or hides pages or a whole unit, re-dates or rolls over a section (which hides a class past the last day of the timetable), gets a section ready for the start of the year, publishes from the links checklist, or shows the result of an Undo or Redo.",
+      "kinds": ["linksIntoHiddenPages"],
+      "howToRunACase": "A record of `section` with one row of `kind` on `page`, and the page's own file in the course folder holding `pageText` (null: no such file). `listed` is whether the row is still there once the record is read.",
+      "cases": [
+        {"name": "a shared page hidden for this section since the build", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: false\npublishForSection2: true\n---\nSee [[Choosing a Method]].\n", "listed": false},
+        {"name": "a page students can still see", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: true\n---\nSee [[Choosing a Method]].\n", "listed": true},
+        {"name": "a shared page hidden for another section only", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: true\npublishForSection2: false\n---\nSee [[Choosing a Method]].\n", "listed": true},
+        {"name": "the section's own page hidden since the build", "section": 2, "kind": "linksIntoHiddenPages", "page": "section2/All Classes/Unit 1, Day 2", "pageText": "---\npublish: false\n---\nSee [[Choosing a Method]].\n", "listed": false},
+        {"name": "a page with no settings", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": "See [[Choosing a Method]].\n", "listed": true},
+        {"name": "a page whose settings cannot be read", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: false\nSee [[Choosing a Method]].\n", "listed": true},
+        {"name": "a page that is not there", "section": 1, "kind": "linksIntoHiddenPages", "page": "Exercises/Solving by Factoring", "pageText": null, "listed": true},
+        {"name": "another kind of problem on a page hidden since the build", "section": 1, "kind": "figuresCouldNotBeDrawn", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: false\n---\nA diagram.\n", "listed": true}
+      ]
+    },
     "sectionMarker": {
-      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none. Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): a scheduled deploy that Plantoir did not start wears the same triangle, and one that failed the red mark, which shows in place of this one (problemMarks, ruling 278.2); when both apply the help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
+      "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none, or when every row left was a link on a page hidden since (hiddenSince). Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): a scheduled deploy that Plantoir did not start wears the same triangle, and one that failed the red mark, which shows in place of this one (problemMarks, ruling 278.2); when both apply the help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
       "cases": [
         {"name": "no record", "rows": null, "expect": false},
         {"name": "a record with no rows", "rows": [], "expect": false},
@@ -48561,7 +48752,7 @@
       "columnLastFound": "Last found",
       "wholeSection": "Whole section",
       "wholeCourse": "Whole course",
-      "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.",
+      "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.",
       "fixedInTheSource": "Fixed on the page — preview or deploy this section to update it.",
       "bandOne": "A new problem in {course} Section {section}.",
       "bandSeveral": "{count} new problems in {course} Section {section}.",
@@ -67045,7 +67236,7 @@
       }
     },
     "onASelectedRow": "On a Mac a mark on a selected row takes the row's own text colour; on Windows a mark on any row does so in a contrast theme, and keeps its colour otherwise. The shape still tells.",
-    "kindsHow": "One row for each kind of problem these rulings name, and for the near neighbours page thirty-two says keep their triangle. `mark` is a key of `marks`. `says` is where its words are: a contract key, or the words themselves. `outcomes` are keys of scheduledPublishStopped.kinds. Not every mark in the app is listed; a new kind of problem takes its mark from `rule`. An alert has no mark of its own (problemMessages), a box that refuses what was typed is savingSettings.refusedEntry, and a place in the list a deploy goes to has a tick or a cross (ruling 223.14).",
+    "kindsHow": "One row for each kind of problem these rulings name, and for the near neighbours page thirty-two says keep their triangle. `mark` is a key of `marks`. `says` is where its words are: a contract key, or the words themselves. `outcomes` are keys of scheduledPublishStopped.kinds. Not every mark in the app is listed; a new kind of problem takes its mark from `rule`. The three of ruling 288.5 (Russell, 2026-12-28; page thirty-seven, 3b) say that a whole part of Plantoir cannot be shown: the message fills the tab or the window, and its mark is centred above its title, alike in all three. An empty page where nothing is wrong (No Unit Plans Yet, No Coverage Map Yet) never has a mark. An alert has no mark of its own (problemMessages), a box that refuses what was typed is savingSettings.refusedEntry, and a place in the list a deploy goes to has a tick or a cross (ruling 223.14).",
     "kinds": [
       {
         "kind": "deployNeedsTheAccount",
@@ -67170,9 +67361,33 @@
       {
         "kind": "changeLeftPartWay",
         "mark": "warning",
-        "where": "the section",
+        "where": "the section, or the course's page for a change of the whole course",
         "says": "undo.savesOfSeveralPages.whenPuttingBackFails.wording",
         "ruling": "278.5"
+      },
+      {
+        "kind": "unitPlansCannotBeShown",
+        "mark": "moreSerious",
+        "where": "Planning, above the title of the message in place of the plans",
+        "says": "unitPlanning.tab.words: cannotShowTitle, cannotShowDescription",
+        "ruling": "288.5"
+      },
+      {
+        "kind": "mapCannotBeShown",
+        "mark": "moreSerious",
+        "where": "Coverage, above the title of the message in place of the map",
+        "says": "coverageTab.tab.words: cannotShowTitle, cannotShowDescription",
+        "ruling": "288.5"
+      },
+      {
+        "kind": "helpCannotBeShown",
+        "mark": "moreSerious",
+        "where": "the Help window, above the title of the message in place of the page",
+        "says": "plantoirHelp.whenHelpCannotBeShown.words",
+        "appliesOn": [
+          "windows"
+        ],
+        "ruling": "288.5"
       }
     ],
     "resultLine": {
@@ -67826,7 +68041,7 @@
       "appliesOn": [
         "windows"
       ],
-      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. No red or yellow mark (ruling 274.1, page thirty-one, drawing 1a). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
+      "rule": "When the PC cannot show Help's pages, the Help window stays open and says so in the page's place, with cannotShowTitle, cannotShowDescription and one button. It never closes by itself. The red circle with an exclamation mark is above the title (problemMarks.kinds, helpCannotBeShown; ruling 288.5, which changes ruling 274.1's drawing, where there was no mark). Back and Forward are greyed; a search, and asking for Help again, try once more, and the words go when a page can be shown.",
       "openInBrowser": "Opens the installed file of the page last asked for in the teacher's default web browser, asked by name as the Planning tab's button does (unitPlanning.tab.openInBrowser). A file address carries no search, so after a search it is the contents page. When the browser does not take the page, an alert says unitPlanning.tab.words' openInBrowserCouldNotOpenTitle with openInBrowserNoBrowser when no browser is set, and openInBrowserCouldNotOpen otherwise.",
       "words": {
         "cannotShowTitle": "Help Can’t Be Shown",

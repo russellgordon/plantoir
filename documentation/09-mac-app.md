@@ -1125,6 +1125,20 @@ moving, and the window's courses loading. The sidebar row reads
 `hasProblems`, which is memory only (plan review, MED 7). A course is read
 WHOLE, because one section's record decides what another's rows say.
 
+**A link on a page hidden since the build (#1222, `sectionProblems.hiddenSince`).**
+The build lists no link on a page it holds back, so the store leaves out a
+`linksIntoHiddenPages` row whose own page is hidden from the section on disk
+now, asked of `PageVisibilityReader` as each record is read
+(`SectionProblemsRules.withoutPagesHiddenSince`). The record file is never
+rewritten: the store keeps it as written beside what it shows, so Undo brings
+the row back, still answered if it was, and `seen` and the trail are worked out
+from the record as written. Whatever hides or shows pages calls
+`noteThePagesChanged()` once they are written (`AssistPublishPlan`;
+`AssistToolRunner` for a whole unit, a re-date and a rollover;
+`StartOfYearPlanner`, `LinksChecklistPublisher`, and `WorkspaceModel` for an
+Undo or Redo), and the records are read again at once. **Rejected: taking the
+row out of the file**, which the build owns and an Undo would then have to mend.
+
 **The front page is "Front page" (ruling 274.5).** The Page column calls the
 section's own front page by the name every message gives it
 (`SectionProblemsWording.pageColumn`, `sectionProblems.theFrontPage`); the
@@ -2034,11 +2048,15 @@ so colour is still never the only sign (HIG, Color, "Inclusive color"). Where
 one place can be either, it asks which applies (Add Section: a number that
 cannot be added is red with no sign, because its box wears the mark; an Add that
 failed has the red circle; a remark about a number that can be added is orange
-with the triangle). Two red sentences have no sign because nothing was tried yet:
-that no course is ticked to import, and why a deploy cannot be scheduled as
-chosen (`savingSettings.refusedEntry.notMarked`). A line that only says why
-the button is greyed (Add Section, Copy a Page, Rename Folder) is no problem: it
-is secondary grey, with no sign (rulings 281.3 and 282.1).
+with the triangle). A line that only says why
+the button is greyed (Add Section, Copy a Page, Rename Folder, Import Courses for
+Reference with nothing ticked, and why a deploy cannot be scheduled yet) is no
+problem: it is secondary grey, with no sign (rulings 281.3, 282.1, 284.1, 286.2 and
+287.2; `savingSettings.refusedEntry.waitingLine`). In Schedule a Deploy a time
+that has already passed is the exception, `ScheduledDeployPlan.timeHasPassed`:
+nothing done elsewhere puts it right and the picker wears no mark of its own, so
+its line is red after the red circle. A press that finds what the sheet's own
+line says by then is not said a second time under it.
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
@@ -2083,7 +2101,10 @@ that could not be got ready, the assistant's own failures, and a scheduled
 deploy that FAILED (`ScheduledPublishOutcome.Kind.isAFailure`), in the section
 and in the sidebar; one that Plantoir did not start keeps the triangle. A
 deployed folder that has gone wears the “i”, and a change left part way the
-triangle. The line that says a deploy, a preview or a new course ended badly is
+triangle. "Unit Plans Can’t Be Shown" and "The Map Can’t Be Shown" wear the red
+mark above their title, both from `CannotBeShownView` (ruling 288.5, #1229); an
+empty tab where nothing is wrong keeps its own picture (the calendar, the map).
+The line that says a deploy, a preview or a new course ended badly is
 `EndedBadlyLine`: bold, in the ordinary colour, after the red mark, as a
 share's is. `ProblemMarksTests` reads the contract's rows; `OneRedMarkTests`
 draws the line.
@@ -6463,6 +6484,10 @@ changed line is matched to its ruling in `help/notes/859-handouts-skill.md`.
   split and the fault is a stray sentence or two. The skill says the second.
   In the same way "a one-page warmup" is no longer an example of a page limit:
   a warmup may take two pages.
+- **A full solution's side notes are red**, every one, with `\stepnote` from
+  `Quiz.tex`. The handout's `\sidenote` is blue and is for worked examples
+  only. `scripts/test_handout_starters.py` compiles the skill's own example as
+  full solutions and finds each note drawn in red.
 - **`Quiz.tex` shows the marking key**, through `\markflag` and
   `\markernote`, and every answer sits in a slot as tall as the room on the
   question copy (`\answerroom`, now in both starters), so its two copies break
@@ -18745,9 +18770,9 @@ rebuilding the preview, undo, cancelling a scheduled deploy, backing up the
 course (it changes no page, and the card "back up this course" reaches it in
 the app, so "four" was wrong, #343), and deploying, which waits on its own
 separate approval instead, whether or not plan mode is on (and a model that
-names a tool it was not offered is refused rather than obeyed, #327 — doc 10). A Mac running the smaller assistant cannot
-turn plan mode off; on a 16 GB machine the app offers to stop asking after a
-run of plans the teacher has accepted unchanged. Behind it, every change is
+names a tool it was not offered is refused rather than obeyed, #327 — doc 10). With either
+assistant, after fifteen accepted plans a card offers, once, to stop asking
+(#1220). Behind it, every change is
 backed up once per conversation and can be undone.
 
 The same tool surface is served over MCP, so Claude Code drives exactly what
@@ -22384,8 +22409,8 @@ when another program's version of a page was left beside it, or when another
 change begins between two tries. `CurriculumConnectionChoice` is
 what the two buttons bind to: it waits for settings still being written BEFORE
 the change takes its claim, since a write of the settings waits for the claim.
-One stop has no words yet (`connectionForms.owed`, aChangeLeftPartWay): it is
-thrown, leaves its trail line, and the button goes back.
+A change left part way is said there too (below); one that can no longer be
+found on its list is thrown, leaves its trail line, and the button goes back.
 
 **What the assistant adds (#1070, piece S, rulings 145 and 234).** An
 expectation goes at the end of the connection the page has, in that
@@ -22422,6 +22447,29 @@ refuses no Deploy. The choice lives in `CourseSettingsSession` and its alert on
 the course's page, not in the form, so a stop is said even when Planning was
 chosen meanwhile; a course read again does not replace a choice that is still
 making its change or waiting for an answer.
+
+**When such a change stops part way (#1070; page twenty-five's note, ruling
+240.1).** The message is a section's own, `stoppedChangeAlert` with a
+`ChangeLeftPartWay` that has no section and counts its pages; its two titles are
+`connectionForms.courseChange.leftPartWay.titles`. After Not Now the line is
+`CourseChangeLeftPartWayNotice`, which is `ChangeLeftPartWayNoticeView` again,
+in `CourseDetailView` above the tabs, so it is seen on Settings and on Planning
+and on no section. The state is `ChangesLeftPartWay`, asked with no section, and
+its tries every 30 seconds are the same. Two things are particular to a change
+of the whole course. It writes the settings file, so once it is settled every
+window reads that file again (`WorkspaceModel.followTheFile`). And its list is
+its own and goes once anything has settled it, so a list that is gone counts as
+settled (`UndoLeftPartWay.settle`): pressing a choice again while the line
+stands puts the pages back first, and the line goes with it. The choices are not
+greyed for the line, because that press can work. The line's two buttons are
+grey while the folder's drive is not connected, as a section's are, and another
+program's versions of several pages are said in the same table
+(`versionsKeptSheet`).
+
+The last of the reasons under the greyed choices is another program at work in
+some other way ("Available once another program has finished with this course",
+ruling 240.2). `LeaseWatcher.holdingElsewhere` has such work as a `build`, which
+other changes of a course are recorded as too, so the line does not name it.
 
 **The Edit menu reads the front window's folder's list (#899 M2).**
 `UndoMenuState` reads the list of the front window's working folder only:

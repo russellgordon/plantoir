@@ -145,8 +145,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var shown = pages.Take(MostPagesListed).ToList();
             var text = new StringBuilder(string.Join("\n", shown));
             if (pages.Count > shown.Count)
-                text.Append($"\n\n…and {pages.Count - shown.Count} more of {pages.Count}. " +
-                            "Pass `matching` to narrow this down.");
+                text.Append("\n\n" + AssistWording.MorePagesThanListed(pages.Count - shown.Count, pages.Count));
 
             // A list of paths is the MODEL's answer to "which page did they
             // mean". What the teacher asked has a number for an answer.
@@ -326,7 +325,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 foreach (var link in dangling.Take(HiddenLinksNamed))
                     lines.Add($"• {workspace.Relative(link.From)}  →  {Path.GetFileNameWithoutExtension(link.To)}  (hidden)");
                 if (dangling.Count > HiddenLinksNamed)
-                    lines.Add($"…and {dangling.Count - HiddenLinksNamed} more.");
+                    lines.Add(AssistWording.AndSoManyMore(dangling.Count - HiddenLinksNamed));
                 lines.Add(AssistWording.EitherPublishOrTakeTheLinkOff);
                 paragraphs.Add(string.Join("\n", lines));
             }
@@ -338,7 +337,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 foreach (string page in orphans.Take(MostListed))
                     lines.Add("• " + workspace.Relative(page));
                 if (orphans.Count > MostListed)
-                    lines.Add($"…and {orphans.Count - MostListed} more.");
+                    lines.Add(AssistWording.AndSoManyMore(orphans.Count - MostListed));
                 paragraphs.Add(string.Join("\n", lines));
             }
 
@@ -392,7 +391,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         foreach (string page in missed.Take(MostListed))
             lines.Add("• " + workspace.Relative(page));
         if (missed.Count > MostListed)
-            lines.Add($"…and {missed.Count - MostListed} more.");
+            lines.Add(AssistWording.AndSoManyMore(missed.Count - MostListed));
         lines.Add(AssistWording.LinkedOnlyFromHiddenClassesWhatToDo(noun));
         return string.Join("\n", lines);
     }
@@ -571,8 +570,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // The caution about the computer being awake is on the card the
             // teacher agreed to, before this ran. Repeating it afterwards is
             // the assistant explaining itself to somebody who just read it.
-            string summary = $"Scheduled: {plan.CourseCode} Section {plan.SectionNumber} deploys to " +
-                             $"{plan.Destination} at {moment:dddd d MMMM, h:mm tt}." +
+            string summary = AssistWording.ScheduledADeploy($"{plan.CourseCode} Section {plan.SectionNumber}", plan.Destination,
+                                                            $"{moment:dddd d MMMM, h:mm tt}") +
                              (replaced is { } was ? " " + AssistWording.ScheduleReplaces($"{was:dddd d MMMM, h:mm tt}") : "");
             return Answering(summary, summary + "\n\n" + AssistWording.ScheduledDeployNeedsTheComputerAwake());
         });
@@ -631,8 +630,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             if (expectations.Count == 0)
                 return filter.Length > 0
-                    ? $"No curriculum expectation in {found.Code} matches “{filter}”."
-                    : $"{found.Code} has no curriculum expectations — this course was installed without them.";
+                    ? AssistWording.NoExpectationMatches(filter, found.Code)
+                    : AssistWording.CourseHasNoExpectations(found.Code);
 
             var text = new StringBuilder();
             foreach (var expectation in expectations)
@@ -890,9 +889,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var plan = workspace.PlanAddNextClass(course, section, unit, days > 0 ? days : null);
             if (plan.ChangesNothing)
                 return Answering(AssistWording.NothingNeededAddingThePageExists,
-                                 plan.Describe() + "\n\nNothing was created, because the page is already " +
-                                 "there. A page with that name is never written over: it may be a lesson " +
-                                 "written months ago.");
+                                 plan.Describe() + "\n\n" + AssistWording.NothingWasCreatedThePageIsThere);
 
             // The step's key, as the mac's add_next_class names it (#899 W7b1):
             // a new unit when the unit asked for is "next", else the next class.
@@ -904,7 +901,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // The teacher asked for a page. Its name and its date are the
             // whole answer; how it was worked out is the model's half.
             var made = plan.Classes[0];
-            return Answering($"Added {made.Title}, dated {DateText.Iso(made.Date)}.",
+            return Answering(AssistWording.AddedThePageDated(made.Title, DateText.Iso(made.Date)),
                              result.Message + "\n\n" + AssistWording.ACreatedPageCanBeTakenBack);
         });
 
@@ -1094,8 +1091,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 {
                     upcomingDates.Add(remembered.Dates[i]);
                 }
-                string countStr = upcomingDates.Count == 1 ? "first class is" : $"first {upcomingDates.Count} classes are";
-                Said($"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The {countStr}:",
+                // With one date on file the count is not said, and the contract has no entry for that form.
+                Said(upcomingDates.Count == 1
+                         ? $"The semester begins on {firstDate:dddd}, {DateText.Iso(firstDate)}. The first class is:"
+                         : AssistWording.TheSemesterBegins($"{firstDate:dddd}", DateText.Iso(firstDate), upcomingDates.Count),
                          AssistWording.TheSemesterBeginsForAMeeting($"{firstDate:dddd}", DateText.Iso(firstDate), upcomingDates.Count));
             }
             else
@@ -1109,13 +1108,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 }
                 if (upcomingDates.Count == 0)
                 {
-                    Said($"All {remembered.Dates.Count} scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)}).",
+                    // With one date on file the words are not the contract's ("classes"), so they stay here.
+                    Said(remembered.Dates.Count == 1
+                             ? $"All 1 scheduled classes for {where} have concluded (last class was on {lastDate:dddd}, {DateText.Iso(lastDate)})."
+                             : AssistWording.AllScheduledDatesHaveConcluded(remembered.Dates.Count, found.Code, numberSaid, $"{lastDate:dddd}", DateText.Iso(lastDate)),
                          AssistWording.AllScheduledDatesHaveConcludedForAMeeting(remembered.Dates.Count, found.Code, numberSaid, $"{lastDate:dddd}", DateText.Iso(lastDate)));
                 }
                 else
                 {
-                    string countStr = upcomingDates.Count == 1 ? "upcoming class" : $"{upcomingDates.Count} upcoming classes";
-                    Said($"Your next {countStr} for {where}:",
+                    // The last date on file is said with no count, and the contract has no entry for that form.
+                    Said(upcomingDates.Count == 1
+                             ? $"Your next upcoming class for {where}:"
+                             : AssistWording.YourNextUpcoming(upcomingDates.Count, found.Code, numberSaid),
                          AssistWording.YourNextUpcomingForAMeeting(upcomingDates.Count, found.Code, numberSaid));
                 }
             }
@@ -1146,7 +1150,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     }
                     else
                     {
-                        classTitle = "(page not yet created)";
+                        classTitle = AssistWording.ADateWithNoPageYet;
                     }
                 }
                 Same($"• {date:dddd}, {DateText.Iso(date)} — {classTitle}");
@@ -1154,7 +1158,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             Same("");
             int spare = Math.Max(0, remembered.Dates.Count - existingClasses.Count);
-            Said($"{where} has {existingClasses.Count} class {(existingClasses.Count == 1 ? "page" : "pages")} across {remembered.Dates.Count} recorded dates ({spare} spare).",
+            Said(AssistWording.PagesAcrossTheDates(found.Code, numberSaid, existingClasses.Count, remembered.Dates.Count, spare),
                          AssistWording.PagesAcrossTheDatesForAMeeting(found.Code, numberSaid, existingClasses.Count, remembered.Dates.Count, spare));
             if (spare == 0)
             {
@@ -1513,7 +1517,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             bool isRollover = IsARollover(website, rollover);
             if (isRollover) website = TheWebsiteAnswer(found, number, website);
-            string already = $"Every page in {found.Code} Section {number} is already on the day it should be.";
+            string already = AssistWording.EveryPageIsAlreadyOnItsDay(found.Code, number.ToString());
 
             if (!apply)
             {
@@ -1573,7 +1577,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // does, and why nothing is added here for the bare phrasing.
                 if (!isRollover || !WouldStartANewWebsite(website))
                     return Proposing(plan.Describe(), plan.Describe(noun: found.Configuration.ClassNoun));
-                string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord) ?? "It would also " + WhatStartingANewWebsiteDoes());
+                string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord) ?? AssistWording.RollOverPlanWouldAlsoStartANewWebsite);
                 return Proposing(plan.Describe() + after, plan.Describe(noun: found.Configuration.ClassNoun) + after);
             }
 
@@ -1631,7 +1635,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             string summary = result.Message.Split("\n\n")[0];
             string detail = summary +
                             $"\n\n{AssistWorkspace.BackedUpNote}" +
-                            "\n\nNothing was published or hidden, so students see no change until you deploy.";
+                            "\n\n" + AssistWording.ReDatingPublishedNothing;
             // A club's teacher reads the counts in "meeting" (#1027 review 3, M1).
             if (result.ForTheTeacher is { } forTheTeacher) summary = forTheTeacher;
 
@@ -1778,31 +1782,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private static bool WouldStartANewWebsite(string website) =>
         string.Equals(website, "new", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The half-sentence the two plan wordings share.</summary>
-    /// <remarks>
-    /// Word for word the mac's, so a teacher reading a plan on either app
-    /// reads the same thing. NEITHER app's copy is in
-    /// <c>contracts/assist-wording.json</c> - the generator does not reach a
-    /// tool runner's plan prose - which is GitHub issue #127 rather than
-    /// papered over with a second home for the string here. (#83 landed the
-    /// generator change for tool SCHEMA departures; it does not reach this.)
-    /// </remarks>
-    private static string WhatStartingANewWebsiteDoes() =>
-        "start a new website for this section, so deploying it no longer replaces the old one. " +
-        "The old website's details are kept, and any deploy set to happen on its own is turned off.";
-
     /// <summary>What a plan says the website half would do.</summary>
     private string WhatSettlingTheWebsiteWouldDo(Course course, int sectionNumber, string website)
     {
         if (WouldStartANewWebsite(website))
-            return "Start a new website for this section, so deploying it no longer replaces the " +
-                   "old one. The old website's details are kept, and any deploy set to happen on its own " +
-                   "is turned off.";
+            return AssistWording.RollOverPlanStartsANewWebsite;
         return TheWebsiteRule(course, sectionNumber) switch
         {
             RollOverFromTheMenu.Website.NotDeployedYet => AssistWording.MenuRollOverNotDeployedYet,
             RollOverFromTheMenu.Website.DeploysToAFolder => AssistWording.MenuRollOverDeploysToAFolder,
-            _ => "Keep deploying this section to the old website.",
+            _ => AssistWording.RollOverPlanKeepsTheOldWebsite,
         };
     }
 
@@ -2149,7 +2138,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("Class page titles whose linked pages should be brought into date. Leave empty for all.")]
         string[]? classes = null)
         => Guarded(() => workspace.PlanSyncDates(course, section, classes ?? Array.Empty<string>()).Describe() +
-                         "\n\nNothing has been changed. Show this to the teacher and ask before going ahead.");
+                         "\n\n" + AskBeforeGoingAhead);
 
     [McpServerTool(Name = "sync_page_dates", Title = "Bring materials into date",
                    Destructive = false, Idempotent = true)]
@@ -2339,7 +2328,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         string summary = Said(result.DescriptionForTheTeacher);
         var detail = new StringBuilder(Said(result.Description));
         if (result.Answer == UndoAnswer.UndidPartly)
-            detail.Append("\n\nThe ones I left alone:\n").Append(Listing(leftAsTheyAre));
+            detail.Append("\n\n" + AssistWording.TheOnesILeftAlone + "\n").Append(Listing(leftAsTheyAre));
         if (result.Skipped.Count > 0) detail.Append("\n\n").Append(stillAvailable);
         detail.Append("\n\n").Append(AssistWording.UndoDoesNotReachTheLiveSite);
         return Answering(summary, detail.ToString());
@@ -2350,7 +2339,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         var lines = new List<string>();
         foreach (string path in paths.Take(MostListed)) lines.Add("  " + workspace.Relative(path));
-        if (paths.Count > MostListed) lines.Add($"  …and {paths.Count - MostListed} more.");
+        if (paths.Count > MostListed) lines.Add("  " + AssistWording.AndSoManyMore(paths.Count - MostListed));
         return string.Join("\n", lines);
     }
 
@@ -3034,6 +3023,5 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     });
 
     /// <summary>Said to a caller that has no Go and Cancel of its own. Never to a teacher.</summary>
-    internal const string AskBeforeGoingAhead =
-        "Nothing has been changed. Show this to the teacher and ask before going ahead.";
+    internal const string AskBeforeGoingAhead = AssistWording.AskBeforeGoingAhead;
 }

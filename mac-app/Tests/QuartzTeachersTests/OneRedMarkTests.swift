@@ -88,20 +88,106 @@ final class OneRedMarkTests: XCTestCase {
         // line asks `StatusColour.sentence(_:wornAs:)`, tested below.)
         XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: failure)"), ["SectionScheduleSheet.swift": 1])
         XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: unreadable)"), ["ScheduleDeploySheet.swift": 1])
+        XCTAssertEqual(try OneRedMarkTests.places(of: "FailedLine(words: plan.forTheTeacher)"), ["ScheduleDeploySheet.swift": 1])
     }
 
-    /// Red with no mark, where no box wears it either: the two sentences the
-    /// contract names, said before anything was tried.
-    func testTwoSentencesWithNoBoxHaveNoMark() throws {
+    /// Red with no mark is only the sentence of a box that wears the mark. A
+    /// sheet with no such box says nothing that way (rulings 284.1 and 286.2).
+    func testNoSentenceIsRedWithNoMarkAnywhere() throws {
         let sentences: [String: Int] = try OneRedMarkTests.places(of: "RefusedEntry.sentence(")
         let boxes: [String: Int] = try OneRedMarkTests.places(of: ".refusedEntry(")
         var withNoBox: [String] = []
         for file in sentences.keys where boxes[file] == nil && file != "RefusedEntry.swift" {
             withNoBox.append(file)
         }
-        XCTAssertEqual(withNoBox.sorted(), ["ImportCoursesForReferenceSheet.swift", "ScheduleDeploySheet.swift"])
-        XCTAssertEqual(sentences["ImportCoursesForReferenceSheet.swift"], 1)
-        XCTAssertEqual(sentences["ScheduleDeploySheet.swift"], 1)
+        XCTAssertEqual(withNoBox.sorted(), [])
+    }
+
+    /// With no course ticked, Import's line that says what it waits for is the
+    /// quiet grey of the notes above it, last in the sheet (ruling 284.1).
+    func testImportsWaitingLineIsGrey() throws {
+        let sheet: String = try AccessibilityNamesTests.source("Views/Wizard/ImportCoursesForReferenceSheet.swift")
+        XCTAssertTrue(sheet.contains("""
+                        if let entryProblem {
+                            Text(entryProblem)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("importProblem")
+                        }
+
+                        HStack {
+                            DialogHelpButton(.importForReference)
+            """), "Import's line")
+    }
+
+    /// Why a deploy cannot be scheduled yet is grey with no mark, whichever
+    /// reason it is; a time that has already passed is red, with the red
+    /// circle (rulings 286.2 and 287.2).
+    func testScheduleADeploysReasonsAreGreyAndAPassedTimeIsRedWithTheMark() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let now: Date = Date()
+        let later: Date = now.addingTimeInterval(86_400)
+        func plan(at when: Date) -> ScheduledDeployPlan {
+            return ScheduledDeploy.plan(
+                course: made.course, sectionNumber: 1, when: when, now: now, cloudflareAccountID: "",
+                tokens: .unknown, inWorkingFolder: made.root
+            )
+        }
+
+        let reasons: [(words: String, target: String)] = [
+            ("has never been deployed to", "netlify"),
+            ("Account ID", "cloudflare_pages"),
+            ("that folder needs attention first", "local_folder"),
+        ]
+        for reason in reasons {
+            made.course.configuration.deployTarget = reason.target
+            let waiting: ScheduledDeployPlan = plan(at: later)
+            XCTAssertTrue(waiting.forTheTeacher.contains(reason.words), waiting.forTheTeacher)
+            XCTAssertFalse(waiting.isSchedulable)
+            XCTAssertFalse(waiting.timeHasPassed)
+            let line: AnyView = AnyView(ScheduleDeploySheet.line(for: waiting))
+            XCTAssertEqual(try colouredPixels(in: line), 0, "in a colour: \(waiting.forTheTeacher)")
+            XCTAssertEqual(try drawing(of: line), try drawing(of: Text(waiting.forTheTeacher).foregroundStyle(.secondary)), reason.words)
+
+            // The same course, at a time that has passed: that is said first.
+            let passed: ScheduledDeployPlan = plan(at: now.addingTimeInterval(-60))
+            XCTAssertTrue(passed.timeHasPassed)
+            XCTAssertTrue(passed.forTheTeacher.hasSuffix("has already passed. Pick a time still to come."), passed.forTheTeacher)
+            let red: AnyView = AnyView(ScheduleDeploySheet.line(for: passed))
+            XCTAssertGreaterThan(try colouredPixels(in: red), 20, "a passed time is not red")
+            XCTAssertEqual(try drawing(of: red), try drawing(of: FailedLine(words: passed.forTheTeacher)), "no circle before a passed time")
+        }
+        let sheet: String = try AccessibilityNamesTests.source("Views/Section/ScheduleDeploySheet.swift")
+        XCTAssertTrue(sheet.contains("ScheduleDeploySheet.line(for: plan)"), "the sheet draws its plan another way")
+    }
+
+    /// A press that found what the sheet says by then does not say it again
+    /// under it, in red.
+    func testScheduleADeployDoesNotSayAReasonTwice() throws {
+        let words: String = "Pick a time still to come."
+        XCTAssertNil(ScheduleDeploySheet.failureToSay(words, saidAbove: words))
+        XCTAssertEqual(ScheduleDeploySheet.failureToSay(words, saidAbove: nil), words)
+        XCTAssertEqual(ScheduleDeploySheet.failureToSay(words, saidAbove: "Another reason."), words)
+        XCTAssertNil(ScheduleDeploySheet.failureToSay(nil, saidAbove: words))
+        let sheet: String = try AccessibilityNamesTests.source("Views/Section/ScheduleDeploySheet.swift")
+        XCTAssertTrue(sheet.contains(
+            "ScheduleDeploySheet.failureToSay(failure, saidAbove: shown.plan?.problem ?? shown.unreadable)"
+        ))
+    }
+
+    /// A press's refusal is forgotten, and not only hidden, once the sheet's
+    /// own line changes. Kept, it would come back in red as soon as the teacher
+    /// had put the matter right and the deploy could be scheduled.
+    func testScheduleADeployForgetsARefusalOnceItsOwnLineChanges() throws {
+        let sheet: String = try AccessibilityNamesTests.source("Views/Section/ScheduleDeploySheet.swift")
+        XCTAssertTrue(sheet.contains("""
+                    .onChange(of: shown.plan?.problem ?? shown.unreadable) {
+                        failure = nil
+                    }
+            """), "the refusal is never forgotten")
     }
 
     /// Where one line says what a box refuses and what failed, the mark is
@@ -199,6 +285,24 @@ final class OneRedMarkTests: XCTestCase {
         return NSHostingView(rootView: view.frame(width: 420, alignment: .leading).fixedSize(horizontal: false, vertical: true)).fittingSize.height
     }
 
+    /// "Unit Plans Can’t Be Shown" and "The Map Can’t Be Shown" (ruling
+    /// 288.5): the red circle is drawn above the title, in red.
+    func testAPartThatCannotBeShownIsDrawnWithTheRedMark() throws {
+        let panels: [CannotBeShownView] = [
+            CannotBeShownView(
+                title: PlanningWording.cannotShowTitle,
+                description: MachineWord.filling(PlanningWording.cannotShowDescription)
+            ),
+            CannotBeShownView(
+                title: CoverageTabWording.cannotShowTitle,
+                description: CoverageTabWording.sentence("cannotShowDescription")
+            ),
+        ]
+        for panel in panels {
+            XCTAssertGreaterThan(try colouredPixels(in: AnyView(panel)), 200, panel.title)
+        }
+    }
+
     /// The three panels a task ends badly in: nothing in them has a colour,
     /// so neither the red sign nor the orange triangle is drawn.
     func testThePanelsOfATaskThatEndedBadlyHaveNoSign() throws {
@@ -280,9 +384,17 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertTrue(rule.contains("in the grey of the quiet text beside it, with NO sign, on both computers"), rule)
         let lines: [String] = try XCTUnwrap(waitingLine["lines"] as? [String])
         XCTAssertFalse(lines.isEmpty)
+        var places: [String] = []
         for line in lines {
-            XCTAssertTrue(line.hasPrefix("Add Section: ") || line.hasPrefix("Copy a Page: ") || line.hasPrefix("Rename Folder: "), line)
+            let place: String = line.components(separatedBy: ": ")[0]
+            if !places.contains(place) {
+                places.append(place)
+            }
         }
+        XCTAssertEqual(places, [
+            "Add Section", "Copy a Page", "Rename Folder", "Import Courses for Reference", "Schedule a Deploy",
+            "New Course",
+        ])
     }
 
     /// While something else holds the course, Rename Folder's line that says
@@ -484,6 +596,7 @@ final class OneRedMarkTests: XCTestCase {
         let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
         XCTAssertTrue(notMarked.contains("a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2"), notMarked)
         XCTAssertTrue(notMarked.contains("With no sign, as before: the sentence of a refused entry"), notMarked)
+        XCTAssertTrue(notMarked.contains("so has its line that says the time picked has already passed (ruling 286.2)"), notMarked)
         XCTAssertTrue(notMarked.contains("On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
         XCTAssertTrue(notMarked.contains("the Mac draws no sign with a cross for one, with one exception"), notMarked)
         XCTAssertTrue(notMarked.contains("The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14)."), notMarked)

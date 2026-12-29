@@ -804,8 +804,7 @@ final class AssistToolRunner {
         }
         var detail: String = listed.joined(separator: "\n")
         if paths.count > listed.count {
-            detail += "\n\n…and \(paths.count - listed.count) more of \(paths.count). "
-                    + "Pass `matching` to narrow this down."
+            detail += "\n\n" + AssistWording.morePagesThanListed(paths.count - listed.count, of: paths.count)
         }
 
         return AssistToolOutcome.read(AssistWording.foundPages(paths.count, in: where_), detail: detail)
@@ -1035,7 +1034,7 @@ final class AssistToolRunner {
             var listed: Int = 0
             for link in dangling {
                 if listed == AssistToolRunner.mostListed {
-                    lines.append("…and \(dangling.count - listed) more.")
+                    lines.append(AssistWording.andSoManyMore(dangling.count - listed))
                     break
                 }
                 lines.append("• \(link.fromRelativePath)  →  \(link.toTitle)  (hidden)")
@@ -1054,7 +1053,7 @@ final class AssistToolRunner {
             var listed: Int = 0
             for page in orphans {
                 if listed == AssistToolRunner.mostListed {
-                    lines.append("…and \(orphans.count - listed) more.")
+                    lines.append(AssistWording.andSoManyMore(orphans.count - listed))
                     break
                 }
                 lines.append("• " + page.relativePath)
@@ -1126,7 +1125,7 @@ final class AssistToolRunner {
         var listed: Int = 0
         for page in missed {
             if listed == AssistToolRunner.mostListed {
-                lines.append("…and \(missed.count - listed) more.")
+                lines.append(AssistWording.andSoManyMore(missed.count - listed))
                 break
             }
             lines.append("• " + page.relativePath)
@@ -1695,9 +1694,9 @@ final class AssistToolRunner {
             if let repointed = frontPage.savedFile {
                 touched = AssistChangeHistory.merging(touched, with: [repointed])
             }
+            SectionProblems.shared.noteThePagesChanged()
         }
 
-        let done: String = publishing ? "published" : "hidden"
         AssistToolRunner.notePagesLeftAsTheyWere(
             leftAlone.count, act: publishing ? "publishing pages" : "hiding pages",
             course: located.course.code, section: located.sectionNumber
@@ -1734,7 +1733,10 @@ final class AssistToolRunner {
             files: touched
         ))
 
-        var said: String = "\(located.course.configuration.unitWord) \(unit) was \(done)."
+        let unitName: String = "\(located.course.configuration.unitWord) \(unit)"
+        var said: String = publishing
+            ? AssistWording.aWholeUnitWasPublished(unitName)
+            : AssistWording.aWholeUnitWasHidden(unitName)
         if !aboutTheLeftAlone.isEmpty {
             said += " " + aboutTheLeftAlone
         }
@@ -2251,9 +2253,7 @@ final class AssistToolRunner {
     /// What the teacher is told about that copy. The same sentence whether the
     /// backup was made by this command or by an earlier one in the same chat,
     /// because what matters to them is only that there is a way back.
-    private static let backedUpNote: String =
-        "The course was backed up before this conversation changed anything, so this can also be "
-      + "undone from Plantoir's Backups list."
+    private static let backedUpNote: String = AssistWording.backedUpBeforeThisConversation
 
     /// How a publish or a hide of named pages ends (`carryOut`), for the
     /// model: what it changed, and that nothing reached students. The
@@ -2316,7 +2316,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(declined, detail: plan.describe())
             }
             return AssistToolOutcome.wrote(
-                "Nothing needed changing.",
+                AssistWording.nothingNeededChanging,
                 detail: plan.describe() + "\n\nNothing was changed, because nothing needed to be."
             )
         }
@@ -3677,7 +3677,7 @@ final class AssistToolRunner {
 
         var detail: String = summary
         if answer == .undidPartly {
-            detail += "\n\nThe ones I left alone:\n" + listing(result.skipped + result.leftApart)
+            detail += "\n\n" + AssistWording.theOnesILeftAlone + "\n" + listing(result.skipped + result.leftApart)
         }
         if !result.skipped.isEmpty {
             detail += "\n\n" + stillAvailable
@@ -4140,7 +4140,7 @@ final class AssistToolRunner {
         var listed: Int = 0
         for url in urls {
             if listed == AssistToolRunner.mostListed {
-                lines.append("…and \(urls.count - listed) more.")
+                lines.append(AssistWording.andSoManyMore(urls.count - listed))
                 break
             }
             lines.append("  " + AssistSectionGraph.relativePath(
@@ -4577,8 +4577,10 @@ final class AssistToolRunner {
         }
 
         let moment: String = ScheduledDeploy.dayAndTimeText(asked.when)
-        var summary: String = "Scheduled: \(asked.located.course.code) Section "
-            + "\(asked.located.sectionNumber) deploys to \(asked.plan.destinationsText) at \(moment)."
+        var summary: String = AssistWording.scheduledADeploy(
+            "\(asked.located.course.code) Section \(asked.located.sectionNumber)",
+            to: asked.plan.destinationsText, at: moment
+        )
         if let replacing {
             summary += " " + AssistWording.scheduleReplaces(
                 moment: ScheduledDeploy.dayAndTimeText(replacing)
@@ -4776,7 +4778,7 @@ final class AssistToolRunner {
             } else if let idx = remembered.dates.firstIndex(of: date), idx < existing.count {
                 classTitle = existing[idx].title
             } else {
-                classTitle = "(page not yet created)"
+                classTitle = AssistWording.aDateWithNoPageYet
             }
             lines.append("• \(date.weekdayName), \(date.text) — \(classTitle)")
             teacherLines.append("• \(date.weekdayName), \(date.text) — \(classTitle)")
@@ -5538,7 +5540,7 @@ final class AssistToolRunner {
             )
         }
         guard let sourceText = try? String(contentsOf: source.fileURL, encoding: .utf8) else {
-            return .failure("“\(source.displayTitle)” could not be read, so nothing was changed.")
+            return .failure(AssistWording.pageUnreadableNothingChanged(source.displayTitle))
         }
 
         return .success(DuplicateRequest(
@@ -5948,10 +5950,8 @@ final class AssistToolRunner {
                     return AssistToolOutcome.wrote(said, detail: said)
                 }
                 var websitePlan: String = websiteAnswer == "new"
-                    ? "Start a new website for this section, so deploying it no longer replaces "
-                    + "the old one. The old website's details are kept, and any deploy set to happen "
-                    + "on its own is turned off."
-                    : "Keep deploying this section to the old website."
+                    ? AssistWording.rollOverPlanStartsANewWebsite
+                    : AssistWording.rollOverPlanKeepsTheOldWebsite
                 if websiteAnswer != "new", surface != .menu,
                    let noWebsite = noWebsiteToKeep(asked.located.course, sectionNumber: asked.located.sectionNumber) {
                     websitePlan = noWebsite.planned
@@ -6204,10 +6204,7 @@ final class AssistToolRunner {
     /// named (what the model reads is unchanged); the menu also shows it
     /// where the dates are already right, in place of the window's
     /// imperative for that branch (the Fable sweep's T7).
-    static let menuRolloverStartsANewWebsite: String =
-        "It would also start a new website for this section, so deploying it "
-        + "no longer replaces the old one. The old website's details are kept, and any "
-        + "deploy set to happen on its own is turned off."
+    static let menuRolloverStartsANewWebsite: String = AssistWording.rollOverPlanWouldAlsoStartANewWebsite
 
     /// The name of the ONE change a rollover from the menu records (#897
     /// piece B, the plan review's amendment 10): the re-date, the record set
@@ -6519,6 +6516,7 @@ final class AssistToolRunner {
             rememberHowTheFrontPageFollowed(
                 frontPage, forSection: asked.located.sectionNumber, in: asked.located.course
             )
+            SectionProblems.shared.noteThePagesChanged()
             // From the menu, the website is settled HERE, before the preview
             // is rebuilt, and its markers join the same change (#897 piece B,
             // the plan review's amendment 10): one entry, which Undo Last
@@ -6573,8 +6571,7 @@ final class AssistToolRunner {
             detail += "\n\n" + (await bringThePreviewUpToDate(
                 for: asked.located.course, sectionNumber: asked.located.sectionNumber
             ))
-            detail += "\n\nNothing was published or hidden, so students see no change until you "
-                    + "deploy."
+            detail += "\n\n" + AssistWording.reDatingPublishedNothing
             let aboutTheWebsite: String = settledFromTheMenu ?? settledInTheWindow
             // The website goes in the SUMMARY beside the count of what moved:
             // it is the part a teacher has to answer, and `detail` is not shown
@@ -8000,8 +7997,7 @@ final class AssistToolRunner {
                 return AssistToolOutcome.wrote(
                     AssistWording.nothingNeededAddingThePageExists,
                     detail: asked.plan.description
-                          + "\n\nNothing was created, because the page is already there. A page with that "
-                          + "name is never written over: it may be a lesson written months ago."
+                          + "\n\n" + AssistWording.nothingWasCreatedThePageIsThere
                 )
             }
 
@@ -8079,7 +8075,7 @@ final class AssistToolRunner {
                 noun: asked.located.course.configuration.classNoun
             )
             if let created = asked.plan.classes.first {
-                summary = "Added \(created.title), dated \(created.date.text)."
+                summary = AssistWording.addedThePageDated(created.title, on: created.date.text)
             }
             return AssistToolOutcome.wrote(summary, detail: detail)
         }
@@ -8115,11 +8111,9 @@ final class AssistToolRunner {
         }
 
         if matching.isEmpty {
-            var reason: String = "No curriculum expectation in \(located.course.code) "
-                               + "matches “\(filter)”."
+            var reason: String = AssistWording.noExpectationMatches(filter, course: located.course.code)
             if filter.isEmpty {
-                reason = "\(located.course.code) has no curriculum expectations — this course was "
-                       + "installed without them."
+                reason = AssistWording.courseHasNoExpectations(located.course.code)
             }
             return AssistToolOutcome.read("Nothing matched in \(located.course.code).", detail: reason)
         }

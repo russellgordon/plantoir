@@ -1113,7 +1113,7 @@ fi
 # finishes, the gate and the words - against a stand-in engine, stdlib only.
 # The real engines are checked in the image below.
 if (cd scripts && python3 "$(ran_by_name test_geogebra_engine.py)") >/tmp/verify_geogebra_engine_test.log 2>&1; then
-  pass "GeoGebra's engine: the pinned zip, the web3d codebase kept, the language files left out, six replacements each made exactly once or nothing written, and the Dockerfile's two addresses and one hash (scripts/test_geogebra_engine.py, #578)"
+  pass "GeoGebra's engine: the pinned zip, the web3d codebase kept, the language files left out, six replacements each made exactly once or nothing written, and the Dockerfile's three addresses, tried in order against one hash (scripts/test_geogebra_engine.py, #578, #1231)"
 else
   fail "GeoGebra's engine: the pinned zip, the six replacements and the Dockerfile layer (scripts/test_geogebra_engine.py, #578)"
 fi
@@ -1973,11 +1973,14 @@ fi
 # Every case in contracts/shared-rules.json -> siteHealth.linksIntoHiddenPages
 # through the build's own reader, in the image because it imports build_site
 # (python-frontmatter): a link on a page students can see into one they
-# cannot, named by its place in the course folder, once, and ONE finding.
+# cannot, named by its place in the course folder, once, and ONE finding. And a
+# course on disk built as far as its checks, its page hidden by its own
+# publishForSection1 (#1222); it borrows test_embeds_and_watcher's Quartz file.
 echo ""
 echo "🔎 Checking that links into hidden pages are named…"
 if docker run --rm \
   --mount "$(bind_mount_argument "$(pwd)/scripts/test_links_into_hidden_pages.py" /opt/scripts/test_links_into_hidden_pages.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_embeds_and_watcher.py" /opt/scripts/test_embeds_and_watcher.py),readonly" \
   "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_links_into_hidden_pages.py)" >/tmp/verify_links_into_hidden_pages_test.log 2>&1; then
   pass "build_site.py: a link on a page students can see into a hidden page is named (scripts/test_links_into_hidden_pages.py, #333)"
 else
@@ -2828,7 +2831,7 @@ fi
 # own text gone, none of the 83 language files, no web/ or webSimple/, and the
 # README naming the licence's attribution. The replacements are read from
 # scripts/geogebra_engine.py itself, so this cannot check a different six from
-# the ones the image made. The Dockerfile half - both addresses, the one
+# the ones the image made. The Dockerfile half - the three addresses, one
 # SHA-256 - is test_geogebra_engine.py's, run in the unit loop.
 GEOGEBRA_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'GGPY'
 import json, subprocess, sys
@@ -7594,6 +7597,17 @@ rendered_lines() {
     "$verb" "rendered check: ${line#"${kind}: "}"
   done < <(grep "^${kind}: " "$log")
 }
+# What the owner let the check leave out (rendered_rows.json ->
+# allowedByRuling, ruling 288): said by name, and on a Mac never a skip.
+rendered_allowed() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      *": skipped, allowed by ruling "*) fail "rendered check: ${line#ALLOWED: } - a ruling for a PC only, and this is a Mac" ;;
+      *) echo "   allowed: ${line#ALLOWED: }" ;;
+    esac
+  done < <(grep '^ALLOWED: ' "$1")
+}
 # The Simulation page's PhET simulation (#674), planted where the fixture
 # build keeps its downloads, so the build asks PhET nothing; with no copy
 # on this Mac (PHET_COPY_MISSING, set before 6n) the page is taken out, and
@@ -7638,6 +7652,9 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0
 elif ! run_check node browser-checks/lib/test_site_server.mjs >/tmp/verify_rendered_server.log 2>&1; then
   fail "the rendered check's server does not serve a site as the hosts do (browser-checks/lib/test_site_server.mjs, #597)"
   grep '^FAIL' /tmp/verify_rendered_server.log
+elif ! run_check node browser-checks/lib/test_allowed_by_ruling.mjs >/tmp/verify_rendered_allowed.log 2>&1; then
+  fail "the rendered check leaves out something the owner did not allow, or misses what he did (browser-checks/lib/test_allowed_by_ruling.mjs, #893)"
+  grep '^FAIL' /tmp/verify_rendered_allowed.log
 elif ! python3 browser-checks/lib/plant_rendered.py plant "$RENDERED_DIR/courses/EXC2O" >/tmp/verify_rendered_build.log 2>&1 \
      || ! rendered_phet_copy >>/tmp/verify_rendered_build.log 2>&1 \
      || ! (cd "$RENDERED_DIR" && ./preview.sh EXC2O 1 --image "$DEV_TEST_IMAGE" --build-only) >>/tmp/verify_rendered_build.log 2>&1 \
@@ -7658,6 +7675,7 @@ else
     RENDERED_STATUS=0
     run_check node browser-checks/rendered_features.mjs --site "$RENDERED_SITE" ${PRINT_CHROME:+--chrome "$PRINT_CHROME"} \
       >/tmp/verify_rendered_features.log 2>&1 || RENDERED_STATUS=$?
+    rendered_allowed /tmp/verify_rendered_features.log
     # A checker that died before its DONE line leaves grep nothing to find,
     # which is grep's exit 1; `|| true` keeps that from ending the run under
     # pipefail before the fail line below can say so (#972).
@@ -7680,6 +7698,7 @@ else
       RED_STATUS=0
       run_check node browser-checks/rendered_features.mjs --site "$RENDERED_SITE" ${PRINT_CHROME:+--chrome "$PRINT_CHROME"} --expect-red all \
         >/tmp/verify_rendered_red.log 2>&1 || RED_STATUS=$?
+      rendered_allowed /tmp/verify_rendered_red.log
       RED_DONE="$(grep '^DONE: ' /tmp/verify_rendered_red.log | tail -1 | sed 's/^DONE: //' || true)"
       if [[ "$RED_STATUS" == "0" || "$RED_STATUS" == "3" ]]; then
         pass "the rendered check sees, $(rendered_engines /tmp/verify_rendered_red.log): in each of $(grep -c '^OK: sabotage ' /tmp/verify_rendered_red.log) runs, $(grep '^OK: sabotage ' /tmp/verify_rendered_red.log | sed 's/ \[.*//' | sort -u | wc -l | tr -d ' ') sabotages over the engines each applies to, the row aimed at failed for its own reason and the page's other rows stayed green - $RED_DONE (browser-checks/lib/sabotage.py, #597 review H4)"

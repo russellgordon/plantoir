@@ -48,7 +48,11 @@ public sealed partial class CourseSettingsView
         catch (Exception error) { App.LogDiagnostic($"the expectations in Course Settings' pictures were not read: {error.Message}"); }
     }
 
-    private void ShowTheConnections() => _connectionsRow?.Draw();
+    private void ShowTheConnections()
+    {
+        _connectionsRow?.Draw();
+        ShowTheChangeLeftPartWay();
+    }
 
     /// <summary>Something the choices wait for may have begun or ended, here or in another program: raised on any thread.</summary>
     private void OnWhatTheConnectionsWaitForChanged() => DispatcherQueue?.TryEnqueue(ShowTheConnections);
@@ -60,12 +64,14 @@ public sealed partial class CourseSettingsView
         CourseActivity.FolderRenameChanged -= OnWhatTheConnectionsWaitForChanged;
         CourseActivity.UndoHoldsChanged -= OnWhatTheConnectionsWaitForChanged;
         LeaseWatcher.Changed -= OnWhatTheConnectionsWaitForChanged;
+        ChangesLeftPartWay.Current.Changed -= OnWhatTheConnectionsWaitForChanged;
         if (!follow) return;
         CourseActivity.PublishChanged += OnWhatTheConnectionsWaitForChanged;
         CourseActivity.PreviewChanged += OnWhatTheConnectionsWaitForChanged;
         CourseActivity.FolderRenameChanged += OnWhatTheConnectionsWaitForChanged;
         CourseActivity.UndoHoldsChanged += OnWhatTheConnectionsWaitForChanged;
         LeaseWatcher.Changed += OnWhatTheConnectionsWaitForChanged;
+        ChangesLeftPartWay.Current.Changed += OnWhatTheConnectionsWaitForChanged;
         ShowTheConnections();
     }
 
@@ -83,9 +89,14 @@ public sealed partial class CourseSettingsView
             CourseSettingsView page = PageOnScreen ?? this;
             SaveThatStopped? stopped;
             try { stopped = await page._connections.ChooseAsync(chosen); }
+            catch (CurriculumConnectionsLeftPartWayException partWay)
+            {
+                stopped = await SayTheChangeLeftPartWay(partWay.Left);
+                if (stopped is null) return;
+            }
             catch (Exception error)
             {
-                // A change left part way: its title is owed (connectionForms.owed). The support log has its line, and the button has gone back.
+                // One left part way that can no longer be found. The support log has its line, and the button has gone back.
                 App.LogDiagnostic($"the curriculum connections were not changed: {error.Message}");
                 return;
             }

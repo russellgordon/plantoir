@@ -41,6 +41,9 @@ public static class StatusColour
 
     private const double MarkSize = 14;
 
+    /// <summary>The circle above a title that fills a tab or a window (page thirty-seven, drawing 3b).</summary>
+    private const double MarkAboveATitleSize = 40;
+
     /// <summary>The size of an InfoBar's sign (WinUI's <c>InfoBarIconFontSize</c>).</summary>
     private const double BarSignSize = 16;
 
@@ -152,6 +155,16 @@ public static class StatusColour
     }
 
     /// <summary>
+    /// A note in the quiet grey a waiting line is in too, so that the two match
+    /// where they stand together (Import Courses for Reference, ruling 284).
+    /// </summary>
+    public static TextBlock WearQuietly(TextBlock note)
+    {
+        Wear(note, WhyItWaits);
+        return note;
+    }
+
+    /// <summary>
     /// Puts <paramref name="words"/> in <paramref name="line"/> as what failed:
     /// in red, after the circle that <see cref="WithItsMarkWhenItFailed"/> put
     /// before the line (ruling 282.2).
@@ -216,6 +229,19 @@ public static class StatusColour
         Grid.SetColumn(line, 1);
         row.Children.Insert(0, mark);
         line.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => row.Visibility = line.Visibility);
+    }
+
+    /// <summary>
+    /// The red circle above the title of a message that says a whole part of
+    /// Plantoir cannot be shown: Unit Plans, The Map and Help (ruling 288.5;
+    /// <c>shared-rules.json</c> → <c>problemMarks.kinds</c>). The same mark as
+    /// everywhere else, larger, and not read by a screen reader.
+    /// </summary>
+    public static Grid MarkAboveATitle()
+    {
+        Grid mark = RefusedEntry.Mark(MarkAboveATitleSize, "cannotBeShownMark");
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        return mark;
     }
 
     /// <summary>

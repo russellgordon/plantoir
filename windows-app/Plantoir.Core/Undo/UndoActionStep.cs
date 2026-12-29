@@ -1490,6 +1490,7 @@ internal sealed class UndoActionStep
             VersionsSeen = versions,
             PlantoirsOwn = own,
             GivenDoor = _door,
+            OwnListFolder = _outsideUndoList?.Folder ?? "",
             OnceSettled = _outsideUndoList is { } change ? () => _lists.OutsideUndo.RemoveIfItHasEnded(change) : null,
         };
         return left with { StandingAtTheStop = left.StandingNow() };

@@ -49,7 +49,42 @@ nonisolated enum SectionProblemsRules {
         "quizzesReadDifferently",
     ]
 
+    /// `sectionProblems.hiddenSince.kinds`: the kinds that are no problem on a
+    /// page students cannot see. Pinned by `SectionProblemsTests`.
+    static let goesWhenItsPageIsHidden: Set<String> = [
+        "linksIntoHiddenPages",
+    ]
+
     // MARK: - Functions
+
+    /// `sectionProblems.hiddenSince`: `record` without the links on pages
+    /// hidden from the section since the build (#1222). `textOfPage` is asked
+    /// for a page by its place in the course folder, once each, and only for
+    /// a row that could go; nil is a page that cannot be read, which keeps
+    /// its row.
+    static func withoutPagesHiddenSince(
+        _ record: SectionProblemsRecord, forSection sectionNumber: Int, textOfPage: (String) -> String?
+    ) -> SectionProblemsRecord {
+        var hiddenByPage: [String: Bool] = [:]
+        var listed: [SectionProblemRow] = []
+        for row in record.rows {
+            if !goesWhenItsPageIsHidden.contains(row.kind) || row.page.isEmpty {
+                listed.append(row)
+                continue
+            }
+            if hiddenByPage[row.page] == nil {
+                var isHidden: Bool = false
+                if let text = textOfPage(row.page) {
+                    isHidden = PageVisibilityReader.answer(in: text, forSection: sectionNumber) == .hidden
+                }
+                hiddenByPage[row.page] = isHidden
+            }
+            if hiddenByPage[row.page] != true {
+                listed.append(row)
+            }
+        }
+        return record.listing(listed)
+    }
 
     /// A row of `record`, given the records of the course's OTHER sections
     /// (`sectionProblems.rowState.rule`).

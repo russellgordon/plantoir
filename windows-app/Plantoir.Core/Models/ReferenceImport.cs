@@ -185,20 +185,20 @@ public static class ReferenceImport
         int PageCount, int FileCount, long ByteCount, string? Problem, int? SuggestedSchoolYear,
         string DirectoryPath, ObsidianAddOns.Found AddOns)
     {
+        /// <summary>The code, as the list shows it on a line of its own.</summary>
+        public string CodeShown => CourseCodeValidator.Normalize(CourseCode);
+
         /// <summary>
-        /// The course as the list names it: its code, then its name or, for a
-        /// course with none, the one its code gives. One that cannot come
-        /// across and gave no name has only its code.
+        /// The name under the code: its own or, for a course with none, the one
+        /// its code gives. Null for one that cannot come across and gave no name
+        /// (the mac's <c>nameShown(for:)</c>).
         /// </summary>
-        public string ListedAs
-        {
-            get
-            {
-                string code = CourseCodeValidator.Normalize(CourseCode);
-                if (Problem is not null && string.IsNullOrWhiteSpace(CourseName)) return code;
-                return $"{code} — {CourseConfiguration.NameShown(CourseName, CourseCode, Plantoir.Core.Catalogs.CourseNameCatalog.Shared.DefaultName)}";
-            }
-        }
+        public string? NameUnderItsCode => Problem is not null && string.IsNullOrWhiteSpace(CourseName)
+            ? null
+            : CourseConfiguration.NameShown(CourseName, CourseCode, Plantoir.Core.Catalogs.CourseNameCatalog.Shared.DefaultName);
+
+        /// <summary>The two together, which is what a screen reader calls the course's tick box.</summary>
+        public string ListedAs => NameUnderItsCode is { } name ? $"{CodeShown} — {name}" : CodeShown;
     }
 
     /// <summary>What the chosen folder turned out to hold.</summary>

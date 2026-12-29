@@ -8,7 +8,8 @@ namespace Plantoir.Core.Assist;
 /// <summary>
 /// Every change this app left part way and has not yet put right (#1068,
 /// drawing 25c; the mac's <c>ChangesLeftPartWay</c>): the banner of each
-/// section reads its own here, and until the teacher presses one of its
+/// section, and of each course's page for a change of the whole course
+/// (ruling 240.1), reads its own here, and until the teacher presses one of its
 /// buttons Plantoir goes on trying to put everything back. Its state is
 /// guarded by one lock, so any thread may ask; <see cref="Changed"/> is raised
 /// outside it, on the thread that made the change.
@@ -35,7 +36,8 @@ public sealed class ChangesLeftPartWay
     public TimeSpan KeepsTryingEvery { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Shows the section as its pages are now, once a change is settled: a
+    /// Shows the section as its pages are now, once a change is settled, or
+    /// the course's settings after a change of the whole course: a
     /// preview that runs is built again, and one the change stopped
     /// (<see cref="ChangeLeftPartWay.PreviewWasStopped"/>) is started. The app's; null shows nothing.
     /// </summary>
@@ -54,12 +56,12 @@ public sealed class ChangesLeftPartWay
 
     // ---- Functions -------------------------------------------------------------------
 
-    /// <summary>The change the banner of this section says, the last one left first; null for none.</summary>
-    public ChangeLeftPartWay? ChangeOf(string folder, string courseCode, int section)
+    /// <summary>The change the banner of this section says, the last one left first; with no section, the banner of the course's own page. Null for none.</summary>
+    public ChangeLeftPartWay? ChangeOf(string folder, string courseCode, int? section)
     {
         lock (_guard)
         {
-            return _waiting.LastOrDefault(change => change.Section == section
+            return _waiting.LastOrDefault(change => change.Left.Section == section
                                                     && string.Equals(change.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase)
                                                     && WorkingFolder.IsTheSame(change.Folder, folder));
         }
@@ -117,11 +119,21 @@ public sealed class ChangesLeftPartWay
         catch (Exception error)
         {
             string next = IsWaiting(change) ? UndoRecovery.ChangeLeftAsItWas : "";
-            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
-                               ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.SettlingAChangeThatStopped, null,
-                                                                   ActivityTrail.ErrorKind(error), next).TrimEnd(),
-                               change.CourseCode, change.Section);
+            string words = ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.SettlingAChangeThatStopped, null,
+                                                               ActivityTrail.ErrorKind(error), next).TrimEnd();
+            if (change.IsOfTheWholeCourse) ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, words);
+            else ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, words, change.CourseCode, change.Section);
         }
+    }
+
+    /// <summary>
+    /// Plantoir's own try, now rather than at the next pause: a new change of
+    /// the same course may have put this one back on its way. The caller shows
+    /// what the course's settings are.
+    /// </summary>
+    internal async Task TryNow(ChangeLeftPartWay change)
+    {
+        if (CanBeSettledNow(change)) await Settle(change, UndoSettleWish.EverythingBack, silently: true, previewFollows: false).ConfigureAwait(false);
     }
 
     /// <summary>
