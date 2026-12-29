@@ -912,6 +912,7 @@ const QUIZ_DRAWINGS = [
   { name: "the graph", find: ".pl-functionplot", at: 0, described: "A line going up", never: "3.25" },
   { name: "the statistical plot", find: ".pl-statplot", at: 0, described: "Dot plot: Pets. Pets at home.", never: "5, 6, 6" },
   { name: "the Mermaid diagram", find: "code.mermaid", at: 0 },
+  { name: "the pie chart", find: "code.mermaid", at: 1 },
 ]
 
 ROW_CHECKS["quiz drawings"] = async ({ page }) => {
@@ -946,7 +947,8 @@ ROW_CHECKS["quiz drawings"] = async ({ page }) => {
     }
     return seen
   }
-  // A graph is drawn when it comes into view, so each is brought there.
+  // A graph is drawn when it comes into view, so each is brought there, at
+  // once: the site scrolls smoothly, and the next step would stop it short.
   const seenIn = async (place) => {
     let seen = null
     for (let tries = 0; tries < 60; tries += 1) {
@@ -954,7 +956,7 @@ ROW_CHECKS["quiz drawings"] = async ({ page }) => {
       if (seen !== null && seen.every((one) => one !== null && one.width > 0 && one.marks > 0)) return seen
       await page.evaluate((step) => {
         const graphs = document.querySelectorAll("article .pl-functionplot")
-        graphs[step % graphs.length]?.scrollIntoView({ block: "center" })
+        graphs[step % graphs.length]?.scrollIntoView({ block: "center", behavior: "instant" })
       }, tries)
       await page.waitForTimeout(250)
     }
@@ -1006,6 +1008,34 @@ ROW_CHECKS["quiz drawings"] = async ({ page }) => {
   }
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: `${QUIZ_DRAWINGS.length} kinds of drawing, each seen in a question, a choice and an explanation as it is outside a quiz (${outside.map((one) => one.marks).join(", ")} marks), and search has their descriptions alone` }
+}
+
+ROW_CHECKS["quiz stays put"] = async ({ page }) => {
+  // How many of the page's diagrams have their words, each word with room.
+  const worded = () => {
+    let count = 0
+    for (const code of document.querySelectorAll("article code.mermaid")) {
+      const labels = Array.from(code.querySelectorAll("svg foreignObject"))
+      const seen = labels.filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent))
+      if (seen.length >= 2) count += 1
+    }
+    return count
+  }
+  if (!(await waitInPage(page, worded, 30000))) return { fail: "the tall diagram is not drawn" }
+  const quiz = page.locator("article .plantoir-quiz").last()
+  await quiz.evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }))
+  await quiz.locator("input").first().click({ timeout: 10000 })
+  const top = () => quiz.evaluate((one) => Math.round(one.getBoundingClientRect().top))
+  const before = await top()
+  await quiz.locator(".plantoir-quiz-check").click({ timeout: 10000 })
+  const drawn = await waitInPage(page, () => {
+    const labels = document.querySelectorAll("article .plantoir-quiz-explain:not([hidden]) code.mermaid svg foreignObject")
+    return Array.from(labels).filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent)).length >= 2
+  }, 15000)
+  const after = await top()
+  if (!drawn) return { fail: "the diagram in the explanation has no words" }
+  if (Math.abs(after - before) > 4) return { fail: `the quiz moved in the window when Check was pressed: from ${before} to ${after} px` }
+  return { ok: `Check pressed, the explanation's diagram drawn with its words, and the quiz at ${after} px in the window, from ${before}` }
 }
 
 ROW_CHECKS.tasks = async ({ page, context, record, base }) => {

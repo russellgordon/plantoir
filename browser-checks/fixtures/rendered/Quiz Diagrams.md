@@ -44,6 +44,12 @@ graph LR
   A[Seed] --> B[Plant]
 ```
 
+```mermaid
+pie title What the students in our class like to read at home in the winter
+  "Stories" : 6
+  "Comics" : 4
+```
+
 > [!quiz] Which of these goes in the soil first?
 >
 > ```tikz
@@ -85,6 +91,12 @@ graph LR
 > ```mermaid
 > graph LR
 >   A[Seed] --> B[Plant]
+> ```
+>
+> ```mermaid
+> pie title What the students in our class like to read at home in the winter
+>   "Stories" : 6
+>   "Comics" : 4
 > ```
 >
 > - [x] The seed
@@ -141,6 +153,14 @@ graph LR
 >   graph LR
 >     A[Seed] --> B[Plant]
 >   ```
+>
+> - [ ] Drawing 6
+>
+>   ```mermaid
+>   pie title What the students in our class like to read at home in the winter
+>     "Stories" : 6
+>     "Comics" : 4
+>   ```
 
 > [!quiz] How many sides has a triangle?
 > - [x] Three
@@ -188,4 +208,10 @@ graph LR
 > > ```mermaid
 > > graph LR
 > >   A[Seed] --> B[Plant]
+> > ```
+> >
+> > ```mermaid
+> > pie title What the students in our class like to read at home in the winter
+> >   "Stories" : 6
+> >   "Comics" : 4
 > > ```

@@ -120,6 +120,44 @@ function syncFold(callout: HTMLElement) {
   }
 }
 
+// Mermaid sizes each box by measuring its words, and words inside a hidden
+// explanation measure nothing: its diagram came out with no words in it (#511,
+// measured). So the diagrams of an explanation are drawn again as it is shown,
+// from the lines they were typed as, kept here before Mermaid replaces them.
+// Only those, never the page's others: a tall one above the quiz goes back to
+// its short lines while it is drawn again, and WebKit moved the page (measured).
+const diagramLines = new WeakMap<HTMLElement, string>()
+// One after another: two explanations shown in the same instant were given the
+// same Mermaid id in Chrome, and one drawing landed inside the other.
+let drawing: Promise<void> = Promise.resolve()
+
+async function drawAgain(diagrams: HTMLElement[]) {
+  const mermaid = (window as any).mermaid
+  if (mermaid === undefined) {
+    // Not drawn yet: the first drawing will measure them shown.
+    return
+  }
+  for (const diagram of diagrams) {
+    const lines = diagramLines.get(diagram)
+    if (lines !== undefined) {
+      diagram.removeAttribute("data-processed")
+      diagram.innerHTML = lines
+    }
+  }
+  await mermaid.run({ nodes: diagrams })
+  // A pie chart's box is fitted to what was drawn, as mermaid.inline.ts fits
+  // it, or a title wider than the pie is cut off.
+  for (const diagram of diagrams) {
+    const chart = diagram.querySelector<SVGSVGElement>('svg[aria-roledescription="pie"]')
+    if (chart !== null) {
+      const drawn = chart.getBBox()
+      const pad = 8
+      chart.setAttribute("viewBox", `${drawn.x - pad} ${drawn.y - pad} ${drawn.width + pad * 2} ${drawn.height + pad * 2}`)
+      chart.style.maxWidth = `${drawn.width + pad * 2}px`
+    }
+  }
+}
+
 let instances = 0
 
 type Quiz = {
@@ -238,6 +276,11 @@ function setUp(root: HTMLElement, record: (quiz: Quiz, right: boolean) => void, 
   feedback.setAttribute("aria-live", "polite")
   const answer = root.querySelector(".plantoir-quiz-answer") as HTMLElement | null
   const explains = Array.from(root.querySelectorAll<HTMLElement>(".plantoir-quiz-explain"))
+  for (const wrapper of explains) {
+    for (const diagram of wrapper.querySelectorAll<HTMLElement>("code.mermaid")) {
+      diagramLines.set(diagram, diagram.innerText)
+    }
+  }
   const before = answer ?? explains[0] ?? null
   if (before !== null && before.parentElement === content) {
     content.insertBefore(actions, before)
@@ -252,10 +295,10 @@ function setUp(root: HTMLElement, record: (quiz: Quiz, right: boolean) => void, 
   const relayout = () => freeOpenCallouts(root)
 
   const revealExplanations = () => {
-    let holdsMermaid = false
+    const justShown: HTMLElement[] = []
     for (const wrapper of explains) {
-      if (wrapper.hidden && wrapper.querySelector("code.mermaid") !== null) {
-        holdsMermaid = true
+      if (wrapper.hidden) {
+        justShown.push(...wrapper.querySelectorAll<HTMLElement>("code.mermaid"))
       }
       wrapper.hidden = false
       // Opened as it is shown: the explanation is the point of answering.
@@ -266,14 +309,8 @@ function setUp(root: HTMLElement, record: (quiz: Quiz, right: boolean) => void, 
       }
     }
     relayout()
-    if (holdsMermaid) {
-      // Mermaid sizes each box by measuring its words, and words inside a
-      // hidden explanation measure nothing: the diagram came out with no
-      // words in it (#511, measured). Now that they can be measured it is
-      // drawn again, by the event Mermaid's own script redraws on, with the
-      // theme the page has (print.inline.ts asks for a redraw the same way).
-      const theme = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
-      document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }))
+    if (justShown.length > 0) {
+      drawing = drawing.then(() => drawAgain(justShown)).catch(() => {})
     }
   }
 

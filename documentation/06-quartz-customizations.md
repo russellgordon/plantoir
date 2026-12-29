@@ -2795,9 +2795,12 @@ everything inside a `.plantoir-quiz`.
   is `role=button tabindex=0 aria-expanded` and opens with Enter or Space;
   folded content is `inert` until opened; a revealed explanation is opened
   (its height recomputed - Quartz measured it while hidden, M9). A Mermaid
-  diagram in it is drawn again as it is shown (`themechange`, as print asks
-  for a redraw): drawn while hidden, its boxes had no words in them (#511,
-  measured in both engines; the rendered check's `quiz drawings` row).
+  diagram in it is drawn again as it is shown (`drawAgain`): drawn while
+  hidden, its boxes had no words in them (#511, measured in both engines).
+  Only the diagrams just shown, never the whole page by `themechange`: a tall
+  one above the quiz goes back to its lines while it is redrawn, and WebKit
+  then moved the page (543 to 1,440 px, measured). The rendered check's
+  `quiz drawings` and `quiz stays put` rows hold the two.
 
 ### J4. Checking, the shuffle, and the score
 
@@ -5178,7 +5181,7 @@ browsers, on the deployed sites (#597)").
 |---|---|
 | `browser-checks/rendered_features.mjs` | the checker: `--site <folder>` serves a built site itself, `--base <url/> --host <name>` reads a deployed one; `--expect-red <sabotage>\|all` proves the rows see |
 | `browser-checks/rendered_rows.json` | the rows, what each passes on, the sabotages and what each may turn red, `thirdPartyHostsToday`, the expected console lines per host, `refusedByDesign`. Data both platforms run |
-| `browser-checks/fixtures/rendered/` | fifteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Quiz Diagrams, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation, Music) |
+| `browser-checks/fixtures/rendered/` | sixteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Quiz Diagrams, Quiz Last, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation, Music) |
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
@@ -5193,7 +5196,8 @@ on: mermaid (drawn, and drawn again after the site's own dark-mode button),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an
-explanation, seen as the same drawing is outside a quiz), tasks, progress,
+explanation, seen as the same drawing is outside a quiz), quiz stays put (#511),
+tasks, progress,
 geogebra, geogebra drag, geogebra reset, geogebra keys (#807's three: the
 drag, the reset and keys while lines run), embeds (deployed sites only),
 phet (#674), pdf, print, copy (#759), heading anchor (#604, ported from
