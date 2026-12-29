@@ -14389,6 +14389,16 @@ upgrade, and `audit-runtime.ps1` audits it. Everything in it comes from
 in the runtime: each is downloaded when a tune first needs it. Written on the
 Mac 2026-12-28; not yet run on Windows.
 
+three.js (#691) is `runtime\vendor\three`: `$ThreeVersion`'s package from
+`registry.npmjs.org`, checked against `$ThreeTgzSha256` and adapted by
+`scripts\models_engine.py`, the recipe the Dockerfile runs. The manifest
+records `three`, and a runtime without it re-fetches `runtime\vendor` alone
+and stops the build until it has. The installer empties the folder on an
+upgrade, and `audit-runtime.ps1` audits it. `NativeModelsTests` holds the
+fetched files to the pin's count, bytes and hashes, and loads what a site gets
+of them in the runtime's Node. The Problems tab names the kind "3D model"
+(`modelsNotReady`). Written on the Mac 2026-12-28; not yet run on Windows.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.
