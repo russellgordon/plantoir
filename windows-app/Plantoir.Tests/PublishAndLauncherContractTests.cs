@@ -320,7 +320,11 @@ public class PublishAndLauncherContractTests
                 "does not have.");
 
             Assert.Equal(entry["expectSecret"]!.GetValue<bool>(), request!.IsSecret);
-            Assert.Equal(entry["expectLink"]!.ToString(), request.LinkAddress ?? "");
+            // GitHub's link goes on with a form filled in for today (#669).
+            if (entry["linkIsTheStartOf"] is not null)
+                Assert.StartsWith(entry["expectLink"]!.ToString() + "?", request.LinkAddress ?? "", StringComparison.Ordinal);
+            else
+                Assert.Equal(entry["expectLink"]!.ToString(), request.LinkAddress ?? "");
         }
     }
 

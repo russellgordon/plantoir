@@ -303,6 +303,30 @@ public sealed class RollOverAddressWordTests : IDisposable
         Assert.Equal(expected, RollOverFromTheMenu.CloudflareRecordsKept(TheCourse(), 1));
     }
 
+    /// <summary>
+    /// A section on GitHub Pages is asked for the word too (#669): its address
+    /// is shown as GitHub's are, and the name is left beside its own record.
+    /// MUST FAIL with the word asked for on Cloudflare Pages alone.
+    /// </summary>
+    [Fact]
+    public void ASectionOnGitHubPagesGetsItsNewNameBesideItsOwnRecord()
+    {
+        File.Delete(Record);
+        Configure("github_pages");
+        string record = Path.Combine(Course, ".github_sites", "section1.json");
+        string waiting = Path.Combine(Course, ".github_sites", "section1.address.json");
+        Lay(record, $$"""{"name": "{{OldName}}", "owner": "Quill", "id": 7}""");
+        Assert.Equal("quill.github.io/" + OldName + "-\u2026", RollOverFromTheMenu.WordQuestion(TheCourse(), 1, Year)!.Address);
+
+        RollOver(AssistSurface.Menu, "new", "fall");
+
+        Assert.False(File.Exists(record));
+        Assert.False(File.Exists(Waiting));
+        Assert.Equal("{\n  \"name\": \"" + OldName + "-fall\",\n  \"word\": \"fall\"\n}\n", File.ReadAllText(waiting));
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.True(File.Exists(record) && !File.Exists(waiting));
+    }
+
     // ---- 3. The rollover's one step -------------------------------------------------------
 
     /// <summary>

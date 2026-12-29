@@ -77,9 +77,9 @@ public class AdditionalDeployTargetsTests
     [Fact]
     public void AvailableAdditionalTypesExcludesWhicheverIsPrimary()
     {
-        Assert.Equal(new[] { "cloudflare_pages", "local_folder" },
+        Assert.Equal(new[] { "cloudflare_pages", "github_pages", "local_folder" },
             CourseConfiguration.AvailableAdditionalDeployTargetTypes("netlify"));
-        Assert.Equal(new[] { "netlify", "local_folder" },
+        Assert.Equal(new[] { "netlify", "github_pages", "local_folder" },
             CourseConfiguration.AvailableAdditionalDeployTargetTypes("cloudflare_pages"));
     }
 

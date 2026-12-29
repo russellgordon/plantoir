@@ -70,8 +70,9 @@ public class PublishingDestinationsContractTests
         // The 25 MB sentence under Cloudflare Pages became the contract's on
         // 2026-11-12 (mac #775, Windows #787): the words Windows already showed.
         Assert.Equal(sentences["cloudflareSizeNote"]!.ToString(), PublishingDestinations.CloudflareSizeNote);
-        // Five since #1129; a sixth added on the mac must be wired here, not ignored.
-        Assert.Equal(5, sentences.AsObject().Count);
+        Assert.Equal(sentences["githubPagesCaption"]!.ToString(), PublishingDestinations.GitHubPagesCaption);
+        // Six since #669; a seventh added on the mac must be wired here, not ignored.
+        Assert.Equal(6, sentences.AsObject().Count);
     }
 
     // ---- netlifyNoteCases -------------------------------------------------
@@ -90,6 +91,9 @@ public class PublishingDestinationsContractTests
                         $"{name}: the Netlify note");
             Assert.True(c["expectCloudflareCaption"]!.GetValue<bool>() == PublishingDestinations.ShowsCloudflareCaption(primary, additional),
                         $"{name}: the Cloudflare caption");
+            // A case that does not say expects none (#669).
+            Assert.True((c["expectGitHubPagesCaption"]?.GetValue<bool>() ?? false) == PublishingDestinations.ShowsGitHubPagesCaption(primary, additional),
+                        $"{name}: the GitHub Pages caption");
         }
     }
 

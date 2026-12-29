@@ -1185,6 +1185,7 @@ public class ContractTests
         {
             ["netlifyToken"] = CredentialRequests.NetlifyToken,
             ["cloudflareToken"] = CredentialRequests.CloudflareToken,
+            ["githubToken"] = CredentialRequests.GitHubToken,
             ["cloudflareAccountID"] = CredentialRequests.CloudflareAccountID,
             ["cloudflareAccountIDHelp"] = CredentialRequests.CloudflareAccountIDHelp,
             ["teacherSurname"] = CredentialRequests.TeacherSurname,
@@ -1224,7 +1225,13 @@ public class ContractTests
             Assert.Equal(req["title"]!.ToString(), codeReq!.Title);
             Assert.Equal(req["fieldLabel"]!.ToString(), codeReq.FieldLabel);
             Assert.Equal(req["isSecret"]!.GetValue<bool>(), codeReq.IsSecret);
-            Assert.Equal(req["linkAddress"]!.ToString(), codeReq.LinkAddress);
+            // GitHub's link carries the days to the token's end date, so only
+            // the page it opens is the same on every day (#669); the rest is
+            // compared in GitHubPagesContractTests.
+            if (name == "githubToken")
+                Assert.Equal(req["linkAddress"]!.ToString().Split('?')[0], codeReq.LinkAddress!.Split('?')[0]);
+            else
+                Assert.Equal(req["linkAddress"]!.ToString(), codeReq.LinkAddress);
             Assert.Equal(req["linkTitle"]!.ToString(), codeReq.LinkTitle);
 
             var expectSteps = req["steps"]!.AsArray().Select(s => s!.ToString()).ToList();

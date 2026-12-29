@@ -157,7 +157,7 @@ public sealed class UndoDeployStepTests
                 if (op.Kind == UndoOp.External && UndoDeployStep.IsWebsiteTarget(op.Target!))
                 {
                     websiteOps++;
-                    JsonObject written = UndoDeployStep.WebsiteOp(op.Target!, op.ValueBefore, op.ValueAfter!, op.BeforeCreated);
+                    JsonObject written = UndoDeployStep.WebsiteOp(op.Target!, op.ValueBefore, op.ValueAfter!, op.BeforeCreated, op.KeptIn);
                     Assert.Equal(EncodedFromTheContract(contractOp), Encoded(written));
                 }
                 else if (op.Kind == UndoOp.FolderDeploy)
@@ -184,7 +184,7 @@ public sealed class UndoDeployStepTests
         Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"website:ICS3U/section1/cloudflare_pages\",\"before\":null,\"after\":{\"project\":\"p\",\"version\":\"c\"},\"beforeCreated\":\"2026-12-01T09:00:00Z\"}").Readable);
         Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"preference:x\",\"after\":1,\"beforeCreated\":\"2026-12-01T09:00:00Z\"}").Readable);
         // A host the format does not name, a version with a third member, and a before missing are unreadable.
-        Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"website:ICS3U/section1/github_pages\",\"before\":null,\"after\":{\"site\":\"s\",\"version\":\"d\"}}").Readable);
+        Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"website:ICS3U/section1/other_host\",\"before\":null,\"after\":{\"site\":\"s\",\"version\":\"d\"}}").Readable);
         Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"website:ICS3U/section1/netlify\",\"before\":null,\"after\":{\"site\":\"s\",\"version\":\"d\",\"x\":\"y\"}}").Readable);
         Assert.False(ReadOp("{\"kind\":\"external\",\"target\":\"website:ICS3U/section1/netlify\",\"after\":{\"site\":\"s\",\"version\":\"d\"}}").Readable);
     }

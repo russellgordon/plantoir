@@ -59,6 +59,7 @@ public class MultiDestinationDeployRunnerTests
                          MultiDestinationDeployRunner.DeployOnlyMilestones("cloudflare_pages"));
         Assert.Equal(TaskMilestones.Deploy, MultiDestinationDeployRunner.DeployOnlyMilestones("netlify"));
         Assert.Equal(TaskMilestones.DeployToCloudflare, MultiDestinationDeployRunner.DeployOnlyMilestones("cloudflare_pages"));
+        Assert.Equal(TaskMilestones.DeployToGitHubPages, MultiDestinationDeployRunner.DeployOnlyMilestones("github_pages"));
         Assert.Equal(TaskMilestones.DeployToFolder, MultiDestinationDeployRunner.DeployOnlyMilestones("local_folder"));
     }
 
@@ -67,6 +68,7 @@ public class MultiDestinationDeployRunnerTests
     {
         Assert.Equal(TaskMilestones.BuildAndDeploy, MultiDestinationDeployRunner.BuildAndDeployMilestones("netlify"));
         Assert.Equal(TaskMilestones.BuildAndDeployToCloudflare, MultiDestinationDeployRunner.BuildAndDeployMilestones("cloudflare_pages"));
+        Assert.Equal(TaskMilestones.BuildAndDeployToGitHubPages, MultiDestinationDeployRunner.BuildAndDeployMilestones("github_pages"));
         Assert.Equal(TaskMilestones.BuildAndDeployToFolder, MultiDestinationDeployRunner.BuildAndDeployMilestones("local_folder"));
     }
 
