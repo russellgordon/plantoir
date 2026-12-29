@@ -125,6 +125,27 @@ final class CircuitDrawingTests: XCTestCase {
         XCTAssertFalse(controller.showTheDrawingPage(previewRoot: root))
     }
 
+    /// Deciding about downloads stops WebKit handing an email address, or
+    /// another app's link, to the Mac, so the watcher must do it.
+    func testAnAddressTheWebViewCannotLoadGoesToTheMac() async throws {
+        for link in ["mailto:teacher@example.com", "obsidian://open?vault=Notes"] {
+            let controller: WebPreviewController = WebPreviewController()
+            var handed: [String] = []
+            let opened: XCTestExpectation = expectation(description: link)
+            controller.navigationWatcher.openOutside = { url in
+                handed.append(url.absoluteString)
+                opened.fulfill()
+            }
+            let page: String = """
+                <!DOCTYPE html><html><body><a id="link" href="\(link)">Write to me</a>
+                <script>document.getElementById("link").click();</script></body></html>
+                """
+            controller.webView.loadHTMLString(page, baseURL: try address("http://127.0.0.1:1/"))
+            await fulfillment(of: [opened], timeout: 30)
+            XCTAssertEqual(handed, [link])
+        }
+    }
+
     // MARK: - Tests: saving
 
     func testThePanelsStartInMediaAndElseInTheCourse() throws {

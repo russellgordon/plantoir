@@ -143,8 +143,10 @@ final class CircuitFilePanels: NSObject, WKDownloadDelegate {
 
     func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
         // Cancel in the panel ends the download too, and says nothing.
-        if underWay.removeValue(forKey: ObjectIdentifier(download)) != nil {
-            whenNotSaved()
+        guard let saving = underWay.removeValue(forKey: ObjectIdentifier(download)) else {
+            return
         }
+        try? FileManager.default.removeItem(at: saving.downloaded)
+        whenNotSaved()
     }
 }

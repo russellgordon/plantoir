@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import WebKit
@@ -321,11 +322,13 @@ class WebPreviewController {
 /// Tells the preview's controller when WebKit ends a navigation — COMMITTED,
 /// finished, failed, or failed before it began (#504).
 ///
-/// Its one navigation decision is about the circuit simulator's files
-/// (#487): a file the simulator saves becomes a download, which
-/// `CircuitFilePanels` takes. Everything else is allowed, as with no
-/// delegate at all, and a download any other page asks for is cancelled, as
-/// WebKit does by itself when nothing takes one.
+/// It decides about a navigation for the circuit simulator's files (#487): a
+/// file the simulator saves becomes a download, which `CircuitFilePanels`
+/// takes, and a download any other page asks for is cancelled, as WebKit
+/// does by itself when nothing takes one. Deciding at all has a cost: WebKit
+/// hands an address it cannot load (`mailto:`, `obsidian:`, a Teams link) to
+/// the Mac only while its delegate has no such method, so that is done here.
+/// Everything else is allowed, as with no delegate at all.
 ///
 /// **Commit ends an app load, not only the load event** (implementation
 /// review, 1, measured). didFinish waits for the window's `load` event, and
@@ -348,6 +351,12 @@ final class PreviewNavigationWatcher: NSObject, WKNavigationDelegate {
     /// Takes the simulator's files. Owned by the controller.
     weak var circuitFiles: CircuitFilePanels?
 
+    /// Opens an address the web view cannot load, such as an email address;
+    /// replaceable so a test can watch instead of opening one.
+    var openOutside: (URL) -> Void = { url in
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Functions
 
     func webView(
@@ -356,6 +365,15 @@ final class PreviewNavigationWatcher: NSObject, WKNavigationDelegate {
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
         if !navigationAction.shouldPerformDownload {
+            if navigationAction.targetFrame != nil,
+               let url = navigationAction.request.url,
+               let scheme = url.scheme?.lowercased(),
+               scheme != "file", scheme != "blob",
+               !WKWebView.handlesURLScheme(scheme) {
+                openOutside(url)
+                decisionHandler(.cancel)
+                return
+            }
             decisionHandler(.allow)
             return
         }
