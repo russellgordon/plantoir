@@ -140,7 +140,7 @@
     { "name": "model paper", "aims": "model", "page": "Models", "reason": "on paper", "alsoRed": [], "does": "a stylesheet rule hiding the picture an open model prints as" },
     { "name": "model download", "aims": "model", "page": "Models", "reason": "as a download", "alsoRed": [], "does": "the download link's data-router-ignore taken out, so the site's router takes the press" },
     { "name": "model turn", "aims": "model turn", "page": "Models", "reason": "did not turn", "alsoRed": ["model fingers"], "does": "in the site's OrbitControls.js, turning by hand is switched off" },
-    { "name": "model zoom", "aims": "model zoom", "page": "Models", "reason": "did not zoom", "alsoRed": ["model fingers"], "does": "zooming switched off in the site's OrbitControls.js" },
+    { "name": "model zoom", "aims": "model zoom", "page": "Models", "reason": "did not zoom", "alsoRed": ["model fingers"], "does": "zooming by hand made to do nothing in the site's OrbitControls.js" },
     { "name": "model zoom ends", "aims": "model zoom", "page": "Models", "reason": "did not stop at", "alsoRed": [], "does": "the farthest and the nearest taken out of the site's viewer" },
     { "name": "model wheel", "aims": "model zoom", "page": "Models", "reason": "did not scroll", "alsoRed": [], "does": "the line of the site's viewer that keeps a wheel alone for the page taken out, so the model takes every wheel" },
     { "name": "model move right", "aims": "model move", "page": "Models", "reason": "with the right button", "alsoRed": [], "does": "the right button does nothing in the site's OrbitControls.js" },

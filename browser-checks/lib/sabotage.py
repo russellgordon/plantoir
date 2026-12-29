@@ -716,7 +716,7 @@ def model_turn(site: Path) -> str:
 
 
 def model_zoom(site: Path) -> str:
-    return change_three(site, ORBIT, "this.enableZoom = true;", "this.enableZoom = false;", "zooming by hand switched off")
+    return change_three(site, ORBIT, "this.zoomSpeed = 1.0;", "this.zoomSpeed = 0;", "zooming by hand does nothing")
 
 
 def model_zoom_ends(site: Path) -> str:
