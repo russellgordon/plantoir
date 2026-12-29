@@ -24,7 +24,9 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $launcher = Join-Path $repo 'deploy.ps1'
-$rules = (Get-Content -LiteralPath (Join-Path $repo 'contracts\shared-rules.json') -Raw -Encoding UTF8 | ConvertFrom-Json).deployTokens
+$sharedRules = Get-Content -LiteralPath (Join-Path $repo 'contracts\shared-rules.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$rules = $sharedRules.deployTokens
+$gitHubPages = $sharedRules.githubPages
 
 $passed = 0; $failed = 0; $skipped = 0
 function Report([string]$List, [string]$Name, [bool]$Ok, [string]$Detail = '') {
@@ -38,7 +40,7 @@ $parseErrors = $null; $tokens = $null
 $tree = [System.Management.Automation.Language.Parser]::ParseFile($launcher, [ref]$tokens, [ref]$parseErrors)
 foreach ($problem in $parseErrors) { Write-Host ("FAIL deploy.ps1 line {0}: {1}" -f $problem.Extent.StartLineNumber, $problem.Message) }
 if ($parseErrors.Count -gt 0) { exit 1 }
-foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines')) {
+foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines', 'Get-GitHubTokenLink')) {
     $defined = $tree.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     if ($null -eq $defined) { throw "deploy.ps1 no longer defines $name" }
     . ([scriptblock]::Create($defined.Extent.Text))
@@ -94,18 +96,31 @@ function Get-FilledLine([string]$Line, [string]$Service) {
     return $Line.Replace('{service}', $Service).Replace('{deployingSettings}', $settingsPath).Replace('{machine}', 'PC')
 }
 foreach ($entry in $rules.deployTimeRefusals.lines.PSObject.Properties) {
-    foreach ($service in @('Netlify', 'Cloudflare')) {
+    foreach ($service in @('Netlify', 'Cloudflare', 'GitHub')) {
         $said = @(Get-TokenNotSavedLines $entry.Name $service) -join "`n"
         $want = (Get-FilledLine ([string]$entry.Value[0]) $service) + "`n" + (Get-FilledLine ([string]$entry.Value[1]) $service)
         Report 'deployTimeRefusals.lines' "$($entry.Name), $service" ($said -ceq $want) "said: $said"
     }
 }
 
+# The page GitHub's token is made on, for each day the contract gives (#669).
+foreach ($case in $gitHubPages.token.link.cases) {
+    # ConvertFrom-Json hands over a day as text on Windows PowerShell 5.1 and
+    # as a date on newer ones.
+    if ($case.today -is [datetime]) { $today = $case.today } else { $today = [datetime]::ParseExact([string]$case.today, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
+    $pairs = @()
+    foreach ($pair in $gitHubPages.token.link.parameters) { $pairs += ([string]$pair[0] + '=' + ([string]$pair[1]).Replace('{days}', [string]$case.days)) }
+    $want = [string]$gitHubPages.token.link.base + '?' + ($pairs -join '&')
+    # Late in the evening, which must not cost a day.
+    $got = Get-GitHubTokenLink $today.AddHours(23)
+    Report 'githubPages.token.link' ('on ' + $today.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) ($got -ceq $want) "got $got"
+}
+
 # ---- The launcher itself, with stand-ins for the store and the network ----
 $goodToken = 'good-token'
 $oldFileToken = 'old-file-token'
 $dispatch = "# >>> TOKEN MODE DISPATCH >>>"
-$buildFirst = 'if (-not $ONE_PAGE) { Invoke-BuildFirstWhenAsked $py }'
+$buildFirst = 'if (-not $ONE_PAGE -and -not $PUT_BACK_VERSION) { Invoke-BuildFirstWhenAsked $py }'
 $builder = "& `$py -u (Join-Path `$env:PLANTOIR_SCRIPTS_DIR 'deploy.py') @deployArgs"
 $standIns = @'
 $WORKDIR_ID = 'testwork'
@@ -128,6 +143,9 @@ function Remove-TokenInCredMan { Clear-Fake 'store-netlify' }
 function Get-CfTokenFromCredMan { Read-Fake 'store-cloudflare' }
 function Set-CfTokenInCredMan([string]$token) { Write-Fake 'store-cloudflare' $token }
 function Remove-CfTokenInCredMan { Clear-Fake 'store-cloudflare' }
+function Get-GitHubTokenFromCredMan { Read-Fake 'store-github' }
+function Set-GitHubTokenInCredMan([string]$token) { Write-Fake 'store-github' $token }
+function Remove-GitHubTokenInCredMan { Clear-Fake 'store-github' }
 function Get-CfAccountFromCredMan { Read-Fake 'store-account' }
 function Set-CfAccountInCredMan([string]$id) { [IO.File]::WriteAllText((Join-Path $FAKE 'store-account'), $id) }
 function Remove-CfAccountInCredMan { Clear-Fake 'store-account' }
@@ -179,10 +197,11 @@ function Write-Inside([string]$Relative, [string]$Text) {
 function Get-Fake([string]$Name) { $path = Join-Path $folder ('fake\' + $Name); if ([IO.File]::Exists($path)) { return [IO.File]::ReadAllText($path) }; return '' }
 function Get-Requests { return @((Get-Fake 'requests') -split "`n" | Where-Object { $_ }) }
 
-function Write-Marker([string]$Service, [string]$Place, [string]$Value, [string]$Suffix = '') {
+function Write-Marker([string]$Service, [string]$Place, [string]$Value, [string]$Suffix = '', [string]$Owner = '') {
     $course, $section = $Place -split '/'
     # As deploy.py writes it, with a nested id further in.
     if ($Service -eq 'netlify') { Write-Inside "courses\$course\.netlify_sites\section$section$Suffix.json" "{`n  `"id`": `"$Value`",`n  `"published_deploy`": {`n    `"id`": `"a-deploy-not-the-site`"`n  }`n}" }
+    elseif ($Service -eq 'github') { Write-Inside "courses\$course\.github_sites\section$section$Suffix.json" "{`n  `"name`": `"$Value`",`n  `"owner`": `"$Owner`",`n  `"id`": 1515859978,`n  `"address`": `"$Owner.github.io/$Value`"`n}" }
     else { Write-Inside "courses\$course\.cloudflare_sites\section$section$Suffix.json" "{`n  `"name`": `"$Value`"`n}" }
 }
 # The old Netlify place. On Windows deploy.py reads it in the builds folder
@@ -263,7 +282,7 @@ try {
         $service = [string]$case.service
         $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
         Set-Answers (Get-AddressesAnswered $case.answers $account)
-        foreach ($marker in @(Get-Listed $case 'markers')) { Write-Marker $service $marker.place $marker.value }
+        foreach ($marker in @(Get-Listed $case 'markers')) { $owner = ''; if (Test-Has $marker 'owner') { $owner = [string]$marker.owner }; Write-Marker $service $marker.place $marker.value '' $owner }
         foreach ($marker in @(Get-Listed $case 'releasedMarkers')) { Write-Marker $service $marker.place $marker.value ('.previous-' + $marker.stamp) }
         foreach ($marker in @(Get-Listed $case 'legacyMarkers')) { Write-OldPlaceMarker $marker.place $marker.value }
         foreach ($marker in @(Get-Listed $case 'planMarkers')) { Write-PlanMarker $marker $marker.course }
@@ -307,12 +326,12 @@ try {
         $sharesPlans = (Test-Has $case 'plans') -and $case.plans
         New-WorkingFolder
         $service = [string]$case.service
-        $serviceName = 'Netlify'; if ($service -eq 'cloudflare') { $serviceName = 'Cloudflare' }
+        $serviceName = 'Netlify'; if ($service -eq 'cloudflare') { $serviceName = 'Cloudflare' }; if ($service -eq 'github') { $serviceName = 'GitHub' }
         $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
         Set-Answers (Get-AddressesAnswered $case.answers $account)
         if (Test-Has $case 'marker') {
             if ((Test-Has $case 'legacyMarker') -and $case.legacyMarker) { Write-OldPlaceMarker $case.section $case.marker }
-            else { Write-Marker $service $case.section $case.marker }
+            else { $owner = ''; if (Test-Has $case 'owner') { $owner = [string]$case.owner }; Write-Marker $service $case.section $case.marker '' $owner }
         }
         if ((Test-Has $case 'storeRefuses') -and $case.storeRefuses) { Write-Inside 'fake\store-refuses' '' }
         $usesTheOldFile = (Test-Has $case 'oldTokensFile') -and $case.oldTokensFile
@@ -352,6 +371,7 @@ try {
     # ---- 3. What the contract cannot carry ----
     $netlifyUser = [string]$rules.check.routes.netlifyUser
     $cloudflareVerify = [string]$rules.check.routes.cloudflareVerify
+    $gitHubUser = [string]$rules.check.routes.githubUser
     $netlifyYes = @{ status = 200; body = '{"id":"5f1e"}' }
     $noAnswer = @{ status = 0; body = '' }
     $netlifyNo = @{ status = 401; body = '{"code":401,"message":"Access Denied"}' }
@@ -407,7 +427,7 @@ try {
     Report 'oldTokensFile' 'removing keeps what is not Netlify''s' ($left.Contains('kept') -and -not $left.Contains($oldFileToken)) "left: $left"
 
     # A removal says it only when it is so.
-    foreach ($service in @('netlify', 'cloudflare')) {
+    foreach ($service in @('netlify', 'cloudflare', 'github')) {
         New-WorkingFolder
         Write-Inside "fake\store-$service" $goodToken
         Write-Inside 'fake\store-keeps' ''
@@ -472,7 +492,7 @@ try {
     }
 
     # --token saved (#1129): the store alone, and no request.
-    foreach ($service in @('netlify', 'cloudflare')) {
+    foreach ($service in @('netlify', 'cloudflare', 'github')) {
         foreach ($row in @(
             @{ name = 'nothing saved'; file = ''; saved = $false; answer = 'notSaved' },
             @{ name = 'saved'; file = "store-$service"; saved = $true; answer = 'notChecked' },
@@ -497,11 +517,12 @@ try {
     }
 
     # A deploy the app started never asks part-way (deployTokens.partWay).
-    foreach ($service in @('netlify', 'cloudflare')) {
+    foreach ($service in @('netlify', 'cloudflare', 'github')) {
         foreach ($wasSaved in @($true, $false)) {
             New-WorkingFolder
             $need = 'Netlify token'; $check = $netlifyUser; $no = $netlifyNo
             if ($service -eq 'cloudflare') { $need = 'Cloudflare token'; $check = $cloudflareVerify; $no = @{ status = 401; body = '{"success":false,"errors":[]}' } }
+            if ($service -eq 'github') { $need = 'GitHub token'; $check = $gitHubUser; $no = @{ status = 401; body = '{"message":"Bad credentials"}' } }
             Set-Answers @{ $check = $no }
             if ($wasSaved) { Write-Inside "fake\store-$service" $goodToken }
             Write-Inside 'fake\paste' $goodToken
@@ -518,6 +539,37 @@ try {
     $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' '' @([string]$rules.partWay.flag)
     $said = $run.Out.Replace("`r`n", "`n")
     Report 'partWay' 'cloudflare, no Account ID anywhere' ($run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', 'Cloudflare Account ID') + "`n" + $rules.partWay.lines[1] + "`n") -and -not $said.Contains($goodToken)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+    # GitHub Pages at a deploy (#669): a saved token goes on; a paste for the
+    # section's own account is saved; and Undo's version put back is neither
+    # built for nor looked for, and needs its three flags together.
+    $gitHubYes = @{ status = 200; body = '{"login":"Quill","id":583231}' }
+    New-WorkingFolder
+    Set-Answers @{ $gitHubUser = $gitHubYes }
+    Write-Marker 'github' 'ICS3U/1' 'ics3u-s1-2026-quillfeather' '' 'quill'
+    Write-Inside 'fake\paste' $goodToken
+    $run = Invoke-Deploy 'github' 'ICS3U' '1' ''
+    Report 'githubPages' 'a paste for the account the website is in, capitals ignored, is saved' ($run.Code -eq 0 -and (Get-Fake 'store-github') -ceq $goodToken -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+    $versionBefore = '1' * 40; $versionAfter = 'a' * 40
+    New-WorkingFolder
+    Set-Answers @{ $gitHubUser = $gitHubYes }
+    Write-Inside 'fake\store-github' $goodToken
+    Write-Inside 'courses\ICS3U\course_config.json' '{"course_code":"ICS3U"}'
+    $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
+    Report 'githubPages' 'a version put back needs no built site' ($run.Code -eq 0 -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+    $together = '--put-back-version, --replacing and --keep-replaced-in go together, with --target github. Nothing was uploaded.'
+    foreach ($row in @(
+        @{ name = 'without --replacing'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--keep-replaced-in', 'courses\kept') },
+        @{ name = 'without --keep-replaced-in'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter) },
+        @{ name = 'to Netlify'; more = @('--target', 'netlify', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept') }
+    )) {
+        $run = Invoke-Launcher (@('ICS3U', '1') + $row.more)
+        Report 'githubPages' ('a version put back is refused ' + $row.name) ($run.Code -eq 1 -and $run.Out.Contains($together)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+    }
+    $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', 'main', '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
+    Report 'githubPages' 'a version that is not one is refused' ($run.Code -eq 1 -and $run.Out.Contains('--put-back-version takes a version, 40 letters and digits.')) "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
     # A token typed where an argument goes is not repeated back.
     New-WorkingFolder
