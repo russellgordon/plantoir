@@ -432,10 +432,12 @@ final class AlertLookTests: XCTestCase {
     }
 
     /// No alert's title in the app is a sentence without its full stop. The
-    /// titles left out are no alert's: notices in a window, and a setting.
+    /// titles left out are no alert's: notices in a window, a setting, and the
+    /// assistant's card after fifteen plans, whose words are ruled (286.1).
     func testNoTitleInTheSourceIsASentenceWithoutItsFullStop() throws {
         let notAnAlerts: Set<String> = [
             "This folder is not ready", "The assistant could not start", "How late a scheduled deploy may still run",
+            "There is a setting for this",
         ]
         var titlesRead: Int = 0
         var found: [String] = []
