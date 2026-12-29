@@ -309,12 +309,14 @@ class WithAFakeGitHub(unittest.TestCase):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8")
 
-    def run_deploy(self, *more):
-        """(exit status, what was printed) of deploy.py --target github."""
+    def run_deploy(self, *more, at_a_terminal=False):
+        """(exit status, what was printed) of deploy.py --target github, with
+        nobody there to answer unless a test says so, wherever it is started."""
         out = io.StringIO()
         status = 0
         arguments = ["deploy.py", "--target", "github", "--course", "ICS3U", "--section", "1", *more]
-        with mock.patch.object(sys, "argv", arguments), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with mock.patch.object(sys, "argv", arguments), mock.patch("sys.stdin.isatty", return_value=at_a_terminal), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             try:
                 deploy.main()
             except SystemExit as stopped:
@@ -497,9 +499,8 @@ class WhatStopsADeploy(WithAFakeGitHub):
             if answer is EOFError:
                 raise EOFError
             return answer
-        with mock.patch("builtins.input", typed), mock.patch("sys.stdin.isatty", return_value=True), \
-                mock.patch.dict(os.environ, {"PLANTOIR_RUN_BY_APP": "1"}):
-            status, out = self.run_deploy()
+        with mock.patch("builtins.input", typed), mock.patch.dict(os.environ, {"PLANTOIR_RUN_BY_APP": "1"}):
+            status, out = self.run_deploy(at_a_terminal=True)
         self.assertEqual(waiting, [], "an answer was never asked for")
         return status, out, prompts
 

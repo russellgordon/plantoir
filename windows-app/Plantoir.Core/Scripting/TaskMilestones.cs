@@ -144,7 +144,7 @@ public static class TaskMilestones
         new TaskMilestone("Starting up…", "from this PC"),
         new TaskMilestone("Checking your site…", "Deploying from local build"),
         new TaskMilestone("Connecting to GitHub…", "GitHub repository"),
-        new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
+        new TaskMilestone("Uploading your pages…", "Uploading the built site"),
         new TaskMilestone("Waiting for GitHub to put the new version up. This takes about a minute…", "Waiting for GitHub to put the new version up"),
         new TaskMilestone("Finishing up…", "Deploy complete"),
     };
@@ -156,7 +156,7 @@ public static class TaskMilestones
         new TaskMilestone("Gathering your content…", "Copying shared folders"),
         new TaskMilestone("Building your site…", "Quartz v4"),
         new TaskMilestone("Connecting to GitHub…", "GitHub repository"),
-        new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
+        new TaskMilestone("Uploading your pages…", "Uploading the built site"),
         new TaskMilestone("Waiting for GitHub to put the new version up. This takes about a minute…", "Waiting for GitHub to put the new version up"),
         new TaskMilestone("Finishing up…", "Deploy complete"),
     };
