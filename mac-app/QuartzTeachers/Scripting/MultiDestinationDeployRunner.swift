@@ -105,10 +105,12 @@ class MultiDestinationDeployRunner {
     /// leg the run never reached because the shared build failed is not
     /// counted as failed — it simply never ran, and the build's own answer
     /// is said instead. A leg a STOP kept the run from reaching is counted
-    /// as not deployed, as the leg the stop landed in is
+    /// as not deployed, as the leg the stop landed in is, unless its
+    /// website had already gone out (#1136)
     /// (`contracts/shared-rules.json` → `stopQuestions.aStoppedDeploy`,
-    /// added with Windows' #1009): it did not get the site, so a stopped
-    /// run is never every destination deployed and writes no stamp. Every
+    /// added with Windows' #1009): it did not get the site, so a run
+    /// stopped before every website has gone out is never every
+    /// destination deployed and writes no stamp. Every
     /// stop the mac's window can make lands inside a leg (its Cancel answers
     /// only while the shown leg is running or between its phases), and the
     /// rule changes one sentence the mac says: with three destinations
@@ -471,9 +473,15 @@ class MultiDestinationDeployRunner {
             }
             let deployed: Bool = await runner.waitUntilFinished()
             legs[index].isFinished = true
-            legs[index].succeeded = deployed
-            legs[index].neededAnAnswer = !deployed && unattended && runner.lastExitCode == 3
-            if !deployed {
+            // A web host's line is printed only once its website has gone
+            // out, so however the run then ended (a Cancel while old versions
+            // are being deleted, #1136) it is deployed, and Undo needs its
+            // step. A folder is judged by the ending alone.
+            let wentOut: Bool = destination.type != "local_folder" && !runner.deployReplacedLines.isEmpty
+            let succeeded: Bool = deployed || wentOut
+            legs[index].succeeded = succeeded
+            legs[index].neededAnAnswer = !succeeded && unattended && runner.lastExitCode == 3
+            if !succeeded {
                 legs[index].refusedWhileItsSectionDeploys = FailureExplainer.sectionDeployRefusal(
                     in: runner.transcript.recentText(maximumCharacters: 8000)
                 )

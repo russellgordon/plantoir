@@ -2085,6 +2085,9 @@ calendar year and surname, unless Roll Over left a name in
 whole and the surname is not asked for. It is there when the ordinary name is
 already an old website's, which `ensure_pages_project` would go on with.
 
+The same record keeps `deploys`: for each upload, the version it made and the
+one it replaced (next section).
+
 **The one real limit: 25 MB per file.** Cloudflare refuses anything larger,
 and the failure otherwise surfaces from deep inside the upload as an
 unhelpful error — so `deploy.py` checks sizes *before* uploading anything and
@@ -2099,6 +2102,46 @@ here: a Direct Upload deployment records `deployment_trigger.type: ad_hoc`
 with stages `clone_repo=idle, build=idle, deploy=success` — no Cloudflare
 build runs, because nothing is pushed to a git repository. Static requests
 and bandwidth are unmetered on the free plan.
+
+### Versions Undo can no longer use are deleted (#1136)
+
+Every upload is a version with an address of its own,
+`https://<hash>.<project>.pages.dev`, which goes on serving that day's pages,
+those since hidden or removed included. Cloudflare keeps a project's 100 most
+recent versions however old they are, so a class website's stayed for years.
+
+After a deploy to Cloudflare has succeeded, and its record and machine line are
+written, `delete_old_cloudflare_versions` deletes the project's production
+versions that are over 31 days old, except the live one and any that a deploy
+of those 31 days replaced. They are gone from Cloudflare's own list too.
+Nothing is printed and there is no setting (ruling 303.5). The rule and its
+numbers are `contracts/shared-rules.json` → `oldCloudflareVersions`; the 31 is
+`undo.rule.kept.days` plus one, and `scripts/test_old_cloudflare_versions.py`
+holds both apps' Undo constants to the same key.
+
+- **What a deploy replaced is read, never guessed.** Deploy, undo, and deploy
+  again a month later: the last deploy replaced the version before the undone
+  one, which the dates do not show. `deploy.py` writes each upload in the
+  section's record (`file-formats.json` → `firstDeployMarkers.deploys`),
+  Plantoir's one page included. While a version of the last 31 days is missing
+  from the record, nothing is deleted, so the first deletions come about a
+  month after a section's first deploy with 2.0.0.
+- **"Now" is the date Cloudflare gave the version just made**, so a wrong clock
+  on this computer deletes nothing early.
+- **It cannot fail a deploy or hold it up:** at most 20 deletes and
+  about 10 seconds, the list included; an error is passed over, and what is
+  left is tried again after the next deploy.
+- **A Cancel in those seconds only stops the deleting.** The website has gone
+  out, so `deploy.py` ends 0 and both apps make the deploy's Undo step (each
+  goes by the machine line, whatever the ending: 09 and 12).
+  `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
+  gets the same Cancel and would end 130 by itself. On Windows a cancelled
+  web-host destination that printed the line counts as deployed too
+  (`MultiDestinationDeployRunner.cs`; the assistant's deploy in
+  `AssistWorkspace.cs`, from the lines `LauncherRunner.cs` hands on).
+- **Netlify is not touched:** it deletes older versions itself.
+- A section that is no longer deployed keeps its last versions, because the
+  deleting is part of a deploy.
 
 ### wrangler is never left a question to ask (2026-09-30)
 

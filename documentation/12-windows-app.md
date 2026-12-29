@@ -16247,14 +16247,18 @@ down when destination 1 finished"), no `WasCancelled` check before a leg
 between the build and the deploy"), the wizard's Stop back to `Terminate`
 ("Something went wrong").
 
-**The third review's fixes (2026-11-20).** *A stopped deploy is never
-every destination deployed.* A stop between two destinations reached no
+**The third review's fixes (2026-11-20).** *A deploy stopped before every
+website has gone out is never every destination deployed.* A stop between two destinations reached no
 leg's runner, the run never started leg 2, and `CurrentOutcome` counted
 finished legs only, so the outcome was `AllSucceeded`: `RecordWhatWentOut`
 stamped the section published (its " — Edited" went away) and the window
 and the assistant were told "deployed to all 2 destinations". A destination
 a stop kept the run from reaching now counts as not deployed, as the one a
-stop lands in does: the case is `shared-rules.json` → `stopQuestions` →
+stop lands in does (since #1136, unless that one's website had already gone
+out: a web host's destination counts as deployed once its run has printed
+`PLANTOIR_DEPLOY_REPLACED:`, even when it was then cancelled,
+`UndoDeployRecord.WebsiteWentOut`; a folder is judged by its run's ending
+alone): the case is `shared-rules.json` → `stopQuestions` →
 `aStoppedDeploy`, added from here and played by both suites through their
 own runner's outcome and `MultiDestinationDeployRunner.Result` (the mac's
 `outcome` and `result`, changed the same way). The sentence for a stop

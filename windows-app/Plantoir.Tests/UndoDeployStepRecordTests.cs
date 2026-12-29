@@ -207,12 +207,17 @@ public sealed class UndoDeployStepRecordTests : IDisposable
 
         internal string? Line { get; set; } = NetlifyLine;
 
+        /// <summary>The deploy is stopped before its run ends, as <c>LauncherRunner</c> then answers.</summary>
+        internal bool IsStopped { get; set; }
+
         Task<LaunchOutcome> ILauncherRunner.Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
                                                 IProgress<string>? progress, CancellationToken cancellation)
         {
             if (launcher != "deploy") return Task.FromResult(new LaunchOutcome(true, "built"));
             WhileDeploying?.Invoke();
             IReadOnlyList<string> lines = Line is null ? [] : [Line];
+            if (IsStopped)
+                return Task.FromResult(new LaunchOutcome(false, "This was stopped before it finished.", DeployReplacedLines: lines));
             return Task.FromResult(new LaunchOutcome(true, "deployed", DeployReplacedLines: lines));
         }
     }
@@ -773,6 +778,156 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.True(AnyEndsWith(PathsNamed(deploy), "Day 1.md"), string.Join(" | ", PathsNamed(deploy)));
         Assert.Contains("date: 2026-09-08", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
         Assert.Contains(GaveADate, said.Said);
+    }
+
+    // ---- A deploy stopped once its website has gone out (#1136) ----------------------
+
+    private const string FolderLine = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"local_folder\",\"before\":null,\"after\":null,"
+        + "\"kept\":null,\"added\":[]}";
+
+    /// <summary>
+    /// The Deploy button's run to <paramref name="destinations"/>, cancelled as
+    /// soon as its first leg prints <paramref name="lastLine"/>: a stand-in
+    /// deploy.ps1 prints it and then goes on until it is stopped, as the
+    /// deleting of old Cloudflare versions does. It prints one line more,
+    /// because the console holds a line's end back until the next is drawn.
+    /// </summary>
+    private async Task<(MultiDestinationDeployRunner Run, List<UndoFoldedStep> Made)> CancelledOnceItPrints(
+        string lastLine, params CourseConfiguration.DeployDestination[] destinations)
+    {
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName),
+                          $"Write-Output '{lastLine}'\r\nWrite-Output 'Still at work.'\r\nwhile ($true) {{ Start-Sleep 60 }}\r\n");
+        Course? course = null;
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        Assert.NotNull(course);
+        var lists = new UndoLists(Path.Combine(_folder, "lists"), null);
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context) { UndoListsOfATest = lists };
+        bool hooked = false;
+        bool cancelled = false;
+        run.PropertyChanged += (_, changed) =>
+        {
+            if (hooked || changed.PropertyName != nameof(MultiDestinationDeployRunner.IsRunning) || !run.IsRunning) return;
+            hooked = true;
+            run.Legs[0].Runner.EachLine = line =>
+            {
+                if (cancelled || !line.Contains(lastLine, StringComparison.Ordinal)) return;
+                cancelled = true;
+                // Its turn comes once this line has been taken whole.
+                context.Post(_ => run.Cancel(), null);
+            };
+        };
+        await RunOn(context, () => run.RunAsync(course!, 1, destinations, "0123456789abcdef0123456789abcdef", _folder, buildReason: null));
+        Assert.True(cancelled, "the stand-in's line never came, so nothing was cancelled");
+        Assert.True(run.WasCancelled, "the Cancel was not taken");
+        return (run, Steps(lists.ForWorkingFolder(_folder)));
+    }
+
+    /// <summary>(18) A Cancel once the website has gone out: the deploy counts, with its Undo step and its stamp.</summary>
+    [Fact]
+    public async Task ACancelOnceTheWebsiteHasGoneOutKeepsTheUndoStep()
+    {
+        (MultiDestinationDeployRunner run, List<UndoFoldedStep> made) = await CancelledOnceItPrints(
+            CloudflareLine, new CourseConfiguration.DeployDestination("cloudflare_pages", ""));
+
+        Assert.True(run.CurrentOutcome.AllSucceeded, "a website that went out does not count as deployed");
+        UndoFoldedStep step = Assert.Single(made);
+        Assert.Equal("deploySection", step.Step.ActionKey);
+        Assert.Equal(ContractTarget("ICS3U", 1, "cloudflare_pages"), Assert.Single(ExternalOps(step)).Target);
+        Assert.Contains("courses/ICS3U/.publish_state/section1.json", WrittenPaths(step));
+    }
+
+    /// <summary>(19) A Cancel before the website has gone out: not deployed, no step, no stamp.</summary>
+    [Fact]
+    public async Task ACancelBeforeTheWebsiteHasGoneOutMakesNoStep()
+    {
+        (MultiDestinationDeployRunner run, List<UndoFoldedStep> made) = await CancelledOnceItPrints(
+            "Uploading", new CourseConfiguration.DeployDestination("cloudflare_pages", ""));
+
+        Assert.False(run.Legs[0].Succeeded);
+        Assert.Empty(made);
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+    }
+
+    /// <summary>(20) A folder prints the same line and is judged as before: cancelled, it is not deployed.</summary>
+    [Fact]
+    public async Task ACancelledFolderDeployThatPrintedItsLineIsNotDeployed()
+    {
+        (MultiDestinationDeployRunner run, List<UndoFoldedStep> made) = await CancelledOnceItPrints(
+            FolderLine, new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "site")));
+
+        Assert.Contains(FolderLine, run.Legs[0].Runner.DeployReplacedLines);
+        Assert.False(run.Legs[0].Succeeded);
+        Assert.Empty(made);
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+    }
+
+    /// <summary>(21) The run is still a cancelled one: no later destination starts, the first one's step is kept, and there is no stamp.</summary>
+    [Fact]
+    public async Task ACancelOnceTheFirstWebsiteHasGoneOutStartsNoOther()
+    {
+        var second = new CourseConfiguration.DeployDestination("netlify", "");
+        (MultiDestinationDeployRunner run, List<UndoFoldedStep> made) = await CancelledOnceItPrints(
+            CloudflareLine, new CourseConfiguration.DeployDestination("cloudflare_pages", ""), second);
+
+        Assert.Null(run.Legs[1].Runner.StartedAt);
+        Assert.Equal(new[] { second }, run.CurrentOutcome.FailedDestinations);
+        UndoFoldedStep step = Assert.Single(made);
+        Assert.Equal(ContractTarget("ICS3U", 1, "cloudflare_pages"), Assert.Single(ExternalOps(step)).Target);
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+    }
+
+    /// <summary>(22) The assistant window's deploy, stopped once its website has gone out, is the same one step.</summary>
+    [Fact]
+    public async Task TheAssistantsDeployStoppedOnceTheWebsiteHasGoneOutKeepsTheUndoStep()
+    {
+        UndoForThisProcess list = List();
+        AssistResult result = await Workspace(new PrintingLauncher { IsStopped = true }, list, AssistSurface.LocalWindow).Deploy("ICS3U", 1);
+        Assert.True(result.Succeeded, result.Message);
+        UndoFoldedStep step = Assert.Single(Steps(list));
+        Assert.Equal(ContractTarget("ICS3U", 1, "netlify"), Assert.Single(ExternalOps(step)).Target);
+        Assert.Contains("courses/ICS3U/.publish_state/section1.json", WrittenPaths(step));
+    }
+
+    /// <summary>(23) The assistant window's deploy, stopped before its website has gone out: not deployed, no step, no stamp.</summary>
+    [Fact]
+    public async Task TheAssistantsDeployStoppedBeforeTheWebsiteHasGoneOutMakesNoStep()
+    {
+        UndoForThisProcess list = List();
+        AssistResult result = await Workspace(new PrintingLauncher { IsStopped = true, Line = null }, list, AssistSurface.LocalWindow)
+            .Deploy("ICS3U", 1);
+        Assert.False(result.Succeeded, result.Message);
+        Assert.Empty(Steps(list));
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+    }
+
+    /// <summary>Stops the run as soon as its output says <paramref name="said"/>.</summary>
+    private sealed class StopsOnceItSays(string said, CancellationTokenSource stop) : IProgress<string>
+    {
+        public void Report(string value)
+        {
+            if (value.Contains(said, StringComparison.Ordinal)) _ = stop.CancelAsync();
+        }
+    }
+
+    /// <summary>(24) The assistant's launcher hands on the line of a deploy it stopped.</summary>
+    [Fact]
+    public async Task TheAssistantsLauncherKeepsTheLineOfADeployItStopped()
+    {
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName),
+                          $"[Console]::Out.WriteLine('{CloudflareLine}')\r\n[Console]::Out.WriteLine('Deploy complete.')\r\n"
+                          + "while ($true) { Start-Sleep 60 }\r\n");
+        using var stop = new CancellationTokenSource();
+        LaunchOutcome outcome = await new Plantoir.Mcp.LauncherRunner()
+            .Run("deploy", new[] { "ICS3U", "1" }, _folder, new StopsOnceItSays("Deploy complete.", stop), stop.Token)
+            .WaitAsync(TimeSpan.FromMinutes(1));
+
+        Assert.False(outcome.Succeeded);
+        Assert.NotNull(outcome.DeployReplacedLines);
+        Assert.Equal([CloudflareLine], outcome.DeployReplacedLines);
     }
 
     /// <summary>(13) The runner keeps the deploy's line for its step, and out of the console.</summary>

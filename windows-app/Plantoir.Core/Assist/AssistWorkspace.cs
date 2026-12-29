@@ -1975,13 +1975,15 @@ public sealed partial class AssistWorkspace
             }
             legsReport?.HoldAfterTheRun(deployed.PreflightChangesLine, deployed.HeldStepTrailLines);
             legsReport?.Finish();
-            outcomeLegs.Add((destination, deployed.Succeeded));
+            // A website that has gone out counts, whatever ended the run (#1136), as the Deploy button's runner counts it.
+            bool legSucceeded = deployed.Succeeded || UndoDeployRecord.WebsiteWentOut(destination.Type, deployed.DeployReplacedLines);
+            outcomeLegs.Add((destination, legSucceeded));
             stepLegs.Add(new UndoDeployLeg(destination.Type, Models.DeployCommand.DestinationDescription(destination),
-                                           deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines),
+                                           legSucceeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines),
                                            keptPlace,
                                            aFolderLeg ? Models.DeployedFolderOffer.SectionFolder(destination.Path, _folder, section) : null));
-            if (deployed.NeededAnAnswer) askedAt.Add(destination);
-            if (!deployed.Succeeded)
+            if (deployed.NeededAnAnswer && !legSucceeded) askedAt.Add(destination);
+            if (!legSucceeded)
             {
                 if (FailureExplainer.SectionDeployRefusalOf(deployed.Message) is { } refusal) refusals.Add(refusal);
                 else anyFailedOtherwise = true;

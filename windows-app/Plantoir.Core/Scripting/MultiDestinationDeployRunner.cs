@@ -108,10 +108,12 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// the run never reached because the shared build failed is not counted
     /// as failed: it simply never ran, and the build's own answer is said
     /// instead. A leg a STOP kept the run from reaching is counted as not
-    /// deployed, as the leg the stop landed in is (#1009's third review,
-    /// <c>stopQuestions.aStoppedDeploy</c>): it did not get the site, so a
-    /// stopped run is never every destination deployed, writes no published
-    /// stamp, and is told as the destinations that did not get it.
+    /// deployed (#1009's third review, <c>stopQuestions.aStoppedDeploy</c>):
+    /// it did not get the site. So is the leg the stop landed in, unless its
+    /// website had already gone out (#1136). A run stopped before every
+    /// website has gone out is therefore never every destination deployed,
+    /// writes no published stamp, and is told as the destinations that did
+    /// not get it.
     /// </summary>
     public Outcome CurrentOutcome
     {
@@ -476,7 +478,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 leg.IsFinished = true;
                 // Never by the exit code alone: Windows PowerShell exits 0 when
                 // Control-C ends it, so a cancelled deploy.ps1 reads as done (#962).
-                leg.Succeeded = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
+                // A website that has gone out counts, whatever ended the run (#1136).
+                bool endedByItself = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
+                bool wentOut = Undo.UndoDeployRecord.WebsiteWentOut(destination.Type, runner.DeployReplacedLines);
+                leg.Succeeded = endedByItself || wentOut;
                 if (!deployed)
                     leg.RefusedWhileItsSectionDeploys = FailureExplainer.SectionDeployRefusalOf(runner.Transcript.RecentText(8000));
                 if (runner.WasCancelled || runner.WasStoppedByUser)
