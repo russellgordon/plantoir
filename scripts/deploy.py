@@ -1326,7 +1326,8 @@ def stop_for_a_full_account(error: Exception, course_code: str, section: str) ->
     sys.exit(1)
 
 def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
-                          section: str, teacher_last_name: str | None):
+                          section: str, teacher_last_name: str | None) -> tuple[dict, str]:
+    """Returns what the deploy replaced (its machine line) and the account."""
     token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not token:
         print("❌ Cloudflare token missing.")
