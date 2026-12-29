@@ -18,9 +18,15 @@
        Plantoir wrote (obfuscated), what Remove leaves of it, and the
        PLANTOIR_TOKEN_ENDS: line.
 
-    Run by DeployTokenLauncherContractTests. Prints "N passed, N failed, N
+    Run by DeployTokenLauncherContractTests, one part at a time: every case
+    in one go takes minutes, and a test run stops a test that is silent for
+    two. Without -Part, everything runs. Prints "N passed, N failed, N
     skipped" and exits 1 on any failure.
 #>
+param(
+    [ValidateSet('All', 'Words', 'SettingsNetlify', 'SettingsOtherHosts', 'DeploysNetlify', 'DeploysOtherHosts', 'OldTokensFile', 'StoreAndEndDates', 'SavedTokens', 'PartWayAndGitHub')]
+    [string]$Part = 'All'
+)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $launcher = Join-Path $repo 'deploy.ps1'
@@ -29,6 +35,12 @@ $rules = $sharedRules.deployTokens
 $gitHubPages = $sharedRules.githubPages
 
 $passed = 0; $failed = 0; $skipped = 0
+function Test-Part([string]$Name) { return ($Part -eq 'All') -or ($Part -eq $Name) }
+# A case's part, by its host: a host the contract adds later is in the second one.
+function Test-HostPart([string]$Beginning, [string]$Service) {
+    if ($Service -eq 'netlify') { return (Test-Part ($Beginning + 'Netlify')) }
+    return (Test-Part ($Beginning + 'OtherHosts'))
+}
 function Report([string]$List, [string]$Name, [bool]$Ok, [string]$Detail = '') {
     if ($Ok) { $script:passed++ } else { $script:failed++; Write-Host ("FAIL [{0}] {1}: {2}" -f $List, $Name, $Detail) }
 }
@@ -66,60 +78,62 @@ function Get-AddressesAnswered($Answers, [string]$Account) {
 }
 
 # ---- 1. The pure rules ----
-foreach ($case in $rules.paste.cases) {
-    $got = Get-TidiedToken ([string]$case.pasted)
-    $wantToken = ''; $wantProblem = ''
-    if (Test-Has $case.expect 'token') { $wantToken = [string]$case.expect.token }
-    if (Test-Has $case.expect 'problem') { $wantProblem = [string]$case.expect.problem }
-    Report 'paste.cases' $case.name ([string]::Equals($got.Token, $wantToken, 'Ordinal') -and $got.Problem -ceq $wantProblem) "got '$($got.Token)' '$($got.Problem)'"
-}
-foreach ($case in $rules.endDate.reading.cases) {
-    $status = Get-CloudflareTokenStatusWord ([string]$case.body)
-    $end = Get-CloudflareTokenEnd ([string]$case.body)
-    Report 'endDate.reading.cases' $case.name ($status -ceq [string]$case.expect.status -and $end -ceq [string]$case.expect.endsOn) "got '$status' '$end'"
-}
 $script:answered = @{}
 function Invoke-TokenCheck([string]$Url, [string]$Token) {
     if ($script:answered.ContainsKey($Url)) { return [pscustomobject]@{ Status = $script:answered[$Url].status; Body = $script:answered[$Url].body } }
     throw "asked $Url, which the case does not answer"
 }
-foreach ($case in $rules.check.cases) {
-    $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
-    $script:answered = Get-AddressesAnswered $case.answers $account
-    $got = Get-DeployTokenCheck ([string]$case.service) 'a-made-up-token' $account
-    $words = @($got.Answer, $got.Problem, $got.EndsOn)
-    for ($k = 0; $k -lt 3; $k++) { if (-not $words[$k]) { $words[$k] = '-' } }
-    Report 'check.cases' $case.name (($words -join ' ') -ceq [string]$case.expect) "expected $($case.expect), got $($words -join ' ')"
-}
 $settingsPath = [string]$rules.placeholders.deployingSettings.windows
 function Get-FilledLine([string]$Line, [string]$Service) {
     return $Line.Replace('{service}', $Service).Replace('{deployingSettings}', $settingsPath).Replace('{machine}', 'PC')
 }
-foreach ($entry in $rules.deployTimeRefusals.lines.PSObject.Properties) {
-    foreach ($service in @('Netlify', 'Cloudflare', 'GitHub')) {
-        $said = @(Get-TokenNotSavedLines $entry.Name $service) -join "`n"
-        $want = (Get-FilledLine ([string]$entry.Value[0]) $service) + "`n" + (Get-FilledLine ([string]$entry.Value[1]) $service)
-        Report 'deployTimeRefusals.lines' "$($entry.Name), $service" ($said -ceq $want) "said: $said"
+if (Test-Part 'Words') {
+    foreach ($case in $rules.paste.cases) {
+        $got = Get-TidiedToken ([string]$case.pasted)
+        $wantToken = ''; $wantProblem = ''
+        if (Test-Has $case.expect 'token') { $wantToken = [string]$case.expect.token }
+        if (Test-Has $case.expect 'problem') { $wantProblem = [string]$case.expect.problem }
+        Report 'paste.cases' $case.name ([string]::Equals($got.Token, $wantToken, 'Ordinal') -and $got.Problem -ceq $wantProblem) "got '$($got.Token)' '$($got.Problem)'"
     }
-}
+    foreach ($case in $rules.endDate.reading.cases) {
+        $status = Get-CloudflareTokenStatusWord ([string]$case.body)
+        $end = Get-CloudflareTokenEnd ([string]$case.body)
+        Report 'endDate.reading.cases' $case.name ($status -ceq [string]$case.expect.status -and $end -ceq [string]$case.expect.endsOn) "got '$status' '$end'"
+    }
+    foreach ($case in $rules.check.cases) {
+        $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
+        $script:answered = Get-AddressesAnswered $case.answers $account
+        $got = Get-DeployTokenCheck ([string]$case.service) 'a-made-up-token' $account
+        $words = @($got.Answer, $got.Problem, $got.EndsOn)
+        for ($k = 0; $k -lt 3; $k++) { if (-not $words[$k]) { $words[$k] = '-' } }
+        Report 'check.cases' $case.name (($words -join ' ') -ceq [string]$case.expect) "expected $($case.expect), got $($words -join ' ')"
+    }
+    foreach ($entry in $rules.deployTimeRefusals.lines.PSObject.Properties) {
+        foreach ($service in @('Netlify', 'Cloudflare', 'GitHub')) {
+            $said = @(Get-TokenNotSavedLines $entry.Name $service) -join "`n"
+            $want = (Get-FilledLine ([string]$entry.Value[0]) $service) + "`n" + (Get-FilledLine ([string]$entry.Value[1]) $service)
+            Report 'deployTimeRefusals.lines' "$($entry.Name), $service" ($said -ceq $want) "said: $said"
+        }
+    }
 
-# The page GitHub's token is made on, for each day the contract gives (#669).
-foreach ($case in $gitHubPages.token.link.cases) {
-    # ConvertFrom-Json hands over a day as text on Windows PowerShell 5.1 and
-    # as a date on newer ones.
-    if ($case.today -is [datetime]) { $today = $case.today } else { $today = [datetime]::ParseExact([string]$case.today, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
-    $pairs = @()
-    foreach ($pair in $gitHubPages.token.link.parameters) { $pairs += ([string]$pair[0] + '=' + ([string]$pair[1]).Replace('{days}', [string]$case.days)) }
-    $want = [string]$gitHubPages.token.link.base + '?' + ($pairs -join '&')
-    # Late in the evening, which must not cost a day.
-    $got = Get-GitHubTokenLink $today.AddHours(23)
-    Report 'githubPages.token.link' ('on ' + $today.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) ($got -ceq $want) "got $got"
-}
+    # The page GitHub's token is made on, for each day the contract gives (#669).
+    foreach ($case in $gitHubPages.token.link.cases) {
+        # ConvertFrom-Json hands over a day as text on Windows PowerShell 5.1 and
+        # as a date on newer ones.
+        if ($case.today -is [datetime]) { $today = $case.today } else { $today = [datetime]::ParseExact([string]$case.today, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
+        $pairs = @()
+        foreach ($pair in $gitHubPages.token.link.parameters) { $pairs += ([string]$pair[0] + '=' + ([string]$pair[1]).Replace('{days}', [string]$case.days)) }
+        $want = [string]$gitHubPages.token.link.base + '?' + ($pairs -join '&')
+        # Late in the evening, which must not cost a day.
+        $got = Get-GitHubTokenLink $today.AddHours(23)
+        Report 'githubPages.token.link' ('on ' + $today.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) ($got -ceq $want) "got $got"
+    }
 
-# Step 1 says when the token really ends (ruling 304.6).
-foreach ($case in @(@('2026-12-28', 'after your school year'), @('2027-06-01', 'after your school year'), @('2027-06-02', 'next June'), @('2027-06-30', 'next June'), @('2027-07-01', 'after your school year'))) {
-    $got = Get-GitHubTokenEndWords ([datetime]::ParseExact($case[0], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture))
-    Report 'the end date in words' ('on ' + $case[0]) ($got -ceq $case[1]) "got $got"
+    # Step 1 says when the token really ends (ruling 304.6).
+    foreach ($case in @(@('2026-12-28', 'after your school year'), @('2027-06-01', 'after your school year'), @('2027-06-02', 'next June'), @('2027-06-30', 'next June'), @('2027-07-01', 'after your school year'))) {
+        $got = Get-GitHubTokenEndWords ([datetime]::ParseExact($case[0], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture))
+        Report 'the end date in words' ('on ' + $case[0]) ($got -ceq $case[1]) "got $got"
+    }
 }
 
 # ---- The launcher itself, with stand-ins for the store and the network ----
@@ -284,6 +298,7 @@ function Get-WrongAnswer($Run, $Expect) {
 try {
     # ---- 2a. Settings ----
     foreach ($case in $rules.reachability.cases) {
+        if (-not (Test-HostPart 'Settings' ([string]$case.service))) { continue }
         New-WorkingFolder
         $service = [string]$case.service
         $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
@@ -329,6 +344,7 @@ try {
     }
     foreach ($deployRun in $deployRuns) {
         $case = $deployRun.Case
+        if (-not (Test-HostPart 'Deploys' ([string]$case.service))) { continue }
         $sharesPlans = (Test-Has $case 'plans') -and $case.plans
         New-WorkingFolder
         $service = [string]$case.service
@@ -383,204 +399,212 @@ try {
     $netlifyNo = @{ status = 401; body = '{"code":401,"message":"Access Denied"}' }
     $anAccount = '0123456789abcdef0123456789abcdef'
 
-    foreach ($obfuscated in @($true, $false)) {
-        $shape = 'plain'; if ($obfuscated) { $shape = 'obfuscated' }
+    if (Test-Part 'OldTokensFile') {
+        foreach ($obfuscated in @($true, $false)) {
+            $shape = 'plain'; if ($obfuscated) { $shape = 'obfuscated' }
 
-        New-WorkingFolder
-        Write-OldTokensFile $oldFileToken $obfuscated
-        Set-Answers @{ $netlifyUser = $noAnswer }
-        $status = Invoke-Launcher @('--token', 'status', '--target', 'netlify')
-        $wrong = Get-WrongAnswer $status ([pscustomobject]@{ saved = $true; answer = 'unheard'; endsOn = $null; problem = $null })
-        Report 'oldTokensFile' "$shape, not heard: Settings says it is still there" (-not $wrong) $wrong
-        Write-Inside 'fake\paste' $goodToken
-        $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
-        $ok = $run.Code -eq 1 -and $run.Out.Contains('Plantoir could not reach Netlify to check the saved token') -and -not (Get-Fake 'asked') -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
-        Report 'oldTokensFile' "$shape, not heard: the deploy stops, asks for nothing and keeps the file" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+            New-WorkingFolder
+            Write-OldTokensFile $oldFileToken $obfuscated
+            Set-Answers @{ $netlifyUser = $noAnswer }
+            $status = Invoke-Launcher @('--token', 'status', '--target', 'netlify')
+            $wrong = Get-WrongAnswer $status ([pscustomobject]@{ saved = $true; answer = 'unheard'; endsOn = $null; problem = $null })
+            Report 'oldTokensFile' "$shape, not heard: Settings says it is still there" (-not $wrong) $wrong
+            Write-Inside 'fake\paste' $goodToken
+            $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
+            $ok = $run.Code -eq 1 -and $run.Out.Contains('Plantoir could not reach Netlify to check the saved token') -and -not (Get-Fake 'asked') -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
+            Report 'oldTokensFile' "$shape, not heard: the deploy stops, asks for nothing and keeps the file" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
-        New-WorkingFolder
-        Write-OldTokensFile $oldFileToken $obfuscated
-        Set-Answers @{ $netlifyUser = $netlifyYes }
-        $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
-        $ok = $run.Code -eq 0 -and (Get-Fake 'store-netlify') -ceq $oldFileToken -and -not [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
-        Report 'oldTokensFile' "$shape, accepted: the deploy moves it into the store" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+            New-WorkingFolder
+            Write-OldTokensFile $oldFileToken $obfuscated
+            Set-Answers @{ $netlifyUser = $netlifyYes }
+            $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
+            $ok = $run.Code -eq 0 -and (Get-Fake 'store-netlify') -ceq $oldFileToken -and -not [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
+            Report 'oldTokensFile' "$shape, accepted: the deploy moves it into the store" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
-        New-WorkingFolder
-        Write-OldTokensFile $oldFileToken $obfuscated
-        Set-Answers @{ $netlifyUser = $netlifyYes }
-        Write-Inside 'fake\store-refuses' ''
-        $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
-        $ok = $run.Code -eq 1 -and $run.Out.Contains((Get-FilledLine $rules.deployTimeRefusals.lines.couldNotSave[0] 'Netlify')) -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
-        Report 'oldTokensFile' "$shape, the store refuses it: said, and the file keeps it" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+            New-WorkingFolder
+            Write-OldTokensFile $oldFileToken $obfuscated
+            Set-Answers @{ $netlifyUser = $netlifyYes }
+            Write-Inside 'fake\store-refuses' ''
+            $run = Invoke-Deploy 'netlify' 'ICS3U' '1' ''
+            $ok = $run.Code -eq 1 -and $run.Out.Contains((Get-FilledLine $rules.deployTimeRefusals.lines.couldNotSave[0] 'Netlify')) -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -and -not (Get-Leak $run)
+            Report 'oldTokensFile' "$shape, the store refuses it: said, and the file keeps it" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
-        New-WorkingFolder
-        Write-OldTokensFile $oldFileToken $obfuscated
-        Set-Answers @{ $netlifyUser = $netlifyYes }
-        $null = Invoke-Launcher @('--token', 'remove', '--target', 'netlify')
-        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'status', '--target', 'netlify')) ([pscustomobject]@{ saved = $false; answer = 'notSaved'; endsOn = $null; problem = $null })
-        Report 'oldTokensFile' "$shape, removed: Settings then says there is none" (-not $wrong) $wrong
-    }
-
-    New-WorkingFolder
-    Write-OldTokensFile $oldFileToken $true $true
-    $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'status', '--target', 'netlify')) ([pscustomobject]@{ saved = $false; answer = 'notSaved'; endsOn = $null; problem = $null })
-    Report 'oldTokensFile' 'a key file that does not fit it is no token, not a service that did not answer' (-not $wrong) $wrong
-
-    New-WorkingFolder
-    Write-OldTokensFile $oldFileToken $false
-    Write-Inside $oldTokensFile '{"netlify_token": "old-file-token", "another_service": "kept"}'
-    $null = Invoke-Launcher @('--token', 'remove', '--target', 'netlify')
-    $left = ''; if ([IO.File]::Exists((Join-Path $folder $oldTokensFile))) { $left = [IO.File]::ReadAllText((Join-Path $folder $oldTokensFile)) }
-    Report 'oldTokensFile' 'removing keeps what is not Netlify''s' ($left.Contains('kept') -and -not $left.Contains($oldFileToken)) "left: $left"
-
-    # A removal says it only when it is so.
-    foreach ($service in @('netlify', 'cloudflare', 'github')) {
-        New-WorkingFolder
-        Write-Inside "fake\store-$service" $goodToken
-        Write-Inside 'fake\store-keeps' ''
-        $run = Invoke-Launcher @('--token', 'remove', '--target', $service)
-        Report 'tokenMode' "remove, ${service}: a store that keeps the token is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
-    }
-    New-WorkingFolder
-    Write-OldTokensFile $oldFileToken $false
-    $heldOpen = [IO.File]::Open((Join-Path $folder $oldTokensFile), 'Open', 'Read', 'Read')
-    try { $run = Invoke-Launcher @('--token', 'remove', '--target', 'netlify') } finally { $heldOpen.Dispose() }
-    Report 'tokenMode' 'remove, netlify: an old tokens file another program holds is not called empty' ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
-
-    # The old Netlify place: passed over beside a live marker, and in a course
-    # that is gone. The website it names answers no.
-    foreach ($hasALiveOne in @($true, $false)) {
-        New-WorkingFolder
-        $site = [string]$rules.check.routes.'netlifySite:{id}'
-        $answers = @{ $netlifyUser = $netlifyYes; $site.Replace('{id}', 'old-place-site') = @{ status = 404; body = '{"code":404,"message":"Not Found"}' } }
-        $name = 'an old marker a removed course left behind is not tried'; $asked = 1
-        Write-OldPlaceMarker 'ICS3U/4' 'old-place-site'
-        if ($hasALiveOne) {
-            $name = 'an old marker beside a live one is not tried'; $asked = 2
-            Write-Marker 'netlify' 'ICS3U/4' 'live-site'
-            $answers[$site.Replace('{id}', 'live-site')] = @{ status = 200; body = '{"id":"live-site"}' }
-        } else { [IO.Directory]::Delete((Join-Path $folder 'courses\ICS3U'), $true) }
-        Set-Answers $answers
-        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'save', '--target', 'netlify') $goodToken) ([pscustomobject]@{ saved = $true; answer = 'accepted'; endsOn = $null; problem = $null })
-        if (-not $wrong -and @(Get-Requests).Count -ne $asked) { $wrong = "made $(@(Get-Requests).Count) requests" }
-        Report 'oldMarkerPlace' $name (-not $wrong) $wrong
-    }
-
-    # The end-date line, from the saved token's own check.
-    foreach ($row in @(
-        @{ name = 'a saved token with an end date'; answer = @{ status = 200; body = '{"result":{"status":"active","expires_on":"2027-07-01T00:00:00Z"},"success":true}' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z' },
-        @{ name = 'a saved token with none'; answer = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: cloudflare none' },
-        @{ name = 'a refused token is cleared, and nobody is there to paste another'; answer = @{ status = 401; body = '{"success":false,"errors":[]}' }; exit = 3; line = 'PLANTOIR_TOKEN_ENDS: cloudflare cleared' },
-        @{ name = 'a token that could not be checked says nothing'; answer = $noAnswer; exit = 1; line = '' }
-    )) {
-        New-WorkingFolder
-        Write-Inside 'fake\store-cloudflare' $goodToken
-        Set-Answers @{ $cloudflareVerify = $row.answer }
-        $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount @('--non-interactive')
-        $said = @($run.Out -split "`r?`n" | Where-Object { $_ -like '*PLANTOIR_TOKEN_ENDS:*' }) -join '|'
-        Report 'endDate.marker' $row.name ($run.Code -eq $row.exit -and $said -ceq $row.line -and -not (Get-Leak $run)) "exit $($run.Code), said '$said' in: $($run.Out) $($run.Err)"
-    }
-
-    # Cloudflare's two saves at a deploy, each refused by the store.
-    foreach ($hasAWebsite in @($false, $true)) {
-        New-WorkingFolder
-        $answers = @{ $cloudflareVerify = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' } }
-        $name = 'a Cloudflare paste the store refuses, nothing deployed yet'
-        if ($hasAWebsite) {
-            $name = 'a Cloudflare paste the store refuses, deployed before'
-            Write-Marker 'cloudflare' 'MPM2D/3' 'mpm2d-s3-2026'
-            $answers["https://api.cloudflare.com/client/v4/accounts/$anAccount/pages/projects/mpm2d-s3-2026"] = @{ status = 200; body = '{"success":true}' }
+            New-WorkingFolder
+            Write-OldTokensFile $oldFileToken $obfuscated
+            Set-Answers @{ $netlifyUser = $netlifyYes }
+            $null = Invoke-Launcher @('--token', 'remove', '--target', 'netlify')
+            $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'status', '--target', 'netlify')) ([pscustomobject]@{ saved = $false; answer = 'notSaved'; endsOn = $null; problem = $null })
+            Report 'oldTokensFile' "$shape, removed: Settings then says there is none" (-not $wrong) $wrong
         }
-        Set-Answers $answers
-        Write-Inside 'fake\store-refuses' ''
-        Write-Inside 'fake\paste' $goodToken
-        $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount
-        Report 'storeRefuses' $name ($run.Code -eq 1 -and $run.Out.Contains((Get-FilledLine $rules.deployTimeRefusals.lines.couldNotSave[0] 'Cloudflare')) -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+        New-WorkingFolder
+        Write-OldTokensFile $oldFileToken $true $true
+        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'status', '--target', 'netlify')) ([pscustomobject]@{ saved = $false; answer = 'notSaved'; endsOn = $null; problem = $null })
+        Report 'oldTokensFile' 'a key file that does not fit it is no token, not a service that did not answer' (-not $wrong) $wrong
+
+        New-WorkingFolder
+        Write-OldTokensFile $oldFileToken $false
+        Write-Inside $oldTokensFile '{"netlify_token": "old-file-token", "another_service": "kept"}'
+        $null = Invoke-Launcher @('--token', 'remove', '--target', 'netlify')
+        $left = ''; if ([IO.File]::Exists((Join-Path $folder $oldTokensFile))) { $left = [IO.File]::ReadAllText((Join-Path $folder $oldTokensFile)) }
+        Report 'oldTokensFile' 'removing keeps what is not Netlify''s' ($left.Contains('kept') -and -not $left.Contains($oldFileToken)) "left: $left"
     }
 
-    # --token saved (#1129): the store alone, and no request.
-    foreach ($service in @('netlify', 'cloudflare', 'github')) {
+    if (Test-Part 'StoreAndEndDates') {
+        # A removal says it only when it is so.
+        foreach ($service in @('netlify', 'cloudflare', 'github')) {
+            New-WorkingFolder
+            Write-Inside "fake\store-$service" $goodToken
+            Write-Inside 'fake\store-keeps' ''
+            $run = Invoke-Launcher @('--token', 'remove', '--target', $service)
+            Report 'tokenMode' "remove, ${service}: a store that keeps the token is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
+        }
+        New-WorkingFolder
+        Write-OldTokensFile $oldFileToken $false
+        $heldOpen = [IO.File]::Open((Join-Path $folder $oldTokensFile), 'Open', 'Read', 'Read')
+        try { $run = Invoke-Launcher @('--token', 'remove', '--target', 'netlify') } finally { $heldOpen.Dispose() }
+        Report 'tokenMode' 'remove, netlify: an old tokens file another program holds is not called empty' ($run.Code -eq 1 -and -not $run.Out.Contains('{') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out)"
+
+        # The old Netlify place: passed over beside a live marker, and in a course
+        # that is gone. The website it names answers no.
+        foreach ($hasALiveOne in @($true, $false)) {
+            New-WorkingFolder
+            $site = [string]$rules.check.routes.'netlifySite:{id}'
+            $answers = @{ $netlifyUser = $netlifyYes; $site.Replace('{id}', 'old-place-site') = @{ status = 404; body = '{"code":404,"message":"Not Found"}' } }
+            $name = 'an old marker a removed course left behind is not tried'; $asked = 1
+            Write-OldPlaceMarker 'ICS3U/4' 'old-place-site'
+            if ($hasALiveOne) {
+                $name = 'an old marker beside a live one is not tried'; $asked = 2
+                Write-Marker 'netlify' 'ICS3U/4' 'live-site'
+                $answers[$site.Replace('{id}', 'live-site')] = @{ status = 200; body = '{"id":"live-site"}' }
+            } else { [IO.Directory]::Delete((Join-Path $folder 'courses\ICS3U'), $true) }
+            Set-Answers $answers
+            $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'save', '--target', 'netlify') $goodToken) ([pscustomobject]@{ saved = $true; answer = 'accepted'; endsOn = $null; problem = $null })
+            if (-not $wrong -and @(Get-Requests).Count -ne $asked) { $wrong = "made $(@(Get-Requests).Count) requests" }
+            Report 'oldMarkerPlace' $name (-not $wrong) $wrong
+        }
+
+        # The end-date line, from the saved token's own check.
         foreach ($row in @(
-            @{ name = 'nothing saved'; file = ''; saved = $false; answer = 'notSaved' },
-            @{ name = 'saved'; file = "store-$service"; saved = $true; answer = 'notChecked' },
-            @{ name = 'the store did not answer'; file = 'store-does-not-answer'; saved = $false; answer = 'unheard' }
+            @{ name = 'a saved token with an end date'; answer = @{ status = 200; body = '{"result":{"status":"active","expires_on":"2027-07-01T00:00:00Z"},"success":true}' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z' },
+            @{ name = 'a saved token with none'; answer = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: cloudflare none' },
+            @{ name = 'a refused token is cleared, and nobody is there to paste another'; answer = @{ status = 401; body = '{"success":false,"errors":[]}' }; exit = 3; line = 'PLANTOIR_TOKEN_ENDS: cloudflare cleared' },
+            @{ name = 'a token that could not be checked says nothing'; answer = $noAnswer; exit = 1; line = '' }
         )) {
             New-WorkingFolder
-            if ($row.file) { Write-Inside ('fake\' + $row.file) $goodToken }
-            $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', $service)) ([pscustomobject]@{ saved = $row.saved; answer = $row.answer; endsOn = $null; problem = $null })
-            if (-not $wrong -and @(Get-Requests).Count -ne 0) { $wrong = 'it asked a service' }
-            Report 'tokenMode' "saved, ${service}: $($row.name)" (-not $wrong) $wrong
+            Write-Inside 'fake\store-cloudflare' $goodToken
+            Set-Answers @{ $cloudflareVerify = $row.answer }
+            $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount @('--non-interactive')
+            $said = @($run.Out -split "`r?`n" | Where-Object { $_ -like '*PLANTOIR_TOKEN_ENDS:*' }) -join '|'
+            Report 'endDate.marker' $row.name ($run.Code -eq $row.exit -and $said -ceq $row.line -and -not (Get-Leak $run)) "exit $($run.Code), said '$said' in: $($run.Out) $($run.Err)"
         }
-        New-WorkingFolder
-        Write-Inside 'fake\store-does-not-answer' ''
-        $run = Invoke-Launcher @('--token', 'status', '--target', $service)
-        Report 'tokenMode' "status, ${service}: a store that did not answer is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{')) "exit $($run.Code), said: $($run.Out)"
-    }
-    foreach ($obfuscated in @($true, $false)) {
-        New-WorkingFolder
-        Write-OldTokensFile $oldFileToken $obfuscated
-        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', 'netlify')) ([pscustomobject]@{ saved = $true; answer = 'notChecked'; endsOn = $null; problem = $null })
-        Report 'tokenMode' "saved, netlify: the old tokens file counts (obfuscated: $obfuscated)" (-not $wrong) $wrong
-    }
 
-    # A deploy the app started never asks part-way (deployTokens.partWay).
-    foreach ($service in @('netlify', 'cloudflare', 'github')) {
-        foreach ($wasSaved in @($true, $false)) {
+        # Cloudflare's two saves at a deploy, each refused by the store.
+        foreach ($hasAWebsite in @($false, $true)) {
             New-WorkingFolder
-            $need = 'Netlify token'; $check = $netlifyUser; $no = $netlifyNo
-            if ($service -eq 'cloudflare') { $need = 'Cloudflare token'; $check = $cloudflareVerify; $no = @{ status = 401; body = '{"success":false,"errors":[]}' } }
-            if ($service -eq 'github') { $need = 'GitHub token'; $check = $gitHubUser; $no = @{ status = 401; body = '{"message":"Bad credentials"}' } }
-            Set-Answers @{ $check = $no }
-            if ($wasSaved) { Write-Inside "fake\store-$service" $goodToken }
+            $answers = @{ $cloudflareVerify = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' } }
+            $name = 'a Cloudflare paste the store refuses, nothing deployed yet'
+            if ($hasAWebsite) {
+                $name = 'a Cloudflare paste the store refuses, deployed before'
+                Write-Marker 'cloudflare' 'MPM2D/3' 'mpm2d-s3-2026'
+                $answers["https://api.cloudflare.com/client/v4/accounts/$anAccount/pages/projects/mpm2d-s3-2026"] = @{ status = 200; body = '{"success":true}' }
+            }
+            Set-Answers $answers
+            Write-Inside 'fake\store-refuses' ''
             Write-Inside 'fake\paste' $goodToken
-            $run = Invoke-Deploy $service 'MPM2D' '3' $anAccount @([string]$rules.partWay.flag)
-            $said = $run.Out.Replace("`r`n", "`n")
-            $ok = $run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', $need) + "`n" + $rules.partWay.lines[1] + "`n") -and -not (Get-Fake 'asked') -and -not (Get-Fake "store-$service") -and -not $said.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)
-            Report 'partWay' "$service, a token was saved and refused: $wasSaved" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+            $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount
+            Report 'storeRefuses' $name ($run.Code -eq 1 -and $run.Out.Contains((Get-FilledLine $rules.deployTimeRefusals.lines.couldNotSave[0] 'Cloudflare')) -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
         }
     }
 
-    New-WorkingFolder
-    Set-Answers @{ $cloudflareVerify = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' } }
-    Write-Inside 'fake\store-cloudflare' $goodToken
-    $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' '' @([string]$rules.partWay.flag)
-    $said = $run.Out.Replace("`r`n", "`n")
-    Report 'partWay' 'cloudflare, no Account ID anywhere' ($run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', 'Cloudflare Account ID') + "`n" + $rules.partWay.lines[1] + "`n") -and -not $said.Contains($goodToken)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
-
-    # GitHub Pages at a deploy (#669): a saved token goes on; a paste for the
-    # section's own account is saved; and Undo's version put back is neither
-    # built for nor looked for, and needs its three flags together.
-    $gitHubYes = @{ status = 200; body = '{"login":"Quill","id":583231}' }
-    New-WorkingFolder
-    Set-Answers @{ $gitHubUser = $gitHubYes }
-    Write-Marker 'github' 'ICS3U/1' 'ics3u-s1-2026-quillfeather' '' 'quill'
-    Write-Inside 'fake\paste' $goodToken
-    $run = Invoke-Deploy 'github' 'ICS3U' '1' ''
-    Report 'githubPages' 'a paste for the account the website is in, capitals ignored, is saved' ($run.Code -eq 0 -and (Get-Fake 'store-github') -ceq $goodToken -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
-
-    $versionBefore = '1' * 40; $versionAfter = 'a' * 40
-    New-WorkingFolder
-    Set-Answers @{ $gitHubUser = $gitHubYes }
-    Write-Inside 'fake\store-github' $goodToken
-    Write-Inside 'courses\ICS3U\course_config.json' '{"course_code":"ICS3U"}'
-    $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
-    Report 'githubPages' 'a version put back needs no built site' ($run.Code -eq 0 -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
-
-    $together = '--put-back-version, --replacing and --keep-replaced-in go together, with --target github. Nothing was uploaded.'
-    foreach ($row in @(
-        @{ name = 'without --replacing'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--keep-replaced-in', 'courses\kept') },
-        @{ name = 'without --keep-replaced-in'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter) },
-        @{ name = 'to Netlify'; more = @('--target', 'netlify', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept') }
-    )) {
-        $run = Invoke-Launcher (@('ICS3U', '1') + $row.more)
-        Report 'githubPages' ('a version put back is refused ' + $row.name) ($run.Code -eq 1 -and $run.Out.Contains($together)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+    if (Test-Part 'SavedTokens') {
+        # --token saved (#1129): the store alone, and no request.
+        foreach ($service in @('netlify', 'cloudflare', 'github')) {
+            foreach ($row in @(
+                @{ name = 'nothing saved'; file = ''; saved = $false; answer = 'notSaved' },
+                @{ name = 'saved'; file = "store-$service"; saved = $true; answer = 'notChecked' },
+                @{ name = 'the store did not answer'; file = 'store-does-not-answer'; saved = $false; answer = 'unheard' }
+            )) {
+                New-WorkingFolder
+                if ($row.file) { Write-Inside ('fake\' + $row.file) $goodToken }
+                $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', $service)) ([pscustomobject]@{ saved = $row.saved; answer = $row.answer; endsOn = $null; problem = $null })
+                if (-not $wrong -and @(Get-Requests).Count -ne 0) { $wrong = 'it asked a service' }
+                Report 'tokenMode' "saved, ${service}: $($row.name)" (-not $wrong) $wrong
+            }
+            New-WorkingFolder
+            Write-Inside 'fake\store-does-not-answer' ''
+            $run = Invoke-Launcher @('--token', 'status', '--target', $service)
+            Report 'tokenMode' "status, ${service}: a store that did not answer is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{')) "exit $($run.Code), said: $($run.Out)"
+        }
+        foreach ($obfuscated in @($true, $false)) {
+            New-WorkingFolder
+            Write-OldTokensFile $oldFileToken $obfuscated
+            $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', 'netlify')) ([pscustomobject]@{ saved = $true; answer = 'notChecked'; endsOn = $null; problem = $null })
+            Report 'tokenMode' "saved, netlify: the old tokens file counts (obfuscated: $obfuscated)" (-not $wrong) $wrong
+        }
     }
-    $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', 'main', '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
-    Report 'githubPages' 'a version that is not one is refused' ($run.Code -eq 1 -and $run.Out.Contains('--put-back-version takes a version, 40 letters and digits.')) "exit $($run.Code), said: $($run.Out) $($run.Err)"
 
-    # A token typed where an argument goes is not repeated back.
-    New-WorkingFolder
-    $run = Invoke-Launcher @('--token', 'save', $goodToken, '--target', 'netlify')
-    Report 'tokenMode' 'a token given as an argument is refused and not repeated' ($run.Code -eq 1 -and -not (Get-Leak $run) -and -not $run.Out.Contains('{')) "exit $($run.Code), said: $($run.Out)"
+    if (Test-Part 'PartWayAndGitHub') {
+        # A deploy the app started never asks part-way (deployTokens.partWay).
+        foreach ($service in @('netlify', 'cloudflare', 'github')) {
+            foreach ($wasSaved in @($true, $false)) {
+                New-WorkingFolder
+                $need = 'Netlify token'; $check = $netlifyUser; $no = $netlifyNo
+                if ($service -eq 'cloudflare') { $need = 'Cloudflare token'; $check = $cloudflareVerify; $no = @{ status = 401; body = '{"success":false,"errors":[]}' } }
+                if ($service -eq 'github') { $need = 'GitHub token'; $check = $gitHubUser; $no = @{ status = 401; body = '{"message":"Bad credentials"}' } }
+                Set-Answers @{ $check = $no }
+                if ($wasSaved) { Write-Inside "fake\store-$service" $goodToken }
+                Write-Inside 'fake\paste' $goodToken
+                $run = Invoke-Deploy $service 'MPM2D' '3' $anAccount @([string]$rules.partWay.flag)
+                $said = $run.Out.Replace("`r`n", "`n")
+                $ok = $run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', $need) + "`n" + $rules.partWay.lines[1] + "`n") -and -not (Get-Fake 'asked') -and -not (Get-Fake "store-$service") -and -not $said.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)
+                Report 'partWay' "$service, a token was saved and refused: $wasSaved" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+            }
+        }
+
+        New-WorkingFolder
+        Set-Answers @{ $cloudflareVerify = @{ status = 200; body = '{"result":{"status":"active"},"success":true}' } }
+        Write-Inside 'fake\store-cloudflare' $goodToken
+        $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' '' @([string]$rules.partWay.flag)
+        $said = $run.Out.Replace("`r`n", "`n")
+        Report 'partWay' 'cloudflare, no Account ID anywhere' ($run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', 'Cloudflare Account ID') + "`n" + $rules.partWay.lines[1] + "`n") -and -not $said.Contains($goodToken)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+        # GitHub Pages at a deploy (#669): a saved token goes on; a paste for the
+        # section's own account is saved; and Undo's version put back is neither
+        # built for nor looked for, and needs its three flags together.
+        $gitHubYes = @{ status = 200; body = '{"login":"Quill","id":583231}' }
+        New-WorkingFolder
+        Set-Answers @{ $gitHubUser = $gitHubYes }
+        Write-Marker 'github' 'ICS3U/1' 'ics3u-s1-2026-quillfeather' '' 'quill'
+        Write-Inside 'fake\paste' $goodToken
+        $run = Invoke-Deploy 'github' 'ICS3U' '1' ''
+        Report 'githubPages' 'a paste for the account the website is in, capitals ignored, is saved' ($run.Code -eq 0 -and (Get-Fake 'store-github') -ceq $goodToken -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+        $versionBefore = '1' * 40; $versionAfter = 'a' * 40
+        New-WorkingFolder
+        Set-Answers @{ $gitHubUser = $gitHubYes }
+        Write-Inside 'fake\store-github' $goodToken
+        Write-Inside 'courses\ICS3U\course_config.json' '{"course_code":"ICS3U"}'
+        $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
+        Report 'githubPages' 'a version put back needs no built site' ($run.Code -eq 0 -and $run.Out.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+        $together = '--put-back-version, --replacing and --keep-replaced-in go together, with --target github. Nothing was uploaded.'
+        foreach ($row in @(
+            @{ name = 'without --replacing'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--keep-replaced-in', 'courses\kept') },
+            @{ name = 'without --keep-replaced-in'; more = @('--target', 'github', '--put-back-version', $versionBefore, '--replacing', $versionAfter) },
+            @{ name = 'to Netlify'; more = @('--target', 'netlify', '--put-back-version', $versionBefore, '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept') }
+        )) {
+            $run = Invoke-Launcher (@('ICS3U', '1') + $row.more)
+            Report 'githubPages' ('a version put back is refused ' + $row.name) ($run.Code -eq 1 -and $run.Out.Contains($together)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+        }
+        $run = Invoke-Launcher @('ICS3U', '1', '--target', 'github', '--put-back-version', 'main', '--replacing', $versionAfter, '--keep-replaced-in', 'courses\kept')
+        Report 'githubPages' 'a version that is not one is refused' ($run.Code -eq 1 -and $run.Out.Contains('--put-back-version takes a version, 40 letters and digits.')) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+
+        # A token typed where an argument goes is not repeated back.
+        New-WorkingFolder
+        $run = Invoke-Launcher @('--token', 'save', $goodToken, '--target', 'netlify')
+        Report 'tokenMode' 'a token given as an argument is refused and not repeated' ($run.Code -eq 1 -and -not (Get-Leak $run) -and -not $run.Out.Contains('{')) "exit $($run.Code), said: $($run.Out)"
+    }
 } finally {
     foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name]) }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue

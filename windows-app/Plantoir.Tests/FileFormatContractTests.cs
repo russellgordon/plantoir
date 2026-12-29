@@ -149,6 +149,7 @@ public sealed class FileFormatContractTests : IDisposable
         {
             ["Netlify"] = "netlify",
             ["Cloudflare Pages"] = "cloudflare_pages",
+            ["GitHub Pages"] = "github_pages",
             ["a folder on this computer"] = "local_folder",
         };
 
