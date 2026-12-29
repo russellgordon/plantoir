@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_plots_on_the_site.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_plot_drawing.py test_plots_on_the_site.py test_published_pages_record.py test_quiz_diagrams_on_the_site.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -2817,6 +2817,18 @@ if docker run --rm --network none \
 else
   fail "statistical plots in a built page (scripts/test_plots_on_the_site.py in the image, #1093)"
   cat /tmp/verify_plots_on_the_site.log
+fi
+# The same drawings inside a self-check quiz (#511), on pages the check above's
+# own builder makes, in the image for the same reason.
+if docker run --rm --network none \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_quiz_diagrams_on_the_site.py" /opt/scripts/test_quiz_diagrams_on_the_site.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_plots_on_the_site.py" /opt/scripts/test_plots_on_the_site.py),readonly" \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 -B "/opt/scripts/$(ran_by_name test_quiz_diagrams_on_the_site.py)" >/tmp/verify_quiz_diagrams_on_the_site.log 2>&1; then
+  pass "diagrams, circuits, graphs, statistical plots and Mermaid in a quiz's question, choice and explanation are the very drawings a page without a quiz has, and search and the page's summary read their descriptions, never their lettering or typed lines (scripts/test_quiz_diagrams_on_the_site.py in the image, #511)"
+else
+  fail "diagrams and plots in a self-check quiz (scripts/test_quiz_diagrams_on_the_site.py in the image, #511)"
+  cat /tmp/verify_quiz_diagrams_on_the_site.log
 fi
 # Runnable code's engine (#455) and the site's own KaTeX (#494), by their
 # pins: exactly the five Pyodide files, each matching, with the README that

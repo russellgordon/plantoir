@@ -920,13 +920,7 @@ function withoutAnswers(node: any): any {
     if (classes.includes("plantoir-quiz-answer") || classes.includes("plantoir-quiz-explain")) {
       return null
     }
-    if (
-      node.tagName === "figure" &&
-      (classes.includes("pl-geogebra") ||
-        classes.includes("pl-phet") ||
-        classes.includes("pl-statplot") ||
-        classes.includes("pl-music"))
-    ) {
+    if (node.tagName === "figure" && classes.includes("pl-figure")) {
       // A GeoGebra sketch reads as its description alone (#578 stage 5), as
       // Description - which runs before the sketch's card is put in - read
       // it on every page without a quiz: never the button, the commands or
@@ -937,6 +931,9 @@ function withoutAnswers(node: any): any {
       // (#1093) reads as its title: never its lettering or its numbers.
       // A tune (#679) reads as its description too: never the drawing's
       // lettering, its Play button or its credit line.
+      // A diagram and a graph (#511) read the same way: never the diagram's
+      // lettering, never the lines typed for the graph. Measured: without
+      // this, one quiz anywhere on the page put both in its search text.
       const captions: any[] = []
       for (const child of node.children ?? []) {
         if (child?.type === "element" && child.tagName === "figcaption") {

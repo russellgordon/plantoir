@@ -252,7 +252,11 @@ function setUp(root: HTMLElement, record: (quiz: Quiz, right: boolean) => void, 
   const relayout = () => freeOpenCallouts(root)
 
   const revealExplanations = () => {
+    let holdsMermaid = false
     for (const wrapper of explains) {
+      if (wrapper.hidden && wrapper.querySelector("code.mermaid") !== null) {
+        holdsMermaid = true
+      }
       wrapper.hidden = false
       // Opened as it is shown: the explanation is the point of answering.
       for (const callout of wrapper.querySelectorAll<HTMLElement>(".callout")) {
@@ -262,6 +266,15 @@ function setUp(root: HTMLElement, record: (quiz: Quiz, right: boolean) => void, 
       }
     }
     relayout()
+    if (holdsMermaid) {
+      // Mermaid sizes each box by measuring its words, and words inside a
+      // hidden explanation measure nothing: the diagram came out with no
+      // words in it (#511, measured). Now that they can be measured it is
+      // drawn again, by the event Mermaid's own script redraws on, with the
+      // theme the page has (print.inline.ts asks for a redraw the same way).
+      const theme = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
+      document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }))
+    }
   }
 
   const say = (text: string) => {
