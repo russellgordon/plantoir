@@ -6203,8 +6203,9 @@ what the build does". On the site's side:
   picture made as the page prints. `words.site.printNote` stands under both.
 
 **The rendered check** (section R) has one row, `model`, on the Models page
-(`browser-checks/fixtures/rendered/Models.md`), with three sabotages: no
-viewer, buttons that do nothing, and no picture on paper. The two cubes it
+(`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
+viewer, buttons that do nothing, no picture on paper, and a download link the
+site's router takes. The two cubes it
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 

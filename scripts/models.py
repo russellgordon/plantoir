@@ -368,6 +368,11 @@ def _read_glb(data: bytes) -> dict:
         return not_a_model
     if not isinstance(said, dict):
         return not_a_model
+    for name in ("buffers", "images", "meshes", "extensionsUsed", "extensionsRequired"):
+        if name in said and not isinstance(said[name], list):
+            # Read as a list below, and a fault there would take every model
+            # off the site (build_site._prepare_models).
+            return not_a_model
     if _outside(said.get("buffers")) or _outside(said.get("images")):
         return {"ok": False, "reason": "pointsOutside"}
     packed = rules("files", "packedBy")

@@ -225,6 +225,19 @@ class FileTests(InAFolder):
             with self.subTest(name):
                 self.assertEqual(self.read("a.glb", data), {"ok": False, "reason": reason})
 
+    def test_a_glb_whose_lists_are_not_lists_is_one_problem(self):
+        """Its fault stays its own: the course's other models are shown."""
+        self.put("Media/cube.stl", model_samples.binary_stl())
+        for name in ("buffers", "images", "meshes", "extensionsUsed", "extensionsRequired"):
+            for value in (5, True, {"0": "x"}, None):
+                with self.subTest(name, value=value):
+                    def change(said):
+                        said[name] = value
+                    self.put("Media/odd.glb", model_samples.glb(change))
+                    outcome, _ = self.prepare("![[odd.glb]]\n\n![[cube.stl]]\n")
+                    self.assertEqual(([one["reason"] for one in outcome["problems"]], outcome["shown"]),
+                                     (["notAModel"], 1))
+
     def test_pictures_it_can_be_read_without_are_not_a_problem(self):
         def ktx(said):
             said["extensionsUsed"] = ["KHR_texture_basisu"]
@@ -390,6 +403,18 @@ class SiteTests(unittest.TestCase):
         html = '<figure class="pl-model" data-model-file="Media/phone-stand.stl"></figure>'
         self.assertEqual(site_files.addresses_in_html(html), ["/Media/phone-stand.stl"])
         self.assertIn("node.properties.dataModelFile = model", self.transformer)
+
+    def test_the_download_link_is_left_to_the_browser(self):
+        """The site's router takes every other link: it would go to the file."""
+        start = self.transformer.index('className: ["pl-model-download"]')
+        link = self.transformer[start:self.transformer.index("text(words.download)", start)]
+        self.assertIn("download: name", link)
+        self.assertIn("dataRouterIgnore: true", link)
+
+    def test_a_model_that_does_not_open_gives_the_keyboard_back(self):
+        ending = self.loader[self.loader.index("} finally {"):self.loader.index("// A picture of every open model")]
+        self.assertGreater(ending.index("button.focus({ preventScroll: true })"),
+                           ending.index("button.disabled = false"))
 
     def test_nothing_is_fetched_before_a_press(self):
         opening = self.loader.index("async function openInPlace(")

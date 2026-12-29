@@ -4789,8 +4789,9 @@ every case, and `scripts/check_geogebra_rules_against_the_site.py modelFences
    programs begin a binary file with `solid`, the text kind's own first word.
    GLB: version 2; one whose buffers or images name a file outside itself is
    `pointsOutside`, since nothing may load from elsewhere; one packed with
-   Draco, Meshopt or KTX2 is `packed`, because three.js reads those through a
-   `blob:` worker a published site's policy refuses.
+   Draco, Meshopt or KTX2 is `packed`, because the site carries no
+   reader for them, and two of those readers start a `blob:` worker a
+   published site's policy refuses.
 3. **The manifest**, `quartz/plantoir-models/manifest.json`: for each model
    its file's address on the site, its size in words, its description, colour,
    height, view, picture and download line. `plantoirModels.ts` puts the

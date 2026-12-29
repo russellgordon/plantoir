@@ -103,6 +103,11 @@ async function openInPlace(figure: HTMLElement, button: HTMLButtonElement) {
     button.disabled = false
     figure.classList.remove("pl-model-opening")
     loading.textContent = ""
+    if (hadTheKeyboard && page === pageChanges && !open.has(figure) && document.activeElement === document.body) {
+      // Out of use, the button lost the keyboard; back, it has it again, so
+      // the reader can press once more and does not start from the page's top.
+      button.focus({ preventScroll: true })
+    }
   }
 }
 

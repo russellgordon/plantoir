@@ -245,9 +245,13 @@ export const PlantoirModels: QuartzTransformerPlugin = () => ({
           )
           if (entry.download) {
             const name = entry.model.split("/").pop() ?? ""
+            // Left to the browser: the site's router would fetch the file and
+            // go to its address, and the download and its name would be lost.
             node.children.push(
               element("p", { className: ["pl-model-download"] }, [
-                element("a", { href: `${root}/${model}`, download: name }, [text(words.download)]),
+                element("a", { href: `${root}/${model}`, download: name, dataRouterIgnore: true }, [
+                  text(words.download),
+                ]),
               ]),
             )
           }

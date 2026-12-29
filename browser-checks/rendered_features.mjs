@@ -1188,6 +1188,17 @@ ROW_CHECKS.model = async ({ page, record }) => {
   }
   const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
   if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
+  // Pressed, not only read: a link the site's own router takes goes to the
+  // file's address with the router's progress bar left on the page.
+  const where = page.url()
+  const coming = page.waitForEvent("download", { timeout: 15000 }).catch(() => null)
+  await first.locator(".pl-model-download a").click({ timeout: 15000 })
+  const download = await coming
+  const bars = await page.locator(".navigation-progress").count()
+  if (download === null || download.suggestedFilename() !== "Rendered Check Cube.stl" || bars > 0 || page.url() !== where) {
+    return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${page.url()}` }
+  }
+  await download.cancel()
   await page.emulateMedia({ media: "print" })
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
   const paper = await page.evaluate(() => {
@@ -1202,7 +1213,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
   for (const [index, one] of paper.entries()) {
     if (!one.picture || one.note !== MODELS.words.site.printNote || one.buttons > 0) return { fail: `on paper model ${index + 1} has ${one.picture ? "its picture" : "no picture"}, the note "${one.note}" and ${one.buttons} buttons` }
   }
-  return { ok: "two models opened by a real press, a binary STL that begins with the word solid and a GLB named as a picture is, nothing fetched before; every button changes the picture and Reset puts it back; both print as they stand" }
+  return { ok: "two models opened by a real press, a binary STL that begins with the word solid and a GLB named as a picture is, nothing fetched before; every button changes the picture and Reset puts it back; the download link downloads the file by its own name; both print as they stand" }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.
