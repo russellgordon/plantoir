@@ -168,7 +168,7 @@ public sealed class WebsiteCheckRun
         var results = pages.Select(page => second.TryGetValue(page.Place, out var later)
             ? first[page.Place] with { Items = WebsiteCheckRules.Joining(first[page.Place].Items, later.Items) }
             : first[page.Place]).ToList();
-        stop.ThrowIfCancellationRequested();
+        stop.ThrowIfCancellationRequested();   // a cancelled check writes nothing
         if (results.Count > 0 && !results.Any(result => result.WasReached)) return new WebsiteCheckEnding.NotReached();
 
         var rows = await Task.Run(() => Written(results, request), CancellationToken.None);
