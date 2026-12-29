@@ -36,7 +36,12 @@ public sealed class WebsiteCheckPageTests : IDisposable
     }
 
     /// <summary>Runs the hidden browser over <paramref name="pages"/> and gives what each said, by name.</summary>
-    private Dictionary<string, JsonObject> Checked(IEnumerable<object> pages)
+    private Dictionary<string, JsonObject> Checked(IEnumerable<object> pages) =>
+        Printed(pages).Where(line => line.StartsWith("PAGE ", StringComparison.Ordinal))
+            .Select(line => JsonNode.Parse(line["PAGE ".Length..])!.AsObject()).ToDictionary(page => page["name"]!.ToString());
+
+    /// <summary>Every line the hidden browser's run over <paramref name="pages"/> printed.</summary>
+    private IReadOnlyList<string> Printed(IEnumerable<object> pages)
     {
         Directory.CreateDirectory(_root);
         string list = Path.Combine(_root, "list.json");
@@ -46,42 +51,41 @@ public sealed class WebsiteCheckPageTests : IDisposable
             scripts = Path.Combine(ContractLoader.RepositoryRoot, "website-check"),
             pages,
         }));
-        return GuardProbe.RunWith(new[] { "--website-check", list }).Where(line => line.StartsWith("PAGE ", StringComparison.Ordinal))
-            .Select(line => JsonNode.Parse(line["PAGE ".Length..])!.AsObject()).ToDictionary(page => page["name"]!.ToString());
+        return GuardProbe.RunWith(new[] { "--website-check", list });
     }
 
     private static string Described(JsonNode item, string outcome) =>
         $"{item["kind"]} {item["number"]} {outcome} {item["language"]} {item["line"] ?? 0} {item["text"]} {item["host"]}";
 
+    /// <summary>Writes and serves the saved page <paramref name="one"/>, and gives the probe's own words for it.</summary>
+    private object Served(JsonNode one, int index)
+    {
+        string folder = Path.Combine(_root, "page" + index);
+        WebsiteCheckCourse.Write(Path.Combine(folder, "index.html"),
+            "<!doctype html><html><head><meta charset=\"utf-8\"><script src=\"./postscript.js\"></script></head>"
+            + $"<body><article>{one["body"]}</article></body></html>");
+        WebsiteCheckCourse.Write(Path.Combine(folder, "postscript.js"), "");
+        foreach (var (path, text) in one["files"]!.AsObject()) WebsiteCheckCourse.Write(Path.Combine(folder, path), text!.ToString());
+        foreach (var (path, text) in one["filesBase64"]!.AsObject())
+        {
+            WebsiteCheckCourse.Write(Path.Combine(folder, path), "");
+            File.WriteAllBytes(Path.Combine(folder, path), Convert.FromBase64String(text!.ToString()));
+        }
+        return new
+        {
+            name = one["name"]!.ToString(),
+            address = Serve(folder).AbsoluteUri,
+            seconds = one["runsOutOfTime"]?.GetValue<bool>() == true ? 3 : 20,
+            secondsBeforeAskingForFiles = 0.2,
+            videoHostAnswers = one["videoHostAnswers"]?.GetValue<int>(),
+        };
+    }
+
     [Fact]
     public void EverySavedPageIsJudgedAsItIs()
     {
         var cases = Cases;
-        var pages = new List<object>();
-        foreach (var (one, index) in cases.Select((one, index) => (one!, index)))
-        {
-            string folder = Path.Combine(_root, "page" + index);
-            WebsiteCheckCourse.Write(Path.Combine(folder, "index.html"),
-                "<!doctype html><html><head><meta charset=\"utf-8\"><script src=\"./postscript.js\"></script></head>"
-                + $"<body><article>{one["body"]}</article></body></html>");
-            WebsiteCheckCourse.Write(Path.Combine(folder, "postscript.js"), "");
-            foreach (var (path, text) in one["files"]!.AsObject()) WebsiteCheckCourse.Write(Path.Combine(folder, path), text!.ToString());
-            foreach (var (path, text) in one["filesBase64"]!.AsObject())
-            {
-                WebsiteCheckCourse.Write(Path.Combine(folder, path), "");
-                File.WriteAllBytes(Path.Combine(folder, path), Convert.FromBase64String(text!.ToString()));
-            }
-            pages.Add(new
-            {
-                name = one["name"]!.ToString(),
-                address = Serve(folder).AbsoluteUri,
-                seconds = one["runsOutOfTime"]?.GetValue<bool>() == true ? 3 : 20,
-                secondsBeforeAskingForFiles = 0.2,
-                videoHostAnswers = one["videoHostAnswers"]?.GetValue<int>(),
-            });
-        }
-
-        var said = Checked(pages);
+        var said = Checked(cases.Select((one, index) => Served(one!, index)).ToList());
         var wrong = new List<string>();
         foreach (var one in cases.Select(one => one!))
         {
@@ -96,6 +100,33 @@ public sealed class WebsiteCheckPageTests : IDisposable
         }
         Assert.True(cases.Count >= 25, $"only {cases.Count} saved pages");
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>
+    /// The judgements are made in the page's own frame. One saved page of its
+    /// own: were they made nowhere, every page above would run to its limit,
+    /// and all of them together take longer than a proof run waits for a test.
+    /// </summary>
+    [Fact]
+    public void TheJudgementsAreMadeInThePageItself()
+    {
+        const string name = "a diagram drawn";
+        var one = Cases.Single(saved => saved!["name"]!.ToString() == name)!;
+        var item = Assert.Single(Checked(new[] { Served(one, 0) })[name]["items"]!.AsArray());
+        Assert.Equal("diagram", item!["kind"]!.ToString());
+        Assert.Equal(WebsiteCheckOutcome.Ok, WebsiteCheckRules.OutcomeOf(item["state"]!.ToString()));
+    }
+
+    /// <summary>Cancel holds while the browser itself is being made, too: the check waits for it no longer, and opens no page.</summary>
+    [Fact]
+    public void ACheckCancelledWhileItsBrowserIsMadeOpensNoPage()
+    {
+        var printed = Printed(new object[]
+        {
+            new { name = "cancelled", address = "http://127.0.0.1:9/", seconds = 20, secondsBeforeAskingForFiles = 0.2, stopped = true },
+        });
+        Assert.Contains("STOPPED cancelled", printed);
+        Assert.DoesNotContain(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
     }
 
     /// <summary>A page the website answers with an error is unknown, never broken; an address nothing answers was not reached.</summary>

@@ -651,14 +651,15 @@ public class ProblemsTabUiTests
         Assert.False(File.Exists(answered));
     }
 
-    /// <summary>What a build leaves that found one new problem, in the course <see cref="LinksChecklistUiTests.WriteCourseWithAnOffer"/> writes: with it the section has tabs.</summary>
+    /// <summary>What a build leaves that found one new problem, in the course <see cref="LinksChecklistUiTests.WriteCourseWithAnOffer"/> writes: with it the section has tabs.
+    /// On the class students can see: a link on a hidden page is no problem from the moment the page is hidden (#1222), and leaves no line and no tab.</summary>
     private static void SeedOneNewProblem(string workspace)
     {
         const string Course = LinksChecklistUiTests.Code;
-        string id = $"linksIntoHiddenPages|{LinksChecklistUiTests.ClassPlace}|{LinksChecklistUiTests.WorksheetPlace}";
+        string id = $"linksIntoHiddenPages|{LinksChecklistUiTests.ShownClassPlace}|{LinksChecklistUiTests.WorksheetPlace}";
         var row = new JsonObject
         {
-            ["id"] = id, ["kind"] = "linksIntoHiddenPages", ["page"] = LinksChecklistUiTests.ClassPlace, ["reason"] = "",
+            ["id"] = id, ["kind"] = "linksIntoHiddenPages", ["page"] = LinksChecklistUiTests.ShownClassPlace, ["reason"] = "",
             ["item"] = "a link", ["sentence"] = "A page links to a hidden page.", ["detail"] = "", ["fixable"] = false,
             ["prompt"] = "p", ["from"] = "build", ["firstSeen"] = "2026-09-30T12:00:00Z", ["lastSeen"] = "2026-09-30T12:00:00Z",
         };

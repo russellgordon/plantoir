@@ -176,4 +176,21 @@ public sealed class WebsiteCheckRunTests
             await Ending(new WebsiteCheckRun(), course.Request(), new WebsiteCheckStandIn { IsConnected = false }.Tools()));
         Assert.Equal(new[] { WebsiteCheckWording.NothingToCheck }, WebsiteCheckWording.Summary(ended.Checked, ended.Problems, ended.NotChecked));
     }
+
+    /// <summary>Two sections checked at once never have one browser profile between them, for each clears its own as it begins.</summary>
+    [Fact]
+    public void EachCheckHasAProfileToItself()
+    {
+        string first = WebsiteCheckProfiles.Take(tries: 0), other = WebsiteCheckProfiles.Take(tries: 0), again = WebsiteCheckProfiles.Take(tries: 1);
+        try
+        {
+            Assert.Equal(3, new HashSet<string> { first, other, again }.Count);
+            WebsiteCheckProfiles.GiveBack(first);
+            Assert.Equal(first, WebsiteCheckProfiles.Take(tries: 0));   // a name given back is used again
+        }
+        finally
+        {
+            foreach (string name in new[] { first, other, again }) WebsiteCheckProfiles.GiveBack(name);
+        }
+    }
 }

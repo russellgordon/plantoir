@@ -20546,11 +20546,13 @@ heading, and the contract's `websiteCheck`. What is Windows' own:
 - **One set of judgements.** `website-check\` is bundled beside the app
   (`Plantoir.csproj`), not in `Toolchain`: it runs in the app's browser and goes
   in no working folder. The Core half is `Plantoir.Core/Models/WebsiteCheck/`,
-  file for file as the mac's.
+  file for file as the mac's, and the profiles' names.
 - **`WebsiteCheckBrowser`** is a WebView2 whose parent is `HWND_MESSAGE`, on the
   previews' environment, in an InPrivate profile of its own: no window, nothing
-  drawn, silent, and unable to ask or open anything. A second try has another
-  profile, so nothing of the first. It is told that it is visible, since a
+  drawn, silent, and unable to ask or open anything. Each try of each check has
+  a profile to itself (`WebsiteCheckProfiles`), so a second try has nothing of
+  the first and two sections checked at once clear nothing of each other's.
+  Making the browser ends with Cancel and has a page's limit. It is told that it is visible, since a
   hidden WebView2 has its timers slowed. A page's status is known only when its
   navigation completes; `ContentLoading` says that something answered.
 - **`ExecuteScriptAsync` runs a script in the page's own frame**, but

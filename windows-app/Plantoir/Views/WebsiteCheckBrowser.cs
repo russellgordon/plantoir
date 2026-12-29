@@ -27,7 +27,7 @@ namespace Plantoir.Views;
 /// <para>Compiled twice, like <c>GuardedSite</c>: here, and by
 /// <c>Plantoir.GuardProbe</c>, which runs the saved pages of
 /// <c>browser-checks/fixtures/website-check-pages.json</c> through it. The two
-/// flavours of the WebView2 library differ only in <see cref="NewControllerAsync"/>
+/// flavours of the WebView2 library differ only in <see cref="AskForAControllerAsync"/>
 /// (<c>PLANTOIR_GUARD_PROBE</c>).</para>
 ///
 /// <para>On the interface thread throughout, which every one of these calls needs.</para>
@@ -52,8 +52,8 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
 
     // ---- Stored properties ---------------------------------------------------------------------
 
-    /// <summary>Each try's own InPrivate profile, so a second try has nothing of the first.</summary>
-    public const string FirstProfile = "website-check", AgainProfile = "website-check-again";
+    /// <summary>How long the browser itself may take to start, to make one page's view, or to clear a profile: as long as a page may.</summary>
+    private static readonly TimeSpan ForTheBrowser = TimeSpan.FromSeconds(WebsiteCheckRules.SecondsForAPage);
 
     private const int Width = 1280, Height = 900;
 
@@ -82,37 +82,58 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
     public async Task<IWebsiteCheckPages?> OpenAsync(int tries, CancellationToken stop)
     {
         if (_scripts is null) return null;
+        string profile = WebsiteCheckProfiles.Take(tries);
         CoreWebView2Controller? keeper = null;
         try
         {
-            var environment = await _environment();
-            string profile = tries == 0 ? FirstProfile : AgainProfile;
+            var environment = await InTime(_environment(), stop);
             // Held open for as long as the pages are, so that they share what
             // they fetch; InPrivate, so nothing of them is kept on the disk.
-            keeper = await NewControllerAsync(environment, profile);
-            await keeper.CoreWebView2.Profile.ClearBrowsingDataAsync();
+            keeper = await NewControllerAsync(environment, profile, stop);
+            await InTime(Cleared(keeper.CoreWebView2.Profile), stop);
             return new Pages(this, _scripts, environment, profile, keeper);
         }
         catch (Exception)
         {
             CloseQuietly(keeper);
+            WebsiteCheckProfiles.GiveBack(profile);
             return null;   // no page can be opened: each is one that could not be checked
         }
     }
 
-    private async Task<CoreWebView2Controller> NewControllerAsync(CoreWebView2Environment environment, string profile)
+    /// <summary>
+    /// What the browser was asked for, once it has answered. Cancel ends the
+    /// wait at once, and a browser that never answers ends it at the limit, so
+    /// neither can leave a check that never ends.
+    /// </summary>
+    private static Task<T> InTime<T>(Task<T> asked, CancellationToken stop) => asked.WaitAsync(ForTheBrowser, stop);
+
+    private static async Task<bool> Cleared(CoreWebView2Profile profile)
+    {
+        await profile.ClearBrowsingDataAsync();
+        return true;
+    }
+
+    /// <summary>A view that comes after nobody waits for it any longer is closed as it comes.</summary>
+    private static async Task CloseWhenItComes(Task<CoreWebView2Controller> coming)
+    {
+        try { CloseQuietly(await coming); }
+        catch (Exception) { }   // it never came
+    }
+
+    private async Task<CoreWebView2Controller> NewControllerAsync(CoreWebView2Environment environment, string profile, CancellationToken stop)
     {
         var options = environment.CreateCoreWebView2ControllerOptions();
         options.IsInPrivateModeEnabled = true;
         options.ProfileName = profile;
-#if PLANTOIR_GUARD_PROBE
-        var controller = await environment.CreateCoreWebView2ControllerAsync(_arrangement.Parent, options);
-        controller.Bounds = new System.Drawing.Rectangle(0, 0, Width, Height);
-#else
-        var parent = CoreWebView2ControllerWindowReference.CreateFromWindowHandle(unchecked((ulong)_arrangement.Parent));
-        var controller = await environment.CreateCoreWebView2ControllerAsync(parent, options);
-        controller.Bounds = new Windows.Foundation.Rect(0, 0, Width, Height);
-#endif
+        var coming = AskForAControllerAsync(environment, options);
+        CoreWebView2Controller controller;
+        try { controller = await InTime(coming, stop); }
+        catch (Exception)
+        {
+            _ = CloseWhenItComes(coming);
+            throw;
+        }
         controller.IsVisible = _arrangement.IsVisible;
         // Before the first page: nothing may sound, ask or open anything out of the teacher's sight.
         var core = controller.CoreWebView2;
@@ -125,6 +146,19 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
         core.PermissionRequested += (_, asked) => asked.State = CoreWebView2PermissionState.Deny;
         core.BasicAuthenticationRequested += (_, asked) => asked.Cancel = true;
         core.ClientCertificateRequested += (_, asked) => { asked.Cancel = true; asked.Handled = true; };
+        return controller;
+    }
+
+    private async Task<CoreWebView2Controller> AskForAControllerAsync(CoreWebView2Environment environment, CoreWebView2ControllerOptions options)
+    {
+#if PLANTOIR_GUARD_PROBE
+        var controller = await environment.CreateCoreWebView2ControllerAsync(_arrangement.Parent, options);
+        controller.Bounds = new System.Drawing.Rectangle(0, 0, Width, Height);
+#else
+        var parent = CoreWebView2ControllerWindowReference.CreateFromWindowHandle(unchecked((ulong)_arrangement.Parent));
+        var controller = await environment.CreateCoreWebView2ControllerAsync(parent, options);
+        controller.Bounds = new Windows.Foundation.Rect(0, 0, Width, Height);
+#endif
         return controller;
     }
 
@@ -145,7 +179,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
             try
             {
-                controller = await browser.NewControllerAsync(environment, profile);
+                controller = await browser.NewControllerAsync(environment, profile, stop);
                 over.CancelAfter(browser._arrangement.ForAPage);
                 return await new OnePage(controller.CoreWebView2, scripts, browser._reaching, browser._arrangement, over.Token).CheckAsync(page);
             }
@@ -161,7 +195,11 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             }
         }
 
-        public void Dispose() => CloseQuietly(keeper);
+        public void Dispose()
+        {
+            CloseQuietly(keeper);
+            WebsiteCheckProfiles.GiveBack(profile);
+        }
     }
 
     // ---- One page ----------------------------------------------------------------------------------------------

@@ -19,7 +19,9 @@ namespace Plantoir.GuardProbe;
 /// browser is told, both to be measured against each other. Each page is
 /// <c>{name, address, seconds, secondsBeforeAskingForFiles, videoHostAnswers}</c>;
 /// <c>videoHostAnswers</c> is a number, or null for no answer, or <c>"real"</c>
-/// to ask YouTube or Vimeo themselves.</para>
+/// to ask YouTube or Vimeo themselves. One with <c>stopped</c> true is asked
+/// for by a check that was cancelled already, and prints <c>STOPPED name</c>
+/// when no browser is opened for it.</para>
 /// <para>Printed for each page: <c>PAGE {name, reached, couldNotBeChecked,
 /// leftOut, seconds, items}</c>, as JSON on one line.</para>
 /// </remarks>
@@ -60,10 +62,11 @@ internal static class WebsiteCheckProbe
                 var browser = new WebsiteCheckBrowser(() => Task.FromResult(environment),
                                                       core => core.Settings.IsReputationCheckingRequired = false, scripts, reaching, arrangement);
                 var took = Stopwatch.StartNew();
-                using var pages = await browser.OpenAsync(tries: 0, CancellationToken.None);
+                bool isStopped = page["stopped"]?.GetValue<bool>() == true;
+                using var pages = await browser.OpenAsync(tries: 0, new CancellationToken(canceled: isStopped));
                 if (pages is null)
                 {
-                    say("ERROR no browser for " + name);
+                    say((isStopped ? "STOPPED " : "ERROR no browser for ") + name);
                     continue;
                 }
                 var result = await pages.CheckAsync(new WebsiteCheckPlan.Page(name, new Uri(page["address"]!.GetValue<string>())), CancellationToken.None);
