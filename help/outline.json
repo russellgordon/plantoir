@@ -2247,7 +2247,8 @@
      "opensFrom": [
       "sheet: CredentialRequestSheet (teacherSurname)",
       "sheet: CredentialRequestSheet (siteName)",
-      "sheet: CredentialRequestSheet (siteNameConflict)"
+      "sheet: CredentialRequestSheet (siteNameConflict)",
+      "sheet: CredentialRequestSheet (repositoryNameConflict)"
      ],
      "assistant": false,
      "needsPictures": true,

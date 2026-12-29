@@ -449,15 +449,20 @@ class WhatStopsADeploy(WithAFakeGitHub):
         self.hub.login = "someone-else"
         status, out = self.run_deploy()
         self.assertStoppedBy("anotherAccount", status, out)
-        self.assertIn("GitHub account Quill, and your token is for someone-else", out)
+        self.assertIn("Your token is for another GitHub account, someone-else.", out)
         self.assertEqual(len(self.hub.repositories), 1)
 
     def test_a_repository_plantoir_did_not_make_is_never_touched(self):
         theirs = self.hub.make(f"ics3u-s1-{deploy.NOW.year}-quillfeather")
-        self.assertStoppedBy("nameTaken", *self.run_deploy())
-        self.assertIsNone(theirs["head"])
-        self.assertFalse(theirs["pages"])
-        self.assertFalse((self.course / ".github_sites").exists())
+        for flags in ([], ["--non-interactive"]):  # Nobody at a terminal, and nobody at all.
+            with self.subTest(flags=flags):
+                status, out = self.run_deploy(*flags)
+                self.assertEqual(status, deploy.NEEDS_AN_ANSWER, out)
+                self.assertIn(RULES["nameTaken"]["sheet"]["explanation"], out)
+                self.assertEqual(self.hub.only(), theirs, "the next name is not taken by itself")
+                self.assertIsNone(theirs["head"])
+                self.assertFalse(theirs["pages"])
+                self.assertFalse((self.course / ".github_sites").exists())
 
     def test_nor_one_made_since_with_a_recorded_name(self):
         self.deployed()
@@ -465,9 +470,73 @@ class WhatStopsADeploy(WithAFakeGitHub):
         self.hub.repositories.clear()
         theirs = self.hub.make(name)
         before = self.record()
-        self.assertStoppedBy("nameTaken", *self.run_deploy())
+        self.assertEqual(self.run_deploy()[0], deploy.NEEDS_AN_ANSWER)
         self.assertIsNone(theirs["head"])
         self.assertEqual(self.record(), before)
+        status, out, _ = self.deploy_answering("")
+        self.assertEqual(status, 0, out)
+        self.assertIsNone(theirs["head"])
+        self.assertEqual(self.record()["name"], name + "-2")
+        self.assertNotIn("has been made again", out)
+        self.assertStoppedBy("nameTaken", *self.put_back_with_the_record(before))
+
+    def put_back_with_the_record(self, record):
+        """Undo Deploy asks nobody anything, so there the name stops it."""
+        (self.course / ".github_sites" / "section1.json").write_text(json.dumps(record))
+        return self.run_deploy("--put-back-version", "a" * 40, "--replacing", "b" * 40, "--keep-replaced-in", str(self.kept))
+
+    def deploy_answering(self, *answers):
+        """(exit status, what was printed, the prompts), run by the app, with
+        these answers typed; EOFError stands for the end of the input."""
+        prompts = []
+        waiting = list(answers)
+
+        def typed(words):
+            prompts.append(words)
+            answer = waiting.pop(0)
+            if answer is EOFError:
+                raise EOFError
+            return answer
+        with mock.patch("builtins.input", typed), mock.patch("sys.stdin.isatty", return_value=True), \
+                mock.patch.dict(os.environ, {"PLANTOIR_RUN_BY_APP": "1"}):
+            status, out = self.run_deploy()
+        self.assertEqual(waiting, [], "an answer was never asked for")
+        return status, out, prompts
+
+    def test_a_taken_name_is_asked_about_until_one_is_free(self):
+        rules = RULES["nameTaken"]
+        name = f"ics3u-s1-{deploy.NOW.year}-quillfeather"
+        theirs = [self.hub.make(taken) for taken in (name, name + "-2", "maple-ics3u")]
+        # Enter takes the one filled in; the second answer is tidied.
+        status, out, prompts = self.deploy_answering("", " Maple_ICS3U ", "")
+        self.assertEqual(status, 0, out)
+        asked = [(name, name + "-2"), (name + "-2", name + "-3"), ("maple-ics3u", "maple-ics3u-2")]
+        self.assertEqual(prompts, [f"{rules['question']} [{suggested}]: " for _, suggested in asked])
+        marker = "PLANTOIR_QUESTION: repositoryNameConflict "
+        lines = [json.loads(line[len(marker):]) for line in out.splitlines() if line.startswith(marker)]
+        self.assertEqual(lines, [{"taken": taken, "suggested": suggested} for taken, suggested in asked])
+        self.assertEqual(self.record()["name"], "maple-ics3u-2")
+        self.assertIn("https://quill.github.io/maple-ics3u-2/", out)
+        self.assertTrue(all(one["head"] is None and not one["pages"] for one in theirs))
+        self.deployed()  # Recorded, so nobody is asked again.
+
+    def test_backing_out_of_the_question_makes_nothing(self):
+        theirs = self.hub.make(f"ics3u-s1-{deploy.NOW.year}-quillfeather")
+        for answer in ("q", EOFError):
+            with self.subTest(answer=answer):
+                status, out, _ = self.deploy_answering(answer)
+                self.assertEqual(status, 1, out)
+                self.assertIn(RULES["nameTaken"]["cancelled"], out)
+                self.assertEqual(self.hub.only(), theirs)
+                self.assertFalse((self.course / ".github_sites").exists())
+
+    def test_the_word_roll_over_chose_goes_when_the_name_does(self):
+        folder = self.course / ".github_sites"
+        folder.mkdir()
+        (folder / "section1.address.json").write_text('{"name": "ics3u-maple", "word": "maple"}')
+        self.hub.make("ics3u-maple")
+        self.assertEqual(self.deploy_answering("ics3u-other")[0], 0)
+        self.assertNotIn("word", self.record())
 
     def test_githubs_limit_on_requests_is_not_a_bad_token(self):
         for answer in (refused(403, "API rate limit exceeded", **{"X-RateLimit-Remaining": "0"}),
@@ -817,6 +886,58 @@ class TheRules(WithAFakeGitHub):
         pairs = "&".join(f"{name}={value}" for name, value in link["parameters"])
         self.assertEqual(link["example"], f"{link['base']}?{pairs}".replace("{days}", str(link["cases"][0]["days"])))
 
+        self.assertIn(["name", "Class%20websites"], link["parameters"])
+
+    def test_the_step_for_a_token_that_ends_in_june(self):
+        """Ruling 304.6. By the end date, not the month it is made in."""
+        for case in RULES["token"]["link"]["cases"]:
+            ends = datetime.date.fromisoformat(case["today"]) + datetime.timedelta(days=case["days"])
+            self.assertEqual((str(ends), ends.month == 6), (case["ends"], case["endsInJune"]), case["today"])
+        words = RULES["words"]
+        self.assertEqual(words["sheetFirstStepWhenItEndsInJune"],
+                         words["sheetSteps"][0].replace("after your school year", "next June"))
+
+    def test_every_failure_has_three_parts(self):
+        """Ruling 304.5: what went wrong, the likely cause, what to do."""
+        failures = {key: value for key, value in RULES["failures"].items() if key != "note"}
+        for key, value in failures.items():
+            with self.subTest(key=key):
+                lines = value["lines"] + value.get("after", [])
+                self.assertEqual(len(lines), 3)
+                self.assertTrue(lines[0].startswith("❌ "))
+                self.assertTrue(all(re.match(r"   \S", line) for line in lines[1:]))
+        self.assertEqual(set(failures) - set(RULES["failuresNotYetConfirmed"]),
+                         {"tokenRefused", "tokenCannotDoThis", "didNotAnswer", "neverCameUp", "nameTaken"})
+
+    def test_the_words_the_owner_approved(self):
+        """Page forty-one, 5a and 8a, letter for letter."""
+        def said(key):
+            return "\n".join(line.replace("❌ ", "").strip() for line in RULES["failures"][key]["lines"])
+        self.assertEqual(RULES["progress"]["waiting"].strip(),
+                         "Waiting for GitHub to put the new version up. This takes about a minute…")
+        self.assertEqual(said("tokenRefused"), """GitHub did not accept your token, so nothing was deployed.
+The token has probably reached its end date, or it was deleted on GitHub.
+In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again.""")
+        self.assertEqual(said("tokenCannotDoThis"), """Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.
+“All repositories” was probably not chosen when the token was made.
+In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again.""")
+        self.assertEqual(said("didNotAnswer"), """GitHub did not answer, so nothing was deployed.
+This computer may be offline, or GitHub may be having trouble.
+Check your internet connection, then choose Deploy again.""")
+        self.assertEqual(said("neverCameUp"), """GitHub has the new website, but had not put it up after {minutes} minutes.
+GitHub may be having trouble. The new version may still appear by itself.
+Look at the website later. If the new version is not there, choose Deploy again.""")
+        shared = json.loads((REPO / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))
+        self.assertEqual(shared["undo"]["wording"]["undoRollOverNewWebsiteAlsoDeleted"]["github_pages"],
+                         "Its repository on GitHub will be deleted too, with anything you added to it.")
+
+    def test_every_case_of_the_name_filled_in(self):
+        for case in RULES["nameTaken"]["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(deploy.another_repository_name(case["tried"]), case["suggested"])
+                self.assertLessEqual(len(case["suggested"]), 58)
+        self.assertEqual(max(len(case["suggested"]) for case in RULES["nameTaken"]["cases"]), 58)
+
     def test_the_ten_minutes_cases_follow_their_rule(self):
         for case in RULES["tenMinutesCases"]:
             line = json.loads(case["line"].split(": ", 1)[1])
@@ -919,17 +1040,22 @@ class TheLauncher(unittest.TestCase):
         self.folder.answer({"githubUser": {"status": 200, "body": '{"login": "Quill"}'}})
 
     def test_the_link_in_the_steps_is_the_contracts(self):
-        function = tokens_harness._cut_from_deploy_sh("github_token_link")
+        function = "".join(tokens_harness._cut_from_deploy_sh(f"github_token_{part}") for part in ("days", "link", "ends"))
         for case in RULES["token"]["link"]["cases"]:
             said = subprocess.run(["/bin/bash", "-c", function + f'\ngithub_token_link {case["today"]}'],
                                   capture_output=True, text=True, check=True).stdout.strip()
             wanted = RULES["token"]["link"]["example"].replace("expires_in=215", f'expires_in={case["days"]}')
             self.assertEqual(said, wanted, case["today"])
+            ends = subprocess.run(["/bin/bash", "-c", function + f'\ngithub_token_ends {case["today"]}'],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(ends, "next June" if case["endsInJune"] else "after your school year", case["today"])
 
     def test_the_steps_say_the_sheets_sentences(self):
         code, out, err = self.run_launcher("--non-interactive")
         self.assertEqual(code, 3, out + err)
         printed = " ".join(out.split())
+        self.assertRegex(printed, "already filled in, with an end date (after your school year|next June)[.] After that date, "
+                                  "deploys stop until you make a new token[.]")
         for sentence in RULES["words"]["sheetExplanation"] + [RULES["words"]["sheetTitle"]] + RULES["words"]["sheetSteps"][1:4]:
             self.assertIn(sentence, printed)
 

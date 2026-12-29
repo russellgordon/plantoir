@@ -1115,6 +1115,10 @@
         "prompt" : "Choose a different Netlify site name (or 'q' to cancel):"
       },
       {
+        "expectRequest" : "repositoryNameConflict",
+        "prompt" : "Choose a different GitHub repository name (or 'q' to cancel):"
+      },
+      {
         "expectRequest" : "",
         "prompt" : "Select folders/files to HIDE (comma-separated numbers):"
       },
@@ -1184,6 +1188,11 @@
         "expectLink" : "",
         "expectSecret" : false,
         "name" : "siteNameConflict"
+      },
+      {
+        "expectLink" : "",
+        "expectSecret" : false,
+        "name" : "repositoryNameConflict"
       },
       {
         "expectLink" : "",
@@ -1794,11 +1803,6 @@
         "why" : "GitHub #716, Netlify's saved token: the same rule and the same two lines, so the two destinations behave alike. Captured 2026-11-01 the same way."
       },
       {
-        "expect" : "Plantoir could not reach GitHub to check the saved token, so this section was not deployed there. The token is still saved. Check that this computer is online, then try again in a few minutes.",
-        "output" : "🕒 Host timezone offset: -0500\n❌ Plantoir could not reach GitHub to check the saved token, so this section was not deployed there.\n   The token is still saved. Check that this computer is online, then try again in a few minutes.",
-        "why" : "GitHub Pages (#669): the same rule and the same two lines as the other two."
-      },
-      {
         "expect" : "That token cannot reach this section's existing Netlify website, so it was not saved as your token. It may belong to another Netlify account: paste one from the account this section was deployed with. If the website was deleted on purpose, save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying.",
         "output" : "🕒 Host timezone offset: -0500\n\nConnect to Netlify.\n\nPaste Netlify token: \n❌ That token cannot reach this section's existing Netlify website, so it was not saved as your token.\n   It may belong to another Netlify account: paste one from the account this section was deployed with. If the website was deleted on purpose, save the token with Change Token… in Plantoir ▸ Settings ▸ Deploying.",
         "why" : "GitHub #696, the second ruling and review MUST 1: a token pasted at a deploy is tried against the section's own website before it is saved, and a token from another account is refused. Before #696 the deploy went on and deploy.py made a new site at a new address. The two lines are shared-rules.json -> deployTokens.deployTimeRefusals.lines.tokenCannotReachSite, lifted and joined (FailureExplainer.tokenNotSavedMarker); scripts/test_deploy_tokens.py runs the launcher for every key."
@@ -1866,6 +1870,11 @@
         "expect" : "AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again. Not downloaded yet: “flute” on “Unit 1/Scales”; “acoustic grand piano” on “Unit 1/Scales”; “flute” on “Unit 2/Rounds”.",
         "output" : "❌ AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again.\n   “flute” on “Unit 1/Scales”\n   “acoustic grand piano” on “Unit 1/Scales”\n   “flute” on “Unit 2/Rounds”\nPLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":2,\"reason\":\"offline\"}",
         "why" : "#679 keptDownloads.stop, kind sounds, offline (plan review MUST 4): a build that stopped because a tune with Play on a page needs a sound this computer has not downloaded and could not download now, two sounds on two pages (flute twice). The same generic markers and template as PhET's stop (FailureExplainer.keptDownloadsStopExplanation): the first line LIFTED, then which sound on which page, from the indented lines; the marker line under them is the trail's and is never read here. The output is what scripts/music.stop_lines prints, generated 2026-11-14."
+      },
+      {
+        "expect" : "Plantoir could not reach GitHub to check the saved token, so this section was not deployed there. The token is still saved. Check that this computer is online, then try again in a few minutes.",
+        "output" : "🕒 Host timezone offset: -0500\n❌ Plantoir could not reach GitHub to check the saved token, so this section was not deployed there.\n   The token is still saved. Check that this computer is online, then try again in a few minutes.",
+        "why" : "GitHub Pages (#669): the same rule and the same two lines as the other two."
       }
     ],
     "note" : "A failed task's raw output is written for whoever wrote the tools — API codes, hostnames, stack traces. This turns the ones we recognise into a sentence a teacher can act on. Both apps read the SAME output from the same shared scripts, so both must recognise the same things and say the same words. When nothing is recognised, say NOTHING and show the raw output: an honest fallback beats a confident guess."
@@ -2994,6 +3003,12 @@
           "question" : "Enter Netlify site name",
           "reachedWhen" : "There is no Netlify site for this section — either it has never been published, or the site was deleted at Netlify since the alarm was set and the lookup comes back 404.",
           "refuse" : "Refuse. The address is what students type, it is global to all of Netlify, and it cannot be changed later without every existing link breaking, so there is no safe default. This is the state that hung for 45 minutes on Windows.",
+          "where" : "deploy.py"
+        },
+        {
+          "question" : "Choose a different GitHub repository name",
+          "reachedWhen" : "A section's GitHub repository is about to be made, and the account already has one of that name (shared-rules.json -> githubPages.nameTaken).",
+          "refuse" : "Refuse. The next name is never taken by itself: the owner chose to be asked (ruling 304.7). Nothing is made, and the repository that is there is not touched.",
           "where" : "deploy.py"
         },
         {
@@ -10378,6 +10393,18 @@
         ],
         "answeredBy" : "sheet",
         "asks" : "Choose a different Netlify site name (or 'q' to cancel) [<suggested>]"
+      },
+      {
+        "id" : "repositoryNameConflict",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "taken",
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a different GitHub repository name (or 'q' to cancel) [<suggested>]"
       },
       {
         "id" : "noBackup",

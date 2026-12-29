@@ -425,6 +425,10 @@ class APythonScriptRunByTheAppNamesItsQuestion(unittest.TestCase):
                        [("siteName", {"suggested": "ics3u-s2"}),
                         ("siteNameConflict", {"taken": "ics3u-s2", "suggested": "ics3u-s2-01"})])
 
+    def test_a_name_taken_on_github(self):
+        self.check(lambda: deploy.ask_for_another_repository_name(["ics3u-s2"]), [""],
+                   [("repositoryNameConflict", {"taken": "ics3u-s2", "suggested": "ics3u-s2-2"})])
+
     def test_the_plans_lists(self):
         tree = ast.parse((ROOT / "scripts" / "share_plan.py").read_text(encoding="utf-8"))
         asked = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
