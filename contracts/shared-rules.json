@@ -49927,14 +49927,26 @@
         {"status": 500, "means": "askThePlayer"},
         {"status": null, "means": "askThePlayer"}
       ],
-      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404. OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: whether it says that of a private or an unlisted video too has not been tried, so only its player's own 404 is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404 or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "playerWordCases": [
+        {"name": "it can be played", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "OK"}, "status": "OK"},
+        {"name": "private", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "This video is private"}, "status": "PRIVATE"},
+        {"name": "private, in French", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "Cette vidéo est privée"}, "status": "PRIVATE"},
+        {"name": "it doubts that a person is asking", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you’re not a bot"}, "status": "LOGIN_REQUIRED"},
+        {"name": "it asks to sign in and gives no reason", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED"}, "status": "LOGIN_REQUIRED"},
+        {"name": "it says nothing", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": null, "status": null}
+      ],
+      "playerWordCasesWhy": "What video-player.js answers as `status` inside a YouTube player whose previewPlayabilityStatus is `says`. The private reasons were read from a real private video on 28 December 2026.",
       "playerCases": [
         {"name": "it can be played", "host": "youtube", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "gone", "host": "youtube", "answered": 200, "status": "ERROR", "video": false, "outcome": "broken"},
+        {"name": "private on YouTube", "host": "youtube", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
         {"name": "asks to sign in", "host": "youtube", "answered": 200, "status": "LOGIN_REQUIRED", "video": false, "outcome": "notSaid"},
         {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "wait"},
         {"name": "Vimeo has it", "host": "vimeo", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
-        {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"}
+        {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"},
+        {"name": "private on Vimeo", "host": "vimeo", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
+        {"name": "Vimeo asks for something first", "host": "vimeo", "answered": 200, "status": "LOCKED", "video": false, "outcome": "notSaid"}
       ],
       "addressCases": [
         {
@@ -49986,11 +49998,12 @@
       ]
     },
     "words": {
-      "note": "Page thirty-eight's words, answered 28 December 2026 (296). `toConfirm` names the keys whose words are NOT on that page: proposed here in its style, for Russell to confirm.",
+      "note": "Page thirty-eight's words, answered 28 December 2026 (296). The words that page did not have are page forty-one's (`confirmed`).",
       "menuItem": "Check Website",
       "title": "Checking {course}-S{section}",
       "progress": "Checking the website: page {page} of {count}",
       "done": "Done",
+      "where": "After a deploy: under the website's address, where the deploy is shown. From Section > Check Website: across the top of the section, above its tabs, over a preview too, with the title, the website's address as a link, the progress and Cancel; at the end the result, and Done, which closes it (304.4). For an earlier scheduled deploy: nowhere, only its rows in the Problems tab.",
       "cancel": "Cancel",
       "pagesChecked": "{count} pages checked.",
       "pagesCheckedOne": "1 page checked.",
@@ -50006,7 +50019,7 @@
       "swift": "Swift",
       "youtube": "YouTube",
       "vimeo": "Vimeo",
-      "toConfirm": ["pagesCheckedOne", "problemsOne", "couldNotBeChecked", "couldNotBeCheckedOne", "nothingToCheck", "rows.graphNotDrawnOnTheWebsite", "rows.mathematicsNotShownOnTheWebsite", "rows.pictureMissingOnTheWebsite", "rows.videoNotLoadedOnTheWebsite.sentence", "rows.videoNotLoadedOnTheWebsite.detail"],
+      "confirmed": "Page forty-one, answered 28 December 2026 (304.1, 304.2, 304.4): every sentence here and in `rows` as drawn there. A page that could not be checked is counted and never named.",
       "howTheyJoin": "One line: pagesChecked, a space, then noProblems or problems. couldNotBeChecked is a line of its own under it. The count of pages checked leaves out those that could not be. With none checked and some that could not be, only couldNotBeChecked shows.",
       "summaryCases": [
         {"checked": 9, "problems": 0, "notChecked": 0, "lines": ["9 pages checked. No problems found."]},
@@ -50075,7 +50088,7 @@
         "judged": "mathematics",
         "item": "“{page}”: some mathematics did not show properly on the website.",
         "sentence": "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
-        "detail": "The mathematics may have a typing mistake. Open the page on the website and look for words in red. Correct them in your notes, then deploy the section again."
+        "detail": "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."
       },
       "pictureMissingOnTheWebsite": {
         "judged": "picture",
@@ -50087,7 +50100,7 @@
         "judged": "video",
         "item": "“{page}”: the {host} video did not load.",
         "sentence": "A {host} video on “{page}” in {course} Section {section} did not load.",
-        "detail": "Its owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+        "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
       }
     },
     "trail": "One 'website checked' line for each check that finished, was cancelled or could not reach the website: counts and kinds, never a page or an address."

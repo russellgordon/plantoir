@@ -187,8 +187,9 @@ nonisolated enum WebsiteCheckRules {
     /// `websiteCheck.videos.byNumber`: what the host's public address says,
     /// or nil when the player has to be asked.
     ///
-    /// Vimeo's 404 is not enough: an unlisted or a private video has not been
-    /// tried, and a working video must never be called missing.
+    /// Vimeo's 404 is not enough: it says that of a working unlisted video too
+    /// when it is asked without its private part, and a working video must
+    /// never be called missing.
     static func videoOutcome(publicStatus: Int?, host: String) -> Outcome? {
         if publicStatus == 200 {
             return .ok
@@ -210,6 +211,10 @@ nonisolated enum WebsiteCheckRules {
             return "wait"
         }
         if status == "ERROR" {
+            return "broken"
+        }
+        // `video-player.js`: its owner has made it private, so no student sees it.
+        if status == "PRIVATE" {
             return "broken"
         }
         if status == "OK" {

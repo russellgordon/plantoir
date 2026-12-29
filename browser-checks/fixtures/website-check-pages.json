@@ -546,6 +546,57 @@
    ]
   },
   {
+   "name": "a Vimeo video that its owner has made private",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 2, video: {id: 123456789}, request: {lang: \"en\"}}</script><div class=\"player\"></div>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "broken",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a Vimeo video that asks for a password first",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 4, video: {id: 123456789}, request: {lang: \"en\"}}</script><div class=\"player\"></div>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "an unlisted Vimeo video, as its player describes it",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 1, video: {id: 123456789, title: \"Mitosis\", privacy: \"unlisted\"}, request: {files: {hls: {}}}}</script><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
    "name": "a Vimeo video that is gone, by its player's word",
    "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?h=abcdef1234&amp;dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
    "files": {},

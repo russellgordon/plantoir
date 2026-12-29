@@ -1,3 +1,4 @@
+import JavaScriptCore
 import XCTest
 @testable import QuartzTeachers
 
@@ -125,6 +126,34 @@ final class WebsiteCheckRulesTests: XCTestCase {
         ).isEmpty)
         let nothing: WebsiteCheckPageResult = WebsiteCheckPageResult(place: "a", wasReached: false, items: [])
         XCTAssertTrue(nothing.couldNotBeChecked)
+    }
+
+    /// The words inside a YouTube player, read by the bundled script itself.
+    func testAYouTubePlayersWordsAreReadAsTheContractSays() throws {
+        let script: String = try XCTUnwrap(WebsiteCheckScripts.bundled()).videoPlayer
+        let videos: [String: Any] = try part("videos")
+        for testCase in try cases(videos, "playerWordCases") {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let host: String = try XCTUnwrap(URL(string: try XCTUnwrap(testCase["address"] as? String))?.host())
+            var response: [String: Any] = [:]
+            if let says = testCase["says"] as? [String: Any] {
+                response["previewPlayabilityStatus"] = says
+            }
+            let context: JSContext = try XCTUnwrap(JSContext())
+            let said: Data = try JSONSerialization.data(withJSONObject: response)
+            context.setObject(String(decoding: said, as: UTF8.self), forKeyedSubscript: "said" as NSString)
+            context.setObject(host, forKeyedSubscript: "host" as NSString)
+            context.evaluateScript("""
+                var location = { hostname: host }
+                var document = { querySelector: () => null }
+                var window = { ytcfg: { data_: { PLAYER_VARS: { embedded_player_response: said } } } }
+                """)
+            let answer: String = try XCTUnwrap(context.evaluateScript(script)?.toString(), name)
+            let facts: [String: Any] = try XCTUnwrap(
+                try JSONSerialization.jsonObject(with: Data(answer.utf8)) as? [String: Any], name
+            )
+            XCTAssertEqual(facts["status"] as? String, testCase["status"] as? String, name)
+        }
     }
 
     func testVideosAreJudgedAsTheContractSays() throws {
@@ -293,7 +322,8 @@ final class WebsiteCheckRulesTests: XCTestCase {
             "vimeo": try XCTUnwrap(WebsiteCheckWording.hostNames["vimeo"]),
         ]
         var theirs: [String: String] = [:]
-        for (key, value) in words where key != "note" && key != "howTheyJoin" && key != "websiteNotReachedMark" {
+        let notSaid: Set<String> = ["note", "howTheyJoin", "websiteNotReachedMark", "confirmed", "where"]
+        for (key, value) in words where !notSaid.contains(key) {
             if let sentence = value as? String {
                 theirs[key] = sentence
             }
