@@ -923,6 +923,11 @@ public static class ActivityTrail
         /// </summary>
         PreviewPageOpenedInBrowser,
         /// <summary>
+        /// Section ▸ Draw a Circuit (#487) put the drawing page where the
+        /// preview's page was: the course and section, nothing of the circuit.
+        /// </summary>
+        OpenedThePageForDrawingACircuit,
+        /// <summary>
         /// Plantoir asked before adding its section to a teacher's own
         /// AGENTS.md or CLAUDE.md at the working folder's root (#496): the
         /// file's NAME and the answer, added or not now.
@@ -1391,6 +1396,7 @@ public static class ActivityTrail
         Event.DeployRefusedForTheCloudflareAccountId => "deploy refused for the Cloudflare Account ID",
         Event.PlantoirHelpOpened => "opened Plantoir Help",
         Event.PreviewPageOpenedInBrowser => "preview page opened in the web browser",
+        Event.OpenedThePageForDrawingACircuit => CircuitDrawing.TrailWords,
         Event.GuidanceFileAskedAbout => "asked before adding guidance to a file",
         Event.GuidanceCouldNotBeWritten => "guidance for assistants could not be written",
         Event.PreviewStartedAtThePageLastViewed => "preview started at the page last viewed",

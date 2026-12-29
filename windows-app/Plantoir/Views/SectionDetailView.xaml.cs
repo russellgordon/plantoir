@@ -352,6 +352,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             if (args.Exception is not null) return;
             HandPagesToTheBrowser();
+            AskWhereToSaveACircuit();
             WatchTheTeachersNavigations();
         };
         Preview.NavigationCompleted += (_, args) =>

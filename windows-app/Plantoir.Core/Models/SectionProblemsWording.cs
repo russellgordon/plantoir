@@ -78,6 +78,7 @@ public static class SectionProblemsWording
         ["geogebraSketchesNotReady"] = "GeoGebra sketch",
         ["phetSimulationsNotReady"] = "Science simulation",
         ["musicTunesNotRight"] = "Music",
+        ["circuitsNotReady"] = "Circuit",
         ["filesTooLargeForCloudflare"] = "File too large",
     };
 
@@ -101,6 +102,7 @@ public static class SectionProblemsWording
         ["geogebraSketchesNotReady"] = "page",
         ["phetSimulationsNotReady"] = "page",
         ["musicTunesNotRight"] = "page",
+        ["circuitsNotReady"] = "page",
         ["filesTooLargeForCloudflare"] = "section",
     };
 

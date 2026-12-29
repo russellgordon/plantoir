@@ -79,6 +79,8 @@ public static class SubjectMenuRules
         OpenInBrowser,
         /// <summary>Section ▸ Stop Showing Deployed Folder (#889, the mac's #850): live while this app shows the section's deployed folder.</summary>
         StopShowingDeployedFolder,
+        /// <summary>Section ▸ Draw a Circuit (#487, ruling 305.2): the simulator's empty sheet, in the preview. Live while the section's preview shows.</summary>
+        DrawACircuit,
         ScheduleDeploy,
         /// <summary>Section ▸ Change Deploy Time… (#525): the Schedule Deploy dialog, already holding the time that was set. Live only while a deploy is scheduled.</summary>
         ChangeDeployTime,
@@ -311,6 +313,8 @@ public static class SubjectMenuRules
             // otherwise. Stop writes nothing, so nothing holds it back.
             if (situation.PreviewIsShowing || situation.DeployedFolderReady) enabled.Add(Item.OpenInBrowser);
             if (situation.DeployedFolderShown) enabled.Add(Item.StopShowingDeployedFolder);
+            // The preview's own server answers it, so it is there while one shows.
+            if (situation.PreviewIsShowing) enabled.Add(Item.DrawACircuit);
             // None of the three on a course kept for reference: nothing deploys from one,
             // and the menu bar may not disagree with its row (the mac's ruling
             // on #457's implementation review).

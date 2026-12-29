@@ -147,9 +147,9 @@ public class SectionProblemsContractTests
         var all = Section()["kinds"]!.AsArray();
         var heldKinds = HeldKinds();
         var kinds = all.Where(k => !heldKinds.Contains(k!["kind"]!.ToString())).ToList();
-        // Eighteen kinds this app has, whatever is held: a held kind cannot
+        // Nineteen kinds this app has, whatever is held: a held kind cannot
         // take a real one's place in the count.
-        Assert.Equal(18, kinds.Count);
+        Assert.Equal(19, kinds.Count);
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["label"]!.ToString()),
                      SectionProblemsWording.KindLabels.ToDictionary(p => p.Key, p => p.Value));
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["scope"]!.ToString()),
@@ -368,6 +368,64 @@ public class SectionProblemsContractTests
         {
             ["version"] = 1, ["course"] = "MPM2D", ["section"] = 1, ["buildId"] = "B",
             ["builtAt"] = "2026-11-01T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
+        }.ToJsonString())!;
+
+        // What the table shows of each.
+        Assert.Equal(items, read.Rows.Select(row =>
+            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
+        Assert.All(read.Rows, row =>
+        {
+            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
+            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
+            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    /// Every mistake a circuit can have (<c>circuitFences.words.problems</c>)
+    /// goes from the record the build writes to the table's columns: the Kind
+    /// word, the page, and the item whole and as written (#487). The item is
+    /// composed here as the contract says the build does: title, cause and
+    /// fix in one cell.
+    /// </summary>
+    [Fact]
+    public void EveryCircuitMistakeIsTheRowTheContractSays()
+    {
+        const string kind = "circuitsNotReady", page = "Unit 2/Capacitors";
+        var rules = ContractLoader.LoadJson("shared-rules.json");
+        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
+        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
+        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
+            { ["page"] = page, ["course"] = "SNC2D", ["section"] = "1" });
+
+        // The rows, as the build writes them into the record.
+        var words = rules["circuitFences"]!["words"]!["problems"]!;
+        var rows = new JsonArray();
+        var items = new List<string>();
+        foreach (var (reason, parts) in words["reasons"]!.AsObject())
+        {
+            var said = new List<string>();
+            foreach (string part in new[] { "title", "cause", "fix" })
+                if (parts![part] is { } sentences) said.Add(sentences.ToString());
+            string filled = SectionProblemsWording.Fill(string.Join(words["oneCell"]!.ToString(), said), new Dictionary<string, string>
+            {
+                ["file"] = "RC charging.txt", ["name"] = "editable", ["value"] = "maybe", ["megabytes"] = "3", ["limit"] = "1",
+            });
+            string item = SectionProblemsWording.Fill(check["circuitLine"]!.ToString(), new Dictionary<string, string>
+                { ["page"] = page, ["block"] = "1", ["line"] = "12", ["reason"] = filled });
+            items.Add(item);
+            rows.Add(new JsonObject
+            {
+                ["id"] = $"{kind}|{page}|k{items.Count}", ["kind"] = kind, ["page"] = page,
+                ["reason"] = reason, ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
+                ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
+            });
+        }
+        Assert.Equal(10, items.Count);
+        var read = SectionProblemsRecord.Parse(new JsonObject
+        {
+            ["version"] = 1, ["course"] = "SNC2D", ["section"] = 1, ["buildId"] = "B",
+            ["builtAt"] = "2026-12-28T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
         }.ToJsonString())!;
 
         // What the table shows of each.
