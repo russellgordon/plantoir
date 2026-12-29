@@ -66,6 +66,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
             "millisecondsBetweenLooks": WebsiteCheckRules.millisecondsBetweenLooks,
             "drawingClockMilliseconds": WebsiteCheckRules.drawingClockMilliseconds,
             "secondsBeforeAskingForFiles": WebsiteCheckRules.secondsBeforeAskingForFiles,
+            "secondsBetweenAsksForTheNewVersion": WebsiteCheckRules.secondsBetweenAsksForTheNewVersion,
             "secondsAPageGivesUpAfter": WebsiteCheckRules.secondsAPageGivesUpAfter,
             "triesBeforeAProblem": WebsiteCheckRules.triesBeforeAProblem,
         ]
@@ -129,8 +130,12 @@ final class WebsiteCheckRulesTests: XCTestCase {
     func testVideosAreJudgedAsTheContractSays() throws {
         let videos: [String: Any] = try part("videos")
         for number in try cases(videos, "byNumber") {
-            let outcome: WebsiteCheckRules.Outcome? = WebsiteCheckRules.videoOutcome(publicStatus: number["status"] as? Int)
-            XCTAssertEqual(outcome?.rawValue ?? "askThePlayer", number["means"] as? String)
+            for host in ["youtube", "vimeo"] where (number["host"] as? String ?? host) == host {
+                let outcome: WebsiteCheckRules.Outcome? = WebsiteCheckRules.videoOutcome(
+                    publicStatus: number["status"] as? Int, host: host
+                )
+                XCTAssertEqual(outcome?.rawValue ?? "askThePlayer", number["means"] as? String, host)
+            }
         }
         for testCase in try cases(videos, "playerCases") {
             XCTAssertEqual(
@@ -160,7 +165,42 @@ final class WebsiteCheckRulesTests: XCTestCase {
         )
     }
 
+    /// The page the website serves is the one just deployed, whatever the
+    /// deploy did to its links and the host to what is round the article.
+    func testTheVersionJustDeployedIsKnownByItsArticle() throws {
+        for testCase in try cases(try part("newVersion")) {
+            XCTAssertEqual(
+                WebsiteCheckRules.isTheSameVersion(
+                    built: try XCTUnwrap(testCase["built"] as? String), served: try XCTUnwrap(testCase["served"] as? String)
+                ),
+                testCase["same"] as? Bool, "\(testCase["name"] ?? "")"
+            )
+        }
+    }
+
     // MARK: - Tests: the record
+
+    /// Beside something broken, what could not be judged keeps the row it had.
+    func testWhatIsNotKnownKeepsItsRowBesideSomethingBroken() throws {
+        let one: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 1, state: "broken")
+        let two: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 2, state: "broken")
+        let line: WebsiteCheckItem = WebsiteCheckItem(kind: "sketchLine", number: 2, state: "broken", line: 4, text: "x")
+        let before: [[String: Any]] = WebsiteCheckRules.rows(
+            pages: [WebsiteCheckPageResult(place: "a", wasReached: true, items: [two, line])],
+            courseShown: "MPM2D", section: 1, checkedAt: "T1", before: []
+        )
+        let after: [[String: Any]] = WebsiteCheckRules.rows(
+            pages: [WebsiteCheckPageResult(place: "a", wasReached: true, items: [one, two.changed(to: "wait")])],
+            courseShown: "MPM2D", section: 1, checkedAt: "T2", before: before
+        )
+        var ids: Set<String> = []
+        for row in after {
+            ids.insert((row["id"] as? String) ?? "")
+        }
+        XCTAssertEqual(ids, [
+            "sketchNotOpenOnTheWebsite|a|1", "sketchNotOpenOnTheWebsite|a|2", "sketchLineNotUnderstood|a|2|4",
+        ])
+    }
 
     func testAPageThatCouldNotBeCheckedKeepsItsRows() throws {
         let broken: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 2, state: "broken")

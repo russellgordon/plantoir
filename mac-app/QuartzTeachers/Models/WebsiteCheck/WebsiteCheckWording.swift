@@ -3,7 +3,7 @@ import Foundation
 /// Every sentence of the website check (#1233): page thirty-eight's words
 /// (ruling 296), retyped from `contracts/shared-rules.json` →
 /// `websiteCheck.words` and `websiteCheck.rows` and pinned against them key by
-/// key (`WebsiteCheckWordingTests`), as `SectionProblemsWording` is.
+/// key (`WebsiteCheckRulesTests`), as `SectionProblemsWording` is.
 nonisolated enum WebsiteCheckWording {
 
     // MARK: - Types

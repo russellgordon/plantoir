@@ -87,6 +87,10 @@ struct WebsiteCheckBand: View {
                             .accessibilityIdentifier("websiteCheckDoneButton")
                         }
                     }
+                    if let address = run.address {
+                        Link(address.absoluteString, destination: address)
+                            .accessibilityIdentifier("websiteCheckAddress")
+                    }
                     WebsiteCheckLines(run: run)
                 }
                 .padding(12)

@@ -124,6 +124,14 @@ final class WebsiteChecksTests: XCTestCase {
         XCTAssertLessThan(givenBack.lowerBound, ended.lowerBound)
     }
 
+    /// Page thirty-eight's drawing: the website's address stands under the
+    /// title of a check asked for from the menu.
+    func testTheMenusCheckNamesTheWebsitesAddress() throws {
+        let views: String = try FixWithAssistantTests.readSource("QuartzTeachers/Views/Section/WebsiteCheckViews.swift")
+        let band: Range<String.Index> = try XCTUnwrap(views.range(of: "struct WebsiteCheckBand: View"))
+        XCTAssertTrue(views[band.upperBound...].contains("Link(address.absoluteString, destination: address)"))
+    }
+
     func testTheChecksRowsReachTheProblemsTab() throws {
         let (folder, course) = try makeCourse()
         let id: String = "pictureMissingOnTheWebsite|Unit 1/Rocks|1"

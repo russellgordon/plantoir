@@ -24,6 +24,32 @@ nonisolated struct WebsiteCheckReachOverHTTPS: WebsiteCheckReach {
     }
 }
 
+/// What the website serves for a page, as plain text.
+nonisolated protocol WebsiteCheckServedPage: Sendable {
+
+    func html(at address: URL) async -> String?
+}
+
+/// The real one: asked of the website itself, with nothing kept.
+nonisolated struct WebsiteCheckServedPageOverHTTPS: WebsiteCheckServedPage {
+
+    // MARK: - Functions
+
+    func html(at address: URL) async -> String? {
+        let configuration: URLSessionConfiguration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session: URLSession = URLSession(configuration: configuration)
+        defer {
+            session.finishTasksAndInvalidate()
+        }
+        guard let (data, _) = try? await session.data(from: address) else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
 /// One section's website check as this app runs it (#1233): what it is doing,
 /// and how it ended. Held for the life of the app and never replaced, as
 /// `SectionDeployRun` is and for its reason: the section's page is rebuilt at
@@ -64,6 +90,7 @@ final class WebsiteCheckRun {
         var scripts: WebsiteCheckScripts?
         var videoHost: any WebsiteCheckVideoHost = WebsiteCheckVideoHostOverHTTPS()
         var reach: any WebsiteCheckReach = WebsiteCheckReachOverHTTPS()
+        var servedPage: any WebsiteCheckServedPage = WebsiteCheckServedPageOverHTTPS()
         var secondsForAPage: Double = Double(WebsiteCheckRules.secondsForAPage)
         var secondsBeforeAskingForFiles: Double = Double(WebsiteCheckRules.secondsBeforeAskingForFiles)
     }
@@ -165,7 +192,8 @@ final class WebsiteCheckRun {
             return .notReached
         }
         let pages: [WebsiteCheckPlan.Page] = await WebsiteCheckPlan.pages(
-            courseFolder: request.courseFolder, sectionNumber: request.sectionNumber, website: request.website
+            courseFolder: request.courseFolder, sectionNumber: request.sectionNumber, website: request.website,
+            isJustDeployed: request.why == .deploy
         )
         if Task.isCancelled {
             return .cancelled
@@ -201,7 +229,10 @@ final class WebsiteCheckRun {
     private func check(
         _ pages: [WebsiteCheckPlan.Page], scripts: WebsiteCheckScripts, tools: Tools, number: Int
     ) async -> [WebsiteCheckPageResult] {
-        let first: Queue = Queue(pages: pages)
+        // One limit for the whole check, so a host that keeps serving the
+        // version before costs the wait once and not once a page.
+        let newVersionBy: ContinuousClock.Instant = ContinuousClock().now.advanced(by: .seconds(tools.secondsForAPage))
+        let first: Queue = Queue(pages: pages, newVersionBy: newVersionBy)
         await open(first, count: pages.count, scripts: scripts, tools: tools, number: number)
         var again: [WebsiteCheckPlan.Page] = []
         for page in pages {
@@ -209,7 +240,7 @@ final class WebsiteCheckRun {
                 again.append(page)
             }
         }
-        let second: Queue = Queue(pages: again)
+        let second: Queue = Queue(pages: again, newVersionBy: newVersionBy)
         await open(second, count: nil, scripts: scripts, tools: tools, number: number)
         var results: [WebsiteCheckPageResult] = []
         for page in pages {
@@ -236,10 +267,14 @@ final class WebsiteCheckRun {
         /// keeps nothing on disk.
         let store: WKWebsiteDataStore = WKWebsiteDataStore.nonPersistent()
 
+        /// How long to go on asking for the version just deployed.
+        let newVersionBy: ContinuousClock.Instant
+
         // MARK: - Initializer
 
-        init(pages: [WebsiteCheckPlan.Page]) {
+        init(pages: [WebsiteCheckPlan.Page], newVersionBy: ContinuousClock.Instant) {
             waiting = pages
+            self.newVersionBy = newVersionBy
         }
     }
 
@@ -266,6 +301,10 @@ final class WebsiteCheckRun {
             if let count, latest == number {
                 state = .checking(page: queue.begun, count: count)
             }
+            if await !newVersionIsServed(page, by: queue.newVersionBy, servedPage: tools.servedPage) {
+                queue.results[page.place] = WebsiteCheckPageResult(place: page.place, wasReached: true, items: [])
+                continue
+            }
             let browser: WebsiteCheckBrowser = WebsiteCheckBrowser(
                 store: queue.store, scripts: scripts, videoHost: tools.videoHost,
                 secondsAllowed: tools.secondsForAPage,
@@ -273,6 +312,30 @@ final class WebsiteCheckRun {
             )
             queue.results[page.place] = await browser.check(page)
         }
+    }
+
+    /// Whether the website serves the version just deployed
+    /// (`websiteCheck.newVersion`), asked again until `limit`: a host may go
+    /// on serving the one before it for a while, and a fault corrected in this
+    /// deploy must not be told again. Yes at once when nothing was deployed.
+    private func newVersionIsServed(
+        _ page: WebsiteCheckPlan.Page, by limit: ContinuousClock.Instant, servedPage: any WebsiteCheckServedPage
+    ) async -> Bool {
+        guard let built = page.built else {
+            return true
+        }
+        while !Task.isCancelled {
+            if let served = await servedPage.html(at: page.address),
+               WebsiteCheckRules.isTheSameVersion(built: built, served: served) {
+                return true
+            }
+            if ContinuousClock().now >= limit {
+                return false
+            }
+            // How often the host is asked, not a wait for something to settle.
+            try? await Task.sleep(for: .seconds(WebsiteCheckRules.secondsBetweenAsksForTheNewVersion))
+        }
+        return false
     }
 
     /// Writes what was found beside the section's build, and counts it.

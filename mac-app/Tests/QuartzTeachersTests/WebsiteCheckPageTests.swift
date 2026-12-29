@@ -49,6 +49,29 @@ final class WebsiteCheckPageTests: XCTestCase {
         }
     }
 
+    /// What the website serves for a page: each in turn, the last for ever.
+    actor ServedPageStandIn: WebsiteCheckServedPage {
+
+        // MARK: - Stored properties
+
+        private var pages: [String]
+
+        // MARK: - Initializer
+
+        init(_ pages: [String]) {
+            self.pages = pages
+        }
+
+        // MARK: - Functions
+
+        func html(at address: URL) async -> String? {
+            if pages.count > 1 {
+                return pages.removeFirst()
+            }
+            return pages.first
+        }
+    }
+
     // MARK: - Stored properties
 
     static let diagram: String =
@@ -100,6 +123,8 @@ final class WebsiteCheckPageTests: XCTestCase {
         return try XCTUnwrap(URL(string: "http://127.0.0.1:\(started.server.port)/"))
     }
 
+    /// The three scripts, from the app itself: a copy without them could check
+    /// nothing, and would say to look at the internet connection.
     func scripts() throws -> WebsiteCheckScripts {
         return try XCTUnwrap(WebsiteCheckScripts.bundled(), "website-check/ is not in the app")
     }
@@ -197,6 +222,9 @@ final class WebsiteCheckPageTests: XCTestCase {
                 )
             }
             XCTAssertEqual(found.sorted(), expected.sorted(), name)
+            if let couldNotBeChecked = testCase["couldNotBeChecked"] as? Bool {
+                XCTAssertEqual(result.couldNotBeChecked, couldNotBeChecked, name)
+            }
         }
     }
 
@@ -264,6 +292,52 @@ final class WebsiteCheckPageTests: XCTestCase {
         count.notChecked = 1
         XCTAssertEqual(run.state, .ended(.finished(count)))
         XCTAssertEqual(WebsiteCheckRecord.read(recordURL(request))?.rows, [])
+    }
+
+    /// The page before this deploy, whose picture is missing, is never judged:
+    /// at the limit the page could not be checked.
+    func testTheVersionBeforeTheDeployIsNeverJudged() async throws {
+        let request: WebsiteCheckRun.Request = try await makeRequest(
+            pages: ["Rocks": WebsiteCheckPageTests.pictureGone], why: .deploy
+        )
+        var tools: WebsiteCheckRun.Tools = try tools(seconds: 1)
+        tools.servedPage = ServedPageStandIn([WebsiteCheckPageTests.page("<p>The version before</p>")])
+        let run: WebsiteCheckRun = WebsiteCheckRun()
+        run.start(request, tools: tools) {}
+        await run.waitUntilEnded()
+        var count: WebsiteCheckEnding.Count = WebsiteCheckEnding.Count()
+        count.notChecked = 1
+        XCTAssertEqual(run.state, .ended(.finished(count)))
+        XCTAssertEqual(WebsiteCheckRecord.read(recordURL(request))?.rows, [])
+    }
+
+    func testAPageIsJudgedOnceItsNewVersionIsServed() async throws {
+        let request: WebsiteCheckRun.Request = try await makeRequest(
+            pages: ["Rocks": WebsiteCheckPageTests.diagram], why: .deploy
+        )
+        var tools: WebsiteCheckRun.Tools = try tools()
+        tools.servedPage = ServedPageStandIn([
+            WebsiteCheckPageTests.page("<p>The version before</p>"), WebsiteCheckPageTests.page(WebsiteCheckPageTests.diagram),
+        ])
+        let run: WebsiteCheckRun = WebsiteCheckRun()
+        run.start(request, tools: tools) {}
+        await run.waitUntilEnded()
+        var count: WebsiteCheckEnding.Count = WebsiteCheckEnding.Count()
+        count.checked = 1
+        XCTAssertEqual(run.state, .ended(.finished(count)))
+    }
+
+    /// The same with the page asked for as the app asks for it.
+    func testADeployedPageIsAskedForAndFoundToBeTheNewOne() async throws {
+        let request: WebsiteCheckRun.Request = try await makeRequest(
+            pages: ["Unit 1/Rocks": WebsiteCheckPageTests.diagram], why: .deploy
+        )
+        let run: WebsiteCheckRun = WebsiteCheckRun()
+        run.start(request, tools: try tools(seconds: 5)) {}
+        await run.waitUntilEnded()
+        var count: WebsiteCheckEnding.Count = WebsiteCheckEnding.Count()
+        count.checked = 1
+        XCTAssertEqual(run.state, .ended(.finished(count)))
     }
 
     func testCancelStopsTheCheckAndWritesNothing() async throws {

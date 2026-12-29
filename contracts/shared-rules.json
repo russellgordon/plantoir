@@ -49854,13 +49854,32 @@
       "millisecondsBetweenLooks": 100,
       "drawingClockMilliseconds": 16,
       "secondsBeforeAskingForFiles": 5,
+      "secondsBetweenAsksForTheNewVersion": 3,
       "secondsAPageGivesUpAfter": 50,
       "secondsAPageGivesUpAfterWhy": "The site's own page says a sketch or a simulation could not be opened after 60 s, which on a slow line is not the website's fault. Said within 50 s of the press it is a refusal; later it is only time running out.",
       "triesBeforeAProblem": 2,
       "triesWhy": "A page with something broken is opened a second time, after the others and with nothing kept from the first, and only what is broken BOTH times is a problem: a new upload can be slow to arrive (page thirty-eight: Plantoir tries it again before it says anything)."
     },
+    "newVersion": {
+      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's.",
+      "cases": [
+        {
+          "name": "the new version",
+          "built": "<head><title>A</title></head><article class=\"p\"><a href=\"./Unit-1/Lines\">Lines</a><p>y = 2x</p></article><footer>1</footer>",
+          "served": "<head><meta></head><article class=\"p\"><a href=\"./unit-1/lines\">Lines</a><p>y = 2x</p></article><script></script>",
+          "same": true
+        },
+        {
+          "name": "the version before, a sketch's line not yet corrected",
+          "built": "<article><figure data-geogebra='Circle(A, 3)'></figure></article>",
+          "served": "<article><figure data-geogebra='Cirle(A, 3)'></figure></article>",
+          "same": false
+        },
+        {"name": "another page in its place", "built": "<article><p>y = 2x</p></article>", "served": "<body>Sign in</body>", "same": false}
+      ]
+    },
     "outOfSight": {
-      "rule": "Each page is opened in a web view that is in no window: nothing appears on the screen, in the window list or to a screen reader, no sound is played and nothing is kept on disk. It is not an invisible control: there is nothing to press and nothing to reach.",
+      "rule": "Each page is opened in a web view that is in no window: nothing appears on the screen, in the window list or to a screen reader, no sound is played (every sound and video of the web view is held still before the page is opened) and nothing is kept on disk. It is not an invisible control: there is nothing to press and nothing to reach.",
       "drawingClock": "Out of sight a page's drawing clock stops, and a PhET simulation then never finishes loading. website-check/drawing-clock.js goes in at each document's start, in every frame, and the app calls window.plantoirFrame() every limits.drawingClockMilliseconds."
     },
     "code": {
@@ -49868,22 +49887,22 @@
       "judgements": "judgements.js: window.plantoirWebsiteCheck.judge() answers a JSON text and may be called again and again. The one source of every judgement of a page, for both apps and for browser-checks/rendered_features.mjs, which calls diagramsDrawn() and simulationStarted() from this same file.",
       "drawingClock": "drawing-clock.js, at each document's start, every frame.",
       "videoPlayer": "video-player.js, run INSIDE the player's own frame, only for the second opinion.",
-      "answer": "{ready, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask). Fields that do not apply are absent."
+      "answer": "{ready, leftOut, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `leftOut` counts what is on the page and is not judged because the BUILD could not make it ready and has listed it itself (a Swift program, a self-check question). `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask). Fields that do not apply are absent."
     },
     "judged": {
       "sketch": "A GeoGebra sketch. Its button is pressed. ok: it is open, every line has been tried and none refused, and something is drawn on it. broken: the page says it could not be opened (secondsAPageGivesUpAfter). A line GeoGebra refused is an item of its own, sketchLine, with its line and the words the teacher typed there.",
       "sketchLine": "Always broken: the page names the line under the sketch.",
       "simulation": "A PhET simulation. Its button is pressed, one simulation at a time. ok: its screens are built and it has begun to step; that it exists is not enough, because it exists while its loading bar is still moving. broken: the page says it could not be opened (secondsAPageGivesUpAfter).",
       "diagram": "A Mermaid diagram. ok: drawn, with words in ANY group of the drawing; the first group is empty in a healthy pie chart or timeline. broken: Mermaid drew its own Syntax error picture, or its engine's file is not on the website.",
-      "graph": "A graph drawn in the browser. ok: a curve with more than one segment. broken: its engine's file is not on the website.",
-      "question": "A self-check question. Something is chosen or typed, Check is pressed, and ok is that the page answers in words. broken: the question does not know its own answer, or the site's script is not on the website. Nothing a student did is touched.",
-      "code": "Python or Swift, one item for each language on the page. Run is NEVER pressed (296.5). ok: the site's own worker says it is ready, and for Swift each compiled program can also be fetched and prepared. broken: a file of the engine is not on the website, or the worker stops.",
+      "graph": "A graph drawn in the browser. The site draws one only when it comes into view, so each one not drawn yet is brought into view in turn, half a second each, and a closed callout it sits in is opened first, as a student would. ok: a curve with more than one segment. broken: its engine's file is not on the website.",
+      "question": "A self-check question. One the build could not make ready (data-quiz-kind notReady) is left out: the build has listed it (quizzesNotReady) and it never gets a Check button. Something is chosen or typed, Check is pressed, and ok is that the page answers in words. broken: the question does not know its own answer, or the site's script is not on the website. Nothing a student did is touched.",
+      "code": "Python or Swift, one item for each language on the page. A Swift program the build could not prepare (no data-runner-wasm) is left out: the build has listed it (swiftCouldNotBePrepared), and the other programs on the page run without it. Run is NEVER pressed (296.5). ok: the site's own worker says it is ready, and for Swift each compiled program can also be fetched and prepared. broken: a file of the engine is not on the website, or the worker stops.",
       "mathematics": "One item for the page. ok: no formula is KaTeX's own error. broken: one is.",
-      "picture": "A picture kept on the class website. ok: its file is there. broken: the website answers that it is not. A picture from another website is not judged (253.3).",
+      "picture": "A picture kept on the class website, the ones on a sketch's or a simulation's own card left out, so a number counts the teacher's pictures. ok: its file is there. broken: the website answers that it is not. A picture from another website is not judged (253.3).",
       "video": "A YouTube or Vimeo video (296.6): see `videos`. Any other frame from another website is not judged (253.3)."
     },
     "outcomes": {
-      "rule": "For each item: ok, broken or unknown. A refusal that the page or its host STATES is broken. Time running out is NEVER broken: an item still `wait` or `ask` at the limit is unknown, and so is everything on a page that did not arrive, that the website answers with an error, or on which nothing that runs is found (a school network's own page in its place). notSaid is ok here: a video's host answered and its answer does not settle whether the video is there, so nothing is said about it. An item broken on one try and anything else on the other takes the other's outcome. A page with an unknown item and none broken is a page that could not be checked.",
+      "rule": "For each item: ok, broken or unknown. A refusal that the page or its host STATES is broken. Time running out is NEVER broken: an item still `wait` or `ask` at the limit is unknown, and so is everything on a page that did not arrive, that the website answers with an error, or on which nothing that runs is found (a school network's own page in its place). A page on which the only things found were left out (code.answer, leftOut) is checked and has no problem. notSaid is ok here: a video's host answered and its answer does not settle whether the video is there, so nothing is said about it. An item broken on one try and anything else on the other takes the other's outcome. A page with an unknown item and none broken is a page that could not be checked.",
       "cases": [
         {"name": "it works", "tries": ["ok"], "outcome": "ok"},
         {"name": "broken twice", "tries": ["broken", "broken"], "outcome": "broken"},
@@ -49897,17 +49916,18 @@
     "videos": {
       "rule": "The host's public address is asked first, the player only when that does not settle it. Only the answer's number is read. Nothing is played. The video's address goes from the teacher's computer to YouTube or Vimeo, as the player on the page already sends it.",
       "publicAddress": {"youtube": "https://www.youtube.com/oembed?format=json&url={address}", "vimeo": "https://vimeo.com/api/oembed.json?url={address}"},
-      "videoAddress": {"youtube": "https://www.youtube.com/watch?v={id}", "vimeo": "https://vimeo.com/{id}"},
+      "videoAddress": {"youtube": "https://www.youtube.com/watch?v={id}", "vimeo": "https://vimeo.com/{id}", "vimeoUnlisted": "https://vimeo.com/{id}/{h}, h being the private part in the player's address"},
       "byNumber": [
         {"status": 200, "means": "ok"},
-        {"status": 404, "means": "broken"},
+        {"host": "youtube", "status": 404, "means": "broken"},
+        {"host": "vimeo", "status": 404, "means": "askThePlayer"},
         {"status": 401, "means": "askThePlayer"},
         {"status": 403, "means": "askThePlayer"},
         {"status": 429, "means": "askThePlayer"},
         {"status": 500, "means": "askThePlayer"},
         {"status": null, "means": "askThePlayer"}
       ],
-      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404. OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. No word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404. OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: whether it says that of a private or an unlisted video too has not been tried, so only its player's own 404 is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
       "playerCases": [
         {"name": "it can be played", "host": "youtube", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "gone", "host": "youtube", "answered": 200, "status": "ERROR", "video": false, "outcome": "broken"},
@@ -49917,6 +49937,11 @@
         {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"}
       ],
       "addressCases": [
+        {
+          "player": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+          "host": "vimeo",
+          "video": "https://vimeo.com/123456789/abcdef1234"
+        },
         {"player": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=90", "host": "youtube", "video": "https://www.youtube.com/watch?v=WUvTyaaNkzM"},
         {"player": "https://player.vimeo.com/video/76979871?dnt=1", "host": "vimeo", "video": "https://vimeo.com/76979871"},
         {"player": "https://www.youtube-nocookie.com/embed/videoseries?list=PLexample0123456789", "host": "youtube", "video": null}
@@ -49926,7 +49951,7 @@
     "record": {
       "path": "<the section's built output>/.website-check.json, beside .problems.json. Written by the APP, whole and in one step, when a check has finished; never by the shared Python, which goes on owning .problems.json. A build leaves it alone, because a preview changes nothing on the website.",
       "fields": "{version: 1, course, section, deploy (the fragment's name without .json), checkedAt (UTC, ISO 8601), pagesChecked, pagesNotChecked: [places], rows}. A row has the fields of a .problems.json row (sectionProblems.file.fields) with from: check.",
-      "rows": "firstSeen comes from the last check's row with the same id, else checkedAt. The last check's rows for a page that could NOT be checked this time are kept unchanged with carried true. Every other old row goes: Plantoir no longer finds it (296.7).",
+      "rows": "firstSeen comes from the last check's row with the same id, else checkedAt. The last check's row for a thing that could NOT be judged this time (unknown), and every row of a page that was not judged at all, is kept unchanged with carried true; a sketch that is unknown keeps its lines' rows too. Every other old row goes: Plantoir no longer finds it (296.7).",
       "identity": "kind|page|number, and for a sketch's line kind|page|number|line, for code kind|page|language, for mathematics kind|page.",
       "joinedWithTheBuild": "The Problems tab, the sidebar's mark and the band read ONE list: the build's rows, then the check's. alertKey is the build's; with check rows it is <the build's alertKey>+check-<8 characters: the first of the SHA-256 of the check rows' ids, sorted, one to a line>. Answering the band remembers both the joined key and the build's own. The build's changed.new counts only while the build's own alertKey has not been answered, so a check never makes an answered build's problems new again.",
       "joinCases": [
