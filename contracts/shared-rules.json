@@ -1389,6 +1389,12 @@
         "why": "#454 review B1. Plantoir's preview cannot print and opened nothing in a new window, so Print and a page's PDF link now hand the page to the teacher's web browser. That is the app acting on a teacher's press in a window the app does not own: 'I pressed Print and nothing happened' or 'a browser window opened by itself' is answered here."
       },
       {
+        "event": "opened the page for drawing a circuit",
+        "carries": "the course and the section, and nothing about the circuit",
+        "line": "{course}/{section} · opened the page for drawing a circuit",
+        "why": "#487, ruling 305.2. Section > Draw a Circuit puts another page where the preview's page was, so 'my website went away' is answered here."
+      },
+      {
         "event": "asked before adding guidance to a file",
         "carries": "the file's NAME (AGENTS.md or CLAUDE.md) and the answer, added or not now. Never the file's words.",
         "line": "asked before adding Plantoir's section to CLAUDE.md in the working folder — not now",
@@ -34164,6 +34170,7 @@
       "deploy",
       "openInBrowser",
       "stopShowingDeployedFolder",
+      "drawACircuit",
       "scheduleDeploy",
       "changeDeployTime",
       "cancelScheduledDeploy",
@@ -34198,7 +34205,7 @@
           "title": "Section",
           "titleForAMeeting": "Section",
           "groups": [
-            ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
+            ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder", "drawACircuit"],
             ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
             ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy"],
             ["sectionReviseWith"],
@@ -34228,6 +34235,10 @@
       "changeDeployTime": {
         "note": "GitHub #525 (Russell, 2026-11-12; as drawn on prototype page four, 2026-12-23). In the Section menu between Schedule Deploy... and Remove Scheduled Deploy, live only while the selected section has a deploy scheduled and the course is not kept for reference; in a section row's right-click menu above Remove Scheduled Deploy, there only while one is scheduled, never dimmed (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). It opens the Schedule Deploy sheet already holding the time that was set; its Schedule button replaces the schedule. The title is the same in both menus and never carries the time.",
         "title": "Change Deploy Time…"
+      },
+      "drawACircuit": {
+        "note": "GitHub #487, ruling 305.2 (page forty, 2a). Last in the first group of the Section menu, live exactly while the selected section's preview is showing (previewIsShowing), on a section row only; no ellipsis, because it asks for nothing first. It is not in whileTheFolderIsAway.staysLive: a drawing is saved into the course's Media. In no right-click menu. What it opens is circuitFences.drawingPage.",
+        "title": "Draw a Circuit"
       },
       "menuBar": {
         "mac": ["Plantoir", "File", "Edit", "View", "Course", "Section", "Classes", "Window", "Help"],
@@ -34489,6 +34500,7 @@
           "classDates",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "hidePages",
           "importCoursesForReference",
@@ -34747,6 +34759,7 @@
           "classDates",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "hidePages",
           "importCoursesForReference",
@@ -35222,6 +35235,7 @@
           "backUpNow",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
@@ -35260,6 +35274,7 @@
         "enabled": [
           "backUpNow",
           "copyAPage",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
@@ -35295,6 +35310,7 @@
         },
         "enabled": [
           "copyAPage",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "importCoursesForReference",
           "newCourse",
@@ -35330,6 +35346,7 @@
         },
         "enabled": [
           "backUpNow",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
