@@ -221,6 +221,17 @@ internal static class UndoDeployRecord
     }
 
     /// <summary>
+    /// Whether a web host's leg put the website up, whatever ended its run
+    /// (#1136, <c>oldCloudflareVersions.never</c>): a web host's deploy prints
+    /// its replaced line only once the website has gone out, and may then
+    /// spend some seconds deleting old Cloudflare versions. A Cancel in those
+    /// seconds takes nothing back, so the leg counts as deployed and its Undo
+    /// step is made. A folder prints the same line and is judged as before.
+    /// </summary>
+    internal static bool WebsiteWentOut(string destinationType, IEnumerable<string>? replacedLines) =>
+        destinationType != "local_folder" && LastLineIn(replacedLines) is not null;
+
+    /// <summary>
     /// The <c>website</c> op a web-host leg's line makes, or null when the
     /// line does not carry what one needs (then the leg records nothing).
     /// </summary>
