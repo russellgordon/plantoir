@@ -61,7 +61,7 @@ OFFERED is two separate questions:
   so step 5's questions are skipped: the pages were written for exactly
   those folders.
 - **A skeleton**, for EVERY Ontario code — around 1,900 of which have no
-  payload, and 38 of which have one they may decline.
+  payload, and 39 of which have one they may decline.
   `support/skeletons/families.json` maps the code's three-letter prefix to
   one of fifty subject families (ADA drama, AMU music, SCH chemistry, MCV
   calculus, TXJ hairstyling…), falling back to a generic skeleton for club

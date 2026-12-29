@@ -223,7 +223,7 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 | `music-notation` | #679 | nothing in `scripts/` or `patches/` draws or plays notation |
 | `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
 | `models-3d` | #691 | nothing in `scripts/` or `patches/` shows a 3D file |
-| `subject-music` | #852, #679 | `support/example_content` has no Music course |
+| `subject-music` | the page itself | the ready-made Music course, AMU1O, and music notation are both in the tree (#852, #679); the page is still to be written |
 
 ## Words that wait for the owner
 
