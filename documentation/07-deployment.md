@@ -2807,11 +2807,27 @@ token is left off a request that leads to another host.
 **Never a repository Plantoir did not make.** Two things are asked before
 anything is changed: that the token's account is the record's `owner`, and that
 the repository still has the number GitHub gave it when it was made. A name
-that is taken stops the deploy, where a Cloudflare project of the same name is
-gone on with. The sentence for a taken name never says to delete or rename
-that repository, which may hold the teacher's work. Plantoir deletes a
+that is taken is asked about, where a Cloudflare project of the same name is
+gone on with: `repositoryNameConflict`, Netlify's question for a taken name, with the
+next one (`-2`, `-3`) filled in (ruling 304.7; `githubPages.nameTaken`). The
+next name is never taken without an answer, so a deploy with nobody there stops
+with exit 3. Rejected by the owner: going on under the next name, as the Finder
+does, and stopping with a message. No sentence about a taken name says to
+delete or rename that repository, which may hold the teacher's work. Plantoir deletes a
 repository in one place only: Delete Website, chosen by the teacher after Edit
-▸ Undo of Roll Over, as for the other two services.
+▸ Undo of Roll Over, as for the other two services; the question there has one
+more sentence for GitHub (`undoRollOverNewWebsiteAlsoDeleted`, ruling 304.8).
+
+**What a failure says** is three lines: what went wrong, the likely cause, what
+to do (ruling 304.5). It says "this computer"; each app puts in "This Mac" or
+"This PC" where the owner's drawing has it. The owner has approved four; the ten in
+`failuresNotYetConfirmed` follow the pattern and their words are still his to see.
+
+**The token's end date** is the next 31 July at least 60 days away, or 366 days
+if that comes first. One made from 2 June to the end of June therefore ends the
+next June, before the last classes, so the first step then says "with an end
+date next June" (ruling 304.6). It goes by the end date, not by the month the
+token is made in: one made on 1 June ends on 31 July.
 
 **Links typed from the top.** The website is under a folder of its address. The
 build handles that by itself when given the address (page links, search,

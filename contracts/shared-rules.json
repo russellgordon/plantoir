@@ -67917,6 +67917,10 @@
       },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
       "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
+      "undoRollOverNewWebsiteAlsoDeleted": {
+        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it.",
+        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a): a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
+      },
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
       "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
@@ -71468,7 +71472,7 @@
     "higFollowed": "Popovers, Best practices (read 2026-12-25): \"Show one popover at a time.\" and \"If you need to show a new popover, close the open one first.\": 237.1. \"People can unintentionally dismiss a nonmodal popover by clicking or tapping outside its bounds.\": 237.2. TipKit, Highlighting app features: \"Invalidate the tip after a person uses the feature.\": 237.3."
   },
   "githubPages": {
-    "note": "GitHub Pages as the third place to deploy a class website (#669). The owner's rulings: 2026-11-13 (public files accepted; one fresh copy each deploy, no growing history; a pasted token; one repository a section, made by Plantoir; input by the box above Run) and 303 of 2026-12-28 (page thirty-nine: 1a, 2a, 3a, 4a, 5a). The sentences under words are that page's, letter for letter, except the parts listed in notOnThePage. Measured 2026-12-28 on a test account; documentation/07-deployment.md -> \"GitHub Pages (#669)\" says what was measured, what was only read, and what was rejected. scripts/test_github_pages.py runs every case here that the shared Python decides.",
+    "note": "GitHub Pages as the third place to deploy a class website (#669). The owner's rulings: 2026-11-13 (public files accepted; one fresh copy each deploy, no growing history; a pasted token; one repository a section, made by Plantoir; input by the box above Run) and 303 of 2026-12-28 (page thirty-nine: 1a, 2a, 3a, 4a, 5a) and 304 (page forty-one: 5a, 6a, 7c, 8a). The sentences under words are that page's, letter for letter, except the parts listed in notOnThePage. Measured 2026-12-28 on a test account; documentation/07-deployment.md -> \"GitHub Pages (#669)\" says what was measured, what was only read, and what was rejected. scripts/test_github_pages.py runs every case here that the shared Python decides.",
     "destination": {
       "type": "github_pages",
       "target": "github",
@@ -71495,6 +71499,7 @@
         "Copy the long code GitHub shows you before you leave that page.",
         "Paste it below."
       ],
+      "sheetFirstStepWhenItEndsInJune": "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date next June. After that date, deploys stop until you make a new token.",
       "sheetLinkTitle": "Open GitHub’s token page, filled in",
       "sheetFieldLabel": "GitHub token",
       "sheetPlaceholderOnAMac": "Paste it here",
@@ -71571,32 +71576,19 @@
             "write"
           ]
         ],
-        "endDate": "The next 31 July that is at least 60 days away, and never more than 366 days away: a token made in June, July or August belongs to the school year about to start.",
+        "endDate": "The next 31 July that is at least 60 days away, and never more than 366 days away: a token made in June, July or August belongs to the school year about to start. Ruling 304.6.",
+        "endsInJune": "When endDate falls in June, which is a token made from 2 June to the end of June, it ends before the last classes, so the first step is words.sheetFirstStepWhenItEndsInJune in place of the first of words.sheetSteps. Ruling 304.6. Not on 1 June (it ends on 31 July), nor on 30 June of a year with no 29 February before the next June (it ends on 1 July).",
         "cases": [
-          {
-            "today": "2026-12-28",
-            "days": 215
-          },
-          {
-            "today": "2027-06-01",
-            "days": 60
-          },
-          {
-            "today": "2027-06-02",
-            "days": 366
-          },
-          {
-            "today": "2027-07-31",
-            "days": 366
-          },
-          {
-            "today": "2027-08-01",
-            "days": 365
-          },
-          {
-            "today": "2027-09-07",
-            "days": 328
-          }
+          {"today": "2026-12-28", "days": 215, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2026-06-30", "days": 366, "ends": "2027-07-01", "endsInJune": false},
+          {"today": "2027-06-01", "days": 60, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2027-06-02", "days": 366, "ends": "2028-06-02", "endsInJune": true},
+          {"today": "2027-06-15", "days": 366, "ends": "2028-06-15", "endsInJune": true},
+          {"today": "2027-06-30", "days": 366, "ends": "2028-06-30", "endsInJune": true},
+          {"today": "2027-07-01", "days": 366, "ends": "2028-07-01", "endsInJune": false},
+          {"today": "2027-07-31", "days": 366, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-08-01", "days": 365, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-09-07", "days": 328, "ends": "2028-07-31", "endsInJune": false}
         ],
         "example": "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=215&administration=write&contents=write&pages=write"
       },
@@ -71618,8 +71610,8 @@
       "undo": "undo.deployStep.greyed's own lines, {host} GitHub. An Undo or Redo of a GitHub leg is also grey when the kept copy is gone (undoDeploy.greyedWhenTheKeptCopyIsGone)."
     },
     "repository": {
-      "rule": "One public repository a section, in the teacher's own account, made at the section's first deploy and named as a Cloudflare Pages project is (course, section, year and surname in small letters, at most 58 characters; the surname is asked once, as for the others). Nothing else is asked. Record: file-formats.json -> firstDeployMarkers.",
-      "onlyOnesPlantoirMade": "Plantoir changes only a repository named in the section's own record AND still carrying the number (id) GitHub gave it when Plantoir made it. A name that is taken is never gone on with, unlike a Cloudflare project of the same name: failures.nameTaken. A recorded repository that is gone from the account is made again under the same name.",
+      "rule": "One public repository a section, in the teacher's own account, made at the section's first deploy and named as a Cloudflare Pages project is (course, section, year and surname in small letters, at most 58 characters; the surname is asked once, as for the others). Nothing else is asked, unless that name is taken (nameTaken). Record: file-formats.json -> firstDeployMarkers.",
+      "onlyOnesPlantoirMade": "Plantoir changes only a repository named in the section's own record AND still carrying the number (id) GitHub gave it when Plantoir made it. A name that is taken is never gone on with, unlike a Cloudflare project of the same name: the teacher is asked for another (nameTaken). A recorded repository that is gone from the account is made again under the same name.",
       "address": "<account>.github.io/<repository>/",
       "addressRule": "The account in small letters. Shown to a teacher without https:// and without the last slash, as the other services' addresses are.",
       "addressCases": [
@@ -71735,31 +71727,33 @@
       "done": "✅ Deploy complete."
     },
     "failures": {
-      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do. GitHub's own answer follows as ' Details: ...'. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
       "tokenMissing": {
         "lines": [
           "❌ No GitHub token was given to this deploy, so nothing was deployed.",
-          "   Add your GitHub token in Plantoir's Settings, under Deploying. Then choose Deploy again."
+          "   The token has probably not been added on this computer yet, or it was removed.",
+          "   In Settings ▸ Deploying, choose Add Token… and follow the steps. Then choose Deploy again."
         ]
       },
       "tokenRefused": {
         "lines": [
           "❌ GitHub did not accept your token, so nothing was deployed.",
-          "   It has probably reached its end date, or was deleted on GitHub.",
-          "   Make a new one and change it in Plantoir's Settings, under Deploying. Then choose Deploy again."
+          "   The token has probably reached its end date, or it was deleted on GitHub.",
+          "   In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
         ]
       },
       "tokenCannotDoThis": {
         "lines": [
-          "❌ Your GitHub token is not allowed to make or change this section's website, so nothing was deployed.",
+          "❌ Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
           "   “All repositories” was probably not chosen when the token was made.",
-          "   Make a new one from the link in Plantoir's Settings, under Deploying, and change it there. Then choose Deploy again."
+          "   In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again."
         ]
       },
       "anotherAccount": {
         "lines": [
-          "❌ This section's website belongs to the GitHub account {owner}, and your token is for {account}. Nothing was deployed.",
-          "   In Plantoir's Settings, under Deploying, change the token to one made while signed in to GitHub as {owner}. Then choose Deploy again."
+          "❌ This section's website belongs to the GitHub account {owner}, so nothing was deployed.",
+          "   Your token is for another GitHub account, {account}.",
+          "   Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
         ]
       },
       "nameTaken": {
@@ -71772,7 +71766,7 @@
       "fileTooLarge": {
         "lines": [
           "❌ Some files are too large for GitHub Pages, so nothing was deployed.",
-          "   GitHub refuses any single file bigger than 100 MB:"
+          "   GitHub refuses any single file bigger than 100 MB. These are bigger:"
         ],
         "after": [
           "   Make each one smaller, or take it out of the course. Then choose Deploy again."
@@ -71781,63 +71775,139 @@
       "websiteTooLarge": {
         "lines": [
           "❌ This website is too large for GitHub Pages, so nothing was deployed.",
-          "   It is {size}, and GitHub allows 1 GB for each website.",
-          "   Take out large files, such as videos. Then choose Deploy again."
+          "   It is {size}, probably because of large files such as videos. GitHub allows 1 GB for each website.",
+          "   Make the largest files smaller, or take them out of the course. Then choose Deploy again."
         ]
       },
       "tooManyRequests": {
         "lines": [
           "❌ GitHub is refusing more requests for now, so nothing was deployed.",
-          "   This usually means many deploys were made close together.",
+          "   This usually means that many deploys were made close together.",
           "   Wait an hour, then choose Deploy again."
         ]
       },
       "didNotAnswer": {
         "lines": [
-          "❌ GitHub did not answer as it should, so nothing was deployed.",
+          "❌ GitHub did not answer, so nothing was deployed.",
           "   This computer may be offline, or GitHub may be having trouble.",
-          "   Check that you are connected to the internet, then choose Deploy again."
+          "   Check your internet connection, then choose Deploy again."
         ]
       },
       "didNotTakeIt": {
         "lines": [
           "❌ GitHub did not take the website, so nothing was deployed.",
-          "   GitHub's reason is below.",
+          "   GitHub may be having trouble. The reason it gave is in the details.",
           "   Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."
         ]
       },
       "changedMeanwhile": {
         "lines": [
           "❌ This section's website was changed while this deploy was running, so nothing was deployed.",
-          "   Another deploy of this section, perhaps from another computer, finished first.",
-          "   Choose Deploy again."
+          "   Another deploy of this section, perhaps from another computer, probably finished first.",
+          "   Choose Deploy again to put this version up instead."
         ]
       },
       "couldNotPutItUp": {
         "lines": [
           "❌ GitHub has the new website but could not put it up.",
-          "   The website still shows what it showed before.",
-          "   Choose Deploy again in a few minutes."
+          "   GitHub may be having trouble. The website still shows what it showed before.",
+          "   Wait a few minutes, then choose Deploy again."
         ]
       },
       "sentButNotUp": {
         "lines": [
           "❌ This section's files are on GitHub, but the website could not be put up.",
-          "   GitHub may not have answered, or your token may not be allowed to do this. GitHub's reason is below.",
-          "   Choose Deploy again. If it happens again, make a new token from the link in Plantoir's Settings, under Deploying, and change it there."
+          "   GitHub may not have answered, or your token may not be allowed to do this.",
+          "   Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."
         ]
       },
       "neverCameUp": {
         "lines": [
           "❌ GitHub has the new website, but had not put it up after {minutes} minutes.",
           "   GitHub may be having trouble. The new version may still appear by itself.",
-          "   Look at the website in a while. If it still shows the old version, choose Deploy again."
+          "   Look at the website later. If the new version is not there, choose Deploy again."
         ]
       },
       "keptCopyGone": {
         "lines": [
-          "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed."
+          "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
+          "   Some of its files were probably deleted or changed outside Plantoir.",
+          "   Change the section's pages to what you want students to see, then choose Deploy."
         ]
+      }
+    },
+    "failuresNotYetConfirmed": [
+      "tokenMissing",
+      "anotherAccount",
+      "fileTooLarge",
+      "websiteTooLarge",
+      "tooManyRequests",
+      "didNotTakeIt",
+      "changedMeanwhile",
+      "couldNotPutItUp",
+      "sentButNotUp",
+      "keptCopyGone"
+    ],
+    "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
+    "nameTaken": {
+      "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
+      "suggested": "The name that was taken, then -2, then -3 and so on (cases), at most 58 characters. A name the teacher typed that is taken too starts again from that name at -2.",
+      "cases": [
+        {
+          "name": "the first time",
+          "tried": [
+            "ics3u-s1-2026-quillfeather"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-2"
+        },
+        {
+          "name": "the suggestion is taken too",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "ics3u-s1-2026-quillfeather-2"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-3"
+        },
+        {
+          "name": "another name was typed, and is taken",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "maple-ics3u"
+          ],
+          "suggested": "maple-ics3u-2"
+        },
+        {
+          "name": "a year at the end is not counted up",
+          "tried": [
+            "ics3u-s1-2026"
+          ],
+          "suggested": "ics3u-s1-2026-2"
+        },
+        {
+          "name": "58 characters already",
+          "tried": [
+            "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-quill"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-qui-2"
+        }
+      ],
+      "handed": "PLANTOIR_QUESTION: repositoryNameConflict {\"taken\": \"<name>\", \"suggested\": \"<name>\"} on a line of its own, then the prompt `question` with [<suggested>] after it (app-rules.json -> scriptQuestions, credentialPrompts). The app sends one line: the name in the box. An empty line takes the suggestion; small letters, digits and hyphens are made of anything else, as for Netlify. q, or the end of the input, stops the deploy with `cancelled` and exit 1.",
+      "question": "Choose a different GitHub repository name (or 'q' to cancel)",
+      "cancelled": "❌ No other name was chosen, so nothing was deployed.",
+      "unattended": "With --non-interactive, or with nobody at a terminal, nothing is asked and nothing is made: exit 3, as for every other question (app-rules.json -> launcherFlags.nonInteractive). The suggestion is never taken by itself.",
+      "sheet": {
+        "title": "Website Address Already Taken",
+        "explanation": "You already have a repository with that name on GitHub.",
+        "steps": [
+          "Add a number suffix (such as -2, pre-filled below).",
+          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Use only lowercase letters, numbers, and hyphens."
+        ],
+        "fieldLabel": "Website address",
+        "fieldHolds": "the `suggested` of the line",
+        "button": "Continue",
+        "cancelButton": "Cancel",
+        "approved": "title, explanation, fieldLabel and both buttons are page forty-one's drawing 7c. The page left the steps out: these are the Netlify sheet's, with -2 for -01, not yet confirmed."
       }
     },
     "undoDeploy": {
@@ -71869,9 +71939,9 @@
     },
     "notOnThePage": [
       "words.caption for New Course is the page's Course Settings line",
-      "progress and failures: every line of both",
-      "token.link.endDate: the page says only 'an end date after your school year'",
-      "the name the link gives the token, Class websites (as in the Netlify steps)",
+      "progress: every line but waiting (page forty-one, 5a)",
+      "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
+      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
       "undoDeploy.exitCodes 5 has no approved sentence of its own"
     ]
   }
