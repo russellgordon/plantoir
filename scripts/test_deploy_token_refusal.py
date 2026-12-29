@@ -161,7 +161,7 @@ class TheLaunchersSayWhatTheContractLifts(unittest.TestCase):
     def test_deploy_sh_says_both_could_not_reach_sentences_word_for_word(self):
         said = _sentences_printed_after(_launcher_lines("deploy.sh"), UNHEARD_MARKER)
         expects = _expects_for(UNHEARD_MARKER)
-        self.assertEqual(len(expects), 2, "one case for Cloudflare and one for Netlify")
+        self.assertEqual(len(expects), 3, "one case each for Cloudflare, Netlify and GitHub")
         self.assertEqual(sorted(said), sorted(expects))
 
     def test_deploy_ps1_if_it_says_them_says_them_word_for_word(self):
@@ -212,6 +212,9 @@ def _a_stubbed_working_folder(tmp: str) -> Path:
         "get_cf_account_keychain() { printf '%s' ''; }\n"
         "set_cf_account_keychain() { :; }\n"
         "delete_cf_account_keychain() { echo 'CLEARED-THE-CLOUDFLARE-ACCOUNT'; }\n"
+        "get_github_token_keychain() { printf '%s' 'stub-token-never-leaves-this-test'; }\n"
+        "set_github_token_keychain() { :; }\n"
+        "delete_github_token_keychain() { echo 'CLEARED-THE-GITHUB-TOKEN'; }\n"
         "get_token_keychain() { printf '%s' 'stub-token-never-leaves-this-test'; }\n"
         "set_token_keychain() { :; }\n"
         "delete_token_keychain() { echo 'CLEARED-THE-NETLIFY-TOKEN'; }\n"
@@ -244,6 +247,8 @@ class ASavedTokenIsClearedOnlyWhenTheServiceSaysNo(unittest.TestCase):
         if target == "cloudflare":
             self.assertIn("CLEARED-THE-CLOUDFLARE-TOKEN", said, f"HTTP {status} is a refusal")
             self.assertIn("CLEARED-THE-CLOUDFLARE-ACCOUNT", said)
+        elif target == "github":
+            self.assertIn("CLEARED-THE-GITHUB-TOKEN", said, f"HTTP {status} is a refusal")
         else:
             self.assertIn("CLEARED-THE-NETLIFY-TOKEN", said, f"HTTP {status} is a refusal")
         self.assertIn("no longer works, so it has been cleared", said)
@@ -292,6 +297,18 @@ class ASavedTokenIsClearedOnlyWhenTheServiceSaysNo(unittest.TestCase):
         self.assert_used("cloudflare", "200",
                          '{"result":{"status":"active"},"success":true,"errors":[]}')
 
+    def test_github_a_refusal_clears_the_token(self):
+        self.assert_cleared("github", "401", '{"message": "Bad credentials", "status": "401"}')
+
+    def test_github_anything_else_keeps_the_token_and_stops(self):
+        self.assert_kept("github", "000")
+        self.assert_kept("github", "200", "<html>a captive portal</html>")
+        self.assert_kept("github", "403", '{"message": "API rate limit exceeded for user ID 1."}')
+        self.assert_kept("github", "401", "<html>Blocked by the school's web filter</html>")
+
+    def test_github_an_accepted_token_is_used(self):
+        self.assert_used("github", "200", '{"login": "someone", "id": 1}')
+
     def test_netlify_refusals_clear_the_token(self):
         for status in ("401", "403"):
             with self.subTest(status=status):
@@ -336,10 +353,16 @@ THE_LAUNCHERS_NAMES = {
         "acceptedWhenTheBodyMatches": "NETLIFY_TOKEN_ACCEPTED",
         "refusedWhenTheBodyMatches": "NETLIFY_TOKEN_REFUSED",
     },
+    "github": {
+        "url": "GITHUB_TOKEN_CHECK_URL",
+        "acceptedWhenTheBodyMatches": "GITHUB_TOKEN_ACCEPTED",
+        "refusedWhenTheBodyMatches": "GITHUB_TOKEN_REFUSED",
+    },
 }
 
 # The token each call site passes, after the URL.
-THE_LAUNCHERS_TOKENS = {"cloudflare": "CF_TOKEN", "netlify": "TOKEN"}
+THE_LAUNCHERS_TOKENS = {"cloudflare": "CF_TOKEN", "netlify": "TOKEN",
+                         "github": "GITHUB_TOKEN_FOR_THIS_DEPLOY"}
 
 
 class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
@@ -389,7 +412,9 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
         for line in text.split("\n"):
             if "token_check_answer " in line and "#" not in line.split("token_check_answer")[0]:
                 calls.append(line.strip())
-        self.assertEqual(len(calls), 2, calls)
+        # A saved token for each of the three, GitHub's own paste, and the
+        # answer --token gives about GitHub's.
+        self.assertEqual(len(calls), 5, calls)
         for service, names in THE_LAUNCHERS_NAMES.items():
             with self.subTest(service=service):
                 expected = (
@@ -419,6 +444,8 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
             '"$CLOUDFLARE_TOKEN_ACCEPTED" "$CLOUDFLARE_TOKEN_REFUSED" ;;\n'
             '  netlify) token_check_answer "$NETLIFY_TOKEN_CHECK_URL" a-token '
             '"$NETLIFY_TOKEN_ACCEPTED" "$NETLIFY_TOKEN_REFUSED" ;;\n'
+            '  github) token_check_answer "$GITHUB_TOKEN_CHECK_URL" a-token '
+            '"$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED" ;;\n'
             "esac\n"
         )
         self.assertTrue(rule["cases"], "the contract carries no cases to run")

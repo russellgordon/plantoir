@@ -427,7 +427,7 @@ class TheCallSitesUseTheBlock(unittest.TestCase):
         text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
         self.assertEqual(text.count('sh -lc "$TAKE_THE_TOKEN"\''), 2, "the plan share and the deploy")
         self.assertEqual(text.count('-e PAT_FILE="${DEPLOY_PAT_FILE}"'), 2)
-        self.assertEqual(text.count('hand_the_token_to_the_builder "$'), 2, "Cloudflare and Netlify")
+        self.assertEqual(text.count('hand_the_token_to_the_builder "$'), 3, "Cloudflare, GitHub and Netlify")
 
     def test_the_token_is_never_handed_over_as_an_argument(self):
         block = the_block()

@@ -120,6 +120,19 @@ class ResolveSectionDomainTests(unittest.TestCase):
                     domain = build_site.resolve_section_domain(course_dir, config, 1)
                     self.assertEqual(domain, "ics3u-s1-2026-teacher.netlify.app")
 
+    def test_a_github_pages_section_is_built_for_its_repositorys_address(self):
+        """#669: a website under a folder of its address, which every link and
+        the search are built for."""
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir = Path(tmp)
+            self._both_markers(course_dir)
+            (course_dir / ".github_sites").mkdir()
+            (course_dir / ".github_sites" / "section1.json").write_text(json.dumps(
+                {"name": "ics3u-s1-2026", "owner": "Quill", "id": 7, "address": "quill.github.io/ics3u-s1-2026"}),
+                encoding="utf-8")
+            domain = build_site.resolve_section_domain(course_dir, {"deploy_target": "github_pages"}, 1)
+            self.assertEqual(domain, "quill.github.io/ics3u-s1-2026")
+
     def test_a_cloudflare_course_with_only_a_netlify_record_still_has_an_address(self):
         with tempfile.TemporaryDirectory() as tmp:
             course_dir = Path(tmp)

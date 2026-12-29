@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""
+GitHub Pages (#669): github_pages.py and deploy.py's --target github, against
+a GitHub made up here. No network, no Docker, no real token.
+
+The made-up GitHub (FakeGitHub) stands at github_pages.send, the one door to
+the network. It keeps repositories the way git does: it takes a pushed pack
+apart, checks every object's name against its bytes, and moves the branch only
+from the version the push names. So a pack that git would refuse is refused
+here; test_git_itself_reads_the_pack asks the real git as well.
+
+Run with:
+
+    python3 scripts/test_github_pages.py
+"""
+import base64
+import contextlib
+import datetime
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+import urllib.error
+import urllib.parse
+import zlib
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contracts  # noqa: E402
+import deploy  # noqa: E402
+import test_deploy_sh_questions as launcher_harness  # noqa: E402
+import test_deploy_tokens as tokens_harness  # noqa: E402
+import github_pages  # noqa: E402
+import toolchain_paths  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+TOKEN = "github_pat_madeup_11EXAMPLE"
+RULES = json.loads((REPO / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))["githubPages"]
+KINDS = {1: "commit", 2: "tree", 3: "blob"}
+
+
+def refused(status, message, **headers):
+    return github_pages.Answer(status, headers, json.dumps({"message": message}).encode())
+
+
+def said(value, status=200):
+    return github_pages.Answer(status, {}, json.dumps(value).encode())
+
+
+class FakeGitHub:
+    def __init__(self):
+        self.login = "Quill"
+        self.repositories = {}
+        self.next_id = 100
+        self.calls = []
+        self.answers_first = []  # (words in "METHOD path", answer), used once each
+        self.builds_put_up = True
+        self.build_status = "building"
+        self.sent_blobs = []
+
+    def make(self, name, owner=None):
+        self.next_id += 1
+        repository = {"id": self.next_id, "name": name, "owner": owner or self.login,
+                      "objects": {}, "head": None, "pages": False, "served": None}
+        self.repositories[f"{repository['owner']}/{name}".lower()] = repository
+        return repository
+
+    @staticmethod
+    def shape(repository):
+        return {"id": repository["id"], "name": repository["name"], "owner": {"login": repository["owner"]}}
+
+    def only(self):
+        assert len(self.repositories) == 1, self.repositories.keys()
+        return next(iter(self.repositories.values()))
+
+    def files(self, repository, commit=None):
+        """{path: bytes} of a version."""
+        commit = commit or repository["head"]
+        found = {}
+
+        def walk(tree, before):
+            data = repository["objects"][tree][1]
+            position = 0
+            while position < len(data):
+                space = data.index(b" ", position)
+                zero = data.index(b"\0", space)
+                name = data[space + 1:zero].decode()
+                identity = data[zero + 1:zero + 21].hex()
+                if data[position:space] == b"40000":
+                    walk(identity, before + name + "/")
+                else:
+                    found[before + name] = (identity, repository["objects"][identity][1])
+                position = zero + 21
+        walk(repository["objects"][commit][1][5:45].decode(), "")
+        return found
+
+    def send(self, request, data=None, *, timeout, into=None):
+        url = request.full_url
+        method = request.get_method()
+        path = url.replace(github_pages.API, "").replace(github_pages.GIT, "")
+        self.calls.append(f"{method} {path}")
+        for index, (words, answer) in enumerate(self.answers_first):
+            if words in f"{method} {path}":
+                self.answers_first.pop(index)
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+        if ".github.io/" in url:
+            return self.visit(url)
+        sign_in = request.get_header("Authorization")
+        if url.startswith(github_pages.GIT):
+            wanted = "Basic " + base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode()
+            if sign_in != wanted:
+                return refused(401, "Invalid username or token.")
+            return self.take_a_push(path, data.read())
+        if sign_in != f"Bearer {TOKEN}":
+            return refused(401, "Bad credentials")
+        answer = self.api(method, path, json.loads(data) if data else None)
+        if into is not None and answer.status == 200:
+            into.write(answer.body)
+        return answer
+
+    def api(self, method, path, payload):
+        if (method, path) == ("GET", "/user"):
+            return said({"login": self.login})
+        if (method, path) == ("POST", "/user/repos"):
+            if f"{self.login}/{payload['name']}".lower() in self.repositories:
+                return github_pages.Answer(422, {}, json.dumps({
+                    "message": "Repository creation failed.",
+                    "errors": [{"message": "name already exists on this account"}]}).encode())
+            assert payload["private"] is False and payload["auto_init"] is False
+            return said(self.shape(self.make(payload["name"])), 201)
+        found = re.match(r"/repos/([^/]+/[^/]+)(.*)$", path)
+        repository = self.repositories.get(found.group(1).lower())
+        if repository is None:
+            return refused(404, "Not Found")
+        rest = found.group(2)
+        if rest == "":
+            return said(self.shape(repository))
+        if rest == "/git/ref/heads/site":
+            if repository["head"] is None:
+                return refused(409, "Git Repository is empty.")
+            return said({"object": {"sha": repository["head"]}})
+        if rest.startswith("/git/commits/"):
+            text = repository["objects"][rest.rsplit("/", 1)[1]][1].decode()
+            seconds = int(re.search(r"committer .* (\d+) \+0000", text).group(1))
+            moment = datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc)
+            return said({"tree": {"sha": text[5:45]}, "message": text.split("\n\n", 1)[1],
+                         "committer": {"date": moment.strftime("%Y-%m-%dT%H:%M:%SZ")}})
+        if rest.startswith("/git/trees/"):
+            entries = [{"path": "Concepts", "type": "tree", "sha": "0" * 40}]
+            for name, (identity, _) in self.files(repository).items():
+                entries.append({"path": name, "type": "blob", "sha": identity})
+            return said({"tree": entries, "truncated": False})
+        if rest.startswith("/git/blobs/"):
+            return github_pages.Answer(200, {}, repository["objects"][rest.rsplit("/", 1)[1]][1])
+        if rest.startswith("/tarball/"):
+            held = io.BytesIO()
+            with tarfile.open(fileobj=held, mode="w:gz") as archive:
+                for name, (_, data) in self.files(repository, rest.rsplit("/", 1)[1]).items():
+                    member = tarfile.TarInfo("quill-site-abc/" + name)
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            return github_pages.Answer(200, {}, held.getvalue())
+        if rest == "/pages" and method == "GET":
+            return said({}) if repository["pages"] else refused(404, "Not Found")
+        if rest == "/pages" and method == "POST":
+            assert payload == {"build_type": "legacy", "source": {"branch": "site", "path": "/"}}
+            repository["pages"] = True
+            self.put_up(repository)
+            return said({}, 201)
+        if rest == "/pages/builds/latest":
+            return said({"commit": repository["head"], "status": self.build_status, "error": {"message": "Page build failed."}})
+        raise AssertionError(f"not made up: {method} {path}")
+
+    def put_up(self, repository):
+        if self.builds_put_up and repository["pages"]:
+            repository["served"] = repository["head"]
+
+    def take_a_push(self, path, data):
+        repository = self.repositories.get(path.replace(".git/git-receive-pack", "").strip("/").lower())
+        if repository is None:
+            return github_pages.Answer(404, {}, b"Repository not found.")
+        length = int(data[:4], 16)
+        old, new, branch = data[4:length].split(b"\0")[0].decode().split(" ")
+        assert data[length:length + 4] == b"0000"
+        pack = data[length + 4:]
+        assert pack[-20:] == hashlib.sha1(pack[:-20]).digest(), "the pack's checksum"
+        kind, version, count = struct.unpack(">4sII", pack[:12])
+        assert (kind, version) == (b"PACK", 2)
+        position = 12
+        objects = {}
+        for _ in range(count):
+            byte = pack[position]
+            position += 1
+            number, size, shift = (byte >> 4) & 7, byte & 15, 4
+            while byte & 0x80:
+                byte = pack[position]
+                position += 1
+                size |= (byte & 0x7F) << shift
+                shift += 7
+            opener = zlib.decompressobj()
+            body = opener.decompress(pack[position:-20])
+            position = len(pack) - 20 - len(opener.unused_data)
+            assert len(body) == size
+            identity = hashlib.sha1(f"{KINDS[number]} {size}\0".encode() + body).hexdigest()
+            objects[identity] = (KINDS[number], body)
+            if KINDS[number] == "blob":
+                self.sent_blobs.append(identity)
+        assert position == len(pack) - 20
+        shown = repository["head"] or "0" * 40
+        if old != shown:
+            line = f"ng {branch} cannot lock ref '{branch}': is at {shown} but expected {old}\n"
+        else:
+            repository["objects"].update(objects)
+            repository["head"] = new
+            self.files(repository)  # Every object the version names is there.
+            self.put_up(repository)
+            line = f"ok {branch}\n"
+        report = "".join(f"{len(piece) + 4:04x}{piece}" for piece in ("unpack ok\n", line)) + "0000"
+        return github_pages.Answer(200, {}, report.encode())
+
+    def visit(self, url):
+        host, name, rest = re.match(r"https://([^/]+)/([^/]+)/([^?]*)", url).groups()
+        repository = self.repositories.get(f"{host.split('.')[0]}/{name}")
+        if repository is None or repository["served"] is None:
+            return github_pages.Answer(404, {}, b"")
+        found = self.files(repository, repository["served"]).get(urllib.parse.unquote(rest) or "index.html")
+        return github_pages.Answer(200, {}, found[1]) if found else github_pages.Answer(404, {}, b"")
+
+
+class WithAFakeGitHub(unittest.TestCase):
+    def setUp(self):
+        self.temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
+        self.hub = FakeGitHub()
+        self.clock = [1000.0]
+        self.wall = [1_800_000_000]
+        contracts.reset_cache()
+        self.addCleanup(contracts.reset_cache)
+        self.course = self.temp / "courses" / "ICS3U"
+        self.section = self.temp / "builds" / "ICS3U" / "section1"
+        self.public = self.section / "public"
+        self.public.mkdir(parents=True)
+        self.course.mkdir(parents=True)
+        (self.course / "course_config.json").write_text('{"course_code":"ICS3U","deploy_target":"github_pages"}')
+        self.write("index.html", '<html><body>one <a href="/Concepts/Loops">Loops</a></body></html>')
+        self.write("Concepts/Loops.html", "<html><body>Loops</body></html>")
+        self.write("Concepts/Same.html", "<html><body>never changes</body></html>")
+        self.rebuilt_for = []
+        self.kept = self.temp / "kept"
+
+        def sleep(seconds):
+            self.clock[0] += seconds
+
+        def rebuild(section_dir, address, *_):
+            self.rebuilt_for.append(address)
+        for patch in (
+                mock.patch.object(toolchain_paths, "CONTRACTS_DIR", REPO / "contracts"),
+                mock.patch.object(toolchain_paths, "COURSES_DIR", self.temp / "courses"),
+                mock.patch.object(toolchain_paths, "merged_output_root", lambda course: self.temp / "builds" / course.name),
+                mock.patch.object(toolchain_paths, "site_carries_preview_client", lambda public: False),
+                mock.patch.object(deploy, "COURSES_ROOT", self.temp / "courses"),
+                mock.patch.object(deploy, "ensure_base_url_and_rebuild", rebuild),
+                mock.patch.object(deploy, "load_teacher_last_name", lambda: "quillfeather"),
+                mock.patch.object(deploy, "NON_INTERACTIVE", False),
+                mock.patch.object(github_pages, "send", self.hub.send),
+                mock.patch.object(github_pages.time, "sleep", sleep),
+                mock.patch.object(github_pages.time, "monotonic", lambda: self.clock[0]),
+                mock.patch.object(github_pages.time, "time", self.now),
+                mock.patch.dict(os.environ, {"GITHUB_PAGES_TOKEN": TOKEN})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def now(self):
+        self.wall[0] += 1
+        return self.wall[0]
+
+    def write(self, path, text):
+        file = self.public / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def run_deploy(self, *more):
+        """(exit status, what was printed) of deploy.py --target github."""
+        out = io.StringIO()
+        status = 0
+        arguments = ["deploy.py", "--target", "github", "--course", "ICS3U", "--section", "1", *more]
+        with mock.patch.object(sys, "argv", arguments), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                deploy.main()
+            except SystemExit as stopped:
+                status = stopped.code
+        self.assertNotIn(TOKEN, out.getvalue())
+        return status, out.getvalue()
+
+    def deployed(self, *more):
+        status, out = self.run_deploy(*more)
+        self.assertEqual(status, 0, out)
+        return self.marker(out, "PLANTOIR_DEPLOY_REPLACED:"), out
+
+    def marker(self, out, name):
+        lines = [line for line in out.splitlines() if line.startswith(name)]
+        self.assertEqual(len(lines), 1, out)
+        return json.loads(lines[0][len(name):])
+
+    def record(self):
+        return json.loads((self.course / ".github_sites" / "section1.json").read_text())
+
+    def page(self, path="index.html"):
+        repository = self.hub.only()
+        return self.hub.files(repository, repository["served"])[path][1].decode()
+
+    def assertStoppedBy(self, key, status, out):
+        self.assertEqual(status, 1, out)
+        for line in RULES["failures"][key]["lines"]:
+            for piece in re.split(r"\{\w+\}", line):
+                self.assertIn(piece, out)
+        self.assertNotIn("PLANTOIR_DEPLOY_REPLACED:", out)
+        self.assertNotIn("Deploy complete", out)
+
+
+class ADeploy(WithAFakeGitHub):
+    def test_the_first_deploy_makes_one_repository_and_ends_when_it_is_served(self):
+        line, out = self.deployed()
+        repository = self.hub.only()
+        self.assertEqual(repository["name"], f"ics3u-s1-{deploy.NOW.year}-quillfeather")
+        self.assertEqual(self.record(), {"name": repository["name"], "owner": "Quill", "id": repository["id"],
+                                         "address": f"quill.github.io/{repository['name']}"})
+        self.assertEqual(repository["served"], repository["head"])
+        self.assertEqual(line, {"destination": "github_pages", "repository": f"Quill/{repository['name']}",
+                                "before": None, "after": repository["head"]})
+        self.assertEqual(self.rebuilt_for, [f"quill.github.io/{repository['name']}"])
+        progress = RULES["progress"]
+        lines = [progress["making"], progress["ready"].replace("{repository}", repository["name"]), progress["uploading"],
+                 progress["waiting"], progress["live"].replace("{address}", self.record()["address"]), progress["done"]]
+        printed = [text for text in out.splitlines() if text in lines]
+        self.assertEqual(printed, lines)
+
+    def test_what_is_sent(self):
+        (self.public / "_headers").write_text("/*\n  X: y\n")
+        self.write("_under/page.html", "<html></html>")
+        self.write("Concepts/Théâtre, à côté.html", "<html></html>")
+        self.deployed()
+        files = self.hub.files(self.hub.only())
+        self.assertEqual(files[".nojekyll"][1], b"")
+        self.assertIn("_under/page.html", files)
+        self.assertIn("Concepts/Théâtre, à côté.html", files)
+        self.assertNotIn("_headers", files)
+        # Links typed from the top are moved in what is sent, never on the disk.
+        self.assertIn(f'href="/{self.record()["name"]}/Concepts/Loops"', self.page())
+        self.assertIn('href="/Concepts/Loops"', (self.public / "index.html").read_text())
+
+    def test_each_deploy_is_one_fresh_copy(self):
+        first, _ = self.deployed()
+        (self.public / "Concepts" / "Loops.html").unlink()
+        self.write("index.html", "<html>two</html>")
+        self.hub.sent_blobs.clear()
+        second, out = self.deployed()
+        repository = self.hub.only()
+        commit = repository["objects"][second["after"]][1].decode()
+        self.assertNotIn("parent", commit)
+        self.assertIn("Plantoir <noreply@plantoir.app>", commit)
+        self.assertNotEqual(first["after"], second["after"])
+        self.assertNotIn("Concepts/Loops.html", self.hub.files(repository))
+        self.assertEqual(self.page(), "<html>two</html>")
+        # The page and the version file; what GitHub has is not sent again.
+        self.assertEqual(len(self.hub.sent_blobs), 2)
+        self.assertIn(RULES["progress"]["existing"].replace("{repository}", repository["name"]), out)
+
+    def test_the_pages_are_recorded_as_published(self):
+        (self.section / ".visible-pages.json").write_text('{"buildId": "b1", "places": []}')
+        (self.section / ".build-id").write_text("b1")
+        self.deployed()
+        kept = list((self.course / ".publish_state" / "section1.published-pages").iterdir())
+        self.assertEqual(len(kept), 1)
+        self.assertTrue(kept[0].name.endswith("-github.json"))
+
+    def test_a_name_roll_over_chose_is_used(self):
+        folder = self.course / ".github_sites"
+        folder.mkdir()
+        (folder / "section1.address.json").write_text('{"name": "ics3u-s1-2026-quillfeather-maple", "word": "maple"}')
+        self.deployed()
+        self.assertEqual(self.hub.only()["name"], "ics3u-s1-2026-quillfeather-maple")
+        self.assertEqual(self.record()["word"], "maple")
+
+    def test_a_repository_deleted_on_github_is_made_again(self):
+        self.deployed()
+        name = self.hub.only()["name"]
+        self.hub.repositories.clear()
+        line, out = self.deployed()
+        self.assertEqual(self.hub.only()["name"], name)
+        self.assertIsNone(line["before"])
+        self.assertIn("so it has been made again", out)
+
+    def test_a_website_turned_off_on_github_is_turned_on(self):
+        self.deployed()
+        self.hub.only()["pages"] = False
+        self.write("index.html", "<html>two</html>")
+        self.deployed()
+        self.assertEqual(self.page(), "<html>two</html>")
+
+
+class WhatStopsADeploy(WithAFakeGitHub):
+    def test_no_token(self):
+        with mock.patch.dict(os.environ, {"GITHUB_PAGES_TOKEN": ""}):
+            self.assertStoppedBy("tokenMissing", *self.run_deploy())
+        self.assertEqual(self.hub.calls, [])
+
+    def test_a_token_github_refuses_or_that_has_ended(self):
+        with mock.patch.dict(os.environ, {"GITHUB_PAGES_TOKEN": "github_pat_other"}):
+            self.assertStoppedBy("tokenRefused", *self.run_deploy())
+        self.assertEqual(self.hub.repositories, {})
+
+    def test_a_token_without_the_permission(self):
+        self.hub.answers_first = [("POST /user/repos", refused(403, "Resource not accessible by personal access token"))]
+        self.assertStoppedBy("tokenCannotDoThis", *self.run_deploy())
+
+    def test_a_token_of_another_account_makes_nothing(self):
+        self.deployed()
+        self.hub.login = "someone-else"
+        status, out = self.run_deploy()
+        self.assertStoppedBy("anotherAccount", status, out)
+        self.assertIn("GitHub account Quill, and your token is for someone-else", out)
+        self.assertEqual(len(self.hub.repositories), 1)
+
+    def test_a_repository_plantoir_did_not_make_is_never_touched(self):
+        theirs = self.hub.make(f"ics3u-s1-{deploy.NOW.year}-quillfeather")
+        self.assertStoppedBy("nameTaken", *self.run_deploy())
+        self.assertIsNone(theirs["head"])
+        self.assertFalse(theirs["pages"])
+        self.assertFalse((self.course / ".github_sites").exists())
+
+    def test_nor_one_made_since_with_a_recorded_name(self):
+        self.deployed()
+        name = self.hub.only()["name"]
+        self.hub.repositories.clear()
+        theirs = self.hub.make(name)
+        before = self.record()
+        self.assertStoppedBy("nameTaken", *self.run_deploy())
+        self.assertIsNone(theirs["head"])
+        self.assertEqual(self.record(), before)
+
+    def test_githubs_limit_on_requests_is_not_a_bad_token(self):
+        for answer in (refused(403, "API rate limit exceeded", **{"X-RateLimit-Remaining": "0"}),
+                       refused(403, "You have exceeded a secondary rate limit."), refused(429, "Slow down")):
+            with self.subTest(answer=answer.words()):
+                self.hub.answers_first = [("POST /user/repos", answer)]
+                self.assertStoppedBy("tooManyRequests", *self.run_deploy())
+
+    def test_no_connection(self):
+        self.hub.answers_first = [("POST /user/repos", urllib.error.URLError("no route"))]
+        self.assertStoppedBy("didNotAnswer", *self.run_deploy())
+
+    def test_a_networks_own_sign_in_page(self):
+        self.hub.answers_first = [("POST /user/repos", github_pages.Answer(200, {}, b"<html>Sign in to the Wi-Fi</html>"))]
+        self.assertStoppedBy("didNotAnswer", *self.run_deploy())
+
+    def test_a_file_over_the_limit_is_named_and_nothing_is_sent(self):
+        with (self.public / "long video.mp4").open("wb") as handle:
+            handle.truncate(RULES["limits"]["largestFile"]["bytes"] + 1)
+        status, out = self.run_deploy()
+        self.assertStoppedBy("fileTooLarge", status, out)
+        self.assertIn("long video.mp4 — 100.0 MB", out)
+        self.assertIn(RULES["failures"]["fileTooLarge"]["after"][0], out)
+        self.assertEqual(self.hub.calls, [])
+
+    def test_a_website_over_the_limit(self):
+        for number in range(11):
+            with (self.public / f"{number}.mp4").open("wb") as handle:
+                handle.truncate(RULES["limits"]["largestFile"]["bytes"])
+        self.assertStoppedBy("websiteTooLarge", *self.run_deploy())
+        self.assertEqual(self.hub.calls, [])
+
+    def test_another_deploy_got_there_first(self):
+        self.deployed()
+        repository = self.hub.only()
+        real = github_pages.replace_website
+
+        def beaten(*given):
+            repository["head"] = "9" * 40
+            return real(*given)
+        with mock.patch.object(github_pages, "replace_website", beaten):
+            self.assertStoppedBy("changedMeanwhile", *self.run_deploy())
+        self.assertEqual(repository["head"], "9" * 40)
+
+    def test_github_does_not_take_the_push(self):
+        report = b"000eunpack ok\n0035ng refs/heads/site pre-receive hook declined\n0000"
+        self.hub.answers_first = [("git-receive-pack", github_pages.Answer(200, {}, report))]
+        status, out = self.run_deploy()
+        self.assertStoppedBy("didNotTakeIt", status, out)
+        self.assertIn(" Details: pre-receive hook declined\n", out)
+
+    def test_the_website_never_comes_up(self):
+        self.hub.builds_put_up = False
+        start = self.clock[0]
+        status, out = self.run_deploy()
+        self.assertStoppedBy("neverCameUp", status, out)
+        self.assertIn("had not put it up after 12 minutes", out)
+        self.assertGreaterEqual(self.clock[0] - start, RULES["waiting"]["giveUpAfterSeconds"])
+        self.assertLess(self.clock[0] - start, RULES["waiting"]["giveUpAfterSeconds"] + 60)
+
+    def test_github_says_its_own_work_failed(self):
+        self.hub.builds_put_up = False
+        self.hub.build_status = "errored"
+        start = self.clock[0]
+        status, out = self.run_deploy()
+        self.assertStoppedBy("couldNotPutItUp", status, out)
+        self.assertIn("Page build failed.", out)
+        self.assertLess(self.clock[0] - start, 60)
+
+    def test_a_moment_without_an_answer_does_not_end_the_wait(self):
+        real = self.hub.put_up
+        self.hub.put_up = lambda repository: None
+        self.hub.answers_first = [("/pages/builds/latest", urllib.error.URLError("dropped"))]
+
+        def later(seconds):
+            self.clock[0] += seconds
+            real(self.hub.only())
+        with mock.patch.object(github_pages.time, "sleep", later):
+            self.deployed()
+
+    def test_nobody_is_there_to_give_a_surname(self):
+        with mock.patch.object(deploy, "load_teacher_last_name", lambda: None):
+            status, _ = self.run_deploy("--non-interactive")
+        self.assertEqual(status, deploy.NEEDS_AN_ANSWER)
+        self.assertEqual(self.hub.repositories, {})
+
+
+class UndoDeploy(WithAFakeGitHub):
+    def two_deploys(self):
+        self.deployed("--keep-replaced-in", str(self.kept))
+        (self.public / "Concepts" / "Loops.html").unlink()
+        self.write("index.html", "<html>two</html>")
+        line, _ = self.deployed("--keep-replaced-in", str(self.kept))
+        return line
+
+    def put_back(self, version, replacing):
+        return self.run_deploy("--put-back-version", version, "--replacing", replacing, "--keep-replaced-in", str(self.kept))
+
+    def test_undo_sends_the_earlier_website_again_and_redo_the_later(self):
+        line = self.two_deploys()
+        self.assertRegex(line["before"], "^[0-9a-f]{40}$")
+        # The two files the second deploy replaced, its version file, and no other.
+        self.assertEqual(len(list((self.kept / "files").iterdir())), 3)
+        status, out = self.put_back(line["before"], line["after"])
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.marker(out, "PLANTOIR_PUT_BACK:"),
+                         {"destination": "github_pages", "repository": line["repository"],
+                          "version": line["before"], "served": True})
+        self.assertEqual(self.hub.only()["head"], line["before"])
+        self.assertIn("one ", self.page())
+        self.assertEqual(self.page("Concepts/Loops.html"), "<html><body>Loops</body></html>")
+        status, out = self.put_back(line["after"], line["before"])
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.hub.only()["head"], line["after"])
+        self.assertEqual(self.page(), "<html>two</html>")
+
+    def test_a_website_changed_since_is_left_alone(self):
+        line = self.two_deploys()
+        self.write("index.html", "<html>three</html>")
+        third, _ = self.deployed()
+        self.assertEqual(self.put_back(line["before"], line["after"])[0], 4)
+        self.assertEqual(self.hub.only()["head"], third["after"])
+
+    def test_a_kept_file_gone_or_changed_changes_nothing(self):
+        line = self.two_deploys()
+        kept = sorted((self.kept / "files").iterdir())[0]
+        for spoil in (lambda: kept.write_bytes(b"other"), kept.unlink):
+            spoil()
+            status, out = self.put_back(line["before"], line["after"])
+            self.assertEqual(status, 5, out)
+            self.assertEqual(self.hub.only()["head"], line["after"])
+
+    def test_no_answer_is_exit_1_and_changes_nothing(self):
+        line = self.two_deploys()
+        self.hub.answers_first = [("GET /user", urllib.error.URLError("offline"))]
+        self.assertEqual(self.put_back(line["before"], line["after"])[0], 1)
+        self.assertEqual(self.hub.only()["head"], line["after"])
+
+    def test_github_slow_to_put_it_up_is_still_put_back(self):
+        line = self.two_deploys()
+        self.hub.builds_put_up = False
+        status, out = self.put_back(line["before"], line["after"])
+        self.assertEqual(status, 0, out)
+        self.assertFalse(self.marker(out, "PLANTOIR_PUT_BACK:")["served"])
+
+    def test_a_deploy_goes_ahead_when_the_copy_cannot_be_made(self):
+        self.deployed()
+        self.write("index.html", "<html>two</html>")
+        self.hub.answers_first = [("/git/blobs/", urllib.error.URLError("dropped"))]
+        line, out = self.deployed("--keep-replaced-in", str(self.kept))
+        self.assertEqual(line["before"], "unknown")
+        self.assertIn(RULES["progress"]["notKept"], out)
+        self.assertEqual(self.page(), "<html>two</html>")
+
+    def test_many_files_come_as_one_archive(self):
+        for number in range(github_pages.MOST_FILES_FETCHED_ONE_BY_ONE + 5):
+            self.write(f"p/{number}.html", f"<html>one {number}</html>")
+        self.deployed()
+        shutil.rmtree(self.public / "p")
+        self.hub.calls.clear()
+        line, _ = self.deployed("--keep-replaced-in", str(self.kept))
+        self.assertTrue(any("/tarball/" in call for call in self.hub.calls))
+        self.assertFalse(any("/git/blobs/" in call for call in self.hub.calls))
+        self.assertEqual(self.put_back(line["before"], line["after"])[0], 0)
+        self.assertEqual(self.page("p/3.html"), "<html>one 3</html>")
+
+    def test_the_one_page_stands_in_and_redo_brings_the_class_back(self):
+        first, _ = self.deployed("--keep-replaced-in", str(self.kept))
+        one = self.temp / "one page"
+        one.mkdir()
+        (one / "index.html").write_text("<html>not available</html>")
+        line, _ = self.deployed("--one-page", str(one), "--keep-replaced-in", str(self.kept))
+        self.assertEqual(line["before"], first["after"])
+        self.assertEqual(self.page(), "<html>not available</html>")
+        self.assertIn("Plantoir one page", self.hub.only()["objects"][line["after"]][1].decode())
+        self.assertEqual(self.put_back(first["after"], line["after"])[0], 0)
+        self.assertIn("one ", self.page())
+
+    def test_neither_makes_a_repository(self):
+        one = self.temp / "one page"
+        one.mkdir()
+        (one / "index.html").write_text("<html></html>")
+        self.assertEqual(self.run_deploy("--one-page", str(one))[0], 1)
+        self.assertEqual(self.put_back("a" * 40, "b" * 40)[0], 1)
+        self.assertEqual(self.hub.repositories, {})
+
+    def test_the_flags_go_together(self):
+        for flags in (["--put-back-version", "a" * 40], ["--replacing", "a" * 40],
+                      ["--put-back-version", "a" * 40, "--replacing", "b" * 40]):
+            self.assertEqual(self.run_deploy(*flags)[0], 2)
+        with mock.patch.object(sys, "argv", ["deploy.py", "--course", "ICS3U", "--section", "1", "--keep-replaced-in", "x"]), \
+                contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            deploy.main()
+
+
+class TheRules(WithAFakeGitHub):
+    def test_every_link_case(self):
+        built = set(RULES["links"]["built"])
+        for case in RULES["links"]["cases"]:
+            with self.subTest(link=case["link"]):
+                page = f'<html><body>\n<p title=">">x</p><a class="a" href="{case["link"]}">x</a></body></html>'
+                self.assertEqual(github_pages.moved_page(page, "/" + RULES["links"]["repository"], built),
+                                 page.replace(f'href="{case["link"]}"', f'href="{case["sent"]}"'))
+
+    def test_every_address_case(self):
+        for case in RULES["repository"]["addressCases"]:
+            self.assertEqual(github_pages.address_of(case["owner"], case["repository"]), case["address"])
+
+    def test_the_branch_and_the_files_beside_the_pages(self):
+        self.assertEqual(github_pages.BRANCH, RULES["repository"]["branch"])
+        self.assertEqual([github_pages.NO_JEKYLL_FILE, github_pages.VERSION_FILE], RULES["repository"]["alsoSent"])
+        self.assertEqual(list(github_pages.OTHER_HOSTS_FILES), RULES["repository"]["neverSent"])
+
+    def test_the_end_date_cases_follow_their_rule(self):
+        link = RULES["token"]["link"]
+        for case in link["cases"]:
+            today = datetime.date.fromisoformat(case["today"])
+            days = (datetime.date(today.year, 7, 31) - today).days
+            if days < 60:
+                days = (datetime.date(today.year + 1, 7, 31) - today).days
+            self.assertEqual(min(days, 366), case["days"], case["today"])
+        pairs = "&".join(f"{name}={value}" for name, value in link["parameters"])
+        self.assertEqual(link["example"], f"{link['base']}?{pairs}".replace("{days}", str(link["cases"][0]["days"])))
+
+    def test_the_ten_minutes_cases_follow_their_rule(self):
+        for case in RULES["tenMinutesCases"]:
+            line = json.loads(case["line"].split(": ", 1)[1])
+            self.assertEqual(line["destination"] == "github_pages" and line["before"] is not None, case["shown"])
+
+    def test_the_public_files_sentence_is_one_sentence_everywhere(self):
+        words = RULES["words"]
+        app = json.loads((REPO / "contracts" / "app-rules.json").read_text(encoding="utf-8"))["publishingDestinations"]
+        self.assertEqual(words["caption"], "Free. " + words["publicFiles"])
+        self.assertIn(words["publicFiles"], words["sheetExplanation"])
+        self.assertEqual(app["sentences"]["githubPagesCaption"], words["caption"])
+        self.assertEqual(app["pickerOrder"], ["cloudflare_pages", "netlify", "github_pages", "local_folder"])
+
+    def test_every_problem_raised_has_its_words(self):
+        source = (REPO / "scripts" / "github_pages.py").read_text() + (REPO / "scripts" / "deploy.py").read_text()
+        raised = set(re.findall(r'GitHubProblem\(\s*"(\w+)"', source))
+        self.assertEqual(raised, set(RULES["failures"]) - {"note", "fileTooLarge"})
+
+    @unittest.skipUnless(shutil.which("git"), "git is not on this computer")
+    def test_git_itself_reads_the_pack(self):
+        """Names git sorts differently from Python (a folder beside a file
+        whose name starts the same), a large file and an accent."""
+        contents = {"a.html": b"1", "a/b.html": b"2", "a-c.html": b"3", "é/x y.html": b"4", "big.bin": bytes(3_000_000)}
+        files, sources = {}, {}
+        for path, data in contents.items():
+            files[path] = github_pages.git_id("blob", data)
+            sources[files[path]] = data
+        version = github_pages.Version(files, 1_800_000_000)
+        sent = {}
+
+        def send(request, data=None, **_):
+            sent["body"] = data.read()
+            return github_pages.Answer(200, {}, b"000eunpack ok\n0019ok refs/heads/site\n0000")
+        with mock.patch.object(github_pages, "send", send):
+            github_pages.replace_website(github_pages.GitHub(TOKEN), "q/r", version, sources, None, set())
+        store = self.temp / "store.git"
+        git = ["git", "--git-dir", str(store)]
+        subprocess.run(["git", "init", "-q", "--bare", str(store)], check=True)
+        subprocess.run(git + ["index-pack", "--stdin", "--strict"], input=sent["body"][sent["body"].index(b"PACK"):],
+                       check=True, capture_output=True)
+        subprocess.run(git + ["update-ref", "refs/heads/site", version.identity], check=True)
+        subprocess.run(git + ["fsck", "--strict", "--full"], check=True, capture_output=True)
+        listed = subprocess.run(git + ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "site"],
+                                check=True, capture_output=True, text=True).stdout.split("\n")
+        self.assertEqual(set(listed) - {""}, set(contents))
+
+
+@unittest.skipUnless(launcher_harness.ON_A_MAC and shutil.which("bash"), "deploy.sh runs only on a Mac")
+class TheLauncher(unittest.TestCase):
+    """deploy.sh's own part, with its token store and curl stood in for."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = tokens_harness.AWorkingFolder(temp.name, stop_before_the_builder=True)
+        built = self.folder.folder / "courses" / "MPM2D" / ".merged_output" / "section3" / "public"
+        built.mkdir(parents=True)
+        (built / "index.html").write_text("<html></html>")
+        (built.parent / ".built-with-toolchain").write_text("unused:tag\n")
+
+    def run_launcher(self, *more, given=""):
+        return self.folder.run(["MPM2D", "3", "--image", "unused:tag", "--target", "github", *more], given)
+
+    def ready(self):
+        self.folder.save("github", tokens_harness.GOOD_TOKEN)
+        self.folder.answer({"githubUser": {"status": 200, "body": '{"login": "Quill"}'}})
+
+    def test_the_link_in_the_steps_is_the_contracts(self):
+        function = tokens_harness._cut_from_deploy_sh("github_token_link")
+        for case in RULES["token"]["link"]["cases"]:
+            said = subprocess.run(["/bin/bash", "-c", function + f'\ngithub_token_link {case["today"]}'],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+            wanted = RULES["token"]["link"]["example"].replace("expires_in=215", f'expires_in={case["days"]}')
+            self.assertEqual(said, wanted, case["today"])
+
+    def test_the_steps_say_the_sheets_sentences(self):
+        code, out, err = self.run_launcher("--non-interactive")
+        self.assertEqual(code, 3, out + err)
+        printed = " ".join(out.split())
+        for sentence in RULES["words"]["sheetExplanation"] + [RULES["words"]["sheetTitle"]] + RULES["words"]["sheetSteps"][1:4]:
+            self.assertIn(sentence, printed)
+
+    def test_a_pasted_token_is_saved_only_when_github_accepts_it(self):
+        self.folder.answer({"githubUser": {"status": 200, "body": '{"login": "Quill"}'}})
+        code, out, err = self.run_launcher(given=tokens_harness.GOOD_TOKEN + "\n")
+        self.assertIn("REACHED-THE-WEBSITE-BUILDER", out, err)
+        self.assertEqual(self.folder.store("github"), tokens_harness.GOOD_TOKEN)
+        self.assertNotIn(tokens_harness.GOOD_TOKEN, out + err + self.folder.arguments_given_to_curl())
+        self.folder.save("github", "")
+        code, out, err = self.run_launcher(given="github_pat_another\n")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("❌ GitHub did not accept that token. Nothing was saved.", out)
+        self.assertEqual(self.folder.store("github"), "")
+
+    def test_the_kept_website_must_be_where_the_website_builder_can_see_it(self):
+        self.ready()
+        code, out, err = self.run_launcher("--keep-replaced-in", str(self.folder.folder / "elsewhere"))
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("takes a folder inside courses", out)
+        code, out, err = self.run_launcher("--keep-replaced-in", str(self.folder.folder / "courses" / "_backups" / "one"))
+        self.assertIn("REACHED-THE-WEBSITE-BUILDER", out, err)
+
+    def test_an_undo_needs_all_three_and_github(self):
+        self.ready()
+        versions = ["--put-back-version", "a" * 40, "--replacing", "b" * 40]
+        kept = ["--keep-replaced-in", str(self.folder.folder / "courses" / "_backups" / "one")]
+        for flags in (versions, versions[:2] + kept, versions[2:] + kept, ["--put-back-version", "short"],
+                      versions + kept + ["--target", "netlify"]):
+            code, out, err = self.run_launcher(*flags)
+            self.assertEqual(code, 1, out + err)
+            self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", out)
+
+    def test_an_undo_needs_no_built_site(self):
+        self.ready()
+        shutil.rmtree(self.folder.folder / "courses" / "MPM2D" / ".merged_output")
+        code, out, err = self.run_launcher("--put-back-version", "a" * 40, "--replacing", "b" * 40, "--keep-replaced-in",
+                                           str(self.folder.folder / "courses" / "_backups" / "one"))
+        self.assertIn("REACHED-THE-WEBSITE-BUILDER", out, err)
+
+    def test_reset_token_clears_githubs_alone(self):
+        self.ready()
+        self.folder.save("netlify", "n")
+        code, out, err = self.run_launcher("--reset-token")
+        self.assertEqual(code, 0, out + err)
+        self.assertIsNone(self.folder.store("github"))
+        self.assertEqual(self.folder.store("netlify"), "n")
+
+
+if __name__ == "__main__":
+    unittest.main()
