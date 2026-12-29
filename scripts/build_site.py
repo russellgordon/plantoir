@@ -38,6 +38,7 @@ import page_visibility
 import page_features
 import figures
 import geogebra
+import github_pages
 import kept_downloads
 import pasted_frames
 import phet
@@ -271,10 +272,17 @@ def resolve_section_domain(course_dir: Path, config: dict, section_number: int) 
                 pass
         return ""
 
-    if custom_domains.primary_destination_type(config) == "cloudflare_pages":
-        order = (cloudflare_marker_domain, netlify_marker_domain)
+    def github_marker_domain() -> str:
+        record = github_pages.load_record(course_dir, section_number)
+        return clean_base_url(record.get("address")) if record else ""
+
+    primary = custom_domains.primary_destination_type(config)
+    if primary == "cloudflare_pages":
+        order = (cloudflare_marker_domain, netlify_marker_domain, github_marker_domain)
+    elif primary == "github_pages":
+        order = (github_marker_domain, netlify_marker_domain, cloudflare_marker_domain)
     else:
-        order = (netlify_marker_domain, cloudflare_marker_domain)
+        order = (netlify_marker_domain, cloudflare_marker_domain, github_marker_domain)
     for marker_domain in order:
         found = marker_domain()
         if found:

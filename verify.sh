@@ -2660,6 +2660,7 @@ check_baked scripts/build_site.py         /opt/scripts/build_site.py
 check_baked scripts/deploy.py             /opt/scripts/deploy.py
 check_baked scripts/netlify_badge.py      /opt/scripts/netlify_badge.py
 check_baked scripts/netlify_paths.py      /opt/scripts/netlify_paths.py
+check_baked scripts/github_pages.py       /opt/scripts/github_pages.py
 check_baked patches/Explorer.tsx          /opt/quartz/quartz/components/Explorer.tsx
 check_baked patches/FolderContent.tsx     /opt/quartz/quartz/components/pages/FolderContent.tsx
 check_baked patches/explorer.inline.ts    /opt/quartz/quartz/components/scripts/explorer.inline.ts
