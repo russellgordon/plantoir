@@ -379,12 +379,12 @@ final class UndoDeployWebHostTests: XCTestCase {
     /// The folder the deploy's step says it kept the earlier website in.
     func keptFolder() throws -> URL {
         let record: UndoStepRecord = try XCTUnwrap(try head())
-        for op in record.step.ops {
-            if let keptIn = op.keptIn {
-                return root.appendingPathComponent(keptIn, isDirectory: true)
-            }
+        var place: String?
+        for op in record.step.ops where op.keptIn != nil {
+            place = op.keptIn
         }
-        throw XCTSkip("no kept folder")
+        let keptIn: String = try XCTUnwrap(place, "the deploy's step does not say where the earlier website is kept")
+        return root.appendingPathComponent(keptIn, isDirectory: true)
     }
 
     /// What `deploy.py` keeps: a version's list, and the files the other
