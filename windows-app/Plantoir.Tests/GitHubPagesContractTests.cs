@@ -81,19 +81,19 @@ public class GitHubPagesContractTests
         }
     }
 
-    /// <summary>The first step says when the token really ends (ruling 304.6): next June for one made in June.</summary>
-    [Theory]
-    [InlineData("2026-12-28", "after your school year")]
-    [InlineData("2027-06-01", "after your school year")]
-    [InlineData("2027-06-02", "next June")]
-    [InlineData("2027-06-15", "next June")]
-    [InlineData("2027-06-30", "next June")]
-    [InlineData("2027-07-01", "after your school year")]
-    [InlineData("2027-09-07", "after your school year")]
-    public void TheFirstStepSaysWhenTheTokenEnds(string today, string ends)
+    /// <summary>The first step says when the token really ends (ruling 304.6): next June for one that ends in June.</summary>
+    [Fact]
+    public void TheFirstStepSaysWhenTheTokenEnds()
     {
-        DateOnly day = DateOnly.ParseExact(today, "yyyy-MM-dd");
-        Assert.Contains("already filled in, with an end date " + ends + ". After that date,", CredentialRequests.GitHubTokenOn(day).Steps[0]);
+        string usual = (string)Rules["words"]!["sheetSteps"]![0]!, inJune = (string)Rules["words"]!["sheetFirstStepWhenItEndsInJune"]!;
+        JsonArray cases = Rules["token"]!["link"]!["cases"]!.AsArray();
+        Assert.Contains(cases, c => (bool)c!["endsInJune"]!);
+        foreach (JsonNode? c in cases)
+        {
+            DateOnly today = DateOnly.ParseExact((string)c!["today"]!, "yyyy-MM-dd");
+            Assert.Equal((string)c["ends"]!, today.AddDays(GitHubTokenLink.DaysUntilTheEndDate(today)).ToString("yyyy-MM-dd"));
+            Assert.Equal((bool)c["endsInJune"]! ? inJune : usual, CredentialRequests.GitHubTokenOn(today).Steps[0]);
+        }
     }
 
     // ---- A name the teacher's GitHub account already uses ------------------------------
@@ -102,9 +102,13 @@ public class GitHubPagesContractTests
     [Fact]
     public void ANameInUseOnGitHubIsAskedAboutInTheWebsiteAddressSheet()
     {
-        CredentialRequest? asked = CredentialRequests.MatchPrompt("Choose a different GitHub repository name (or 'q' to cancel) [ics3u-s1-2026-quillfeather-2]:");
+        JsonNode taken = Rules["nameTaken"]!, sheet = taken["sheet"]!;
+        CredentialRequest? asked = CredentialRequests.MatchPrompt((string)taken["question"]! + " [ics3u-s1-2026-quillfeather-2]:");
         Assert.Same(CredentialRequests.RepositoryNameConflict, asked);
-        Assert.Equal("You already have a repository with that name on GitHub.", asked!.Explanation);
+        Assert.Equal((string)sheet["title"]!, asked!.Title);
+        Assert.Equal((string)sheet["explanation"]!, asked.Explanation);
+        Assert.Equal((string)sheet["fieldLabel"]!, asked.FieldLabel);
+        Assert.Equal(sheet["steps"]!.AsArray().Select(step => (string)step!).ToList(), asked.Steps);
         Assert.Equal(CredentialRequests.SiteNameConflict.Title, asked.Title);
         Assert.Equal(CredentialRequests.SiteNameConflict.FieldLabel, asked.FieldLabel);
         Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
@@ -115,7 +119,7 @@ public class GitHubPagesContractTests
     public void FilesTooLargeAreTheRowsOfATable()
     {
         string output = "❌ Some files are too large for GitHub Pages, so nothing was deployed.\n"
-                      + "   GitHub refuses any single file bigger than 100 MB:\n"
+                      + "   GitHub refuses any single file bigger than 100 MB. These are bigger:\n"
                       + "      Media/film — take 2.mp4 — 120.0 MB\n"
                       + "      Media/song.wav — 101.0 MB\n"
                       + "      …and 3 more.\n"
@@ -143,6 +147,7 @@ public class GitHubPagesContractTests
     {
         string output = "❌ " + wentWrong + "\n   " + cause + "\n   " + whatToDo + "\n Details: 503\n";
         Assert.Equal(wentWrong + "\n\n" + cause + "\n\n" + whatToDo, FailureExplainer.Explanation(output));
+        Assert.Contains(Rules["failures"]!.AsObject(), failure => failure.Key != "note" && Filled((string)failure.Value!["lines"]![0]!) == "❌ " + wentWrong);
     }
 
     [Fact]

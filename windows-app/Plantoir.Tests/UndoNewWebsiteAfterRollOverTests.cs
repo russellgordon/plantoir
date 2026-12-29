@@ -286,7 +286,9 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
     [Fact]
     public void OnlyGitHubsQuestionSaysTheRepositoryGoesToo()
     {
-        const string said = "\n\nIts repository on GitHub will be deleted too, with anything you added to it.";
+        string words = ContractLoader.LoadJson("shared-rules.json")!["undo"]!["wording"]!["undoRollOverNewWebsiteAlsoDeleted"]!["github_pages"]!.GetValue<string>();
+        Assert.Equal(words, UndoNewWebsiteAfterRollOver.MessageThirdOnGitHub);
+        string said = "\n\n" + words;
         string onNetlify = UndoNewWebsiteAfterRollOver.Message("netlify", "ICS3U", 1);
         Assert.Equal(onNetlify, UndoNewWebsiteAfterRollOver.Message("cloudflare_pages", "ICS3U", 1));
         Assert.Equal(onNetlify + said, UndoNewWebsiteAfterRollOver.Message("github_pages", "ICS3U", 1));

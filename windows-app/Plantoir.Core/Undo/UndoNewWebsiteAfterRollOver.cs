@@ -91,7 +91,8 @@ public static class UndoNewWebsiteAfterRollOver
     internal const string MessageSecond = "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.";
 
     /// <summary>
-    /// The question's third paragraph, for a website on GitHub Pages alone
+    /// <c>undo.wording.undoRollOverNewWebsiteAlsoDeleted</c>'s <c>github_pages</c>:
+    /// the question's third paragraph, for a website on GitHub Pages alone
     /// (ruling 304.8): Delete Website deletes the whole repository.
     /// </summary>
     internal const string MessageThirdOnGitHub = "Its repository on GitHub will be deleted too, with anything you added to it.";
