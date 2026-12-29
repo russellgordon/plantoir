@@ -38,6 +38,11 @@ enum PublishingDestinations {
     nonisolated static let cloudflareCaption: String =
         "Recommended. Free, with no limit on visitors."
 
+    /// Under GitHub Pages wherever it is chosen, primary or additional
+    /// (`sentences.githubPagesCaption`, #669, ruling 303.2).
+    nonisolated static let githubPagesCaption: String =
+        "Free. The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there."
+
     /// Under Netlify wherever it is chosen, primary or additional, in the
     /// new-course window and in Course Settings.
     nonisolated static let netlifyNote: String =
@@ -76,6 +81,18 @@ enum PublishingDestinations {
             return true
         }
         for type in additional where type == "cloudflare_pages" {
+            return true
+        }
+        return false
+    }
+
+    /// Whether the GitHub Pages caption belongs on screen: wherever GitHub
+    /// Pages is configured, primary or additional.
+    static func showsGitHubPagesCaption(primary: String, additional: [String]) -> Bool {
+        if primary == "github_pages" {
+            return true
+        }
+        for type in additional where type == "github_pages" {
             return true
         }
         return false

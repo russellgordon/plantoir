@@ -23,6 +23,12 @@ nonisolated final class FakeWebsiteHost: UndoWebsiteHost, Sendable {
 
         /// The destinations whose roll-backs are turned down (an HTTP 4xx).
         var refusesRollBacksOn: Set<String> = []
+
+        /// Every kept version sent to GitHub Pages again (#669).
+        var putBacks: [UndoPutBackRequest] = []
+
+        /// What each of those is answered with; nil when it is sent.
+        var putBackAnswer: UndoPutBackAnswer? = nil
     }
 
     private let state: Mutex<State> = Mutex(State())
@@ -92,6 +98,33 @@ nonisolated final class FakeWebsiteHost: UndoWebsiteHost, Sendable {
             }
             guarded.shows[destination + "/" + site] = UndoWebsiteLive.version(version)
             return true
+        }
+    }
+
+    /// GitHub Pages (#669): the kept version sent again, as `deploy.sh` would.
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer {
+        return state.withLock { (guarded: inout State) -> UndoPutBackAnswer in
+            if Thread.isMainThread {
+                guarded.calledOnTheMainThread = true
+            }
+            guarded.putBacks.append(request)
+            if let answer = guarded.putBackAnswer {
+                return answer
+            }
+            guarded.shows["github_pages/" + request.repository] = UndoWebsiteLive.version(request.version)
+            return .putBack
+        }
+    }
+
+    func answerPutBacks(with answer: UndoPutBackAnswer) {
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.putBackAnswer = answer
+        }
+    }
+
+    func everyPutBack() -> [UndoPutBackRequest] {
+        return state.withLock { (guarded: inout State) -> [UndoPutBackRequest] in
+            return guarded.putBacks
         }
     }
 }
@@ -219,6 +252,7 @@ final class UndoDeployWebHostTests: XCTestCase {
           shift
         done
         [[ "$dest" == "cloudflare" ]] && dest=cloudflare_pages
+        [[ "$dest" == "github" ]] && dest=github_pages
         leg="\(root.path)/leg-$dest"
         mkdir -p "\(fragmentFolder.path)"
         echo '{"pages":["index"]}' > "\(fragmentFolder.path)/20261217T010000Z-$dest.json"
@@ -327,6 +361,127 @@ final class UndoDeployWebHostTests: XCTestCase {
 
     func words(_ key: String, host: String) -> String {
         return UndoDeployStep.fill(UndoDeployStep.words[key] ?? "", number: 1, host: host)
+    }
+
+    // MARK: - GitHub Pages (#669)
+
+    static let gitHubBefore: String = String(repeating: "a", count: 40)
+
+    static let gitHubAfter: String = String(repeating: "b", count: 40)
+
+    static func gitHubLine(before: String) -> String {
+        return "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"Quill/ics3u-s1\","
+            + "\"before\":" + before + ",\"after\":\"" + gitHubAfter + "\"}"
+    }
+
+    let gitHub: CourseConfiguration.DeployDestination = CourseConfiguration.DeployDestination(type: "github_pages", path: "")
+
+    /// The folder the deploy's step says it kept the earlier website in.
+    func keptFolder() throws -> URL {
+        let record: UndoStepRecord = try XCTUnwrap(try head())
+        var place: String?
+        for op in record.step.ops where op.keptIn != nil {
+            place = op.keptIn
+        }
+        let keptIn: String = try XCTUnwrap(place, "the deploy's step does not say where the earlier website is kept")
+        return root.appendingPathComponent(keptIn, isDirectory: true)
+    }
+
+    /// What `deploy.py` keeps: a version's list, and the files the other
+    /// version does not have.
+    func keep(_ version: String, files: [String: String], holding held: [String], in folder: URL) throws {
+        let filesFolder: URL = folder.appendingPathComponent("files", isDirectory: true)
+        try FileManager.default.createDirectory(at: filesFolder, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["version": version, "files": files])
+            .write(to: folder.appendingPathComponent(version + ".json"))
+        for fileID in held {
+            try Data("x".utf8).write(to: filesFolder.appendingPathComponent(fileID))
+        }
+    }
+
+    /// The Edit menu's answer for the step, judged as the menu judges it.
+    func judged(_ direction: UndoDirection) async throws -> UndoMenuReading.Judged {
+        let record: UndoStepRecord = try XCTUnwrap(direction == .backward ? try head() : try redoCandidate())
+        let folder: URL = root
+        let step: UndoStep = record.step
+        let list: UndoJournal = try journal()
+        let places: UndoMovePlaces = UndoMovePlaces(website: host)
+        // Off the main thread, as the menu does: it asks the web host.
+        return await Task.detached {
+            return UndoMenuReading.judge(
+                step, direction: direction, journal: list, resolveRoot: { _ in folder }, places: places
+            )
+        }.value
+    }
+
+    /// Undo sends the kept version again, in place of the one shown, and Redo
+    /// the deploy's; the launcher was told where to keep what it replaced.
+    func testUndoAndRedoOfADeployToGitHubPagesSendTheKeptVersions() async throws {
+        try tell("github_pages", line: UndoDeployWebHostTests.gitHubLine(before: "\"" + UndoDeployWebHostTests.gitHubBefore + "\""))
+        try await deploy(to: [gitHub])
+        let folder: URL = try keptFolder()
+        try keep(UndoDeployWebHostTests.gitHubBefore, files: ["index.html": "one"], holding: ["one"], in: folder)
+        host.show("github_pages", "Quill/ics3u-s1", .version(UndoDeployWebHostTests.gitHubAfter))
+        try await choose(.backward)
+        try keep(UndoDeployWebHostTests.gitHubAfter, files: ["index.html": "two"], holding: ["two"], in: folder)
+        try await choose(.forward)
+        let sent: [UndoPutBackRequest] = host.everyPutBack()
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertEqual(sent.first?.version, UndoDeployWebHostTests.gitHubBefore)
+        XCTAssertEqual(sent.first?.replacing, UndoDeployWebHostTests.gitHubAfter)
+        XCTAssertEqual(sent.first?.repository, "Quill/ics3u-s1")
+        XCTAssertEqual(sent.first?.courseCode, "ICS3U")
+        XCTAssertEqual(sent.first?.section, 1)
+        XCTAssertEqual(sent.first?.keptIn.lastPathComponent, folder.lastPathComponent)
+        XCTAssertEqual(sent.last?.version, UndoDeployWebHostTests.gitHubAfter)
+        XCTAssertEqual(sent.last?.replacing, UndoDeployWebHostTests.gitHubBefore)
+        XCTAssertEqual(host.rollBacks(), [], "GitHub has no roll-back")
+        XCTAssertEqual(said, [])
+    }
+
+    /// `deploy.sh` finds another version there: the first alert.
+    func testAGitHubWebsiteChangedAsItIsPutBackIsSaidChanged() async throws {
+        try tell("github_pages", line: UndoDeployWebHostTests.gitHubLine(before: "\"" + UndoDeployWebHostTests.gitHubBefore + "\""))
+        try await deploy(to: [gitHub])
+        try keep(UndoDeployWebHostTests.gitHubBefore, files: ["index.html": "one"], holding: ["one"], in: try keptFolder())
+        host.show("github_pages", "Quill/ics3u-s1", .version(UndoDeployWebHostTests.gitHubAfter))
+        host.answerPutBacks(with: .changedSince)
+        try await choose(.backward)
+        XCTAssertEqual(said.first, words("undoChangedSinceTitle", host: "GitHub"))
+    }
+
+    /// It could not be put back: the second alert, naming GitHub.
+    func testAGitHubWebsiteThatCouldNotBePutBackNamesGitHub() async throws {
+        try tell("github_pages", line: UndoDeployWebHostTests.gitHubLine(before: "\"" + UndoDeployWebHostTests.gitHubBefore + "\""))
+        try await deploy(to: [gitHub])
+        try keep(UndoDeployWebHostTests.gitHubBefore, files: ["index.html": "one"], holding: ["one"], in: try keptFolder())
+        host.show("github_pages", "Quill/ics3u-s1", .version(UndoDeployWebHostTests.gitHubAfter))
+        host.answerPutBacks(with: .notPutBack)
+        try await choose(.backward)
+        XCTAssertEqual(said, [
+            words("undoNotAnsweredTitle", host: "GitHub"),
+            words("undoNotAnsweredMessage", host: "GitHub") + "\n\n" + words("undoNotAnsweredNext", host: "GitHub")
+        ])
+        XCTAssertNotNil(try head(), "the list is kept")
+    }
+
+    /// The kept website gone, or one of its files: Undo is greyed.
+    func testUndoIsGreyWhenTheKeptGitHubWebsiteIsGone() async throws {
+        try tell("github_pages", line: UndoDeployWebHostTests.gitHubLine(before: "\"" + UndoDeployWebHostTests.gitHubBefore + "\""))
+        try await deploy(to: [gitHub])
+        let folder: URL = try keptFolder()
+        host.show("github_pages", "Quill/ics3u-s1", .version(UndoDeployWebHostTests.gitHubAfter))
+        var judgement: UndoMenuReading.Judged = try await judged(.backward)
+        XCTAssertEqual(judgement, .changedSince, "nothing was kept")
+        try keep(UndoDeployWebHostTests.gitHubBefore, files: ["index.html": "one", "a": "both"], holding: ["one"], in: folder)
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .goesAhead)
+        try keep(UndoDeployWebHostTests.gitHubAfter, files: ["index.html": "two", "a": "both"], holding: [], in: folder)
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .goesAhead, "a file both versions have is on GitHub")
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("files/one"))
+        judgement = try await judged(.backward)
+        XCTAssertEqual(judgement, .changedSince, "a kept file is gone")
     }
 
     // MARK: - Tests

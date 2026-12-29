@@ -134,15 +134,16 @@ class CourseConfiguration {
         var path: String
     }
 
-    /// The three destinations Plantoir knows how to deploy to, in the
+    /// The four destinations Plantoir knows how to deploy to, in the
     /// order they are offered — shared by the primary picker and the
     /// additional-targets list, so "one of each type" has a single place
     /// that defines what a "type" even is. Cloudflare Pages first since
-    /// #668, the recommended choice (`publishingDestinations.pickerOrder`).
-    static let knownDeployTargetTypes: [String] = ["cloudflare_pages", "netlify", "local_folder"]
+    /// #668, the recommended choice (`publishingDestinations.pickerOrder`);
+    /// GitHub Pages third (#669, ruling 303.1).
+    static let knownDeployTargetTypes: [String] = ["cloudflare_pages", "netlify", "github_pages", "local_folder"]
 
-    /// The destination types that have a site address, so the only ones a
-    /// custom domain can belong to (`customDomain(forSection:destinationType:)`,
+    /// The destination types a custom domain can belong to. GitHub Pages has
+    /// an address and no custom domain (#669) (`customDomain(forSection:destinationType:)`,
     /// #904). The shared Python's `custom_domains.DESTINATION_TYPES_WITH_AN_ADDRESS`.
     static let destinationTypesWithAnAddress: [String] = ["netlify", "cloudflare_pages"]
 

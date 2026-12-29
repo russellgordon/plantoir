@@ -477,9 +477,13 @@ struct TaskProgressView: View {
                         // underneath is there to consult, not to decode.
                         if !runner.wasCancelled, !runner.wasStoppedByUser, !runner.wasClosedForADeploy,
                            exitCode != 0, let explanation = runner.failureExplanation {
-                            Text(explanation)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("failureExplanation")
+                            if let tooLarge = runner.gitHubFilesTooLarge {
+                                GitHubPagesFailureView(failure: tooLarge)
+                            } else {
+                                Text(explanation)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("failureExplanation")
+                            }
                         }
 
                         // Finish with something to click: the live site,
@@ -497,8 +501,11 @@ struct TaskProgressView: View {
                         } else if !runner.wasCancelled, exitCode == 0, let siteURL = runner.publishedSiteURL {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Your website is live.")
-                                Link(siteURL.absoluteString, destination: siteURL)
+                                Link(GitHubPagesAddress.shown(siteURL), destination: siteURL)
                                     .accessibilityIdentifier("publishedSiteLink")
+                                if GitHubPagesTenMinutes.isShown(deployReplacedLines: runner.deployReplacedLines) {
+                                    GitHubPagesTenMinuteNote()
+                                }
                             }
                         } else if !runner.wasCancelled, exitCode == 0, let folderURL = runner.publishedFolderURL {
                             VStack(alignment: .leading, spacing: 4) {

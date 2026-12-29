@@ -44,8 +44,11 @@ struct DeployDestinationLinks: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let siteURL = leg.runner.publishedSiteURL {
-                            Link(siteURL.absoluteString, destination: siteURL)
+                            Link(GitHubPagesAddress.shown(siteURL), destination: siteURL)
                                 .accessibilityIdentifier("publishedSiteLink-\(leg.destination.type)")
+                            if GitHubPagesTenMinutes.isShown(deployReplacedLines: leg.runner.deployReplacedLines) {
+                                GitHubPagesTenMinuteNote()
+                            }
                         } else if let folderURL = leg.runner.publishedFolderURL {
                             HStack(spacing: 8) {
                                 if let openFolderInBrowser {

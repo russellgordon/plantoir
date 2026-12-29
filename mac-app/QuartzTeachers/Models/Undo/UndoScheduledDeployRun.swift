@@ -100,7 +100,17 @@ nonisolated enum UndoScheduledDeployRun {
         // The website ops first, then the folders' (shared-rules.json ->
         // undo.deployStep.step), whatever order the legs ran in (#1098).
         for leg in replaced where leg.destination != "local_folder" {
-            UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)
+            // The held folder the run named for its GitHub Pages leg (#669).
+            var keptPlace: URL?
+            for (kept, named) in folderLegs where named == leg.destination {
+                keptPlace = URL(fileURLWithPath: kept, isDirectory: true)
+            }
+            let recorded: Bool = UndoDeployRecord.recordTheWebsite(
+                into: step, courseCode: courseCode, section: section, replaced: leg, keptPlace: keptPlace
+            )
+            if recorded, let keptPlace {
+                recordedKeptPlaces.insert(keptPlace.path)
+            }
         }
         for leg in replaced where leg.destination == "local_folder" {
             // #1071 D6b: the run's wrapper named a held folder for the

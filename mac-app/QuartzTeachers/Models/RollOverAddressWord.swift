@@ -8,6 +8,10 @@ import Foundation
 /// the section's website records, where `deploy.py` reads it when it makes the
 /// website. In the contract as `shared-rules.json` →
 /// `subjectMenus.rollOverSheet.addressWord`.
+///
+/// GitHub Pages works the same way (#669: `file-formats.json` ->
+/// `firstDeployMarkers.theNameForANewWebsite.gitHubPages`): its repository is
+/// named as a Cloudflare website is, and a name that is taken stops a deploy.
 nonisolated enum RollOverAddressWord {
 
     // MARK: - Types
@@ -19,13 +23,24 @@ nonisolated enum RollOverAddressWord {
         var word: String = ""
     }
 
+    /// One web host the word names a new website on, and the section's records
+    /// there, the newest first.
+    struct Host: Equatable, Sendable {
+        var destinationType: String = "cloudflare_pages"
+        let kept: [Kept]
+
+        /// The GitHub account the section's repositories are in.
+        var owner: String = ""
+    }
+
     /// What the word box holds, and what it is judged against.
     struct Question: Equatable, Sendable {
 
         // MARK: - Stored properties
 
-        /// The section's Cloudflare records, the newest first.
-        let kept: [Kept]
+        /// The web hosts that need the word, in the course's own order; the
+        /// address shown is the first one's.
+        let hosts: [Host]
 
         /// The course, the section and the year, as a website's name has them.
         let stem: String
@@ -35,9 +50,21 @@ nonisolated enum RollOverAddressWord {
 
         // MARK: - Computed properties
 
+        /// The section's records on every host that needs the word.
+        var kept: [Kept] {
+            var records: [Kept] = []
+            for host in hosts {
+                records.append(contentsOf: host.kept)
+            }
+            return records
+        }
+
         /// Whether an earlier website of this section already has the word.
         var isUsed: Bool {
-            return RollOverAddressWord.isUsed(word, kept: kept, stem: stem)
+            for host in hosts where RollOverAddressWord.isUsed(word, kept: host.kept, stem: stem) {
+                return true
+            }
+            return false
         }
 
         /// Whether Continue can be pressed.
@@ -45,18 +72,47 @@ nonisolated enum RollOverAddressWord {
             return !word.isEmpty && !isUsed
         }
 
-        /// The new website's name.
+        /// The new website's name, on the first host.
         var name: String {
-            return RollOverAddressWord.name(word: word, kept: kept, stem: stem)
+            return RollOverAddressWord.name(word: word, kept: hosts.first?.kept ?? [], stem: stem)
         }
 
-        /// The address as the sheet shows it, with an ellipsis where the word
+        /// The address as the sheet shows it (GitHub's as its addresses are
+        /// shown everywhere, `GitHubPagesAddress`), with an ellipsis where the word
         /// goes until one is typed.
         var address: String {
+            var shownName: String = name
             if word.isEmpty {
-                return "https://" + RollOverAddressWord.base(kept: kept, stem: stem) + "-….pages.dev"
+                shownName = RollOverAddressWord.base(kept: hosts.first?.kept ?? [], stem: stem) + "-…"
             }
-            return "https://" + name + ".pages.dev"
+            if let host = hosts.first, host.destinationType == "github_pages" {
+                return GitHubPagesAddress.address(owner: host.owner, repository: shownName)
+            }
+            return "https://" + shownName + ".pages.dev"
+        }
+
+        // MARK: - Initializer
+
+        init(hosts: [Host], stem: String, word: String = "") {
+            self.hosts = hosts
+            self.stem = stem
+            self.word = word
+        }
+
+        /// For a section on Cloudflare alone.
+        init(kept: [Kept], stem: String, word: String = "") {
+            self.init(hosts: [Host(kept: kept)], stem: stem, word: word)
+        }
+
+        // MARK: - Functions
+
+        /// The new website's name on one host, or nil when that host needs no
+        /// word.
+        func name(on destinationType: String) -> String? {
+            for host in hosts where host.destinationType == destinationType {
+                return RollOverAddressWord.name(word: word, kept: host.kept, stem: stem)
+            }
+            return nil
         }
     }
 
@@ -64,7 +120,10 @@ nonisolated enum RollOverAddressWord {
 
     static let longestWord: Int = 12
 
-    /// Cloudflare's longest website name.
+    /// The destinations whose new websites Plantoir names by itself.
+    static let destinationTypes: [String] = ["cloudflare_pages", "github_pages"]
+
+    /// The longest website name, as `deploy.py` makes one.
     static let longestName: Int = 58
 
     /// The words an assistant's example is taken from, the first not used.
@@ -149,18 +208,24 @@ nonisolated enum RollOverAddressWord {
 
     // MARK: - The name waiting for the next deploy
 
-    /// `.cloudflare_sites/section<N>.address.json`: the word, and the whole
+    /// `.cloudflare_sites/section<N>.address.json` (`.github_sites/…` for
+    /// GitHub Pages): the word, and the whole
     /// name the next new website gets. `deploy.py` reads it, and only when the
     /// section has no website record.
-    static func waitingURL(forSection sectionNumber: Int, in courseDirectory: URL) -> URL {
+    static func waitingURL(
+        forSection sectionNumber: Int, in courseDirectory: URL, destinationType: String = "cloudflare_pages"
+    ) -> URL {
         return courseDirectory
-            .appendingPathComponent(".cloudflare_sites")
+            .appendingPathComponent(destinationType == "github_pages" ? ".github_sites" : ".cloudflare_sites")
             .appendingPathComponent("section\(sectionNumber).address.json")
     }
 
     /// The name waiting for the section's next new website, or nil.
-    static func waitingName(forSection sectionNumber: Int, in courseDirectory: URL) -> String? {
-        guard let data = try? Data(contentsOf: waitingURL(forSection: sectionNumber, in: courseDirectory)),
+    static func waitingName(
+        forSection sectionNumber: Int, in courseDirectory: URL, destinationType: String = "cloudflare_pages"
+    ) -> String? {
+        let url: URL = waitingURL(forSection: sectionNumber, in: courseDirectory, destinationType: destinationType)
+        guard let data = try? Data(contentsOf: url),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let name = object["name"] as? String,
               !name.isEmpty else {
@@ -171,8 +236,13 @@ nonisolated enum RollOverAddressWord {
 
     /// Whether a name is waiting that none of the section's websites has: the
     /// next deploy then makes a website of its own.
-    static func aNewNameIsWaiting(forSection sectionNumber: Int, in courseDirectory: URL, kept: [Kept]) -> Bool {
-        guard let waiting = waitingName(forSection: sectionNumber, in: courseDirectory) else {
+    static func aNewNameIsWaiting(
+        forSection sectionNumber: Int, in courseDirectory: URL, kept: [Kept],
+        destinationType: String = "cloudflare_pages"
+    ) -> Bool {
+        guard let waiting = waitingName(
+            forSection: sectionNumber, in: courseDirectory, destinationType: destinationType
+        ) else {
             return false
         }
         for record in kept where record.name == waiting {

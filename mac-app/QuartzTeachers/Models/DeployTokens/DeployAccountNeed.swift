@@ -70,18 +70,13 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         }
         return first(
             deployTypes: types, accountID: accountID,
-            cloudflareToken: tokens.cloudflare, netlifyToken: tokens.netlify
+            cloudflareToken: tokens.cloudflare, netlifyToken: tokens.netlify, githubToken: tokens.github
         )
     }
 
     /// Whether this is what a destination of `type` is short of.
     func isAbout(destinationType type: String) -> Bool {
-        switch destination {
-        case .cloudflare:
-            return type == "cloudflare_pages"
-        case .netlify:
-            return type == "netlify"
-        }
+        return type == destination.deployTargetType
     }
 
     /// The first thing short, or nil when Deploy may be pressed.
@@ -91,7 +86,8 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         deployTypes: [String],
         accountID: String,
         cloudflareToken: TokenState,
-        netlifyToken: TokenState
+        netlifyToken: TokenState,
+        githubToken: TokenState
     ) -> DeployAccountNeed? {
         let hasNoAccountID: Bool = accountID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let deploysToBoth: Bool = deployTypes.contains("cloudflare_pages") && deployTypes.contains("netlify")
@@ -112,6 +108,10 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
                 }
             } else if type == "netlify" {
                 if let need = tokenNeed(netlifyToken, for: .netlify) {
+                    return need
+                }
+            } else if type == "github_pages" {
+                if let need = tokenNeed(githubToken, for: .github) {
                     return need
                 }
             }
