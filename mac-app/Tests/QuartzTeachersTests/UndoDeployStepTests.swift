@@ -459,16 +459,26 @@ final class UndoDeployStepTests: XCTestCase {
         XCTAssertEqual(try steps().count, 0)
     }
 
-    /// Returns once the run's shown leg has printed its line.
-    func waitForTheLine(of runner: MultiDestinationDeployRunner) async {
-        while runner.activeRunner.deployReplacedLines.isEmpty {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                withObservationTracking {
-                    _ = runner.activeRunner.deployReplacedLines
-                } onChange: {
-                    continuation.resume()
-                }
+    /// True once the run's shown leg has printed its line, woken by each
+    /// change; false when it has not in `seconds`, so a stand-in that ends
+    /// without its line fails the test and does not hang the suite.
+    func theLineCame(from runner: MultiDestinationDeployRunner, within seconds: TimeInterval) async -> Bool {
+        let giveUpAt: Date = Date().addingTimeInterval(seconds)
+        while true {
+            let changed: XCTestExpectation = XCTestExpectation(description: "the leg's lines changed")
+            withObservationTracking {
+                _ = runner.activeRunner.deployReplacedLines
+            } onChange: {
+                changed.fulfill()
             }
+            if !runner.activeRunner.deployReplacedLines.isEmpty {
+                return true
+            }
+            let remaining: TimeInterval = giveUpAt.timeIntervalSinceNow
+            if remaining <= 0 {
+                return false
+            }
+            _ = await XCTWaiter().fulfillment(of: [changed], timeout: remaining)
         }
     }
 
@@ -486,7 +496,9 @@ final class UndoDeployStepTests: XCTestCase {
         let run: Task<Void, any Error> = Task { @MainActor in
             try await deploy(to: destinations, runner: runner)
         }
-        await waitForTheLine(of: runner)
+        let lineCame: Bool = await theLineCame(from: runner, within: 30)
+        XCTAssertTrue(lineCame, "the stand-in deploy.sh never printed PLANTOIR_DEPLOY_REPLACED: in 30 seconds")
+        // Whether or not it came: the stand-in is ended, so the run ends too.
         runner.cancel()
         try await run.value
         XCTAssertTrue(runner.wasCancelled)

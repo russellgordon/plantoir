@@ -1897,8 +1897,8 @@ Settings row's binding, `StopQuestionSettingsSection.isOn`; never
 `appliesOn`, which is for a permanent difference. The same test plays
 `stopQuestions.aStoppedDeploy` (#1009's third review) against
 `MultiDestinationDeployRunner.outcome` and `result`: a destination a stop
-kept the run from reaching counts as not deployed, so a stopped run is never
-`allSucceeded` and `recordWhatWentOut` writes no stamp. On Windows a stop
+kept the run from reaching counts as not deployed, so a run stopped before
+every website has gone out is never `allSucceeded` and `recordWhatWentOut` writes no stamp. On Windows a stop
 could land between two destinations and the run was stamped published and
 the assistant told "deployed"; the mac's Cancel answers only while the shown leg is running or
 between its phases (`TaskProgressView`), so a stop cannot land in that gap.

@@ -105,10 +105,12 @@ class MultiDestinationDeployRunner {
     /// leg the run never reached because the shared build failed is not
     /// counted as failed — it simply never ran, and the build's own answer
     /// is said instead. A leg a STOP kept the run from reaching is counted
-    /// as not deployed, as the leg the stop landed in is
+    /// as not deployed, as the leg the stop landed in is, unless its
+    /// website had already gone out (#1136)
     /// (`contracts/shared-rules.json` → `stopQuestions.aStoppedDeploy`,
-    /// added with Windows' #1009): it did not get the site, so a stopped
-    /// run is never every destination deployed and writes no stamp. Every
+    /// added with Windows' #1009): it did not get the site, so a run
+    /// stopped before every website has gone out is never every
+    /// destination deployed and writes no stamp. Every
     /// stop the mac's window can make lands inside a leg (its Cancel answers
     /// only while the shown leg is running or between its phases), and the
     /// rule changes one sentence the mac says: with three destinations

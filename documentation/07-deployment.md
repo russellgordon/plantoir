@@ -2138,7 +2138,7 @@ holds both apps' Undo constants to the same key.
   gets the same Cancel and would end 130 by itself. On Windows a cancelled
   web-host destination that printed the line counts as deployed too
   (`MultiDestinationDeployRunner.cs`; the assistant's deploy in
-  `LauncherRunner.cs`).
+  `AssistWorkspace.cs`, from the lines `LauncherRunner.cs` hands on).
 - **Netlify is not touched:** it deletes older versions itself.
 - A section that is no longer deployed keeps its last versions, because the
   deleting is part of a deploy.

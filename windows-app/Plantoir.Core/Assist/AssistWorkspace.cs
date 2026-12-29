@@ -1982,7 +1982,7 @@ public sealed partial class AssistWorkspace
                                            legSucceeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines),
                                            keptPlace,
                                            aFolderLeg ? Models.DeployedFolderOffer.SectionFolder(destination.Path, _folder, section) : null));
-            if (deployed.NeededAnAnswer) askedAt.Add(destination);
+            if (deployed.NeededAnAnswer && !legSucceeded) askedAt.Add(destination);
             if (!legSucceeded)
             {
                 if (FailureExplainer.SectionDeployRefusalOf(deployed.Message) is { } refusal) refusals.Add(refusal);
