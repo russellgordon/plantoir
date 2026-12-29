@@ -35,6 +35,9 @@ struct SectionDetailView: View {
     /// Opening the deployed folder failed, so the alert is up.
     @State var deployedFolderCouldNotOpen: Bool = false
 
+    /// A circuit saved from the simulator could not be written (#487).
+    @State var circuitCouldNotBeSaved: Bool = false
+
     /// Whether this window is the key window, for the Preview button's
     /// Option title (#504).
     @Environment(\.controlActiveState) var controlActiveState
@@ -682,7 +685,7 @@ struct SectionDetailView: View {
         let followingTheAlerts: some View = followingWhatTheAlertsLeave(alerting)
         let withSheets: some View = presentingTheSheets(followingTheAlerts)
         let following: some View = followingRequestsAndDeployEndings(withSheets)
-        return watchingTheDeployedFolder(following)
+        return watchingTheCircuitFiles(watchingTheDeployedFolder(following))
     }
 
     /// The notices, the tabs and the stack the site is laid over — what the
@@ -1737,6 +1740,8 @@ struct SectionDetailView: View {
             openInBrowserPressed(from: request.from)
         case .stopShowingDeployedFolder:
             stopShowingTheDeployedFolder()
+        case .drawACircuit:
+            drawACircuit()
         case .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:

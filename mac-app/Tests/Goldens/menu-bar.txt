@@ -71,6 +71,7 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   Rebuild Preview  [⇧⌘Y]
   Open in Browser
   Stop Showing Deployed Folder
+  Draw a Circuit
   ----
   Publish Class for a Date…
   Publish Pages…

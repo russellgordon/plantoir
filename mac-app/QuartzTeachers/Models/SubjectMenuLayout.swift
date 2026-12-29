@@ -45,7 +45,10 @@ nonisolated enum SubjectMenuLayout {
     /// No Undo items of its own: Edit ▸ Undo takes back a change made from
     /// any menu (#899 u7-21).
     static let sectionGroups: [[Entry]] = [
-        [.item(.preview), .item(.rebuildPreview), .item(.openInBrowser), .item(.stopShowingDeployedFolder)],
+        [
+            .item(.preview), .item(.rebuildPreview), .item(.openInBrowser), .item(.stopShowingDeployedFolder),
+            .item(.drawACircuit),
+        ],
         [
             .item(.publishClassForADate), .item(.publishPages), .item(.hidePages), .item(.publishPagesLinksLeadTo),
         ],
