@@ -10556,7 +10556,7 @@
     "repair": {
       "note": "What Plantoir offers to put right, and what it says afterwards. Only two of the checks are repairable, and the line is the point: a fix must restore the FEATURE, not merely satisfy the check.",
       "neverOffered": {
-        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
+        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "circuitsNotReady"],
         "why": "Recreating an empty curriculum folder would silence \"the curriculum map could not be built\" and leave the map missing, because the folder only counts once it holds a page named for an expectation code. A button that makes a warning go away without fixing anything is worse than no button: the teacher then believes it is dealt with. Decide from the check's NAME, not from the `fixable` flag alone — the flag means \"this kind of thing is repairable\", while what has to be true is that THIS app has a repair for it. linksIntoHiddenPages stays in this list because the list is about the ALERT's repair button, and that button is still never offered for it; what #379 reversed is the REASON #333 gave here - see reversed.",
         "reversed": {
           "check": "linksIntoHiddenPages",
@@ -11215,6 +11215,58 @@
             ],
             "sentence": "2 problems with tunes in AMU2O Section 2 need fixing.",
             "detail": "Until they are fixed in your notes, students see each tune as described: “Rhythm”, tune 1, line 9: the notation has a problem: Expected ']' to end the chords (and 2 more); “Rhythm”, tune 2: there is no tune in the block, so students see it as text."
+          }
+        ]
+      },
+      {
+        "name": "circuitsNotReady",
+        "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
+        "detail": "Until a circuit is fixed, students see its block as text. {circuits}",
+        "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
+        "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
+        "andMore": "And {count} more.",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, joined with a space, then `andMore`. Every value is filled in ONE pass. ONE finding per section build.",
+        "why": "#487: a circuit that cannot be shown stays the code block it was, and the teacher, who previews in the app and never reads the build's console, is told where.",
+        "cases": [
+          {
+            "name": "one, its file not found",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {
+                "page": "Unit 2/Capacitors",
+                "block": 1,
+                "line": 12,
+                "reason": "fileNotFound",
+                "file": "RC charging.txt"
+              }
+            ],
+            "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
+            "detail": "Until a circuit is fixed, students see its block as text. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "SNC2D",
+            "section": 2,
+            "circuits": [
+              {
+                "page": "Unit 2/Capacitors",
+                "block": 1,
+                "line": 12,
+                "reason": "fileNotFound",
+                "file": "RC charging.txt"
+              },
+              {
+                "page": "Unit 2/Lamps",
+                "block": 2,
+                "line": null,
+                "reason": "fileNotNamed"
+              }
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
+            "detail": "Until a circuit is fixed, students see its block as text. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
           }
         ]
       }
@@ -41263,6 +41315,604 @@
       "The first press of Play on an iPad must come from the student's own tap (Safari's rule for sound); it does, since Play is a button, but it is not measured on a device."
     ]
   },
+  "circuitFences": {
+    "rule": "#487 (v2.0.0; rulings 289, 305.1, 305.2, 305.3, 305.7 and 306; page forty). A ```circuit fence (or ~~~circuit) on a page students can see becomes a card with the teacher's description, their picture if they name one, and a button; a tap opens a circuit simulator with the teacher's circuit in it, from the class site's OWN copy (static/circuitjs/), and a student's browser asks no other website for anything. Python prepares and Quartz places, as for phetFences: scripts/circuits.py reads every fence on the pages students can see, finds and checks the file it names, copies it into quartz/static/circuit-files/ under a name made from what it holds, and hands the site's transformer (support/quartz/plugins/transformers/plantoirCircuits.ts) a manifest in quartz/plantoir-circuits/; the loader (support/quartz/components/scripts/circuits.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> circuitsNotReady). Nothing is downloaded while a site is made, so nothing here stops a build. documentation/05-build-pipeline.md -> Circuits students can try; documentation/06-quartz-customizations.md.",
+    "fences": {
+      "rule": "The info string's FIRST WORD, exactly `circuit`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks_the_site_shows, as phetFences.fences.",
+      "cases": [
+        {
+          "name": "a circuit fence",
+          "page": "Intro.\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "tildes",
+          "page": "~~~circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n~~~\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note]\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor charges through a resistor.\n> ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "name": "two on a page, after other code",
+          "page": "```python\nprint(1)\n```\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            },
+            {
+              "block": 2,
+              "line": 10
+            }
+          ]
+        },
+        {
+          "name": "a space before the language",
+          "page": "``` circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "a word that only starts with circuit",
+          "page": "```circuits\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": []
+        },
+        {
+          "name": "commented out over several lines",
+          "page": "<!--\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```circuit\n    file: RC charging.txt\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        }
+      ]
+    },
+    "keys": {
+      "rule": "A circuit's card is looked up in the manifest by geogebraFences.keys' rule, REUSED (figures.key_of in the build, figureRules.keyOf on the site). Each case is the same fence in another place, so every key is the same. Run by scripts/test_circuits.py and, through the site's own Markdown reader, by scripts/check_circuit_rules_against_the_site.py (verify.sh).",
+      "cases": [
+        {
+          "name": "at the top of the page",
+          "page": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note] Try it\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor charges through a resistor.\n> ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a list item",
+          "page": "1. Open this:\n\n   ```circuit\n   file: RC charging.txt\n   alt: A capacitor charges through a resistor.\n   ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "with Windows line endings",
+          "page": "```circuit\r\nfile: RC charging.txt\r\nalt: A capacitor charges through a resistor.\r\n```\r\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a quiz's explanation",
+          "page": "> [!quiz] What happens to the current?\n> - [x] It falls\n> - [ ] It rises\n>\n> > [!explain]\n> > ```circuit\n> > file: RC charging.txt\n> > alt: A capacitor charges through a resistor.\n> > ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        }
+      ]
+    },
+    "settings": {
+      "rule": "As phetFences.settings: every line is a `key: value` setting, a key one of `known`, in small letters; a block may open and close with `---`; blank lines and // lines are skipped; one pair of quotes is taken off. `file` is needed and names the circuit; it and `picture` may be written as Obsidian links ([[name]]). `alt` is the description, which is also the frame's title and what prints (missingAlt is a note). `editable` is one of `switches`, true unless the line says false (ruling 305.1: changeable unless locked by one line). `current` is one of `currents`, conventional unless the line says electron (ruling 305.3: both must be possible). `picture` is the teacher's own picture, shown on the card and on paper (305.7). A line that is not a known setting is left out with a note (unknownSetting).",
+      "known": [
+        "file",
+        "alt",
+        "editable",
+        "current",
+        "picture"
+      ],
+      "switches": [
+        "editable"
+      ],
+      "currents": [
+        "conventional",
+        "electron"
+      ],
+      "cases": [
+        {
+          "name": "a file and its description",
+          "body": "file: RC charging.txt\nalt: A capacitor charges through a resistor.",
+          "settings": {
+            "file": "RC charging.txt",
+            "alt": "A capacitor charges through a resistor."
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "every setting",
+          "body": "file: RC charging.txt\nalt: A capacitor charges through a resistor.\neditable: false\ncurrent: electron\npicture: RC charging.png",
+          "settings": {
+            "file": "RC charging.txt",
+            "alt": "A capacitor charges through a resistor.",
+            "editable": false,
+            "current": "electron",
+            "picture": "RC charging.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "the two said the usual way",
+          "body": "file: RC charging.txt\neditable: true\ncurrent: conventional",
+          "settings": {
+            "file": "RC charging.txt",
+            "editable": true,
+            "current": "conventional"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "written as links, in a --- block",
+          "body": "---\nfile: [[RC charging.txt]]\npicture: \"[[RC charging.png]]\"\n---",
+          "settings": {
+            "file": "RC charging.txt",
+            "picture": "RC charging.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "capitals in an answer",
+          "body": "file: RC charging.txt\neditable: No\ncurrent: Electron",
+          "settings": {
+            "file": "RC charging.txt",
+            "editable": false,
+            "current": "electron"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "no file line",
+          "body": "alt: Something to try.",
+          "settings": {
+            "alt": "Something to try."
+          },
+          "problems": [
+            {
+              "reason": "fileNotNamed",
+              "blockLine": null
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a file line with nothing after it",
+          "body": "file:\nalt: Something to try.",
+          "settings": {
+            "alt": "Something to try."
+          },
+          "problems": [
+            {
+              "reason": "fileNotNamed",
+              "blockLine": 1
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "editable that is neither",
+          "body": "file: RC charging.txt\neditable: sometimes",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [
+            {
+              "reason": "trueOrFalseExpected",
+              "blockLine": 2,
+              "name": "editable",
+              "value": "sometimes"
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a way to show current that is not one",
+          "body": "file: RC charging.txt\ncurrent: backwards",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [
+            {
+              "reason": "currentNotUnderstood",
+              "blockLine": 2,
+              "value": "backwards"
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a setting that is not one",
+          "body": "file: RC charging.txt\nheight: 400",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [],
+          "notes": [
+            {
+              "reason": "unknownSetting",
+              "blockLine": 2,
+              "name": "height"
+            }
+          ]
+        }
+      ]
+    },
+    "files": {
+      "rule": "`file` and `picture` are looked for beside the page, then from the top of the course folder, then by name in Media (geogebra.find_in_content, one function). The circuit is read as text: what the simulator saves now (it begins `<cir`) or what it saved before 2026 (it begins `$`). A file that is neither, is not whole, or is larger than `largestBytes` is refused; so is one that names a part this copy of the simulator does not know (parts.json, written beside the engine from the simulator's own source), because the simulator leaves such a part out and says nothing. All 1,173 circuits that come with the simulator and its tests pass (2026-12-28). A picture that cannot be used is a folder problem AND the circuit still shows without it.",
+      "largestBytes": 1280000,
+      "pictures": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "avif",
+        "svg"
+      ],
+      "cases": [
+        {
+          "name": "as the simulator saves it now",
+          "text": "<cir f=\"1\" ts=\"0.000005\">\n<r x=\"1 2 3 4\" r=\"100\"/>\n<w x=\"1 2 3 4\"/>\n</cir>\n",
+          "reason": null,
+          "sliders": false
+        },
+        {
+          "name": "with a slider",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"/>\n<adj e=\"0\"/>\n</cir>\n",
+          "reason": null,
+          "sliders": true
+        },
+        {
+          "name": "as it saved before 2026",
+          "text": "$ 1 0.000005 10.2 50 5 50\nr 176 80 384 80 0 10\n209 384 80 448 80 0 0.00001 0\n",
+          "reason": null,
+          "sliders": false
+        },
+        {
+          "name": "an old one with a slider",
+          "text": "$ 1 0.000005 10.2 50 5 50\nr 176 80 384 80 0 10\n38 0 0 1 101 Resistance\n",
+          "reason": null,
+          "sliders": true
+        },
+        {
+          "name": "words",
+          "text": "Notes about capacitors.\n",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "an empty file",
+          "text": "",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "half a file",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "parts to share between circuits, not a circuit",
+          "text": "<cir lib=\"1\">\n<ccm nm=\"adder\"/>\n</cir>\n",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "a part this simulator does not have",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"/>\n<FluxCapacitor x=\"1 2 3 4\"/>\n</cir>\n",
+          "reason": "partNotKnown",
+          "value": "FluxCapacitor"
+        },
+        {
+          "name": "an old line this simulator does not know",
+          "text": "$ 1 0.000005 10.2 50 5 50\n999 176 80 384 80 0 10\n",
+          "reason": "partNotKnown",
+          "value": "999"
+        }
+      ]
+    },
+    "address": {
+      "rule": "The frame's address is <root>/static/circuitjs/index.html? and exactly this, so nothing a student's browser kept from another circuit decides how this one shows: `fixed`, then conventionalCurrent, then editable, and for a locked circuit hideMenu=true, and hideSidebar=true too when it has no slider (page forty: a locked circuit with no sliders shows only itself). The circuit itself is never in the address: the loader fetches it, checks that it is one, and hands its text to the frame, because the simulator reads a missing file's error page as a circuit.",
+      "fixed": [
+        "whiteBackground=true",
+        "running=true"
+      ],
+      "cases": [
+        {
+          "settings": {},
+          "sliders": false,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=true&editable=true"
+        },
+        {
+          "settings": {
+            "current": "electron"
+          },
+          "sliders": true,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=false&editable=true"
+        },
+        {
+          "settings": {
+            "editable": false
+          },
+          "sliders": true,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=true&editable=false&hideMenu=true"
+        },
+        {
+          "settings": {
+            "editable": false,
+            "current": "electron"
+          },
+          "sliders": false,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=false&editable=false&hideMenu=true&hideSidebar=true"
+        }
+      ]
+    },
+    "siteCarries": {
+      "rule": "`static/circuitjs/` (the simulator, its licence and its whole source: toolchain.json -> pins -> circuitjs) and `static/circuit-files/` ONLY while a page students can see has a circuit that can be shown (page_features.GATED_ASSETS -> circuitjs). A site with no circuit carries neither, and its pages are byte for byte as before. None of the simulator is fetched until a student taps.",
+      "cases": [
+        {
+          "name": "no circuit",
+          "pages": [
+            {
+              "text": "Just words.",
+              "visible": true
+            }
+          ],
+          "circuitjs": 0
+        },
+        {
+          "name": "a circuit students can see",
+          "pages": [
+            {
+              "text": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+              "visible": true
+            }
+          ],
+          "circuitjs": 1
+        },
+        {
+          "name": "only on a page students cannot see",
+          "pages": [
+            {
+              "text": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+              "visible": false
+            }
+          ],
+          "circuitjs": 0
+        },
+        {
+          "name": "a circuit that cannot be shown",
+          "pages": [
+            {
+              "text": "```circuit\nfile: Nowhere.txt\n```\n",
+              "visible": true
+            }
+          ],
+          "circuitjs": 0
+        }
+      ]
+    },
+    "licence": {
+      "rule": "The simulator is CircuitJS1, GNU GPL version 2 or later. Every site that carries it carries, in static/circuitjs/: COPYING.txt (the licence), README.txt (who wrote it, what Plantoir changed, on what date, and why), source.zip (the whole changed source with what builds it), and icons-licence.txt. Under every circuit is one link, words.site.licence, to `page`, which links to those four. The link is never left out and never moves behind the button.",
+      "page": "static/circuitjs/licence.html",
+      "carried": [
+        "COPYING.txt",
+        "README.txt",
+        "source.zip",
+        "icons-licence.txt"
+      ]
+    },
+    "menu": {
+      "rule": "The simulator's own File menu, less every command that leaves the class website (page forty: the Dropbox command; ruling 289) and less Export As Link…, whose address opens the simulator outside any page of the course and, from a preview, only on the computer that made it. Taken out of the menu and out of the simulator's search of its commands (scripts/circuit_engine.py CHANGES). Everything else stays, Save As… and Export As Text… among them.",
+      "leftOut": [
+        "Import From Dropbox...",
+        "Export As Link..."
+      ]
+    },
+    "quizzes": "As phetFences.quizzes, for the same reason: a circuit works in a self-check question's QUESTION and in its EXPLANATION, and is REFUSED in a CHOICE (quizCallouts.words.problems.circuitInAChoice, in quizCallouts.recognise.order straight after tuneInAChoice), by quizzes.py and by the site (quizRules.QuizModel.circuitInAChoice) alike, whether or not the circuit itself can be shown.",
+    "print": "Ruling 305.7 and page forty 7a. On paper a circuit never opened is the teacher's description, the teacher's picture above it if one is named, and words.site.printNote. One that IS open prints as it stands, in place of the picture: the simulator draws itself as an SVG on white (getCircuitAsSVG), at once, which beforeprint needs. The button, Start over and the licence link do not print.",
+    "spa": "Quartz's page change takes the frame away with the page, which frees it. The licence link carries data-router-ignore, so the router loads that page whole rather than morphing it into the course page.",
+    "isolation": "static/circuitjs is one of codeRunnerBlocks.isolation.engineFolders: on a page whose own code asks for input, a frame is shown only when its document sends Cross-Origin-Embedder-Policy.",
+    "drawingPage": {
+      "rule": "Ruling 305.2, page forty 2a: a teacher draws a circuit in the very copy students get. While a section's preview is showing, the preview's own server (support/quartz/cli/plantoirDrawing.mjs, asked by Quartz's cli/handlers.js) answers `address` with the simulator, straight from the engine Plantoir carries. It is NEVER WRITTEN into the site: no file of it is in quartz/static or public, so no deploy, to any host or to a folder, can hold it (test_circuits.py DrawingPageTests). The copy of the simulator a site does carry shows a circuit only inside a course page's frame; opened by itself it goes to licence.html.",
+      "address": "/plantoir/draw-a-circuit/",
+      "theAppsOwe": "Section > Draw a Circuit, grey until the section's preview is showing, opens `address` on that preview's own address in the Website tab. Saving from the simulator's File menu (Save As…, Export As Text…) is a download the app's web view must let through.",
+      "missing": "The circuit simulator is missing from this copy of Plantoir. Choose Report a Problem… from the Help menu.",
+      "cases": [
+        {
+          "address": "/plantoir/draw-a-circuit/",
+          "file": "index.html"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/?editable=true",
+          "file": "index.html"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/circuitjs.js",
+          "file": "circuitjs.js"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/locale/locale_en.txt",
+          "file": "locale/locale_en.txt"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/../../secret.txt",
+          "file": null
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/%2e%2e/%2e%2e/secret.txt",
+          "file": null
+        },
+        {
+          "address": "/plantoir/draw-a-circuits/",
+          "file": null
+        },
+        {
+          "address": "/",
+          "file": null
+        }
+      ]
+    },
+    "words": {
+      "note": "English, as data. site: what a student reads, page forty's words. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
+      "site": {
+        "open": "Open the circuit ({size})",
+        "size": "about {megabytes} MB",
+        "loading": "Opening the circuit…",
+        "couldNotLoad": "This circuit couldn’t be opened. Check the connection, then try again.",
+        "startOver": "Start over",
+        "licence": "Simulator, licence and source",
+        "untitled": "A circuit to try.",
+        "printNote": "On the class website, this circuit can be opened and used."
+      },
+      "problems": {
+        "rule": "Ruling 306: each problem is a `name` of a few words for its row (no page in it, since Page has its own column), then a bold `title`, then paragraphs of their own: `cause` (left out when there is none) and `fix`. `row` is the row's words and `place` the grey line under the title; the NoLine forms are used when the line cannot be found. circuits.problem_parts answers {row, title, place, paragraphs}. TODAY'S one cell (siteHealth.checks -> circuitsNotReady, {reason}) and the `plantoir: error:` line are title, cause and fix joined with one space (`oneCell`). fileNotFound is page forty-two's own drawing, word for word; the other nine are written in its shape and have not been shown to Russell.",
+        "oneCell": " ",
+        "row": "{name}, line {line}",
+        "rowNoLine": "{name}",
+        "place": "{page}, circuit {block}, line {line}",
+        "placeNoLine": "{page}, circuit {block}",
+        "reasons": {
+          "fileNotFound": {
+            "name": "File not found",
+            "title": "“{file}” could not be found.",
+            "cause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+            "fix": "Put it in Media, or correct its name on the page."
+          },
+          "fileNotNamed": {
+            "name": "No file named",
+            "title": "This block doesn’t say which circuit to show.",
+            "fix": "Add a line that names the file, such as “file: RC charging.txt”."
+          },
+          "notACircuit": {
+            "name": "Not a circuit",
+            "title": "“{file}” can’t be read as a circuit.",
+            "cause": "It may be another kind of file, or part of it may be missing.",
+            "fix": "Open the circuit in the simulator, choose File > Export As Text…, and save it again."
+          },
+          "fileTooLarge": {
+            "name": "File too large",
+            "title": "“{file}” is too large to show.",
+            "cause": "It is {megabytes} MB, and a circuit can be at most {limit} MB.",
+            "fix": "Take out the parts it doesn’t need, then save it again."
+          },
+          "partNotKnown": {
+            "name": "Part not known",
+            "title": "“{file}” uses a part the simulator doesn’t have: {value}.",
+            "cause": "It may have been drawn in a newer simulator.",
+            "fix": "Choose Section > Draw a Circuit, and draw the circuit without that part."
+          },
+          "trueOrFalseExpected": {
+            "name": "Setting not understood",
+            "title": "“{name}: {value}” isn’t understood.",
+            "fix": "Write “{name}: false” to lock the circuit. To let students change it, take the line out."
+          },
+          "currentNotUnderstood": {
+            "name": "Setting not understood",
+            "title": "“current: {value}” isn’t understood.",
+            "fix": "Write “current: electron” to show electron flow. For conventional current, take the line out."
+          },
+          "pictureNotFound": {
+            "name": "Picture not found",
+            "title": "The picture “{file}” could not be found.",
+            "cause": "It isn’t beside the page, in the course folder or in Media. The circuit shows without it.",
+            "fix": "Put it in Media, or correct its name on the page."
+          },
+          "notAPicture": {
+            "name": "Not a picture",
+            "title": "“{file}” isn’t a picture a website can show.",
+            "cause": "The circuit shows without it.",
+            "fix": "Save it as a PNG or JPEG file, then name that file on the page."
+          },
+          "engineMissing": {
+            "name": "Simulator missing",
+            "title": "The circuit simulator is missing from this copy of Plantoir.",
+            "fix": "Choose Report a Problem… from the Help menu."
+          }
+        },
+        "cases": [
+          {
+            "name": "page forty-two's drawing",
+            "problem": {
+              "page": "Unit 2/Capacitors",
+              "block": 1,
+              "line": 12,
+              "reason": "fileNotFound",
+              "file": "RC charging.txt"
+            },
+            "row": "File not found, line 12",
+            "title": "“RC charging.txt” could not be found.",
+            "place": "Unit 2/Capacitors, circuit 1, line 12",
+            "paragraphs": [
+              "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+              "Put it in Media, or correct its name on the page."
+            ],
+            "oneCell": "“RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "no cause, and no line",
+            "problem": {
+              "page": "Unit 2/Lamps",
+              "block": 2,
+              "line": null,
+              "reason": "fileNotNamed"
+            },
+            "row": "No file named",
+            "title": "This block doesn’t say which circuit to show.",
+            "place": "Unit 2/Lamps, circuit 2",
+            "paragraphs": [
+              "Add a line that names the file, such as “file: RC charging.txt”."
+            ],
+            "oneCell": "This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+          }
+        ]
+      },
+      "notes": {
+        "missingAlt": "it has no alt: line, so a screen reader and a printed page only say “A circuit to try.”",
+        "unknownSetting": "{name} isn’t a circuit setting, so it was left out"
+      }
+    },
+    "knownLimits": [
+      "`file` and `picture` are plain text: renaming the file in Obsidian does not change the block, and copying a page does not carry the file. Both are then said as fileNotFound.",
+      "A student's browser keeps their last change for the simulator's own File > Recover Auto-Save, one for the whole class website (page forty says so).",
+      "While the pointer is over an open circuit, the wheel zooms the circuit and does not scroll the page: the simulator's own behaviour.",
+      "The simulator follows the browser's language, one of 17, not the course's."
+    ]
+  },
   "previewStartPage": {
     "note": "GitHub #504 (v1.7.1, mac first; Russell's comment of 2026-10-11 is binding). A teacher who stops a preview to change something and starts it again lands on the front page and has to click back to where they were. An app-wide setting now chooses where a press of Preview opens - the site's front page (the default, what Preview always did) or the page last viewed in that section's preview - and holding Option (Alt on Windows) while pressing does the OPPOSITE. The button and the menu item are TITLED by what a press will do, the setting's choice or, while the modifier is held, the other (decision 504-2). documentation/09-mac-app.md -> 'Opening the preview at the page last viewed (#504)' says what was measured and rejected.",
     "rule": "THE PRESS DECIDES, THE APP OPENS. Where the site opens is opensAt = setting XOR modifierHeld, read at the moment of the press - from the keyboard for the toolbar button, from which of the two items was chosen for the menu. Only the TEACHER's press of Preview (the toolbar button, Section > Preview and its alternate) can ask for the page last viewed; every other way a preview starts - the assistant, Rebuild Preview, Course Settings' Preview Again, Start of the Year, a repair - opens the front page as before. The launcher is never told a page: the preview starts exactly as it always did, and once the site's root answers 200 the app asks the remembered page's address on the same server and opens it if it answers 200; a 404 or 410 means it is gone and the front page opens; anything else - a timeout, an error, another status - is asked again, `attempts` times in all, and then the front page opens. A request made while the server rebuilds WAITS for the build rather than failing (measured, Quartz v4.5.0 handlers.js), which is why silence is retried and not read as 'gone'. Falling back is SILENT on screen - no dialog, no band - and says why on the trail (activityTrail -> 'preview started at the page last viewed'). A Show on Front Page answer to the question about today's class (#397) that wrote the page opens the FRONT page whatever was asked: the teacher has just asked to change it. WHAT IS REMEMBERED is the PATH below the site's root (no query, no fragment, percent-encoded as it arrived; '' for the front page), per working folder, course and section, across quits - and ONLY from the teacher's own navigations in the app's preview pane: a click, Back, Forward. The app's own loads - the first page of a fresh build, Reload, Rebuild Preview, a restart by the assistant - never change it, or the first rebuild would erase the page being read. An address on another site, another port, or no address at all is ignored and leaves what was remembered alone. A page opened in the teacher's web browser is not observable and is not remembered.",
@@ -42006,7 +42656,8 @@
       "engineFolders": [
         "static/pyodide",
         "static/swift",
-        "static/phet"
+        "static/phet",
+        "static/circuitjs"
       ],
       "engineRule": "The engine's own folder carries COEP too, every file in it: Chrome checks the worker script, and Safari also every module the worker imports (#583 gotcha 2, measured: COEP on the two worker files alone failed in Safari, and none on the engine failed in Chrome). It costs nothing on a page that is not isolated (measured in both browsers). Written only for an engine the site carries; static/swift-wasm/ is fetched by the worker from the same site and needs nothing.",
       "notLive": "Read from the BUILT page (public/<page>.html), outside scripts' and styles' text and comments, tag and attribute names in any case: any iframe, frame, embed or object, from any site (reason `frame`); a cross-origin `src` on video, or on a source without srcset (`frame`); a cross-origin img src or srcset, source srcset, video poster, input type=image src or SVG image href (`picture`); a cross-origin audio or track src, script src, link href whose rel holds stylesheet, preload or modulepreload, or url(...) in a style attribute or a <style> (`other`). Several: frame, then picture, then other is named. CROSS-ORIGIN means an absolute http(s) URL, or a protocol-relative //host one, whose host is not exactly one of allowedHosts; relative, data: and blob: URLs are the site's own. Preconnect, dns-prefetch, alternate and icon links fetch nothing that COEP blocks and are not read.",
@@ -43984,6 +44635,7 @@
         "sketchInAChoice",
         "simulationInAChoice",
         "tuneInAChoice",
+        "circuitInAChoice",
         "oneChoice",
         "noCorrectChoice",
         "noAnswerLine",
@@ -44624,6 +45276,32 @@
         {
           "name": "aTuneInTheQuestionWithNoPlay",
           "markdown": "> [!quiz] Which chord is drawn here?\n> ```abc\n> % alt: The notes D, F sharp and A together, in a question.\n> % play: no\n> X:1\n> L:1/4\n> K:D\n> [DFA]4 |]\n> ```\n> - [x] D major\n> - [ ] G major\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aCircuitInAChoice",
+          "markdown": "> [!quiz] Which of these charges the capacitor?\n> - [x] This one\n>   ```circuit\n>   file: RC charging.txt\n>   alt: A capacitor and a resistor, in a choice.\n>   ```\n> - [ ] Neither\n",
+          "quizzes": [
+            {
+              "problem": "circuitInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aCircuitInTheQuestion",
+          "markdown": "> [!quiz] Close the switch. What happens to the current?\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor and a resistor, in a question.\n> ```\n> - [x] It falls\n> - [ ] It rises\n",
           "quizzes": [
             {
               "kind": "single",
@@ -45393,6 +46071,7 @@
         "sketchInAChoice": "a GeoGebra sketch sits inside one of its choices, where dragging the sketch would pick that choice - put the sketch in the question, above the choices, or in its explanation",
         "simulationInAChoice": "a PhET simulation sits inside one of its choices, where a tap on the simulation would pick that choice - put the simulation in the question, above the choices, or in its explanation",
         "tuneInAChoice": "a tune sits inside one of its choices, where a press on its Play button would pick that choice - put the tune in the question, above the choices, or in its explanation",
+        "circuitInAChoice": "a circuit sits inside one of its choices, where a tap on the circuit would pick that choice - put the circuit in the question, above the choices, or in its explanation",
         "choicesInHtml": "a line of HTML sits between the question and its choices, so the choices read as HTML - leave an empty `>` line after the HTML, or take it out",
       "notAtTopLevel": "it is inside a list or another callout - a quiz works only on its own, starting at the left edge of the page",
         "readDifferently": "the site and the folder check read this question differently - preview the site again, and if this line comes back, rewrite it from one of the patterns in the plantoir-quizzes skill"
@@ -49524,6 +50203,7 @@
       {"kind": "geogebraSketchesNotReady", "label": "GeoGebra sketch", "scope": "page", "from": "build", "facts": "geogebra_problems", "identity": ["page", "key"], "page": "page", "item": "sketches"},
       {"kind": "phetSimulationsNotReady", "label": "Science simulation", "scope": "page", "from": "build", "facts": "phet_problems", "identity": ["page", "key"], "page": "page", "item": "simulations"},
       {"kind": "musicTunesNotRight", "label": "Music", "scope": "page", "from": "build", "facts": "music_problems", "identity": ["page", "key"], "page": "page", "item": "tunes"},
+      {"kind": "circuitsNotReady", "label": "Circuit", "scope": "page", "from": "build", "facts": "circuit_problems", "identity": ["page", "key"], "page": "page", "item": "circuits"},
       {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]}
     ],
     "theFrontPage": {
@@ -49568,13 +50248,14 @@
     },
     "rowState": {
       "rule": "A row is `current`, or `fixedInTheSource` when ALL of these hold (#717 ruling 11): (1) the row's kind is in clearsAcrossSections; (2) the row's reason is not in notAboutThePage for its kind; (3) of the course's OTHER sections, take the records whose pagesShown holds the row's page, and of those the LATEST alone - never any clean one (implementation review L1: Section 2 clean at 10:00 proves nothing once Section 3 has broken it again at 11:00); (4) that record is later than this one; (5) that record has NO row of the same kind on that page - not merely no row with this id, because the id of a renumbered fence is not the id of the fence it was (plan review, MED 5); (6) for a kind whose `from` is site, that record's siteSaidComplete is true. A fixedInTheSource row stays in the table, says words.fixedInTheSource instead of its item, and keeps the section's marker on: that section's deployed site still carries the broken page until its OWN next build.",
-      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
+      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "circuitsNotReady"],
       "clearsAcrossSectionsWhy": "The kinds that depend on the page alone. NOT linksIntoHiddenPages, which depends on what THIS section hides; not the whole-section or whole-course kinds; not a deploy's refusal.",
       "notAboutThePage": {
         "figuresCouldNotBeDrawn": ["tookTooLong", "engineMissing", "graphEngineMissing", "drawingEnded"],
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
         "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
-        "musicTunesNotRight": ["engineMissing", "drawingStopped"]
+        "musicTunesNotRight": ["engineMissing", "drawingStopped"],
+        "circuitsNotReady": ["engineMissing"]
       },
       "notAboutThePageWhy": "Reasons that say something about the machine the build ran on - a busy machine, an engine or Swift not there yet, geogebra.org out of reach - rather than about the page (plan review, MED 5). Section 1 timing out and section 2 drawing the same fence proves nothing was edited. figures.py does not cache tookTooLong, engineMissing or (#718) drawingEnded for the same reason.",
       "cases": [

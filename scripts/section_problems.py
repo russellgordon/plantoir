@@ -98,6 +98,7 @@ _MAKERS = {
     "geogebraSketchesNotReady": site_health.geogebra_finding,
     "phetSimulationsNotReady": site_health.phet_finding,
     "musicTunesNotRight": site_health.music_finding,
+    "circuitsNotReady": site_health.circuit_finding,
 }
 
 

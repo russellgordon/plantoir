@@ -89,7 +89,8 @@ PICTURE_ENLARGER_WORDS_FILE = "plantoir_picture_enlarger.json"
 # Which engine each opt-in key pulls into a site. The engine's folder under
 # VENDOR_DIR, and under the site's quartz/static, has the same name. Every
 # runnable language's engine rides the `codeRunner` key.
-GATED_ASSETS = {"pagedjs": "printable", "function-plot": "functionplot", "mermaid": "mermaid", "geogebra": "geogebra"}
+GATED_ASSETS = {"pagedjs": "printable", "function-plot": "functionplot", "mermaid": "mermaid", "geogebra": "geogebra",
+                "circuitjs": "circuit"}
 for _row in RUNNER_LANGUAGES.values():
     GATED_ASSETS[_row["engine"]] = "codeRunner"
 
@@ -127,6 +128,12 @@ ENGINE_WORDS = {
                    "GeoGebra, so the sketches will not open for students.",
         "carried": "📐 This site carries GeoGebra for the sketches on {pages} {noun}.",
         "failed": "⚠️ Could not set up GeoGebra for the sketches: {error}",
+    },
+    "circuitjs": {
+        "missing": "⚠️ {pages} page(s) have a circuit, but this copy of Plantoir is missing "
+                   "the circuit simulator, so the circuits will not open for students.",
+        "carried": "🔌 This site carries the circuit simulator for {pages} {noun}.",
+        "failed": "⚠️ Could not set up the circuit simulator: {error}",
     },
 }
 # A runnable language's engine is said in the words of what it is for: the

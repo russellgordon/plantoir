@@ -43,6 +43,8 @@ export type QuizModel = {
   // A tune (a music fence, drawn or not) inside an item of the first boxed
   // list (#679, musicFences.quizzes).
   tuneInAChoice?: boolean
+  // A circuit inside an item of the first boxed list (#487).
+  circuitInAChoice?: boolean
 }
 
 export type QuizKind = "single" | "multiple" | "short" | "fill"
@@ -279,6 +281,9 @@ export function verdict(model: QuizModel): Verdict {
   }
   if (hasChoices && model.tuneInAChoice) {
     return problem("tuneInAChoice")
+  }
+  if (hasChoices && model.circuitInAChoice) {
+    return problem("circuitInAChoice")
   }
   if (hasChoices) {
     if (model.choices.length === 1) {
