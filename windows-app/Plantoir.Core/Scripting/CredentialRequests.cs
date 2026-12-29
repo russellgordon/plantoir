@@ -92,7 +92,7 @@ public static class CredentialRequests
         LinkTitle: "Open GitHub’s token page, filled in",
         Steps:
         [
-            "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. " +
+            "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date " + GitHubTokenLink.EndDateInWords(today) + ". " +
             "After that date, deploys stop until you make a new token.",
             "Under “Repository access”, choose “All repositories”.",
             "Choose “Generate token”.",
@@ -169,6 +169,25 @@ public static class CredentialRequests
             "Use only lowercase letters, numbers, and hyphens."
         ]);
 
+    /// <summary>
+    /// A first deploy to GitHub Pages whose name the teacher's account already
+    /// uses (#669, ruling 304.7): the sheet Netlify has, with its own first line.
+    /// </summary>
+    public static readonly CredentialRequest GitHubNameConflict = new(
+        Name: "githubNameConflict",
+        Title: "Website Address Already Taken",
+        Explanation: "You already have a repository with that name on GitHub.",
+        FieldLabel: "Website address",
+        IsSecret: false,
+        LinkAddress: "",
+        LinkTitle: "",
+        Steps:
+        [
+            "Add a number suffix (such as -2, pre-filled below).",
+            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+            "Use only lowercase letters, numbers, and hyphens."
+        ]);
+
     /// <summary>A protected share's username (#709, #824): the contract's words, with this computer's name filled in.</summary>
     public static readonly CredentialRequest UnitPlanUsername = new(
         Name: "unitPlanUsername",
@@ -210,6 +229,8 @@ public static class CredentialRequests
             return TeacherSurname;
         if (lower.Contains("choose a different netlify site name") || lower.Contains("different netlify site name"))
             return SiteNameConflict;
+        if (lower.Contains("different github repository name"))
+            return GitHubNameConflict;
         if (lower.Contains("enter netlify site name") || lower.Contains("netlify site name") || lower.Contains("website name"))
             return SiteName;
         if (lower.Contains("netlify") && (lower.Contains("token") || lower.Contains("personal access")))

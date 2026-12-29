@@ -38,7 +38,7 @@
             <StackPanel x:Name="DestinationChecklist" Visibility="Collapsed" Spacing="2"
                         AutomationProperties.AutomationId="destinationChecklist" />
             <ProgressBar x:Name="Bar" IsIndeterminate="True" />
-            <TextBlock x:Name="MilestoneText" Opacity="0.7"
+            <TextBlock x:Name="MilestoneText" Opacity="0.7" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="taskMilestoneLabel" />
             <TextBlock x:Name="OutcomeDetail" Visibility="Collapsed" TextWrapping="Wrap" Opacity="0.8"
                        AutomationProperties.AutomationId="failureExplanation" />

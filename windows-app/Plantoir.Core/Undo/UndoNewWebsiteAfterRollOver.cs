@@ -90,6 +90,12 @@ public static class UndoNewWebsiteAfterRollOver
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its second paragraph.</summary>
     internal const string MessageSecond = "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.";
 
+    /// <summary>
+    /// The question's third paragraph, for a website on GitHub Pages alone
+    /// (ruling 304.8): Delete Website deletes the whole repository.
+    /// </summary>
+    internal const string MessageThirdOnGitHub = "Its repository on GitHub will be deleted too, with anything you added to it.";
+
     /// <summary><c>undo.wording.undoRollOverNewWebsiteKeepButton</c>.</summary>
     internal const string KeepButton = "Keep Website";
 
@@ -120,11 +126,12 @@ public static class UndoNewWebsiteAfterRollOver
 
     // ---- Functions -------------------------------------------------------------------
 
-    /// <summary>The question's text for the course and section, its two paragraphs apart.</summary>
-    internal static string Message(string course, int section) =>
+    /// <summary>The question's text for the course and section, its paragraphs apart: two, and a third on GitHub Pages.</summary>
+    internal static string Message(string destination, string course, int section) =>
         MessageFirst.Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
                     .Replace("{course}", course, StringComparison.Ordinal)
-        + "\n\n" + MessageSecond;
+        + "\n\n" + MessageSecond
+        + (destination == GitHub ? "\n\n" + MessageThirdOnGitHub : "");
 
     /// <summary>The host as the alert names it.</summary>
     internal static string HostName(string destination) => destination switch
@@ -246,7 +253,7 @@ public static class UndoNewWebsiteAfterRollOver
     {
         if (question is null) return Answer.NotOffered;
         NewWebsite website = question.Website;
-        bool tryingToDelete = await window.AskToDelete(Title, Message(question.Course, question.Section), DeleteButton, KeepButton);
+        bool tryingToDelete = await window.AskToDelete(Title, Message(website.Destination, question.Course, question.Section), DeleteButton, KeepButton);
         Answer answer = Answer.Kept;
         string? why = null;
         IUndoWebsiteHost? host = null;

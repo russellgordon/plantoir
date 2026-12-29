@@ -31,6 +31,13 @@ public static class GitHubTokenLink
         return Math.Min(days, MostDays);
     }
 
+    /// <summary>
+    /// When the token ends, as the first step says it (ruling 304.6). One made
+    /// in June ends the next June, before the last classes of that year.
+    /// </summary>
+    public static string EndDateInWords(DateOnly today) =>
+        today.AddDays(DaysUntilTheEndDate(today)).Month == 6 ? "next June" : "after your school year";
+
     public static string Address(DateOnly today) =>
         Base + "?name=Class%20websites&expires_in=" + DaysUntilTheEndDate(today).ToString(CultureInfo.InvariantCulture)
         + "&administration=write&contents=write&pages=write";

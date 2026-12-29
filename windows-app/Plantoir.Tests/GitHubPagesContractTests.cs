@@ -81,6 +81,52 @@ public class GitHubPagesContractTests
         }
     }
 
+    /// <summary>The first step says when the token really ends (ruling 304.6): next June for one made in June.</summary>
+    [Theory]
+    [InlineData("2026-12-28", "after your school year")]
+    [InlineData("2027-06-01", "after your school year")]
+    [InlineData("2027-06-02", "next June")]
+    [InlineData("2027-06-15", "next June")]
+    [InlineData("2027-06-30", "next June")]
+    [InlineData("2027-07-01", "after your school year")]
+    [InlineData("2027-09-07", "after your school year")]
+    public void TheFirstStepSaysWhenTheTokenEnds(string today, string ends)
+    {
+        DateOnly day = DateOnly.ParseExact(today, "yyyy-MM-dd");
+        Assert.Contains("already filled in, with an end date " + ends + ". After that date,", CredentialRequests.GitHubTokenOn(day).Steps[0]);
+    }
+
+    // ---- A name the teacher's GitHub account already uses ------------------------------
+
+    /// <summary>The question opens the sheet Netlify's does, with GitHub's own first line (ruling 304.7).</summary>
+    [Fact]
+    public void ANameInUseOnGitHubIsAskedAboutInTheWebsiteAddressSheet()
+    {
+        CredentialRequest? asked = CredentialRequests.MatchPrompt("Choose a different GitHub repository name (or 'q' to cancel):");
+        Assert.Same(CredentialRequests.GitHubNameConflict, asked);
+        Assert.Equal("You already have a repository with that name on GitHub.", asked!.Explanation);
+        Assert.Equal(CredentialRequests.SiteNameConflict.Title, asked.Title);
+        Assert.Equal(CredentialRequests.SiteNameConflict.FieldLabel, asked.FieldLabel);
+        Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
+    }
+
+    /// <summary>The four commonest failures in ruling 304.5's words are lifted, three paragraphs each.</summary>
+    [Theory]
+    [InlineData("GitHub did not accept your token, so nothing was deployed.", "The token has probably reached its end date, or it was deleted on GitHub.",
+                "In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again.")]
+    [InlineData("Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
+                "“All repositories” was probably not chosen when the token was made.",
+                "In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again.")]
+    [InlineData("GitHub did not answer, so nothing was deployed.", "This PC may be offline, or GitHub may be having trouble.",
+                "Check your internet connection, then choose Deploy again.")]
+    [InlineData("GitHub has the new website, but had not put it up after 12 minutes.", "GitHub may be having trouble. The new version may still appear by itself.",
+                "Look at the website later. If the new version is not there, choose Deploy again.")]
+    public void TheRuledFailuresAreThreeParagraphs(string wentWrong, string cause, string whatToDo)
+    {
+        string output = "❌ " + wentWrong + "\n   " + cause + "\n   " + whatToDo + "\n Details: 503\n";
+        Assert.Equal(wentWrong + "\n\n" + cause + "\n\n" + whatToDo, FailureExplainer.Explanation(output));
+    }
+
     [Fact]
     public void TheLinkIsTheContractsWholeAddress()
     {
@@ -160,8 +206,11 @@ public class GitHubPagesContractTests
         JsonNode progress = Rules["progress"]!;
         foreach (IReadOnlyList<TaskMilestone> list in new[] { TaskMilestones.DeployToGitHubPages, TaskMilestones.BuildAndDeployToGitHubPages })
         {
-            foreach (string key in new[] { "uploading", "waiting", "done" })
+            foreach (string key in new[] { "ready", "existing", "uploading", "waiting", "done" })
                 Assert.Contains(list, step => ((string)progress[key]!).Contains(step.Marker, StringComparison.Ordinal));
+            // The page's words for the wait (ruling 304.5): deploy.py's own line.
+            Assert.Contains(list, step => step.Label == ((string)progress["waiting"]!).Trim());
+            Assert.Contains(list, step => step.Label == "Connecting to GitHub…");
         }
     }
 

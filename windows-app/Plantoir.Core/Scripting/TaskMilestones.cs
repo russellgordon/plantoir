@@ -135,7 +135,7 @@ public static class TaskMilestones
     /// <summary>
     /// Deploying to GitHub Pages (#669). The website is live only when GitHub
     /// has put it up, about a minute after the upload, so that wait is a step
-    /// of its own. The last three are deploy.py's own lines
+    /// of its own, in ruling 304.5's words. The last four are deploy.py's own lines
     /// (<c>shared-rules.json</c>, <c>githubPages.progress</c>).
     /// </summary>
     public static readonly IReadOnlyList<TaskMilestone> DeployToGitHubPages = new[]
@@ -143,8 +143,9 @@ public static class TaskMilestones
         new TaskMilestone("Getting things ready…", "Host timezone offset"),
         new TaskMilestone("Starting up…", "from this PC"),
         new TaskMilestone("Checking your site…", "Deploying from local build"),
+        new TaskMilestone("Connecting to GitHub…", "GitHub repository"),
         new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
-        new TaskMilestone("Waiting for GitHub to put it up…", "Waiting for GitHub to put the new version up"),
+        new TaskMilestone("Waiting for GitHub to put the new version up. This takes about a minute…", "Waiting for GitHub to put the new version up"),
         new TaskMilestone("Finishing up…", "Deploy complete"),
     };
 
@@ -154,8 +155,9 @@ public static class TaskMilestones
         new TaskMilestone("Getting things ready…", "Running the website builder on this PC"),
         new TaskMilestone("Gathering your content…", "Copying shared folders"),
         new TaskMilestone("Building your site…", "Quartz v4"),
+        new TaskMilestone("Connecting to GitHub…", "GitHub repository"),
         new TaskMilestone("Uploading your pages…", "Uploading the built site to GitHub"),
-        new TaskMilestone("Waiting for GitHub to put it up…", "Waiting for GitHub to put the new version up"),
+        new TaskMilestone("Waiting for GitHub to put the new version up. This takes about a minute…", "Waiting for GitHub to put the new version up"),
         new TaskMilestone("Finishing up…", "Deploy complete"),
     };
 

@@ -40,7 +40,7 @@ $parseErrors = $null; $tokens = $null
 $tree = [System.Management.Automation.Language.Parser]::ParseFile($launcher, [ref]$tokens, [ref]$parseErrors)
 foreach ($problem in $parseErrors) { Write-Host ("FAIL deploy.ps1 line {0}: {1}" -f $problem.Extent.StartLineNumber, $problem.Message) }
 if ($parseErrors.Count -gt 0) { exit 1 }
-foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines', 'Get-GitHubTokenLink')) {
+foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines', 'Get-GitHubTokenDays', 'Get-GitHubTokenEndWords', 'Get-GitHubTokenLink')) {
     $defined = $tree.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     if ($null -eq $defined) { throw "deploy.ps1 no longer defines $name" }
     . ([scriptblock]::Create($defined.Extent.Text))
@@ -114,6 +114,12 @@ foreach ($case in $gitHubPages.token.link.cases) {
     # Late in the evening, which must not cost a day.
     $got = Get-GitHubTokenLink $today.AddHours(23)
     Report 'githubPages.token.link' ('on ' + $today.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) ($got -ceq $want) "got $got"
+}
+
+# Step 1 says when the token really ends (ruling 304.6).
+foreach ($case in @(@('2026-12-28', 'after your school year'), @('2027-06-01', 'after your school year'), @('2027-06-02', 'next June'), @('2027-06-30', 'next June'), @('2027-07-01', 'after your school year'))) {
+    $got = Get-GitHubTokenEndWords ([datetime]::ParseExact($case[0], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture))
+    Report 'the end date in words' ('on ' + $case[0]) ($got -ceq $case[1]) "got $got"
 }
 
 # ---- The launcher itself, with stand-ins for the store and the network ----

@@ -100,7 +100,7 @@ public static class DialogHelpPages
     {
         "cloudflareToken" or "cloudflareAccountID" => Cloudflare,
         "netlifyToken" => Netlify,
-        "teacherSurname" or "siteName" or "siteNameConflict" => SiteAddress,
+        "teacherSurname" or "siteName" or "siteNameConflict" or "githubNameConflict" => SiteAddress,
         _ => null,
     };
 

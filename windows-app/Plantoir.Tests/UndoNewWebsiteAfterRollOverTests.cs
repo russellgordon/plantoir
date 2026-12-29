@@ -279,7 +279,18 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal("Cloudflare didn't answer, so the website you deployed for Section 2 is still online. Check your internet connection. "
                      + "To delete it yourself, open Cloudflare and delete the website there.",
                      UndoNewWebsiteAfterRollOver.NotDeletedMessage("cloudflare_pages", 2));
-        Assert.StartsWith("Section 2 of ICS3U is back as it was before Roll Over.", UndoNewWebsiteAfterRollOver.Message("ICS3U", 2));
+        Assert.StartsWith("Section 2 of ICS3U is back as it was before Roll Over.", UndoNewWebsiteAfterRollOver.Message("cloudflare_pages", "ICS3U", 2));
+    }
+
+    /// <summary>On GitHub Pages the question says the repository goes too (ruling 304.8), and nowhere else.</summary>
+    [Fact]
+    public void OnlyGitHubsQuestionSaysTheRepositoryGoesToo()
+    {
+        const string said = "\n\nIts repository on GitHub will be deleted too, with anything you added to it.";
+        string onNetlify = UndoNewWebsiteAfterRollOver.Message("netlify", "ICS3U", 1);
+        Assert.Equal(onNetlify, UndoNewWebsiteAfterRollOver.Message("cloudflare_pages", "ICS3U", 1));
+        Assert.Equal(onNetlify + said, UndoNewWebsiteAfterRollOver.Message("github_pages", "ICS3U", 1));
+        Assert.EndsWith("Undo can't bring it back.", onNetlify);
     }
 
     // ---- Fakes -----------------------------------------------------------------------

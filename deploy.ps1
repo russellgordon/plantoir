@@ -356,10 +356,19 @@ function Remove-GitHubTokenInCredMan { [CredApi]::DeleteSecret($GITHUB_KEY_TARGE
 # The page GitHub's token is made on, with its form filled in, for the day
 # given (contracts/shared-rules.json -> githubPages.token.link). The days run
 # to the next 31 July at least 60 days away, and GitHub takes at most 366.
-function Get-GitHubTokenLink([datetime]$Today) {
+function Get-GitHubTokenDays([datetime]$Today) {
   $days = ((New-Object DateTime($Today.Year, 7, 31)) - $Today.Date).Days
   if ($days -lt 60) { $days = ((New-Object DateTime(($Today.Year + 1), 7, 31)) - $Today.Date).Days }
   if ($days -gt 366) { $days = 366 }
+  return $days
+}
+# The end date as step 1 says it: a token made in June ends the next June.
+function Get-GitHubTokenEndWords([datetime]$Today) {
+  if ($Today.Date.AddDays((Get-GitHubTokenDays $Today)).Month -eq 6) { return 'next June' }
+  return 'after your school year'
+}
+function Get-GitHubTokenLink([datetime]$Today) {
+  $days = Get-GitHubTokenDays $Today
   return ('https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in={0}&administration=write&contents=write&pages=write' -f $days)
 }
 
@@ -2704,7 +2713,9 @@ if ($TARGET -eq 'github') {
     Assert-NotKeptInSettings 'GitHub token'
     # The sheet's words: contracts/shared-rules.json -> githubPages.words.
     $apostrophe = [string][char]0x2019; $open = [string][char]0x201C; $close = [string][char]0x201D
-    $tokenLink = Get-GitHubTokenLink (Get-Date)
+    $today = Get-Date
+    $tokenLink = Get-GitHubTokenLink $today
+    $tokenEnds = Get-GitHubTokenEndWords $today
 @"
 Add your GitHub token
 
@@ -2719,8 +2730,9 @@ private ones too. Keep it private, as you would a password.
 
   1. Open this page, and sign in if you are asked to:
      $tokenLink
-     Most of the form is already filled in, with an end date after your
-     school year. After that date, deploys stop until you make a new token.
+     Most of the form is already filled in, with an end date
+     $tokenEnds. After that date, deploys stop until you make a new
+     token.
   2. Under ${open}Repository access${close}, choose ${open}All repositories${close}.
   3. Choose ${open}Generate token${close}.
   4. Copy the long code GitHub shows you before you leave that page.

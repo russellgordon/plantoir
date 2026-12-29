@@ -1191,6 +1191,7 @@ public class ContractTests
             ["teacherSurname"] = CredentialRequests.TeacherSurname,
             ["siteName"] = CredentialRequests.SiteName,
             ["siteNameConflict"] = CredentialRequests.SiteNameConflict,
+            ["githubNameConflict"] = CredentialRequests.GitHubNameConflict,
             ["unitPlanUsername"] = CredentialRequests.UnitPlanUsername,
             ["unitPlanPassword"] = CredentialRequests.UnitPlanPassword,
         };
