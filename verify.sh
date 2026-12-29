@@ -6438,7 +6438,10 @@ if got != expected:
 for line in lines_said:
     if line not in said:
         problems.append("the build did not say: " + line)
-counted = len(re.findall(r"plantoir: error: Quiz Fixture\.md: ", said))
+# Only the quiz lines are counted: a line another kind of block leaves on this
+# page (a 3D model whose file the fixture does not plant, #691) starts with
+# that block's own name and is judged by its own check.
+counted = len(re.findall(r"plantoir: error: Quiz Fixture\.md: (?:quiz \d+, )?line ", said))
 if counted != len(lines_said):
     problems.append(f"the build said {counted} plantoir: error: lines for Quiz Fixture, expected {len(lines_said)}")
 # Quiz Read Differently is read differently on purpose (#644, checked in
