@@ -80,6 +80,7 @@ public class DeployAccountWordingContractTests
     {
         "cloudflare_pages" => DeployTokenDestination.Cloudflare,
         "netlify" => DeployTokenDestination.Netlify,
+        "github_pages" => DeployTokenDestination.GitHub,
         _ => throw new InvalidDataException($"a service this test does not know: {type}"),
     };
 
@@ -130,6 +131,7 @@ public class DeployAccountWordingContractTests
     [Theory]
     [InlineData("Netlify token")]
     [InlineData("Cloudflare token")]
+    [InlineData("GitHub token")]
     [InlineData("Cloudflare Account ID")]
     public void AStopPartWayIsLiftedIntoOneSentence(string need)
     {

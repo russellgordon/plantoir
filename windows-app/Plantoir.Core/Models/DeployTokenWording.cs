@@ -16,6 +16,9 @@ namespace Plantoir.Core.Models;
 public static class DeployTokenWording
 {
     public const string SectionHeaderNetlify = "Netlify";
+
+    /// <summary>The destination's own name (<c>githubPages.destination.name</c>), as Cloudflare Pages' heading is.</summary>
+    public const string SectionHeaderGitHubPages = "GitHub Pages";
     public const string StatusChecking = "Checking the token…";
     public const string StatusConnected = "Connected to {service}.";
     public const string StatusConnectedEndsOn = "Connected to {service}. The token ends on {date}.";

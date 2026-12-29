@@ -16,7 +16,7 @@ public static class PagePaths
     /// <summary>Folders that are the toolchain's business, never a teacher's page.</summary>
     public static readonly IReadOnlyList<string> NotContent = new[]
     {
-        ".merged_output", ".netlify_sites", ".obsidian", ".git", "node_modules", "_backups",
+        ".merged_output", ".netlify_sites", ".github_sites", ".obsidian", ".git", "node_modules", "_backups",
     };
 
     /// <summary>

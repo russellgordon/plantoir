@@ -228,7 +228,7 @@ nonisolated enum RollOverLastStep {
             if part.hasPrefix("section\(section).later-classes-kept") {
                 return .classesKeptPublished
             }
-            if part == ".netlify_sites" || part == ".cloudflare_sites" {
+            if part == ".netlify_sites" || part == ".cloudflare_sites" || part == ".github_sites" {
                 return .theOldWebsite
             }
         }

@@ -231,6 +231,11 @@ nonisolated enum LogRedactor {
             replacement: removedToken
         ),
         RedactionRule(
+            name: "githubToken",
+            pattern: #"\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{8,}"#,
+            replacement: removedToken
+        ),
+        RedactionRule(
             name: "accountFlag",
             pattern: #"(?i)(--account[=\s]\s*)[A-Za-z0-9]{16,}"#,
             replacement: "$1" + removedAccount

@@ -1,10 +1,11 @@
 import Foundation
 
-/// Which host a deploy token is for (#696). GitHub Pages joins with #669.
+/// Which host a deploy token is for (#696), GitHub Pages included (#669).
 nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
 
     case netlify
     case cloudflare
+    case github
 
     // MARK: - Computed properties
 
@@ -15,6 +16,8 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
             return "Netlify"
         case .cloudflare:
             return "Cloudflare"
+        case .github:
+            return "GitHub"
         }
     }
 
@@ -25,6 +28,8 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
             return "netlify"
         case .cloudflare:
             return "cloudflare_pages"
+        case .github:
+            return "github_pages"
         }
     }
 
@@ -40,6 +45,8 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
             return CredentialRequest.netlifyToken
         case .cloudflare:
             return CredentialRequest.cloudflareToken
+        case .github:
+            return CredentialRequest.githubToken
         }
     }
 }

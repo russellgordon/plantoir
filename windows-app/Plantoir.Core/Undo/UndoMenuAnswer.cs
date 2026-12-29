@@ -321,6 +321,10 @@ internal sealed partial class UndoDoor
         ClassNoun noun = UndoMenuTitles.NounOf(root, step.Course);
         if (plan is not UndoCheck.PlanResult.Ready && RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince)
             return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
+        // A website kept on this PC that is gone cannot be sent again (#669,
+        // githubPages.undoDeploy.greyedWhenTheKeptCopyIsGone).
+        if (UndoKeptWebsiteCheck.AKeptWebsiteIsGone(step, backward, root))
+            return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
         // Known beforehand (#1071 D5a): a web-host leg that cannot be moved greys it, titled, with its line.
         if (UndoDeployGreying.Reason(step, backward, deployFacts ?? UndoDeployFacts.KnowsNothing, root) is { } reason)
             return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root) with { Reason = reason };

@@ -126,10 +126,10 @@ final class AdditionalDeployTargetsTests: XCTestCase {
     @MainActor
     func testAvailableAdditionalTypesExcludesWhicheverIsPrimary() throws {
         let configuration: CourseConfiguration = try roundTripped(["course_code": "ICS3U", "deploy_target": "netlify"])
-        XCTAssertEqual(configuration.availableAdditionalDeployTargetTypes(), ["cloudflare_pages", "local_folder"])
+        XCTAssertEqual(configuration.availableAdditionalDeployTargetTypes(), ["cloudflare_pages", "github_pages", "local_folder"])
 
         configuration.deployTarget = "cloudflare_pages"
-        XCTAssertEqual(configuration.availableAdditionalDeployTargetTypes(), ["netlify", "local_folder"])
+        XCTAssertEqual(configuration.availableAdditionalDeployTargetTypes(), ["netlify", "github_pages", "local_folder"])
     }
 
     @MainActor
@@ -153,7 +153,7 @@ final class AdditionalDeployTargetsTests: XCTestCase {
     func testTheViewOffersEveryTypeExceptWhicheverIsPrimary() {
         let held: HeldPublishingChoice = HeldPublishingChoice()
         held.deployTarget = "netlify"
-        XCTAssertEqual(held.view.availableAdditionalDeployTargetTypes, ["cloudflare_pages", "local_folder"])
+        XCTAssertEqual(held.view.availableAdditionalDeployTargetTypes, ["cloudflare_pages", "github_pages", "local_folder"])
     }
 
     /// `CourseConfiguration.pruningAdditionalTargets` is the one place both
@@ -219,8 +219,8 @@ final class AdditionalDeployTargetsTests: XCTestCase {
     }
 
     @MainActor
-    func testAllThreeSlotsCanBeFilledAtOnce() {
-        // One primary plus both other known types switched on as
+    func testEverySlotCanBeFilledAtOnce() {
+        // One primary plus every other known type switched on as
         // additional — the maximum this repo's design settles on: one of
         // each known type, never two of the same type. Each non-primary
         // type keeps its own toggle row regardless of whether it is
@@ -232,13 +232,15 @@ final class AdditionalDeployTargetsTests: XCTestCase {
         held.additionalDeployTargets = [
             CourseConfiguration.AdditionalDeployTarget(type: "netlify", path: ""),
             CourseConfiguration.AdditionalDeployTarget(type: "cloudflare_pages", path: ""),
+            CourseConfiguration.AdditionalDeployTarget(type: "github_pages", path: ""),
         ]
 
         // In the picker's order, Cloudflare Pages first since #668
         // (`publishingDestinations.pickerOrder`).
-        XCTAssertEqual(held.view.availableAdditionalDeployTargetTypes, ["cloudflare_pages", "netlify"])
+        XCTAssertEqual(held.view.availableAdditionalDeployTargetTypes, ["cloudflare_pages", "netlify", "github_pages"])
         XCTAssertTrue(held.view.toggleBinding(forType: "netlify").wrappedValue)
         XCTAssertTrue(held.view.toggleBinding(forType: "cloudflare_pages").wrappedValue)
+        XCTAssertTrue(held.view.toggleBinding(forType: "github_pages").wrappedValue)
         XCTAssertNil(held.view.problem)
     }
 }

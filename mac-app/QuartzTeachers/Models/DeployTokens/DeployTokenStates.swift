@@ -1,13 +1,14 @@
 import Foundation
 import Observation
 
-/// What is known about the two saved tokens, as one value.
+/// What is known about the saved tokens, as one value.
 nonisolated struct SavedDeployTokens: Equatable, Sendable {
 
     // MARK: - Stored properties
 
     var cloudflare: DeployAccountNeed.TokenState
     var netlify: DeployAccountNeed.TokenState
+    var github: DeployAccountNeed.TokenState = .unknown
 
     /// Nobody has answered yet, or nobody can be asked (a deploy that runs by
     /// itself, outside the app): greys nothing.
@@ -21,6 +22,8 @@ nonisolated struct SavedDeployTokens: Equatable, Sendable {
             return cloudflare
         case .netlify:
             return netlify
+        case .github:
+            return github
         }
     }
 }
@@ -92,6 +95,8 @@ final class DeployTokenStates {
             return "cloudflareTokenNotWorking"
         case .netlify:
             return "netlifyTokenNotWorking"
+        case .github:
+            return "githubTokenNotWorking"
         }
     }
 
@@ -146,7 +151,7 @@ final class DeployTokenStates {
         }
     }
 
-    /// Asks the token store about both tokens, beginning from what is
+    /// Asks the token store about each token, beginning from what is
     /// remembered now: an assistant's own process may have started before the
     /// app learned it.
     func read(in folder: URL) async {
@@ -190,6 +195,8 @@ final class DeployTokenStates {
             changed.cloudflare = state
         case .netlify:
             changed.netlify = state
+        case .github:
+            changed.github = state
         }
         if changed != tokens {
             tokens = changed

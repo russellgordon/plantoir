@@ -6,7 +6,7 @@ namespace Plantoir.Tests;
 
 /// <summary>
 /// #1071 D4b, Windows' copy of the Mac's D4c launcher half: deploy.ps1 takes
-/// <c>--one-page &lt;folder&gt;</c> with <c>--target netlify|cloudflare</c>,
+/// <c>--one-page &lt;folder&gt;</c> with <c>--target netlify|cloudflare|github</c>,
 /// hands the folder to deploy.py's <c>--one-page</c> and does nothing else a
 /// deploy does: no build, no build looked for, nothing recorded. With
 /// <c>--to-folder</c>, with no <c>--target</c>, or with a folder holding no
@@ -20,7 +20,7 @@ public sealed class DeployTakesOnePageTests : IDisposable
     // MARK: - Stored properties
 
     private const string ToAWebsiteRefusal =
-        "--one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded.";
+        "--one-page goes to a website: give it with --target netlify, --target cloudflare or --target github. Nothing was uploaded.";
 
     private const string TheDeployPyLine =
         "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"before\":\"d1\",\"after\":\"d2\"}";
@@ -103,7 +103,7 @@ public sealed class DeployTakesOnePageTests : IDisposable
     /// "python" is a .cmd that writes each argument it is given to args.txt,
     /// prints deploy.py's line and exits 0. A stand-in build, trail line and
     /// publish record each leave a file behind when called.
-    private (int Exit, string Output, List<string> Arguments) RunNative(string target, string onePage)
+    private (int Exit, string Output, List<string> Arguments) RunNative(string target, string onePage, string more = "")
     {
         string argsFile = Path.Combine(_root, "args.txt");
         string python = Path.Combine(_root, "python.cmd");
@@ -124,7 +124,8 @@ public sealed class DeployTakesOnePageTests : IDisposable
             "$DIAGNOSE = ''\n$NON_INTERACTIVE = $false\n$TEAM_SLUG = ''\n" +
             "$KEEP_REPLACED_IN = " + Quoted(Path.Combine(_root, "kept")) + "\n" +
             "$ONE_PAGE = " + Quoted(onePage) + "\n" +
-            "$TOKEN = 't'\n$CF_TOKEN = 't'\n$CF_ACCOUNT = 'a'\n$HOST_TZ_OFFSET = '-0500'\n" +
+            more +
+            "$GITHUB_TOKEN_FOR_THIS_DEPLOY = 't'\n$TOKEN = 't'\n$CF_TOKEN = 't'\n$CF_ACCOUNT = 'a'\n$HOST_TZ_OFFSET = '-0500'\n" +
             "$env:PLANTOIR_SCRIPTS_DIR = " + Quoted(_root) + "\n" +
             "function Enter-NativeRuntime { return " + Quoted(python) + " }\n" +
             "function Invoke-BuildFirstWhenAsked($py) { Set-Content -LiteralPath " + Quoted(Path.Combine(_root, "BUILT")) + " 'x' }\n" +
@@ -143,17 +144,20 @@ public sealed class DeployTakesOnePageTests : IDisposable
     [Theory]
     [InlineData("netlify")]
     [InlineData("cloudflare")]
+    [InlineData("github")]
     public void TheFolderIsHandedToDeployPyAndNothingIsBuiltOrRecorded(string target)
     {
         var (exit, output, arguments) = RunNative(target, _onePage);
 
         var expected = new List<string> { "-u", Path.Combine(_root, "deploy.py"), "--host-os", "windows" };
-        if (target == "cloudflare")
+        if (target != "netlify")
         {
             expected.Add("--target");
-            expected.Add("cloudflare");
+            expected.Add(target);
         }
         expected.AddRange(new[] { "--course", "ICS3U", "--section", "2", "--one-page", _onePage });
+        // GitHub Pages keeps the class website, so that Redo can bring it back (#669).
+        if (target == "github") expected.AddRange(new[] { "--keep-replaced-in", Path.Combine(_root, "kept") });
         Assert.Equal(expected, arguments);
         Assert.Equal(0, exit);
         Assert.False(File.Exists(Path.Combine(_root, "BUILT")), "a one-page upload built the site");
@@ -182,6 +186,24 @@ public sealed class DeployTakesOnePageTests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(_root, "BUILT")), "an ordinary deploy no longer asks for its build");
         Assert.DoesNotContain("--one-page", arguments);
+    }
+
+    /// #669: Undo Deploy of a GitHub Pages leg sends a kept version again.
+    [Fact]
+    public void AVersionPutBackOnGitHubPagesIsHandedToDeployPyAndNothingIsBuilt()
+    {
+        string before = new('1', 40), after = new('a', 40);
+        var (exit, _, arguments) = RunNative("github", "",
+            "$PUT_BACK_VERSION = " + Quoted(before) + "\n$REPLACING_VERSION = " + Quoted(after) + "\n");
+
+        Assert.Equal(new List<string>
+        {
+            "-u", Path.Combine(_root, "deploy.py"), "--host-os", "windows", "--target", "github",
+            "--course", "ICS3U", "--section", "2", "--keep-replaced-in", Path.Combine(_root, "kept"),
+            "--put-back-version", before, "--replacing", after,
+        }, arguments);
+        Assert.Equal(0, exit);
+        Assert.False(File.Exists(Path.Combine(_root, "BUILT")), "a version put back built the site");
     }
 
     [Fact]

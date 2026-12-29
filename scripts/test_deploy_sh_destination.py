@@ -479,7 +479,7 @@ class TheSavedDestinationsAreTheContracts(unittest.TestCase):
         where = self.rule["sentences"]["where"]
         script = _cut_from_deploy_sh("saved_destinations") + '\ndestination_words "$1"\n'
         kinds = dict(where)
-        kinds["github_pages"] = where["netlify"]
+        kinds["somewhere_else"] = where["netlify"]
         for kind, words in kinds.items():
             with self.subTest(kind=kind):
                 result = subprocess.run(

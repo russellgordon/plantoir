@@ -1169,16 +1169,17 @@ public sealed class CourseConfiguration
     public readonly record struct DeployDestination(string Type, string Path);
 
     /// <summary>
-    /// The three destinations Plantoir knows how to publish to, in the order
+    /// The four destinations Plantoir knows how to publish to, in the order
     /// they are offered — shared by the primary picker and the
     /// additional-targets list, so "one of each type" has a single place
     /// that defines what a "type" even is. Mirrors the mac's
     /// `CourseConfiguration.knownDeployTargetTypes`. Cloudflare Pages first
     /// since #739 (the mac's #668), the recommended choice
-    /// (<c>publishingDestinations.pickerOrder</c>, <see cref="PublishingDestinations"/>).
+    /// (<c>publishingDestinations.pickerOrder</c>, <see cref="PublishingDestinations"/>);
+    /// GitHub Pages third (#669, ruling 303.1).
     /// </summary>
     public static readonly IReadOnlyList<string> KnownDeployTargetTypes =
-        new[] { "cloudflare_pages", "netlify", "local_folder" };
+        new[] { "cloudflare_pages", "netlify", "github_pages", "local_folder" };
 
     /// <summary>
     /// Removes <paramref name="type"/> from <paramref name="targets"/> if

@@ -54,7 +54,7 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
             return .cloudflare
         case "netlifyToken":
             return .netlify
-        case "teacherSurname", "siteName", "siteNameConflict":
+        case "teacherSurname", "siteName", "siteNameConflict", "repositoryNameConflict":
             return .siteAddress
         default:
             return nil

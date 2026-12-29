@@ -155,9 +155,11 @@ LAUNCHERS_BEHIND_EACH_BAR = {
     "preview": ("preview.sh",),
     "deploy": ("deploy.sh",),
     "deployToCloudflare": ("deploy.sh",),
+    "deployToGitHubPages": ("deploy.sh",),
     "deployToFolder": ("deploy.sh",),
     "buildAndDeploy": ("preview.sh", "deploy.sh"),
     "buildAndDeployToCloudflare": ("preview.sh", "deploy.sh"),
+    "buildAndDeployToGitHubPages": ("preview.sh", "deploy.sh"),
     "buildAndDeployToFolder": ("preview.sh", "deploy.sh"),
 }
 

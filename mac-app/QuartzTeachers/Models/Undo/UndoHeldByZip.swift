@@ -504,8 +504,10 @@ nonisolated enum UndoHeldByZip {
             }
             // A deploy's folder leg keeps what it replaced in a folder of
             // its own in the held place (#1071 D3a), made by `deploy.sh
-            // --keep-replaced-in` for that step alone: it goes with it.
-            if op.knownKind == .folderDeploy, let keptIn = op.keptIn, isInTheHeldPlace(keptIn) {
+            // --keep-replaced-in` for that step alone: it goes with it. So
+            // does a GitHub Pages leg's (#669).
+            let keepsWhatItReplaced: Bool = op.knownKind == .folderDeploy || op.knownKind == .external
+            if keepsWhatItReplaced, let keptIn = op.keptIn, isInTheHeldPlace(keptIn) {
                 let keptPath: String = UndoPlacePath.join(root: root.path, relative: keptIn)
                 try? FileManager.default.removeItem(atPath: keptPath)
             }

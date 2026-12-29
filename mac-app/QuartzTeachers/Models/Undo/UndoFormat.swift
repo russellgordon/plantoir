@@ -868,7 +868,11 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         }
         let foldersKeys: [CodingKeys] = [.destination, .keptIn, .keptFiles, .written, .added]
         for folderKey in foldersKeys where container.contains(folderKey) {
-            if kind != UndoOpKind.folderDeploy.rawValue {
+            // A GitHub Pages leg keeps what it replaced too (#669): which
+            // web host may carry `keptIn` is `UndoDeployStep.shapeIsKnown`'s.
+            if folderKey == .keptIn && kind == UndoOpKind.external.rawValue {
+                keptIn = UndoLenient.string(container, .keptIn, &readable)
+            } else if kind != UndoOpKind.folderDeploy.rawValue {
                 readable = false
             }
         }
@@ -1253,7 +1257,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
             if family == UndoDeployStep.family {
                 return UndoDeployStep.shapeIsKnown(op)
             }
-            if op.beforeCreated != nil {
+            if op.beforeCreated != nil || op.keptIn != nil {
                 return false
             }
             return op.valueBefore != nil || op.valueAfter != nil

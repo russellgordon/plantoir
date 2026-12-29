@@ -38,6 +38,7 @@ import page_visibility
 import page_features
 import figures
 import geogebra
+import github_pages
 import models
 import kept_downloads
 import pasted_frames
@@ -167,9 +168,11 @@ def resolve_section_domain(course_dir: Path, config: dict, section_number: int) 
       0. The address deploy.py's own rebuild is for (DEPLOY_BASE_URL_VARIABLE)
       1. Advanced custom domain in course_config.json
       2. The PRIMARY destination's site marker: .cloudflare_sites/sectionN.json
-         for a course that deploys to Cloudflare Pages, else
-         .netlify_sites/sectionN.json (or legacy .netlify_site.json)
-      3. The other service's marker
+         for a course that deploys to Cloudflare Pages, .github_sites/sectionN.json
+         for GitHub Pages, else .netlify_sites/sectionN.json (or legacy
+         .netlify_site.json)
+      3. Another service's marker: Netlify's or Cloudflare's, never GitHub's,
+         whose address has a folder in it that a site elsewhere does not
     Returns empty string if not yet published / no domain assigned.
     """
     section_key = f"section{section_number}"
@@ -272,8 +275,15 @@ def resolve_section_domain(course_dir: Path, config: dict, section_number: int) 
                 pass
         return ""
 
-    if custom_domains.primary_destination_type(config) == "cloudflare_pages":
+    def github_marker_domain() -> str:
+        record = github_pages.load_record(course_dir, section_number)
+        return clean_base_url(record.get("address")) if record else ""
+
+    primary = custom_domains.primary_destination_type(config)
+    if primary == "cloudflare_pages":
         order = (cloudflare_marker_domain, netlify_marker_domain)
+    elif primary == "github_pages":
+        order = (github_marker_domain, netlify_marker_domain, cloudflare_marker_domain)
     else:
         order = (netlify_marker_domain, cloudflare_marker_domain)
     for marker_domain in order:

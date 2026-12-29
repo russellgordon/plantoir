@@ -55,6 +55,27 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
         }
     }
 
+    // ---- #669: a kept website sent to GitHub Pages again ------------------------------
+
+    /// <summary>Every kept version asked to be sent again, in order.</summary>
+    internal List<UndoPutBackRequest> PutBacks { get; } = [];
+    /// <summary>GitHub does not take a kept version.</summary>
+    internal bool RefusesPutBacks { get; set; }
+    /// <summary>Called at every put-back, before it answers (a test changes the website there).</summary>
+    internal Action? AtEveryPutBack { get; set; }
+
+    public bool PutBack(UndoPutBackRequest request)
+    {
+        AtEveryPutBack?.Invoke();
+        lock (_guard)
+        {
+            PutBacks.Add(request);
+            if (RefusesPutBacks) return false;
+            _shows["github_pages/" + request.Repository] = new UndoWebsiteLive.Version(request.Version);
+            return true;
+        }
+    }
+
     public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site)
     {
         Note("liveAhead " + destination + " " + site);

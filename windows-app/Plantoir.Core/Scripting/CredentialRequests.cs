@@ -72,6 +72,34 @@ public static class CredentialRequests
             "Copy the long code Cloudflare shows you — it is only shown once — and paste it below."
         ]);
 
+    /// <summary>
+    /// GitHub's token, as page thirty-nine has its sheet (#669, ruling 303.3:
+    /// <c>shared-rules.json</c>, <c>githubPages.words</c>). Its link is of the day
+    /// this program started; <see cref="GitHubTokenOn"/> gives any day's.
+    /// </summary>
+    public static readonly CredentialRequest GitHubToken = GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today));
+
+    /// <summary>The same sheet on a day: its link carries the end date to fill in.</summary>
+    public static CredentialRequest GitHubTokenOn(DateOnly today) => new(
+        Name: "githubToken",
+        Title: "Add your GitHub token",
+        Explanation: "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.\n\n" +
+                     "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.\n\n" +
+                     "This token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password.",
+        FieldLabel: "GitHub token",
+        IsSecret: true,
+        LinkAddress: GitHubTokenLink.Address(today),
+        LinkTitle: "Open GitHub’s token page, filled in",
+        Steps:
+        [
+            "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date " + GitHubTokenLink.EndDateInWords(today) + ". " +
+            "After that date, deploys stop until you make a new token.",
+            "Under “Repository access”, choose “All repositories”.",
+            "Choose “Generate token”.",
+            "Copy the long code GitHub shows you before you leave that page.",
+            "Paste it below."
+        ]);
+
     public static readonly CredentialRequest CloudflareAccountID = new(
         Name: "cloudflareAccountID",
         Title: "One more thing from Cloudflare",
@@ -141,6 +169,25 @@ public static class CredentialRequests
             "Use only lowercase letters, numbers, and hyphens."
         ]);
 
+    /// <summary>
+    /// A first deploy to GitHub Pages whose name the teacher's account already
+    /// uses (#669, ruling 304.7): the sheet Netlify has, with its own first line.
+    /// </summary>
+    public static readonly CredentialRequest RepositoryNameConflict = new(
+        Name: "repositoryNameConflict",
+        Title: "Website Address Already Taken",
+        Explanation: "You already have a repository with that name on GitHub.",
+        FieldLabel: "Website address",
+        IsSecret: false,
+        LinkAddress: "",
+        LinkTitle: "",
+        Steps:
+        [
+            "Add a number suffix (such as -2, pre-filled below).",
+            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+            "Use only lowercase letters, numbers, and hyphens."
+        ]);
+
     /// <summary>A protected share's username (#709, #824): the contract's words, with this computer's name filled in.</summary>
     public static readonly CredentialRequest UnitPlanUsername = new(
         Name: "unitPlanUsername",
@@ -182,6 +229,8 @@ public static class CredentialRequests
             return TeacherSurname;
         if (lower.Contains("choose a different netlify site name") || lower.Contains("different netlify site name"))
             return SiteNameConflict;
+        if (lower.Contains("github") && lower.Contains("name") && !lower.Contains("token"))
+            return RepositoryNameConflict;
         if (lower.Contains("enter netlify site name") || lower.Contains("netlify site name") || lower.Contains("website name"))
             return SiteName;
         if (lower.Contains("netlify") && (lower.Contains("token") || lower.Contains("personal access")))
@@ -190,6 +239,8 @@ public static class CredentialRequests
             return CloudflareAccountID;
         if (lower.Contains("cloudflare") && lower.Contains("token"))
             return CloudflareToken;
+        if (lower.Contains("github") && lower.Contains("token"))
+            return GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today));
         return null;
     }
 }

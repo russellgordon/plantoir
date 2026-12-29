@@ -307,7 +307,7 @@ class TheLauncherPassesItThrough(unittest.TestCase):
                          "the builds folder's name has a space; opts is split on spaces")
 
     def test_no_build_is_asked_for_and_a_folder_destination_is_refused(self):
-        self.assertIn('"$PLANS_MODE" != "true" && -z "$ONE_PAGE" ]]; then\n  _ASKED_COURSE=', self.launcher)
+        self.assertIn('"$PLANS_MODE" != "true" && -z "${ONE_PAGE}${PUT_BACK_VERSION}" ]]; then\n  _ASKED_COURSE=', self.launcher)
         self.assertIn('if [[ -n "$ONE_PAGE" && ( -n "$TO_FOLDER" || "$TARGET_WAS_GIVEN" != "true" ) ]]; then',
                       self.launcher)
 

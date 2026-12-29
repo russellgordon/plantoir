@@ -1095,6 +1095,10 @@
         "prompt" : "Paste Cloudflare Account ID: "
       },
       {
+        "expectRequest" : "githubToken",
+        "prompt" : "Paste GitHub token: "
+      },
+      {
         "expectRequest" : "teacherSurname",
         "prompt" : "First time setup... what is your last name? (letters only):"
       },
@@ -1109,6 +1113,10 @@
       {
         "expectRequest" : "siteNameConflict",
         "prompt" : "Choose a different Netlify site name (or 'q' to cancel):"
+      },
+      {
+        "expectRequest" : "repositoryNameConflict",
+        "prompt" : "Choose a different GitHub repository name (or 'q' to cancel):"
       },
       {
         "expectRequest" : "",
@@ -1156,6 +1164,12 @@
         "name" : "cloudflareAccountID"
       },
       {
+        "expectLink" : "https://github.com/settings/personal-access-tokens/new",
+        "expectSecret" : true,
+        "linkIsTheStartOf" : "shared-rules.json -> githubPages.token.link: the rest is worked out from today's date",
+        "name" : "githubToken"
+      },
+      {
         "expectLink" : "https://dash.cloudflare.com",
         "expectSecret" : false,
         "name" : "cloudflareAccountIDHelp"
@@ -1178,6 +1192,11 @@
       {
         "expectLink" : "",
         "expectSecret" : false,
+        "name" : "repositoryNameConflict"
+      },
+      {
+        "expectLink" : "",
+        "expectSecret" : false,
         "name" : "unitPlanUsername"
       },
       {
@@ -1194,7 +1213,7 @@
     "whyNoBrowserOpens" : "The launchers used to run `open` (macOS) or `Start-Process` (Windows) on the token page the moment they asked, so a browser tab appeared unasked while the teacher was looking at the app. Reported as disconcerting: an application that takes over the screen reads as something going wrong, not as help. The address is now offered as a link in the dialog and printed in the launcher's own output, and the teacher decides when to follow it. Neither app may open a page on the teacher's behalf here."
   },
   "credentialRequests" : {
-    "note" : "What a teacher reads when a first deploy stops to ask for a Netlify or Cloudflare credential. The launcher's own prompt is one line — \"Paste Netlify token:\" — which names something most teachers have never heard of and does not say where to get one, so both apps answer it with a dialog: what the credential is for, the steps that produce one, and the page to make it on as a LINK. The link is never opened for them; see credentialPrompts.whyNoBrowserOpens.",
+    "note" : "What a teacher reads when a first deploy stops to ask for a Netlify, Cloudflare or GitHub credential. The launcher's own prompt is one line — \"Paste Netlify token:\" — which names something most teachers have never heard of and does not say where to get one, so both apps answer it with a dialog: what the credential is for, the steps that produce one, and the page to make it on as a LINK. The link is never opened for them; see credentialPrompts.whyNoBrowserOpens.",
     "requests" : [
       {
         "explanation" : "Netlify hosts this section's website for free, and it needs to know that the deploys are coming from you. It does that with an access token — a long code that acts like a password made just for this app. Creating one takes about a minute, and you will not be asked again: it is saved securely on this computer.",
@@ -1328,6 +1347,36 @@
           "Keep a copy somewhere safe to give to colleagues: Plantoir does not show it again."
         ],
         "title" : "Choose a Password for These Plans"
+      },
+      {
+        "explanation" : "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.\n\nThe website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.\n\nThis token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password.",
+        "fieldLabel" : "GitHub token",
+        "isSecret" : true,
+        "linkAddress" : "https://github.com/settings/personal-access-tokens/new",
+        "linkTitle" : "Open GitHub’s token page, filled in",
+        "name" : "githubToken",
+        "steps" : [
+          "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
+          "Under “Repository access”, choose “All repositories”.",
+          "Choose “Generate token”.",
+          "Copy the long code GitHub shows you before you leave that page.",
+          "Paste it below."
+        ],
+        "title" : "Add your GitHub token"
+      },
+      {
+        "explanation" : "You already have a repository with that name on GitHub.",
+        "fieldLabel" : "Website address",
+        "isSecret" : false,
+        "linkAddress" : "",
+        "linkTitle" : "",
+        "name" : "repositoryNameConflict",
+        "steps" : [
+          "Add a number suffix (such as -2, pre-filled below).",
+          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Use only lowercase letters, numbers, and hyphens."
+        ],
+        "title" : "Website Address Already Taken"
       }
     ]
   },
@@ -1366,6 +1415,22 @@
         ],
         "name" : "Cloudflare passes the target and the account",
         "section" : 2
+      },
+      {
+        "cloudflareAccountID" : "0123456789abcdef0123456789abcdef",
+        "configuration" : {
+          "course_code" : "ICS3U",
+          "deploy_target" : "github_pages"
+        },
+        "course" : "ICS3U",
+        "expectArguments" : [
+          "ICS3U",
+          "1",
+          "--target",
+          "github"
+        ],
+        "name" : "GitHub Pages passes the target and never the Cloudflare account",
+        "section" : 1
       },
       {
         "cloudflareAccountID" : "",
@@ -1835,6 +1900,11 @@
         "expect" : "AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again. Not downloaded yet: “flute” on “Unit 1/Scales”; “acoustic grand piano” on “Unit 1/Scales”; “flute” on “Unit 2/Rounds”.",
         "output" : "❌ AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds that its pages use for the first time. Connect to the internet, then build again.\n   “flute” on “Unit 1/Scales”\n   “acoustic grand piano” on “Unit 1/Scales”\n   “flute” on “Unit 2/Rounds”\nPLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":2,\"reason\":\"offline\"}",
         "why" : "#679 keptDownloads.stop, kind sounds, offline (plan review MUST 4): a build that stopped because a tune with Play on a page needs a sound this computer has not downloaded and could not download now, two sounds on two pages (flute twice). The same generic markers and template as PhET's stop (FailureExplainer.keptDownloadsStopExplanation): the first line LIFTED, then which sound on which page, from the indented lines; the marker line under them is the trail's and is never read here. The output is what scripts/music.stop_lines prints, generated 2026-11-14."
+      },
+      {
+        "expect" : "Plantoir could not reach GitHub to check the saved token, so this section was not deployed there. The token is still saved. Check that this computer is online, then try again in a few minutes.",
+        "output" : "🕒 Host timezone offset: -0500\n❌ Plantoir could not reach GitHub to check the saved token, so this section was not deployed there.\n   The token is still saved. Check that this computer is online, then try again in a few minutes.",
+        "why" : "GitHub Pages (#669): the same rule and the same two lines as the other two."
       }
     ],
     "note" : "A failed task's raw output is written for whoever wrote the tools — API codes, hostnames, stack traces. This turns the ones we recognise into a sentence a teacher can act on. Both apps read the SAME output from the same shared scripts, so both must recognise the same things and say the same words. When nothing is recognised, say NOTHING and show the raw output: an honest fallback beats a confident guess."
@@ -2804,11 +2874,19 @@
       },
       {
         "flag" : "--one-page <folder>",
-        "meaning" : "Plantoir's own use (#1071 D4c), with --target netlify or --target cloudflare and never --to-folder (refused, exit 1, nothing uploaded): upload <folder>, which must hold index.html, to the website the section's record names (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) through the same upload a deploy uses, and print its PLANTOIR_DEPLOY_REPLACED: line (undo.deployStep, D1). Nothing is built, no build is looked for, no site is made (a section with no record is refused, exit 1, nothing uploaded), the pages are not recorded as published and the built site on disk is not touched. Netlify's upload is a draft: the website changes only when Plantoir makes that version live by Netlify's restore. Cloudflare Pages' upload is live when it finishes. The folder must be one the container sees at its own path (the builds folder).",
+        "meaning" : "Plantoir's own use (#1071 D4c), with --target netlify, --target cloudflare or --target github and never --to-folder (refused, exit 1, nothing uploaded): upload <folder>, which must hold index.html, to the website the section's record names (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json, .github_sites/section<N>.json) through the same upload a deploy uses, and print its PLANTOIR_DEPLOY_REPLACED: line (undo.deployStep, D1). Nothing is built, no build is looked for, no site is made (a section with no record is refused, exit 1, nothing uploaded), the pages are not recorded as published and the built site on disk is not touched. Netlify's upload is a draft: the website changes only when Plantoir makes that version live by Netlify's restore. Cloudflare Pages' and GitHub Pages' uploads are live when they finish. The folder must be one the container sees at its own path (the builds folder).",
         "usedFor" : [
           "an Undo of a section's first deploy, which stands one page in for the class site (Round 9 Q1, Round 12 R2)"
         ],
         "why" : "An Undo of a first deploy keeps the website's address and shows one page in place of the class site; a second uploader would be a second set of rules for the hosts, so the one page goes through deploy.py. The token reaches it only as the launcher hands every token over (a file read inside the container), never in an argument list, a log or an error."
+      },
+      {
+        "flag" : "--put-back-version <version> --replacing <version>",
+        "meaning" : "Plantoir's own use (#669), only with --target github and --keep-replaced-in (refused without, exit 1): send the kept version again in place of the one the website shows (shared-rules.json -> githubPages.undoDeploy). Not --put-back, which is a share of unit plans' own. Nothing is built, asked or recorded as published.",
+        "usedFor" : [
+          "Undo Deploy and Redo Deploy of a GitHub Pages leg"
+        ],
+        "why" : "Each deploy replaces everything on GitHub, so there is no earlier version there to go back to."
       },
       {
         "flag" : "--report-preflight-changes <file>",
@@ -2940,6 +3018,12 @@
           "where" : "launcher"
         },
         {
+          "question" : "Paste GitHub token",
+          "reachedWhen" : "GitHub is not connected on this computer.",
+          "refuse" : "The same, for GitHub.",
+          "where" : "launcher"
+        },
+        {
           "question" : "(not a question) a saved credential that fails its check",
           "reachedWhen" : "The saved token does not validate.",
           "refuse" : "Refuse, and LEAVE THE TOKEN IN PLACE rather than clearing it. The check is a network call, so “this computer was offline at 6am” and “the token was revoked” look identical from there — and throwing away a working credential only a person can replace is the more expensive of the two mistakes. An ordinary publish still clears it, with somebody there to paste a new one.",
@@ -2949,6 +3033,12 @@
           "question" : "Enter Netlify site name",
           "reachedWhen" : "There is no Netlify site for this section — either it has never been published, or the site was deleted at Netlify since the alarm was set and the lookup comes back 404.",
           "refuse" : "Refuse. The address is what students type, it is global to all of Netlify, and it cannot be changed later without every existing link breaking, so there is no safe default. This is the state that hung for 45 minutes on Windows.",
+          "where" : "deploy.py"
+        },
+        {
+          "question" : "Choose a different GitHub repository name",
+          "reachedWhen" : "A section's GitHub repository is about to be made, and the account already has one of that name (shared-rules.json -> githubPages.nameTaken).",
+          "refuse" : "Refuse. The next name is never taken by itself: the owner chose to be asked (ruling 304.7). Nothing is made, and the repository that is there is not touched.",
           "where" : "deploy.py"
         },
         {
@@ -3158,6 +3248,7 @@
       "Example Course installed to" : "shared-python",
       "EXAMPLE_COURSE_CODE=" : "shared-python",
       "Getting this folder's website builder ready" : "launcher",
+      "GitHub repository" : "shared-python",
       "Host timezone offset" : "launcher",
       "Installing dependencies" : "shared-python",
       "Launching Quartz preview" : "shared-python",
@@ -3172,6 +3263,7 @@
       "to a folder" : "launcher",
       "Updated pageTitle" : "shared-python",
       "Uploading the built site" : "shared-python",
+      "Waiting for GitHub to put the new version up" : "shared-python",
       "Welcome to the Course Setup Script" : "shared-python"
     }
   },
@@ -3272,6 +3364,44 @@
       {
         "label" : "Finishing up…",
         "marker" : "PUBLISHED_FOLDER="
+      }
+    ],
+    "buildAndDeployToGitHubPages" : [
+      {
+        "label" : "Getting this Mac ready…",
+        "marker" : "Setting up this Mac"
+      },
+      {
+        "label" : "Building your website builder…",
+        "marker" : "Building your website builder"
+      },
+      {
+        "label" : "Starting up…",
+        "marker" : "Getting this folder's website builder ready"
+      },
+      {
+        "label" : "Gathering your content…",
+        "marker" : "Copying shared folders"
+      },
+      {
+        "label" : "Building your site…",
+        "marker" : "Quartz v4"
+      },
+      {
+        "label" : "Connecting to GitHub…",
+        "marker" : "GitHub repository"
+      },
+      {
+        "label" : "Uploading your pages…",
+        "marker" : "Uploading the built site"
+      },
+      {
+        "label" : "Waiting for GitHub to put the new version up. This takes about a minute…",
+        "marker" : "Waiting for GitHub to put the new version up"
+      },
+      {
+        "label" : "Finishing up…",
+        "marker" : "Deploy complete"
       }
     ],
     "courseCreation" : [
@@ -3384,6 +3514,40 @@
       {
         "label" : "Finishing up…",
         "marker" : "PUBLISHED_FOLDER="
+      }
+    ],
+    "deployToGitHubPages" : [
+      {
+        "label" : "Getting this Mac ready…",
+        "marker" : "Setting up this Mac"
+      },
+      {
+        "label" : "Building your website builder…",
+        "marker" : "Building your website builder"
+      },
+      {
+        "label" : "Starting up…",
+        "marker" : "Getting this folder's website builder ready"
+      },
+      {
+        "label" : "Checking your site…",
+        "marker" : "Deploying from local build"
+      },
+      {
+        "label" : "Connecting to GitHub…",
+        "marker" : "GitHub repository"
+      },
+      {
+        "label" : "Uploading your pages…",
+        "marker" : "Uploading the built site"
+      },
+      {
+        "label" : "Waiting for GitHub to put the new version up. This takes about a minute…",
+        "marker" : "Waiting for GitHub to put the new version up"
+      },
+      {
+        "label" : "Finishing up…",
+        "marker" : "Deploy complete"
       }
     ],
     "exampleCourse" : [
@@ -9438,6 +9602,27 @@
         "expectNetlifyNote" : false,
         "name" : "Cloudflare Pages as an additional destination beside a folder",
         "primary" : "local_folder"
+      },
+      {
+        "additional" : [
+          "netlify"
+        ],
+        "expectCloudflareCaption" : false,
+        "expectGitHubPagesCaption" : true,
+        "expectNetlifyNote" : true,
+        "name" : "GitHub Pages chosen, with Netlify as well",
+        "primary" : "github_pages"
+      },
+      {
+        "additional" : [
+          "github_pages"
+        ],
+        "expectCloudflareCaption" : true,
+        "expectGitHubPagesCaption" : true,
+        "expectNetlifyNote" : false,
+        "name" : "GitHub Pages as an additional destination beside Cloudflare Pages",
+        "primary" : "cloudflare_pages",
+        "why" : "The line shows wherever GitHub Pages is chosen (ruling 303.2). A case with no expectGitHubPagesCaption expects none."
       }
     ],
     "newCourseDefault" : "cloudflare_pages",
@@ -9445,11 +9630,13 @@
     "pickerOrder" : [
       "cloudflare_pages",
       "netlify",
+      "github_pages",
       "local_folder"
     ],
     "sentences" : {
       "cloudflareCaption" : "Recommended. Free, with no limit on visitors.",
       "cloudflareSizeNote" : "One thing to know: Cloudflare won’t accept any single file larger than 25 MB. Documents, images, and slide decks are almost always comfortably under that — a long video usually isn’t. Most teachers embed video from YouTube or Vimeo rather than uploading it, which avoids the limit entirely.",
+      "githubPagesCaption" : "Free. The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
       "netlifyNote" : "A note about Netlify’s free plan: Netlify accounts made since September 2025 get a fixed monthly allowance, and every deploy of every section uses part of it. When the allowance runs out, Netlify pauses every site on the account until the next month. Cloudflare Pages’ free plan has no limit on visitors, which is why Plantoir suggests it. If your Netlify account is older than that, or you deploy only now and then, Netlify works well.",
       "netlifyScheduleNote" : "This course deploys to Netlify. On Netlify’s free plan every deploy uses part of a monthly allowance, and when it runs out Netlify pauses every site on the account until the next month.",
       "wizardCaption" : "Cloudflare Pages is the usual choice — change it any time in Course Settings"
@@ -9571,14 +9758,14 @@
       {
         "expectLegs" : [
           {
-            "kind" : "github_pages",
-            "refusal" : "ICS3U's settings name a destination Plantoir does not know: github_pages."
+            "kind" : "somewhere_else",
+            "refusal" : "ICS3U's settings name a destination Plantoir does not know: somewhere_else."
           }
         ],
         "name" : "a destination Plantoir does not know refuses",
         "settings" : {
           "course_code" : "ICS3U",
-          "deploy_target" : "github_pages"
+          "deploy_target" : "somewhere_else"
         }
       },
       {
@@ -9856,14 +10043,42 @@
           "deploy_target" : "\n"
         },
         "why" : "A kind of only a line break names no destination, so it must not read as an empty one, which is Netlify. A carriage return becomes a space like a tab or a line break, in a kind and in a path, in both launchers (#771 review)."
+      },
+      {
+        "expectLegs" : [
+          {
+            "flags" : [
+              "--target",
+              "github"
+            ],
+            "kind" : "github_pages"
+          },
+          {
+            "flags" : [
+              "--target",
+              "netlify"
+            ],
+            "kind" : "netlify"
+          }
+        ],
+        "name" : "GitHub Pages, with Netlify as well",
+        "settings" : {
+          "additional_deploy_targets" : [
+            {
+              "type" : "netlify"
+            }
+          ],
+          "course_code" : "ICS3U",
+          "deploy_target" : "github_pages"
+        }
       }
     ],
     "course" : "ICS3U",
-    "note" : "GitHub #739 items 7 and 8 (Windows) and #668 (mac). A deploy given neither --target nor --to-folder reads the course's course_config.json and deploys where it says, as the app's Deploy button does: deploy_target absent, empty, null or \"netlify\" is --target netlify, \"cloudflare_pages\" is --target cloudflare, \"local_folder\" is --to-folder deploy_folder_path, and each additional_deploy_targets entry (an object with a non-empty text type) is a leg of its own after the main one. One destination: the launcher sets it and prints sentences.oneDestination. More than one: it runs ITSELF once per leg with every flag as typed plus that leg's flags, prints sentences.eachLeg before each, keeps going after a leg that fails or is refused (sentences.legRefused), and exits with the first failing leg's code. --reset-token looks only at the first. A settings file that is there and cannot be read refuses with sentences.couldNotRead and never falls back to Netlify; an absent one is left to the course-folder check. A typed --target or --to-folder wins and the file is not read. Because a flagless call now deploys every leg, the app names every leg it runs, Netlify included (deployArguments). Proposed from Windows on 2026-11-11: deploy.ps1's Get-SavedDestinations runs every case (windows-app/test_launcher_rules.ps1), and since #771 scripts/test_deploy_sh_destination.py runs every case against deploy.sh, through both of its readers (plutil and a Python). A tab, a carriage return or a line break in a kind or a path, at its end included, becomes a space, so each leg is one line (#771). {course}, {section}, {where} and {kind} are filled; {where} comes from sentences.where, and a kind not listed there reads as Netlify's word.",
+    "note" : "GitHub #739 items 7 and 8 (Windows) and #668 (mac). A deploy given neither --target nor --to-folder reads the course's course_config.json and deploys where it says, as the app's Deploy button does: deploy_target absent, empty, null or \"netlify\" is --target netlify, \"cloudflare_pages\" is --target cloudflare, \"github_pages\" is --target github (#669), \"local_folder\" is --to-folder deploy_folder_path, and each additional_deploy_targets entry (an object with a non-empty text type) is a leg of its own after the main one. One destination: the launcher sets it and prints sentences.oneDestination. More than one: it runs ITSELF once per leg with every flag as typed plus that leg's flags, prints sentences.eachLeg before each, keeps going after a leg that fails or is refused (sentences.legRefused), and exits with the first failing leg's code. --reset-token looks only at the first. A settings file that is there and cannot be read refuses with sentences.couldNotRead and never falls back to Netlify; an absent one is left to the course-folder check. A typed --target or --to-folder wins and the file is not read. Because a flagless call now deploys every leg, the app names every leg it runs, Netlify included (deployArguments). Proposed from Windows on 2026-11-11: deploy.ps1's Get-SavedDestinations runs every case (windows-app/test_launcher_rules.ps1), and since #771 scripts/test_deploy_sh_destination.py runs every case against deploy.sh, through both of its readers (plutil and a Python). A tab, a carriage return or a line break in a kind or a path, at its end included, becomes a space, so each leg is one line (#771). {course}, {section}, {where} and {kind} are filled; {where} comes from sentences.where, and a kind not listed there reads as Netlify's word.",
     "sentences" : {
       "couldNotRead" : [
         "Plantoir could not read where {course} deploys from its settings.",
-        "Nothing was deployed. Choose one with --target netlify or --target cloudflare."
+        "Nothing was deployed. Choose one with --target netlify, --target cloudflare or --target github."
       ],
       "eachLeg" : "Deploying {course} section {section} to {where}, as its settings say.",
       "legRefused" : "{refusal} Nothing was deployed there.",
@@ -9873,6 +10088,7 @@
       "unknownKind" : "{course}'s settings name a destination Plantoir does not know: {kind}.",
       "where" : {
         "cloudflare_pages" : "Cloudflare Pages",
+        "github_pages" : "GitHub Pages",
         "local_folder" : "a folder on this computer",
         "netlify" : "Netlify"
       }
@@ -10064,6 +10280,36 @@
         "name" : "a captive portal's 200 page keeps the Netlify token",
         "service" : "netlify",
         "status" : 200
+      },
+      {
+        "body" : "{\"message\":\"Bad credentials\",\"documentation_url\":\"https://docs.github.com/rest\",\"status\":\"401\"}",
+        "expect" : "refused",
+        "name" : "GitHub 401 with its own refusal is refused",
+        "service" : "github",
+        "status" : 401,
+        "why" : "Measured 2026-12-28 with a made-up token."
+      },
+      {
+        "body" : "{\"login\":\"quill\",\"id\":583231}",
+        "expect" : "accepted",
+        "name" : "GitHub's account is accepted",
+        "service" : "github",
+        "status" : 200
+      },
+      {
+        "body" : "{\"message\":\"API rate limit exceeded for user ID 583231.\"}",
+        "expect" : "unheard",
+        "name" : "a GitHub 403 for too many requests keeps the token",
+        "service" : "github",
+        "status" : 403,
+        "why" : "GitHub answers its limits with 403 as well as 429, so its refusal is known by its words."
+      },
+      {
+        "body" : "<html><body>Blocked by the school's web filter</body></html>",
+        "expect" : "unheard",
+        "name" : "a web filter's 401 keeps the GitHub token",
+        "service" : "github",
+        "status" : 401
       }
     ],
     "note" : "GitHub #705 (Windows) and #716 (mac). A SAVED publishing token is checked before a deploy, and the check's answer is one of three words: accepted, refused, unheard. Only refused may clear the token (and, for Cloudflare, the remembered account); unheard keeps it, prints the two lines failureExplanations cases 13 and 14 lift, and stops the deploy with exit 1. refused means HTTP 400, 401 or 403 AND a body matching the service's refusedWhenTheBodyMatches; accepted means a 2xx AND a body matching acceptedWhenTheBodyMatches; everything else is unheard, status 0 (nothing answered) included. The PASTE checks are deliberately not this rule: a refused paste is not saved. Proposed from Windows on 2026-11-11 so the two launchers stop holding the rule in two tables; deploy.ps1's Get-TokenCheckAnswer runs every case (windows-app/test_launcher_rules.ps1), and since #771 scripts/test_deploy_token_refusal.py runs every case through deploy.sh's token_check_answer, and checks deploy.sh's addresses and patterns are these. documentation/07-deployment.md -> \"A token Cloudflare refuses (#695), and a saved one is cleared only on a refusal (#716)\".",
@@ -10078,6 +10324,11 @@
         "acceptedWhenTheBodyMatches" : "\"success\":[ \t]*true",
         "refusedWhenTheBodyMatches" : "\"success\":[ \t]*false",
         "url" : "https://api.cloudflare.com/client/v4/user/tokens/verify"
+      },
+      "github" : {
+        "acceptedWhenTheBodyMatches" : "\"login\"[ \t]*:",
+        "refusedWhenTheBodyMatches" : "\"message\":[ \t]*\"Bad credentials\"",
+        "url" : "https://api.github.com/user"
       },
       "netlify" : {
         "acceptedWhenTheBodyMatches" : "\"id\"[ \t]*:",
@@ -10148,6 +10399,16 @@
         "facts" : [],
         "answeredBy" : "sheet",
         "asks" : "Paste Cloudflare token"
+      },
+      {
+        "id" : "githubToken",
+        "scripts" : [
+          "deploy.sh",
+          "deploy.ps1"
+        ],
+        "facts" : [],
+        "answeredBy" : "sheet",
+        "asks" : "Paste GitHub token"
       },
       {
         "id" : "cloudflareAccountID",
@@ -10236,6 +10497,18 @@
         ],
         "answeredBy" : "sheet",
         "asks" : "Choose a different Netlify site name (or 'q' to cancel) [<suggested>]"
+      },
+      {
+        "id" : "repositoryNameConflict",
+        "scripts" : [
+          "deploy.py"
+        ],
+        "facts" : [
+          "taken",
+          "suggested"
+        ],
+        "answeredBy" : "sheet",
+        "asks" : "Choose a different GitHub repository name (or 'q' to cancel) [<suggested>]"
       },
       {
         "id" : "noBackup",

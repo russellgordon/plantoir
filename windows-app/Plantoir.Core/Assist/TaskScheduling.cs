@@ -1154,9 +1154,9 @@ public static partial class TaskScheduling
                 // site-name prompt either blocks for ever (measured at 45
                 // minutes) or takes its default silently and publishes the
                 // teacher's site to an address nobody chose.
-                // A folder leg keeps what it replaces in the place the run
-                // made for it (#1071 D6b, D2b's keepReplacedIn); a web leg never.
-                string? keptPlace = destination.Type == "local_folder" && legIndex < keptPlaces.Count ? keptPlaces[legIndex] : null;
+                // A folder leg or a GitHub Pages leg keeps what it replaces in the
+                // place the run made for it (#1071 D6b, D2b's keepReplacedIn; #669).
+                string? keptPlace = UndoDeployRecord.KeepsWhatItReplaces(destination.Type) && legIndex < keptPlaces.Count ? keptPlaces[legIndex] : null;
                 var arguments = DeployCommand.Arguments(
                     courseCode, section, destination, cloudflareAccountID, unattended: true, keepReplacedIn: keptPlace,
                     // The run's ONE report file (#1097): a rebuild the leg makes

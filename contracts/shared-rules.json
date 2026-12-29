@@ -4047,6 +4047,16 @@
         "why": "Netlify personal access tokens carry a fixed prefix, so this one is recognisable with no label beside it at all."
       },
       {
+        "expect": "using [removed: token]",
+        "input": "using github_pat_madeUpValue123",
+        "why": "#669 (rule githubToken): a GitHub token alone in a sentence. A real one is about 93 characters, so the 40-character rule does not see it."
+      },
+      {
+        "expect": "argument '[removed: token]' is not valid",
+        "input": "argument 'github_pat_madeUpValue123' is not valid",
+        "why": "#669: the same between quotation marks, which stay."
+      },
+      {
         "expect": "deploy.sh ICS3U 1 --target cloudflare --account [removed: account id]",
         "input": "deploy.sh ICS3U 1 --target cloudflare --account 9b2c4d6e8f0a1b3c5d7e9f0a1b2c3d4e",
         "why": "An account identifier is not a credential, but it names the teacher's Cloudflare account and nothing can be diagnosed with it. The flag is kept so the report still shows that an account WAS passed, which is a real failure mode of its own."
@@ -4580,7 +4590,11 @@
           "wrongOrder": { "move": "emailAddress", "before": "labelledSecret" }
         }
       ],
-      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "githubToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+    },
+    "githubToken": {
+      "pattern": "\\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{8,}",
+      "rule": "The githubToken rule of ruleOrder.order, for both apps: each match becomes the token placeholder. A GitHub token starts with github_pat_ (the kind Plantoir asks for) or with ghp_, gho_, ghu_, ghs_ or ghr_."
     },
     "secretLength": 40
   },
@@ -32439,7 +32453,7 @@
   "deployTokens": {
     "note": "GitHub #696 (Russell, 2026-10-27 and two rulings on 2026-11-13). Plantoir > Settings > Deploying shows the teacher's Netlify and Cloudflare Pages tokens: whether one is saved and accepted, when it ends where the service says, a Change Token... that checks the new one BEFORE saving it, and a Remove Token. First ruling: a token's end date shows beside 'Connected' in Settings where the service gives one (Cloudflare; Netlify gives none; GitHub is #669's to measure), and when it is under 30 days away the course's Deploy screen says so too. Second ruling: a pasted token that cannot reach the course's existing sites is checked before saving, the teacher is told, and offered to keep the old token. The plan was amended by its Opus review (the review won where they differed: the deploy's own paste is checked too, the warning is on the section's Deploy screen from a remembered date, deploy.ps1 is Windows' to write). documentation/07-deployment.md -> 'Deploy tokens in Settings, and a token checked before it is saved (#696)' says why, what was measured and what was rejected; documentation/09-mac-app.md -> 'Settings > Deploying: the tokens (#696)' says what the pane does. The mac runs the launcher half in scripts/test_deploy_tokens.py (the real deploy.sh, with the Keychain and the network stubbed) and the app half in DeployTokenTests.",
     "launcherMode": {
-      "arguments": "deploy.sh --token <saved|status|save|remove> --target <netlify|cloudflare> [--account <ACCOUNT_ID>] [--use-anyway]",
+      "arguments": "deploy.sh --token <saved|status|save|remove> --target <netlify|cloudflare|github> [--account <ACCOUNT_ID>] [--use-anyway]",
       "rule": "A mode of its own, with no course and no section: the token belongs to the teacher. It runs before every course-shaped step, so it never starts the website builder. save reads the token from standard input (all of it, one token), never from an argument or the environment. It answers with exactly ONE line of JSON on standard output, in answerShape, and nothing else; it never prints, logs or passes on the token, and status never clears a token, refused or not. --account is the Account ID from Settings (32 letters and digits); with it a Cloudflare check also asks whether the token can see that account's Pages projects. An --account that is not 32 letters and digits is refused by a Cloudflare save (notSent, accountNotValid: nothing is sent and nothing saved), because saving would skip the account and project checks without saying so; status makes the checks it can without it, since Settings already says the ID is not whole. Every request the mode makes hands the token to the request tool on its standard input, never in its arguments, where other programs on the computer can read it while the request runs. --use-anyway is the teacher's 'Use the New Token' after a save answered tokenCannotReachSites: the reachability check is skipped and the token saved. remove deletes the saved token (for Netlify it also prunes the old tokens file's entry, as --reset-token does) and leaves the Cloudflare account entry alone, because the Account ID belongs to Settings (#457). --reset-token keeps its meaning at the command line. saved (#1129) asks the store alone whether a token is there: no request, the secret is not read, and nothing is cleared. It answers notChecked (a token is saved; for Netlify the old tokens file counts), notSaved, or unheard when the store itself did not answer, which is never read as notSaved.",
       "why": "The app never reads or writes the token store itself. The entries were made by the launcher's own store tool, whose access list names that tool, so an app reading the secret can raise the system's 'wants to use your confidential information' prompt; reading it would also put toolchain logic in the app, and Windows would write a second copy of it. One launcher mode gives both platforms one behaviour and one set of cases."
     },
@@ -32501,7 +32515,8 @@
         "netlifySite:{id}": "https://api.netlify.com/api/v1/sites/{id}",
         "cloudflareVerify": "https://api.cloudflare.com/client/v4/user/tokens/verify",
         "cloudflareAccountProjects": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects",
-        "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}"
+        "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}",
+        "githubUser": "https://api.github.com/user"
       },
       "cases": [
         {"name": "Netlify accepts it: no end date to give", "service": "netlify", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\",\"email\":\"teacher@example.com\"}"}}, "expect": "accepted - -"},
@@ -32517,7 +32532,40 @@
         {"name": "with an Account ID it cannot use (403)", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "why": "The old paste check said yes to this token, and every deploy with it failed: it has no Pages permission, or names another account.", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"Authentication error\"}]}"}}, "expect": "refused tokenCannotUseAccount -"},
         {"name": "with an Account ID it cannot use (404)", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 404, "body": "{\"success\":false,\"errors\":[{\"code\":7003,\"message\":\"Could not route\"}]}"}}, "expect": "refused tokenCannotUseAccount -"},
         {"name": "the account's projects could not be asked", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 500, "body": "<html>oops</html>"}}, "expect": "unheard - -"},
-        {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"}
+        {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"},
+        {
+          "name": "GitHub accepts it: no end date is read",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": "accepted - -"
+        },
+        {
+          "name": "GitHub refuses it",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 401,
+              "body": "{\"message\":\"Bad credentials\",\"documentation_url\":\"https://docs.github.com/rest\",\"status\":\"401\"}"
+            }
+          },
+          "expect": "refused tokenRefused -"
+        },
+        {
+          "name": "GitHub is refusing more requests: not a word about the token",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 403,
+              "body": "{\"message\":\"API rate limit exceeded for user ID 583231.\"}"
+            }
+          },
+          "expect": "unheard - -"
+        }
       ]
     },
     "reachability": {
@@ -32543,7 +32591,62 @@
         {"name": "Settings: a unit-plans marker that names no project yet is passed over", "action": "save", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "markers": [], "planMarkers": [{"course": "MPM2D", "year": 2026}], "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 200, "body": "{\"result\":[],\"success\":true}"}}, "expect": {"saved": true, "answer": "accepted", "endsOn": null, "problem": null, "unreachable": []}, "stored": true, "requests": 2, "why": "The fix review N1: the app writes this marker, holding only the teacher's choices, before the share's question is answered (PlanSharing.writeChoices), and a share cancelled before share_plan.py's clean-up leaves it. Before this rule it was unheard, and every Change Token… was refused with sitesNotChecked, which no retry could change."},
         {"name": "Settings: a token only in the old tokens file is the one the next deploy uses", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"saved": true, "answer": "accepted", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy moves that token into the store and deploys with it, so Settings must not read None yet."},
         {"name": "Settings: a token in the old tokens file is still there when Netlify cannot be asked", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 0, "body": ""}}, "expect": {"saved": true, "answer": "unheard", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926."},
-        {"name": "Settings: a token in the old tokens file that Netlify refuses is no token", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 401, "body": "{\"code\":401,\"message\":\"Access Denied\"}"}}, "expect": {"saved": false, "answer": "notSaved", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy would not use it either."}
+        {"name": "Settings: a token in the old tokens file that Netlify refuses is no token", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 401, "body": "{\"code\":401,\"message\":\"Access Denied\"}"}}, "expect": {"saved": false, "answer": "notSaved", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy would not use it either."},
+        {
+          "name": "Settings: a GitHub token of the account the websites are in",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true
+        },
+        {
+          "name": "Settings: a GitHub token of another account cannot reach them",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"someone-else\",\"id\":9}"
+            }
+          },
+          "expect": {
+            "saved": false,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": "tokenCannotReachSites",
+            "unreachable": [
+              "ICS3U/1"
+            ]
+          },
+          "stored": false,
+          "why": "A public repository answers anybody's token, so the account is what is compared (githubPages.token.belongsTo). Here a deploy with it would stop, not make a new website (githubPages.failures.anotherAccount)."
+        }
       ],
       "deployCases": [
         {"name": "a deploy's paste that cannot reach this section's Netlify site is not saved", "service": "netlify", "section": "ICS3U/1", "marker": "site-one", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}, "netlifySite:site-one": {"status": 404, "body": "{\"code\":404,\"message\":\"Not Found\"}"}}, "expect": {"refusal": "tokenCannotReachSite", "stored": false, "exit": 1}, "why": "Review MUST 1: the likelier path to the fault is the deploy's own paste after a saved token was refused and cleared (#716). Before #696 this deploy went on, and deploy.py made a new site at a new address."},
@@ -32568,7 +32671,25 @@
         {"name": "a deploy's Cloudflare paste that Cloudflare calls disabled is refused, as Settings refuses it", "service": "cloudflare", "section": "MPM2D/3", "account": "0123456789abcdef0123456789abcdef", "says": "Cloudflare did not accept that token.", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"disabled\"},\"success\":true}"}}, "expect": {"refusal": null, "stored": false, "exit": 1}},
         {"name": "a token in the old tokens file is moved into the store", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": null, "stored": true, "exit": 0, "oldFileKeepsIt": false}, "why": "bothForms: run once with the form Plantoir wrote (tokens.netlify.obf beside a .key file) and once with a plain one."},
         {"name": "a token in the old tokens file is kept when Netlify cannot be asked", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "says": "Plantoir could not reach Netlify to check the saved token", "answers": {"netlifyUser": {"status": 0, "body": ""}}, "expect": {"refusal": null, "stored": false, "exit": 1, "oldFileKeepsIt": true}, "why": "Until 2026-12-24 the form Plantoir wrote read no answer as a refusal and asked for a new token."},
-        {"name": "a token in the old tokens file is kept, and said, when the store refuses it", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "storeRefuses": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": "couldNotSave", "stored": false, "exit": 1, "oldFileKeepsIt": true}}
+        {"name": "a token in the old tokens file is kept, and said, when the store refuses it", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "storeRefuses": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": "couldNotSave", "stored": false, "exit": 1, "oldFileKeepsIt": true}},
+        {
+          "name": "a deploy's paste for another GitHub account is not saved",
+          "service": "github",
+          "section": "ICS3U/1",
+          "owner": "quill",
+          "marker": "ics3u-s1-2026-quillfeather",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"someone-else\",\"id\":9}"
+            }
+          },
+          "expect": {
+            "refusal": "tokenCannotReachSite",
+            "stored": false,
+            "exit": 1
+          }
+        }
       ]
     },
     "deployTimeRefusals": {
@@ -32768,7 +32889,7 @@
        ]
      },
      "partWay": {
-       "rule": "A deploy the app starts for a teacher to watch is given --accounts-from-settings (after --non-interactive's place), so a token refused while it runs is never asked for part-way (#1129): the launcher prints these two lines, {need} being 'Netlify token', 'Cloudflare token' or 'Cloudflare Account ID', and stops with exit code 1. The apps lift and join them into the sentence the teacher reads. Without the flag a deploy typed in a terminal still asks. Sharing unit plans is not given it yet.",
+       "rule": "A deploy the app starts for a teacher to watch is given --accounts-from-settings (after --non-interactive's place), so a token refused while it runs is never asked for part-way (#1129): the launcher prints these two lines, {need} being 'Netlify token', 'Cloudflare token', 'GitHub token' or 'Cloudflare Account ID', and stops with exit code 1. The apps lift and join them into the sentence the teacher reads. Without the flag a deploy typed in a terminal still asks. Sharing unit plans is not given it yet.",
        "flag": "--accounts-from-settings",
        "lines": ["Plantoir needs your {need} to deploy.", "Add it in Settings."]
      },
@@ -32815,7 +32936,8 @@
        },
        "remembered": {
          "rule": "Ruling 209.3 (Russell, 2026-12-24): Plantoir remembers that the token was refused until you change it, or until Cloudflare accepts it again. The same for Netlify. For each service one word is kept, refused or cannotUseAccount, and nothing else: never the token, and no other state. It is kept in the app's own settings, where the token's end date is, under keys; never in a file of its own. It goes when the token is accepted, changed or removed. cannotUseAccount goes too when the Cloudflare Account ID is changed (typed and stored, or by an Undo or a Redo): the token is then saved. Read as the app starts, so Deploy is grey and the Account row says accountRow.notSetUp before anything is asked; an assistant's own process reads the same words before each deploy. In a case, steps are the launcher's answers in order, quit (the app is closed and opened again) and accountIDChanged; expect is the state then.",
-         "keys": {"cloudflare": "cloudflareTokenNotWorking", "netlify": "netlifyTokenNotWorking"},
+         "keys": {"cloudflare": "cloudflareTokenNotWorking", "netlify": "netlifyTokenNotWorking",
+                                                             "github": "githubTokenNotWorking"},
          "words": ["refused", "cannotUseAccount"],
          "cases": [
            {"name": "cloudflare: a refusal is known after a quit, before anything is asked", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit"], "expect": "refused"},
@@ -55723,7 +55845,7 @@
       "order": "Redact, clean, then redact again, whenever the clean changes the line; a line with nothing to clean is redacted once, as before. Each single order leaks a different shape of secret, measured with the real `LogRedactor.swift` and `OneLineText.swift` compiled together. CLEAN THEN REDACT (the first implementation's order, after the plan review's H4): a control INSIDE a secret becomes a space, `\\S+` and the home-folder rule stop at it, and the rest is written out (`Bearer abc123` NUL `SECRETTAIL` was written `Bearer [removed: token] SECRETTAIL`; `/Users/ann` NUL `e` became `/Users/person e`): the implementation review's H1, a regression against v1.9.3, which took the whole value. REDACT THEN CLEAN (the plan's order): a control placed BETWEEN a label and its value, or inside the label, hides the secret from every rule (a NUL after `Bearer`, an isolate inside `CLOUDFLARE_API_TOKEN`, an override before an email's `@`): the plan review's H4. Redacting first takes the first shape whole when the control inside is one the redactor reads as part of a value (NUL, ESC, DEL and the other controls that are not white space), and redacting the cleaned result takes the second. A tab, LF, CR, VT, FF, NEL (U+0085), U+2028 or U+2029 INSIDE a value is white space to the redactor, so it stops `labelledSecret` and `bearerHeader` in every order and the tail is written (`knownLimits`); v1.9.3 wrote the same tail, after its own line break. Redacting twice is safe only because `LogRedactor` now leaves its own placeholders alone (`problemReportRedaction.redactedAgainCases`); before that it read `token=[removed: token] token]`.",
       "launcherLines": "The launchers' `note_on_the_trail` and the mac's scheduled job's `note` (`FolderContainers.trailFunction`) append with `printf` and go around this writer, so they are not cleaned. They carry course codes and fixed words, which cannot hold a control character, so nothing there changes.",
       "readBack": "Lines already on the trail are not cleaned again when a problem report reads them back: what an older version or a launcher wrote is shown as it is on disk (`problemReportTrail`). Cleaning on the way out would need a second redaction to be safe; the redactor is idempotent now (`problemReportRedaction.redactedAgainCases`), so this is a choice rather than a limit: what is on disk is shown as it is.",
-      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
+      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `githubToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
       "cases": [
         { "name": "a line break inside a page title is written as one line", "line": "ICS3U/1 · hid \"Day 1\n2026-11-12 09:00:00 · ICS3U/1 · deployed\"", "keepsLineBreaks": false, "written": ["ICS3U/1 · hid \"Day 1 2026-11-12 09:00:00 · ICS3U/1 · deployed\""] },
         { "name": "an escape sequence is not written raw", "line": "ICS3U/1 · opened \u001b[2J", "keepsLineBreaks": false, "written": ["ICS3U/1 · opened  [2J"] },
@@ -68708,6 +68830,10 @@
       },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
       "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
+      "undoRollOverNewWebsiteAlsoDeleted": {
+        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it.",
+        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a): a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
+      },
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
       "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
@@ -68717,12 +68843,13 @@
         "placeholder": "{host}",
         "netlify": "Netlify",
         "cloudflare_pages": "Cloudflare",
+        "github_pages": "GitHub",
         "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
       }
     },
     "deployStep": {
       "note": "#1071 D2 (the format holds a deploy; design 2026-12-13-1071-undo-deploy-DESIGN.md, APPROVED Round 9; Round 12 R1 and R2). How a deploy of a section from Plantoir is ONE step on the Undo list, said once here and in file-formats.json -> undoJournal (opKinds.external, family website; opKinds.folderDeploy; events.scheduleRan). The step goes on the list of the working folder the section belongs to (Round 24: each working folder has its own list), like every other step; nothing here spans folders. D2 is the format alone: Swift reads every new shape (UndoDeployStep, UndoFormat) and judges a website op by the rows below as pure functions, and nothing reads a host, rolls a website back, copies a file, writes a step or shows a word yet (D3 writes the step, D4a and D4b perform it, D5 greys the menu, D6 writes the scheduled run's step and its scheduleRan line). A step holding a website op or a folderDeploy op is judged cannotTell until D4a and D4b (refused without clearing), so no guess is ever made in the meantime; no step holds one before D3.",
-      "websiteOp": "One `external` op per web-host leg that succeeded, target `website:<course>/section<N>/<destination>`, destination `netlify` or `cloudflare_pages` (contracts/app-rules.json -> publishingDestinations; GitHub Pages, #669, is designed with it). after is the version the deploy made live and before the version live just before it, from D1's machine line PLANTOIR_DEPLOY_REPLACED: for Netlify {site, version} (the site id and the deploy id), for Cloudflare Pages {project, version} (the project name and the deployment id); exactly those two members, each a non-empty string. before is null for a section's first deploy (no version was live) and the string \"unknown\" when the deploy could not read it (D1). Netlify's op also carries beforeCreated, the earlier version's creation time from D1's line (UTC, ISO 8601), read only to grey an Undo Netlify can no longer do. Undo when the live version equals after: it makes before live by the host's roll-back (Netlify: restore that deploy; Cloudflare: roll back to that deployment), nothing uploaded. Redo when the live version equals before: it makes after live the same way. Any other live version is changed since. A first deploy (before null): Undo publishes the one-page version (every address, and the browser tab, read \"This class website is not available right now.\", Round 9 Q1 and Round 12 R2; D4b) on the same site, keeping its address, and records that version in the `undone` line's `stoodIn` ({target: version}, a key every reader keeps: lines are never rewritten), so Redo rolls forward to after when the live version equals stoodIn; the site record (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) is never in the step and stays. before \"unknown\": Undo is refused as changed since (the first alert below). Compared as editJSON compares. The rows are undo.websiteCheckCases.",
+      "websiteOp": "One `external` op per web-host leg that succeeded, target `website:<course>/section<N>/<destination>`, destination `netlify`, `cloudflare_pages` or `github_pages` (contracts/app-rules.json -> publishingDestinations; the last, #669, also carries keptIn and is put back by sending the kept version again: githubPages.undoDeploy). after is the version the deploy made live and before the version live just before it, from D1's machine line PLANTOIR_DEPLOY_REPLACED: for Netlify {site, version} (the site id and the deploy id), for Cloudflare Pages {project, version} (the project name and the deployment id); exactly those two members, each a non-empty string. before is null for a section's first deploy (no version was live) and the string \"unknown\" when the deploy could not read it (D1). Netlify's op also carries beforeCreated, the earlier version's creation time from D1's line (UTC, ISO 8601), read only to grey an Undo Netlify can no longer do. Undo when the live version equals after: it makes before live by the host's roll-back (Netlify: restore that deploy; Cloudflare: roll back to that deployment), nothing uploaded. Redo when the live version equals before: it makes after live the same way. Any other live version is changed since. A first deploy (before null): Undo publishes the one-page version (every address, and the browser tab, read \"This class website is not available right now.\", Round 9 Q1 and Round 12 R2; D4b) on the same site, keeping its address, and records that version in the `undone` line's `stoodIn` ({target: version}, a key every reader keeps: lines are never rewritten), so Redo rolls forward to after when the live version equals stoodIn; the site record (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) is never in the step and stays. before \"unknown\": Undo is refused as changed since (the first alert below). Compared as editJSON compares. The rows are undo.websiteCheckCases.",
       "order": "THE ORDER D4a FOLLOWS. Undoing and redoing alike, the step's website ops are made FIRST, before any file op of the step and before its folderDeploy ops, one leg after another in the step's op order; each is re-read just before it is set. So a host that cannot be reached, or that turns the roll-back down, stops the Undo before anything in the course has been touched. When a later leg fails, the legs already rolled are set back by the same roll-back the other way (the journal's existing rule: a later change that cannot go in sets it back) before the alert, so the course AND the list stand exactly as they were, as the second alert promises. A file op that cannot go in after the website ops sets them back the same way. The step's other ops follow in the step's ordinary order (opKinds.wholeOps).",
       "folderLeg": "One folderDeploy op per folder leg (file-formats.json -> undoJournal.opKinds.folderDeploy), with these fields: the destination folder; keptIn (the folder D1's --keep-replaced-in filled, made by D3 in the held place courses/_backups/.plantoir-undo-held/, one folder directly in it, named deploy-<pid>-<uuid>, <pid> the process that made it (the process that runs the deploy: the app, or its scheduled run), in decimal ASCII digits as the platform prints a process id, and pruned for good by the list's prune when its step leaves the list, by the held place's existing rules, opKinds.removeTree's heldBy: no second set of rules); keptFiles and written (every file kept and every file written, by path in the destination, with its SHA-256); and added (D1's list, files then folders deepest first). Undo: the added files taken away, then the added folders (each only when empty), then the kept files and folders put back; Redo: the reverse, from the files the Undo took away, which the Undo keeps in the same held folder exactly as D1's keeping does (D4b), checked against written. Changed since: a file at one of its places that is neither what the deploy wrote (written) nor what it replaced (keptFiles), or absent where neither says absent; a kept file gone or changed in keptIn greys the step in both directions, as a heldBy zip gone or changed does (never refused). Round 39 number 5 of 2026-12-12-RULINGS-pm (2026-12-18), the sweep: at the first prune of each working folder in a process (after its recovery, in the same hold), every folder directly in the held place whose name starts deploy-, that no step in the journal names in a folderDeploy op's keptIn, and whose <pid> is not a process running on this computer, is removed for good, and nothing is said. Whether the <pid> is running is judged by the process id alone: the folder is kept while any process with that id is running on this computer, whatever its name and whenever it started, so an id reused by another program only keeps a leftover until a later start. On the Mac that is ProcessLiveness.ownerIsAlive with no name or start time, which judges by the id alone; on Windows it is a check by the process id alone (Windows checks by the process id alone; WorkLease.OwnerIsAlive is not it: given no name and any kind but import, it answers not running without looking). The part of a name after deploy- is read this way: if the whole of it is a UUID (8-4-4-4-12 hexadecimal digits, either case), the name has no <pid>; otherwise, if it is <x>-<UUID>, <x> is the <pid>; a name of any other shape is kept. A name with no <pid> in it (deploy-<UUID>, a dev build's leftover) is removed; a <pid> of 0, a <pid> that is not decimal digits, or a process Plantoir cannot tell is running or not, is kept (a pid of 0 is kept before any liveness check is asked, since both platforms' checks answer not running for it). While the list holds a line this version cannot read, nothing is swept, since the line may name a kept folder; the sweep is not marked as run. The rows are undo.keptPlaceSweepCases.",
       "step": "Action key deploySection (UndoDeployOffer.deployActionKey, letter for letter), arguments {section}; course and section set; holds section; madeBy menu or builtInAssistant:<conversation id>; a deploy set for later, when it runs (D6), takes the madeBy of the Schedule Deploy step that set it, or sheet when that step is no longer on the list (replaces the madeBy note that no deploy is a step, rulings 17 and 18). Ops, in this order: one website op per web-host leg that succeeded (leg order), one folderDeploy op per folder leg that succeeded, the published-pages fragment the deploy wrote (writeFile with no beforeSha: Undo sets it aside by taking it away, so the section reads \" — Edited\" exactly when it did before and undo.rule.deployed reads the website truthfully; Redo writes it again from its blob), the publish stamp (writeFile of SectionPublishState's file, before and after), and the build's preflight writes (course_config.json and folder notes, landed as a preview's are, U4d-5; D3b), from the newest report of the run: the build before the deploy makes one, and a rebuild a leg makes for itself makes another, whole, in its place (#1097; app-rules.json -> launcherFlags.deployExtras, --report-preflight-changes). A leg that failed in the deploy has no op. A deploy with no leg that succeeded is no step. The shapes D3 records into undo-action-steps.json (written from the real code, never by hand) are undo.deployStepCases: one destination, two destinations, a first deploy, a folder deploy.",
@@ -68757,7 +68884,7 @@
         }
       },
       "words": {
-        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3; their Next lines as Round 34 number 3 settled), the message when the version before could not be read (Round 34 number 3; its title the host alert's, Round 37 number 15), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg and Cloudflare for a Cloudflare Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
+        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3; their Next lines as Round 34 number 3 settled), the message when the version before could not be read (Round 34 number 3; its title the host alert's, Round 37 number 15), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg, Cloudflare for a Cloudflare Pages leg and GitHub for a GitHub Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
         "undoGreyedNoInternet": "Connect to the internet to undo this deploy.",
         "undoGreyedNoToken": "Add your {host} token in Settings ▸ Deploying to undo this deploy.",
         "undoGreyedTooOld": "Netlify no longer keeps the website as it was before this deploy, so it cannot be put back.",
@@ -72295,5 +72422,480 @@
       ]
     },
     "higFollowed": "Popovers, Best practices (read 2026-12-25): \"Show one popover at a time.\" and \"If you need to show a new popover, close the open one first.\": 237.1. \"People can unintentionally dismiss a nonmodal popover by clicking or tapping outside its bounds.\": 237.2. TipKit, Highlighting app features: \"Invalidate the tip after a person uses the feature.\": 237.3."
+  },
+  "githubPages": {
+    "note": "GitHub Pages as the third place to deploy a class website (#669). The owner's rulings: 2026-11-13 (public files accepted; one fresh copy each deploy, no growing history; a pasted token; one repository a section, made by Plantoir; input by the box above Run) and 303 of 2026-12-28 (page thirty-nine: 1a, 2a, 3a, 4a, 5a) and 304 (page forty-one: 5a, 6a, 7c, 8a). The sentences under words are that page's, letter for letter, except the parts listed in notOnThePage. Measured 2026-12-28 on a test account; documentation/07-deployment.md -> \"GitHub Pages (#669)\" says what was measured, what was only read, and what was rejected. scripts/test_github_pages.py runs every case here that the shared Python decides.",
+    "destination": {
+      "type": "github_pages",
+      "target": "github",
+      "name": "GitHub Pages",
+      "service": "GitHub",
+      "rule": "type is what course_config.json holds (deploy_target, additional_deploy_targets); target is what the launchers take (--target github); name is the entry in Deploy to and under Also deploy to, for redundancy, and the heading in Settings ▸ Deploying; service fills {service} and {host} in deployTokens.words, deployTokens.accountRow and undo.deployStep.words. Third in the list: app-rules.json -> publishingDestinations.pickerOrder. A new course still starts on Cloudflare Pages.",
+      "noAccountID": "GitHub Pages needs a token and nothing else: no Account ID row, and no 'on this account' check."
+    },
+    "words": {
+      "caption": "Free. The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+      "captionShown": "One grey line under the choice wherever GitHub Pages is chosen, in Course Settings and in New Course, and under its switch in Also deploy to, for redundancy, exactly where Cloudflare Pages has cloudflareCaption (ruling 303.2).",
+      "publicFiles": "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+      "sheetTitle": "Add your GitHub token",
+      "sheetExplanation": [
+        "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.",
+        "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+        "This token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password."
+      ],
+      "sheetExplanationShown": "Three paragraphs, in this order, above the steps.",
+      "sheetSteps": [
+        "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
+        "Under “Repository access”, choose “All repositories”.",
+        "Choose “Generate token”.",
+        "Copy the long code GitHub shows you before you leave that page.",
+        "Paste it below."
+      ],
+      "sheetFirstStepWhenItEndsInJune": "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date next June. After that date, deploys stop until you make a new token.",
+      "sheetLinkTitle": "Open GitHub’s token page, filled in",
+      "sheetFieldLabel": "GitHub token",
+      "sheetPlaceholderOnAMac": "Paste it here",
+      "saveGreyUntil": "Save is grey while the box is empty or holds only spaces, tabs or line breaks (saveCases). What a paste may look like after that is deployTokens.paste, as for the other two.",
+      "tenMinutes": "A page opened just before this deploy may show its old version for up to 10 minutes.",
+      "tenMinutesShown": "One quiet line in a finished deploy, under the website check's line (ruling 296.3), or under the address while that check has not ended or has nothing to say. For a GitHub Pages leg only, and never after a section's first deploy: shown exactly when `before` in the leg's PLANTOIR_DEPLOY_REPLACED: line is not null (tenMinutesCases)."
+    },
+    "saveCases": [
+      {
+        "box": "",
+        "save": false
+      },
+      {
+        "box": "  \n\t",
+        "save": false
+      },
+      {
+        "box": "github_pat_11EXAMPLE",
+        "save": true
+      }
+    ],
+    "tenMinutesCases": [
+      {
+        "name": "a second deploy",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":\"1f0c\",\"after\":\"2a1d\"}",
+        "shown": true
+      },
+      {
+        "name": "the first deploy: there is no old page to see",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":null,\"after\":\"2a1d\"}",
+        "shown": false
+      },
+      {
+        "name": "what was there before could not be kept, but something was",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":\"unknown\",\"after\":\"2a1d\"}",
+        "shown": true
+      },
+      {
+        "name": "another service has no such line",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"s\",\"before\":\"a\",\"beforeCreated\":null,\"after\":\"b\"}",
+        "shown": false
+      }
+    ],
+    "token": {
+      "kind": "GitHub's fine-grained personal access token (ruling 303.3), over all of the teacher's repositories, so that Plantoir can make one for each section.",
+      "permissions": {
+        "administration": "write",
+        "contents": "write",
+        "pages": "write"
+      },
+      "whyEach": "administration makes a repository, contents puts the website's files in it, pages serves it as a website (docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens). Administration over all repositories also lets the token delete any of them, which the steps say.",
+      "link": {
+        "rule": "The address the sheet's link opens: base, then ?, then name=value pairs in this order joined by &. expires_in is the days from the teacher's today to endDate, by the computer's own calendar. GitHub takes 1 to 366. There is no parameter for All repositories, which is why step 2 exists. Read 2026-12-28 at docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens; not yet opened by a person.",
+        "base": "https://github.com/settings/personal-access-tokens/new",
+        "parameters": [
+          [
+            "name",
+            "Class%20websites"
+          ],
+          [
+            "expires_in",
+            "{days}"
+          ],
+          [
+            "administration",
+            "write"
+          ],
+          [
+            "contents",
+            "write"
+          ],
+          [
+            "pages",
+            "write"
+          ]
+        ],
+        "endDate": "The next 31 July that is at least 60 days away, and never more than 366 days away: a token made in June, July or August belongs to the school year about to start. Ruling 304.6.",
+        "endsInJune": "When endDate falls in June, which is a token made from 2 June to the end of June, it ends before the last classes, so the first step is words.sheetFirstStepWhenItEndsInJune in place of the first of words.sheetSteps. Ruling 304.6. Not on 1 June (it ends on 31 July), nor on 30 June of a year with no 29 February before the next June (it ends on 1 July).",
+        "cases": [
+          {"today": "2026-12-28", "days": 215, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2026-06-30", "days": 366, "ends": "2027-07-01", "endsInJune": false},
+          {"today": "2027-06-01", "days": 60, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2027-06-02", "days": 366, "ends": "2028-06-02", "endsInJune": true},
+          {"today": "2027-06-15", "days": 366, "ends": "2028-06-15", "endsInJune": true},
+          {"today": "2027-06-30", "days": 366, "ends": "2028-06-30", "endsInJune": true},
+          {"today": "2027-07-01", "days": 366, "ends": "2028-07-01", "endsInJune": false},
+          {"today": "2027-07-31", "days": 366, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-08-01", "days": 365, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-09-07", "days": 328, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2028-06-02", "days": 366, "ends": "2029-06-03", "endsInJune": true}
+        ],
+        "example": "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=215&administration=write&contents=write&pages=write"
+      },
+      "savedAs": {
+        "mac": "Keychain service containerized-quartz-github",
+        "windows": "Credential Manager target containerized-quartz-github",
+        "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only: the website build it starts is not given it, nor Netlify's or Cloudflare's token"
+      },
+      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token without the three permissions is found at the first deploy (failures.tokenCannotDoThis).",
+      "belongsTo": "A token reaches a section's website when the account it signs in as is the `owner` in that section's record (capitals ignored). NOT by asking for the repository: a public one answers anybody's token.",
+      "endDateNotRead": "Nothing is shown of the token's end date after it is saved: Settings says \"Connected to GitHub.\", as Netlify's does (page thirty-nine: whether GitHub tells Plantoir is not known)."
+    },
+    "greyedWithoutAToken": {
+      "rule": "deployTokens.deployGreyed as it stands, with {service} GitHub: while GitHub Pages is a destination of the course and no GitHub token is saved, Deploy, a deploy set for later and an assistant's deploy are grey, and the banner is tokenMissing. After a refusal GitHub is remembered as the other two are, under githubTokenNotWorking.",
+      "banner": [
+        "Plantoir needs your GitHub token to deploy.",
+        "Add it in Settings."
+      ],
+      "undo": "undo.deployStep.greyed's own lines, {host} GitHub. An Undo or Redo of a GitHub leg is also grey when the kept copy is gone (undoDeploy.greyedWhenTheKeptCopyIsGone)."
+    },
+    "repository": {
+      "rule": "One public repository a section, in the teacher's own account, made at the section's first deploy and named as a Cloudflare Pages project is (course, section, year and surname in small letters, at most 58 characters; the surname is asked once, as for the others). Nothing else is asked, unless that name is taken (nameTaken). Record: file-formats.json -> firstDeployMarkers.",
+      "onlyOnesPlantoirMade": "Plantoir changes only a repository named in the section's own record AND still carrying the number (id) GitHub gave it when Plantoir made it. A name that is taken is never gone on with, unlike a Cloudflare project of the same name: the teacher is asked for another (nameTaken). A recorded repository that is gone from the account is made again under the same name.",
+      "address": "<account>.github.io/<repository>/",
+      "addressRule": "The account in small letters. Shown to a teacher without https:// and without the last slash, as the other services' addresses are.",
+      "addressCases": [
+        {
+          "owner": "quill",
+          "repository": "ics3u-s1-2026-quillfeather",
+          "address": "quill.github.io/ics3u-s1-2026-quillfeather"
+        },
+        {
+          "owner": "Quill-Feather",
+          "repository": "mcv4u-s2-2026-quillfeather",
+          "address": "quill-feather.github.io/mcv4u-s2-2026-quillfeather"
+        }
+      ],
+      "branch": "site",
+      "commit": "One commit with no parent, by \"Plantoir <noreply@plantoir.app>\", never the teacher's name or address, with the message \"Class website\" (an Undo's one page: \"Plantoir one page\").",
+      "alsoSent": [
+        ".nojekyll",
+        ".plantoir-version"
+      ],
+      "alsoSentWhy": ".nojekyll, empty: without it every name starting with _ or . is a 404 (measured). .plantoir-version names the version, so a deploy can see the new one arrive.",
+      "neverSent": [
+        "_headers",
+        "_redirects"
+      ]
+    },
+    "links": {
+      "rule": "The website is served from /<repository>/, not from the top of its address, so a link typed from the top (/Curriculum/...) misses. As the files are sent, and never in the built site on the disk, each such link in a page (href, src, poster, data) that names something in THIS website is given /<repository> in front. Anything else is left exactly as typed. Only GitHub Pages does this.",
+      "repository": "ics3u-s1",
+      "built": [
+        "index.html",
+        "Curriculum/About-These-Expectations.html",
+        "Media/map.png",
+        "Concepts/index.html"
+      ],
+      "cases": [
+        {
+          "link": "/Curriculum/About-These-Expectations",
+          "sent": "/ics3u-s1/Curriculum/About-These-Expectations",
+          "why": "The example course's footer, on every page (measured: 404)."
+        },
+        {
+          "link": "/Curriculum/About-These-Expectations#a1",
+          "sent": "/ics3u-s1/Curriculum/About-These-Expectations#a1"
+        },
+        {
+          "link": "/Media/map.png",
+          "sent": "/ics3u-s1/Media/map.png"
+        },
+        {
+          "link": "/Concepts/",
+          "sent": "/ics3u-s1/Concepts/"
+        },
+        {
+          "link": "/",
+          "sent": "/ics3u-s1/"
+        },
+        {
+          "link": "/ics3u-s1/Media/map.png",
+          "sent": "/ics3u-s1/Media/map.png",
+          "why": "Already right."
+        },
+        {
+          "link": "/Not-A-Page",
+          "sent": "/Not-A-Page",
+          "why": "Nothing of this website's."
+        },
+        {
+          "link": "./Concepts/",
+          "sent": "./Concepts/"
+        },
+        {
+          "link": "//example.com/Media/map.png",
+          "sent": "//example.com/Media/map.png"
+        },
+        {
+          "link": "https://example.com/",
+          "sent": "https://example.com/"
+        }
+      ]
+    },
+    "limits": {
+      "largestFile": {
+        "bytes": 104857600,
+        "words": "100 MB",
+        "source": "GitHub's documented limit, and measured 2026-12-28: a 101 MB file was refused and the whole deploy with it; a 33 MB file was served whole."
+      },
+      "largestWebsite": {
+        "bytes": 1073741824,
+        "words": "1 GB",
+        "source": "GitHub's documented limit (docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits, read 2026-12-28). Not measured."
+      },
+      "notChecked": "Documented, soft, and not looked at by Plantoir: 100 GB of visits a month, and 10 builds an hour for one website.",
+      "rule": "Both are looked at before anything is sent. A file over the limit is named (failures.fileTooLarge). It is NOT a row in the Problems tab: sectionProblems.deployRefusals is Cloudflare's."
+    },
+    "waiting": {
+      "rule": "A deploy is finished when visitors are given the new version, not when it has been sent: only then is \"Your website is live.\" true, and only then can the website check (ruling 296) look at it. The website's own .plantoir-version is asked for until it names this version; GitHub's record of its work (GET /repos/{owner}/{repo}/pages/builds/latest) is asked beside it, so a failure is known at once.",
+      "askEverySeconds": 2,
+      "giveUpAfterSeconds": 720,
+      "why": "Measured 30 to 58 seconds, fourteen times. GitHub ends a deploy of its own after 10 minutes (its documented limit), so at 12 minutes no answer is coming."
+    },
+    "progress": {
+      "note": "What deploy.py prints, in order, for the apps' milestones (app-rules.json -> milestones is regenerated from the Mac app, which adds them). {made} is one of the two repository lines.",
+      "making": " Making this section's repository on GitHub…",
+      "ready": " GitHub repository ready: {repository}",
+      "existing": " Using this section's existing GitHub repository: {repository}",
+      "madeAgain": "⚠️ This section's repository, {repository}, was no longer on GitHub, so it has been made again.",
+      "keeping": " Keeping a copy of the website this deploy replaces…",
+      "notKept": "⚠️ The website this deploy replaces could not be copied, so this deploy cannot be undone.",
+      "uploading": " Uploading the built site to GitHub…",
+      "waiting": " Waiting for GitHub to put the new version up. This takes about a minute…",
+      "live": " Live URL: https://{address}/",
+      "done": "✅ Deploy complete."
+    },
+    "failures": {
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
+      "tokenMissing": {
+        "lines": [
+          "❌ No GitHub token was given to this deploy, so nothing was deployed.",
+          "   The token has probably not been added on this computer yet, or it was removed.",
+          "   In Settings ▸ Deploying, choose Add Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "tokenRefused": {
+        "lines": [
+          "❌ GitHub did not accept your token, so nothing was deployed.",
+          "   The token has probably reached its end date, or it was deleted on GitHub.",
+          "   In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "tokenCannotDoThis": {
+        "lines": [
+          "❌ Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
+          "   “All repositories” was probably not chosen when the token was made.",
+          "   In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again."
+        ]
+      },
+      "anotherAccount": {
+        "lines": [
+          "❌ This section's website belongs to the GitHub account {owner}, so nothing was deployed.",
+          "   Your token is for another GitHub account, {account}.",
+          "   Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "nameTaken": {
+        "lines": [
+          "❌ Your GitHub account already has a repository named {repository} that Plantoir has no record of making, so nothing was deployed.",
+          "   Plantoir never changes a repository it did not make.",
+          "   Leave that repository as it is: it may hold your own work. To deploy this section now, choose another place in Course Settings, under Deploying."
+        ]
+      },
+      "fileTooLarge": {
+        "lines": [
+          "❌ Some files are too large for GitHub Pages, so nothing was deployed.",
+          "   GitHub refuses any single file bigger than 100 MB. These are bigger:"
+        ],
+        "after": [
+          "   Make each one smaller, or take it out of the course. Then choose Deploy again."
+        ]
+      },
+      "websiteTooLarge": {
+        "lines": [
+          "❌ This website is too large for GitHub Pages, so nothing was deployed.",
+          "   It is {size}, probably because of large files such as videos. GitHub allows 1 GB for each website.",
+          "   Make the largest files smaller, or take them out of the course. Then choose Deploy again."
+        ]
+      },
+      "tooManyRequests": {
+        "lines": [
+          "❌ GitHub is refusing more requests for now, so nothing was deployed.",
+          "   This usually means that many deploys were made close together.",
+          "   Wait an hour, then choose Deploy again."
+        ]
+      },
+      "didNotAnswer": {
+        "lines": [
+          "❌ GitHub did not answer, so nothing was deployed.",
+          "   This computer may be offline, or GitHub may be having trouble.",
+          "   Check your internet connection, then choose Deploy again."
+        ]
+      },
+      "didNotTakeIt": {
+        "lines": [
+          "❌ GitHub did not take the website, so nothing was deployed.",
+          "   GitHub may be having trouble. The reason it gave is in the details.",
+          "   Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "changedMeanwhile": {
+        "lines": [
+          "❌ This section's website was changed while this deploy was running, so nothing was deployed.",
+          "   Another deploy of this section, perhaps from another computer, probably finished first.",
+          "   Choose Deploy again to put this version up instead."
+        ]
+      },
+      "couldNotPutItUp": {
+        "lines": [
+          "❌ GitHub has the new website but could not put it up.",
+          "   GitHub may be having trouble. The website still shows what it showed before.",
+          "   Wait a few minutes, then choose Deploy again."
+        ]
+      },
+      "sentButNotUp": {
+        "lines": [
+          "❌ This section's files are on GitHub, but the website could not be put up.",
+          "   GitHub may not have answered, or your token may not be allowed to do this.",
+          "   Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."
+        ]
+      },
+      "neverCameUp": {
+        "lines": [
+          "❌ GitHub has the new website, but had not put it up after {minutes} minutes.",
+          "   GitHub may be having trouble. The new version may still appear by itself.",
+          "   Look at the website later. If the new version is not there, choose Deploy again."
+        ]
+      },
+      "keptCopyGone": {
+        "lines": [
+          "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
+          "   Some of its files were probably deleted or changed outside Plantoir.",
+          "   Change the section's pages to what you want students to see, then choose Deploy."
+        ]
+      }
+    },
+    "failuresNotYetConfirmed": [
+      "tokenMissing",
+      "anotherAccount",
+      "fileTooLarge",
+      "websiteTooLarge",
+      "tooManyRequests",
+      "didNotTakeIt",
+      "changedMeanwhile",
+      "couldNotPutItUp",
+      "sentButNotUp",
+      "keptCopyGone"
+    ],
+    "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
+    "nameTaken": {
+      "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
+      "suggested": "The name that was taken, then -2, then -3 and so on (cases), at most 58 characters. A name the teacher typed that is taken too starts again from that name at -2.",
+      "cases": [
+        {
+          "name": "the first time",
+          "tried": [
+            "ics3u-s1-2026-quillfeather"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-2"
+        },
+        {
+          "name": "the suggestion is taken too",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "ics3u-s1-2026-quillfeather-2"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-3"
+        },
+        {
+          "name": "another name was typed, and is taken",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "maple-ics3u"
+          ],
+          "suggested": "maple-ics3u-2"
+        },
+        {
+          "name": "a year at the end is not counted up",
+          "tried": [
+            "ics3u-s1-2026"
+          ],
+          "suggested": "ics3u-s1-2026-2"
+        },
+        {
+          "name": "58 characters already",
+          "tried": [
+            "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-quill"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-qui-2"
+        }
+      ],
+      "handed": "PLANTOIR_QUESTION: repositoryNameConflict {\"taken\": \"<name>\", \"suggested\": \"<name>\"} on a line of its own, then the prompt `question` with [<suggested>] after it (app-rules.json -> scriptQuestions, credentialPrompts). The app sends one line: the name in the box. An empty line takes the suggestion; small letters, digits and hyphens are made of anything else, as for Netlify. q, or the end of the input, stops the deploy with `cancelled` and exit 1.",
+      "question": "Choose a different GitHub repository name (or 'q' to cancel)",
+      "cancelled": "❌ No other name was chosen, so nothing was deployed.",
+      "unattended": "With --non-interactive, or with nobody at a terminal, nothing is asked and nothing is made: exit 3, as for every other question (app-rules.json -> launcherFlags.nonInteractive). The suggestion is never taken by itself.",
+      "sheet": {
+        "title": "Website Address Already Taken",
+        "explanation": "You already have a repository with that name on GitHub.",
+        "steps": [
+          "Add a number suffix (such as -2, pre-filled below).",
+          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Use only lowercase letters, numbers, and hyphens."
+        ],
+        "fieldLabel": "Website address",
+        "fieldHolds": "the `suggested` of the line",
+        "button": "Continue",
+        "cancelButton": "Cancel",
+        "approved": "title, explanation, fieldLabel and both buttons are page forty-one's drawing 7c. The page left the steps out: these are the Netlify sheet's, with -2 for -01, not yet confirmed."
+      }
+    },
+    "undoDeploy": {
+      "rule": "Page thirty-nine, 'Undo Deploy on GitHub Pages: nothing to choose': each deploy replaces everything on GitHub, so Plantoir keeps the earlier website on the teacher's computer, as for a deploy to a folder, and sends it again. It is a website op like the other two (undo.deployStep.websiteOp), with a copy kept beside it.",
+      "keeping": "A deploy the app records as a step passes --keep-replaced-in <folder>, a folder of its own in the held place exactly as a folder leg's keptIn (one folder a leg; pruned for good when its step leaves the list). Before anything is replaced, deploy.py puts there <version>.json (the earlier version's whole list of files) and files/<id> (the bytes of each file the new version does not have). A version somebody changed by hand on GitHub (a file added there) is replaced like any other (the ruling of 2026-11-13: each deploy replaces everything) and kept like any other: `before` then names Plantoir's own version of the same files, which Undo sends. Without the flag nothing is kept, and `before` is \"unknown\" when a website was there. A copy that could not be made does not stop the deploy: progress.notKept is printed and `before` is \"unknown\".",
+      "op": "target website:<course>/section<N>/github_pages; before and after {repository, version}, from PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"<owner>/<name>\",\"before\":<version|null|\"unknown\">,\"after\":<version>}; and keptIn, the folder. A version is a git commit id, 40 of 0-9a-f. A version sent again has the SAME id, so 'the live version equals after' means what it means for the other two.",
+      "liveVersion": "GET https://api.github.com/repos/<owner>/<name>/git/ref/heads/site -> object.sha",
+      "undo": "deploy.sh|deploy.ps1 <course> <section> --target github --put-back-version <before> --replacing <after> --keep-replaced-in <keptIn>. The version it takes down is kept in the same folder first, so Redo is the same command with the two versions exchanged. Nothing is built or asked.",
+      "answer": "One line, PLANTOIR_PUT_BACK: {\"destination\":\"github_pages\",\"repository\":\"<owner>/<name>\",\"version\":\"<version>\",\"served\":true}, and exit 0. served is false when GitHub has the version and had not put it up in the time of `waiting`: the Undo is done all the same.",
+      "exitCodes": {
+        "0": "put back",
+        "1": "not put back, nothing changed: the alert hostDidNotAnswer",
+        "4": "the website shows another version than --replacing: the alert changedSince",
+        "5": "the kept copy is gone or was changed: nothing changed"
+      },
+      "firstDeploy": "before null: the one page stands in, by --one-page with --target github, as for Cloudflare Pages (live when it ends). Pass --keep-replaced-in with it, so that Redo can bring the class website back.",
+      "greyedWhenTheKeptCopyIsGone": "As a folder leg's kept file gone or changed in keptIn greys the step, Undo and Redo both, <version>.json or a files/<id> missing greys this one.",
+      "redoAfterAnUndoOfTheUndo": "Nothing extra: the folder holds both versions' lists and each file only one of them has.",
+      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after the same two checks as a deploy, in this order: the account the token signs in as (GET /user, login) is the record's owner, capitals ignored, and GET /repos/<owner>/<name> gives the record's id. Either one failing deletes nothing and is the alert for a website that was not deleted. A repository that is gone (404) counts as deleted, once the account is right. The new record and last year's kept one are compared by id, never by name: the same id, or no kept record, asks nothing (removingTheWebsiteCases). ONLY when the teacher chooses Delete Website in that question, as for the other two: ruled 2026-12-16 (2026-12-12-RULINGS-pm, Round 22 number 1; what is said when it fails, Round 35 number 1), and built as DELETE /sites/{id} for Netlify and DELETE .../pages/projects/{name} for Cloudflare Pages (UndoNewWebsiteAfterRollOver and UndoWebsiteHost, Swift and C#). {host} in undoRollOverNewWebsiteNotDeletedMessage is GitHub. Plantoir deletes a repository nowhere else.",
+      "removingTheWebsiteCases": [
+        {"name": "the new website, by its own token", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "a token of another account deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "someone-else", "github": {"status": 404}, "expect": "notDeleted"},
+        {"name": "a repository of the same name with another number deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 12}, "expect": "notDeleted"},
+        {"name": "already gone from the record's own account", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 404}, "expect": "countsAsDeleted"},
+        {"name": "both records name one repository, renamed or not: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 7}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 7}, "expect": "notOffered"},
+        {"name": "the same name with two numbers is two websites", "newRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "no record kept of last year's website: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": null, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "notOffered"}
+      ]
+    },
+    "notOnThePage": [
+      "words.caption for New Course is the page's Course Settings line",
+      "progress: every line but waiting (page forty-one, 5a)",
+      "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
+      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
+      "undoDeploy.exitCodes 5 has no approved sentence of its own"
+    ]
   }
 }

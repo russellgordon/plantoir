@@ -19,6 +19,7 @@ public static class FailureExplainer
         ?? FolderCopyExplanation(output)
         ?? SetupExplanation(output)
         ?? CloudflareAccountFullExplanation(output)
+        ?? GitHubPagesFailures.Explanation(output)
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
         ?? ConnectionExplanation(output)
@@ -432,7 +433,7 @@ public static class FailureExplainer
         LiftedAndJoinedSentence(TokenRefusedMarker, output);
 
     /// <summary>
-    /// Cloudflare or Netlify could not be asked about the saved token, so it
+    /// Cloudflare, Netlify or GitHub could not be asked about the saved token, so it
     /// was kept and the deploy stopped (cases 13 and 14). Lifted and joined
     /// like the refusal above.
     /// </summary>

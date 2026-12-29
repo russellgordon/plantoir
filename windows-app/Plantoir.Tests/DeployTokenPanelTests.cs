@@ -63,7 +63,7 @@ public sealed class DeployTokenPanelTests : IDisposable
     // ---- What is kept -------------------------------------------------------
 
     [Fact]
-    public async Task AFolderOpeningAsksTheStoreAloneAboutBothTokens()
+    public async Task AFolderOpeningAsksTheStoreAloneAboutEveryToken()
     {
         var asked = new List<string>();
         var states = new DeployTokenStates((folder, arguments) =>
@@ -74,9 +74,9 @@ public sealed class DeployTokenPanelTests : IDisposable
         int told = 0;
         states.Changed += () => told++;
         await states.ReadAsync("F");
-        Assert.Equal(new[] { "F --token saved --target cloudflare", "F --token saved --target netlify" }, asked);
-        Assert.Equal(new SavedDeployTokens(State.Saved, State.NotSaved), states.Tokens);
-        Assert.Equal(2, told);
+        Assert.Equal(new[] { "F --token saved --target cloudflare", "F --token saved --target netlify", "F --token saved --target github" }, asked);
+        Assert.Equal(new SavedDeployTokens(State.Saved, State.NotSaved, State.NotSaved), states.Tokens);
+        Assert.Equal(3, told);
     }
 
     /// <summary>A reading begun before Settings gave an answer never lands on top of it.</summary>
@@ -198,15 +198,15 @@ public sealed class DeployTokenPanelTests : IDisposable
         var states = new DeployTokenStates((_, _) => Task.FromResult<DeployTokenAnswer?>(answer));
         states.RememberIn(new KeptTokenStates(() => settings, writing: null));
         await states.ReadAsync("F");
-        Assert.Equal(new SavedDeployTokens(State.Saved, State.Refused), states.Tokens);
+        Assert.Equal(new SavedDeployTokens(State.Saved, State.Refused, State.Saved), states.Tokens);
 
         settings = new AppSettings { CloudflareTokenNotWorking = "cannotUseAccount" };
         await states.ReadAsync("F");
-        Assert.Equal(new SavedDeployTokens(State.CannotUseAccount, State.Saved), states.Tokens);
+        Assert.Equal(new SavedDeployTokens(State.CannotUseAccount, State.Saved, State.Saved), states.Tokens);
 
         answer = Said(false, "notSaved");
         await states.ReadAsync("F");
-        Assert.Equal(new SavedDeployTokens(State.NotSaved, State.NotSaved), states.Tokens);
+        Assert.Equal(new SavedDeployTokens(State.NotSaved, State.NotSaved, State.NotSaved), states.Tokens);
         Assert.Equal("cannotUseAccount", settings.CloudflareTokenNotWorking);
     }
 

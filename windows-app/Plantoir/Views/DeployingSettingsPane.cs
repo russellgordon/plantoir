@@ -10,7 +10,7 @@ namespace Plantoir.Views;
 /// <summary>
 /// File ▸ Settings ▸ Deploying: the Cloudflare Account ID, the one deploying
 /// answer that belongs to the teacher rather than to a course (#491; the mac's
-/// <c>DeployingSettingsView.swift</c>), and the two deploy tokens (#921). The ONLY place in the app that changes
+/// <c>DeployingSettingsView.swift</c>), and the deploy tokens (#921, #669). The ONLY place in the app that changes
 /// the ID — <c>CloudflareAccountInSettingsTests</c> reads the source to keep it
 /// that way. A course's Deploying section and the new-course wizard show it
 /// read-only with Open Settings…, and follow it live through
@@ -43,7 +43,7 @@ public sealed class DeployingSettingsPane
     private readonly AppSettings _settings;
     private readonly TextBox _field;
     private readonly RefusedEntry _entry;
-    private readonly DeployTokenPanel _cloudflare, _netlify;
+    private readonly DeployTokenPanel _cloudflare, _netlify, _github;
 
     public DeployingSettingsPane(AppSettings settings)
     {
@@ -89,12 +89,15 @@ public sealed class DeployingSettingsPane
             "opened the instructions for finding a Cloudflare Account ID");
         panel.Children.Add(help);
 
-        // The tokens (#921, #1129): Cloudflare's under its Account ID, then Netlify's.
+        // The tokens (#921, #1129): Cloudflare's under its Account ID, then Netlify's and GitHub's (#669).
         _cloudflare = NewTokenPanel(DeployTokenDestination.Cloudflare);
         _netlify = NewTokenPanel(DeployTokenDestination.Netlify);
         panel.Children.Add(new DeployTokenRows(_cloudflare).Root);
         panel.Children.Add(FormBuilders.SectionHeaderWithCaption(DeployTokenWording.SectionHeaderNetlify, null));
         panel.Children.Add(new DeployTokenRows(_netlify).Root);
+        _github = NewTokenPanel(DeployTokenDestination.GitHub);
+        panel.Children.Add(FormBuilders.SectionHeaderWithCaption(DeployTokenWording.SectionHeaderGitHubPages, null));
+        panel.Children.Add(new DeployTokenRows(_github).Root);
 
         // Held in memory as typed, NOT echoed back: the pane does not listen to
         // CloudflareAccountIdChanged, so the trimmed value never replaces the
@@ -132,11 +135,12 @@ public sealed class DeployingSettingsPane
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Padding = SettingsWindow.PanePadding,
         };
-        // Both are asked about each time the pane comes on screen.
+        // Each is asked about each time the pane comes on screen.
         Root.Loaded += (_, _) =>
         {
             _ = _cloudflare.CheckAsync();
             _ = _netlify.CheckAsync();
+            _ = _github.CheckAsync();
         };
     }
 

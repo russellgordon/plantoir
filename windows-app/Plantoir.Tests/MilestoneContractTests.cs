@@ -86,6 +86,18 @@ public class MilestoneContractTests
         return false;
     }
 
+    /// <summary>
+    /// Whether the marker is in a line <c>deploy.py</c> reads out of
+    /// <c>shared-rules.json</c> → <c>githubPages.progress</c> and prints
+    /// (#669): those words are in the contract, not in the script.
+    /// </summary>
+    private static bool IsInALineTheScriptsReadFromTheContract(string marker)
+    {
+        foreach (var (key, line) in ContractLoader.LoadJson("shared-rules.json")["githubPages"]!["progress"]!.AsObject())
+            if (key != "note" && line!.ToString().Contains(marker, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
     private static bool AppearsInAWindowsLauncher(string marker)
     {
         foreach (string launcher in new[] { "setup.ps1", "preview.ps1", "deploy.ps1" })
@@ -113,7 +125,7 @@ public class MilestoneContractTests
         {
             if (!origins.TryGetValue(marker, out string? origin) || origin != "shared-python") continue;
 
-            Assert.True(AppearsUnderScripts(marker),
+            Assert.True(AppearsUnderScripts(marker) || IsInALineTheScriptsReadFromTheContract(marker),
                 $"\"{marker}\" is classified as shared Python in contracts/app-rules.json → " +
                 "markerOrigins.origins, and nothing under scripts/ prints it any more. " +
                 "TaskMilestones.cs is watching for text that will never arrive, so this " +
@@ -174,7 +186,7 @@ public class MilestoneContractTests
         var origins = Origins();
         foreach (string marker in WindowsMarkers())
         {
-            if (origins.ContainsKey(marker)) continue;
+            if (origins.ContainsKey(marker) || IsInALineTheScriptsReadFromTheContract(marker)) continue;
 
             Assert.True(AppearsInAWindowsLauncher(marker),
                 $"\"{marker}\" is classified by nobody: the contract does not name it, no shared " +
@@ -259,6 +271,8 @@ public class MilestoneContractTests
             ["buildAndDeploy"] = TaskMilestones.BuildAndDeploy,
             ["buildAndDeployToFolder"] = TaskMilestones.BuildAndDeployToFolder,
             ["buildAndDeployToCloudflare"] = TaskMilestones.BuildAndDeployToCloudflare,
+            ["deployToGitHubPages"] = TaskMilestones.DeployToGitHubPages,
+            ["buildAndDeployToGitHubPages"] = TaskMilestones.BuildAndDeployToGitHubPages,
 
             // Answered before the contract asked, and now the contract asks.
             // Both apps have always had an example-course task, but the mac's

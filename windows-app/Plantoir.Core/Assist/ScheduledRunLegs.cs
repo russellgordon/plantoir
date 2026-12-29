@@ -46,15 +46,15 @@ internal static class ScheduledRunLegs
                      TaskScheduling.SafeName(taskName) + "-" + Guid.NewGuid().ToString("N") + ".report.json");
 
     /// <summary>
-    /// Where each folder leg keeps what it replaces (#1071 D6b): a new place
-    /// of its own in the working folder's held place for each folder
-    /// destination, null for a web leg. deploy.ps1 makes it.
+    /// Where each leg that keeps what it replaces does so (#1071 D6b, #669): a
+    /// new place of its own in the working folder's held place for each folder
+    /// and GitHub Pages destination, null for any other. deploy.ps1 makes it.
     /// </summary>
     internal static IReadOnlyList<string?> NewKeptPlaces(string workingFolder, IReadOnlyList<CourseConfiguration.DeployDestination> destinations)
     {
         var places = new List<string?>();
         foreach (CourseConfiguration.DeployDestination destination in destinations)
-            places.Add(destination.Type == "local_folder" ? UndoDeployRecord.NewKeptPlace(workingFolder) : null);
+            places.Add(UndoDeployRecord.KeepsWhatItReplaces(destination.Type) ? UndoDeployRecord.NewKeptPlace(workingFolder) : null);
         return places;
     }
 
@@ -126,7 +126,7 @@ internal static class ScheduledRunLegs
             bool isAFolder = destination.Type == "local_folder";
             legs.Add(new UndoDeployLeg(destination.Type, DeployCommand.DestinationDescription(destination),
                                        succeeded, replaced,
-                                       isAFolder && index < keptPlaces.Count ? keptPlaces[index] : null,
+                                       index < keptPlaces.Count ? keptPlaces[index] : null,
                                        isAFolder ? DeployedFolderOffer.SectionFolder(destination.Path, workingFolder, section) : null));
         }
         return new HandedOver(fingerprint, legs, reportLine);

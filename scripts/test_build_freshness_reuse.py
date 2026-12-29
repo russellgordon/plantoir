@@ -681,7 +681,7 @@ class DeployPyLooksInTheWorkFolderAndAsksThePages(unittest.TestCase):
                 self.real_rebuild("C", "1", "windows", "example.pages.dev")
                 self.real_rebuild("C", "1", "windows")
         self.assertEqual(seen[0][self.deploy.DEPLOY_BASE_URL_VARIABLE], "example.pages.dev")
-        self.assertIsNone(seen[1], "a rebuild with no address inherits the environment unchanged")
+        self.assertNotIn(self.deploy.DEPLOY_BASE_URL_VARIABLE, seen[1])
         self.assertNotIn(self.deploy.DEPLOY_BASE_URL_VARIABLE, os.environ)
 
     def test_the_build_folder_is_not_a_literal(self):

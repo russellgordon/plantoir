@@ -1414,7 +1414,8 @@ enum ScheduledDeploy {
     /// fires cannot drift apart (the byte-identical test pins it).
     ///
     /// `keepingFolderLegsIn` is given only by the run (#1071 D6b): it names
-    /// a new held folder for each folder leg (given the destination's path),
+    /// a new held folder for each folder leg (given the destination's path)
+    /// and each GitHub Pages leg (given its type, #669),
     /// where the leg keeps what it replaces, as an app deploy's leg does.
     /// So is `buildReportFile`, the run's one report file, which a rebuild a
     /// leg makes for itself writes in the build's place (#1097): the run's
@@ -1433,6 +1434,8 @@ enum ScheduledDeploy {
             var keepReplacedIn: URL?
             if destination.type == "local_folder", let keptPlace {
                 keepReplacedIn = keptPlace(destination.path)
+            } else if destination.type == "github_pages", let keptPlace {
+                keepReplacedIn = keptPlace(destination.type)
             }
             argumentsList.append(DeployCommand.arguments(
                 courseCode: course.code,

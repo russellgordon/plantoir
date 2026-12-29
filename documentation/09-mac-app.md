@@ -17866,7 +17866,7 @@ and wrote the token out) and the `-u` address above. Others came from
 
 What changed, each a contract case: the order is now `urlUserinfo`, the two
 home-folder rules, `basicAuthHeader`, `bearerHeader`, `labelledSecret`,
-`netlifyToken`, the three account rules, `userFlag`, `emailAddress`
+`netlifyToken`, `githubToken` (#669), the three account rules, `userFlag`, `emailAddress`
 (`problemReportRedaction.ruleOrder`, checked by name by
 `SharedRulesContractTests.testTheRedactionRulesRunInTheContractsOrder`, and
 since the third round by behaviour as well, below). The
@@ -18521,7 +18521,7 @@ would join a value a control had split, but it would also join two words a
 NUL stood between, and the line written would no longer be the line recorded.
 
 **What no order catches** (`trailLines.knownLimits`): a rule that matches a
-run of particular characters, the email address, the `nfp_` token, the three
+run of particular characters, the email address, the `nfp_` and GitHub tokens, the three
 account-ID rules and the 40-character run, is cut short by a control in the
 middle of the value in every order, as it was in v1.9.3. So are
 `labelledSecret` and `bearerHeader` when the control inside the value is white

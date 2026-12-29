@@ -6,9 +6,9 @@ $ErrorActionPreference = 'Stop'
 function Show-Help {
 @"
 Usage:
-  .\deploy.bat <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--diagnose] [--team <TEAM_SLUG>] [--to-folder <PATH>] [--reset-token|--logout] [--non-interactive]
+  .\deploy.bat <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare|github] [--diagnose] [--team <TEAM_SLUG>] [--to-folder <PATH>] [--reset-token|--logout] [--non-interactive]
   .\deploy.bat <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--non-interactive]
-  .\deploy.bat --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
+  .\deploy.bat --token saved|status|save|remove --target netlify|cloudflare|github [--account <ACCOUNT_ID>] [--use-anyway]
 
 Examples:
   .\deploy.bat ICS3U 1
@@ -22,23 +22,25 @@ Notes:
 - With neither --target nor --to-folder, the course's own settings decide
   where it goes, as Plantoir's Deploy button does: every destination they
   name is deployed in turn, and a course that names none goes to Netlify.
-- --target chooses where the built site goes instead: netlify or cloudflare.
+- --target chooses where the built site goes instead: netlify, cloudflare or
+  github (GitHub Pages: the files can be seen by anyone on GitHub).
 - The last build is deployed as it stands when nothing has changed since it
   was made. It is built again first, for any destination, when something in
   the course has changed since, when an earlier version of Plantoir or a
   preview built it, or when it is dated later than now.
 - The token for whichever service you deploy to is stored as a Windows Generic
-  Credential and injected securely at runtime. Netlify and Cloudflare tokens are
-  stored separately, so using one never disturbs the other.
+  Credential and injected securely at runtime. Netlify, Cloudflare and
+  GitHub tokens are stored separately, so using one never disturbs the others.
 - A Cloudflare token needs one permission: Account - Cloudflare Pages - Edit.
   The account is discovered from the token, so there is nothing else to enter.
 - Use --reset-token (or --logout) to remove the saved token and re-link on next
-  run; combine it with --target cloudflare to clear the Cloudflare one instead.
+  run; combine it with --target cloudflare or --target github to clear that one
+  instead.
   It deploys nothing. A folder has nothing to sign out of, so it is refused
   with --to-folder, or for a course that deploys to a folder unless --target
   names the service to sign out of.
-- --token looks after the saved Netlify or Cloudflare token without deploying
-  anything, and answers with one line of JSON. save reads the new token from
+- --token looks after the saved Netlify, Cloudflare or GitHub token without
+  deploying anything, and answers with one line of JSON. save reads the new token from
   standard input, never from the command line.
 - --plans, in place of the section number, shares the course's unit plans
   through Cloudflare Pages (never Netlify or a folder). --put-back puts a
@@ -145,6 +147,8 @@ $CF_KEY_TARGET  = 'containerized-quartz-cloudflare'
 # Remembered separately, and only used when the token cannot name its own
 # account — a teacher should never be asked for this twice.
 $CF_ACCT_TARGET = 'containerized-quartz-cloudflare-account'
+# GitHub Pages (#669): one entry, and no account beside it.
+$GITHUB_KEY_TARGET = 'containerized-quartz-github'
 $TOKENS_FILE    = Join-Path -Path $ScriptDir -ChildPath 'courses\.internal\tokens.json'
 $KEY_FILE       = Join-Path -Path $ScriptDir -ChildPath 'courses\.internal\.key'
 
@@ -321,6 +325,7 @@ public static class CredApi {
 # 1 there, 0 not there, -1 no answer.
 function Get-StoredTokenPresence([string]$Service) {
   if ($Service -eq 'cloudflare') { return [CredApi]::HasSecret($CF_KEY_TARGET) }
+  if ($Service -eq 'github') { return [CredApi]::HasSecret($GITHUB_KEY_TARGET) }
   return [CredApi]::HasSecret($KEY_TARGET)
 }
 function Get-TokenFromCredMan { [CredApi]::ReadSecret($KEY_TARGET) }
@@ -340,6 +345,32 @@ function Remove-CfTokenInCredMan { [CredApi]::DeleteSecret($CF_KEY_TARGET) | Out
 function Get-CfAccountFromCredMan { [CredApi]::ReadSecret($CF_ACCT_TARGET) }
 function Set-CfAccountInCredMan([string]$id) { [CredApi]::WriteSecret($CF_ACCT_TARGET, $env:USERNAME, $id) | Out-Null }
 function Remove-CfAccountInCredMan { [CredApi]::DeleteSecret($CF_ACCT_TARGET) | Out-Null }
+
+function Get-GitHubTokenFromCredMan { [CredApi]::ReadSecret($GITHUB_KEY_TARGET) }
+function Set-GitHubTokenInCredMan([string]$token) {
+  $ok = [CredApi]::WriteSecret($GITHUB_KEY_TARGET, $env:USERNAME, $token)
+  if (-not $ok) { throw "Failed to write token to Windows Credential Manager." }
+}
+function Remove-GitHubTokenInCredMan { [CredApi]::DeleteSecret($GITHUB_KEY_TARGET) | Out-Null }
+
+# The page GitHub's token is made on, with its form filled in, for the day
+# given (contracts/shared-rules.json -> githubPages.token.link). The days run
+# to the next 31 July at least 60 days away, and GitHub takes at most 366.
+function Get-GitHubTokenDays([datetime]$Today) {
+  $days = ((New-Object DateTime($Today.Year, 7, 31)) - $Today.Date).Days
+  if ($days -lt 60) { $days = ((New-Object DateTime(($Today.Year + 1), 7, 31)) - $Today.Date).Days }
+  if ($days -gt 366) { $days = 366 }
+  return $days
+}
+# The end date as step 1 says it: a token made in June ends the next June.
+function Get-GitHubTokenEndWords([datetime]$Today) {
+  if ($Today.Date.AddDays((Get-GitHubTokenDays $Today)).Month -eq 6) { return 'next June' }
+  return 'after your school year'
+}
+function Get-GitHubTokenLink([datetime]$Today) {
+  $days = Get-GitHubTokenDays $Today
+  return ('https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in={0}&administration=write&contents=write&pages=write' -f $days)
+}
 
 # ---- What a token's check heard back, as one word (#705, mac #716; #923) ----
 #
@@ -372,6 +403,13 @@ function Get-TokenCheckPatterns([string]$Service) {
       Url = 'https://api.cloudflare.com/client/v4/user/tokens/verify'
       Accepted = "`"success`":[ `t]*true"
       Refused = "`"success`":[ `t]*false"
+    }
+  }
+  if ($Service -eq 'github') {
+    return [pscustomobject]@{
+      Url = 'https://api.github.com/user'
+      Accepted = "`"login`"[ `t]*:"
+      Refused = "`"message`":[ `t]*`"Bad credentials`""
     }
   }
   return [pscustomobject]@{
@@ -657,10 +695,13 @@ function Get-DeployTokenCheck([string]$Service, [string]$Token, [string]$Account
 # unheard, never passed over. "noSite" is a marker that names no site at all
 # (the app writes one holding only choices before a first share), which every
 # caller passes over. "unchecked" is a Cloudflare marker with no Account ID to
-# look it up in.
+# look it up in. A GitHub repository is public and answers anybody's token, so
+# there the account the token signs in as is compared with the record's owner
+# (githubPages.token.belongsTo).
 function Get-SiteReachability([string]$Service, [string]$Token, [string]$Account, [string]$MarkerPath) {
   $key = 'id'
   if ($Service -eq 'cloudflare') { $key = 'name' }
+  if ($Service -eq 'github') { $key = 'owner' }
   try {
     $text = [IO.File]::ReadAllText($MarkerPath)
     if (-not $text.TrimStart().StartsWith('{')) { return 'unheard' }
@@ -677,6 +718,16 @@ function Get-SiteReachability([string]$Service, [string]$Token, [string]$Account
   if ($site -isnot [string]) { return 'unheard' }
   if ($site.Length -eq 0) { return 'noSite' }
   if (-not [regex]::IsMatch($site, '^[A-Za-z0-9._-]+\z')) { return 'unheard' }
+  if ($Service -eq 'github') {
+    $patterns = Get-TokenCheckPatterns $Service
+    $heard = Invoke-TokenCheck $patterns.Url $Token
+    $word = Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused
+    if ($word -eq 'refused') { return 'unreachable' }
+    if ($word -ne 'accepted') { return 'unheard' }
+    $signedInAs = [regex]::Match($heard.Body, "`"login`"[ `t]*:[ `t]*`"([^`"]*)`"").Groups[1].Value
+    if ([string]::Equals($signedInAs, $site, [StringComparison]::OrdinalIgnoreCase)) { return 'reachable' }
+    return 'unreachable'
+  }
   if ($Service -eq 'cloudflare') {
     if (-not $Account) { return 'unchecked' }
     $url = 'https://api.cloudflare.com/client/v4/accounts/{0}/pages/projects/{1}' -f $Account, $site
@@ -703,6 +754,7 @@ function Get-SiteReachability([string]$Service, [string]$Token, [string]$Account
 #     PLANTOIR_BUILD_ROOT), never in the working folder.
 #   Cloudflare: courses\<C>\.cloudflare_sites\section<N>.json and
 #     plans-<year>.json.
+#   GitHub: courses\<C>\.github_sites\section<N>.json.
 function Get-DeployedMarkers([string]$Service, [string]$OnlyCourse = '', [string]$OnlySection = '') {
   $found = @()
   $coursesFolder = Join-Path $ScriptDir 'courses'
@@ -719,6 +771,7 @@ function Get-DeployedMarkers([string]$Service, [string]$OnlyCourse = '', [string
   $kept = '.netlify_sites'
   $shape = '^section([0-9]+)\.json\z'
   if ($Service -eq 'cloudflare') { $kept = '.cloudflare_sites'; $shape = '^(?:section([0-9]+)|(plans-[0-9]{4}))\.json\z' }
+  if ($Service -eq 'github') { $kept = '.github_sites' }
   foreach ($course in $courseNames) {
     $folder = Join-Path (Join-Path $coursesFolder $course) $kept
     if (-not [IO.Directory]::Exists($folder)) { continue }
@@ -762,7 +815,9 @@ function Get-DeployedMarkers([string]$Service, [string]$OnlyCourse = '', [string
 # said (couldNotSave), never a run that ends without a word.
 function Save-DeployToken([string]$Service, [string]$Token) {
   try {
-    if ($Service -eq 'cloudflare') { Set-CfTokenInCredMan $Token } else { Set-TokenInCredMan $Token }
+    if ($Service -eq 'cloudflare') { Set-CfTokenInCredMan $Token }
+    elseif ($Service -eq 'github') { Set-GitHubTokenInCredMan $Token }
+    else { Set-TokenInCredMan $Token }
     return $true
   } catch { return $false }
 }
@@ -829,6 +884,7 @@ function Get-PlaceAPastedTokenIsTriedOn {
 function Stop-WhenThePastedTokenCannotReach([string]$Service, [string]$Token, [string]$Account) {
   $serviceName = 'Netlify'
   if ($Service -eq 'cloudflare') { $serviceName = 'Cloudflare' }
+  if ($Service -eq 'github') { $serviceName = 'GitHub' }
   foreach ($marker in @(Get-DeployedMarkers $Service $COURSE_CODE (Get-PlaceAPastedTokenIsTriedOn))) {
     $reach = Get-SiteReachability $Service $Token $Account $marker.Path
     if ($reach -eq 'unreachable') { Write-TokenNotSaved 'tokenCannotReachSite' $serviceName; exit 1 }
@@ -877,7 +933,7 @@ function Read-PipedToken {
   try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
 
-# `deploy.ps1 --token saved|status|save|remove --target netlify|cloudflare
+# `deploy.ps1 --token saved|status|save|remove --target netlify|cloudflare|github
 # [--account <ID>] [--use-anyway]` (deployTokens.launcherMode): a mode of its
 # own, with no course and no section. It answers with ONE line of JSON and
 # nothing else, and never prints, logs or passes on the token; save reads the
@@ -916,8 +972,8 @@ function Invoke-TokenMode([string[]]$Arguments) {
     }
   }
   if (-not $action) { Write-Host "--token takes one of saved, status, save or remove."; exit 1 }
-  if ($service -cne 'netlify' -and $service -cne 'cloudflare') {
-    Write-Host "--token needs --target netlify or --target cloudflare."
+  if ($service -cne 'netlify' -and $service -cne 'cloudflare' -and $service -cne 'github') {
+    Write-Host "--token needs --target netlify, --target cloudflare or --target github."
     exit 1
   }
   # An Account ID that is not 32 letters and digits cannot name an account. A
@@ -932,6 +988,8 @@ function Invoke-TokenMode([string[]]$Arguments) {
     if ($service -eq 'netlify') {
       Remove-TokenInCredMan
       Prune-LegacyNetlifyEntry
+    } elseif ($service -eq 'github') {
+      Remove-GitHubTokenInCredMan
     } else {
       # The account entry stays: the Account ID belongs to Settings.
       Remove-CfTokenInCredMan
@@ -958,7 +1016,9 @@ function Invoke-TokenMode([string[]]$Arguments) {
 
   if ($action -eq 'status') {
     $isFromTheOldFile = $false
-    if ($service -eq 'cloudflare') { $savedToken = Get-CfTokenFromCredMan } else { $savedToken = Get-TokenFromCredMan }
+    if ($service -eq 'cloudflare') { $savedToken = Get-CfTokenFromCredMan }
+    elseif ($service -eq 'github') { $savedToken = Get-GitHubTokenFromCredMan }
+    else { $savedToken = Get-TokenFromCredMan }
     # A store that did not answer is not an empty one (#1129): no answer, which
     # the app says as such.
     if (-not $savedToken -and (Get-StoredTokenPresence $service) -lt 0) { Write-Host "Credential Manager did not answer."; exit 1 }
@@ -1051,13 +1111,18 @@ $DIAGNOSE    = ''
 $TEAM_SLUG   = ''
 $RESET_TOKEN = $false
 $TO_FOLDER = ''
-# Where a folder deploy keeps what it replaces or removes (#1071 D1a): the
-# app's own place, given for its Undo; empty, nothing is kept.
+# Where a folder deploy, or one to GitHub Pages (#669), keeps what it replaces
+# or removes (#1071 D1a): the app's own place, given for its Undo; empty, nothing is kept.
 $KEEP_REPLACED_IN = ''
 # #1071 D4c, Plantoir's own use: a folder holding the one page an Undo of
 # a section's first deploy stands in for the class site. deploy.py uploads
 # it to the section's recorded website and nothing is built or recorded.
 $ONE_PAGE = ''
+# #669, Plantoir's own use: Undo and Redo of a GitHub Pages deploy send the
+# version kept in --keep-replaced-in again, while the website still shows the
+# version given with --replacing. Nothing is built.
+$PUT_BACK_VERSION = ''
+$REPLACING_VERSION = ''
 # --report-preflight-changes <file> (#1097), Plantoir's own use, as deploy.sh
 # takes it: a rebuild this deploy makes, here or in deploy.py, writes nothing
 # inside the course and writes what it would have changed to that file
@@ -1117,6 +1182,8 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--report-preflight-changes=(.*)$' { if (-not $Matches[1]) { Write-Host "Missing value for --report-preflight-changes"; Show-Help; exit 1 }; $REPORT_PREFLIGHT_CHANGES = [string]$Matches[1]; continue }
     '^--one-page$'       { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --one-page"; Show-Help; exit 1 }; $ONE_PAGE = [string]$args[$i+1]; $i++; continue }
     '^--one-page=(.+)$'  { $ONE_PAGE = [string]$Matches[1]; continue }
+    '^--put-back-version$' { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --put-back-version"; Show-Help; exit 1 }; $PUT_BACK_VERSION = [string]$args[$i+1]; if ($PUT_BACK_VERSION -cnotmatch '^[0-9a-f]{40}\z') { Write-Host "--put-back-version takes a version, 40 letters and digits."; exit 1 }; $i++; continue }
+    '^--replacing$' { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --replacing"; Show-Help; exit 1 }; $REPLACING_VERSION = [string]$args[$i+1]; if ($REPLACING_VERSION -cnotmatch '^[0-9a-f]{40}\z') { Write-Host "--replacing takes a version, 40 letters and digits."; exit 1 }; $i++; continue }
     '^--protect$' { $PLAN_PROTECT = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--protect' }; continue }
     '^--remove-password$' { $PLAN_REMOVE_PASSWORD = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--remove-password' }; continue }
     '^--change-password$' { $PLAN_CHANGE_PASSWORD = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--change-password' }; continue }
@@ -1137,7 +1204,7 @@ for ($i = 2; $i -lt $args.Count; $i++) {
 # The one page goes to a website only, and must be a page: deploy.sh's two
 # refusals, in its words (without its picture, as this script's other lines).
 if ($ONE_PAGE -and ($TO_FOLDER -or -not $TARGET_WAS_GIVEN)) {
-  Write-Host "--one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."
+  Write-Host "--one-page goes to a website: give it with --target netlify, --target cloudflare or --target github. Nothing was uploaded."
   exit 1
 }
 if ($ONE_PAGE -and -not (Test-Path -LiteralPath (Join-Path $ONE_PAGE 'index.html') -PathType Leaf)) {
@@ -1145,8 +1212,14 @@ if ($ONE_PAGE -and -not (Test-Path -LiteralPath (Join-Path $ONE_PAGE 'index.html
   exit 1
 }
 
-if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare') {
-  Write-Host ("Unknown deploy target '{0}'. Use netlify or cloudflare." -f $TARGET)
+if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare' -and $TARGET -ne 'github') {
+  Write-Host ("Unknown deploy target '{0}'. Use netlify, cloudflare or github." -f $TARGET)
+  exit 1
+}
+
+if (($PUT_BACK_VERSION -or $REPLACING_VERSION) -and
+    ($TARGET -ne 'github' -or $TO_FOLDER -or -not $PUT_BACK_VERSION -or -not $REPLACING_VERSION -or -not $KEEP_REPLACED_IN)) {
+  Write-Host "--put-back-version, --replacing and --keep-replaced-in go together, with --target github. Nothing was uploaded."
   exit 1
 }
 
@@ -1166,6 +1239,9 @@ if ($PLANS_MODE) {
   if ($TO_FOLDER) { Stop-PlanFlags "Unit plans are shared through Cloudflare Pages, not to a folder." }
   if ($TARGET_WAS_GIVEN -and $TARGET -eq 'netlify') {
     Stop-PlanFlags "Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password."
+  }
+  if ($TARGET_WAS_GIVEN -and $TARGET -eq 'github') {
+    Stop-PlanFlags "Unit plans are shared through Cloudflare Pages only, because GitHub Pages cannot ask for a password."
   }
   if ($PLAN_PROTECT -and $PLAN_REMOVE_PASSWORD) { Stop-PlanFlags "--protect and --remove-password cannot be given together." }
   if ($PLAN_STOP -and $planShares) { Stop-PlanFlags "--stop-sharing cannot be given with a flag that shares." }
@@ -1311,6 +1387,7 @@ if (Test-Path -LiteralPath $referenceCfg -PathType Leaf) {
 # windows-app/test_launcher_rules.ps1:
 #   deploy_target absent, "", null or "netlify" -> Netlify
 #   "cloudflare_pages"                         -> --target cloudflare
+#   "github_pages"                             -> --target github
 #   "local_folder"                             -> --to-folder deploy_folder_path
 # and each additional_deploy_targets entry is deployed after it, one leg each,
 # by running this script again with that leg's flag - the app's own shape
@@ -1359,10 +1436,12 @@ function Get-SavedDestinations([string]$Text, [string]$Course) {
     $path = ([string]$pair[1]).Replace("`t", ' ').Replace("`r", ' ').Replace("`n", ' ')
     $words = 'Netlify'
     if ($kind -ceq 'cloudflare_pages') { $words = 'Cloudflare Pages' }
+    elseif ($kind -ceq 'github_pages') { $words = 'GitHub Pages' }
     elseif ($kind -ceq 'local_folder') { $words = 'a folder on this computer' }
     $flags = @(); $refusal = $null
     if ($kind -ceq 'netlify') { $flags = @('--target', 'netlify') }
     elseif ($kind -ceq 'cloudflare_pages') { $flags = @('--target', 'cloudflare') }
+    elseif ($kind -ceq 'github_pages') { $flags = @('--target', 'github') }
     elseif ($kind -ceq 'local_folder') {
       if (-not $path) { $refusal = ("{0} deploys to a folder on this computer, but no folder is chosen in its settings." -f $Course) }
       else { $flags = @('--to-folder', $path) }
@@ -1382,7 +1461,7 @@ if (-not $PLANS_MODE -and -not $TARGET_WAS_GIVEN -and -not $TO_FOLDER -and (Test
   if ($null -eq $legs -or @($legs).Count -eq 0) {
     Write-Host ""
     Write-Host ("Plantoir could not read where {0} deploys from its settings." -f $COURSE_CODE)
-    Write-Host "   Nothing was deployed. Choose one with --target netlify or --target cloudflare."
+    Write-Host "   Nothing was deployed. Choose one with --target netlify, --target cloudflare or --target github."
     Write-Host ""
     exit 1
   }
@@ -1433,6 +1512,7 @@ if (-not $PLANS_MODE -and -not $TARGET_WAS_GIVEN -and -not $TO_FOLDER -and (Test
     exit 1
   }
   if ($only.Kind -ceq 'cloudflare_pages') { $TARGET = 'cloudflare' }
+  elseif ($only.Kind -ceq 'github_pages') { $TARGET = 'github' }
   elseif ($only.Kind -ceq 'local_folder') { $TO_FOLDER = $only.Path }
   else { $TARGET = 'netlify' }
   # Not for --reset-token or --logout, which deploy nothing (#799's fixes
@@ -2352,8 +2432,9 @@ try {
 if (-not $RESET_TOKEN -and -not $PLANS_MODE) { Enter-WorkLeases $COURSE_CODE ([string]$SECTION_NUM) $env:PLANTOIR_LEASES_HELD_BY }
 
 # BEGIN Built site looked for
-# The one page (#1071 D4c) needs no built site, so none is looked for (deploy.sh's same skip).
-if (-not $PLANS_MODE -and -not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
+# The one page (#1071 D4c) and a version put back (#669) need no built site, so
+# none is looked for (deploy.sh's same skip).
+if (-not $PLANS_MODE -and -not $ONE_PAGE -and -not $PUT_BACK_VERSION -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
   Write-Host "Section directory not found on host:"
   Write-Host " $SECTION_DIR_HOST"
   Write-Host ""
@@ -2371,7 +2452,7 @@ if (-not $PLANS_MODE -and -not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECT
 }
 
 $builtFound = $false
-if ($PLANS_MODE -or $ONE_PAGE) { $builtFound = $true }
+if ($PLANS_MODE -or $ONE_PAGE -or $PUT_BACK_VERSION) { $builtFound = $true }
 for ($i = 0; $i -lt 10 -and -not $builtFound; $i++) {
   if ((Test-Path -LiteralPath $PUBLIC_DIR_HOST) -and (Get-ChildItem -LiteralPath $PUBLIC_DIR_HOST -Force | Select-Object -First 1)) {
     $builtFound = $true
@@ -2466,6 +2547,13 @@ if ($RESET_TOKEN -and $TARGET -eq 'cloudflare') {
   Write-Host "Clearing saved Cloudflare token from Windows Credential Manager..."
   Remove-CfTokenInCredMan
   Remove-CfAccountInCredMan
+  Write-Host "Done. Next deploy will ask for a new token."
+  exit 0
+}
+
+if ($RESET_TOKEN -and $TARGET -eq 'github') {
+  Write-Host "Clearing saved GitHub token from Windows Credential Manager..."
+  Remove-GitHubTokenInCredMan
   Write-Host "Done. Next deploy will ask for a new token."
   exit 0
 }
@@ -2598,6 +2686,85 @@ this computer.
     Write-Host "Saved token to Windows Credential Manager (target: $CF_KEY_TARGET)."
   }
   Write-TokenEnd $CF_TOKEN_ENDS
+}
+
+# GitHub (#669): the same order and the same rules as the other two. A
+# character outside ASCII is a character code: this file has no byte-order mark.
+$GITHUB_TOKEN_FOR_THIS_DEPLOY = ''
+if ($TARGET -eq 'github') {
+  $GITHUB_TOKEN_FOR_THIS_DEPLOY = Get-GitHubTokenFromCredMan
+  if ($GITHUB_TOKEN_FOR_THIS_DEPLOY) {
+    # Cleared only when GitHub SAYS no, as the other two are (#705).
+    switch (Get-SavedTokenAnswer 'github' $GITHUB_TOKEN_FOR_THIS_DEPLOY) {
+      'accepted' { }
+      'refused' {
+        Write-Host "The saved GitHub token no longer works, so it has been cleared."
+        Remove-GitHubTokenInCredMan
+        $GITHUB_TOKEN_FOR_THIS_DEPLOY = ''
+      }
+      default {
+        Write-Host "Plantoir could not reach GitHub to check the saved token, so this section was not deployed there."
+        Write-Host "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+        exit 1
+      }
+    }
+  }
+  if (-not $GITHUB_TOKEN_FOR_THIS_DEPLOY) {
+    Assert-NotKeptInSettings 'GitHub token'
+    # The sheet's words: contracts/shared-rules.json -> githubPages.words.
+    $apostrophe = [string][char]0x2019; $open = [string][char]0x201C; $close = [string][char]0x201D
+    $today = Get-Date
+    $tokenLink = Get-GitHubTokenLink $today
+    $tokenEnds = Get-GitHubTokenEndWords $today
+@"
+Add your GitHub token
+
+GitHub keeps each class website in a repository, its word for a folder of
+files. This token lets Plantoir make them for you.
+
+The website${apostrophe}s files can be seen by anyone on GitHub. A page you hide later
+may still be found there.
+
+This token can also read, change or delete any other repository you own,
+private ones too. Keep it private, as you would a password.
+
+  1. Open this page, and sign in if you are asked to:
+     $tokenLink
+     Most of the form is already filled in, with an end date
+     $tokenEnds. After that date, deploys stop until you make a new
+     token.
+  2. Under ${open}Repository access${close}, choose ${open}All repositories${close}.
+  3. Choose ${open}Generate token${close}.
+  4. Copy the long code GitHub shows you before you leave that page.
+  5. Paste it below. Nothing appears as you paste; that is normal.
+"@ | Out-Host
+    $plain = Read-PastedToken githubToken "Paste GitHub token"
+    # The paste rule (#696, deployTokens.paste) before anything is sent.
+    $tidied = Get-TidiedToken $plain
+    $plain = $null
+    if ($tidied.Problem) { Write-TokenNotSaved $tidied.Problem 'GitHub'; exit 1 }
+    switch (Get-SavedTokenAnswer 'github' $tidied.Token) {
+      'accepted' { }
+      'refused' {
+        Write-Host "GitHub did not accept that token. Nothing was saved."
+        exit 1
+      }
+      default { Write-TokenNotSaved 'tokenNotChecked' 'GitHub'; exit 1 }
+    }
+    Stop-WhenThePastedTokenCannotReach 'github' $tidied.Token ''
+    if (-not (Save-DeployToken 'github' $tidied.Token)) { Write-TokenNotSaved 'couldNotSave' 'GitHub'; exit 1 }
+    $GITHUB_TOKEN_FOR_THIS_DEPLOY = $tidied.Token
+    $tidied = $null
+    Write-Host "Saved token to Windows Credential Manager (target: $GITHUB_KEY_TARGET)."
+  }
+  # Where the website this deploy replaces is kept: deploy.py runs on this PC
+  # itself, so any folder will do. A partly written one keeps nothing, as for a
+  # folder deploy, and puts nothing back.
+  if ($KEEP_REPLACED_IN) { $KEEP_REPLACED_IN = Resolve-PublishFolder $KEEP_REPLACED_IN $ScriptDir }
+  if (-not $KEEP_REPLACED_IN -and $PUT_BACK_VERSION) {
+    Write-Host "--keep-replaced-in needs the folder's full location. Nothing was uploaded."
+    exit 1
+  }
 }
 
 $TOKEN = ''
@@ -2936,12 +3103,14 @@ if ($NATIVE_RUNTIME) {
   # build and its node processes never inherit one (#799; the reasons for
   # this place, and for two call sites, are above Invoke-BuildFirstWhenAsked).
   # --reset-token and --logout have exited above, after clearing the token,
-  # and never reach this upload. The one page (#1071 D4c) is never built for.
-  if (-not $ONE_PAGE) { Invoke-BuildFirstWhenAsked $py }
+  # and never reach this upload. The one page (#1071 D4c) and a version put
+  # back (#669) are never built for.
+  if (-not $ONE_PAGE -and -not $PUT_BACK_VERSION) { Invoke-BuildFirstWhenAsked $py }
   $env:HOST_TZ_OFFSET = $HOST_TZ_OFFSET
   Write-Host ("Deploying {0} S{1} from this PC ..." -f $COURSE_CODE, $SECTION_NUM)
   $deployArgs = @('--host-os','windows')
   if ($TARGET -eq 'cloudflare') { $deployArgs += @('--target','cloudflare') }
+  if ($TARGET -eq 'github') { $deployArgs += @('--target','github') }
   $deployArgs += @('--course', $COURSE_CODE, '--section', $SECTION_NUM)
   if ($DIAGNOSE)  { $deployArgs += $DIAGNOSE }
   # PARSING the flag is not enough - it has to reach the Python child, which is
@@ -2953,12 +3122,17 @@ if ($NATIVE_RUNTIME) {
   if ($ONE_PAGE) { $deployArgs += @('--one-page', $ONE_PAGE) }
   # The report file (#1097) the same way: deploy.py builds again for its address.
   if ($REPORT_PREFLIGHT_CHANGES) { $deployArgs += @('--report-preflight-changes', $REPORT_PREFLIGHT_CHANGES) }
+  # GitHub Pages (#669): the kept website, and which version to send again.
+  if ($TARGET -eq 'github' -and $KEEP_REPLACED_IN) { $deployArgs += @('--keep-replaced-in', $KEEP_REPLACED_IN) }
+  if ($PUT_BACK_VERSION) { $deployArgs += @('--put-back-version', $PUT_BACK_VERSION, '--replacing', $REPLACING_VERSION) }
   # The token rides the child's environment, never a command line: process
   # environments are not persisted anywhere, and wrangler itself reads
   # CLOUDFLARE_API_TOKEN this way.
   if ($TARGET -eq 'cloudflare') {
     $env:CLOUDFLARE_API_TOKEN = $CF_TOKEN
     if ($CF_ACCOUNT) { $env:CLOUDFLARE_ACCOUNT_ID = $CF_ACCOUNT }
+  } elseif ($TARGET -eq 'github') {
+    $env:GITHUB_PAGES_TOKEN = $GITHUB_TOKEN_FOR_THIS_DEPLOY
   } else {
     $env:NETLIFY_AUTH_TOKEN = $TOKEN
   }
@@ -2967,6 +3141,7 @@ if ($NATIVE_RUNTIME) {
   $env:NETLIFY_AUTH_TOKEN = $null
   $env:CLOUDFLARE_API_TOKEN = $null
   $env:CLOUDFLARE_ACCOUNT_ID = $null
+  $env:GITHUB_PAGES_TOKEN = $null
   exit $nativeExit
 }
 # END Native deploy run

@@ -15,7 +15,7 @@ nonisolated enum UndoDeployStep {
 
     /// The destinations a `website` op names: the web hosts. A folder leg
     /// is a `folderDeploy` op, never a `website` one.
-    static let webHosts: [String] = ["netlify", "cloudflare_pages"]
+    static let webHosts: [String] = ["netlify", "cloudflare_pages", "github_pages"]
 
     /// How long Netlify keeps an earlier version on the free plan, in days
     /// (the design's premise check: "By default, Netlify will delete
@@ -28,7 +28,7 @@ nonisolated enum UndoDeployStep {
 
     /// Russell's words, letter for letter (Round 9 Q2 and Q3; Round 12 R1),
     /// as `undo.deployStep.words` holds them. `{number}` is the section's
-    /// number, `{host}` Netlify or Cloudflare. UndoWebsiteOpFormatTests
+    /// number, `{host}` Netlify, Cloudflare or GitHub. UndoWebsiteOpFormatTests
     /// checks each against the contract.
     static let words: [String: String] = [
         "undoGreyedNoInternet": "Connect to the internet to undo this deploy.",
@@ -119,10 +119,11 @@ nonisolated enum UndoDeployStep {
 
     /// A `website` op as `undoJournal.opKinds.external` defines it: the
     /// target `<course>/section<N>/<web host>`; `after` the version the
-    /// deploy made live, `{site, version}` for Netlify and
-    /// `{project, version}` for Cloudflare Pages; `before` the same shape,
-    /// null for a first deploy, or "unknown"; `beforeCreated` on Netlify
-    /// alone.
+    /// deploy made live, `{site, version}` for Netlify,
+    /// `{project, version}` for Cloudflare Pages and `{repository, version}`
+    /// for GitHub Pages; `before` the same shape, null for a first deploy, or
+    /// "unknown"; `beforeCreated` on Netlify alone, and `keptIn` on GitHub
+    /// Pages, always and alone (#669).
     static func shapeIsKnown(_ op: UndoOp) -> Bool {
         guard op.path == nil, let target = op.target, isWebsiteTarget(target) else {
             return false
@@ -148,7 +149,7 @@ nonisolated enum UndoDeployStep {
         if !webHosts.contains(host) {
             return false
         }
-        let siteKey: String = host == "netlify" ? "site" : "project"
+        let siteKey: String = siteKey(host)
         guard let after = op.valueAfter, isAVersion(after, siteKey: siteKey) else {
             return false
         }
@@ -161,10 +162,29 @@ nonisolated enum UndoDeployStep {
         if op.beforeCreated != nil && host != "netlify" {
             return false
         }
+        if host == "github_pages" {
+            guard let keptIn = op.keptIn, UndoOp.isAPlainRelativePath(keptIn), UndoHeldByZip.isInTheHeldPlace(keptIn) else {
+                return false
+            }
+        } else if op.keptIn != nil {
+            return false
+        }
         return true
     }
 
-    /// `{site, version}` (or `{project, version}`): exactly those two
+    /// The member a version names its site by, for each web host.
+    static func siteKey(_ destination: String) -> String {
+        switch destination {
+        case "netlify":
+            return "site"
+        case "github_pages":
+            return "repository"
+        default:
+            return "project"
+        }
+    }
+
+    /// `{site, version}` (or the host's own member): exactly those two
     /// members, each a non-empty string.
     static func isAVersion(_ value: UndoJSON, siteKey: String) -> Bool {
         guard case .object(let members) = value, members.count == 2 else {
@@ -281,6 +301,19 @@ nonisolated enum UndoDeployStep {
         return nil
     }
 
+    /// The course code a `website:` target names, or nil.
+    static func courseCode(ofTarget target: String) -> String? {
+        if !isWebsiteTarget(target) {
+            return nil
+        }
+        let name: String = String(target.dropFirst(family.count + 1))
+        let parts: [Substring] = name.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 3 || parts[0].isEmpty {
+            return nil
+        }
+        return String(parts[0])
+    }
+
     /// The section number a `website:` target names (`section<N>`), or nil.
     static func sectionNumber(ofTarget target: String) -> Int? {
         if !isWebsiteTarget(target) {
@@ -341,6 +374,9 @@ nonisolated enum UndoDeployStep {
     static func hostName(_ destination: String) -> String {
         if destination == "netlify" {
             return "Netlify"
+        }
+        if destination == "github_pages" {
+            return "GitHub"
         }
         return "Cloudflare"
     }

@@ -248,7 +248,7 @@ public static class ReferenceCopier
     public static void ReleaseSiteMarkers(string folder, DateTime? moment = null)
     {
         string stamp = DateText.Invariant(moment ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
-        foreach (string markers in new[] { ".netlify_sites", ".cloudflare_sites" })
+        foreach (string markers in DeployCommand.MarkerFolderNames)
         {
             string directory = Path.Combine(folder, markers);
             if (!Directory.Exists(directory)) continue;

@@ -175,6 +175,17 @@ final class AppRulesContractTests: XCTestCase {
             }
         }
 
+        // What a deploy to GitHub Pages prints is in the contract, and
+        // `deploy.py` reads it there (#669).
+        let gitHubPages: [String: Any] = try SharedRulesContractTests.section("githubPages")
+        let progress: [String: String] = try XCTUnwrap(gitHubPages["progress"] as? [String: String])
+        func isInADeployToGitHub(_ marker: String) -> Bool {
+            for (key, line) in progress where key != "note" && line.contains(marker) {
+                return true
+            }
+            return false
+        }
+
         for marker in seen.sorted() {
             let origin: String = try XCTUnwrap(
                 origins[marker],
@@ -184,7 +195,8 @@ final class AppRulesContractTests: XCTestCase {
             switch origin {
             case "shared-python":
                 XCTAssertTrue(
-                    AppRulesContractTests.text(marker, appearsUnder: repository.appendingPathComponent("scripts")),
+                    AppRulesContractTests.text(marker, appearsUnder: repository.appendingPathComponent("scripts"))
+                        || isInADeployToGitHub(marker),
                     "\"\(marker)\" is classified as shared Python and is not printed by anything in "
                     + "scripts/ — so Windows would be told to match a string that no longer exists."
                 )
@@ -796,6 +808,7 @@ final class AppRulesContractTests: XCTestCase {
         XCTAssertEqual(CredentialRequest.matching("Paste Netlify access token:")?.name, "netlifyToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Netlify token:")?.name, "netlifyToken")
         XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare API token:")?.name, "cloudflareToken")
+        XCTAssertEqual(CredentialRequest.matching("Paste your GitHub token:")?.name, "githubToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare token:")?.name, "cloudflareToken")
         XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare Account ID:")?.name, "cloudflareAccountID")
         XCTAssertEqual(CredentialRequest.matching("First time setup... what is your last name? (letters only):")?.name, "teacherSurname")
@@ -821,11 +834,12 @@ final class AppRulesContractTests: XCTestCase {
             let request: CredentialRequest = try XCTUnwrap(found, "No credential request named \(name)")
             XCTAssertEqual(request.isSecret, try XCTUnwrap(testCase["expectSecret"] as? Bool), name)
             let expectLink: String = try XCTUnwrap(testCase["expectLink"] as? String)
-            XCTAssertEqual(
-                request.linkAddress?.absoluteString ?? "",
-                expectLink,
-                name
-            )
+            let address: String = request.linkAddress?.absoluteString ?? ""
+            if testCase["linkIsTheStartOf"] == nil {
+                XCTAssertEqual(address, expectLink, name)
+            } else {
+                XCTAssertTrue(address.hasPrefix(expectLink + "?"), name)
+            }
             XCTAssertFalse(request.title.isEmpty, name)
             XCTAssertFalse(request.explanation.isEmpty, name)
             XCTAssertFalse(request.fieldLabel.isEmpty, name)
@@ -837,6 +851,20 @@ final class AppRulesContractTests: XCTestCase {
         let readout: [String: Any] = try XCTUnwrap(rules["credentialRequests"] as? [String: Any])
         let written: [[String: Any]] = try XCTUnwrap(readout["requests"] as? [[String: Any]])
         XCTAssertEqual(written.count, CredentialRequest.all.count)
+    }
+
+    /// The rest of GitHub's address is worked out from the day's date (#669),
+    /// so the readout gives only its start and is the same on every day.
+    func testTheReadoutGivesOnlyTheStartOfGitHubsAddress() throws {
+        let readout: [String: Any] = try XCTUnwrap(
+            AppRulesContract.generated()["credentialRequests"] as? [String: Any]
+        )
+        for request in try XCTUnwrap(readout["requests"] as? [[String: Any]]) where request["name"] as? String == "githubToken" {
+            XCTAssertEqual(request["linkAddress"] as? String, GitHubTokenLink.base)
+            XCTAssertEqual(request["steps"] as? [String], CredentialRequest.githubTokenSteps(endsInJune: false))
+            return
+        }
+        XCTFail("the readout has no GitHub token")
     }
 
     /// The help variant exists to be opened from a FORM, possibly before any

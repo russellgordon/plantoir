@@ -577,7 +577,7 @@ foreach ($launcher in @('preview.ps1', 'deploy.ps1')) {
 # contract's, so neither side's table can drift from the other.
 Import-LauncherFunctions (Join-Path $repo 'deploy.ps1') @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Invoke-TokenCheck', 'Get-SavedDestinations')
 $tokenRules = $appRules.savedTokenCheck
-foreach ($service in @('cloudflare', 'netlify')) {
+foreach ($service in @('cloudflare', 'netlify', 'github')) {
     $carried = Get-TokenCheckPatterns $service
     $written = $tokenRules.services.$service
     Report 'savedTokenCheck.services' "$service url" ($carried.Url -ceq [string]$written.url) "deploy.ps1 asks '$($carried.Url)', the contract '$($written.url)'"
@@ -729,7 +729,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $runtime 'python\python.exe'))) {
         $stubbed = $source
         foreach ($pair in @(
             @('https://api.cloudflare.com/client/v4/user/tokens/verify', $null),
-            @('https://api.netlify.com/api/v1/user', $null))) {
+            @('https://api.netlify.com/api/v1/user', $null),
+            @('https://api.github.com/user', $null))) {
             Report 'realDeploy' ("deploy.ps1 still asks " + $pair[0]) ($stubbed.Contains("Url = '" + $pair[0] + "'")) 'the URL moved, so the stub below proves nothing'
             $stubbed = $stubbed.Replace("Url = '" + $pair[0] + "'", "Url = `$env:TOKEN_CHECK_STUB_URL")
         }
@@ -743,6 +744,9 @@ function Get-TokenFromCredMan { 'stub-token-never-leaves-this-test' }
 function Remove-TokenInCredMan { Write-Host 'CLEARED-THE-NETLIFY-TOKEN' }
 function Set-TokenInCredMan([string]$token) { Write-Host 'WROTE-A-NETLIFY-TOKEN' }
 function Set-CfTokenInCredMan([string]$token) { Write-Host 'WROTE-A-CLOUDFLARE-TOKEN' }
+function Get-GitHubTokenFromCredMan { 'stub-token-never-leaves-this-test' }
+function Remove-GitHubTokenInCredMan { Write-Host 'CLEARED-THE-GITHUB-TOKEN' }
+function Set-GitHubTokenInCredMan([string]$token) { Write-Host 'WROTE-A-GITHUB-TOKEN' }
 # The token check itself, answered by TOKEN_ANSWER_STUB when it is set (the
 # web cases of #799, which must reach the native run); the real function, and
 # so the closed port, otherwise (the #705 cases).
@@ -758,7 +762,7 @@ function Get-SavedTokenAnswer([string]$Service, [string]$Token) { if ($env:TOKEN
         # It says whether a deploy token reached the build (#799, M3): never.
         [IO.File]::WriteAllText((Join-Path $work 'preview.ps1'), @'
 Write-Host ('PREVIEW-WAS-ASKED ' + ($args -join ' '))
-Write-Host ('TOKEN-IN-BUILD=[' + $env:NETLIFY_AUTH_TOKEN + $env:CLOUDFLARE_API_TOKEN + ']')
+Write-Host ('TOKEN-IN-BUILD=[' + $env:NETLIFY_AUTH_TOKEN + $env:CLOUDFLARE_API_TOKEN + $env:GITHUB_PAGES_TOKEN + ']')
 if ($env:PREVIEW_STUB_WRITES) { [IO.File]::WriteAllText($env:PREVIEW_STUB_WRITES, '<html>rebuilt</html>') }
 exit [int]$env:PREVIEW_STUB_EXIT
 '@)
@@ -905,7 +909,7 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
             # deploy token reaches the build (the plan review's M3).
             Set-Settings '{"course_code":"ICS3U"}'
             $env:TOKEN_ANSWER_STUB = 'accepted'
-            foreach ($service in @('netlify', 'cloudflare')) {
+            foreach ($service in @('netlify', 'cloudflare', 'github')) {
                 $env:STAMP_STUB = 'pages'; $env:PREVIEW_STUB_EXIT = '0'
                 $before = @(Get-BuiltLines).Count
                 $run = Invoke-ScratchDeploy @('ICS3U', '1', '--target', $service, '--non-interactive')
@@ -966,6 +970,7 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
             foreach ($r in @(
                 @{ name = 'a Netlify course with --logout'; settings = '{"course_code":"ICS3U","deploy_target":"netlify"}'; args = @('ICS3U', '1', '--logout'); cleared = 'CLEARED-THE-NETLIFY-TOKEN' },
                 @{ name = 'a Cloudflare course with --logout'; settings = '{"course_code":"ICS3U","deploy_target":"cloudflare_pages"}'; args = @('ICS3U', '1', '--logout'); cleared = 'CLEARED-THE-CLOUDFLARE-TOKEN' },
+                @{ name = 'a GitHub Pages course with --logout'; settings = '{"course_code":"ICS3U","deploy_target":"github_pages"}'; args = @('ICS3U', '1', '--logout'); cleared = 'CLEARED-THE-GITHUB-TOKEN' },
                 @{ name = 'a Netlify course with a folder also, with --logout'; settings = ('{"course_code":"ICS3U","deploy_target":"netlify","additional_deploy_targets":[{"type":"local_folder","path":"' + $savedFolder + '"}]}'); args = @('ICS3U', '1', '--logout'); cleared = 'CLEARED-THE-NETLIFY-TOKEN' },
                 @{ name = 'a folder course with --target netlify --logout'; settings = $savedFolderJson; args = @('ICS3U', '1', '--target', 'netlify', '--logout'); cleared = 'CLEARED-THE-NETLIFY-TOKEN' })) {
                 Remove-Item -LiteralPath $savedFolder.Replace('/', '\') -Recurse -Force -ErrorAction SilentlyContinue
@@ -1016,7 +1021,7 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
             # #705: a saved token whose check hears nothing is KEPT: the
             # copy's stand-in token is checked against a closed port.
             Set-Settings '{"course_code":"ICS3U"}'
-            foreach ($service in @('cloudflare', 'netlify')) {
+            foreach ($service in @('cloudflare', 'netlify', 'github')) {
                 $run = Invoke-ScratchDeploy @('ICS3U', '1', '--target', $service, '--non-interactive')
                 $kept = (-not $run.Said.Contains('CLEARED-THE')) -and $run.Said.Contains('to check the saved token, so this section was not deployed there') -and -not $run.Said.Contains('REACHED-THE-WEBSITE-BUILDER')
                 Report 'realDeploy' "a $service token whose check hears nothing is kept" ($kept -and $run.Code -eq 1) ("exit $($run.Code); said: " + $run.Said)
@@ -1028,6 +1033,11 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
             $oneLine = ([string]$destSentences.oneDestination).Replace('{where}', [string]$destSentences.where.cloudflare_pages).Replace('{course}', 'ICS3U')
             $run = Invoke-ScratchDeploy @('ICS3U', '1', '--non-interactive')
             Report 'realDeploy' 'a Cloudflare course with nothing typed deploys to Cloudflare' ($run.Said.Contains($oneLine) -and $run.Said.Contains('could not reach Cloudflare')) ("said: " + $run.Said)
+            Set-Settings '{"course_code":"ICS3U","deploy_target":"github_pages"}'
+            $oneLine = ([string]$destSentences.oneDestination).Replace('{where}', [string]$destSentences.where.github_pages).Replace('{course}', 'ICS3U')
+            $run = Invoke-ScratchDeploy @('ICS3U', '1', '--non-interactive')
+            Report 'realDeploy' 'a GitHub Pages course with nothing typed deploys to GitHub Pages' ($run.Said.Contains($oneLine) -and $run.Said.Contains('could not reach GitHub')) ("said: " + $run.Said)
+            Set-Settings '{"course_code":"ICS3U","deploy_target":"cloudflare_pages"}'
             $run = Invoke-ScratchDeploy @('ICS3U', '1', '--target', 'netlify', '--non-interactive')
             Report 'realDeploy' 'a typed --target wins over the settings' ((-not $run.Said.Contains("settings say")) -and $run.Said.Contains('could not reach Netlify')) ("said: " + $run.Said)
         }
