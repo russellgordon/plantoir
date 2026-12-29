@@ -25,7 +25,7 @@ keywords:
 - rotate
 - phone-stand
 - download a file
-windowsNeedsNoRun: The run is one more key, and only a Mac keyboard has it; Shift and Control are in the table for both.
+windowsNeedsNoRun: The run is one more key, and only a Mac keyboard has it; Shift and Ctrl are in the table for both.
 description: Name an STL or GLB file on a page, and students can turn the model on the class website.
 ---
 A page can hold a 3D model that students turn, tilt and look at closely. You put the model's file in the course and name it on the page. The class website shows it.
@@ -102,8 +102,8 @@ Students can also use a mouse or their fingers on an open model:
 | To do this | With a mouse | On a touch screen |
 |---|---|---|
 | Turn or tilt the model | Drag it | Drag it with one finger |
-| Move the model | Drag it with the right button, or hold Shift or Control while dragging | Drag it with two fingers |
-| Zoom in or out | Hold Control and turn the wheel | Spread two fingers apart, or pinch them together |
+| Move the model | Drag it with the right button, or hold Shift or Ctrl (Control on a Mac) while dragging | Drag it with two fingers |
+| Zoom in or out | Hold Ctrl (Control on a Mac) and turn the wheel | Spread two fingers apart, or pinch them together |
 
 {{mac}}
 Holding Command while dragging moves the model too.
