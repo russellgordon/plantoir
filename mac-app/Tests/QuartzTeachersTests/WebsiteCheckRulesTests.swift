@@ -364,6 +364,24 @@ final class WebsiteCheckRulesTests: XCTestCase {
         XCTAssertEqual(kinds, fromACheck)
     }
 
+    /// The parts of a row (306) say what today's row says, so the two cannot
+    /// drift apart before the Problems tab uses them (#1235).
+    func testTheRowsPartsAreTodaysWords() throws {
+        for (kind, value) in try part("rows") {
+            guard let row = value as? [String: String] else {
+                continue
+            }
+            XCTAssertFalse(try XCTUnwrap(row["name"], kind).isEmpty, kind)
+            XCTAssertFalse(try XCTUnwrap(row["whatWentWrong"], kind).isEmpty, kind)
+            XCTAssertTrue(try XCTUnwrap(row["place"], kind).hasPrefix("{page}"), kind)
+            var detail: String = try XCTUnwrap(row["whatToDo"], kind)
+            if let cause = row["likelyCause"] {
+                detail = cause + " " + detail
+            }
+            XCTAssertEqual(detail, row["detail"], kind)
+        }
+    }
+
     func testARowNamesWhatIsWrongAndTheFrontPageByItsName() throws {
         let line: WebsiteCheckItem = WebsiteCheckItem(
             kind: "sketchLine", number: 1, state: "broken", line: 2, text: "Cirle(A, 3)"

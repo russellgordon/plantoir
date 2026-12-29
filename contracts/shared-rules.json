@@ -50041,66 +50041,115 @@
       ]
     },
     "rows": {
-      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt. Never fixable.",
+      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt. Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), for the Problems tab's next drawing (#1235): no app shows them yet. `detail` is the likely cause and what to do, one after the other. `name` is wording in the page's style, shown to Russell with #1235's words.",
       "sketchNotOpenOnTheWebsite": {
         "judged": "sketch",
         "item": "“{page}”, sketch {number}: it did not open on the website.",
         "sentence": "A GeoGebra sketch on “{page}” in {course} Section {section} did not open on the website.",
-        "detail": "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again."
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again.",
+        "name": "Did not open on the website",
+        "place": "{page}, sketch {number}",
+        "whatWentWrong": "A GeoGebra sketch did not open on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the sketch is missing there too, deploy the section again."
       },
       "sketchLineNotUnderstood": {
         "judged": "sketchLine",
         "item": "“{page}”, sketch {number}, line {line}: GeoGebra did not understand “{text}”.",
         "sentence": "GeoGebra did not understand a line of a sketch on “{page}” in {course} Section {section}.",
-        "detail": "Correct the line in your notes, then deploy the section again."
+        "detail": "Correct the line in your notes, then deploy the section again.",
+        "name": "A line GeoGebra did not understand",
+        "place": "{page}, sketch {number}, line {line}",
+        "whatWentWrong": "GeoGebra did not understand “{text}”.",
+        "whatToDo": "Correct the line in your notes, then deploy the section again."
       },
       "simulationNotStartedOnTheWebsite": {
         "judged": "simulation",
         "item": "“{page}”, simulation {number}: it did not start on the website.",
         "sentence": "A science simulation on “{page}” in {course} Section {section} did not start on the website.",
-        "detail": "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again."
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again.",
+        "name": "Did not start on the website",
+        "place": "{page}, simulation {number}",
+        "whatWentWrong": "A science simulation did not start on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the simulation does not start there either, deploy the section again."
       },
       "codeNotStartedOnTheWebsite": {
         "judged": "code",
         "item": "“{page}”: {language} did not start on the website, so its programs cannot run.",
         "sentence": "{language} did not start on “{page}” in {course} Section {section}.",
-        "detail": "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again."
+        "detail": "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again.",
+        "name": "{language} did not start on the website",
+        "place": "{page}",
+        "whatWentWrong": "{language} did not start on the website, so its programs cannot run.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website and press Run. If nothing happens there either, deploy the section again."
       },
       "diagramNotDrawnOnTheWebsite": {
         "judged": "diagram",
         "item": "“{page}”, diagram {number}: it was not drawn on the website.",
         "sentence": "A diagram on “{page}” in {course} Section {section} was not drawn on the website.",
-        "detail": "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."
+        "detail": "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again.",
+        "name": "Not drawn on the website",
+        "place": "{page}, diagram {number}",
+        "whatWentWrong": "A diagram was not drawn on the website.",
+        "likelyCause": "Part of the page may not have arrived, or the diagram may have a typing mistake.",
+        "whatToDo": "Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."
       },
       "graphNotDrawnOnTheWebsite": {
         "judged": "graph",
         "item": "“{page}”, graph {number}: it was not drawn on the website.",
         "sentence": "A graph on “{page}” in {course} Section {section} was not drawn on the website.",
-        "detail": "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again."
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again.",
+        "name": "Not drawn on the website",
+        "place": "{page}, graph {number}",
+        "whatWentWrong": "A graph was not drawn on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the graph is missing there too, deploy the section again."
       },
       "questionNotAnsweredOnTheWebsite": {
         "judged": "question",
         "item": "“{page}”, question {number}: it could not be answered on the website.",
         "sentence": "A self-check question on “{page}” in {course} Section {section} could not be answered on the website.",
-        "detail": "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again."
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again.",
+        "name": "Could not be answered on the website",
+        "place": "{page}, question {number}",
+        "whatWentWrong": "A self-check question could not be answered on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the question does not work there either, deploy the section again."
       },
       "mathematicsNotShownOnTheWebsite": {
         "judged": "mathematics",
         "item": "“{page}”: some mathematics did not show properly on the website.",
         "sentence": "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
-        "detail": "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."
+        "detail": "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again.",
+        "name": "Did not show properly on the website",
+        "place": "{page}",
+        "whatWentWrong": "Some mathematics did not show properly on the website.",
+        "likelyCause": "The mathematics may have a typing mistake, or use a command the website does not know.",
+        "whatToDo": "Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."
       },
       "pictureMissingOnTheWebsite": {
         "judged": "picture",
         "item": "“{page}”, picture {number}: it is missing from the website.",
         "sentence": "A picture on “{page}” in {course} Section {section} is missing from the website.",
-        "detail": "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again."
+        "detail": "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again.",
+        "name": "Missing from the website",
+        "place": "{page}, picture {number}",
+        "whatWentWrong": "A picture is missing from the website.",
+        "likelyCause": "The picture may have been moved or renamed.",
+        "whatToDo": "Check that it shows in your notes, then deploy the section again."
       },
       "videoNotLoadedOnTheWebsite": {
         "judged": "video",
         "item": "“{page}”: the {host} video did not load.",
         "sentence": "A {host} video on “{page}” in {course} Section {section} did not load.",
-        "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+        "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
+        "name": "The {host} video did not load",
+        "place": "{page}",
+        "whatWentWrong": "A {host} video did not load.",
+        "likelyCause": "The video’s owner may have removed it.",
+        "whatToDo": "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
       }
     },
     "trail": "One 'website checked' line for each check that finished, was cancelled or could not reach the website: counts and kinds, never a page or an address."
