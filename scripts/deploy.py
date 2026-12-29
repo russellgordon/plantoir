@@ -1099,7 +1099,8 @@ def record_cloudflare_deploy(course_dir: Path, section: str | int, version: str 
     """Write in the section's Cloudflare record what this upload put up and
     what it replaced (file-formats.json -> firstDeployMarkers.deploys). Never
     stops a deploy: one not written down only puts the deleting off."""
-    if not version:
+    # Cloudflare still naming the old version as live says nothing of the new.
+    if not version or version == replaced:
         return
     try:
         marker = load_cloudflare_marker(course_dir, section)
@@ -1247,7 +1248,9 @@ def delete_old_cloudflare_versions(course_dir: Path, section: str | int, account
             except Exception:
                 # Refused, or out of time: tried again after the next deploy.
                 continue
-    except Exception:
+    except (Exception, KeyboardInterrupt):
+        # A Cancel too: the deploy has gone out, and ending 130 here would
+        # have the app count it as not deployed, with no step for Undo.
         return
 
 def deployment_id_wrangler_wrote(output_path: str):

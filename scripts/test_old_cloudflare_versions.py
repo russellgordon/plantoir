@@ -17,6 +17,7 @@ Run with:
 
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import sys
@@ -34,8 +35,17 @@ import contracts  # noqa: E402
 import deploy  # noqa: E402
 import toolchain_paths  # noqa: E402
 
+try:
+    import pty
+    HAS_A_TERMINAL = True
+except ImportError:
+    # Windows, which runs deploy.ps1.
+    HAS_A_TERMINAL = False
+
 PROJECT = "/accounts/an-account/pages/projects/ics4u-s1"
-TODAY = dt.datetime(2026, 12, 28, 15, 0, 0, tzinfo=dt.timezone.utc)
+# Long past, so a choice made by this computer's clock and not by Cloudflare's
+# dates finds every version old.
+TODAY = dt.datetime(2026, 3, 2, 15, 0, 0, tzinfo=dt.timezone.utc)
 
 
 def made(identifier: str, days_ago: float) -> dict:
@@ -182,6 +192,7 @@ class AfterADeploy(ADeployThroughMain):
         self.assertNotIn("API error", output)
         fake.refused = set()
         fake.versions.pop(0)
+        fake.live = "yesterday"
         self.save_project([("yesterday", "october")])
         self.deploy_with(fake)
         self.assertEqual(fake.deleted, ["september", "august"])
@@ -224,6 +235,35 @@ class AfterADeploy(ADeployThroughMain):
         # Ten seconds: two pages of the list, the live version, seven deletes.
         self.assertEqual(len(fake.deleted), 7)
 
+    def test_a_cancel_after_the_website_has_gone_out_leaves_the_deploy_done(self):
+        self.save_project([("yesterday", "october")])
+        fake = FakeCloudflare([made("yesterday", 1), made("september", 90)], "yesterday")
+
+        def cancelled_at_the_list(method, path, token, payload=None, timeout=None):
+            if "/deployments" in path:
+                raise KeyboardInterrupt()
+            return fake(method, path, token, payload, timeout)
+
+        # deploy_with expects the program to end 0.
+        try:
+            output = self.deploy_with(fake, [mock.patch.object(deploy, "cloudflare_api", cancelled_at_the_list)])
+        except KeyboardInterrupt:
+            self.fail("the Cancel ended a deploy that had gone out")
+        self.assertEqual(the_one_line(self, output)["after"], "cf-new")
+        self.assertEqual(fake.deleted, [])
+
+    def test_nothing_is_deleted_when_cloudflare_names_no_live_version(self):
+        self.save_project([("yesterday", "october")])
+        fake = FakeCloudflare([made("yesterday", 1), made("september", 90)], "yesterday")
+
+        def none_live_after_the_upload(method, path, token, payload=None, timeout=None):
+            if path == PROJECT and fake.live == "cf-new":
+                return {"name": "ics4u-s1", "canonical_deployment": None}
+            return fake(method, path, token, payload, timeout)
+
+        self.deploy_with(fake, [mock.patch.object(deploy, "cloudflare_api", none_live_after_the_upload)])
+        self.assertEqual(fake.deleted, [])
+
     def test_a_deploy_that_fails_deletes_nothing(self):
         self.save_project([("yesterday", "october")])
         fake = FakeCloudflare([made("yesterday", 1), made("september", 90)], "yesterday")
@@ -250,6 +290,12 @@ class AfterADeploy(ADeployThroughMain):
         for file in (self.course / ".cloudflare_sites").iterdir():
             names.append(file.name)
         self.assertEqual(names, ["section1.json"])
+
+    def test_the_old_version_read_as_the_new_one_is_not_written_down(self):
+        self.save_project([("september", "august"), ("yesterday", "september")])
+        deploy.record_cloudflare_deploy(self.course, "1", "yesterday", "yesterday")
+        self.assertEqual(self.deploys_recorded(), [{"version": "september", "replaced": "august"},
+                                                   {"version": "yesterday", "replaced": "september"}])
 
     def test_a_deploy_too_old_to_matter_leaves_the_record(self):
         self.save_project([("september", None), ("yesterday", "september")])
@@ -283,6 +329,50 @@ class AfterADeploy(ADeployThroughMain):
                                made("august", 120)], "yesterday")
         self.deploy_with(fake, [mock.patch.object(toolchain_paths, "CONTRACTS_DIR", folder)])
         self.assertEqual(fake.deleted, ["august"])
+
+
+@unittest.skipUnless(HAS_A_TERMINAL and shutil.which("dash"), "needs a terminal and dash, the website builder's shell")
+class ACancelReachesTheLaunchersShellToo(unittest.TestCase):
+    """deploy.sh runs the Python through a shell in the website builder, and a
+    Cancel is given to both. The deploy's end is the Python's to say."""
+
+    def test_the_deploy_ends_as_the_python_does(self):
+        launcher = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        start = launcher.rindex('sh -lc "$TAKE_THE_TOKEN"\'') + len('sh -lc "$TAKE_THE_TOKEN"\'')
+        end = launcher.index("\n  '", start) + len("\n  ")
+        command = launcher[start:end]
+        command = command.replace("\"'\"$COURSE_CODE\"'\"", '"ICS4U"').replace("'\"$SECTION_NUM\"'", "1")
+        self.assertNotIn("'\"$", command, "every piece deploy.sh fills in is filled in here")
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        # Stands in for python3: deploy.py that has taken a Cancel and ends well.
+        stand_in = folder / "python3"
+        stand_in.write_text(f"#!{sys.executable}\n"
+                            "import os, time\n"
+                            "try:\n"
+                            "    print('ready ' + os.environ['CLOUDFLARE_API_TOKEN'], flush=True)\n"
+                            "    time.sleep(20)\n"
+                            "except KeyboardInterrupt:\n"
+                            "    pass\n", encoding="utf-8")
+        stand_in.chmod(0o755)
+        environment = {"PATH": f"{folder}:/usr/bin:/bin", "TARGET": "cloudflare", "CF_ACCOUNT": "an-account"}
+        child, terminal = pty.fork()
+        if child == 0:
+            os.execve(shutil.which("dash"), ["dash", "-c", "tok=a-token\n" + command], environment)
+        said = b""
+        try:
+            while b"ready a-token" not in said:
+                said += os.read(terminal, 1000)
+            os.write(terminal, b"\x03")
+            while os.read(terminal, 1000):
+                pass
+        except OSError:
+            # The terminal closes when the last program on it ends.
+            pass
+        status = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+        os.close(terminal)
+        self.assertIn(b"ready a-token", said)
+        self.assertEqual(status, 0)
 
 
 class BothAppsReachBackAsFarAsTheContractSays(unittest.TestCase):

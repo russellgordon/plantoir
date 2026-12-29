@@ -2128,9 +2128,15 @@ holds both apps' Undo constants to the same key.
   month after a section's first deploy with 2.0.0.
 - **"Now" is the date Cloudflare gave the version just made**, so a wrong clock
   on this computer deletes nothing early.
-- **It cannot fail a deploy or hold it up:** at most 20 deletes and 10 seconds,
-  the list included; an error is passed over, and what is left is tried again
-  after the next deploy.
+- **It cannot fail a deploy or hold it up:** at most 20 deletes and
+  about 10 seconds, the list included; an error is passed over, and what is
+  left is tried again after the next deploy.
+- **A Cancel in those seconds only stops the deleting.** The website has gone
+  out, so `deploy.py` ends 0 and the Mac app makes the deploy's Undo step.
+  `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
+  gets the same Cancel and would end 130 by itself. On Windows a cancelled
+  destination still counts as not deployed
+  (`MultiDestinationDeployRunner.cs`, `leg.Succeeded`).
 - **Netlify is not touched:** it deletes older versions itself.
 - A section that is no longer deployed keeps its last versions, because the
   deleting is part of a deploy.
