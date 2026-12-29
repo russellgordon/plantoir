@@ -2802,7 +2802,9 @@ not end it, because the website itself is what is asked.
 
 **The token goes to GitHub's own hosts it was meant for and no further.** The
 archive of an earlier version is handed on to a download host of GitHub's; the
-token is left off a request that leads to another host.
+token is left off a request that leads to another host. The website build a
+deploy starts is given no token at all, Netlify's and Cloudflare's included: it
+runs Quartz and its packages, and nothing in it reads one.
 
 **Never a repository Plantoir did not make.** Two things are asked before
 anything is changed: that the token's account is the record's `owner`, and that

@@ -204,6 +204,11 @@ def safe_clean_public_dir(public_dir: Path):
 _REPORT_PREFLIGHT_CHANGES = None
 
 
+# The tokens a deploy is given, on this process only. The build it starts runs
+# Quartz and its packages, needs none of them, and is given none.
+TOKENS_THE_BUILD_IS_NEVER_GIVEN = ("GITHUB_PAGES_TOKEN", "NETLIFY_AUTH_TOKEN", "CLOUDFLARE_API_TOKEN")
+
+
 def rebuild_for_production(course_code: str, section: str, host_os: str, base_url: str = ""):
     """
     Rebuild the section site for production using build_site.py --build-only.
@@ -232,9 +237,10 @@ def rebuild_for_production(course_code: str, section: str, host_os: str, base_ur
     ]
     if _REPORT_PREFLIGHT_CHANGES:
         cmd += ["--report-preflight-changes", _REPORT_PREFLIGHT_CHANGES]
-    environment = None
+    environment = dict(os.environ)
+    for token in TOKENS_THE_BUILD_IS_NEVER_GIVEN:
+        environment.pop(token, None)
     if base_url:
-        environment = dict(os.environ)
         environment[DEPLOY_BASE_URL_VARIABLE] = base_url
     try:
         subprocess.run(cmd, check=True, env=environment)

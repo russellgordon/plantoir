@@ -4047,6 +4047,16 @@
         "why": "Netlify personal access tokens carry a fixed prefix, so this one is recognisable with no label beside it at all."
       },
       {
+        "expect": "using [removed: token]",
+        "input": "using github_pat_madeUpValue123",
+        "why": "#669 (rule githubToken): a GitHub token alone in a sentence. A real one is about 93 characters, so the 40-character rule does not see it."
+      },
+      {
+        "expect": "argument '[removed: token]' is not valid",
+        "input": "argument 'github_pat_madeUpValue123' is not valid",
+        "why": "#669: the same between quotation marks, which stay."
+      },
+      {
         "expect": "deploy.sh ICS3U 1 --target cloudflare --account [removed: account id]",
         "input": "deploy.sh ICS3U 1 --target cloudflare --account 9b2c4d6e8f0a1b3c5d7e9f0a1b2c3d4e",
         "why": "An account identifier is not a credential, but it names the teacher's Cloudflare account and nothing can be diagnosed with it. The flag is kept so the report still shows that an account WAS passed, which is a real failure mode of its own."
@@ -4580,7 +4590,11 @@
           "wrongOrder": { "move": "emailAddress", "before": "labelledSecret" }
         }
       ],
-      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "githubToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+    },
+    "githubToken": {
+      "pattern": "\\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{8,}",
+      "rule": "The githubToken rule of ruleOrder.order, for both apps: each match becomes the token placeholder. A GitHub token starts with github_pat_ (the kind Plantoir asks for) or with ghp_, gho_, ghu_, ghs_ or ghr_."
     },
     "secretLength": 40
   },
@@ -54950,7 +54964,7 @@
       "order": "Redact, clean, then redact again, whenever the clean changes the line; a line with nothing to clean is redacted once, as before. Each single order leaks a different shape of secret, measured with the real `LogRedactor.swift` and `OneLineText.swift` compiled together. CLEAN THEN REDACT (the first implementation's order, after the plan review's H4): a control INSIDE a secret becomes a space, `\\S+` and the home-folder rule stop at it, and the rest is written out (`Bearer abc123` NUL `SECRETTAIL` was written `Bearer [removed: token] SECRETTAIL`; `/Users/ann` NUL `e` became `/Users/person e`): the implementation review's H1, a regression against v1.9.3, which took the whole value. REDACT THEN CLEAN (the plan's order): a control placed BETWEEN a label and its value, or inside the label, hides the secret from every rule (a NUL after `Bearer`, an isolate inside `CLOUDFLARE_API_TOKEN`, an override before an email's `@`): the plan review's H4. Redacting first takes the first shape whole when the control inside is one the redactor reads as part of a value (NUL, ESC, DEL and the other controls that are not white space), and redacting the cleaned result takes the second. A tab, LF, CR, VT, FF, NEL (U+0085), U+2028 or U+2029 INSIDE a value is white space to the redactor, so it stops `labelledSecret` and `bearerHeader` in every order and the tail is written (`knownLimits`); v1.9.3 wrote the same tail, after its own line break. Redacting twice is safe only because `LogRedactor` now leaves its own placeholders alone (`problemReportRedaction.redactedAgainCases`); before that it read `token=[removed: token] token]`.",
       "launcherLines": "The launchers' `note_on_the_trail` and the mac's scheduled job's `note` (`FolderContainers.trailFunction`) append with `printf` and go around this writer, so they are not cleaned. They carry course codes and fixed words, which cannot hold a control character, so nothing there changes.",
       "readBack": "Lines already on the trail are not cleaned again when a problem report reads them back: what an older version or a launcher wrote is shown as it is on disk (`problemReportTrail`). Cleaning on the way out would need a second redaction to be safe; the redactor is idempotent now (`problemReportRedaction.redactedAgainCases`), so this is a choice rather than a limit: what is on disk is shown as it is.",
-      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
+      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `githubToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
       "cases": [
         { "name": "a line break inside a page title is written as one line", "line": "ICS3U/1 · hid \"Day 1\n2026-11-12 09:00:00 · ICS3U/1 · deployed\"", "keepsLineBreaks": false, "written": ["ICS3U/1 · hid \"Day 1 2026-11-12 09:00:00 · ICS3U/1 · deployed\""] },
         { "name": "an escape sequence is not written raw", "line": "ICS3U/1 · opened \u001b[2J", "keepsLineBreaks": false, "written": ["ICS3U/1 · opened  [2J"] },
@@ -71596,7 +71610,7 @@
       "savedAs": {
         "mac": "Keychain service containerized-quartz-github",
         "windows": "Credential Manager target containerized-quartz-github",
-        "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only"
+        "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only: the website build it starts is not given it, nor Netlify's or Cloudflare's token"
       },
       "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token without the three permissions is found at the first deploy (failures.tokenCannotDoThis).",
       "belongsTo": "A token reaches a section's website when the account it signs in as is the `owner` in that section's record (capitals ignored). NOT by asking for the repository: a public one answers anybody's token.",

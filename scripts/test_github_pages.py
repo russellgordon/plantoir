@@ -939,6 +939,38 @@ Look at the website later. If the new version is not there, choose Deploy again.
                 self.assertLessEqual(len(case["suggested"]), 58)
         self.assertEqual(max(len(case["suggested"]) for case in RULES["nameTaken"]["cases"]), 58)
 
+    def test_the_website_build_is_given_no_token(self):
+        """None of the three services' tokens, whichever way it is started;
+        everything else the build may read is still there."""
+        tokens = ("GITHUB_PAGES_TOKEN", "NETLIFY_AUTH_TOKEN", "CLOUDFLARE_API_TOKEN")
+        given = {**{name: "made-up-" + name.lower() for name in tokens}, "PLANTOIR_BUILD_ROOT": "kept"}
+        for address in ("quill.github.io/ics3u-s1", ""):
+            with self.subTest(address=address), mock.patch.dict(os.environ, given), \
+                    mock.patch.object(deploy.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
+                deploy.rebuild_for_production("ICS3U", "1", "mac", address)
+                build = run.call_args.kwargs["env"]
+                self.assertEqual(set(tokens) & set(build), set())
+                self.assertFalse([value for value in build.values() if "made-up-" in value])
+                self.assertEqual(build["PLANTOIR_BUILD_ROOT"], "kept")
+                self.assertEqual({name: os.environ[name] for name in given}, given, "deploy.py keeps its own")
+
+    def test_a_problem_report_never_holds_a_github_token(self):
+        """The apps do the removing, by this pattern; its cases are run by
+        their own tests. Here: the pattern does what the cases say."""
+        section = json.loads((REPO / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))["problemReportRedaction"]
+        order = section["ruleOrder"]["order"]
+        self.assertEqual(order[order.index("netlifyToken") + 1], "githubToken")
+        pattern = re.compile(section["githubToken"]["pattern"])
+        cases = [case for case in section["cases"] if "github_pat_" in case["input"]]
+        self.assertEqual([case["expect"] for case in cases],
+                         ["using [removed: token]", "argument '[removed: token]' is not valid"])
+        for case in cases:
+            self.assertEqual(pattern.sub(section["placeholders"]["token"], case["input"]), case["expect"])
+        for start in ("github_pat_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_"):
+            self.assertEqual(pattern.sub("gone", f"({start}madeUpValue123)"), "(gone)")
+        for kept in ("github_pages", "GITHUB_PAGES_TOKEN", "github_pat_short", "scripts/github_pages.py"):
+            self.assertEqual(pattern.sub("gone", kept), kept)
+
     def test_the_ten_minutes_cases_follow_their_rule(self):
         for case in RULES["tenMinutesCases"]:
             line = json.loads(case["line"].split(": ", 1)[1])
