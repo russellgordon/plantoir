@@ -70,7 +70,7 @@
       {
         "key": "custom_domains",
         "type": "per-section map of (per-destination-type map of strings), e.g. custom_domains.sections.section1.netlify",
-        "why": "Keyed by destination TYPE (`netlify`, `cloudflare_pages` — never `local_folder`, which has no domain concept), not just by section, because a course can publish to more than one destination at once and a domain meant for one must never be applied to another's own link. An OLDER shape — `custom_domains.sections.sectionN` as a bare string, written before a course could have more than one destination — is still read: as the domain for whichever destination is currently `deploy_target` (the primary), and invisible to every other type. Setting a domain for a second destination migrates a bare string it finds into the new shape rather than discarding it."
+        "why": "Keyed by destination TYPE (`netlify`, `cloudflare_pages` — never `local_folder`, which has no domain concept), not just by section, because a course can publish to more than one destination at once and a domain meant for one must never be applied to another's own link. An OLDER shape — `custom_domains.sections.sectionN` as a bare string, written before a course could have more than one destination — is still read: as the domain for whichever destination is currently `deploy_target` (the primary), and invisible to every other type. Setting a domain for a second destination migrates a bare string it finds into the new shape rather than discarding it. GitHub Pages (`github_pages`, #669) has none: a web address of a teacher's own on GitHub Pages was not tried, so neither app offers the field there and nothing reads one."
       },
       {
         "key": "custom_short_name",
@@ -87,6 +87,7 @@
         "values": [
           "",
           "cloudflare_pages",
+          "github_pages",
           "local_folder",
           "netlify"
         ],
@@ -301,7 +302,22 @@
       {"name": "sections that is a list: none", "config": {"deploy_target": "netlify", "custom_domains": {"sections": ["ics3u.school.ca"]}}, "destination": "netlify", "expect": ""},
       {"name": "custom_domains that is a string: none", "config": {"deploy_target": "netlify", "custom_domains": "ics3u.school.ca"}, "destination": "netlify", "expect": ""},
       {"name": "no entry for the section: none", "config": {"deploy_target": "netlify", "custom_domains": {"sections": {"section2": {"netlify": "ics3u.school.ca"}}}}, "destination": "netlify", "expect": ""},
-      {"name": "no custom_domains at all: none", "config": {"deploy_target": "netlify"}, "destination": "netlify", "expect": ""}
+      {"name": "no custom_domains at all: none", "config": {"deploy_target": "netlify"}, "destination": "netlify", "expect": ""},
+      {
+        "name": "GitHub Pages has none, even one written under its name (#669)",
+        "config": {
+          "deploy_target": "github_pages",
+          "custom_domains": {
+            "sections": {
+              "section1": {
+                "github_pages": "ics3u.school.ca"
+              }
+            }
+          }
+        },
+        "destination": "github_pages",
+        "expect": ""
+      }
     ]
   },
   "datesAndTitles": {
@@ -479,12 +495,22 @@
         "path": "courses/<CODE>/.cloudflare_sites/section<N>.json"
       },
       {
+        "destination": "GitHub Pages",
+        "path": "courses/<CODE>/.github_sites/section<N>.json",
+        "holds": {
+          "name": "the repository",
+          "owner": "the GitHub account it is in",
+          "id": "the number GitHub gave it, which tells it from another of the same name",
+          "address": "<account>.github.io/<repository>"
+        }
+      },
+      {
         "destination": "a folder on this computer",
         "path": null,
         "why": "A folder deploy asks nothing, so it keeps no marker and counts as always-deployed."
       }
     ],
-  "theNameForANewWebsite": {"path": "courses/<CODE>/.cloudflare_sites/section<N>.address.json", "holds": {"name": "the whole Cloudflare website name the next new website gets", "word": "the short word in it"}, "rule": "Written by Roll Over's one step when a new address needs a word (#915; shared-rules.json -> subjectMenus.rollOverSheet.addressWord), removed by a later rollover that needs none, and put back with the rest by Undo. deploy.py reads it only when the section has no website record, never writes or removes it, and puts word in the record it then saves (section<N>.json, key word). It is not a record of a website: no app may count it as one, and a copy kept for reference has it removed."},
+  "theNameForANewWebsite": {"path": "courses/<CODE>/.cloudflare_sites/section<N>.address.json", "holds": {"name": "the whole Cloudflare website name the next new website gets", "word": "the short word in it"}, "rule": "Written by Roll Over's one step when a new address needs a word (#915; shared-rules.json -> subjectMenus.rollOverSheet.addressWord), removed by a later rollover that needs none, and put back with the rest by Undo. deploy.py reads it only when the section has no website record, never writes or removes it, and puts word in the record it then saves (section<N>.json, key word). It is not a record of a website: no app may count it as one, and a copy kept for reference has it removed.", "gitHubPages": "The same file for GitHub Pages is courses/<CODE>/.github_sites/section<N>.address.json (#669): the same keys and the same rule, and name is the repository's."},
   "releasedWhenASectionRollsOver": {
     "name": "section<N>.previous-yyyy-MM-dd_HHmmss.json, beside the marker it replaces (a rollover's step, #899 U3b, takes section<N>.previous-yyyy-MM-dd_HHmmss.2.json, .3 and on when that name is already on disk, never refusing)",
     "legacyName": ".netlify_site.previous-yyyy-MM-dd_HHmmss.json, for the older marker that deploy.py still reads and migrates back into the stable path — in the BUILT OUTPUT, never beside the teacher's pages. WHERE THE BUILT OUTPUT IS DIFFERS BY PLATFORM, and getting that wrong is the easy mistake in both directions: <CODE>/.merged_output/section<N>/ on macOS, but %LOCALAPPDATA%\\Plantoir\\builds\\<folder id>\\<CODE>\\section<N>\\ on Windows, because merged_output_root() returns PLANTOIR_BUILD_ROOT/<CODE> with no .merged_output level whenever that variable is set and deploy.ps1 sets it unconditionally. An app that releases only the OTHER platform's spelling releases a path that has never held a marker, so the release does nothing at all and the section goes on publishing over last year's site. Both are attempted on Windows, guarded by existence, so a folder carried across from a mac is covered too.",
@@ -1341,7 +1367,7 @@
       "buildId": "the build whose site was uploaded",
       "places": "every page that build showed students, by its place in the course folder without .md"
     },
-    "writtenBy": "deploy.py after EACH destination's upload succeeded (Netlify, Cloudflare Pages), and deploy.sh / deploy.ps1 after a folder publish's copy succeeded - the folder branch never enters deploy.py, so it copies the list itself (plan-review finding 10). Each writes the build's visible-pages list (visiblePagesList) as a new fragment, and only when the list's buildId matches the build id beside it: a list from an earlier build than the site in the folder is never recorded (finding 11).",
+    "writtenBy": "deploy.py after EACH destination's upload succeeded (Netlify, Cloudflare Pages, GitHub Pages; <destination> is netlify, cloudflare, github or folder), and deploy.sh / deploy.ps1 after a folder publish's copy succeeded - the folder branch never enters deploy.py, so it copies the list itself (plan-review finding 10). Each writes the build's visible-pages list (visiblePagesList) as a new fragment, and only when the list's buildId matches the build id beside it: a list from an earlier build than the site in the folder is never recorded (finding 11).",
     "why": "'A page published before keeps its date' (class-planning.json -> datingPagesAClassBrings.publishedBeforeIsRecorded) needs to know what has been on a site students could reach. One fragment per destination, not one file rewritten: a Netlify success with a failed Cloudflare secondary DID put the pages in front of students, so recording it is the truth, and fragments cannot lose each other in a read-modify-write race between two publishes.",
     "releasedWhenASectionRollsOver": {
       "name": "section<N>.published-pages.previous-yyyy-MM-dd_HHmmss, a folder beside the record's own",
