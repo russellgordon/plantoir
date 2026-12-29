@@ -22,6 +22,11 @@
     return
   }
   window.startCircuitText = frame.plantoirCircuit
+  // The program that did not arrive is said on the page at once, not after
+  // the page has waited its minute. (A script's error does not bubble.)
+  window.addEventListener("error", function (event) {
+    if (event.target && event.target.tagName === "SCRIPT") frame.dispatchEvent(new Event("error"))
+  }, true)
   window.oncircuitjsloaded = function () {
     frame.dispatchEvent(new CustomEvent("plantoir-circuit-ready"))
   }

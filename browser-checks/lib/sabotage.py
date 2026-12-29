@@ -632,6 +632,53 @@ def music_long_line(site: Path) -> str:
     return f"the long tune's drawing cut from {found.group(2)}% to {shrunk}% of its width tall"
 
 
+def circuit_simulator(site: Path) -> str:
+    program = site / "static" / "circuitjs" / "circuitjs.js"
+    if not program.is_file():
+        raise SystemExit("sabotage: the site carries no static/circuitjs/circuitjs.js")
+    program.unlink()
+    return "static/circuitjs/circuitjs.js taken out"
+
+
+def circuit_licence(site: Path) -> str:
+    path = page_file(site, "Circuit")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<a[^>]*class="[^"]*pl-circuit-licence[^"]*"[^>]*>.*?</a>', "", text, flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Circuit page has no link to the simulator's licence")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} licence link(s) taken out"
+
+
+def circuit_isolation(site: Path) -> str:
+    """The simulator's rule taken out of _headers, so a page isolated for
+    live input refuses its frame."""
+    headers = site / "_headers"
+    kept, taken = [], 0
+    skipping = False
+    for line in headers.read_text(encoding="utf-8").splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            skipping = line.strip().startswith("/static/circuitjs/")
+            taken += skipping
+        if not skipping:
+            kept.append(line)
+    if taken == 0:
+        raise SystemExit("sabotage: _headers has no /static/circuitjs/ rule")
+    headers.write_text("".join(kept), encoding="utf-8")
+    return "the /static/circuitjs/ rule taken out of _headers"
+
+
+def circuit_file(site: Path) -> str:
+    """Every circuit answered with a web page, as a host with a friendly
+    "not found" page does."""
+    files = sorted((site / "static" / "circuit-files").glob("*.txt"))
+    if not files:
+        raise SystemExit("sabotage: the site carries no circuit")
+    for path in files:
+        path.write_text("<!DOCTYPE html><title>Not found</title>\n", encoding="utf-8")
+    return f"{len(files)} circuit file(s) replaced by a web page"
+
+
 def music_engine(site: Path) -> str:
     engine = site / "static" / "abcjs" / "abcjs-basic-min.js"
     if not engine.is_file():
@@ -714,6 +761,10 @@ DOERS = {
     "music long line": music_long_line,
     "music engine": music_engine,
     "music sound missing": music_sound_missing,
+    "circuit simulator": circuit_simulator,
+    "circuit licence": circuit_licence,
+    "circuit isolation": circuit_isolation,
+    "circuit file": circuit_file,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
     "own host off its pin": own_host_off_its_pin,

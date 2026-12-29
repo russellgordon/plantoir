@@ -111,6 +111,16 @@ async function openCircuit(figure: HTMLElement) {
   }
   const timer = window.setTimeout(failed, CIRCUIT_GIVE_UP_MS)
   frame.addEventListener("error", failed)
+  // A page that is not the simulator (a "not found" page) never calls.
+  frame.addEventListener("load", () => {
+    try {
+      if ((frame.contentWindow as unknown as { startCircuitText?: string }).startCircuitText === undefined) {
+        failed()
+      }
+    } catch {
+      failed()
+    }
+  })
   frame.addEventListener("plantoir-circuit-ready", () => {
     if (gone()) {
       return
