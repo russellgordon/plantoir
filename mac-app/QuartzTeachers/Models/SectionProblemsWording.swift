@@ -85,6 +85,7 @@ nonisolated enum SectionProblemsWording {
         "phetSimulationsNotReady": "Science simulation",
         "musicTunesNotRight": "Music",
         "filesTooLargeForCloudflare": "File too large",
+        "modelsNotReady": "3D model",
     ]
 
     /// `sectionProblems.kinds` → each kind's `scope`.
@@ -107,6 +108,7 @@ nonisolated enum SectionProblemsWording {
         "phetSimulationsNotReady": "page",
         "musicTunesNotRight": "page",
         "filesTooLargeForCloudflare": "section",
+        "modelsNotReady": "page",
     ]
 
     // MARK: - Functions

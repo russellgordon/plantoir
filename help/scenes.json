@@ -2040,6 +2040,33 @@
    "windows": null,
    "raw": false
   },
+  "models-3d-1": {
+   "page": "models-3d",
+   "shows": "A 3d block as typed in Obsidian",
+   "labels": [
+    "file:",
+    "alt:"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A technological design page of a ready-made course with one 3d block naming an STL of our own making",
+   "windows": null,
+   "raw": false
+  },
+  "models-3d-2": {
+   "page": "models-3d",
+   "shows": "A 3D model opened on the class website",
+   "labels": [
+    "Turn left",
+    "Zoom in",
+    "Reset"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after the button is pressed",
+   "windows": null,
+   "raw": false
+  },
   "subject-science-1": {
    "page": "subject-science",
    "shows": "SCH3U's page Combustion on the class website, with its chemical equations typeset",

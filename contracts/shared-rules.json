@@ -71053,7 +71053,6 @@
           "buttonOpens": {
             "helpPage": "models-3d"
           },
-          "waitsFor": "#691",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a 3D model on a page"
@@ -71599,6 +71598,14 @@
             "why": "Statistical plots and their Help page are both there (#1093)."
           },
           {
+            "name": "a section of a technological design course",
+            "given": {
+              "course_code": "TDJ2O"
+            },
+            "expect": "showA3DModel",
+            "why": "3D models and their Help page are both there (#691)."
+          },
+          {
             "name": "Obsidian is not installed",
             "given": {
               "course_code": "MPM2D",
@@ -72079,7 +72086,7 @@
           "addAScienceSimulation": "a phet block",
           "letStudentsRunAProgram": "`codeRunner: true` in the page's settings and a python or swift block with the word run",
           "letStudentsChangeACircuit": "a circuit block, as #487 settles it",
-          "showA3DModel": "a 3D model, as #691 settles it",
+          "showA3DModel": "a 3d block, or a model’s file named as a picture is (modelFences.embeds)",
           "writeMusicStudentsCanHear": "an abc or music-abc block (#679)",
           "putAVideoOnAPage": "an address that videoEmbeds makes a player of",
           "drawATimeline": "a mermaid block whose diagram is a timeline"
@@ -72135,6 +72142,26 @@
             "page": "```functionplot\ny = x^2\n```\n",
             "expect": [],
             "why": "Another kind of block, not a statistical plot."
+          },
+          {
+            "name": "a 3D model's block",
+            "page": "```3d\nfile: phone-stand.stl\n```\n",
+            "expect": [
+              "showA3DModel"
+            ]
+          },
+          {
+            "name": "a 3D model named as a picture is",
+            "page": "Text.\n\n![[phone-stand.stl]]\n",
+            "expect": [
+              "showA3DModel"
+            ]
+          },
+          {
+            "name": "a link to a 3D model",
+            "page": "[[phone-stand.stl]]\n",
+            "expect": [],
+            "why": "Students cannot turn it on the page."
           },
           {
             "name": "a program students can run",
