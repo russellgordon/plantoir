@@ -1897,8 +1897,8 @@ Settings row's binding, `StopQuestionSettingsSection.isOn`; never
 `appliesOn`, which is for a permanent difference. The same test plays
 `stopQuestions.aStoppedDeploy` (#1009's third review) against
 `MultiDestinationDeployRunner.outcome` and `result`: a destination a stop
-kept the run from reaching counts as not deployed, so a stopped run is never
-`allSucceeded` and `recordWhatWentOut` writes no stamp. On Windows a stop
+kept the run from reaching counts as not deployed, so a run stopped before
+every website has gone out is never `allSucceeded` and `recordWhatWentOut` writes no stamp. On Windows a stop
 could land between two destinations and the run was stamped published and
 the assistant told "deployed"; the mac's Cancel answers only while the shown leg is running or
 between its phases (`TaskProgressView`), so a stop cannot land in that gap.
@@ -1908,6 +1908,12 @@ and now names the second and the third, which never got the site either (the
 contract case "stopped during the second of three", #1009's fourth review). A
 stop in the first of two legs now lists the second as not deployed too, which
 is never said, since no leg went out.
+A web host's destination counts as deployed once its run has printed
+`PLANTOIR_DEPLOY_REPLACED:`, however the run then ended (#1136): the line comes
+only after the website has gone out, and `deploy.py` may go on for about ten
+seconds deleting old Cloudflare versions. A Cancel there keeps the deploy's
+Undo step, and no later destination starts. A folder is judged by its run's
+ending alone.
 Rejected: one setting for both (above), and
 Xcode's "Reset all questions" button, which says nothing about which
 question it brings back.
@@ -17860,7 +17866,7 @@ and wrote the token out) and the `-u` address above. Others came from
 
 What changed, each a contract case: the order is now `urlUserinfo`, the two
 home-folder rules, `basicAuthHeader`, `bearerHeader`, `labelledSecret`,
-`netlifyToken`, the three account rules, `userFlag`, `emailAddress`
+`netlifyToken`, `githubToken` (#669), the three account rules, `userFlag`, `emailAddress`
 (`problemReportRedaction.ruleOrder`, checked by name by
 `SharedRulesContractTests.testTheRedactionRulesRunInTheContractsOrder`, and
 since the third round by behaviour as well, below). The
@@ -18515,7 +18521,7 @@ would join a value a control had split, but it would also join two words a
 NUL stood between, and the line written would no longer be the line recorded.
 
 **What no order catches** (`trailLines.knownLimits`): a rule that matches a
-run of particular characters, the email address, the `nfp_` token, the three
+run of particular characters, the email address, the `nfp_` and GitHub tokens, the three
 account-ID rules and the 40-character run, is cut short by a control in the
 middle of the value in every order, as it was in v1.9.3. So are
 `labelledSecret` and `bearerHeader` when the control inside the value is white

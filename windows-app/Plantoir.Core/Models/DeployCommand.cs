@@ -39,7 +39,7 @@ public static class DeployCommand
     /// so a flagless Netlify leg of a course that also deploys elsewhere would
     /// run every leg again. Naming it keeps one call, one destination
     /// (<c>app-rules.json</c> → <c>deployArguments</c>). Anything that is not
-    /// a folder or Cloudflare is Netlify, as an absent <c>deploy_target</c> is.
+    /// a folder, Cloudflare or GitHub Pages is Netlify, as an absent <c>deploy_target</c> is.
     /// </summary>
     /// <param name="unattended">
     /// Nobody is at the computer, so any question the publish would ask must
@@ -97,7 +97,23 @@ public static class DeployCommand
             // D1a), so the deploy's step can put the folder back: a folder of
             // its own in the working folder's held place, named by
             // MultiDestinationDeployRunner for this deploy (D2b; the mac's
-            // DeployCommand.arguments(keepReplacedIn:)). A web leg never passes it.
+            // DeployCommand.arguments(keepReplacedIn:)). GitHub Pages passes
+            // it too, below; the other web hosts never do.
+            if (keepReplacedIn is not null)
+            {
+                args.Add("--keep-replaced-in");
+                args.Add(keepReplacedIn);
+            }
+            return args;
+        }
+
+        if (destination.Type == "github_pages")
+        {
+            args.Add("--target");
+            args.Add("github");
+            // GitHub keeps no earlier version of a website, so the deploy keeps
+            // the one it replaces here, for Undo Deploy (#669:
+            // shared-rules.json, githubPages.undoDeploy).
             if (keepReplacedIn is not null)
             {
                 args.Add("--keep-replaced-in");
@@ -144,12 +160,14 @@ public static class DeployCommand
             return destination.Path;
         if (destination.Type == "cloudflare_pages")
             return "Cloudflare Pages";
+        if (destination.Type == "github_pages")
+            return "GitHub Pages";
         return "Netlify";
     }
 
     /// <summary>
     /// A destination by TYPE, in the words an approval card and list_courses
-    /// use: "Netlify", "Cloudflare Pages", "a folder on this computer" — never a
+    /// use: "Netlify", "Cloudflare Pages", "GitHub Pages", "a folder on this computer" — never a
     /// path, which is machinery on those surfaces and blank for a folder not
     /// chosen yet (<c>scheduledDeployRefusals.planOpening.cardNaming</c>).
     /// </summary>
@@ -157,6 +175,7 @@ public static class DeployCommand
     {
         "local_folder" => "a folder on this computer",
         "cloudflare_pages" => "Cloudflare Pages",
+        "github_pages" => "GitHub Pages",
         _ => "Netlify",
     };
 
@@ -202,9 +221,19 @@ public static class DeployCommand
         if (destinationType == "local_folder")
             return null;
 
-        string folderName = destinationType == "cloudflare_pages" ? ".cloudflare_sites" : ".netlify_sites";
-        return Path.Combine(course.DirectoryPath, folderName, $"section{sectionNumber}.json");
+        return Path.Combine(course.DirectoryPath, MarkerFolderName(destinationType), $"section{sectionNumber}.json");
     }
+
+    /// <summary>The folder in a course that holds its records of one web host.</summary>
+    public static string MarkerFolderName(string destinationType) => destinationType switch
+    {
+        "cloudflare_pages" => ".cloudflare_sites",
+        "github_pages" => ".github_sites",
+        _ => ".netlify_sites",
+    };
+
+    /// <summary>Every folder a course holds its records of a web host in.</summary>
+    public static readonly IReadOnlyList<string> MarkerFolderNames = new[] { ".netlify_sites", ".cloudflare_sites", ".github_sites" };
 
     /// <summary>The marker file for this course's PRIMARY destination.</summary>
     public static string? FirstDeployMarkerPath(int sectionNumber, Course course) =>

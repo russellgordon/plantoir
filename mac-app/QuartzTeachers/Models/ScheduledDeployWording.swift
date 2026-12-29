@@ -168,7 +168,14 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
         case .cloudflareAccountMissing, .additionalCloudflareAccountMissing:
             return "Cloudflare Pages"
         case .tokenMissing(let need):
-            return need.destination == .cloudflare ? "Cloudflare Pages" : need.destination.serviceName
+            switch need.destination {
+            case .cloudflare:
+                return "Cloudflare Pages"
+            case .netlify:
+                return "Netlify"
+            case .github:
+                return "GitHub Pages"
+            }
         case .neverDeployed(let destination), .additionalDestinationNeverDeployed(let destination):
             return destination
         }

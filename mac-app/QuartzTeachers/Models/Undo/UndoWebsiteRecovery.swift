@@ -260,6 +260,14 @@ nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, Sendable {
         return madeLive
     }
 
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer {
+        let answer: UndoPutBackAnswer = base.putBack(request)
+        if answer == .notPutBack {
+            noteItDidNotAnswer()
+        }
+        return answer
+    }
+
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
         let made: String? = base.standIn(destination: destination, site: site, page: page)
         if made == nil {

@@ -27,6 +27,7 @@ import toolchain_paths
 import custom_domains
 import reference_course
 import contracts
+import github_pages
 import https_trust
 import isolation_headers
 import machine_line
@@ -203,6 +204,11 @@ def safe_clean_public_dir(public_dir: Path):
 _REPORT_PREFLIGHT_CHANGES = None
 
 
+# The tokens a deploy is given, on this process only. The build it starts runs
+# Quartz and its packages, needs none of them, and is given none.
+TOKENS_THE_BUILD_IS_NEVER_GIVEN = ("GITHUB_PAGES_TOKEN", "NETLIFY_AUTH_TOKEN", "CLOUDFLARE_API_TOKEN")
+
+
 def rebuild_for_production(course_code: str, section: str, host_os: str, base_url: str = ""):
     """
     Rebuild the section site for production using build_site.py --build-only.
@@ -231,9 +237,10 @@ def rebuild_for_production(course_code: str, section: str, host_os: str, base_ur
     ]
     if _REPORT_PREFLIGHT_CHANGES:
         cmd += ["--report-preflight-changes", _REPORT_PREFLIGHT_CHANGES]
-    environment = None
+    environment = dict(os.environ)
+    for token in TOKENS_THE_BUILD_IS_NEVER_GIVEN:
+        environment.pop(token, None)
     if base_url:
-        environment = dict(os.environ)
         environment[DEPLOY_BASE_URL_VARIABLE] = base_url
     try:
         subprocess.run(cmd, check=True, env=environment)
@@ -880,7 +887,8 @@ def load_cloudflare_marker(course_dir: Path, section: str | int) -> dict | None:
             pass
     return None
 
-def load_name_for_a_new_website(course_dir: Path, section: str | int) -> tuple[str, str] | None:
+def load_name_for_a_new_website(course_dir: Path, section: str | int,
+                                records: str = ".cloudflare_sites") -> tuple[str, str] | None:
     """
     The (name, word) Roll Over left for this section's next new website
     (#915): `.cloudflare_sites/section<N>.address.json`, written when the
@@ -889,8 +897,10 @@ def load_name_for_a_new_website(course_dir: Path, section: str | int) -> tuple[s
     over twice in one year would replace the old class's pages. Kept after the
     deploy: the section's marker comes first from then on, and a first deploy
     that is undone and made again gets the same name. None when there is none.
+    `records` is `.github_sites` for GitHub Pages (#669), where a name that is
+    taken is asked about instead.
     """
-    p = _cf_marker_dir(course_dir) / f"section{section}.address.json"
+    p = course_dir / records / f"section{section}.address.json"
     try:
         waiting = json.loads(p.read_text(encoding="utf-8"))
         name = str(waiting.get("name") or "").strip()
@@ -1087,6 +1097,172 @@ def cloudflare_live_deployment(token: str, account_id: str, project_name: str):
         return None
     return canonical.get("id")
 
+# ---------- Cloudflare versions Undo can no longer use (#1136) ----------
+# Every upload to Cloudflare Pages keeps an address of its own, with every page
+# since hidden or removed still in it, and Cloudflare keeps a project's 100 most
+# recent versions however old they are. So after a deploy, the ones Undo Deploy
+# can no longer reach are deleted. The rule and its numbers:
+# contracts/shared-rules.json -> oldCloudflareVersions, and undo.rule.kept for
+# how far back Undo reaches.
+
+def record_cloudflare_deploy(course_dir: Path, section: str | int, version: str | None, replaced: str | None) -> None:
+    """Write in the section's Cloudflare record what this upload put up and
+    what it replaced (file-formats.json -> firstDeployMarkers.deploys). Never
+    stops a deploy: one not written down only puts the deleting off."""
+    # Cloudflare still naming the old version as live says nothing of the new.
+    if not version or version == replaced:
+        return
+    try:
+        marker = load_cloudflare_marker(course_dir, section)
+        if not marker:
+            return
+        deploys = list(marker.get("deploys") or [])
+        deploys.append({"version": version, "replaced": replaced})
+        marker["deploys"] = deploys
+        _replace_cloudflare_marker(course_dir, section, marker)
+    except Exception:
+        pass
+
+def _replace_cloudflare_marker(course_dir: Path, section: str | int, marker: dict) -> None:
+    """Written whole beside the record and moved into its place, so a Cancel
+    part way never leaves a section without its website's name."""
+    path = _cf_marker_path(course_dir, section)
+    waiting = path.with_name(f".{path.name}.writing")
+    try:
+        waiting.write_text(json.dumps(marker, indent=2), encoding="utf-8")
+        try:
+            os.chmod(waiting, 0o600)
+        except OSError:
+            pass
+        os.replace(waiting, path)
+    finally:
+        waiting.unlink(missing_ok=True)
+
+def _cloudflare_moment(version: dict) -> dt.datetime | None:
+    """When Cloudflare says a version was made; None when that cannot be read."""
+    made = str(version.get("created_on") or "")
+    if not made.endswith("Z"):
+        return None
+    try:
+        return dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+def cloudflare_versions_undo_can_reach(versions: list[dict], made_now: str, deploys: list[dict],
+                                       days: int) -> tuple[set[str], set[str]] | None:
+    """The versions made in the last `days` days, and the ones those replaced.
+    Counted back from the version this deploy made, by Cloudflare's own dates.
+    None when that cannot be known: this deploy's version is not in the list,
+    or a version made in those days is not in the section's record."""
+    now = None
+    for version in versions:
+        if version.get("id") == made_now:
+            now = _cloudflare_moment(version)
+    if now is None:
+        return None
+    oldest_kept = now - dt.timedelta(days=days)
+    replaced_by = {}
+    for deploy_made in deploys:
+        replaced_by[deploy_made.get("version")] = deploy_made.get("replaced")
+    recent = set()
+    replaced = set()
+    for version in versions:
+        moment = _cloudflare_moment(version)
+        # A date that cannot be read is never old enough.
+        if moment is not None and moment < oldest_kept:
+            continue
+        if version.get("id") not in replaced_by:
+            return None
+        recent.add(version.get("id"))
+        replaced.add(replaced_by[version.get("id")])
+    return recent, replaced
+
+def cloudflare_versions_to_delete(versions: list[dict], live: str, made_now: str, deploys: list[dict],
+                                  days: int) -> list[str]:
+    """The ids of the versions Undo can no longer use, oldest first. Empty
+    when what Undo can use cannot be known."""
+    reachable = cloudflare_versions_undo_can_reach(versions, made_now, deploys, days)
+    if reachable is None:
+        return []
+    recent, replaced = reachable
+    unwanted = []
+    for version in versions:
+        identifier = version.get("id")
+        if identifier in recent or identifier in replaced or identifier == live:
+            continue
+        unwanted.append((_cloudflare_moment(version), identifier))
+    unwanted.sort()
+    ids = []
+    for _, identifier in unwanted:
+        ids.append(identifier)
+    return ids
+
+def delete_old_cloudflare_versions(course_dir: Path, section: str | int, account_id: str,
+                                   project_name: str, made_now: str | None) -> None:
+    """After a deploy that succeeded: delete this project's versions Undo can
+    no longer use. Says nothing, never fails the deploy, and stops at the
+    contract's number of deletes and seconds; what is left, a delete Cloudflare
+    refused included, is tried again after the next deploy."""
+    if not made_now:
+        return
+    try:
+        rules = contracts.load("shared-rules")
+        limits = rules["oldCloudflareVersions"]
+        days = rules["undo"]["rule"]["kept"]["days"] + limits["daysMoreThanUndo"]
+        token = os.environ["CLOUDFLARE_API_TOKEN"]
+        project_path = f"/accounts/{account_id}/pages/projects/{project_name}"
+        stop_at = time.monotonic() + limits["seconds"]
+
+        def ask(method: str, path: str):
+            left = stop_at - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("the rest waits for the next deploy")
+            return cloudflare_api(method, path, token, timeout=left)
+
+        # Every page of the list before anything is deleted: a delete moves the
+        # ones after it up a page. The end is a page with nothing new on it,
+        # because Cloudflare may give fewer to a page than it was asked for.
+        versions = {}
+        page = 1
+        while True:
+            listed = ask("GET", f"{project_path}/deployments?env=production&page={page}"
+                                f"&per_page={limits['versionsInAPage']}")
+            known = len(versions)
+            for version in listed or []:
+                versions[version["id"]] = version
+            if len(versions) == known:
+                break
+            page += 1
+
+        live = (ask("GET", project_path).get("canonical_deployment") or {}).get("id")
+        if not live:
+            return
+        marker = load_cloudflare_marker(course_dir, section) or {}
+        deploys = marker.get("deploys") or []
+        listed_versions = list(versions.values())
+        reachable = cloudflare_versions_undo_can_reach(listed_versions, made_now, deploys, days)
+        if reachable is None:
+            return
+        still_needed = []
+        for deploy_made in deploys:
+            if deploy_made.get("version") in reachable[0]:
+                still_needed.append(deploy_made)
+        if len(still_needed) < len(deploys):
+            marker["deploys"] = still_needed
+            _replace_cloudflare_marker(course_dir, section, marker)
+
+        unwanted = cloudflare_versions_to_delete(listed_versions, live, made_now, deploys, days)
+        for identifier in unwanted[:limits["mostDeletes"]]:
+            try:
+                ask("DELETE", f"{project_path}/deployments/{identifier}?force=true")
+            except Exception:
+                # Refused, or out of time: tried again after the next deploy.
+                continue
+    except (Exception, KeyboardInterrupt):
+        # A Cancel too: the deploy has gone out, and ending 130 here would
+        # have the app count it as not deployed, with no step for Undo.
+        return
+
 def deployment_id_wrangler_wrote(output_path: str):
     """The new deployment's id from wrangler's own machine-readable output
     (WRANGLER_OUTPUT_FILE_PATH: one JSON object per line; `pages deploy`
@@ -1163,7 +1339,8 @@ def stop_for_a_full_account(error: Exception, course_code: str, section: str) ->
     sys.exit(1)
 
 def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
-                          section: str, teacher_last_name: str | None):
+                          section: str, teacher_last_name: str | None) -> tuple[dict, str]:
+    """Returns what the deploy replaced (its machine line) and the account."""
     token = os.getenv("CLOUDFLARE_API_TOKEN")
     if not token:
         print("❌ Cloudflare token missing.")
@@ -1299,13 +1476,247 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         after = cloudflare_live_deployment(token, account_id, project_name)
         if after == BEFORE_UNKNOWN:
             after = None
+    record_cloudflare_deploy(course_dir, section, after, before)
 
     # The marker's subdomain is authoritative when Cloudflare has given one;
     # otherwise the production address is <project>.pages.dev by construction.
     print(f" Live URL: https://{host}")
     print("\n✅ Deploy complete.")
     return {"destination": "cloudflare_pages", "project": project_name,
-            "before": before, "after": after}
+            "before": before, "after": after}, account_id
+
+# ---------- GitHub Pages (#669) ----------
+# What Plantoir says to GitHub is github_pages.py; the order, and every line
+# printed, are here, as for the other two. The lines are the contract's
+# (shared-rules.json -> githubPages.progress and .failures).
+PUT_BACK_MARKER = "PLANTOIR_PUT_BACK:"
+
+# --put-back-version's own exits, so an app can tell them from a deploy tool's 1.
+WEBSITE_SHOWS_ANOTHER_VERSION = 4
+KEPT_COPY_IS_GONE = 5
+
+
+def say_github(name: str, **facts) -> None:
+    line = github_pages.rules()["progress"][name]
+    for fact, value in facts.items():
+        line = line.replace("{" + fact + "}", str(value))
+    print(line, flush=True)
+
+
+def stop_for_github(problem: github_pages.GitHubProblem, status: int = 1) -> None:
+    """Says what went wrong, and ends. Never returns."""
+    for line in github_pages.failure_lines(problem):
+        print(line)
+    if problem.details:
+        print(f" Details: {problem.details}")
+    sys.exit(status)
+
+
+def stop_for_what_github_would_refuse(public_dir: Path) -> None:
+    """GitHub's limits, before anything is sent: one file over the limit has
+    the whole deploy refused."""
+    large, total = github_pages.too_large(public_dir, list(_iter_public_files(public_dir)))
+    words = github_pages.rules()
+    if large:
+        for line in words["failures"]["fileTooLarge"]["lines"]:
+            print(line)
+        for path, size in large[:10]:
+            print(f"      {path} — {size / (1024 * 1024):.1f} MB")
+        if len(large) > 10:
+            print(f"      …and {len(large) - 10} more.")
+        for line in words["failures"]["fileTooLarge"]["after"]:
+            print(line)
+        sys.exit(1)
+    if total > words["limits"]["largestWebsite"]["bytes"]:
+        stop_for_github(github_pages.GitHubProblem("websiteTooLarge", size=f"{total / 1024 ** 3:.1f} GB"))
+
+
+def github_token() -> str:
+    token = os.getenv("GITHUB_PAGES_TOKEN")
+    if not token:
+        stop_for_github(github_pages.GitHubProblem("tokenMissing"))
+    return token
+
+
+def another_repository_name(tried: list[str]) -> str:
+    """The name to fill in when the last of `tried` is taken on GitHub: that
+    name, then -2, -3 and so on (githubPages.nameTaken.cases). Counted from the
+    names tried, never read off the name, which can end in the year."""
+    suggested = ""
+    for name in tried:
+        if name != suggested:
+            base, number = name, 1
+        number += 1
+        ending = f"-{number}"
+        suggested = base[:58 - len(ending)].rstrip("-") + ending
+    return suggested
+
+
+def ask_for_another_repository_name(tried: list[str]) -> str:
+    """The Netlify question for a taken name, for GitHub (ruling 304.7). The
+    next name is filled in and never taken by itself: with nobody to answer,
+    or at the end of the input, the deploy stops."""
+    words = github_pages.rules()["nameTaken"]
+    taken, suggested = tried[-1], another_repository_name(tried)
+    if NON_INTERACTIVE or not sys.stdin.isatty():
+        refuse_to_ask(
+            f"{words['sheet']['explanation']} ({taken}) What should this section's website be called?",
+            "Deploy this section once from Plantoir, where you can answer it, "
+            "and it can deploy on its own after that.")
+    print(f"\n⚠️ {words['sheet']['title']}.")
+    print(words["sheet"]["explanation"])
+    print(f"It is named '{taken}', and it will be left as it is.\n")
+    try:
+        typed = machine_line.ask("repositoryNameConflict", f"{words['question']} [{suggested}]: ",
+                                 taken=taken, suggested=suggested).strip()
+    except (EOFError, OSError):
+        typed = "q"
+    if typed.lower() in {"q", "quit", "exit"}:
+        print(words["cancelled"])
+        sys.exit(1)
+    return sanitize_pages_name(tidy_typed_site_name(typed, suggested))
+
+
+def make_a_repository_named(github: github_pages.GitHub, name: str) -> dict:
+    """A new repository of this name, or of the one the teacher chooses when
+    it is taken. What is there already is never touched."""
+    tried = [name]
+    while True:
+        try:
+            return github_pages.make_repository(github, tried[-1])
+        except github_pages.GitHubProblem as problem:
+            if problem.key != "nameTaken":
+                raise
+        tried.append(ask_for_another_repository_name(tried))
+
+
+def github_repository_for(github: github_pages.GitHub, course_dir: Path, course_code: str, section: str,
+                          teacher_last_name: str | None) -> dict:
+    """This section's repository: the recorded one, or a new one, recorded the
+    moment it is made so that a Cancel after it loses nothing."""
+    record = github_pages.load_record(course_dir, section)
+    if record:
+        try:
+            found = github_pages.recorded_repository(github, record)
+        except github_pages.GitHubProblem as problem:
+            if problem.key != "nameTaken":
+                raise
+            found = None  # Another repository has the name now: asked about below.
+        if found:
+            say_github("existing", repository=found["name"])
+        else:
+            found = make_a_repository_named(github, record["name"])
+            say_github("madeAgain" if found["name"] == record["name"] else "ready", repository=found["name"])
+        if record.get("word") and record["word"] in found["name"]:
+            found["word"] = record["word"]
+        github_pages.save_record(course_dir, section, found)
+        return found
+    chosen = load_name_for_a_new_website(course_dir, section, ".github_sites")
+    word = ""
+    if chosen:
+        name, word = chosen
+    else:
+        name = suggest_pages_name(course_code, section, teacher_last_name or get_or_prompt_teacher_last_name())
+    say_github("making")
+    made = make_a_repository_named(github, name)
+    if word and word in made["name"]:
+        made["word"] = word
+    github_pages.save_record(course_dir, section, made)
+    say_github("ready", repository=made["name"])
+    return made
+
+
+def keep_what_github_shows(github: github_pages.GitHub, repository: str, files: dict,
+                           keep_in: Path | None) -> tuple[str | None, str | None, set]:
+    """(the version there now, what the deploy's own line says of it, the
+    files GitHub already has). The second names what was kept, so
+    it is another number when the website was changed by hand on GitHub, and
+    BEFORE_UNKNOWN when there is no copy an Undo could send again; the deploy
+    goes ahead all the same."""
+    showing = github_pages.live_version(github, repository)
+    if showing is None:
+        return None, None, set()
+    on_github: set = set()
+    try:
+        version = github_pages.read_version(github, repository, showing)
+        on_github = set(version.files.values()) - set(version.added_here)
+        if keep_in is None:
+            return showing, BEFORE_UNKNOWN, on_github
+        say_github("keeping")
+        github_pages.keep_version(github, repository, showing, version, set(files.values()), keep_in)
+        return showing, version.identity, on_github
+    except (github_pages.GitHubProblem, OSError):
+        if keep_in is not None:
+            say_github("notKept")
+        return showing, BEFORE_UNKNOWN, on_github
+
+
+def publish_to_github(public_dir: Path, course_dir: Path, course_code: str, section: str,
+                      teacher_last_name: str | None, keep_in: Path | None) -> dict:
+    github = github_pages.GitHub(github_token())
+    stop_for_what_github_would_refuse(public_dir)
+    try:
+        record = github_repository_for(github, course_dir, course_code, section, teacher_last_name)
+        repository = f"{record['owner']}/{record['name']}"
+        ensure_base_url_and_rebuild(public_dir.parent, record["address"], course_code, section, _HOST_OS)
+        stop_for_what_github_would_refuse(public_dir)  # The build above may have made another site.
+        files, sources = github_pages.files_to_send(public_dir, list(_iter_public_files(public_dir)), record["name"])
+        version = github_pages.Version(files, int(time.time()))
+        showing, before, on_github = keep_what_github_shows(github, repository, files, keep_in)
+        say_github("uploading")
+        github_pages.put_in_place(github, repository, version, sources, showing, on_github)
+        # Now, not after the wait: GitHub has it, so students may see it.
+        record_published_pages(course_dir, public_dir.parent, section, "github")
+        say_github("waiting")
+        github_pages.wait_until_served(github, repository, record["address"], version)
+    except github_pages.GitHubProblem as problem:
+        stop_for_github(problem)
+    say_github("live", address=record["address"])
+    print()
+    say_github("done")
+    return {"destination": "github_pages", "repository": repository, "before": before, "after": version.identity}
+
+
+def recorded_github_website(github: github_pages.GitHub, course_dir: Path, section: str) -> tuple[str, dict]:
+    """The website this section's record names, for Plantoir's own changes of
+    one that is there: never makes a repository."""
+    record = github_pages.load_record(course_dir, section)
+    found = github_pages.recorded_repository(github, record) if record else None
+    if not found:
+        print("❌ " + ONE_PAGE_NO_SITE.format(host="GitHub"))
+        sys.exit(1)
+    return f"{found['owner']}/{found['name']}", found
+
+
+def put_back_on_github(course_dir: Path, section: str, version: str, replacing: str, keep_in: Path) -> None:
+    """Undo Deploy and Redo Deploy (githubPages.undoDeploy)."""
+    github = github_pages.GitHub(github_token())
+    try:
+        repository, record = recorded_github_website(github, course_dir, section)
+        sent = github_pages.put_back(github, repository, version, replacing, keep_in)
+    except github_pages.GitHubProblem as problem:
+        stop_for_github(problem, {"changedMeanwhile": WEBSITE_SHOWS_ANOTHER_VERSION,
+                                  "keptCopyGone": KEPT_COPY_IS_GONE}.get(problem.key, 1))
+    served = github_pages.is_served_in_time(github, repository, record["address"], sent)
+    answer = {"destination": "github_pages", "repository": repository, "version": version, "served": served}
+    print(f"{PUT_BACK_MARKER} {json.dumps(answer, separators=(',', ':'))}")
+
+
+def upload_one_page_to_github(folder: Path, course_dir: Path, section: str, keep_in: Path | None) -> None:
+    """upload_one_page's GitHub half: live when it ends, as Cloudflare's is."""
+    github = github_pages.GitHub(github_token())
+    try:
+        repository, record = recorded_github_website(github, course_dir, section)
+        files, sources = github_pages.files_to_send(folder, list(_iter_public_files(folder)), record["name"])
+        version = github_pages.Version(files, int(time.time()), ONE_PAGE_COMMIT_MESSAGE)
+        showing, before, on_github = keep_what_github_shows(github, repository, files, keep_in)
+        github_pages.put_in_place(github, repository, version, sources, showing, on_github)
+    except github_pages.GitHubProblem as problem:
+        stop_for_github(problem)
+    github_pages.is_served_in_time(github, repository, record["address"], version)
+    print_what_the_deploy_replaced({"destination": "github_pages", "repository": repository,
+                                    "before": before, "after": version.identity})
+
 
 # ---------- Netlify ad-badge suppression ----------
 # Netlify can inject its own "Powered by Netlify" badge (and a matching
@@ -1693,7 +2104,8 @@ ONE_PAGE_NO_SITE = ("This section has no website on {host} yet, so there is no c
 # (the app's UndoOnePage.cloudflareMessage says the same, letter for letter).
 ONE_PAGE_COMMIT_MESSAGE = "Plantoir one page"
 
-def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: str, target: str) -> None:
+def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: str, target: str,
+                    keep_in: Path | None = None) -> None:
     """#1071 D4c: upload `folder` (Plantoir's one page, made by the app) to
     the website this section's record names, through the same upload a
     deploy uses, and print its PLANTOIR_DEPLOY_REPLACED: line. For Plantoir's
@@ -1707,6 +2119,9 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
     if not folder.is_dir() or not (folder / "index.html").is_file():
         print(f"❌ No page to upload at {folder}. Nothing was uploaded.")
         sys.exit(1)
+    if target == "github":
+        upload_one_page_to_github(folder, course_dir, section, keep_in)
+        return
     if target == "cloudflare":
         token = os.getenv("CLOUDFLARE_API_TOKEN")
         marker = load_cloudflare_marker(course_dir, section)
@@ -1729,6 +2144,7 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
         if not after:
             print("❌ Cloudflare did not say which version it made. Nothing more was done.")
             sys.exit(1)
+        record_cloudflare_deploy(course_dir, section, after, before)
         print_what_the_deploy_replaced({"destination": "cloudflare_pages", "project": project_name,
                                         "before": before, "after": after})
         return
@@ -1833,11 +2249,11 @@ def wait_until_netlify_can_publish(deploy_id: str, token: str, seconds: float = 
 
 def main():
     p = argparse.ArgumentParser(
-        description="Deploy a built section site — to Netlify by delta (file-digest) upload, or to Cloudflare Pages."
+        description="Deploy a built section site — to Netlify by delta (file-digest) upload, to Cloudflare Pages, or to GitHub Pages."
     )
     p.add_argument("--host-os", choices=["windows","mac","linux","unknown"], default="unknown",
                    help="Host OS passed by deploy launchers")
-    p.add_argument("--target", choices=["netlify", "cloudflare"], default="netlify",
+    p.add_argument("--target", choices=["netlify", "cloudflare", "github"], default="netlify",
                    help="Where to deploy. Defaults to netlify.")
     p.add_argument("--course", required=True, help="Course code, e.g., ICS3U")
     p.add_argument("--section", required=True, help="Section number, e.g., 1")
@@ -1855,7 +2271,22 @@ def main():
     p.add_argument("--report-preflight-changes", metavar="FILE", default=None,
                    help="Plantoir's own use (#1097): a rebuild this deploy makes writes nothing "
                         "inside the course, and writes what it would have changed to this file.")
+    p.add_argument("--keep-replaced-in", metavar="FOLDER", default=None,
+                   help="Plantoir's own use (#669), GitHub Pages only: keep there the website this "
+                        "deploy replaces, so that Undo Deploy can send it again.")
+    p.add_argument("--put-back-version", metavar="VERSION", default=None,
+                   help="Plantoir's own use (#669), GitHub Pages only: send this kept version again, "
+                        "and nothing else.")
+    p.add_argument("--replacing", metavar="VERSION", default=None,
+                   help="With --put-back-version: the version the website must still show.")
     args = p.parse_args()
+    keep_in = Path(args.keep_replaced_in) if args.keep_replaced_in else None
+    if (keep_in or args.put_back_version or args.replacing) and args.target != "github":
+        p.error("--keep-replaced-in, --put-back-version and --replacing go with --target github")
+    if args.put_back_version and not (args.replacing and keep_in):
+        p.error("--put-back-version needs --replacing and --keep-replaced-in")
+    if args.replacing and not args.put_back_version:
+        p.error("--replacing goes with --put-back-version")
 
     global _REPORT_PREFLIGHT_CHANGES
     _REPORT_PREFLIGHT_CHANGES = args.report_preflight_changes
@@ -1902,10 +2333,14 @@ def main():
         toolchain_paths.COURSES_DIR / args.course
     ) / f"section{args.section}"
     section_dir = section_dir_as_named.resolve()
+    if args.put_back_version:
+        # Nothing about the built site is looked at, as for the one page.
+        put_back_on_github(course_dir, str(args.section), args.put_back_version, args.replacing, keep_in)
+        return
     if args.one_page:
         # Before anything about the built site is looked at: the one page
         # stands in for it and never replaces it on disk (#1071 D4c).
-        upload_one_page(Path(args.one_page), course_dir, section_dir, str(args.section), args.target)
+        upload_one_page(Path(args.one_page), course_dir, section_dir, str(args.section), args.target, keep_in)
         return
     if not section_dir.exists():
         print(f"❌ Section directory not found: {section_dir_as_named}")
@@ -1989,7 +2424,7 @@ def main():
     # Everything above is target-independent: the same built folder is what
     # gets published wherever it goes.
     if args.target == "cloudflare":
-        replaced = publish_to_cloudflare(
+        replaced, account_id = publish_to_cloudflare(
             public_dir=public_dir,
             course_dir=course_dir,
             course_code=args.course,
@@ -1999,6 +2434,24 @@ def main():
         # Only reached when the upload succeeded: every failure above exits.
         record_published_pages(course_dir, section_dir, args.section, "cloudflare")
         print_what_the_deploy_replaced(replaced)
+        # Last of all, once everything the deploy has to say is said (#1136).
+        sys.stdout.flush()
+        delete_old_cloudflare_versions(course_dir, args.section, account_id,
+                                       replaced["project"], replaced["after"])
+        return
+
+    if args.target == "github":
+        replaced = publish_to_github(
+            public_dir=public_dir,
+            course_dir=course_dir,
+            course_code=args.course,
+            section=str(args.section),
+            teacher_last_name=teacher_last_name,
+            keep_in=keep_in,
+        )
+        print_what_the_deploy_replaced(replaced)
+        if not deploys_to_cloudflare(course_dir):
+            note_cloudflare_refusals(section_dir, args.course, args.section, [])
         return
 
     # --- Token handling (new, simplified) ---

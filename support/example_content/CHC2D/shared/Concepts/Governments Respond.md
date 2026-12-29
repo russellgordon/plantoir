@@ -17,7 +17,7 @@ separating what a policy was meant to do from what it did.
 flowchart TD
   A[Relief left to provinces<br/>and municipalities] --> B[Federal relief camps]
   B --> C[On-to-Ottawa Trek, 1935<br/>halted at Regina]
-  C --> D[Bennett's "New Deal"<br/>broadcast to the country]
+  C --> D["Bennett's #quot;New Deal#quot;<br/>broadcast to the country"]
   D --> E[Much struck down as<br/>outside federal power]
   E --> F[Bank of Canada<br/>a permanent institution]
 ```

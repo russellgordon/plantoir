@@ -29,7 +29,7 @@ function leftOut(where) {
   for (const one of ROWS.sabotages) if (allowedSkip(SKIPS, { ...where, kind: "sabotages", name: one.name })) names.push("sabotage " + one.name)
   return names.sort()
 }
-const ON_THE_PC = ["row phet", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
+const ON_THE_PC = ["row music play", "row phet", "sabotage music engine", "sabotage music sound missing", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
 
 expect("in WebKit on a PC exactly the things ruled on are left out", JSON.stringify(leftOut(onThePC)) === JSON.stringify(ON_THE_PC), leftOut(onThePC).join(", "))
 expect("in Edge on a PC nothing is left out", leftOut({ ...onThePC, engine: "chromium" }).length === 0)
@@ -39,6 +39,9 @@ expect("in WebKit on a PC with no Edge beside it nothing is left out: Edge is wh
 
 const phet = allowedSkip(SKIPS, { ...onThePC, kind: "rows", name: "phet" })
 expect("a skip says it is one, by which ruling, and who checks it instead", /^skipped, allowed by ruling 288\.1: .*Edge/.test(skipWords(phet)), skipWords(phet))
+// Music is the director's reading of 288.1, not the owner's word: every line says so.
+const music = allowedSkip(SKIPS, { ...onThePC, kind: "rows", name: "music play" })
+expect("the music skip says whose reading it is, that the owner has not spoken, why, and who plays the tune instead", /^skipped, allowed by ruling 288\.1: the director's reading of that ruling for music, awaiting the owner's word: .*cannot play sound; Edge plays it on a PC, and Safari's engine on a Mac$/.test(skipWords(music)), skipWords(music))
 for (const entry of SKIPS) {
   for (const name of entry.rows) expect(`the row ${name} is a real one`, ROWS.rows.some((row) => row.name === name))
   for (const name of entry.sabotages) {
@@ -52,6 +55,13 @@ for (const entry of SKIPS) {
 // A row left out must not be asked to prove itself, and one that is judged must be.
 const provenOnThePC = ROWS.sabotages.filter((one) => one.aims === "phet" && !leftOut(onThePC).includes("sabotage " + one.name)).map((one) => one.name)
 expect("PhET's credit line is still judged, and proven, in WebKit on a PC", JSON.stringify(provenOnThePC) === JSON.stringify(["phet credit"]), provenOnThePC.join(", "))
+
+// A row set aside cannot hide a failure elsewhere: every other row that judges
+// the Music page still runs in WebKit on a PC, and is still proven there.
+const judgedOnMusic = ROWS.rows.filter((row) => (row.page === "Music" || row.page === "*") && !allowedSkip(SKIPS, { ...onThePC, kind: "rows", name: row.name })).map((one) => one.name)
+expect("with the press of Play set aside, every other row on the Music page is still judged in WebKit on a PC", JSON.stringify(judgedOnMusic) === JSON.stringify(["music", "fonts", "clean page", "own host"]), judgedOnMusic.join(", "))
+const musicProven = ROWS.sabotages.filter((one) => one.aims === "music" && !leftOut(onThePC).includes("sabotage " + one.name)).map((one) => one.name)
+expect("the drawing, the credit and the long line are still proven in WebKit on a PC", JSON.stringify(musicProven) === JSON.stringify(["music drawing gone", "music credit", "music long line"]), musicProven.join(", "))
 
 // The one console line (288.3).
 const SITE = "[::1]:61826"
@@ -77,7 +87,7 @@ const words = setAsideWords(three)
 expect("what is set aside is said once, with its count, its words and its ruling", words.length === 1 && words[0].includes("2 line(s)") && words[0].includes(UNLOAD) && words[0].endsWith("allowed by ruling 288.3"), words.join(" | "))
 expect("nothing set aside says nothing", setAsideWords(new Map()).length === 0)
 
-expect("only today's rulings are in the list", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.2,288.3")
+expect("only ruling 288's parts are in the list, 288.1 twice (simulations, and music as the director reads it)", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.1,288.2,288.3")
 
 console.log(failures === 0 ? "DONE: every case passed" : `DONE: ${failures} case(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

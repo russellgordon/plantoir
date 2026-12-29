@@ -67,6 +67,7 @@ import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./l
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROWS = JSON.parse(readFileSync(join(HERE, "rendered_rows.json"), "utf-8"))
@@ -75,6 +76,8 @@ const QUIZ_WORDS = CONTRACT.quizCallouts.words.site
 const PROGRESS_WORDS = CONTRACT.myProgress.words
 const RESET_ICON = CONTRACT.geogebraFences.reset.icon
 const PHET = CONTRACT.phetFences
+const MUSIC = CONTRACT.musicFences
+const MODELS = CONTRACT.modelFences
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -358,7 +361,14 @@ async function openContext(browser, engine, origin, pageName) {
     // When the page last asked for anything: the quiet period before the
     // judging waits on it (fixes review F3).
     record.lastRequestAt = Date.now()
-    if (request.resourceType() === "media" || MEDIA.test(url.pathname)) {
+    // A tune's sounds (#679) are the one exception, and a narrow one: the
+    // site's OWN static/abcjs/sounds/ files, asked by abcjs's player as data
+    // (XMLHttpRequest), never as media. They are decoded into a suspended
+    // audio context (SILENT_AUDIO), so nothing plays, and the music play row
+    // must see them arrive or it proves nothing about Play.
+    const soundAsData = url.host === siteHost && url.pathname.includes("/static/abcjs/sounds/")
+      && ["xhr", "fetch"].includes(request.resourceType())
+    if ((request.resourceType() === "media" || MEDIA.test(url.pathname)) && !soundAsData) {
       // Nothing plays, but a sound or a film asked of another host is still
       // the site asking another host (fixes review F4), so it is recorded
       // first, a teacher's embed's included as one.
@@ -894,6 +904,142 @@ ROW_CHECKS.quiz = async ({ page }) => {
   return { ok: "a wrong choice, then the right one, each answered in the contract's words" }
 }
 
+// Every kind of drawing on the Quiz Diagrams page (#511), in the order the page
+// has them in each of its places: what draws it, what search reads of it, and
+// what search must never read. A Mermaid diagram has no description, and its
+// lines are in search on every page, so nothing is asked of its words.
+const QUIZ_DRAWINGS = [
+  { name: "the diagram", find: ".pl-tikz", at: 0, described: "A right triangle with its longest side named", never: "zebra" },
+  { name: "the circuit", find: ".pl-tikz", at: 1, described: "A battery and a resistor in one loop", never: "giraffe" },
+  { name: "the graph", find: ".pl-functionplot", at: 0, described: "A line going up", never: "3.25" },
+  { name: "the statistical plot", find: ".pl-statplot", at: 0, described: "Dot plot: Pets. Pets at home.", never: "5, 6, 6" },
+  { name: "the Mermaid diagram", find: "code.mermaid", at: 0 },
+  { name: "the pie chart", find: "code.mermaid", at: 1 },
+]
+
+ROW_CHECKS["quiz drawings"] = async ({ page }) => {
+  // Each drawing as it is seen in one place: its size, its marks that take up
+  // room themselves, and whether anything around it cuts it off.
+  const look = ({ place, kinds }) => {
+    const article = document.querySelector("article")
+    const quizzes = article.querySelectorAll(".plantoir-quiz")
+    const holder = { outside: article, question: quizzes[0], choice: quizzes[1], explanation: quizzes[2]?.querySelector(".plantoir-quiz-explain") }[place]
+    if (!holder) return null
+    const seen = []
+    for (const kind of kinds) {
+      const all = Array.from(holder.querySelectorAll(kind.find)).filter((one) => place !== "outside" || one.closest(".plantoir-quiz") === null)
+      const drawing = all[kind.at]
+      const svg = kind.find === ".pl-functionplot" ? drawing?.querySelector(".pl-plot svg") : drawing?.querySelector("svg")
+      if (!svg) { seen.push(null); continue }
+      const box = svg.getBoundingClientRect()
+      let marks = 0
+      for (const mark of svg.querySelectorAll("path, line, polyline, polygon, rect, circle, ellipse, text, use, foreignObject")) {
+        const r = mark.getBoundingClientRect()
+        if ((r.width > 0 || r.height > 0) && getComputedStyle(mark).visibility !== "hidden") marks += 1
+      }
+      let cut = false
+      for (let around = drawing.parentElement; around && around !== article; around = around.parentElement) {
+        if (getComputedStyle(around).overflowY !== "hidden") continue
+        const outer = around.getBoundingClientRect()
+        if (box.bottom > outer.bottom + 1 || box.top < outer.top - 1) cut = true
+      }
+      const quiz = drawing.closest(".plantoir-quiz")?.getBoundingClientRect()
+      const past = quiz !== undefined && (box.right > quiz.right + 1 || box.left < quiz.left - 1)
+      seen.push({ width: box.width, height: box.height, marks, cut, past, inChoice: drawing.closest(".plantoir-quiz-choice") !== null })
+    }
+    return seen
+  }
+  // A graph is drawn when it comes into view, so each is brought there, at
+  // once: the site scrolls smoothly, and the next step would stop it short.
+  const seenIn = async (place) => {
+    let seen = null
+    for (let tries = 0; tries < 60; tries += 1) {
+      seen = await page.evaluate(look, { place, kinds: QUIZ_DRAWINGS })
+      if (seen !== null && seen.every((one) => one !== null && one.width > 0 && one.marks > 0)) return seen
+      await page.evaluate((step) => {
+        const graphs = document.querySelectorAll("article .pl-functionplot")
+        graphs[step % graphs.length]?.scrollIntoView({ block: "center", behavior: "instant" })
+      }, tries)
+      await page.waitForTimeout(250)
+    }
+    return seen
+  }
+  const outside = await seenIn("outside")
+  for (const [index, kind] of QUIZ_DRAWINGS.entries()) {
+    if (!outside?.[index]?.marks) return { fail: `${kind.name} outside a quiz is not drawn` }
+  }
+  const early = await page.evaluate(look, { place: "explanation", kinds: QUIZ_DRAWINGS })
+  if (early === null) return { fail: "there is no explanation on the page" }
+  if (early.some((one) => one !== null && one.width > 0)) return { fail: "a drawing in an explanation was seen before Check was pressed" }
+  const quizzes = page.locator("article .plantoir-quiz")
+  const answer = async (index, words) => {
+    const quiz = quizzes.nth(index)
+    await quiz.locator(".plantoir-quiz-choice").filter({ hasText: words }).locator("input").first().click({ timeout: 10000 })
+    await quiz.locator(".plantoir-quiz-check").click({ timeout: 10000 })
+    return ((await quiz.locator(".plantoir-quiz-feedback").textContent({ timeout: 5000 })) ?? "").trim()
+  }
+  for (const [index, words] of [[1, "Drawing 2"], [2, "Three"]]) {
+    const said = await answer(index, words)
+    if (said !== QUIZ_WORDS.right) return { fail: `the right choice did not answer with quizCallouts.words.site.right: it said "${said}"` }
+  }
+  const problems = []
+  for (const place of ["question", "choice", "explanation"]) {
+    const where = place === "explanation" ? "in an explanation" : `in a ${place}`
+    const seen = await seenIn(place)
+    for (const [index, kind] of QUIZ_DRAWINGS.entries()) {
+      const here = seen?.[index]
+      const there = outside[index]
+      if (!here) { problems.push(`${kind.name} ${where} is not drawn`); continue }
+      if (here.marks !== there.marks) { problems.push(`${kind.name} ${where} has ${here.marks} of its ${there.marks} marks`); continue }
+      if (here.inChoice !== (place === "choice")) problems.push(`${kind.name} ${where} is not where it was written`)
+      if (here.cut) problems.push(`${kind.name} ${where} is cut off`)
+      if (here.past) problems.push(`${kind.name} ${where} reaches past its quiz`)
+      const shape = (here.width / here.height) / (there.width / there.height)
+      if (shape < 0.9 || shape > 1.1) problems.push(`${kind.name} ${where} has lost its shape (${Math.round(here.width)} by ${Math.round(here.height)} px, against ${Math.round(there.width)} by ${Math.round(there.height)} outside a quiz)`)
+    }
+  }
+  const found = await page.evaluate(async () => {
+    const script = document.querySelector('script[src$="postscript.js"], script[src$="prescript.js"]')
+    const index = await (await fetch(new URL("static/contentIndex.json", script.src))).json()
+    return Object.values(index).find((one) => one.title === "Quiz Diagrams")?.content ?? ""
+  })
+  for (const kind of QUIZ_DRAWINGS) {
+    if (kind.described === undefined) continue
+    if (!found.includes(kind.described)) problems.push(`${kind.name}'s description is not in search`)
+    if (found.includes(kind.never)) problems.push(`${kind.name}'s own words are in search ("${kind.never}")`)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `${QUIZ_DRAWINGS.length} kinds of drawing, each seen in a question, a choice and an explanation as it is outside a quiz (${outside.map((one) => one.marks).join(", ")} marks), and search has their descriptions alone` }
+}
+
+ROW_CHECKS["quiz stays put"] = async ({ page }) => {
+  // How many of the page's diagrams have their words, each word with room.
+  const worded = () => {
+    let count = 0
+    for (const code of document.querySelectorAll("article code.mermaid")) {
+      const labels = Array.from(code.querySelectorAll("svg foreignObject"))
+      const seen = labels.filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent))
+      if (seen.length >= 2) count += 1
+    }
+    return count
+  }
+  if (!(await waitInPage(page, worded, 30000))) return { fail: "the tall diagram is not drawn" }
+  const quiz = page.locator("article .plantoir-quiz").last()
+  await quiz.evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }))
+  await quiz.locator("input").first().click({ timeout: 10000 })
+  const top = () => quiz.evaluate((one) => Math.round(one.getBoundingClientRect().top))
+  const before = await top()
+  await quiz.locator(".plantoir-quiz-check").click({ timeout: 10000 })
+  const drawn = await waitInPage(page, () => {
+    const labels = document.querySelectorAll("article .plantoir-quiz-explain:not([hidden]) code.mermaid svg foreignObject")
+    return Array.from(labels).filter((label) => label.getBoundingClientRect().width > 0 && /\S/.test(label.textContent)).length >= 2
+  }, 15000)
+  const after = await top()
+  if (!drawn) return { fail: "the diagram in the explanation has no words" }
+  if (Math.abs(after - before) > 4) return { fail: `the quiz moved in the window when Check was pressed: from ${before} to ${after} px` }
+  return { ok: `Check pressed, the explanation's diagram drawn with its words, and the quiz at ${after} px in the window, from ${before}` }
+}
+
 ROW_CHECKS.tasks = async ({ page, context, record, base }) => {
   const box = page.locator("input.plantoir-task").first()
   try {
@@ -929,6 +1075,124 @@ ROW_CHECKS.progress = async ({ page, base, record }) => {
   const wanted = PROGRESS_WORDS.count.replace("{done}", "1").replace("{total}", "2")
   if (!row.text.includes(wanted)) return { fail: `My Progress did not read 1 of 2 on the Tasks page's row: it reads "${row.text}"` }
   return { ok: `My Progress reads ${wanted} on the Tasks page's row` }
+}
+
+// Music (#679): every tune is the build's own drawing, there before any
+// script runs, in the page's text colour; a tune written on one long line
+// drawn broken into lines at its own size (musicFences.drawing.wrap); Play
+// only where the contract puts it (not with play: no; in a quiz's question,
+// yes), and the sounds' credit under it; nothing of the player fetched
+// before a press.
+ROW_CHECKS.music = async ({ page, record }) => {
+  const absent = process.env.PLANTOIR_RENDERED_NO_SOUNDS
+  if (absent) return { skip: `no copy of the sounds on this Mac - ${absent}` }
+  const fixture = ROWS.soundsFixture
+  const served = await page.evaluate(() => fetch(location.href).then((answer) => answer.text()))
+  const servedNotes = (served.match(/class="abcjs-note /g) ?? []).length
+  if (servedNotes === 0) return { fail: "not drawn: the page as the site serves it holds no drawn note (the tunes stayed as source text)" }
+  const seen = await page.evaluate(() => {
+    const figures = Array.from(document.querySelectorAll("figure.pl-music"))
+    const probe = document.createElement("span")
+    probe.style.color = "var(--dark)"
+    document.body.append(probe)
+    const dark = getComputedStyle(probe).color
+    probe.remove()
+    return figures.map((figure) => {
+      const svg = figure.querySelector(":scope > .pl-music-drawing svg")
+      const credit = figure.querySelector(".pl-music-credit")
+      return {
+        drawn: svg !== null,
+        notes: svg ? svg.querySelectorAll(".abcjs-note").length : 0,
+        height: svg ? Math.round(svg.getBoundingClientRect().height) : 0,
+        width: svg ? Math.round(svg.getBoundingClientRect().width) : 0,
+        inQuiz: figure.closest(".plantoir-quiz") !== null,
+        fill: svg ? svg.getAttribute("fill") : null,
+        colour: svg ? getComputedStyle(svg).color : null,
+        dark,
+        play: figure.querySelector(".pl-music-play") !== null,
+        inChoice: figure.closest(".plantoir-quiz-choice") !== null,
+        credit: credit ? { text: credit.textContent.replace(/\s+/g, " ").trim(), links: Array.from(credit.querySelectorAll("a")).map((a) => ({ href: a.getAttribute("href"), rel: a.getAttribute("rel") ?? "" })) } : null,
+      }
+    })
+  })
+  if (seen.length !== 4) return { fail: `not drawn: the Music page has ${seen.length} tunes, not its 4` }
+  for (const [index, tune] of seen.entries()) {
+    if (!tune.drawn) return { fail: `not drawn: tune ${index + 1} has no drawing` }
+    if (tune.fill !== "currentColor" || tune.colour !== tune.dark) return { fail: `tune ${index + 1} is not in the page's text colour (fill ${tune.fill}, ${tune.colour} against ${tune.dark})` }
+  }
+  if (seen[0].notes !== fixture.notes) return { fail: `the first tune shows ${seen[0].notes} notes, not its ${fixture.notes}` }
+  if (!seen[0].play) return { fail: "the tune with Play has no Play button" }
+  if (seen[1].play) return { fail: "the tune with play: no has a Play button" }
+  // The long line: drawn again with abcjs's own line breaks, so it is at
+  // least four staff lines tall, not a sliver (240 bars on a line were 7 px).
+  const long = seen[2]
+  if (long.play) return { fail: "the long tune, which says play: no, has a Play button" }
+  if (long.height < fixture.longLineAtLeast * long.width) return { fail: `too small to read: the tune written on one long line is drawn ${long.height} px tall at ${long.width} px wide, so it was not broken into lines` }
+  if (!seen[3].inQuiz || seen[3].inChoice || !seen[3].play) return { fail: "the tune in the quiz's question has no Play button, or the quiz did not take it" }
+  const credit = seen[0].credit
+  if (!credit) return { fail: "credit line: the sounds' credit is not under the tune with Play" }
+  if (credit.text !== MUSIC.credit.sentence || !credit.links.some((link) => link.href === MUSIC.credit.licenceUrl && /\blicense\b/.test(link.rel))) {
+    return { fail: `credit line: not the contract's sentence with its licence linked: "${credit.text}"` }
+  }
+  const early = record.sitePaths.filter((path) => path.startsWith("/static/abcjs/"))
+  if (early.length > 0) return { fail: `the player was fetched before any press: ${early[0]}` }
+  return { ok: `${seen.length} tunes drawn by the build (${servedNotes} notes in the page as served), the long line broken into lines (${long.height} px tall at ${long.width} px wide), Play on the two that have it, one of them in a quiz's question, the sounds' credit under it, nothing of the player fetched` }
+}
+
+// A real press of Play: the player and the sounds from the site's own copy,
+// the drawing drawn again in place, a note lit, and Stop.
+ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
+  const absent = process.env.PLANTOIR_RENDERED_NO_SOUNDS
+  if (absent) return { skip: `no copy of the sounds on this Mac - ${absent}` }
+  const fixture = ROWS.soundsFixture
+  const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
+  if (expectsIsolation() && !isolated) return { fail: `could not play where it must: the Music page is not cross-origin isolated on ${options.host}` }
+  // The one browser that has no Web Audio cannot play a tune: the press is
+  // left out there, by name (the director's reading of ruling 288.1).
+  const allowed = skipAllowed("rows", "music play", browserEngine)
+  if (allowed) return { allowed: skipWords(allowed) }
+  const answered = []
+  const listen = (response) => {
+    const path = new URL(response.url()).pathname
+    if (path.startsWith("/static/abcjs/")) answered.push({ path, status: response.status() })
+  }
+  page.on("response", listen)
+  const shape = () => {
+    const svg = document.querySelector("figure.pl-music .pl-music-drawing svg")
+    if (!svg) return null
+    return JSON.stringify([svg.getAttribute("viewBox"), Array.from(svg.querySelectorAll("path")).map((one) => one.getAttribute("d")), Array.from(svg.querySelectorAll("text")).map((one) => [one.getAttribute("x"), one.getAttribute("y"), one.textContent])])
+  }
+  const before = await page.evaluate(shape)
+  const figure = page.locator("figure.pl-music[data-music]").first()
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  const started = Date.now()
+  const outcome = await waitInPage(page, () => {
+    const f = document.querySelector("figure.pl-music[data-music]")
+    if (!f) return null
+    if (f.dataset.musicState === "failed") return { playing: false, said: f.querySelector(".pl-music-status")?.textContent ?? "" }
+    if (f.dataset.musicState === "playing" && f.querySelectorAll(".pl-music-now").length > 0) return { playing: true, button: f.querySelector(".pl-music-play").textContent }
+    return null
+  }, 60000)
+  page.off("response", listen)
+  if (!outcome?.playing) return { fail: `could not play on a real press (the page said: ${outcome?.said || "nothing within 60 s"})` }
+  const seconds = ((Date.now() - started) / 1000).toFixed(1)
+  if (outcome.button !== MUSIC.words.site.stop) return { fail: `while it plays the button reads "${outcome.button}", not "${MUSIC.words.site.stop}"` }
+  const after = await page.evaluate(shape)
+  if (after !== before) return { fail: "the drawing moved when it was drawn again on the press: the notes lit are not the notes the page showed" }
+  const engine = answered.find((one) => one.path.endsWith("/abcjs-basic-min.js"))
+  if (!engine || engine.status !== 200) return { fail: "could not play: the player did not come from the site's own static/abcjs/" }
+  const sounds = answered.filter((one) => one.path.includes("/static/abcjs/sounds/"))
+  const folders = [...new Set(sounds.map((one) => one.path.split("/static/abcjs/sounds/")[1].split("/")[0]))].sort()
+  if (JSON.stringify(folders) !== JSON.stringify(fixture.playFolders)) return { fail: `the press fetched the sounds ${folders.join(", ") || "none"}, not ${fixture.playFolders.join(", ")}` }
+  const bad = sounds.find((one) => one.status !== 200)
+  if (bad) return { fail: `could not play: ${bad.path} answered ${bad.status}` }
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  const stopped = await waitInPage(page, () => {
+    const f = document.querySelector("figure.pl-music[data-music]")
+    return f && f.dataset.musicState === "stopped" ? { button: f.querySelector(".pl-music-play").textContent, lit: f.querySelectorAll(".pl-music-now").length } : null
+  }, 10000)
+  if (!stopped || stopped.button !== MUSIC.words.site.play || stopped.lit !== 0) return { fail: "a second press did not stop the tune" }
+  return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it` }
 }
 
 // PhET (#674): the simulation opens on a real press from the site's own
@@ -1023,6 +1287,81 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
   if (!greyed) return { fail: "greyed controls: the simulation marked none in its list for screen readers, so nothing shows whether they stay off" }
   if (greyed.stopped !== greyed.all) return { fail: `greyed controls: a click got through to ${greyed.all - greyed.stopped} of the simulation's ${greyed.all} greyed controls (the policy its files are sent refuses PhET's onclick="return false")` }
   return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, ${greyed.all} greyed controls stayed off when clicked, PhET's credit line under it)` }
+}
+
+// 3D models (#691): opened by a real press, from the site's own files, turned
+// by the buttons under it, and what paper gets.
+ROW_CHECKS.model = async ({ page, record }) => {
+  const figures = page.locator("figure.pl-model[data-model]")
+  const count = await figures.count()
+  if (count !== 2) return { fail: `not placed: the Models page has ${count} models, not its 2` }
+  const ours = (path) => path.startsWith("/static/three/") || /\.(stl|glb)$/i.test(path)
+  const early = record.sitePaths.filter(ours)
+  if (early.length > 0) return { fail: `fetched before any press: ${early[0]}` }
+  for (let index = 0; index < count; index += 1) {
+    await figures.nth(index).locator(".pl-model-open").click({ timeout: 15000 })
+    const outcome = await waitInPage(page, (index) => {
+      const figure = document.querySelectorAll("figure.pl-model[data-model]")[index]
+      const message = figure?.querySelector(".pl-model-message")
+      if (message && !message.hidden) return { open: false, said: message.textContent }
+      const controls = figure?.querySelector(".pl-model-controls")
+      return figure?.querySelector(".pl-model-view canvas") && controls && !controls.hidden ? { open: true } : null
+    }, 30000, index)
+    if (!outcome || !outcome.open) return { fail: `did not open: model ${index + 1} said "${outcome?.said ?? "nothing"}"` }
+  }
+  const first = figures.first()
+  const canvas = first.locator(".pl-model-view canvas")
+  const look = async () => (await canvas.screenshot()).toString("base64")
+  const opened = await look()
+  let before = opened
+  for (const name of MODELS.page.controls) {
+    await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
+    const after = await look()
+    if (name === "reset") {
+      if (after !== opened) return { fail: "Reset did not put back what the model opened with" }
+    } else if (after === before) {
+      return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
+    }
+    // Zoom out undoes Zoom in, so each is judged against the press before it;
+    // one more turn keeps Reset from having nothing to do.
+    before = after
+    if (name === "zoomOut") await first.getByRole("button", { name: MODELS.words.site.turnLeft, exact: true }).click({ timeout: 15000 })
+  }
+  const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
+  if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
+  // Pressed, not only read: a link the site's own router takes goes to the
+  // file's address with the router's progress bar left on the page.
+  const where = page.url()
+  const coming = page.waitForEvent("download", { timeout: 15000 }).catch(() => null)
+  await first.locator(".pl-model-download a").click({ timeout: 15000 })
+  const download = await coming
+  const bars = await page.locator(".navigation-progress").count()
+  if (download === null || download.suggestedFilename() !== "Rendered Check Cube.stl" || bars > 0 || page.url() !== where) {
+    const now = page.url()
+    // The page is opened again for the rows after this one. In Safari's
+    // engine a page left for a file that is then downloaded gets no more
+    // files: its next font never answers (measured 2026-12-29, the hang of
+    // the sabotage `model download`).
+    await download?.cancel()
+    await page.goto(where, { waitUntil: "load", timeout: 30000 })
+    return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${now}` }
+  }
+  await download.cancel()
+  await page.emulateMedia({ media: "print" })
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+  const paper = await page.evaluate(() => {
+    const seen = (one) => one !== null && getComputedStyle(one).display !== "none" && one.getClientRects().length > 0
+    return Array.from(document.querySelectorAll("figure.pl-model[data-model]")).map((figure) => ({
+      picture: seen(figure.querySelector(":scope > .pl-model-print")),
+      note: seen(figure.querySelector(".pl-model-print-note")) ? figure.querySelector(".pl-model-print-note").textContent : null,
+      buttons: Array.from(figure.querySelectorAll("button")).filter(seen).length,
+    }))
+  })
+  await page.emulateMedia({ media: null })
+  for (const [index, one] of paper.entries()) {
+    if (!one.picture || one.note !== MODELS.words.site.printNote || one.buttons > 0) return { fail: `on paper model ${index + 1} has ${one.picture ? "its picture" : "no picture"}, the note "${one.note}" and ${one.buttons} buttons` }
+  }
+  return { ok: "two models opened by a real press, a binary STL that begins with the word solid and a GLB named as a picture is, nothing fetched before; every button changes the picture and Reset puts it back; the download link downloads the file by its own name; both print as they stand" }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.
@@ -1518,9 +1857,11 @@ async function quietPage(page, record, fullQuiet = true) {
   return Date.now() - began
 }
 
+const FONTS_LIMIT_MS = 30000
+
 async function judgeFonts(page, network) {
   if (network.google) return { skip: `no network - ${network.google}; the theme's fonts come from Google until #566` }
-  const outcome = await page.evaluate(async (deviceFamilies) => {
+  const { answer: outcome, ranOut } = await withinLimit(page.evaluate(async (deviceFamilies) => {
     const device = new Set(deviceFamilies)
     const style = getComputedStyle(document.documentElement)
     const chosen = []
@@ -1547,7 +1888,8 @@ async function judgeFonts(page, network) {
       judged.push({ family, loaded: states.filter((one) => one === "loaded").length, declared: states.length })
     }
     return judged
-  }, Array.from(DEVICE_FAMILIES))
+  }, Array.from(DEVICE_FAMILIES)), FONTS_LIMIT_MS)
+  if (ranOut) return { fail: `the page's fonts did not answer in ${FONTS_LIMIT_MS / 1000} s` }
   const missing = outcome.filter((one) => one.loaded === 0)
   if (missing.length > 0) return { fail: missing.map((one) => `no face of ${one.family} loaded (${one.declared} declared)`).join("; ") }
   return { ok: outcome.length === 0 ? "the theme uses the device's own fonts only" : outcome.map((one) => `${one.family}: ${one.loaded} of ${one.declared} faces loaded`).join("; ") }
@@ -1874,9 +2216,12 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
   // carries are SKIPS by name for it, never a failure for the server's 404
   // (measured 2026-11-13: both engines log "Failed to load resource" for the
   // missing page, which the clean-page row would report).
-  const absentCopy = process.env.PLANTOIR_RENDERED_NO_PHET
-  if (absentCopy && pageRows.some((row) => row.needsCopy === "phet")) {
-    const why = `no copy of the simulation on this Mac, so the ${pageName} page is not in the site - ${absentCopy}`
+  // The Music page's sounds (#679) the same way: PLANTOIR_RENDERED_NO_SOUNDS.
+  const absentCopy = pageRows.some((row) => row.needsCopy === "phet") ? process.env.PLANTOIR_RENDERED_NO_PHET
+    : pageRows.some((row) => row.needsCopy === "sounds") ? process.env.PLANTOIR_RENDERED_NO_SOUNDS : ""
+  if (absentCopy) {
+    const what = pageRows.some((row) => row.needsCopy === "phet") ? "the simulation" : "the sounds"
+    const why = `no copy of ${what} on this Mac, so the ${pageName} page is not in the site - ${absentCopy}`
     for (const row of pageRows) outcomes.push({ row: row.name, state: "SKIPPED", detail: why })
     for (const row of rows) {
       if (row.page === "*" && !(row.except ?? []).includes(pageName)) outcomes.push({ row: row.name, state: "SKIPPED", detail: why })
@@ -1888,7 +2233,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
     if (pageRows.some((row) => row.name === "print")) await context.addInitScript(PRINT_PROBE)
     if (pageRows.some((row) => row.name === "copy")) await context.addInitScript(CLIPBOARD_SPY)
     if (engine === "chromium" && pageRows.some((row) => row.name === "heading anchor")) await context.addInitScript(NO_ANCHORING)
-    if (pageRows.some((row) => row.name === "phet")) await context.addInitScript(SILENT_AUDIO)
+    if (pageRows.some((row) => row.name === "phet" || row.name === "music play")) await context.addInitScript(SILENT_AUDIO)
     let page
     try {
       page = await openPage(context, record, pageUrl(base, pageName))
@@ -2118,6 +2463,9 @@ function takeWebKitKeys() {
   return before.then(() => release)
 }
 
+// PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS shortens it, to see it work.
+const sabotageLimit = Number(process.env.PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS) || SABOTAGE_LIMIT_MS
+
 async function redRun(engines, network) {
   const named = options.expectRed === "all" ? ROWS.sabotages.filter((one) => one.gate !== false) : ROWS.sabotages.filter((one) => one.name === options.expectRed)
   if (named.length === 0) throw new Error(`no sabotage called ${options.expectRed}`)
@@ -2175,6 +2523,10 @@ async function redRun(engines, network) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the simulation on this Mac - ${process.env.PLANTOIR_RENDERED_NO_PHET}`)
             return
           }
+          if (aimed.needsCopy === "sounds" && process.env.PLANTOIR_RENDERED_NO_SOUNDS) {
+            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the sounds on this Mac - ${process.env.PLANTOIR_RENDERED_NO_SOUNDS}`)
+            return
+          }
           if (aimed.needsNetwork === "google" && network.google) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.google}`)
             return
@@ -2193,9 +2545,16 @@ async function redRun(engines, network) {
           try {
             const browser = await engines[name].type.launch({ headless: true, ...engines[name].launch })
             try {
-              outcomes = await runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims))
+              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
+              if (ran.ranOut) {
+                say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ran out of time: no answer in ${Math.round(sabotageLimit / 1000)} s, so it was ended and the others went on`)
+                return
+              }
+              outcomes = ran.answer
             } finally {
-              await browser.close().catch(() => {})
+              // Limited too: a browser that has stopped answering may not
+              // close; the driver ends it with this process.
+              await withinLimit(browser.close().catch(() => {}), 10000)
             }
           } finally {
             release()

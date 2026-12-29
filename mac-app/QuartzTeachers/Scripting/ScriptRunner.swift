@@ -878,6 +878,16 @@ class ScriptRunner {
         )
     }
 
+    /// A deploy to GitHub Pages stopped by files that are too large, for the
+    /// table that lists them (#669); nil for any other ending.
+    var gitHubFilesTooLarge: GitHubPagesFailure? {
+        let recent: String = transcript.recentText(maximumCharacters: 8000)
+        guard let failure = FailureExplainer.gitHubPagesFailure(in: recent), !failure.files.isEmpty else {
+            return nil
+        }
+        return failure
+    }
+
     /// A plain-language reason the task failed, when its output shows a
     /// trouble the app recognises. Nil means show the output instead.
     var failureExplanation: String? {

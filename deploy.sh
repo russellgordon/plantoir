@@ -703,8 +703,8 @@ PREVIEW_CMD="./preview.sh"
 usage() {
   cat <<USAGE
 🧰 Usage:
-  ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
-  ${SELF_CMD} --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
+  ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare|github] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
+  ${SELF_CMD} --token saved|status|save|remove --target netlify|cloudflare|github [--account <ACCOUNT_ID>] [--use-anyway]
   ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
 
 Examples:
@@ -716,20 +716,21 @@ Examples:
 Notes:
 - Deploys from /teaching/courses/<COURSE>/.merged_output/section<SECTION> inside the container.
 - You must build first (the static site goes to 'public/' in that section folder).
-- --target chooses where the built site goes: netlify or cloudflare. Without it
+- --target chooses where the built site goes: netlify, cloudflare or
+  github (GitHub Pages: the files can be seen by anyone on GitHub). Without it
   (or --to-folder), the course's own settings decide, as the app's Deploy does.
 - With --to-folder <path>, the site is deployed to <path>/section<N> on THIS
   computer instead of Netlify — an incremental copy (only changed files move),
   for teachers who upload to their own web host (e.g. over SFTP). A relative
   <path> is taken from this working folder.
 - The Netlify Personal Access Token (PAT) is stored in the macOS Keychain and injected securely at runtime.
-  Netlify and Cloudflare tokens live under separate Keychain entries, so keeping both is fine.
+  Netlify, Cloudflare and GitHub tokens live under separate Keychain entries, so keeping all is fine.
 - A Cloudflare token needs one permission: Account - Cloudflare Pages - Edit.
   The account is discovered from the token when it can be; --account supplies it
   when it cannot (a token scoped only to Pages cannot list its own account).
 - Use --reset-token (or --logout) to remove the saved PAT and re-link on next run;
-  combine it with --target cloudflare to clear the Cloudflare one instead.
-- --token looks after the saved Netlify or Cloudflare token without deploying
+  combine it with --target cloudflare or --target github to clear that one instead.
+- --token looks after the saved Netlify, Cloudflare or GitHub token without deploying
   anything (#696): status says whether one is saved and accepted and when it
   ends, save checks a pasted token (read from standard input) against this
   folder's class websites before keeping it, remove deletes it. Each answers
@@ -883,6 +884,7 @@ CF_ACCOUNT_KEYCHAIN_SERVICE="containerized-quartz-cloudflare-account"
 token_store_answer() {
   local service="$KEYCHAIN_SERVICE" status=0
   if [[ "$1" == "cloudflare" ]]; then service="$CF_KEYCHAIN_SERVICE"; fi
+  if [[ "$1" == "github" ]]; then service="$GITHUB_KEYCHAIN_SERVICE"; fi
   /usr/bin/security find-generic-password -s "$service" -a "$USER" >/dev/null 2>&1 || status=$?
   case "$status" in
     0) echo "saved" ;;
@@ -908,6 +910,51 @@ set_cf_account_keychain() {
 delete_cf_account_keychain() {
   /usr/bin/security delete-generic-password -s "$CF_ACCOUNT_KEYCHAIN_SERVICE" -a "$USER" >/dev/null 2>&1 || true
 }
+
+# GitHub Pages (#669): one entry, and no account beside it.
+GITHUB_KEYCHAIN_SERVICE="containerized-quartz-github"
+get_github_token_keychain() {
+  /usr/bin/security find-generic-password -s "$GITHUB_KEYCHAIN_SERVICE" -a "$USER" -w 2>/dev/null || true
+}
+set_github_token_keychain() {
+  keychain_save_secret "$GITHUB_KEYCHAIN_SERVICE" "$USER" "$1"
+}
+delete_github_token_keychain() {
+  /usr/bin/security delete-generic-password -s "$GITHUB_KEYCHAIN_SERVICE" -a "$USER" >/dev/null 2>&1 || true
+}
+
+# The page GitHub's token is made on, with its form filled in, for a day
+# written yyyy-mm-dd: shared-rules.json -> githubPages.token.link. The days
+# run to the next 31 July at least 60 days away, and GitHub takes at most 366.
+# BEGIN github_token_days
+github_token_days() {
+  local today="$1" year days
+  year="${today%%-*}"
+  days_until_31_july() {
+    echo $(( ( $(date -j -u -f '%Y-%m-%d %H:%M:%S' "$1-07-31 00:00:00" +%s) - $(date -j -u -f '%Y-%m-%d %H:%M:%S' "$today 00:00:00" +%s) ) / 86400 ))
+  }
+  days="$(days_until_31_july "$year")"
+  if (( days < 60 )); then days="$(days_until_31_july "$((year + 1))")"; fi
+  if (( days > 366 )); then days=366; fi
+  echo "$days"
+}
+# END github_token_days
+# BEGIN github_token_link
+github_token_link() {
+  echo "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=$(github_token_days "$1")&administration=write&contents=write&pages=write"
+}
+# END github_token_link
+# When that token ends, in the words of the first step. One that ends in June
+# ends before the last classes, so it is not said to end after the school year.
+# BEGIN github_token_ends
+github_token_ends() {
+  if [[ "$(date -j -u -v "+$(github_token_days "$1")d" -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%m)" == "06" ]]; then
+    echo "next June"
+  else
+    echo "after your school year"
+  fi
+}
+# END github_token_ends
 
 # Does Cloudflare still recognise this token at all? Kept separate from the
 # account lookup below, because the two can disagree: a token can be
@@ -997,6 +1044,9 @@ CLOUDFLARE_TOKEN_REFUSED=$'"success":[ \t]*false'
 NETLIFY_TOKEN_CHECK_URL='https://api.netlify.com/api/v1/user'
 NETLIFY_TOKEN_ACCEPTED=$'"id"[ \t]*:'
 NETLIFY_TOKEN_REFUSED=$'"code":[ \t]*4[0-9][0-9]'
+GITHUB_TOKEN_CHECK_URL='https://api.github.com/user'
+GITHUB_TOKEN_ACCEPTED=$'"login"[ \t]*:'
+GITHUB_TOKEN_REFUSED=$'"message":[ \t]*"Bad credentials"'
 # END saved_token_check_rules
 # BEGIN token_check_answer
 # The service's answer to a request made with the token: the body, then the
@@ -1233,6 +1283,15 @@ token_settings_check() {
     esac
     return 0
   fi
+  if [[ "$target" == "github" ]]; then
+    # GitHub's answer names the account, not what the token may do.
+    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$token" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
+      accepted) echo "accepted - -" ;;
+      refused) echo "refused tokenRefused -" ;;
+      *) echo "unheard - -" ;;
+    esac
+    return 0
+  fi
   answer="$(http_answer "$CLOUDFLARE_TOKEN_CHECK_URL" "$token")"
   code="${answer##*$'\n'}"; body="${answer%$'\n'*}"
   word="$(token_answer_word "$code" "$body" "$CLOUDFLARE_TOKEN_ACCEPTED" "$CLOUDFLARE_TOKEN_REFUSED")"
@@ -1285,6 +1344,8 @@ site_reachability() {
   local key url answer code body pattern
   if [[ "$target" == "netlify" ]]; then
     key="id"; pattern="$NETLIFY_TOKEN_REFUSED"
+  elif [[ "$target" == "github" ]]; then
+    key="owner"; pattern="$GITHUB_TOKEN_REFUSED"
   else
     key="name"; pattern="$CLOUDFLARE_TOKEN_REFUSED"
   fi
@@ -1301,6 +1362,25 @@ site_reachability() {
   fi
   if [[ -z "$value" || ! "$value" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "unheard"
+    return 0
+  fi
+  if [[ "$target" == "github" ]]; then
+    # A public repository answers anybody's token, so what is compared is the
+    # account the token signs in as (githubPages.token.belongsTo).
+    local signed_in_as
+    answer="$(http_answer "$GITHUB_TOKEN_CHECK_URL" "$token")"
+    code="${answer##*$'\n'}"; body="${answer%$'\n'*}"
+    case "$(token_answer_word "$code" "$body" "$GITHUB_TOKEN_ACCEPTED" "$pattern")" in
+      accepted) ;;
+      refused) echo "unreachable"; return 0 ;;
+      *) echo "unheard"; return 0 ;;
+    esac
+    signed_in_as="$(printf '%s' "$body" | grep -Eo '"login"[ 	]*:[ 	]*"[^"]*"' | head -n 1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
+    if [[ "$(printf '%s' "$signed_in_as" | tr '[:upper:]' '[:lower:]')" == "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" ]]; then
+      echo "reachable"
+    else
+      echo "unreachable"
+    fi
     return 0
   fi
   if [[ "$target" == "netlify" ]]; then
@@ -1382,6 +1462,14 @@ deployed_section_markers() {
     done
     return 0
   fi
+  if [[ "$target" == "github" ]]; then
+    for marker in courses/*/.github_sites/*.json; do
+      [[ -f "$marker" ]] || continue
+      [[ "${marker##*/}" =~ ^section[0-9]+\.json$ ]] || continue
+      if marker_is_wanted "$marker" "$only_course" "$only_section"; then printf '%s\n' "$marker"; fi
+    done
+    return 0
+  fi
   for marker in courses/*/.cloudflare_sites/*.json; do
     [[ -f "$marker" ]] || continue
     name="${marker##*/}"
@@ -1423,7 +1511,7 @@ marker_is_wanted() {
 # it may be saved; prints the two lines and exits 1 when not.
 check_the_pasted_token_for_this_deploy() {
   local target="$1" token="$2" account="$3" service marker reach
-  if [[ "$target" == "netlify" ]]; then service="Netlify"; else service="Cloudflare"; fi
+  if [[ "$target" == "netlify" ]]; then service="Netlify"; elif [[ "$target" == "github" ]]; then service="GitHub"; else service="Cloudflare"; fi
   local only="${SECTION_NUM}"
   if [[ "$PLANS_MODE" == "true" ]]; then only="plans"; fi
   while IFS= read -r marker; do
@@ -1527,8 +1615,8 @@ run_token_mode() {
     shift
   done
   if [[ -z "$action" ]]; then echo "❌ --token takes one of saved, status, save or remove."; exit 1; fi
-  if [[ "$target" != "netlify" && "$target" != "cloudflare" ]]; then
-    echo "❌ --token needs --target netlify or --target cloudflare."
+  if [[ "$target" != "netlify" && "$target" != "cloudflare" && "$target" != "github" ]]; then
+    echo "❌ --token needs --target netlify, --target cloudflare or --target github."
     exit 1
   fi
   if [[ "$_DEPLOY_HOST_OS" != "mac" ]]; then
@@ -1551,6 +1639,8 @@ run_token_mode() {
     if [[ "$target" == "netlify" ]]; then
       delete_token_keychain
       prune_legacy_netlify_entry
+    elif [[ "$target" == "github" ]]; then
+      delete_github_token_keychain
     else
       # The account entry is left alone: the Account ID belongs to Settings
       # since #457, and the next deploy saves it again from there anyway.
@@ -1576,7 +1666,7 @@ run_token_mode() {
   fi
 
   if [[ "$action" == "status" ]]; then
-    if [[ "$target" == "netlify" ]]; then saved_token="$(get_token_keychain)"; else saved_token="$(get_cf_token_keychain)"; fi
+    if [[ "$target" == "netlify" ]]; then saved_token="$(get_token_keychain)"; elif [[ "$target" == "github" ]]; then saved_token="$(get_github_token_keychain)"; else saved_token="$(get_cf_token_keychain)"; fi
     # A folder with only the old tokens file: the next deploy uses that
     # token, unless Netlify refuses it, and then there is none (#926).
     local from_the_old_file="false"
@@ -1669,6 +1759,8 @@ run_token_mode() {
 
   if [[ "$target" == "netlify" ]]; then
     if ! set_token_keychain "$pasted"; then pasted=""; token_mode_answer false accepted couldNotSave "$ends" ""; exit 0; fi
+  elif [[ "$target" == "github" ]]; then
+    if ! set_github_token_keychain "$pasted"; then pasted=""; token_mode_answer false accepted couldNotSave "$ends" ""; exit 0; fi
   else
     if ! set_cf_token_keychain "$pasted"; then pasted=""; token_mode_answer false accepted couldNotSave "$ends" ""; exit 0; fi
   fi
@@ -2012,6 +2104,11 @@ KEEP_REPLACED_IN=""
 # a section's first deploy stands in for the class site. deploy.py uploads
 # it to the section's recorded website and nothing is built or recorded.
 ONE_PAGE=""
+# #669, Plantoir's own use: Undo and Redo of a GitHub Pages deploy send the
+# version kept in --keep-replaced-in again, while the website still shows the
+# version given with --replacing. Nothing is built.
+PUT_BACK_VERSION=""
+REPLACING_VERSION=""
 # --report-preflight-changes <file> (#1097), Plantoir's own use: a rebuild this
 # deploy makes, here or in deploy.py, writes nothing inside the course and
 # writes what it would have changed to that file (preview.sh's flag, passed
@@ -2084,6 +2181,11 @@ while [[ $# -gt 0 ]]; do
       ONE_PAGE="$2"; shift ;;
     --one-page=*)
       ONE_PAGE="${1#*=}" ;;
+    --replacing|--put-back-version)
+      if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      if [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then echo "❌ $1 takes a version, 40 letters and digits."; exit 1; fi
+      if [[ "$1" == "--replacing" ]]; then REPLACING_VERSION="$2"; else PUT_BACK_VERSION="$2"; fi
+      shift ;;
     --report-preflight-changes)
       if [[ $# -lt 2 || -z "$2" ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       REPORT_PREFLIGHT_CHANGES="$2"; shift ;;
@@ -2114,7 +2216,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$ONE_PAGE" && ( -n "$TO_FOLDER" || "$TARGET_WAS_GIVEN" != "true" ) ]]; then
-  echo "❌ --one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."
+  echo "❌ --one-page goes to a website: give it with --target netlify, --target cloudflare or --target github. Nothing was uploaded."
   exit 1
 fi
 if [[ -n "$ONE_PAGE" && ! -f "${ONE_PAGE}/index.html" ]]; then
@@ -2122,10 +2224,16 @@ if [[ -n "$ONE_PAGE" && ! -f "${ONE_PAGE}/index.html" ]]; then
   exit 1
 fi
 
-if [[ "$TARGET" != "netlify" && "$TARGET" != "cloudflare" ]]; then
-  echo "❌ Unknown deploy target '${TARGET}'. Use netlify or cloudflare."
+if [[ "$TARGET" != "netlify" && "$TARGET" != "cloudflare" && "$TARGET" != "github" ]]; then
+  echo "❌ Unknown deploy target '${TARGET}'. Use netlify, cloudflare or github."
   echo
   usage
+  exit 1
+fi
+
+if [[ -n "${PUT_BACK_VERSION}${REPLACING_VERSION}" ]] \
+   && [[ "$TARGET" != "github" || -n "$TO_FOLDER" || -z "$PUT_BACK_VERSION" || -z "$REPLACING_VERSION" || -z "$KEEP_REPLACED_IN" ]]; then
+  echo "❌ --put-back-version, --replacing and --keep-replaced-in go together, with --target github. Nothing was uploaded."
   exit 1
 fi
 
@@ -2144,6 +2252,10 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   fi
   if [[ "$TARGET_WAS_GIVEN" == "true" && "$TARGET" == "netlify" ]]; then
     echo "❌ Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password."
+    exit 1
+  fi
+  if [[ "$TARGET_WAS_GIVEN" == "true" && "$TARGET" == "github" ]]; then
+    echo "❌ Unit plans are shared through Cloudflare Pages only, because GitHub Pages cannot ask for a password."
     exit 1
   fi
   if [[ "$PLAN_PROTECT" == "true" && "$PLAN_REMOVE_PASSWORD" == "true" ]]; then
@@ -2307,6 +2419,7 @@ PY
 destination_words() {
   case "$1" in
     cloudflare_pages) echo "Cloudflare Pages" ;;
+    github_pages) echo "GitHub Pages" ;;
     local_folder) echo "a folder on this computer" ;;
     *) echo "Netlify" ;;
   esac
@@ -2319,6 +2432,7 @@ flags_for_the_saved_destination() {
   case "$kind" in
     netlify) printf '%s\n' "--target" "netlify" ;;
     cloudflare_pages) printf '%s\n' "--target" "cloudflare" ;;
+    github_pages) printf '%s\n' "--target" "github" ;;
     local_folder)
       if [[ -z "$path" ]]; then
         echo "${COURSE_CODE} deploys to a folder on this computer, but no folder is chosen in its settings."
@@ -2338,6 +2452,7 @@ flags_for_the_saved_destination() {
 the_one_saved_destination() {
   case "$1" in
     cloudflare_pages) TARGET="cloudflare" ;;
+    github_pages) TARGET="github" ;;
     local_folder) TO_FOLDER="$2" ;;
     *) TARGET="netlify" ;;
   esac
@@ -2349,7 +2464,7 @@ if [[ "$PLANS_MODE" != "true" && "$TARGET_WAS_GIVEN" != "true" && -z "$TO_FOLDER
      || [[ -z "$_saved_destinations" ]]; then
     echo ""
     echo "❌ Plantoir could not read where ${COURSE_CODE} deploys from its settings."
-    echo "   Nothing was deployed. Choose one with --target netlify or --target cloudflare."
+    echo "   Nothing was deployed. Choose one with --target netlify, --target cloudflare or --target github."
     echo ""
     exit 1
   fi
@@ -2993,7 +3108,7 @@ why_this_deploy_builds_first() {
 }
 # END why_this_deploy_builds_first
 _REBUILD_FOR=""
-if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" && -z "$ONE_PAGE" ]]; then
+if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" && -z "${ONE_PAGE}${PUT_BACK_VERSION}" ]]; then
   _ASKED_COURSE="$(pwd)/courses/${COURSE_CODE}"
   _ASKED_SECTION="${_ASKED_COURSE}/.merged_output/section${SECTION_NUM}"
   _REBUILD_FOR="$(why_this_deploy_builds_first "${_ASKED_COURSE}" "${_ASKED_SECTION}" "$IMAGE")" || _REBUILD_FOR=""
@@ -3022,7 +3137,7 @@ if [[ ! -d "${COURSE_DIR_HOST}" ]]; then
   refuse_a_course_folder_not_found
 fi
 
-if [[ "$PLANS_MODE" != "true" && -z "$ONE_PAGE" && ! -d "${SECTION_DIR_HOST}" ]]; then
+if [[ "$PLANS_MODE" != "true" && -z "${ONE_PAGE}${PUT_BACK_VERSION}" && ! -d "${SECTION_DIR_HOST}" ]]; then
   echo "❌ Section directory not found on host:"
   echo " ${SECTION_DIR_HOST}"
   echo
@@ -3041,7 +3156,7 @@ fi
 
 _BUILT_FOUND="false"
 # A share has no built site to wait for (#709).
-if [[ "$PLANS_MODE" == "true" || -n "$ONE_PAGE" ]]; then _BUILT_FOUND="true"; fi
+if [[ "$PLANS_MODE" == "true" || -n "${ONE_PAGE}${PUT_BACK_VERSION}" ]]; then _BUILT_FOUND="true"; fi
 for ((_i=0; _i<10; _i++)); do
   [[ "$_BUILT_FOUND" != "true" ]] || break
   if [[ -d "${PUBLIC_DIR_HOST}" && -n "$(ls -A "${PUBLIC_DIR_HOST}" 2>/dev/null || true)" ]]; then
@@ -3533,6 +3648,13 @@ if [[ "${RESET_TOKEN}" == "true" && "$TARGET" == "cloudflare" ]]; then
   exit 0
 fi
 
+if [[ "${RESET_TOKEN}" == "true" && "$TARGET" == "github" ]]; then
+  echo "🔒 Clearing saved GitHub token from Keychain…"
+  delete_github_token_keychain
+  echo "Done. Next deploy will ask for a new token."
+  exit 0
+fi
+
 if [[ "${RESET_TOKEN}" == "true" ]]; then
   echo "🔒 Clearing saved Netlify token from Keychain…"
   delete_token_keychain
@@ -3706,6 +3828,97 @@ MSG
     echo "✅ Saved token to macOS Keychain (service: ${CF_KEYCHAIN_SERVICE})."
   fi
   say_token_end "$CF_TOKEN_ENDS"
+fi
+
+# -------------------- GitHub token (#669) -------------------------------
+GITHUB_TOKEN_FOR_THIS_DEPLOY=""
+if [[ "$TARGET" == "github" ]]; then
+  GITHUB_TOKEN_FOR_THIS_DEPLOY="$(get_github_token_keychain)"
+  if [[ -n "$GITHUB_TOKEN_FOR_THIS_DEPLOY" ]]; then
+    # Cleared only when GitHub SAYS no, as the other two are (GitHub #716).
+    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$GITHUB_TOKEN_FOR_THIS_DEPLOY" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
+      accepted) ;;
+      refused)
+        echo "⚠️ The saved GitHub token no longer works, so it has been cleared."
+        delete_github_token_keychain
+        GITHUB_TOKEN_FOR_THIS_DEPLOY=""
+        ;;
+      *)
+        echo "❌ Plantoir could not reach GitHub to check the saved token, so this section was not deployed there."
+        echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+        exit 1
+        ;;
+    esac
+  fi
+  if [[ -z "$GITHUB_TOKEN_FOR_THIS_DEPLOY" ]]; then
+    assert_not_kept_in_settings "GitHub token"
+    # The sheet's words: shared-rules.json -> githubPages.words.
+    cat <<MSG
+
+Add your GitHub token
+
+GitHub keeps each class website in a repository, its word for a folder of
+files. This token lets Plantoir make them for you.
+
+The website’s files can be seen by anyone on GitHub. A page you hide later
+may still be found there.
+
+This token can also read, change or delete any other repository you own,
+private ones too. Keep it private, as you would a password.
+
+  1. Open this page, and sign in if you are asked to:
+     $(github_token_link "$(date +%Y-%m-%d)")
+     Most of the form is already filled in, with an end date
+     $(github_token_ends "$(date +%Y-%m-%d)"). After that date, deploys stop
+     until you make a new token.
+  2. Under “Repository access”, choose “All repositories”.
+  3. Choose “Generate token”.
+  4. Copy the long code GitHub shows you before you leave that page.
+  5. Paste it below. Nothing appears as you paste; that is normal.
+
+MSG
+    assert_can_ask githubToken "Paste GitHub token" "Deploy this section once from Plantoir, where you can paste it. It is saved afterwards."
+    read -rsp "Paste GitHub token: " github_pasted; echo
+    if ! tidy_pasted_token "$github_pasted"; then
+      github_pasted=""
+      say_token_not_saved "$TOKEN_PASTE_PROBLEM" "GitHub"
+      exit 1
+    fi
+    github_pasted="$TIDIED_TOKEN"
+    TIDIED_TOKEN=""
+    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$github_pasted" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
+      accepted) ;;
+      refused)
+        github_pasted=""
+        echo "❌ GitHub did not accept that token. Nothing was saved."
+        exit 1
+        ;;
+      *)
+        github_pasted=""
+        say_token_not_saved tokenNotChecked "GitHub"
+        exit 1
+        ;;
+    esac
+    check_the_pasted_token_for_this_deploy github "$github_pasted" ""
+    set_github_token_keychain "$github_pasted" || { say_token_not_saved couldNotSave "GitHub"; exit 1; }
+    GITHUB_TOKEN_FOR_THIS_DEPLOY="$github_pasted"
+    github_pasted=""
+    echo "✅ Saved token to macOS Keychain (service: ${GITHUB_KEYCHAIN_SERVICE})."
+  fi
+fi
+
+# Where a GitHub deploy keeps the website it replaces, as the website builder
+# names it: it sees this folder's courses and nothing beside them.
+KEEP_IN_THE_BUILDER=""
+if [[ "$TARGET" == "github" && -z "$TO_FOLDER" && -n "$KEEP_REPLACED_IN" ]]; then
+  _courses_here="$(cd courses && pwd -P)"
+  mkdir -p "$KEEP_REPLACED_IN" 2>/dev/null || true
+  _kept_here="$(cd "$KEEP_REPLACED_IN" 2>/dev/null && pwd -P || true)"
+  if [[ "$_kept_here" != "$_courses_here"/* ]]; then
+    echo "❌ --keep-replaced-in with --target github takes a folder inside courses. Nothing was deployed."
+    exit 1
+  fi
+  KEEP_IN_THE_BUILDER="/teaching/courses/${_kept_here#"$_courses_here"/}"
 fi
 
 # -------------------- Netlify token ------------------------------------
@@ -6150,6 +6363,8 @@ probe_container_network() {
   local PROBE_HOST="api.cloudflare.com"
   if [[ "$TARGET" == "netlify" ]]; then
     PROBE_HOST="app.netlify.com"
+  elif [[ "$TARGET" == "github" ]]; then
+    PROBE_HOST="api.github.com"
   fi
   docker exec "$CONTAINER_NAME" sh -lc "getent hosts $PROBE_HOST" >/dev/null 2>&1
 }
@@ -6283,6 +6498,8 @@ hand_the_token_to_the_builder() {
 # <<< TOKEN HAND-OFF BLOCK <<<
 if [[ "$TARGET" == "cloudflare" ]]; then
   hand_the_token_to_the_builder "$CF_TOKEN"
+elif [[ "$TARGET" == "github" ]]; then
+  hand_the_token_to_the_builder "$GITHUB_TOKEN_FOR_THIS_DEPLOY"
 else
   hand_the_token_to_the_builder "$TOKEN"
 fi
@@ -6435,6 +6652,9 @@ docker exec $_EXEC_TTY \
   -e TARGET="${TARGET}" \
   -e CF_ACCOUNT="${CF_ACCOUNT}" \
   -e ONE_PAGE="${ONE_PAGE}" \
+  -e KEEP_IN="${KEEP_IN_THE_BUILDER}" \
+  -e PUT_BACK_VERSION="${PUT_BACK_VERSION}" \
+  -e REPLACING_VERSION="${REPLACING_VERSION}" \
   -e REPORT_PREFLIGHT_CHANGES="${REPORT_PREFLIGHT_CHANGES}" \
   -e PLANTOIR_PAGES_ALREADY_ASKED=1 \
   -e PAT_FILE="${DEPLOY_PAT_FILE}" \
@@ -6454,11 +6674,22 @@ docker exec $_EXEC_TTY \
     if [ -n "$REPORT_PREFLIGHT_CHANGES" ]; then
       set -- "$@" --report-preflight-changes "$REPORT_PREFLIGHT_CHANGES";
     fi;
+    # GitHub Pages (#669): the kept website, and which version to send again.
+    if [ -n "$KEEP_IN" ]; then set -- "$@" --keep-replaced-in "$KEEP_IN"; fi;
+    if [ -n "$PUT_BACK_VERSION" ]; then
+      set -- "$@" --put-back-version "$PUT_BACK_VERSION" --replacing "$REPLACING_VERSION";
+    fi;
     # The course in double quotes: a code may carry one space ("AP CALC"),
     # and unquoted it reached deploy.py as two words (#378 review N1).
     if [ "$TARGET" = "cloudflare" ]; then
-      CLOUDFLARE_API_TOKEN="$tok" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT" \
-        python3 /opt/scripts/deploy.py --host-os mac --target cloudflare --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
+      # exec: a Cancel reaches this shell as well as the Python, and the shell
+      # would end 130 whatever the Python makes of it. deploy.py ends well when
+      # the Cancel comes after the website has gone out (#1136).
+      export CLOUDFLARE_API_TOKEN="$tok" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT";
+      exec python3 /opt/scripts/deploy.py --host-os mac --target cloudflare --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
+    elif [ "$TARGET" = "github" ]; then
+      GITHUB_PAGES_TOKEN="$tok" \
+        python3 /opt/scripts/deploy.py --host-os mac --target github --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     else
       NETLIFY_AUTH_TOKEN="$tok" \
         python3 /opt/scripts/deploy.py --host-os mac --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"

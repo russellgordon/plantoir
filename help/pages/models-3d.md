@@ -1,0 +1,117 @@
+---
+id: models-3d
+checked: 2.0.0
+covers:
+- contracts/shared-rules.json
+- scripts/models.py
+- scripts/pasted_frames.py
+- support/agent_guidance/skills/plantoir-page-authoring/SKILL.md
+- mac-app/QuartzTeachers/Models/SectionProblemsWording.swift
+keywords:
+- 3D
+- STL
+- GLB
+- stl
+- glb
+- 3mf
+- obj
+- 3D printing
+- 3D printer
+- printing in 3D
+- part
+- design
+- CAD
+- turn
+- rotate
+- phone-stand
+- download a file
+description: Name an STL or GLB file on a page, and students can turn the model on the class website.
+---
+A page can hold a 3D model that students turn, tilt and look at closely. You put the model's file in the course and name it on the page. The class website shows it.
+
+## Put the file in the course
+
+1. Save the model as an STL or a GLB file from the program you made it in. The website shows no other kind.
+2. Copy the file into the course's Media folder. Beside the page works too.
+
+## Name it on the page
+
+In Obsidian, name the file on a line of its own, the way you name a picture:
+
+```text wrap
+![[phone-stand.stl]]
+```
+
+Words after a vertical bar are a description. A number there is the height of the model on the page:
+
+- `![[phone-stand.stl|A phone stand with a slot for the cable.]]`
+- `![[phone-stand.stl|300]]`
+
+## Say more in a block
+
+A block takes more settings than the short form does.
+
+1. In Obsidian, start a block with three backticks and `3d`.
+2. Type the settings, one to a line, each as a name, a colon and a value. Only `file` is needed.
+3. End the block with a line of three backticks.
+
+```text wrap
+```3d
+file: phone-stand.stl
+title: Phone stand
+alt: A phone stand with a slot for the cable.
+colour: "#d35400"
+```
+
+> [!note]
+> The example stops before the block's last line. Remember the three backticks that close the block.
+
+{{picture:models-3d-1}}
+alt: A 3d block as typed in Obsidian, with its file line and its alt line marked.
+
+| Setting | What it is for |
+|---|---|
+| `file` | The name of the STL or GLB file |
+| `title` | A title above the model |
+| `alt` | A description, which is shown under the title, printed, and said by a screen reader |
+| `height` | The height of the model on the page, 400 if you leave it out |
+| `view` | How the model is seen when it opens: `front`, `back`, `left`, `right`, `top`, `bottom` or `iso` |
+| `colour` | A colour for an STL, as a number in quotation marks, such as `"#d35400"` |
+| `download` | `true` adds a link that lets students download the file |
+| `picture` | The name of a picture to show until the model is opened, and on paper |
+
+`iso` is a view from one corner and a little above. It is the view you get if you leave `view` out. A GLB keeps its own colours.
+
+If you rename the model's file later, correct its name in the block too.
+
+## What students see
+
+{{picture:models-3d-2}}
+alt: A 3D model opened on the class website, with the buttons that turn it, tilt it, zoom and reset it marked.
+
+- **A button named Open the model**, with the size of what it brings. The model opens in place on the page when a student presses it, and never before.
+- **Seven buttons under the model** turn it left and right, tilt it up and down, zoom in and out, and put it back as it opened. They work from the keyboard.
+- **Dragging** turns the model too, and pinching zooms it on a touch screen.
+- **A link to download the file**, only if you asked for one with `download: true`.
+- **On paper**, the title, your description and your picture, if you named one. A model that is open prints as it stands.
+
+Students cannot change the model. It comes from your class website itself, and a student's browser asks nothing of any other website.
+
+A large file takes longer to open. Cloudflare Pages refuses any single file bigger than 25 MB, models included.
+
+## In a question students check themselves
+
+A model works in the question, above the choices, and in the explanation. It is refused inside a choice. See [Questions students check themselves](page:quizzes).
+
+## Check your work
+
+1. Preview the section and open the page. If a preview is already running, choose {{menu:rebuildPreview}}.
+2. Press the button and turn the model, to see that it is the one you meant.
+
+## If it does not work
+
+Look for a row of the kind {{control:problemsTabKind3DModel}} on the section's {{control:problemsTab}} tab. It names the page, and says what is wrong and what to do. See [The Problems tab](page:problems).
+
+- **The page shows the block's lines, and no button.** The model cannot be shown. The usual causes are a file that is not where the page looks for it, and a file that is not STL or GLB.
+- **The model opens, but not as you asked.** One of the settings could not be read. The model opens as if you had left that setting out.
+- **The page shows the file's name inside a table.** A model cannot stand in a table. Move it to a line of its own.

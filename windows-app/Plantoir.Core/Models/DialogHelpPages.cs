@@ -25,7 +25,7 @@ public static class DialogHelpPages
     public static readonly DialogHelpPage Netlify = new("netlify", "sheet: CredentialRequestSheet (netlifyToken)");
     public static readonly DialogHelpPage SiteAddress = new("site-address",
         "sheet: CredentialRequestSheet (teacherSurname)", "sheet: CredentialRequestSheet (siteName)",
-        "sheet: CredentialRequestSheet (siteNameConflict)");
+        "sheet: CredentialRequestSheet (siteNameConflict)", "sheet: CredentialRequestSheet (repositoryNameConflict)");
     public static readonly DialogHelpPage DeployTokens = new("deploy-tokens",
         "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)",
         "sheet: FactsQuestionSheet (a new token and the class websites)", "sheet: FactsQuestionSheet (removing a token)");
@@ -100,7 +100,7 @@ public static class DialogHelpPages
     {
         "cloudflareToken" or "cloudflareAccountID" => Cloudflare,
         "netlifyToken" => Netlify,
-        "teacherSurname" or "siteName" or "siteNameConflict" => SiteAddress,
+        "teacherSurname" or "siteName" or "siteNameConflict" or "repositoryNameConflict" => SiteAddress,
         _ => null,
     };
 

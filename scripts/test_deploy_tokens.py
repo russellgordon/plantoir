@@ -79,6 +79,9 @@ STUBS = r'''
 get_token_keychain() { cat "$FAKE_DIR/store-netlify" 2>/dev/null || true; }
 set_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-netlify"; }
 delete_token_keychain() { rm -f "$FAKE_DIR/store-netlify"; }
+get_github_token_keychain() { cat "$FAKE_DIR/store-github" 2>/dev/null || true; }
+set_github_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-github"; }
+delete_github_token_keychain() { rm -f "$FAKE_DIR/store-github"; }
 get_cf_token_keychain() { cat "$FAKE_DIR/store-cloudflare" 2>/dev/null || true; }
 set_cf_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-cloudflare"; }
 delete_cf_token_keychain() { rm -f "$FAKE_DIR/store-cloudflare"; }
@@ -114,6 +117,7 @@ curl() {
   case "$url" in
     */api/v1/user) route="netlifyUser"; service="netlify" ;;
     */api/v1/sites/*) route="netlifySite:${url##*/sites/}"; service="netlify" ;;
+    https://api.github.com/user) route="githubUser"; service="github" ;;
     */user/tokens/verify) route="cloudflareVerify"; service="cloudflare" ;;
     */pages/projects) route="cloudflareAccountProjects"; service="cloudflare" ;;
     */pages/projects/*) route="cloudflareProject:${url##*/pages/projects/}"; service="cloudflare" ;;
@@ -123,7 +127,7 @@ curl() {
   local status body
   if [[ "$token" != "$FAKE_GOOD_TOKEN" ]]; then
     status=401
-    if [[ "$service" == "netlify" ]]; then body='{"code":401,"message":"Access Denied"}'; else body='{"success":false,"errors":[{"code":1000,"message":"Invalid API Token"}]}'; fi
+    if [[ "$service" == "netlify" ]]; then body='{"code":401,"message":"Access Denied"}'; elif [[ "$service" == "github" ]]; then body='{"message": "Bad credentials", "status": "401"}'; else body='{"success":false,"errors":[{"code":1000,"message":"Invalid API Token"}]}'; fi
   elif [[ -f "$FAKE_DIR/routes/$route.status" ]]; then
     status="$(cat "$FAKE_DIR/routes/$route.status")"
     body="$(cat "$FAKE_DIR/routes/$route.body")"
@@ -142,6 +146,11 @@ curl() {
   return 0
 }
 '''
+
+
+# Where each service's marker is, and the value in it a token is checked against.
+MARKER_FOLDERS = {"netlify": ".netlify_sites", "cloudflare": ".cloudflare_sites", "github": ".github_sites"}
+MARKER_KEYS = {"netlify": "id", "cloudflare": "name", "github": "name"}
 
 
 class AWorkingFolder:
@@ -171,14 +180,16 @@ class AWorkingFolder:
             (self.fake / "routes" / f"{route}.status").write_text(str(given["status"]), encoding="utf-8")
             (self.fake / "routes" / f"{route}.body").write_text(given["body"], encoding="utf-8")
 
-    def marker(self, service: str, place: str, value: str):
+    def marker(self, service: str, place: str, value: str, owner: str = ""):
         course, section = place.split("/")
-        folder = ".netlify_sites" if service == "netlify" else ".cloudflare_sites"
-        key = "id" if service == "netlify" else "name"
+        folder = MARKER_FOLDERS[service]
+        key = MARKER_KEYS[service]
         path = self.folder / "courses" / course / folder / f"section{section}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         # As deploy.py writes it: indent=2, with a nested id further in.
         content = {key: value, "published_deploy": {"id": "a-deploy-not-the-site"}}
+        if service == "github":
+            content = {"name": value, "owner": owner, "id": 7, "address": f"{owner}.github.io/{value}"}
         path.write_text(json.dumps(content, indent=2), encoding="utf-8")
 
     def store(self, name: str):
@@ -195,8 +206,8 @@ class AWorkingFolder:
     def released_marker(self, service: str, place: str, value: str, stamp: str):
         """Last year's marker, as DeployCommand.releasedMarkerName names it."""
         course, section = place.split("/")
-        folder = ".netlify_sites" if service == "netlify" else ".cloudflare_sites"
-        key = "id" if service == "netlify" else "name"
+        folder = MARKER_FOLDERS[service]
+        key = MARKER_KEYS[service]
         path = self.folder / "courses" / course / folder / f"section{section}.previous-{stamp}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({key: value}, indent=2), encoding="utf-8")
@@ -224,7 +235,7 @@ class AWorkingFolder:
 
     def unreadable_marker(self, service: str, place: str):
         course, section = place.split("/")
-        folder = ".netlify_sites" if service == "netlify" else ".cloudflare_sites"
+        folder = MARKER_FOLDERS[service]
         path = self.folder / "courses" / course / folder / f"section{section}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("not json {", encoding="utf-8")
@@ -392,7 +403,7 @@ class TheTokenMode(unittest.TestCase):
                 folder = AWorkingFolder(tmp)
                 folder.answer(case["answers"])
                 for marker in case["markers"]:
-                    folder.marker(case["service"], marker["place"], marker["value"])
+                    folder.marker(case["service"], marker["place"], marker["value"], marker.get("owner", ""))
                 for marker in case.get("releasedMarkers", []):
                     folder.released_marker(case["service"], marker["place"], marker["value"], marker["stamp"])
                 for marker in case.get("legacyMarkers", []):
@@ -528,7 +539,7 @@ class TheTokenMode(unittest.TestCase):
     def test_the_mode_refuses_what_it_does_not_know(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = AWorkingFolder(tmp)
-            for arguments in (["--token", "status"], ["--token", "status", "--target", "github"],
+            for arguments in (["--token", "status"], ["--token", "status", "--target", "another"],
                               ["--token", "--target", "netlify"], ["--token", "keep", "--target", "netlify"]):
                 with self.subTest(arguments=arguments):
                     code, out, err = folder.run(arguments)
@@ -566,7 +577,7 @@ class TheDeploysOwnPaste(unittest.TestCase):
                 if case.get("marker") and case.get("legacyMarker"):
                     folder.legacy_marker(case["section"], case["marker"])
                 elif case.get("marker"):
-                    folder.marker(case["service"], case["section"], case["marker"])
+                    folder.marker(case["service"], case["section"], case["marker"], case.get("owner", ""))
                 if case.get("planMarker"):
                     folder.plan_marker(course, case["planMarker"]["year"], case["planMarker"].get("value"))
                 if case.get("plans"):
@@ -601,7 +612,7 @@ class TheDeploysOwnPaste(unittest.TestCase):
                     self.assertIn("REACHED-THE-WEBSITE-BUILDER", said)
                     self.assertNotIn("saved as your token", said)
                 else:
-                    service = "Netlify" if case["service"] == "netlify" else "Cloudflare"
+                    service = {"netlify": "Netlify", "cloudflare": "Cloudflare", "github": "GitHub"}[case["service"]]
                     first = lines[expect["refusal"]][0].replace("{service}", service)
                     self.assertIn("❌ " + first, said)
                     self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", said)
@@ -639,7 +650,7 @@ class TheDeploysOwnPaste(unittest.TestCase):
         """#1129, deployTokens.partWay. MUST-FAIL before it: a token refused
         while the deploy ran was asked for part-way."""
         part_way = _section("partWay")
-        for target, need in (("netlify", "Netlify token"), ("cloudflare", "Cloudflare token")):
+        for target, need in (("netlify", "Netlify token"), ("cloudflare", "Cloudflare token"), ("github", "GitHub token")):
             for saved in (True, False):
                 with self.subTest(target=target, saved=saved), tempfile.TemporaryDirectory() as tmp:
                     folder = AWorkingFolder(tmp, stop_before_the_builder=True)

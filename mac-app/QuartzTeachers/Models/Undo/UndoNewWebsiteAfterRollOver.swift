@@ -36,11 +36,16 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
 
         // MARK: - Stored properties
 
-        /// `netlify` or `cloudflare_pages`, as a website op names it.
+        /// The web host, as a website op names it.
         let destination: String
 
-        /// The Netlify site id, or the Cloudflare Pages project name.
+        /// The Netlify site id, the Cloudflare Pages project name, or the
+        /// GitHub repository (`<owner>/<name>`).
         let site: String
+
+        /// The number GitHub gave the repository when Plantoir made it
+        /// (#669); nil on the other hosts.
+        var repositoryNumber: Int? = nil
 
         /// The record's place, from the working folder (the op's `from`).
         let recordPath: String
@@ -68,6 +73,10 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     static let stillOnline: String = "The new website you deployed is still online, and this section still uses it. "
         + "The old website was not changed."
 
+    /// Said of a website on GitHub Pages alone.
+    static let repositoryGoesToo: String =
+        "Its repository on GitHub will be deleted too, with anything you added to it."
+
     static let keepButton: String = "Keep Website"
 
     static let deleteButton: String = "Delete Website"
@@ -81,12 +90,16 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     // MARK: - Functions
 
     /// The words of the question, Round 22 number 1, letter for letter: the
-    /// text, then the second paragraph.
-    static func message(course: String, section: Int) -> String {
+    /// text, then the second paragraph; for GitHub Pages one more (ruling
+    /// 304.8), since the repository goes with the website.
+    static func message(course: String, section: Int, destination: String = "") -> String {
         let first: String = "Section \(section) of \(course) is back as it was before Roll Over. "
             + stillOnline
         let second: String = "If you delete the new website, links students have saved to it will stop working, "
             + "and Undo can't bring it back."
+        if destination == "github_pages" {
+            return first + "\n\n" + second + "\n\n" + repositoryGoesToo
+        }
         return first + "\n\n" + second
     }
 
@@ -95,6 +108,9 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     static func hostName(destination: String) -> String {
         if destination == "cloudflare_pages" {
             return "Cloudflare"
+        }
+        if destination == "github_pages" {
+            return "GitHub"
         }
         return "Netlify"
     }
@@ -131,10 +147,26 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             let lastYearsSite: String? = site(inRecordAt: root.appendingPathComponent(to), destination: destination)
             // Without last year's kept record nothing says which website
             // is new, so nothing is offered.
-            guard let lastYearsSite, lastYearsSite != newSite else {
+            guard let lastYearsSite else {
                 continue
             }
-            found.append(NewWebsite(destination: destination, site: newSite, recordPath: from, keptPath: to))
+            var newNumber: Int?
+            if destination == "github_pages" {
+                // By the number GitHub gave each, never by name (#669): a
+                // repository can be renamed, and a name used again.
+                newNumber = repositoryNumber(inRecordAt: root.appendingPathComponent(from))
+                let lastYearsNumber: Int? = repositoryNumber(inRecordAt: root.appendingPathComponent(to))
+                if newNumber == nil || lastYearsNumber == nil || newNumber == lastYearsNumber {
+                    continue
+                }
+            } else if lastYearsSite == newSite {
+                continue
+            }
+            var website: NewWebsite = NewWebsite(
+                destination: destination, site: newSite, recordPath: from, keptPath: to
+            )
+            website.repositoryNumber = newNumber
+            found.append(website)
         }
         // One website in the ruled words: a section deployed since to two
         // new websites at once is set aside.
@@ -152,16 +184,28 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         if path.contains("/.cloudflare_sites/") || path.hasPrefix(".cloudflare_sites/") {
             return "cloudflare_pages"
         }
+        if path.contains("/.github_sites/") || path.hasPrefix(".github_sites/") {
+            return "github_pages"
+        }
         return nil
     }
 
     /// The site a record names, as a deploy goes on with it: Netlify's `id`
-    /// else `site_id`; Cloudflare's `name`. Nil when missing or unreadable.
+    /// else `site_id`; Cloudflare's `name`; GitHub's `owner` and `name`. Nil
+    /// when missing or unreadable.
     static func site(inRecordAt url: URL, destination: String) -> String? {
         guard let data = try? Data(contentsOf: url) else {
             return nil
         }
         return site(inRecord: data, destination: destination)
+    }
+
+    /// The number GitHub gave the repository a record names, or nil.
+    static func repositoryNumber(inRecordAt url: URL) -> Int? {
+        guard let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        return UndoWebsiteHostOverHTTPS.repositoryNumber(in: data)
     }
 
     /// The same, from a record's bytes.
@@ -179,6 +223,12 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             return nil
         }
         if let name = object["name"] as? String, !name.isEmpty {
+            if destination == "github_pages" {
+                guard let owner = object["owner"] as? String, !owner.isEmpty else {
+                    return nil
+                }
+                return owner + "/" + name
+            }
             return name
         }
         return nil
@@ -202,7 +252,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         guard let website = newWebsite(step: step, leftApart: leftApart, root: root) else {
             return Answer.notOffered
         }
-        let deleteIt: Bool = await ask(title, message(course: course, section: section))
+        let deleteIt: Bool = await ask(title, message(course: course, section: section, destination: website.destination))
         var answer: Answer = Answer.kept
         var why: String? = nil
         var tryingToDelete: Bool = deleteIt
@@ -246,7 +296,17 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// its place. The record stays as it is when the host did not delete it.
     @concurrent
     static func delete(_ website: NewWebsite, root: URL, host: UndoWebsiteHost) async -> (answer: Answer, why: String?) {
-        let whyNot: String? = await host.whyTheSiteWasNotDeleted(destination: website.destination, site: website.site)
+        var whyNot: String?
+        if website.destination == "github_pages" {
+            if let number = website.repositoryNumber {
+                whyNot = await host.whyTheRepositoryWasNotDeleted(website.site, number: number)
+            } else {
+                // Never deleted on its name alone.
+                whyNot = "its record has no number"
+            }
+        } else {
+            whyNot = await host.whyTheSiteWasNotDeleted(destination: website.destination, site: website.site)
+        }
         if let whyNot {
             return (answer: Answer.notDeleted, why: whyNot)
         }

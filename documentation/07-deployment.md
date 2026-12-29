@@ -18,16 +18,17 @@
 > to verify a `netlify.app` address three times over and report three green
 > Cloudflare publishes (GUI-IMPROVEMENTS row 419)
 > (see [the config reference](08-course-config-reference.md)). There are
-> three destinations, and most of this page describes the first:
+> four destinations, and most of this page describes the first:
 >
 > | `deploy_target` | Where it goes | Who does the work |
 > |---|---|---|
 > | `netlify` (what an ABSENT key means, and the launchers' default) | A Netlify site per section | `deploy.py`, Netlify REST API |
 > | `cloudflare_pages` (the new-course default in both apps since #668 — see "Choosing a destination (#668)" below) | A Cloudflare Pages project per section, at `<project>.pages.dev` | `deploy.py`, via wrangler in the image |
+> | `github_pages` (#669) | A public GitHub repository per section, at `<account>.github.io/<repository>/` | `deploy.py` with `github_pages.py`, GitHub's REST API and one git push written in Python |
 > | `local_folder` | A folder on the teacher's own machine, one `sectionN` subfolder per section | the **launcher**, host-side — the container is never involved |
 >
 > Whichever is chosen, the thing published is the same built
-> `public/` folder; only the transport differs. The two newer
+> `public/` folder; only the transport differs. The three newer
 > destinations are described at the end of this page.
 >
 > **A course can publish to more than one destination now, for
@@ -1111,7 +1112,7 @@ say** (Russell, 2026-11-01). Until then the launchers read no key, so
 `./deploy.sh ICS3U 1` deployed a course written for Cloudflare to Netlify.
 Now `deploy.sh`, given neither `--target` nor `--to-folder`, reads
 `deploy_target` (absent or `netlify` → Netlify, `cloudflare_pages` →
-Cloudflare, `local_folder` → its `deploy_folder_path`) and says so ("Deploying
+Cloudflare, `github_pages` → GitHub Pages (#669), `local_folder` → its `deploy_folder_path`) and says so ("Deploying
 to Cloudflare Pages, as ICS3U's settings say."); a course with
 `additional_deploy_targets` is deployed one leg per destination, by running
 the launcher again with that leg's flag — the app's own shape, so every leg
@@ -2085,6 +2086,9 @@ calendar year and surname, unless Roll Over left a name in
 whole and the surname is not asked for. It is there when the ordinary name is
 already an old website's, which `ensure_pages_project` would go on with.
 
+The same record keeps `deploys`: for each upload, the version it made and the
+one it replaced (next section).
+
 **The one real limit: 25 MB per file.** Cloudflare refuses anything larger,
 and the failure otherwise surfaces from deep inside the upload as an
 unhelpful error — so `deploy.py` checks sizes *before* uploading anything and
@@ -2099,6 +2103,46 @@ here: a Direct Upload deployment records `deployment_trigger.type: ad_hoc`
 with stages `clone_repo=idle, build=idle, deploy=success` — no Cloudflare
 build runs, because nothing is pushed to a git repository. Static requests
 and bandwidth are unmetered on the free plan.
+
+### Versions Undo can no longer use are deleted (#1136)
+
+Every upload is a version with an address of its own,
+`https://<hash>.<project>.pages.dev`, which goes on serving that day's pages,
+those since hidden or removed included. Cloudflare keeps a project's 100 most
+recent versions however old they are, so a class website's stayed for years.
+
+After a deploy to Cloudflare has succeeded, and its record and machine line are
+written, `delete_old_cloudflare_versions` deletes the project's production
+versions that are over 31 days old, except the live one and any that a deploy
+of those 31 days replaced. They are gone from Cloudflare's own list too.
+Nothing is printed and there is no setting (ruling 303.5). The rule and its
+numbers are `contracts/shared-rules.json` → `oldCloudflareVersions`; the 31 is
+`undo.rule.kept.days` plus one, and `scripts/test_old_cloudflare_versions.py`
+holds both apps' Undo constants to the same key.
+
+- **What a deploy replaced is read, never guessed.** Deploy, undo, and deploy
+  again a month later: the last deploy replaced the version before the undone
+  one, which the dates do not show. `deploy.py` writes each upload in the
+  section's record (`file-formats.json` → `firstDeployMarkers.deploys`),
+  Plantoir's one page included. While a version of the last 31 days is missing
+  from the record, nothing is deleted, so the first deletions come about a
+  month after a section's first deploy with 2.0.0.
+- **"Now" is the date Cloudflare gave the version just made**, so a wrong clock
+  on this computer deletes nothing early.
+- **It cannot fail a deploy or hold it up:** at most 20 deletes and
+  about 10 seconds, the list included; an error is passed over, and what is
+  left is tried again after the next deploy.
+- **A Cancel in those seconds only stops the deleting.** The website has gone
+  out, so `deploy.py` ends 0 and both apps make the deploy's Undo step (each
+  goes by the machine line, whatever the ending: 09 and 12).
+  `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
+  gets the same Cancel and would end 130 by itself. On Windows a cancelled
+  web-host destination that printed the line counts as deployed too
+  (`MultiDestinationDeployRunner.cs`; the assistant's deploy in
+  `AssistWorkspace.cs`, from the lines `LauncherRunner.cs` hands on).
+- **Netlify is not touched:** it deletes older versions itself.
+- A section that is no longer deployed keeps its last versions, because the
+  deleting is part of a deploy.
 
 ### wrangler is never left a question to ask (2026-09-30)
 
@@ -2755,6 +2799,117 @@ deployments up; a share without `--protect` dropping the password;
 runs in, not the one it uploads); Cloudflare Access (dashboard set-up, an
 email PIN, not makeable with the teacher's token); a share tool for the
 assistant (it would move the tool surface, and sharing is the teacher's act).
+
+## GitHub Pages (#669)
+
+`--target github`. The rules, every sentence and the measured limits are in
+`contracts/shared-rules.json` → `githubPages`; `scripts/github_pages.py` is
+everything Plantoir says to GitHub, `deploy.py` decides when, and
+`scripts/test_github_pages.py` runs it all against a GitHub made up in the
+test. Rulings: 2026-11-13 and 303 of 2026-12-28 (page thirty-nine).
+
+**One deploy.** The section's repository is the one in
+`.github_sites/section<N>.json`, or a new one, recorded the moment it is made.
+The site is built for `<account>.github.io/<repository>`, the version GitHub
+shows is kept if the app asked, one commit with no parent takes the place of
+the branch `site`, Pages is turned on from that branch if it is not, and the
+deploy ends when the website itself gives out the new version.
+
+**Why the push is written in Python.** The Windows app carries no git, and the
+image's git would have been a second body to prove. It is one kind of push: a
+header, each object compressed by itself, a checksum. The line that moves the
+branch names the version it replaces, so GitHub refuses it when another
+computer has deployed since. A file GitHub's present version already holds is
+not sent again. `test_git_itself_reads_the_pack` has the real git check one.
+Rejected: GitHub's contents API (one request a file, and a rate limit), its
+git-data API (the same), and a workflow (a file in the teacher's repository and
+a second permission).
+
+**One fresh copy** means visitors to the repository find no history of taken
+down pages. It is not a promise of erasure: GitHub says a replaced commit stays
+reachable to somebody who has its number, which is why the teacher is told that
+a page hidden later may still be found.
+
+**A file added by hand on GitHub** to the section's own repository goes at the
+next deploy, as everything there does. The deploy is an ordinary one: what it
+replaces is kept, the added file with it, and Undo sends it back. The
+kept version is given a version file of its own: the one on GitHub still names
+the deploy before the change, and an Undo waited twelve minutes for a name that
+never came (seen live on 2026-12-28, then mended).
+
+**What can fail after the push.** Turning the website on is asked before the
+push whenever a version is already there, so a refusal then has changed
+nothing. Only a first deploy asks after it, and says `sentButNotUp`: the files
+are on GitHub and the website is not up. A token refused during the wait does
+not end it, because the website itself is what is asked.
+
+**The token goes to GitHub's own hosts it was meant for and no further.** The
+archive of an earlier version is handed on to a download host of GitHub's; the
+token is left off a request that leads to another host. The website build a
+deploy starts is given no token at all, Netlify's and Cloudflare's included: it
+runs Quartz and its packages, and nothing in it reads one.
+
+**Never a repository Plantoir did not make.** Two things are asked before
+anything is changed: that the token's account is the record's `owner`, and that
+the repository still has the number GitHub gave it when it was made. A name
+that is taken is asked about, where a Cloudflare project of the same name is
+gone on with: `repositoryNameConflict`, Netlify's question for a taken name, with the
+next one (`-2`, `-3`) filled in (ruling 304.7; `githubPages.nameTaken`). The
+next name is never taken without an answer, so a deploy with nobody there stops
+with exit 3. Rejected by the owner: going on under the next name, as the Finder
+does, and stopping with a message. No sentence about a taken name says to
+delete or rename that repository, which may hold the teacher's work. Plantoir deletes a
+repository in one place only: Delete Website, chosen by the teacher after Edit
+▸ Undo of Roll Over, as for the other two services; the question there has one
+more sentence for GitHub (`undoRollOverNewWebsiteAlsoDeleted`, ruling 304.8).
+
+**What a failure says** is three lines: what went wrong, the likely cause, what
+to do (ruling 304.5). It says "this computer"; each app puts in "This Mac" or
+"This PC" where the owner's drawing has it. The owner has approved four; the ten in
+`failuresNotYetConfirmed` follow the pattern and their words are still his to see.
+
+**The token's end date** is the next 31 July at least 60 days away, or 366 days
+if that comes first. One made from 2 June to the end of June therefore ends the
+next June, before the last classes, so the first step then says "with an end
+date next June" (ruling 304.6). It goes by the end date, not by the month the
+token is made in: one made on 1 June ends on 31 July.
+
+**Links typed from the top.** The website is under a folder of its address. The
+build handles that by itself when given the address (page links, search,
+sitemap, feed, sharing picture and the 404 page were all right when measured),
+except a link a teacher typed as `/Curriculum/…`; the example course's footer
+has one on every page. Those are moved as the files are sent, and only in what
+is sent, so a folder or another service in the same deploy gets the build's own
+bytes. Rejected: moving them in the build, which would break the other
+destinations of a course that has several.
+
+**What the host does not do.** It obeys no `_headers`, so a page is never
+isolated and programs that read input use the box above Run (ruled
+2026-11-13); the policy that keeps Netlify's badge off is not needed, as GitHub
+adds nothing. `_headers` and `_redirects` are not sent. Without an empty
+`.nojekyll`, every name starting with `_` or `.` is a 404.
+
+**Undo Deploy.** A replaced version is not kept on GitHub, so it is kept on the
+teacher's computer (`--keep-replaced-in`): the list of its files, and the bytes
+of those the new version lacks. `--put-back-version` sends it again. A version
+is made of nothing but its files, its moment and fixed words, so sent again it
+has the same number, and "the website still shows what this deploy put there"
+is asked as for the other services. In `deploy.sh` that folder must be inside
+`courses/`, which is all the website builder can see.
+
+**Measured on 2026-12-28**, on a test account and this Mac, from the start of
+the push to the new version being served: 30 to 58 seconds for a deploy (nine),
+31 to 44 seconds for an Undo or a Redo (five; some counted from the start of the
+whole run). A 101 MB file has the whole push
+refused; a 33 MB file is served whole. A browser that already had a page open
+kept its old version for 601 seconds, which is the 10-minute line. **Only
+read, not measured:** the 1 GB limit, 10 builds an hour, 100 GB a month, and
+that GitHub ends its own work after 10 minutes, which the 12-minute wait rests
+on. **Not yet done by a person:** opening the token link and making a token
+from it.
+
+`deploy.ps1` does not take `--target github` yet; the Windows half of #669 adds
+it.
 
 ## A folder on this PC (`--to-folder`)
 

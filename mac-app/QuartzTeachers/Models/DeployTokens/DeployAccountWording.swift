@@ -40,23 +40,24 @@ nonisolated enum DeployAccountWording {
     ) -> String? {
         let need: DeployAccountNeed? = DeployAccountNeed.first(
             deployTypes: [destination.deployTargetType], accountID: accountID,
-            cloudflareToken: tokens.cloudflare, netlifyToken: tokens.netlify
+            cloudflareToken: tokens.cloudflare, netlifyToken: tokens.netlify, githubToken: tokens.github
         )
         if need != nil {
             return rowNotSetUp
         }
-        let token: DeployAccountNeed.TokenState = destination == .netlify ? tokens.netlify : tokens.cloudflare
-        if token != .saved {
+        if tokens.state(of: destination) != .saved {
             return nil
         }
         return DeployTokenWording.filled(rowConnected, ["service": destination.serviceName])
     }
 
     /// What the row's info button says: its own service, or both services
-    /// when the course deploys to both.
+    /// when the course deploys to both. GitHub's row always says its own:
+    /// the sentence for two names Cloudflare and Netlify.
     @MainActor
     static func rowExplanation(for destination: DeployTokenDestination, deployTypes: [String]) -> String {
-        if deployTypes.contains("cloudflare_pages") && deployTypes.contains("netlify") {
+        let isOneOfTheTwo: Bool = destination == .cloudflare || destination == .netlify
+        if isOneOfTheTwo && deployTypes.contains("cloudflare_pages") && deployTypes.contains("netlify") {
             return rowExplanationBoth
         }
         return DeployTokenWording.filled(rowExplanation, ["service": destination.serviceName])

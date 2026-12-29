@@ -26,6 +26,9 @@ adds a line after a nested callout's title inside a quiz, and a fence in a
 quiz's explanation must keep its key through it (#578 stage 5). A page with
 no quiz comes back from it unchanged. Before that it goes through Quartz's own
 step for callouts, which adds an empty quoted line after each title (#937).
+
+With two words, `modelFences 3d`, it reads the 3D models' cases the same way
+(#691), whose transformer finds a model by the same key.
 """
 import json
 import os
@@ -48,6 +51,7 @@ RUNNER = r"""
 import { readFileSync } from "fs"
 import { pathToFileURL } from "url"
 const modules = process.argv[4]
+const LANGUAGE = process.argv[6]
 const rules = await import(pathToFileURL(process.argv[2]).href)
 const { fromMarkdown } = await import(pathToFileURL(modules + "/mdast-util-from-markdown/index.js").href)
 const { gfm } = await import(pathToFileURL(modules + "/micromark-extension-gfm/index.js").href)
@@ -61,7 +65,7 @@ const codes = (written) => {
   const tree = fromMarkdown(page, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
   const found = []
   const walk = (node) => {
-    if (node.type === "code" && (node.lang ?? "") === "geogebra") found.push(node)
+    if (node.type === "code" && (node.lang ?? "") === LANGUAGE) found.push(node)
     for (const child of node.children ?? []) walk(child)
   }
   walk(tree)
@@ -81,7 +85,7 @@ const lineAsWritten = (written, line) => {
 const failures = []
 for (const c of block.keys.cases) {
   const found = codes(c.page)
-  if (found.length !== 1) { failures.push(`keys ${c.name}: the site reads ${found.length} sketches`); continue }
+  if (found.length !== 1) { failures.push(`keys ${c.name}: the site reads ${found.length} blocks`); continue }
   const key = rules.keyOf(found[0].value)
   if (key !== c.key) failures.push(`keys ${c.name}: the site's key ${key.slice(0, 12)}, the contract's ${c.key.slice(0, 12)}`)
 }
@@ -93,8 +97,8 @@ console.log(JSON.stringify(failures))
 """
 
 
-def main() -> int:
-    block = contracts.section("shared-rules", "geogebraFences")
+def main(section: str = "geogebraFences", language: str = "geogebra") -> int:
+    block = contracts.section("shared-rules", section)
     failures = []
     work = Path(tempfile.mkdtemp(prefix="plantoir-geogebra-rules-"))
     try:
@@ -109,7 +113,7 @@ def main() -> int:
                        env=dict(os.environ, NODE_PATH=str(toolchain_paths.QUARTZ_DIR / "node_modules")))
         said = subprocess.run(["node", str(work / "runner.mjs"), str(work / "figureRules.js"),
                                str(work / "block.json"), str(toolchain_paths.QUARTZ_DIR / "node_modules"),
-                               str(work / "quizHook.mjs")],
+                               str(work / "quizHook.mjs"), language],
                               capture_output=True, text=True)
         if said.returncode != 0:
             failures.append("the rules did not run in Node: " + said.stderr.strip()[-400:])
@@ -120,10 +124,10 @@ def main() -> int:
     for failure in failures:
         print("   " + failure)
     cases = len(block["keys"]["cases"]) + len(block["fences"]["cases"])
-    print(f"{'FAIL' if failures else 'PASS'}: geogebraFences keys and fences through the site's own Markdown "
+    print(f"{'FAIL' if failures else 'PASS'}: {section} keys and fences through the site's own Markdown "
           f"reader ({cases} cases, {len(failures)} problem(s))")
     return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:3]))

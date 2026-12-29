@@ -147,9 +147,9 @@ public class SectionProblemsContractTests
         var all = Section()["kinds"]!.AsArray();
         var heldKinds = HeldKinds();
         var kinds = all.Where(k => !heldKinds.Contains(k!["kind"]!.ToString())).ToList();
-        // Seventeen kinds this app has, whatever is held: a held kind cannot
+        // Nineteen kinds this app has, whatever is held: a held kind cannot
         // take a real one's place in the count.
-        Assert.Equal(17, kinds.Count);
+        Assert.Equal(19, kinds.Count);
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["label"]!.ToString()),
                      SectionProblemsWording.KindLabels.ToDictionary(p => p.Key, p => p.Value));
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["scope"]!.ToString()),
@@ -368,6 +368,60 @@ public class SectionProblemsContractTests
         {
             ["version"] = 1, ["course"] = "MPM2D", ["section"] = 1, ["buildId"] = "B",
             ["builtAt"] = "2026-11-01T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
+        }.ToJsonString())!;
+
+        // What the table shows of each.
+        Assert.Equal(items, read.Rows.Select(row =>
+            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
+        Assert.All(read.Rows, row =>
+        {
+            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
+            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
+            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    /// Every mistake a 3D model can have (<c>modelFences.words.reasons</c>)
+    /// goes from the record the build writes to the table's columns: the Kind
+    /// word, the page, and the item whole and as written (#691). The item is
+    /// composed here as <c>modelFences.words.composed</c> says the build does.
+    /// </summary>
+    [Fact]
+    public void EveryModelMistakeIsTheRowTheContractSays()
+    {
+        const string kind = "modelsNotReady", page = "Unit 4/Printing";
+        var rules = ContractLoader.LoadJson("shared-rules.json");
+        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
+        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
+        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
+            { ["page"] = page, ["course"] = "TEJ3M", ["section"] = "1" });
+
+        // The rows, as the build writes them into the record.
+        var rows = new JsonArray();
+        var items = new List<string>();
+        foreach (var (reason, words) in rules["modelFences"]!["words"]!["reasons"]!.AsObject())
+        {
+            var said = new List<string>();
+            foreach (string part in new[] { "wentWrong", "likelyCause", "whatToDo" })
+                if (words![part] is { } sentences) said.Add(sentences.ToString());
+            string filled = SectionProblemsWording.Fill(string.Join(" ", said), new Dictionary<string, string>
+                { ["file"] = "phone-stand.stl", ["name"] = "height", ["value"] = "tall" });
+            string item = SectionProblemsWording.Fill(check["modelLine"]!.ToString(), new Dictionary<string, string>
+                { ["page"] = page, ["block"] = "1", ["line"] = "8", ["reason"] = filled });
+            items.Add(item);
+            rows.Add(new JsonObject
+            {
+                ["id"] = $"{kind}|{page}|k{items.Count}", ["kind"] = kind, ["page"] = page,
+                ["reason"] = reason, ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
+                ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
+            });
+        }
+        Assert.True(items.Count >= 14, $"only {items.Count} reasons");
+        var read = SectionProblemsRecord.Parse(new JsonObject
+        {
+            ["version"] = 1, ["course"] = "TEJ3M", ["section"] = 1, ["buildId"] = "B",
+            ["builtAt"] = "2026-12-28T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
         }.ToJsonString())!;
 
         // What the table shows of each.

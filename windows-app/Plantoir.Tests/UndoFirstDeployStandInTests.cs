@@ -204,8 +204,8 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.Null(made);
         Assert.Equal(["netlify: No page to upload."], refused);
         refused.Clear();
-        Assert.Null(launcher.Answer("--one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded.\n", 1, "cloudflare_pages", "p-1"));
-        Assert.Equal(["cloudflare_pages: --one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."], refused);
+        Assert.Null(launcher.Answer("--one-page goes to a website: give it with --target netlify, --target cloudflare or --target github. Nothing was uploaded.\n", 1, "cloudflare_pages", "p-1"));
+        Assert.Equal(["cloudflare_pages: --one-page goes to a website: give it with --target netlify, --target cloudflare or --target github. Nothing was uploaded."], refused);
         refused.Clear();
         string line = UndoDeployRecord.MarkerPrefix + " {\"destination\":\"netlify\",\"site\":\"s-1\",\"after\":\"draft-9\",\"before\":null}";
         Assert.Equal("draft-9", launcher.Answer("ok\n" + line + "\n", 0, "netlify", "s-1"));

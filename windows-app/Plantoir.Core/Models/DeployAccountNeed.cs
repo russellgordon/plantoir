@@ -32,24 +32,20 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
     public bool IsAboutTheToken => What is Kind.TokenMissing or Kind.TokenNotAccepted or Kind.TokenCannotUseAccount;
 
     /// <summary>Whether this is what stops a deploy to one kind of destination.</summary>
-    public bool IsAbout(string destinationType) => destinationType switch
-    {
-        "cloudflare_pages" => Destination == DeployTokenDestination.Cloudflare,
-        "netlify" => Destination == DeployTokenDestination.Netlify,
-        _ => false,
-    };
+    public bool IsAbout(string destinationType) => destinationType == DeployTokenAnswer.DestinationType(Destination);
 
     private string Fill(string words) => DeployTokenWording.Filled(words, ("service", DeployTokenAnswer.ServiceName(Destination)));
 
     /// <summary>The rule for a course's destinations and what is known of the tokens: what every way to deploy asks.</summary>
     public static DeployAccountNeed? First(IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string? accountId, SavedDeployTokens tokens) =>
-        First(destinations.Select(destination => destination.Type).ToList(), accountId, tokens.Cloudflare, tokens.Netlify);
+        First(destinations.Select(destination => destination.Type).ToList(), accountId, tokens.Cloudflare, tokens.Netlify, tokens.GitHub);
 
     /// <summary>
     /// The first thing short, or null when Deploy may be pressed.
     /// <paramref name="deployTypes"/> are the course's destinations in its own order.
     /// </summary>
-    public static DeployAccountNeed? First(IReadOnlyList<string> deployTypes, string? accountId, TokenState cloudflareToken, TokenState netlifyToken)
+    public static DeployAccountNeed? First(IReadOnlyList<string> deployTypes, string? accountId, TokenState cloudflareToken, TokenState netlifyToken,
+                                           TokenState githubToken = TokenState.Unknown)
     {
         bool noAccountId = string.IsNullOrWhiteSpace(accountId);
         if (deployTypes.Contains("cloudflare_pages") && deployTypes.Contains("netlify")
@@ -71,6 +67,10 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
             else if (type == "netlify")
             {
                 need = TokenNeed(netlifyToken, DeployTokenDestination.Netlify);
+            }
+            else if (type == "github_pages")
+            {
+                need = TokenNeed(githubToken, DeployTokenDestination.GitHub);
             }
             if (need is not null) return need;
         }

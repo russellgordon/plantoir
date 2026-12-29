@@ -111,6 +111,9 @@ public class NoBackupShowsASizeTests
             string[] lines = code.Split('\n');
             for (int index = 0; index < lines.Length; index++)
             {
+                // The table of files GitHub refuses as too large (#669) names each file's size:
+                // that is the reason for the refusal, and no backup's size.
+                if (lines[index].Contains("\"filesTooLargeForGitHub\"", StringComparison.Ordinal)) continue;
                 foreach (string token in SizeTokens)
                 {
                     if (lines[index].Contains(token, StringComparison.Ordinal))

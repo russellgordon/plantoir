@@ -484,6 +484,42 @@ function holdsSimulation(node: AnyNode): boolean {
   return false
 }
 
+// A tune anywhere inside a node (#679, musicFences.quizzes): the
+// "plantoirMusic" node the tunes' transformer leaves, or an ```abc or
+// ```music-abc code block the build could not draw, found the same way.
+const TUNE_NODE = "plantoirMusic"
+const TUNE_LANGUAGES = ["abc", "music-abc"]
+
+function holdsTune(node: AnyNode): boolean {
+  if (node.type === TUNE_NODE || (node.type === "code" && TUNE_LANGUAGES.includes(String(node.lang ?? "")))) {
+    return true
+  }
+  for (const child of node.children ?? []) {
+    if (holdsTune(child)) {
+      return true
+    }
+  }
+  return false
+}
+
+// A 3D model anywhere inside a node (#691, modelFences.quizzes): the
+// "plantoirModel" node the models' transformer leaves, or a ```3d code block
+// the build could not show, found the same way.
+const MODEL_NODE = "plantoirModel"
+const MODEL_LANGUAGE = "3d"
+
+function holdsModel(node: AnyNode): boolean {
+  if (node.type === MODEL_NODE || (node.type === "code" && node.lang === MODEL_LANGUAGE)) {
+    return true
+  }
+  for (const child of node.children ?? []) {
+    if (holdsModel(child)) {
+      return true
+    }
+  }
+  return false
+}
+
 function holdsSketch(node: AnyNode): boolean {
   if (node.type === SKETCH_NODE || (node.type === "code" && node.lang === SKETCH_LANGUAGE)) {
     return true
@@ -507,6 +543,8 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
   let htmlChoices = false
   let sketchInAChoice = false
   let simulationInAChoice = false
+  let tuneInAChoice = false
+  let modelInAChoice = false
   for (const child of content?.children ?? []) {
     const kind = calloutKind(child)
     if (child.type === "list") {
@@ -521,6 +559,12 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
             }
             if (holdsSimulation(item)) {
               simulationInAChoice = true
+            }
+            if (holdsTune(item)) {
+              tuneInAChoice = true
+            }
+            if (holdsModel(item)) {
+              modelInAChoice = true
             }
           }
         }
@@ -546,6 +590,8 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
     htmlChoices,
     sketchInAChoice,
     simulationInAChoice,
+    tuneInAChoice,
+    modelInAChoice,
   }
 }
 
@@ -897,7 +943,7 @@ function withoutAnswers(node: any): any {
     if (classes.includes("plantoir-quiz-answer") || classes.includes("plantoir-quiz-explain")) {
       return null
     }
-    if (node.tagName === "figure" && (classes.includes("pl-geogebra") || classes.includes("pl-phet") || classes.includes("pl-statplot"))) {
+    if (node.tagName === "figure" && classes.includes("pl-figure")) {
       // A GeoGebra sketch reads as its description alone (#578 stage 5), as
       // Description - which runs before the sketch's card is put in - read
       // it on every page without a quiz: never the button, the commands or
@@ -906,6 +952,13 @@ function withoutAnswers(node: any): any {
       // A PhET simulation's card (#674) reads the same way, for the same
       // reason: never its button or its credit line. A statistical plot
       // (#1093) reads as its title: never its lettering or its numbers.
+      // A tune (#679) reads as its description too: never the drawing's
+      // lettering, its Play button or its credit line.
+      // A diagram and a graph (#511) read the same way: never the diagram's
+      // lettering, never the lines typed for the graph. Measured: without
+      // this, one quiz anywhere on the page put both in its search text.
+      // A 3D model (#691) reads as its title and description: never its
+      // buttons. Its figure carries `pl-figure` too, so the one test holds it.
       const captions: any[] = []
       for (const child of node.children ?? []) {
         if (child?.type === "element" && child.tagName === "figcaption") {

@@ -30,7 +30,7 @@ public static class DeployAccountWording
     public const string PartWaySecondLine = "Add it in Settings.";
 
     /// <summary>What <c>{need}</c> can be.</summary>
-    public static readonly IReadOnlyList<string> PartWayNeeds = new[] { "Netlify token", "Cloudflare token", "Cloudflare Account ID" };
+    public static readonly IReadOnlyList<string> PartWayNeeds = new[] { "Netlify token", "Cloudflare token", "GitHub token", "Cloudflare Account ID" };
 
     /// <summary>
     /// The Account row's value: "Not set up" when the one rule finds anything
@@ -39,17 +39,21 @@ public static class DeployAccountWording
     /// </summary>
     public static string? RowValue(DeployTokenDestination destination, string? accountId, SavedDeployTokens tokens)
     {
-        string type = destination == DeployTokenDestination.Cloudflare ? "cloudflare_pages" : "netlify";
-        if (DeployAccountNeed.First(new[] { type }, accountId, tokens.Cloudflare, tokens.Netlify) is not null)
+        string type = DeployTokenAnswer.DestinationType(destination);
+        if (DeployAccountNeed.First(new[] { type }, accountId, tokens.Cloudflare, tokens.Netlify, tokens.GitHub) is not null)
             return RowNotSetUp;
         return tokens.StateOf(destination) == DeployAccountNeed.TokenState.Saved
             ? RowConnected.Replace("{service}", DeployTokenAnswer.ServiceName(destination))
             : null;
     }
 
-    /// <summary>What the row's info button says: its own service, or both when the course deploys to both.</summary>
+    /// <summary>
+    /// What the row's info button says: its own service, or both when the
+    /// course deploys to both. GitHub's row always says its own: the sentence
+    /// for two names Cloudflare and Netlify.
+    /// </summary>
     public static string RowExplanationFor(DeployTokenDestination destination, IReadOnlyCollection<string> deployTypes) =>
-        deployTypes.Contains("cloudflare_pages") && deployTypes.Contains("netlify")
+        destination != DeployTokenDestination.GitHub && deployTypes.Contains("cloudflare_pages") && deployTypes.Contains("netlify")
             ? RowExplanationBoth
             : RowExplanation.Replace("{service}", DeployTokenAnswer.ServiceName(destination));
 

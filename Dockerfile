@@ -306,6 +306,21 @@ RUN curl -fsSL -o /tmp/mermaid.tgz https://registry.npmjs.org/mermaid/-/mermaid-
  && cp /tmp/mermaid/package/dist/mermaid.min.js /tmp/mermaid/package/LICENSE /opt/vendor/mermaid/ \
  && rm -rf /tmp/mermaid /tmp/mermaid.tgz
 
+# three.js 0.188.0 (#691): lets a student turn a 3D model on a page. Into
+# /opt/vendor beside the other engines, under the same gate: a section's site
+# carries it (static/three, 2.4 MB, about 0.49 MB as a browser fetches it) only
+# while a page students can see has a model. scripts/models_engine.py is the
+# ONE recipe (Windows runs it too): it checks the tarball's SHA-256 again, keeps
+# eight of its modules and the licence, and makes each address they import each
+# other by the file beside it. contracts/toolchain.json -> pins -> three carries
+# the why. MIT. Late, its own layer; the recipe is copied to /tmp only.
+COPY scripts/models_engine.py /tmp/models_engine.py
+RUN test "$(python3 /tmp/models_engine.py version)" = "0.188.0" \
+ && curl -fsSL -o /tmp/three.tgz https://registry.npmjs.org/three/-/three-0.188.0.tgz \
+ && echo "6a831e501974e52888e996ef7f02dd6e4d964e469717f3171249a14049d8b8d9  /tmp/three.tgz" | sha256sum -c - \
+ && python3 /tmp/models_engine.py adapt /tmp/three.tgz /opt/vendor/three \
+ && rm -f /tmp/three.tgz /tmp/models_engine.py
+
 # Vega 6.4.4 and Vega-Lite 6.5.0 (#1093): what draws a page's statistical plots
 # while the site is made, so a student's browser is sent a finished drawing and
 # never the engine. One minified file of each (786,203 bytes together), not the
@@ -347,6 +362,26 @@ COPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt
 # 2026-12-07): 4.156.0's miniflare pins ws 8.21.0 exactly, which has a high
 # advisory (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); 4.171.1's pins ws 8.23.1.
 RUN npm install -g wrangler@4.171.1 && npm cache clean --force
+
+# Tunes drawn from a page's ```abc fence at BUILD time, and played in the
+# student's browser (#679): abcjs 6.7.2 and linkedom 0.18.15 (the document
+# abcjs draws into under Node), from the LOCKFILE beside support/music's
+# package.json, which pins all 18 packages. 13 MB, 1,129 files. Into its own
+# folder, /opt/vendor/music-engine, as the TikZ engine is; a site carries only
+# abcjs's one prebuilt file (static/abcjs/abcjs-basic-min.js, 511,968 bytes)
+# and only while a page students can see has a tune with Play. The SOUNDS are
+# not here: each is downloaded on the teacher's computer the first time a
+# tune needs it and kept (keptDownloads, kind `sounds`; 239 MB in all, of
+# which a site uses a handful). After wrangler's layer, as late as the other
+# npm layers allow, so a change to it rebuilds nothing above (#566 review
+# M9's order). MIT and ISC; THIRD_PARTY_LICENSES.md; contracts/toolchain.json
+# -> pins abcjs, linkedom carries the why.
+COPY support/music/package.json support/music/package-lock.json /opt/vendor/music-engine/
+RUN cd /opt/vendor/music-engine \
+ && npm ci --omit=dev --no-audit --no-fund \
+ && npm ls abcjs@6.7.2 \
+ && npm ls linkedom@0.18.15 \
+ && npm cache clean --force
 
 # Copy patched Quartz components into place
 COPY patches/Explorer.tsx /opt/quartz/quartz/components/Explorer.tsx
@@ -429,6 +464,14 @@ COPY scripts/phet.py /opt/scripts/phet.py
 # A pasted GeoGebra or PhET frame becomes that block in the build's copy of
 # the page (#1207). Imports geogebra.py and phet.py by bare name.
 COPY scripts/pasted_frames.py /opt/scripts/pasted_frames.py
+# 3D models (#691): turns an embed of a model into its block, reads the ```3d
+# blocks, looks into each file and gates the viewer the site carries. Imports
+# geogebra.py, figures.py and pasted_frames.py by bare name.
+COPY scripts/models.py /opt/scripts/models.py
+# Tunes (#679): draws them with support/music/plantoir-music.mjs, keeps their
+# sounds beside the simulations (kept_downloads) and stops a build that cannot
+# download one, as phet does.
+COPY scripts/music.py /opt/scripts/music.py
 # Runnable Swift (#493): which blocks the launcher must compile (`plan`, run by
 # preview.sh through docker exec before the build) and what the build gives
 # the site (`prepare`). Imported by build_site.py by bare name.
@@ -493,6 +536,9 @@ COPY scripts/isolation_headers.py /opt/scripts/isolation_headers.py
 # link's path in memory as it uploads - deploy.py imports it by bare name, so
 # it is baked beside it (test_baked_modules.py).
 COPY scripts/netlify_paths.py /opt/scripts/netlify_paths.py
+# GitHub Pages (#669): deploy.py sends a site there, and build_site.py reads
+# the address of the section's repository.
+COPY scripts/github_pages.py /opt/scripts/github_pages.py
 # Sharing a course's unit plans (#709): deploy.sh <CODE> --plans runs
 # share_plan.py, which imports unit_plan_site.py (check, stage, the worker,
 # names) and deploy.py by bare name, so both are baked beside it.

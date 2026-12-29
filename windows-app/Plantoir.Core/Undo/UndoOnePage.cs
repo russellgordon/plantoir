@@ -22,7 +22,7 @@ internal sealed class UndoOnePage
     /// <summary>The sentence every address shows, and the tab's title.</summary>
     internal const string Sentence = "This class website is not available right now.";
 
-    /// <summary>#1071 D4c3: the message the one page carries on Cloudflare Pages (the mac's <c>cloudflareMessage</c>, <c>deploy.py</c>'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).</summary>
+    /// <summary>#1071 D4c3: the message the one page carries on Cloudflare Pages and GitHub Pages (the mac's <c>cloudflareMessage</c>, <c>deploy.py</c>'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).</summary>
     internal const string CloudflareMessage = "Plantoir one page";
 
     /// <summary>The files the page is: the address asked for, and every other.</summary>
@@ -35,6 +35,9 @@ internal sealed class UndoOnePage
     internal int Section { get; }
 
     internal string Folder { get; }
+
+    /// <summary>Where the class website it takes the place of is kept, for Redo: GitHub Pages only (#669).</summary>
+    internal string? KeptIn { get; set; }
 
     /// <summary>The builds folder the page's folder must lie directly inside (D4c1's review, LOW 4).</summary>
     private readonly string _builds;
@@ -144,7 +147,7 @@ internal sealed class UndoStandIns
 {
     // MARK: - Stored properties
 
-    internal sealed record FirstDeploy(string WorkingFolder, string Site, string Version);
+    internal sealed record FirstDeploy(string WorkingFolder, string Site, string Version, string? KeptIn = null);
 
     private readonly object _guard = new();
     private readonly Dictionary<string, FirstDeploy> _firstDeploys = new(StringComparer.Ordinal);
@@ -247,17 +250,21 @@ internal sealed class UndoOnePageLauncher
     private readonly string _program;
     private readonly IReadOnlyList<string> _before;
     private readonly Action<string, string> _refused;
+    private readonly Action<string, string>? _putBackRefused;
 
     // MARK: - Initializer
 
     /// <param name="program">The program run; the app's is powershell.exe (a test passes its stub).</param>
     /// <param name="before">The arguments before the launcher's own (the app's: <c>-NoProfile ... -File deploy.ps1</c>); <c>{launcher}</c> is the working folder's deploy.ps1.</param>
     /// <param name="refused">Where the launcher's refusal goes (destination, refusal): the support log in the app.</param>
-    internal UndoOnePageLauncher(string program, IReadOnlyList<string> before, Action<string, string> refused)
+    /// <param name="putBackRefused">The same for a kept website put back (#669).</param>
+    internal UndoOnePageLauncher(string program, IReadOnlyList<string> before, Action<string, string> refused,
+                                 Action<string, string>? putBackRefused = null)
     {
         _program = program;
         _before = before;
         _refused = refused;
+        _putBackRefused = putBackRefused;
     }
 
     // MARK: - Computed properties
@@ -267,16 +274,37 @@ internal sealed class UndoOnePageLauncher
     /// <summary>The app's: Windows PowerShell running the working folder's deploy.ps1, the refusal to the support log without a path.</summary>
     internal static UndoOnePageLauncher ForTheApp() =>
         new("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", LauncherMark],
-            (destination, refusal) => Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.ActionMetAnError,
-                Scripting.ActivityTrail.ActionMetAnErrorWords("Undo", "uploading the one page", destination, null, refusal)));
+            (destination, refusal) => NoteARefusal("uploading the one page", destination, refusal),
+            (destination, refusal) => NoteARefusal("putting the kept website back", destination, refusal));
 
     // MARK: - Functions
+
+    private static void NoteARefusal(string step, string destination, string refusal) =>
+        Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.ActionMetAnError,
+            Scripting.ActivityTrail.ActionMetAnErrorWords("Undo", step, destination, null, refusal));
+
+    /// <summary>The launcher's own arguments for a kept version (#669: <c>githubPages.undoDeploy.undo</c>).</summary>
+    internal static List<string> LauncherArguments(UndoPutBackRequest request) =>
+    [
+        request.CourseCode, request.Section.ToString(System.Globalization.CultureInfo.InvariantCulture), "--non-interactive",
+        "--target", "github", "--put-back-version", request.Version, "--replacing", request.Replacing,
+        "--keep-replaced-in", request.KeptIn.TrimEnd('\\', '/'),
+    ];
 
     /// <summary>The launcher's own arguments for <paramref name="page"/> (the mac's 728-800); the folder with no trailing separator (Windows PowerShell 5.1 mangles one after a space).</summary>
     internal static List<string> LauncherArguments(UndoOnePage page, string destination, string? cloudflareAccount)
     {
         var arguments = new List<string> { page.CourseCode, page.Section.ToString(System.Globalization.CultureInfo.InvariantCulture), "--non-interactive", "--target" };
         if (destination == "netlify") arguments.Add("netlify");
+        else if (destination == UndoDeployStep.GitHubPages)
+        {
+            arguments.Add("github");
+            if (page.KeptIn is { } keptIn)
+            {
+                arguments.Add("--keep-replaced-in");
+                arguments.Add(keptIn.TrimEnd('\\', '/'));
+            }
+        }
         else
         {
             arguments.Add("cloudflare");
@@ -292,11 +320,25 @@ internal sealed class UndoOnePageLauncher
     }
 
     /// <summary>The version the run made on <paramref name="site"/>, or null; returns after the whole tree has ended.</summary>
-    internal string? StandIn(UndoOnePage page, string destination, string site, string? cloudflareAccount)
+    internal string? StandIn(UndoOnePage page, string destination, string site, string? cloudflareAccount) =>
+        Run(page.WorkingFolder, LauncherArguments(page, destination, cloudflareAccount)) is { } ran
+            ? Answer(ran.Output, ran.Status, destination, site)
+            : null;
+
+    /// <summary>The kept version sent to GitHub again (#669): true when the launcher says so; returns after the whole tree has ended.</summary>
+    internal bool PutBack(UndoPutBackRequest request)
+    {
+        if (Run(request.WorkingFolder, LauncherArguments(request)) is not { } ran) return false;
+        if (Refusal(ran.Output) is { } refusal) _putBackRefused?.Invoke(UndoDeployStep.GitHubPages, refusal);
+        return ran.Status == 0;
+    }
+
+    /// <summary>One run of the working folder's launcher: everything it said and its exit code, once the whole tree has ended; null when it could not be started.</summary>
+    private (string Output, int Status)? Run(string workingFolder, List<string> arguments)
     {
         var start = new ProcessStartInfo(_program)
         {
-            WorkingDirectory = page.WorkingFolder,
+            WorkingDirectory = workingFolder,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
@@ -308,9 +350,9 @@ internal sealed class UndoOnePageLauncher
         // As every launcher (#962): without it this app's own upload is written
         // on the trail as a deploy running outside Plantoir.
         LauncherEnvironment.Apply(start);
-        string launcher = Path.Combine(page.WorkingFolder, "deploy.ps1");
+        string launcher = Path.Combine(workingFolder, "deploy.ps1");
         foreach (string argument in _before) start.ArgumentList.Add(argument == LauncherMark ? launcher : argument);
-        foreach (string argument in LauncherArguments(page, destination, cloudflareAccount)) start.ArgumentList.Add(argument);
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
         string output;
         int status;
         using (var tree = new UndoProcessTree())
@@ -336,7 +378,7 @@ internal sealed class UndoOnePageLauncher
             }
             tree.WaitUntilEveryProcessHasEnded();
         }
-        return Answer(output, status, destination, site);
+        return (output, status);
     }
 
     /// <summary>The version the run's line names for <paramref name="site"/>; its refusal, if it gave one, to <c>_refused</c> without a path.</summary>

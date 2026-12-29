@@ -71,6 +71,12 @@ struct PublishingChoiceView: View {
         return PublishingDestinations.showsNetlifyNote(primary: deployTarget, additional: additionalTypes)
     }
 
+    /// Whether GitHub Pages' line is shown (#669): wherever GitHub Pages is
+    /// configured, primary or additional.
+    var showsGitHubPagesCaption: Bool {
+        return PublishingDestinations.showsGitHubPagesCaption(primary: deployTarget, additional: additionalTypes)
+    }
+
     /// What is wrong with the chosen folder, or nil when nothing is.
     /// Checks the PRIMARY folder only — an additional folder target's
     /// problem is shown inline beside its own field instead.
@@ -173,6 +179,10 @@ struct PublishingChoiceView: View {
             NetlifyNote()
         }
 
+        if deployTarget == "github_pages" {
+            GitHubPagesDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
+        }
+
         if deployTarget == "local_folder" {
             LocalFolderDetailFields(
                 path: deployFolderPath,
@@ -224,6 +234,11 @@ struct PublishingChoiceView: View {
                 .padding(.leading, 20)
         }
 
+        if type == "github_pages" && deployTarget != "github_pages" && showsGitHubPagesCaption {
+            GitHubPagesDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
+                .padding(.leading, 20)
+        }
+
         if type == "local_folder" && hasAdditionalLocalFolder {
             LocalFolderDetailFields(
                 path: additionalFolderPath,
@@ -249,6 +264,8 @@ struct PublishingChoiceView: View {
             return "Netlify"
         case "cloudflare_pages":
             return "Cloudflare Pages"
+        case "github_pages":
+            return "GitHub Pages"
         case "local_folder":
             return "A folder on this Mac"
         default:
@@ -315,6 +332,27 @@ struct PublishingChoiceView: View {
                 additionalDeployTargets = targets
             }
         )
+    }
+}
+
+/// What is said under GitHub Pages wherever it is chosen (#669, ruling
+/// 303.2): the one grey line and the quiet Account row (Course Settings only).
+struct GitHubPagesDetailFields: View {
+
+    // MARK: - Stored properties
+
+    var showsTheAccountRow: Bool = true
+
+    let deployTypes: [String]
+
+    // MARK: - Body
+
+    var body: some View {
+        ExampleCaption(PublishingDestinations.githubPagesCaption)
+            .accessibilityIdentifier("githubPagesCaption")
+        if showsTheAccountRow {
+            DeployAccountRow(destination: .github, deployTypes: deployTypes)
+        }
     }
 }
 

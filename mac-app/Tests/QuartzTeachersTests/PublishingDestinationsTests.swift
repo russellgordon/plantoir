@@ -51,9 +51,10 @@ final class PublishingDestinationsTests: XCTestCase {
     func testTheSentencesAreTheContracts() throws {
         let block: [String: Any] = try PublishingDestinationsTests.block()
         let sentences: [String: String] = try XCTUnwrap(block["sentences"] as? [String: String])
-        XCTAssertEqual(sentences.count, 5, "a sentence was added to the contract without a Swift twin, or removed")
+        XCTAssertEqual(sentences.count, 6, "a sentence was added to the contract without a Swift twin, or removed")
         XCTAssertEqual(PublishingDestinations.wizardCaption, sentences["wizardCaption"])
         XCTAssertEqual(PublishingDestinations.cloudflareCaption, sentences["cloudflareCaption"])
+        XCTAssertEqual(PublishingDestinations.githubPagesCaption, sentences["githubPagesCaption"])
         XCTAssertEqual(PublishingDestinations.netlifyNote, sentences["netlifyNote"])
         XCTAssertEqual(PublishingDestinations.netlifyScheduleNote, sentences["netlifyScheduleNote"])
         XCTAssertEqual(PublishingDestinations.cloudflareSizeNote, sentences["cloudflareSizeNote"])
@@ -98,6 +99,10 @@ final class PublishingDestinationsTests: XCTestCase {
             XCTAssertEqual(
                 PublishingDestinations.showsCloudflareCaption(primary: primary, additional: additional),
                 try XCTUnwrap(testCase["expectCloudflareCaption"] as? Bool), name
+            )
+            XCTAssertEqual(
+                PublishingDestinations.showsGitHubPagesCaption(primary: primary, additional: additional),
+                testCase["expectGitHubPagesCaption"] as? Bool ?? false, name
             )
 
             // The schedule sheet asks the same question of the SAVED file.
@@ -171,10 +176,13 @@ final class PublishingDestinationsTests: XCTestCase {
         for needle in [
             "Text(PublishingDestinations.netlifyNote)",
             "ExampleCaption(PublishingDestinations.cloudflareCaption)",
+            "ExampleCaption(PublishingDestinations.githubPagesCaption)",
             "StatusColour.warning.sentence(PublishingDestinations.cloudflareSizeNote)",
         ] {
             XCTAssertTrue(source.contains(needle), "PublishingChoiceView no longer shows: \(needle)")
         }
+        XCTAssertEqual(source.components(separatedBy: "GitHubPagesDetailFields(").count - 1, 2,
+                       "GitHub Pages' line is placed under the picker AND under its own switch")
         XCTAssertEqual(source.components(separatedBy: "NetlifyNote()").count - 1, 2,
                        "the note is placed under the picker AND under the additional Netlify toggle")
     }

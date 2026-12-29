@@ -2247,7 +2247,8 @@
      "opensFrom": [
       "sheet: CredentialRequestSheet (teacherSurname)",
       "sheet: CredentialRequestSheet (siteName)",
-      "sheet: CredentialRequestSheet (siteNameConflict)"
+      "sheet: CredentialRequestSheet (siteNameConflict)",
+      "sheet: CredentialRequestSheet (repositoryNameConflict)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -3257,7 +3258,26 @@
       "models-3d-1",
       "models-3d-2"
      ],
-     "indexed": true
+     "indexed": true,
+     "pictures": [
+      {
+       "shows": "A 3d block as typed in Obsidian",
+       "labels": [
+        "file:",
+        "alt:"
+       ],
+       "scene": "models-3d-1"
+      },
+      {
+       "shows": "A 3D model opened on the class website",
+       "labels": [
+        "Turn left",
+        "Zoom in",
+        "Reset"
+       ],
+       "scene": "models-3d-2"
+      }
+     ]
     },
     {
      "anchor": "coverage",

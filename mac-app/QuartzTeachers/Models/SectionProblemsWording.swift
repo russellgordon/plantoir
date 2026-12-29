@@ -83,7 +83,9 @@ nonisolated enum SectionProblemsWording {
         "quizzesReadDifferently": "Self-check question",
         "geogebraSketchesNotReady": "GeoGebra sketch",
         "phetSimulationsNotReady": "Science simulation",
+        "musicTunesNotRight": "Music",
         "filesTooLargeForCloudflare": "File too large",
+        "modelsNotReady": "3D model",
     ]
 
     /// `sectionProblems.kinds` → each kind's `scope`.
@@ -104,7 +106,9 @@ nonisolated enum SectionProblemsWording {
         "quizzesReadDifferently": "page",
         "geogebraSketchesNotReady": "page",
         "phetSimulationsNotReady": "page",
+        "musicTunesNotRight": "page",
         "filesTooLargeForCloudflare": "section",
+        "modelsNotReady": "page",
     ]
 
     // MARK: - Functions

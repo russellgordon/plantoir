@@ -23,7 +23,8 @@ final class DeployAccountNeedTests: XCTestCase {
                 deployTypes: try XCTUnwrap(testCase["destinations"] as? [String]),
                 accountID: try XCTUnwrap(testCase["accountID"] as? String),
                 cloudflareToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["cloudflare"] ?? "")),
-                netlifyToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["netlify"] ?? ""))
+                netlifyToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: tokens["netlify"] ?? "")),
+                githubToken: DeployAccountNeed.TokenState(rawValue: tokens["github"] ?? "") ?? .unknown
             )
             let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
             XCTAssertEqual(need != nil, expect["greyed"] as? Bool, name)
@@ -145,10 +146,10 @@ final class DeployAccountNeedTests: XCTestCase {
         }
         app.learn(answer("refused", saved: true, problem: "tokenRefused"), for: .netlify)
         await assistants.read(in: folder)
-        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .refused))
+        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .refused, github: .saved))
         app.learn(answer("accepted", saved: true), for: .netlify)
         await assistants.read(in: folder)
-        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .saved))
+        XCTAssertEqual(assistants.tokens, SavedDeployTokens(cloudflare: .saved, netlify: .saved, github: .saved))
     }
 
     /// An assistant's own process reads what is remembered and never writes it
@@ -195,7 +196,7 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(timesTold, 2, "as an Undo stores it")
     }
 
-    /// The store is asked for both services with no network action, and an
+    /// The store is asked for every service with no network action, and an
     /// answer the pane got meanwhile is not overwritten.
     func testReadingAsksTheStoreAloneAndNeverUndoesTheSettingsPane() async throws {
         let folder: URL = FileManager.default.temporaryDirectory
@@ -219,8 +220,9 @@ final class DeployAccountNeedTests: XCTestCase {
         await states.read(in: folder)
         XCTAssertEqual(asked, [
             ["--token", "saved", "--target", "netlify"], ["--token", "saved", "--target", "cloudflare"],
+            ["--token", "saved", "--target", "github"],
         ])
-        XCTAssertEqual(states.tokens, SavedDeployTokens(cloudflare: .notSaved, netlify: .saved))
+        XCTAssertEqual(states.tokens, SavedDeployTokens(cloudflare: .notSaved, netlify: .saved, github: .notSaved))
     }
 
     // MARK: - One rule for every way to deploy

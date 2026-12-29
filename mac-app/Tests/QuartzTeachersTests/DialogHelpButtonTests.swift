@@ -100,6 +100,7 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: CredentialRequestSheet (teacherSurname)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteName)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteNameConflict)": ("CredentialRequestSheet", .siteAddress),
+        "sheet: CredentialRequestSheet (repositoryNameConflict)": ("CredentialRequestSheet", .siteAddress),
         "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)": ("CredentialRequestSheet", .deployTokens),
         "sheet: SectionVerbSheet (.addClass: the ways, then the answer or the copy's plan)": ("SectionVerbSheet", .addNextClass),
         "sheet: SectionVerbSheet (.publishPages)": ("SectionVerbSheet", .publishPages),
@@ -199,7 +200,7 @@ final class DialogHelpButtonTests: XCTestCase {
     /// The outline's sheets the Mac does not have, and why.
     static let noSheetHere: [String: String] = [
         "sheet: SectionVerbSheet (.result after Undo Last Change)": "Edit > Undo took its place",
-        "sheet: its credential sheet (#669)": "GitHub Pages is not built",
+        "sheet: its credential sheet (#669)": "the sheet is there, and its page is not written yet",
     ]
 
     // MARK: - Functions
@@ -363,9 +364,10 @@ final class DialogHelpButtonTests: XCTestCase {
         for line in DialogHelpButtonTests.noSheetHere.keys {
             XCTAssertNotNil(outline[line], "the outline no longer has \(line)")
         }
-        for request in CredentialRequest.all {
-            XCTAssertFalse(request.name.lowercased().contains("github"), "GitHub Pages has its sheet: it needs its Help button")
-        }
+        XCTAssertEqual(
+            DialogHelpPage.forCredential(named: "githubToken") != nil, SettingsHelpButtonTests.isWritten("github-pages"),
+            "the GitHub token's sheet gets its Help button with its page"
+        )
     }
 
     /// Every page a button can open is in the outline, and is written.
@@ -661,6 +663,7 @@ final class DialogHelpButtonTests: XCTestCase {
             "teacherSurname": .siteAddress,
             "siteName": .siteAddress,
             "siteNameConflict": .siteAddress,
+            "repositoryNameConflict": .siteAddress,
         ]
         for request in CredentialRequest.all {
             let sheet: CredentialRequestSheet = CredentialRequestSheet(request: request, onSend: { (_: String) in }, onCancel: {})

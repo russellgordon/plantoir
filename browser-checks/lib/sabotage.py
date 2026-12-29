@@ -118,6 +118,50 @@ def quiz_answers(site: Path) -> str:
     return "the quiz's answer marks stripped"
 
 
+def quiz_drawing_empty(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-empty.js",
+               "document.addEventListener('DOMContentLoaded', () => { "
+               "document.querySelectorAll('.plantoir-quiz-choice .pl-tikz svg')[1].replaceChildren() })\n")
+    return "the circuit in a choice emptied, its size kept"
+
+
+def quiz_drawing_squashed(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-squashed.js",
+               "document.addEventListener('DOMContentLoaded', () => { "
+               "const svg = document.querySelector('.plantoir-quiz-explain .pl-tikz svg'); "
+               "svg.style.setProperty('height', '20px', 'important'); "
+               "svg.setAttribute('preserveAspectRatio', 'none') })\n")
+    return "a diagram in an explanation given a height of 20 px"
+
+
+def quiz_drawing_in_search(site: Path) -> str:
+    path = site / "static" / "contentIndex.json"
+    text = path.read_text(encoding="utf-8")
+    if text.count("plantoir-quiz-diagrams-511") == 0:
+        raise SystemExit("sabotage: the Quiz Diagrams page is not in the search file")
+    path.write_text(text.replace("plantoir-quiz-diagrams-511", "plantoir-quiz-diagrams-511 zebra"), encoding="utf-8")
+    return "a diagram's lettering put in the search file"
+
+
+def quiz_drawing_wordless(site: Path) -> str:
+    add_script(site, "Quiz Diagrams", "quiz-drawing-wordless.js",
+               "document.addEventListener('click', (event) => {\n"
+               "  if (!event.target.closest('.plantoir-quiz-check')) return\n"
+               "  const hidden = new Map()\n"
+               "  for (const code of document.querySelectorAll('.plantoir-quiz-explain[hidden] code.mermaid')) hidden.set(code, code.innerHTML)\n"
+               "  window.mermaid.run = async ({ nodes }) => { for (const code of nodes) code.innerHTML = hidden.get(code) }\n"
+               "}, true)\n")
+    return "an explanation's diagrams put back as they were drawn while hidden"
+
+
+def quiz_page_redrawn(site: Path) -> str:
+    add_script(site, "Quiz Last", "quiz-page-redrawn.js",
+               "document.addEventListener('click', (event) => { "
+               "if (event.target.closest('.plantoir-quiz-check')) "
+               "document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: 'light' } })) })\n")
+    return "every diagram on the page drawn again when Check is pressed"
+
+
 def task_key(site: Path) -> str:
     add_script(site, "Tasks", "task-key.js",
                "document.addEventListener('DOMContentLoaded', () => {\n"
@@ -595,6 +639,97 @@ def phet_credit(site: Path) -> str:
     return f"{count} credit line(s) taken out"
 
 
+def music_drawing_gone(site: Path) -> str:
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<div[^>]*class="abcjs-container pl-music-drawing"[^>]*>.*?</svg></div>', "", text,
+                             flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Music page has no drawn tune")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} tune drawing(s) taken out"
+
+
+def music_credit(site: Path) -> str:
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<p class="pl-music-credit">.*?</p>', "", text, flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Music page has no credit line")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} credit line(s) taken out"
+
+
+def music_long_line(site: Path) -> str:
+    """The long tune drawn as a build leaves it that does not break it into
+    lines (musicFences.drawing.wrap): one line ten times as wide for its
+    height, in a container a tenth as tall. The drawing takes its shape from
+    its own viewBox, so cutting only the container hid most of a drawing that
+    was still broken into lines, and the row passed (2026-12-29)."""
+    path = page_file(site, "Music")
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(r'(<div(?=[^>]*class="abcjs-container pl-music-drawing")[^>]*?padding-bottom:\s*)([0-9.]+)(%[^>]*>\s*'
+                         r'<svg[^>]*?viewBox="0 0 )([0-9.]+)( [0-9.]+")((?:(?!</figure>).)*?plantoir-rendered-music-long)', re.DOTALL)
+    changed, count = pattern.subn(
+        lambda found: f"{found[1]}{float(found[2]) / 10:.3f}{found[3]}{float(found[4]) * 10:g}{found[5]}{found[6]}", text)
+    if count != 1:
+        raise SystemExit(f"sabotage: the Music page has {count} long tunes drawn in a sized container, not its 1")
+    path.write_text(changed, encoding="utf-8")
+    return "the long tune's drawing made one line, ten times as wide for its height"
+
+
+def music_engine(site: Path) -> str:
+    engine = site / "static" / "abcjs" / "abcjs-basic-min.js"
+    if not engine.is_file():
+        raise SystemExit("sabotage: the site carries no static/abcjs/abcjs-basic-min.js")
+    engine.unlink()
+    return "static/abcjs/abcjs-basic-min.js taken out"
+
+
+def music_sound_missing(site: Path) -> str:
+    folder = site / "static" / "abcjs" / "sounds" / "flute-mp3"
+    if not folder.is_dir():
+        raise SystemExit("sabotage: the site carries no static/abcjs/sounds/flute-mp3/")
+    shutil.rmtree(folder)
+    return "static/abcjs/sounds/flute-mp3/ taken out"
+
+
+def model_viewer(site: Path) -> str:
+    folder = site / "static" / "three"
+    if not folder.is_dir():
+        raise RuntimeError("the site has no static/three to remove")
+    shutil.rmtree(folder)
+    return "static/three/ removed"
+
+
+def model_stuck(site: Path) -> str:
+    """The buttons under a model do nothing: their presses are stopped
+    before the site's own listener hears them."""
+    add_script(site, "Models", "model.js", """
+document.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest("[data-model-press]")) event.stopImmediatePropagation()
+}, true)
+""")
+    return "every press of the buttons under a model stopped"
+
+
+def model_paper(site: Path) -> str:
+    add_style(site, "Models", "@media print { .pl-figure.pl-model .pl-model-print { display: none !important; } }")
+    return "the picture of an open model hidden on paper"
+
+
+def model_download(site: Path) -> str:
+    """The download link given back to the site's router, which goes to the
+    file's address instead of downloading it."""
+    path = page_file(site, "Models")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r' data-router-ignore(="[^"]*")?', "", text)
+    if count != 1:
+        raise SystemExit(f"sabotage: the Models page has {count} links the router leaves alone, not its 1")
+    path.write_text(changed, encoding="utf-8")
+    return "the download link's data-router-ignore taken out"
+
+
 def cold_visit(site: Path) -> str:
     if not (site / "index.css").is_file():
         raise SystemExit("sabotage: the site has no index.css")
@@ -610,9 +745,18 @@ DOERS = {
     "python wasm type": python_wasm_type,
     "swift program": swift_program,
     "quiz answers": quiz_answers,
+    "quiz drawing empty": quiz_drawing_empty,
+    "quiz drawing squashed": quiz_drawing_squashed,
+    "quiz drawing in search": quiz_drawing_in_search,
+    "quiz drawing wordless": quiz_drawing_wordless,
+    "quiz page redrawn": quiz_page_redrawn,
     "task key": task_key,
     "progress manifest": progress_manifest,
     "geogebra file": geogebra_file,
+    "model viewer": model_viewer,
+    "model stuck": model_stuck,
+    "model paper": model_paper,
+    "model download": model_download,
     "geogebra dialog": geogebra_dialog,
     "geogebra keys": geogebra_keys,
     "geogebra reset": geogebra_reset,
@@ -656,6 +800,11 @@ DOERS = {
     "phet isolation": phet_isolation,
     "phet cropped": phet_cropped,
     "phet credit": phet_credit,
+    "music drawing gone": music_drawing_gone,
+    "music credit": music_credit,
+    "music long line": music_long_line,
+    "music engine": music_engine,
+    "music sound missing": music_sound_missing,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
     "own host off its pin": own_host_off_its_pin,

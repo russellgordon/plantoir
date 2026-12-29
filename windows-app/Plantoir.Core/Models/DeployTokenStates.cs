@@ -9,17 +9,26 @@ using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Models;
 
-/// <summary>What is known about the two saved tokens, as one value (#1129; the mac's <c>SavedDeployTokens</c>).</summary>
-public sealed record SavedDeployTokens(DeployAccountNeed.TokenState Cloudflare, DeployAccountNeed.TokenState Netlify)
+/// <summary>What is known about the saved tokens, as one value (#1129; the mac's <c>SavedDeployTokens</c>).</summary>
+public sealed record SavedDeployTokens(DeployAccountNeed.TokenState Cloudflare, DeployAccountNeed.TokenState Netlify,
+                                       DeployAccountNeed.TokenState GitHub = DeployAccountNeed.TokenState.Unknown)
 {
     /// <summary>Nobody has answered yet, or nobody is asked (a deploy that runs by itself): greys nothing.</summary>
     public static readonly SavedDeployTokens Unknown = new(DeployAccountNeed.TokenState.Unknown, DeployAccountNeed.TokenState.Unknown);
 
-    public DeployAccountNeed.TokenState StateOf(DeployTokenDestination destination) =>
-        destination == DeployTokenDestination.Cloudflare ? Cloudflare : Netlify;
+    public DeployAccountNeed.TokenState StateOf(DeployTokenDestination destination) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => Cloudflare,
+        DeployTokenDestination.GitHub => GitHub,
+        _ => Netlify,
+    };
 
-    public SavedDeployTokens With(DeployTokenDestination destination, DeployAccountNeed.TokenState state) =>
-        destination == DeployTokenDestination.Cloudflare ? this with { Cloudflare = state } : this with { Netlify = state };
+    public SavedDeployTokens With(DeployTokenDestination destination, DeployAccountNeed.TokenState state) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => this with { Cloudflare = state },
+        DeployTokenDestination.GitHub => this with { GitHub = state },
+        _ => this with { Netlify = state },
+    };
 }
 
 /// <summary>
@@ -127,7 +136,13 @@ public sealed class KeptTokenStates(Func<AppSettings> settings, Action<Action>? 
     public DeployAccountNeed.TokenState? StateOf(DeployTokenDestination destination)
     {
         AppSettings now = settings();
-        return (destination == DeployTokenDestination.Cloudflare ? now.CloudflareTokenNotWorking : now.NetlifyTokenNotWorking) switch
+        string kept = destination switch
+        {
+            DeployTokenDestination.Cloudflare => now.CloudflareTokenNotWorking,
+            DeployTokenDestination.GitHub => now.GitHubTokenNotWorking,
+            _ => now.NetlifyTokenNotWorking,
+        };
+        return kept switch
         {
             "refused" => DeployAccountNeed.TokenState.Refused,
             "cannotUseAccount" => DeployAccountNeed.TokenState.CannotUseAccount,
@@ -154,6 +169,11 @@ public sealed class KeptTokenStates(Func<AppSettings> settings, Action<Action>? 
             if (now.CloudflareTokenNotWorking == word) return;
             now.CloudflareTokenNotWorking = word;
         }
+        else if (destination == DeployTokenDestination.GitHub)
+        {
+            if (now.GitHubTokenNotWorking == word) return;
+            now.GitHubTokenNotWorking = word;
+        }
         else
         {
             if (now.NetlifyTokenNotWorking == word) return;
@@ -178,7 +198,8 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     private readonly object _gate = new();
     private SavedDeployTokens _tokens = SavedDeployTokens.Unknown;
     private int _started;
-    private int _cloudflareIsFrom, _netlifyIsFrom;
+    /// <summary>Which reading each kept answer is from; read and written under <see cref="_gate"/>.</summary>
+    private readonly Dictionary<DeployTokenDestination, int> _isFrom = new();
     private KeptTokenStates? _kept;
 
     /// <summary>
@@ -209,7 +230,7 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
         lock (_gate)
         {
             var before = _tokens;
-            foreach (var destination in new[] { DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify })
+            foreach (var destination in EveryService)
             {
                 if (kept.StateOf(destination) is { } state) _tokens = _tokens.With(destination, state);
                 else if (IsKeptAcrossAQuit(_tokens.StateOf(destination))) _tokens = _tokens.With(destination, DeployAccountNeed.TokenState.Unknown);
@@ -250,14 +271,18 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     /// <summary>What is known changed, or Settings gave an answer. On whichever thread learned it; a window carries it to its own.</summary>
     public event Action? Changed;
 
+    /// <summary>Every service a token is kept for.</summary>
+    public static readonly IReadOnlyList<DeployTokenDestination> EveryService =
+        [DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify, DeployTokenDestination.GitHub];
+
     /// <summary>The services these destinations need a token for: none for a folder.</summary>
     public static IReadOnlyList<DeployTokenDestination> ServicesOf(IEnumerable<CourseConfiguration.DeployDestination> destinations) =>
-        destinations.Where(destination => destination.Type != "local_folder")
-            .Select(destination => destination.Type == "cloudflare_pages" ? DeployTokenDestination.Cloudflare : DeployTokenDestination.Netlify)
+        destinations.Select(destination => DeployTokenAnswer.ServiceFor(destination.Type))
+            .OfType<DeployTokenDestination>()
             .Distinct().ToList();
 
     /// <summary>
-    /// Asks the token store about <paramref name="services"/> (both when none
+    /// Asks the token store about <paramref name="services"/> (every one when none
     /// are named), all at once: each is a program to start. An answer is kept
     /// only while nothing asked or learned later has been: a reading begun
     /// before a token was changed in Settings never lands on top of the change,
@@ -269,7 +294,7 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
         lock (_gate) kept = _kept;
         // The app may have learned something since this process last looked.
         if (kept is { OnlyReads: true }) BringInWhatIsKept(kept);
-        return Task.WhenAll((services ?? [DeployTokenDestination.Cloudflare, DeployTokenDestination.Netlify]).Select(service => ReadOneAsync(folder, service)));
+        return Task.WhenAll((services ?? EveryService).Select(service => ReadOneAsync(folder, service)));
     }
 
     private async Task ReadOneAsync(string folder, DeployTokenDestination destination)
@@ -292,9 +317,8 @@ public sealed class DeployTokenStates(Func<string, IReadOnlyList<string>, Task<D
     {
         lock (_gate)
         {
-            ref int keptIsFrom = ref (destination == DeployTokenDestination.Cloudflare ? ref _cloudflareIsFrom : ref _netlifyIsFrom);
-            if (from < keptIsFrom) return;
-            keptIsFrom = from;
+            if (from < _isFrom.GetValueOrDefault(destination)) return;
+            _isFrom[destination] = from;
             var now = _tokens.With(destination, StateAfter(answer, _tokens.StateOf(destination)));
             // Settings' answers are always told: an end date may be new.
             if (now == _tokens && !isFromSettings) return;

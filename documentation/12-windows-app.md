@@ -14379,6 +14379,26 @@ Mac on 2026-12-23, in containers, with five hand-made manifests: the fetch
 script's own decision under PowerShell 7.4 and the target alone under .NET 9's
 MSBuild. Not yet run on Windows, nor under Windows PowerShell 5.1.
 
+The music engine (#679) is held the same way: `runtime\vendor\music-engine`
+comes from `support\music\package-lock.json`, the manifest records `abcjs`,
+`linkedom` and `musicLockfile` (`$MusicLockfileSha256`), and a runtime without
+them, or from another lockfile, re-fetches `runtime\vendor` alone and stops
+the build until it has. The installer empties its `node_modules` on an
+upgrade, and `audit-runtime.ps1` audits it. Everything in it comes from
+`registry.npmjs.org`, by the lockfile's integrity hashes. The sounds are not
+in the runtime: each is downloaded when a tune first needs it. Written on the
+Mac 2026-12-28; not yet run on Windows.
+
+three.js (#691) is `runtime\vendor\three`: `$ThreeVersion`'s package from
+`registry.npmjs.org`, checked against `$ThreeTgzSha256` and adapted by
+`scripts\models_engine.py`, the recipe the Dockerfile runs. The manifest
+records `three`, and a runtime without it re-fetches `runtime\vendor` alone
+and stops the build until it has. The installer empties the folder on an
+upgrade, and `audit-runtime.ps1` audits it. `NativeModelsTests` holds the
+fetched files to the pin's count, bytes and hashes, and loads what a site gets
+of them in the runtime's Node. The Problems tab names the kind "3D model"
+(`modelsNotReady`). Written on the Mac 2026-12-28; not yet run on Windows.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.
@@ -14389,7 +14409,8 @@ layer, step for step. `scripts\geogebra_engine.py version` must print
 `$GeogebraVersion` first. Then the zip comes from GeoGebra's own address
 with the Dockerfile's curl flags (`--retry 6 --retry-all-errors --retry-delay
 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60`). If that fails, it
-comes from plantoir.app's mirror of the same file. One SHA-256 and the
+comes from plantoir.app's mirror of the same file, then from the same file
+on a GitHub release (#1231). One SHA-256 and the
 33,461,640-byte length are checked whichever host answered. Then
 `python -I scripts\geogebra_engine.py adapt <zip> runtime\vendor\geogebra`
 runs: the ONE recipe, never a PowerShell copy, so both platforms carry the
@@ -16236,14 +16257,18 @@ down when destination 1 finished"), no `WasCancelled` check before a leg
 between the build and the deploy"), the wizard's Stop back to `Terminate`
 ("Something went wrong").
 
-**The third review's fixes (2026-11-20).** *A stopped deploy is never
-every destination deployed.* A stop between two destinations reached no
+**The third review's fixes (2026-11-20).** *A deploy stopped before every
+website has gone out is never every destination deployed.* A stop between two destinations reached no
 leg's runner, the run never started leg 2, and `CurrentOutcome` counted
 finished legs only, so the outcome was `AllSucceeded`: `RecordWhatWentOut`
 stamped the section published (its " — Edited" went away) and the window
 and the assistant were told "deployed to all 2 destinations". A destination
 a stop kept the run from reaching now counts as not deployed, as the one a
-stop lands in does: the case is `shared-rules.json` → `stopQuestions` →
+stop lands in does (since #1136, unless that one's website had already gone
+out: a web host's destination counts as deployed once its run has printed
+`PLANTOIR_DEPLOY_REPLACED:`, even when it was then cancelled,
+`UndoDeployRecord.WebsiteWentOut`; a folder is judged by its run's ending
+alone): the case is `shared-rules.json` → `stopQuestions` →
 `aStoppedDeploy`, added from here and played by both suites through their
 own runner's outcome and `MultiDestinationDeployRunner.Result` (the mac's
 `outcome` and `result`, changed the same way). The sentence for a stop

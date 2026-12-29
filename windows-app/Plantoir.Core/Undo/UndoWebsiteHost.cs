@@ -24,6 +24,17 @@ internal sealed record UndoWebsiteReadBack(UndoWebsiteLive Live, bool CarriesThe
 }
 
 /// <summary>
+/// One version of a GitHub Pages website to send again, and what is needed to
+/// (#669, the mac's <c>UndoPutBackRequest</c>): GitHub keeps no earlier version,
+/// so it comes from the folder the deploy kept it in.
+/// </summary>
+/// <param name="Repository">The repository, <c>owner/name</c>.</param>
+/// <param name="Replacing">The version the website shows now, which this one takes the place of.</param>
+/// <param name="KeptIn">The full path of the folder the deploy kept what it replaced in.</param>
+internal sealed record UndoPutBackRequest(string WorkingFolder, string CourseCode, int Section, string Repository,
+                                          string Version, string Replacing, string KeptIn);
+
+/// <summary>
 /// The one seam to a web host (#1071 D3a1, the mac's <c>UndoWebsiteHost</c>):
 /// what a site shows live, and making an earlier version live by the host's
 /// own roll-back. <see cref="LiveAheadAsync"/> is the reading taken before the
@@ -36,6 +47,12 @@ internal interface IUndoWebsiteHost
 
     /// <summary>True only when the host says the version is live now.</summary>
     bool MakeLive(string destination, string site, string version);
+
+    /// <summary>
+    /// #669 (the mac's <c>putBack</c>): sends the version kept on this PC to
+    /// GitHub Pages again. True only when GitHub has it. The default sends nothing.
+    /// </summary>
+    bool PutBack(UndoPutBackRequest request) => false;
 
     Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site);
 
@@ -74,6 +91,14 @@ internal interface IUndoWebsiteHost
     /// that cannot delete calls nothing and says "the host did not delete it".
     /// </summary>
     Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site) =>
+        Task.FromResult<string?>("the host did not delete it");
+
+    /// <summary>
+    /// The same for a GitHub repository (<c>owner/name</c>), deleted only while
+    /// it still has the number GitHub gave the one Plantoir made (#669, the
+    /// mac's <c>whyTheRepositoryWasNotDeleted</c>).
+    /// </summary>
+    Task<string?> WhyTheRepositoryWasNotDeletedAsync(string repository, long number) =>
         Task.FromResult<string?>("the host did not delete it");
 }
 
@@ -145,6 +170,13 @@ internal sealed class UndoWebsiteReadAheadHost(IUndoWebsiteHost host, UndoWebsit
         return made;
     }
 
+    public bool PutBack(UndoPutBackRequest request)
+    {
+        bool made = host.PutBack(request);
+        readings.Note(UndoDeployStep.GitHubPages, request.Repository, made ? new UndoWebsiteLive.Version(request.Version) : null);
+        return made;
+    }
+
     public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) => host.LiveAheadAsync(destination, site);
 
     public string? StandIn(string destination, string site, UndoOnePage page) => host.StandIn(destination, site, page);
@@ -161,7 +193,7 @@ internal static class UndoWebsitePlace
 {
     // MARK: - Functions
 
-    internal static string SiteKey(string destination) => destination == "netlify" ? "site" : "project";
+    internal static string SiteKey(string destination) => UndoDeployStep.SiteKey(destination);
 
     internal static (string Site, string Version)? PartsOf(UndoJson? value, string destination)
     {
@@ -201,6 +233,33 @@ internal static class UndoWebsitePlace
 }
 
 /// <summary>
+/// Where each GitHub Pages leg of a move keeps what it replaces, by its target
+/// (#669, the mac's <c>UndoKeptWebsites</c>). The read-ahead and the move's
+/// thread both reach it, so every read and write goes through one lock.
+/// </summary>
+internal sealed class UndoKeptWebsites
+{
+    // MARK: - Stored properties
+
+    internal sealed record Place(string WorkingFolder, string KeptIn);
+
+    private readonly object _guard = new();
+    private readonly Dictionary<string, Place> _places = new(StringComparer.Ordinal);
+
+    // MARK: - Functions
+
+    internal void Note(string target, string workingFolder, string keptIn)
+    {
+        lock (_guard) _places[target] = new Place(workingFolder, keptIn);
+    }
+
+    internal Place? PlaceOf(string target)
+    {
+        lock (_guard) return _places.TryGetValue(target, out Place? found) ? found : null;
+    }
+}
+
+/// <summary>
 /// The places one Undo or Redo moves through (the mac's <c>UndoMovePlaces</c>):
 /// the app's own (<see cref="UndoAppExternalPlaces"/>) for every other family,
 /// and the <c>website:</c> family through the host. Its websites are read
@@ -215,6 +274,7 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
     private readonly IUndoWebsiteHost _website;
     private readonly UndoWebsiteReadings _readings = new();
     private readonly UndoStandIns _standIns = new();
+    private readonly UndoKeptWebsites _keptWebsites = new();
     private readonly Func<string, string>? _buildsRootFor;
 
     // MARK: - Initializer
@@ -249,6 +309,8 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
         {
             if (op.Kind != UndoOp.External || op.Target is not { } target || !UndoDeployStep.IsWebsiteTarget(target)) continue;
             if (UndoDeployStep.DestinationOf(target) is not { } destination || !UndoDeployStep.WebHosts.Contains(destination)) continue;
+            if (op.KeptIn is { } keptIn && step.WorkingFolder is { } ownFolder && UndoReach.Root(ownFolder, TimeProvider.System) is { } root)
+                _keptWebsites.Note(target, root, Path.Combine(root, keptIn.Replace('/', Path.DirectorySeparatorChar)));
             (string Site, string Version)? named = UndoWebsitePlace.PartsOf(op.ValueAfter, destination) ?? UndoWebsitePlace.PartsOf(op.ValueBefore, destination);
             if (named is not { } site || _readings.Reading(destination, site.Site) is not null) continue;
             UndoWebsiteLive live = await _website.LiveAheadAsync(destination, site.Site).ConfigureAwait(false);
@@ -259,7 +321,7 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
             if (op.Kind != UndoOp.External || op.ValueBefore is not UndoJson.Null || op.Target is not { } target || !UndoDeployStep.IsWebsiteTarget(target)) continue;
             if (UndoDeployStep.DestinationOf(target) is not { } destination || UndoWebsitePlace.PartsOf(op.ValueAfter, destination) is not { } named) continue;
             if (step.WorkingFolder is not { } stepFolder || UndoReach.Root(stepFolder, TimeProvider.System) is not { } workingFolder) continue;
-            _standIns.NoteFirstDeploy(target, new UndoStandIns.FirstDeploy(workingFolder, named.Site, named.Version));
+            _standIns.NoteFirstDeploy(target, new UndoStandIns.FirstDeploy(workingFolder, named.Site, named.Version, _keptWebsites.PlaceOf(target)?.KeptIn));
             bool showsThisDeploy = _readings.Reading(destination, named.Site) is UndoWebsiteLive.Version shown && shown.Id == named.Version;
             if (!standingIn || destination != "netlify" || !showsThisDeploy || _standIns.Draft(target) is not null) continue;
             if (await UploadTheOnePageAheadAsync(target, destination, named.Site).ConfigureAwait(false) is not { } version) continue;
@@ -274,6 +336,7 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
     private string? UploadTheOnePage(string target, string destination, string site)
     {
         if (_standIns.FirstDeployOf(target) is not { } firstDeploy || UndoOnePage.For(target, firstDeploy.WorkingFolder, _buildsRootFor) is not { } page) return null;
+        page.KeptIn = firstDeploy.KeptIn;
         try
         {
             return page.Make() ? HostInsideTheLock.StandIn(destination, site, page) : null;
@@ -300,8 +363,8 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
 
     /// <summary>
     /// A first deploy's website set to its one page (#1071 D4c1): Netlify's
-    /// draft made live; Cloudflare Pages' uploaded now, inside the swap, live
-    /// at once.
+    /// draft made live; Cloudflare Pages' and GitHub Pages' uploaded now,
+    /// inside the swap, live at once.
     /// </summary>
     private bool StandIn(string target)
     {
@@ -341,6 +404,20 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
         return null;
     }
 
+    /// <summary>
+    /// A GitHub Pages website set to a version kept on this PC, in place of the
+    /// one it shows now (#669, the mac's <c>sendTheKeptVersion</c>).
+    /// </summary>
+    private bool SendTheKeptVersion(string target, UndoJson value)
+    {
+        const string destination = UndoDeployStep.GitHubPages;
+        if (UndoWebsitePlace.PartsOf(value, destination) is not { } named || _keptWebsites.PlaceOf(target) is not { } place) return false;
+        if (UndoDeployStep.SectionNumberOf(target) is not { } section || UndoDeployStep.CourseCodeOf(target) is not { } courseCode) return false;
+        IUndoWebsiteHost host = HostInsideTheLock;
+        if (host.Live(destination, named.Site) is not UndoWebsiteLive.Version shown) return false;
+        return host.PutBack(new UndoPutBackRequest(place.WorkingFolder, courseCode, section, named.Site, named.Version, shown.Id, place.KeptIn));
+    }
+
     /// <summary>The one page standing in for <paramref name="target"/>'s first deploy: made by this move, else named by the step's lines (#1071 D4c2), or null.</summary>
     public UndoJson? StoodIn(string target) => _standIns.StoodIn(target);
 
@@ -367,6 +444,7 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
         if (!UndoDeployStep.IsWebsiteTarget(target)) return _base.Write(target, value);
         // A first deploy's "before" is no version: its one page stands in (#1071 D4c1).
         if (value is null or UndoJson.Null) return StandIn(target);
+        if (UndoDeployStep.DestinationOf(target) == UndoDeployStep.GitHubPages) return SendTheKeptVersion(target, value);
         return UndoWebsitePlace.Write(target, value, HostInsideTheLock);
     }
 }

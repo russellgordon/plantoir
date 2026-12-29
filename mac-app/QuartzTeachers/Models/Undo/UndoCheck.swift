@@ -1704,6 +1704,8 @@ nonisolated enum UndoSwap {
                         break
                     case .notWritten:
                         refusal = .couldNotWrite(path: target.relativePath)
+                    case .changedSince:
+                        refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     case .startsAtTheNextLogin:
                         // Set back, and launchd would not load it now: it
                         // starts at the next login. Named on its own, never

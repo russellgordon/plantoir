@@ -25,7 +25,8 @@ nonisolated enum UndoDeployRecord {
 
         let destination: String
 
-        /// Netlify's site id or Cloudflare's project name; nil for a folder.
+        /// Netlify's site id, Cloudflare's project name or GitHub's
+        /// repository (`<owner>/<name>`); nil for a folder.
         let site: String?
 
         /// The version id live before, `nil` when nothing was live, or
@@ -70,6 +71,9 @@ nonisolated enum UndoDeployRecord {
         if destination == "cloudflare_pages" {
             site = object["project"] as? String
         }
+        if destination == "github_pages" {
+            site = object["repository"] as? String
+        }
         return Replaced(
             destination: destination,
             site: site,
@@ -83,13 +87,25 @@ nonisolated enum UndoDeployRecord {
 
     /// The `website` op a web-host leg's line makes, or nil when the line
     /// does not carry what one needs (then the leg records nothing).
-    static func websiteOp(courseCode: String, section: Int, replaced: Replaced) -> UndoOp? {
+    ///
+    /// `keptPlace` is where a GitHub Pages leg kept the website it replaced
+    /// (#669); the other web hosts keep their own earlier versions.
+    static func websiteOp(
+        courseCode: String, section: Int, replaced: Replaced, keptPlace: URL? = nil
+    ) -> UndoOp? {
         guard UndoDeployStep.webHosts.contains(replaced.destination),
               let site = replaced.site, !site.isEmpty,
               let after = replaced.after, !after.isEmpty else {
             return nil
         }
-        let siteKey: String = replaced.destination == "netlify" ? "site" : "project"
+        var keptIn: String?
+        if replaced.destination == "github_pages" {
+            guard let keptPlace else {
+                return nil
+            }
+            keptIn = UndoHeldByZip.heldPlace + "/" + keptPlace.lastPathComponent
+        }
+        let siteKey: String = UndoDeployStep.siteKey(replaced.destination)
         let afterValue: UndoJSON = .object([siteKey: .string(site), "version": .string(after)])
         var beforeValue: UndoJSON = .null
         if let before = replaced.before {
@@ -105,10 +121,17 @@ nonisolated enum UndoDeployRecord {
         if replaced.destination == "netlify", beforeValue != .null, beforeValue != .string(UndoDeployStep.unknownBefore) {
             op.beforeCreated = replaced.beforeCreated
         }
+        op.keptIn = keptIn
         return op
     }
 
-    /// A new folder for one deploy's folder leg to keep what it replaces
+    /// Whether a leg keeps, on this computer, what it replaces: a folder,
+    /// and GitHub Pages, which keeps no earlier version itself (#669).
+    static func keepsWhatItReplaces(destinationType: String) -> Bool {
+        return destinationType == "local_folder" || destinationType == "github_pages"
+    }
+
+    /// A new folder for one deploy's leg to keep what it replaces
     /// in: a name of its own directly in the working folder's held place,
     /// `deploy-<pid>-<uuid>` with this process's id (the app, or its
     /// scheduled run), so the sweep at a later start can tell whether the
@@ -210,8 +233,10 @@ nonisolated enum UndoDeployRecord {
     /// True when the leg's op was recorded; false when its line did not
     /// carry what one needs.
     @discardableResult
-    static func recordTheWebsite(into step: JournaledStep, courseCode: String, section: Int, replaced: Replaced) -> Bool {
-        if let op = websiteOp(courseCode: courseCode, section: section, replaced: replaced) {
+    static func recordTheWebsite(
+        into step: JournaledStep, courseCode: String, section: Int, replaced: Replaced, keptPlace: URL? = nil
+    ) -> Bool {
+        if let op = websiteOp(courseCode: courseCode, section: section, replaced: replaced, keptPlace: keptPlace) {
             step.recordAlreadyMade(op)
             return true
         }

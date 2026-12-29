@@ -715,6 +715,11 @@ nonisolated enum UndoMenuReading {
             ownSeq: step.seq
         )
         guard case .refused(let refusal) = plan else {
+            // A website kept on this computer that is gone cannot be sent
+            // again (#669, `githubPages.undoDeploy.greyedWhenTheKeptCopyIsGone`).
+            if UndoKeptWebsiteCheck.aKeptWebsiteIsGone(step, direction: direction, root: root) {
+                return .changedSince
+            }
             return .goesAhead
         }
         if case .changedSince = refusal {

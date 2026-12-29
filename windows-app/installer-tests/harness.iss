@@ -50,8 +50,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; to run when the two differ).
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\runtime\vendor\tikz-engine\node_modules"
+Type: filesandordirs; Name: "{app}\runtime\vendor\music-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\node"
 Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
+Type: filesandordirs; Name: "{app}\runtime\vendor\three"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"
 Type: filesandordirs; Name: "{app}\runtime\python"
 Type: filesandordirs; Name: "{app}\Toolchain\scripts\__pycache__"

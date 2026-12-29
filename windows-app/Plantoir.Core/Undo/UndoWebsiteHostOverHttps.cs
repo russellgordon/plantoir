@@ -25,6 +25,9 @@ internal sealed class UndoWebsiteSecrets
     /// <summary>deploy.ps1's <c>$CF_KEY_TARGET</c>.</summary>
     internal const string CloudflareTokenTarget = "containerized-quartz-cloudflare";
 
+    /// <summary>deploy.ps1's <c>$GITHUB_KEY_TARGET</c>.</summary>
+    internal const string GitHubTokenTarget = "containerized-quartz-github";
+
     /// <summary>deploy.ps1's <c>$CF_ACCT_TARGET</c>.</summary>
     internal const string CloudflareAccountTarget = "containerized-quartz-cloudflare-account";
 
@@ -204,7 +207,7 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     public string? StandIn(string destination, string site, UndoOnePage page)
     {
         if (_launcher is null || !UndoDeployStep.WebHosts.Contains(destination)) return null;
-        string? account = destination == "netlify" ? null : Account();
+        string? account = destination == "cloudflare_pages" ? Account() : null;
         return _launcher.StandIn(page, destination, site, account);
     }
 
@@ -228,6 +231,7 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     /// <summary>#1071 D4c3 (the mac's <c>onePageLive</c>): Cloudflare's project read once, its live deployment and whether its message is the one page's.</summary>
     public async Task<UndoWebsiteReadBack> ReadBackAsync(string destination, string site)
     {
+        if (destination == UndoDeployStep.GitHubPages) return await ReadBackOnGitHubAsync(site).ConfigureAwait(false);
         if (TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return new(new UndoWebsiteLive.NotAnswered(), false);
         (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
         UndoWebsiteLive live = Reading(answer, destination);
@@ -263,6 +267,8 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
 
     public bool MakeLive(string destination, string site, string version)
     {
+        // GitHub Pages has no roll-back: PutBack sends the kept version (#669).
+        if (destination == UndoDeployStep.GitHubPages) return false;
         if (TokenFor(destination) is not { } token) return false;
         string address;
         if (destination == "netlify")
@@ -290,6 +296,8 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     /// <summary>The one DELETE of a whole website: why it was not deleted, null when it was, and the host's answer when there was one.</summary>
     private async Task<(string? Why, (HttpStatusCode Status, string Body)? Answer)> DeletedAsync(string destination, string site)
     {
+        // A repository is never deleted on its name alone (#669, WhyTheRepositoryWasNotDeletedAsync).
+        if (destination == UndoDeployStep.GitHubPages) return ("its record has no number", null);
         string? token = TokenFor(destination);
         if (token is null) return (WhyNotDeleted(hasToken: false, hasAddress: false, status: null), null);
         if (LiveAddress(destination, site) is not { } address) return (WhyNotDeleted(hasToken: true, hasAddress: false, status: null), null);
@@ -312,7 +320,7 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         return "the host answered " + answered.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The live version in a host's answer: 404 is nothing; Netlify's <c>published_deploy.id</c>; Cloudflare's <c>result.canonical_deployment.id</c>.</summary>
+    /// <summary>The live version in a host's answer: 404 is nothing; Netlify's <c>published_deploy.id</c>; Cloudflare's <c>result.canonical_deployment.id</c>; GitHub's <c>object.sha</c>.</summary>
     internal static UndoWebsiteLive Reading((HttpStatusCode Status, string Body)? answer, string destination)
     {
         if (answer is not { } given) return new UndoWebsiteLive.NotAnswered();
@@ -323,6 +331,13 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
             using JsonDocument document = JsonDocument.Parse(given.Body);
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return new UndoWebsiteLive.NotAnswered();
+            if (destination == UndoDeployStep.GitHubPages)
+            {
+                return root.TryGetProperty("object", out JsonElement shown) && shown.ValueKind == JsonValueKind.Object
+                       && shown.TryGetProperty("sha", out JsonElement sha) && sha.ValueKind == JsonValueKind.String && sha.GetString() is { Length: > 0 } commit
+                    ? new UndoWebsiteLive.Version(commit)
+                    : new UndoWebsiteLive.NotAnswered();
+            }
             JsonElement holder = root;
             string field = "published_deploy";
             if (destination != "netlify")
@@ -345,6 +360,7 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     private string? LiveAddress(string destination, string site)
     {
         if (destination == "netlify") return "https://api.netlify.com/api/v1/sites/" + Escaped(site);
+        if (destination == UndoDeployStep.GitHubPages) return RepositoryAddress(site) is { } repository ? repository + "/git/ref/heads/site" : null;
         if (Account() is not { } account) return null;
         return "https://api.cloudflare.com/client/v4/accounts/" + Escaped(account) + "/pages/projects/" + Escaped(site);
     }
@@ -352,7 +368,12 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     private static string Escaped(string part) => Uri.EscapeDataString(part);
 
     private string? TokenFor(string destination) =>
-        _secrets.Secret(destination == "netlify" ? UndoWebsiteSecrets.NetlifyTokenTarget : UndoWebsiteSecrets.CloudflareTokenTarget);
+        _secrets.Secret(destination switch
+        {
+            "netlify" => UndoWebsiteSecrets.NetlifyTokenTarget,
+            UndoDeployStep.GitHubPages => UndoWebsiteSecrets.GitHubTokenTarget,
+            _ => UndoWebsiteSecrets.CloudflareTokenTarget,
+        });
 
     private string? Account()
     {
@@ -377,6 +398,12 @@ internal sealed partial class UndoWebsiteHostOverHttps : IUndoWebsiteHost
             using var request = new HttpRequestMessage(method, address);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (address.StartsWith(GitHubApi, StringComparison.Ordinal))
+            {
+                // GitHub turns down a request that names no program.
+                request.Headers.UserAgent.Add(new ProductInfoHeaderValue(new ProductHeaderValue("Plantoir")));
+                request.Headers.Add("X-GitHub-Api-Version", GitHubApiVersion);
+            }
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
             if (method == HttpMethod.Post) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
             using HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseContentRead, limit.Token).ConfigureAwait(false);

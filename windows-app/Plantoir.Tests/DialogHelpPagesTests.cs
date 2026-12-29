@@ -171,7 +171,8 @@ public class DialogHelpPagesTests
     public void EveryRequestOfADeployOpensItsOwnPage()
     {
         foreach (CredentialRequest request in new[] { CredentialRequests.CloudflareToken, CredentialRequests.CloudflareAccountID, CredentialRequests.NetlifyToken,
-                                                      CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict })
+                                                      CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict,
+                                                      CredentialRequests.RepositoryNameConflict })
         {
             DialogHelpPage? page = DialogHelpPages.ForCredential(request.Name);
             Assert.True(page is not null, $"{request.Name} has no page");

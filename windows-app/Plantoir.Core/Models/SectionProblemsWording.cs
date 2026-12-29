@@ -77,7 +77,9 @@ public static class SectionProblemsWording
         ["quizzesReadDifferently"] = "Self-check question",
         ["geogebraSketchesNotReady"] = "GeoGebra sketch",
         ["phetSimulationsNotReady"] = "Science simulation",
+        ["musicTunesNotRight"] = "Music",
         ["filesTooLargeForCloudflare"] = "File too large",
+        ["modelsNotReady"] = "3D model",
     };
 
     /// <summary><c>sectionProblems.kinds</c> → each kind's <c>scope</c>.</summary>
@@ -99,7 +101,9 @@ public static class SectionProblemsWording
         ["quizzesReadDifferently"] = "page",
         ["geogebraSketchesNotReady"] = "page",
         ["phetSimulationsNotReady"] = "page",
+        ["musicTunesNotRight"] = "page",
         ["filesTooLargeForCloudflare"] = "section",
+        ["modelsNotReady"] = "page",
     };
 
     /// <summary>

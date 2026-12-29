@@ -443,9 +443,11 @@ enum ReferenceCopier {
         for sectionNumber in ReferenceCopier.sectionsToRelease(in: copy) {
             _ = DeployCommand.releaseSite(forSection: sectionNumber, in: copy, at: moment)
             // The name chosen for the live section's next website is its own.
-            try? FileManager.default.removeItem(
-                at: RollOverAddressWord.waitingURL(forSection: sectionNumber, in: copy.directoryURL)
-            )
+            for destinationType in RollOverAddressWord.destinationTypes {
+                try? FileManager.default.removeItem(at: RollOverAddressWord.waitingURL(
+                    forSection: sectionNumber, in: copy.directoryURL, destinationType: destinationType
+                ))
+            }
         }
         // And the course's shared unit plans, every school year (#709,
         // review M6): a reference copy must never reach this year's plan site.
@@ -507,13 +509,14 @@ enum ReferenceCopier {
 
     /// The sections whose site markers a new reference course gives up:
     /// those its settings list, and those any `section<N>.json` marker in
-    /// `.netlify_sites` or `.cloudflare_sites` names, in order, once each.
+    /// `.netlify_sites`, `.cloudflare_sites` or `.github_sites` names, in
+    /// order, once each.
     static func sectionsToRelease(in course: Course) -> [Int] {
         var sections: [Int] = []
         for sectionNumber in course.sectionNumbers where !sections.contains(sectionNumber) {
             sections.append(sectionNumber)
         }
-        for folderName in [".netlify_sites", ".cloudflare_sites"] {
+        for folderName in [".netlify_sites", ".cloudflare_sites", ".github_sites"] {
             let folder: URL = course.directoryURL.appendingPathComponent(folderName)
             let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             for name in names {

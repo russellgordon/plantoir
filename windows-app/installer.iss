@@ -85,12 +85,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Node could resolve it. So the folder is emptied before [Files] puts the
 ; current tree back. (runtime\quartz\node_modules has always had the same
 ; exposure; its tree has not changed since Quartz v4.5.0 was pinned, and was
-; still identical on Node 22, #675.) runtime\node is emptied for the same
+; still identical on Node 22, #675.) The music engine's (#679) is the same.
+; runtime\node is emptied for the same
 ; reason since #675: Node 20.18.1 -> 22.23.4 replaces node.exe and the npm it
 ; carries (10.9.9 now), and the files an older npm had that the new one does not
 ; would otherwise stay inside it, for Node to resolve. And
 ; runtime\vendor\geogebra (#687): scripts\geogebra_engine.py makes the folder
-; whole, so the next GeoGebra version must not inherit this one's files.
+; whole, so the next GeoGebra version must not inherit this one's files; and
+; runtime\vendor\three (#691, scripts\models_engine.py) is the same.
 ; runtime\wrangler (#719): wrangler 4.80.0 -> 4.156.0 is an npm prefix
 ; install whose dependencies are hoisted into runtime\wrangler\node_modules,
 ; and the move changes most of them in place (89 -> 91 packages; sharp
@@ -115,8 +117,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; new ones.
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\runtime\vendor\tikz-engine\node_modules"
+Type: filesandordirs; Name: "{app}\runtime\vendor\music-engine\node_modules"
 Type: filesandordirs; Name: "{app}\runtime\node"
 Type: filesandordirs; Name: "{app}\runtime\vendor\geogebra"
+Type: filesandordirs; Name: "{app}\runtime\vendor\three"
 Type: filesandordirs; Name: "{app}\runtime\wrangler"
 Type: filesandordirs; Name: "{app}\runtime\python"
 Type: filesandordirs; Name: "{app}\Toolchain\scripts\__pycache__"

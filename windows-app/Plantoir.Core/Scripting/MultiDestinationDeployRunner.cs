@@ -41,7 +41,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
 
         /// <summary>
         /// A folder leg's own folder in the held place, where deploy.ps1
-        /// keeps what it replaces (#1071 D2b); null for a web leg. Set on the
+        /// keeps what it replaces (#1071 D2b), or a GitHub Pages leg's (#669); null for any other. Set on the
         /// window's thread before the leg runs, read there after the last leg.
         /// </summary>
         internal string? KeptPlace { get; set; }
@@ -108,10 +108,12 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// the run never reached because the shared build failed is not counted
     /// as failed: it simply never ran, and the build's own answer is said
     /// instead. A leg a STOP kept the run from reaching is counted as not
-    /// deployed, as the leg the stop landed in is (#1009's third review,
-    /// <c>stopQuestions.aStoppedDeploy</c>): it did not get the site, so a
-    /// stopped run is never every destination deployed, writes no published
-    /// stamp, and is told as the destinations that did not get it.
+    /// deployed (#1009's third review, <c>stopQuestions.aStoppedDeploy</c>):
+    /// it did not get the site. So is the leg the stop landed in, unless its
+    /// website had already gone out (#1136). A run stopped before every
+    /// website has gone out is therefore never every destination deployed,
+    /// writes no published stamp, and is told as the destinations that did
+    /// not get it.
     /// </summary>
     public Outcome CurrentOutcome
     {
@@ -289,6 +291,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     {
         "local_folder" => TaskMilestones.DeployToFolder,
         "cloudflare_pages" => TaskMilestones.DeployToCloudflare,
+        "github_pages" => TaskMilestones.DeployToGitHubPages,
         _ => TaskMilestones.Deploy,
     };
 
@@ -297,6 +300,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     {
         "local_folder" => TaskMilestones.BuildAndDeployToFolder,
         "cloudflare_pages" => TaskMilestones.BuildAndDeployToCloudflare,
+        "github_pages" => TaskMilestones.BuildAndDeployToGitHubPages,
         _ => TaskMilestones.BuildAndDeploy,
     };
 
@@ -457,8 +461,9 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
 
                 // A folder leg keeps what it replaces in a folder of its own in
                 // the held place (#1071 D2b, the mac's newKeptPlace); its step
-                // names it, or it is removed once the run is over.
-                if (destination.Type == "local_folder") leg.KeptPlace = Undo.UndoDeployRecord.NewKeptPlace(workingDirectory);
+                // names it, or it is removed once the run is over. So does a
+                // GitHub Pages leg (#669).
+                if (Undo.UndoDeployRecord.KeepsWhatItReplaces(destination.Type)) leg.KeptPlace = Undo.UndoDeployRecord.NewKeptPlace(workingDirectory);
                 // The same check before the deploy's Run (#1009's fourth review).
                 if (WasCancelled) break;
                 PreflightReport legsReport = reports.ForTheNextRun(index);
@@ -476,7 +481,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 leg.IsFinished = true;
                 // Never by the exit code alone: Windows PowerShell exits 0 when
                 // Control-C ends it, so a cancelled deploy.ps1 reads as done (#962).
-                leg.Succeeded = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
+                // A website that has gone out counts, whatever ended the run (#1136).
+                bool endedByItself = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
+                bool wentOut = Undo.UndoDeployRecord.WebsiteWentOut(destination.Type, runner.DeployReplacedLines);
+                leg.Succeeded = endedByItself || wentOut;
                 if (!deployed)
                     leg.RefusedWhileItsSectionDeploys = FailureExplainer.SectionDeployRefusalOf(runner.Transcript.RecentText(8000));
                 if (runner.WasCancelled || runner.WasStoppedByUser)

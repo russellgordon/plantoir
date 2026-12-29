@@ -2753,6 +2753,14 @@ other five, which differ between two builds of the same image).
   summary is recomputed only when the page names no description of its
   own, with Description's own rules copied (150 / 300 characters, its link
   rule); a blank reads as `…` in both ("Fill … and …." - pinned by 6k).
+  Every drawing Plantoir puts on a page (`figure.pl-figure`: a diagram, a
+  graph, a statistical plot, a sketch, a simulation, a tune) reads as its
+  figcaption alone, as Description reads it on a page with no quiz (#511:
+  one quiz anywhere on a page had put a diagram's lettering and a graph's
+  typed lines into its search text and summary). Pinned, with every kind of
+  drawing in a question, a choice and an explanation, by
+  `scripts/test_quiz_diagrams_on_the_site.py`. A Mermaid diagram has no
+  description, and its lines are searched on every page, quiz or not.
 
 ### J3. The markup, and what a screen reader hears
 
@@ -2786,7 +2794,13 @@ everything inside a `.plantoir-quiz`.
   folded callout's content stays focusable. Inside a quiz, each fold title
   is `role=button tabindex=0 aria-expanded` and opens with Enter or Space;
   folded content is `inert` until opened; a revealed explanation is opened
-  (its height recomputed - Quartz measured it while hidden, M9).
+  (its height recomputed - Quartz measured it while hidden, M9). A Mermaid
+  diagram in it is drawn again as it is shown (`drawAgain`): drawn while
+  hidden, its boxes had no words in them (#511, measured in both engines).
+  Only the diagrams just shown, never the whole page by `themechange`: a tall
+  one above the quiz goes back to its lines while it is redrawn, and WebKit
+  then moved the page (543 to 1,440 px, measured). The rendered check's
+  `quiz drawings` and `quiz stays put` rows hold the two.
 
 ### J4. Checking, the shuffle, and the score
 
@@ -5167,7 +5181,7 @@ browsers, on the deployed sites (#597)").
 |---|---|
 | `browser-checks/rendered_features.mjs` | the checker: `--site <folder>` serves a built site itself, `--base <url/> --host <name>` reads a deployed one; `--expect-red <sabotage>\|all` proves the rows see |
 | `browser-checks/rendered_rows.json` | the rows, what each passes on, the sabotages and what each may turn red, `thirdPartyHostsToday`, the expected console lines per host, `refusedByDesign`. Data both platforms run |
-| `browser-checks/fixtures/rendered/` | thirteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation) |
+| `browser-checks/fixtures/rendered/` | sixteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Quiz Diagrams, Quiz Last, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation, Music) |
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
@@ -5180,7 +5194,10 @@ browsers, on the deployed sites (#597)").
 **The rows** are `rendered_rows.json` → `rows`, each with the words it passes
 on: mermaid (drawn, and drawn again after the site's own dark-mode button),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
-line typed live where the host isolates the page), swift, quiz (the contract's words), tasks, progress,
+line typed live where the host isolates the page), swift, quiz (the contract's words),
+quiz drawings (#511: every kind of drawing in a question, a choice and an
+explanation, seen as the same drawing is outside a quiz), quiz stays put (#511),
+tasks, progress,
 geogebra, geogebra drag, geogebra reset, geogebra keys (#807's three: the
 drag, the reset and keys while lines run), embeds (deployed sites only),
 phet (#674), pdf, print, copy (#759), heading anchor (#604, ported from
@@ -5459,6 +5476,13 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
+  - *288.1 as the director reads it for music, awaiting the owner's word, on a
+    PC, in WebKit only:* the `music play` row stops before the press, for the
+    same missing Web Audio: with no `AudioContext` the page says the tune could
+    not be played before it asks for the player or a sound (seen 2026-12-29 on
+    both hosts, while Edge played it). The page's isolation, the `music` row and
+    the rows every page carries are still judged there. The sabotages that need
+    the press (`music engine`, `music sound missing`) are left to Edge.
   - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
     WebKit fetches a sound past Playwright's router, so the own-host row cannot
     see one asked of another website there. Edge proves it on a PC, and Safari's
@@ -6113,6 +6137,101 @@ colours) when none is chosen. Neither app shows these colours, so
 then under 1.6 to 1 against the other names. The small words in the colour of
 the words around them (3b): nothing would then show that a date matters less.
 Mending `gray` itself: every table's lines would darken.
+
+## W. Tunes in ABC notation (#679, v2.0.0)
+
+What the build does is in `documentation/05-build-pipeline.md` → "Music
+notation: what the build does". The site's half is three files, wired as
+PhET's are:
+
+- **`plugins/transformers/plantoirMusic.ts`**, straight after PhET's and
+  before the quizzes' (`_wire_music_transformer`, anchored on
+  `Plugin.PlantoirPhet(),`). Markdown stage: a fence the manifest
+  (`quartz/plantoir-music/manifest.json`) knows by `keyOf(code.value)`
+  becomes `<figure class="pl-figure pl-music">` holding only its hidden
+  caption, so Description and the quiz reader see the description alone.
+  Html stage: the build's drawing goes in (abcjs's own container, classed
+  `pl-music-drawing`), then, for a tune with Play, the controls and the
+  sounds' credit line (`musicFences.credit`). A tune in a quiz's choice is
+  refused, as a PhET simulation is: `plantoirQuizzes.ts`' `holdsTune` finds a
+  `plantoirMusic` node or an undrawn music code block in a choice, and
+  `quizRules.verdict` says `tuneInAChoice` (`musicFences.quizzes`). The
+  build has already read that tune as `% play: no`, so it is drawn without
+  controls; a tune inside a `.plantoir-quiz-choice` would get none either.
+  The figure's `data-music` carries the options the build drew the tune
+  with (the manifest entry's own, `drawing.wrap.options`, for a tune too
+  long for its staff; the manifest's otherwise). A fence the manifest does
+  not know stays the code block it was.
+- **`components/scripts/music.inline.ts`**, riding `PlantoirMetaLine` as
+  PhET's does: nothing until a press. The press makes the page's one audio
+  context, or wakes it, first (Safari's rule); every later press reuses it,
+  and leaving the page closes it. It loads `static/abcjs/abcjs-basic-min.js` once
+  (`spa-preserve`), draws the tune again in place with the manifest's
+  options the build drew it with and getBBox answering no size for the length of the call (so the
+  picture is the build's, `musicFences.drawing`), primes abcjs's synth with
+  `soundFontUrl` the site's own `static/abcjs/sounds/` and the sound set's
+  usual level (3.0, which abcjs gives its own address), and lights each note
+  through `TimingCallbacks`. A second press stops; a page change stops and
+  frees it. Any failure says `words.site.couldNotPlay`.
+- **`components/styles/music.scss`**, every rule under `.pl-music`: the
+  drawing in `var(--dark)`, the lit note in `var(--secondary)`; on paper the
+  controls and the credit are hidden and the drawing is laid out as a plain
+  block at the page's width.
+- `plantoirQuizzes.ts`' search text reads a tune as its caption, as it
+  reads a sketch or a simulation.
+
+**The rendered check** (section R) has two rows on the Music page
+(`browser-checks/fixtures/rendered/Music.md`: a flute tune with piano
+chords, of four bars written for the fixture; a `% play: no` tune; 24 bars
+written on one line; a quiz whose question holds a tune; a program that
+isolates the page): `music` (the drawing is in the page as served, in the
+page's colour, the long line broken into lines at least 0.6 times as tall as
+it is wide, Play only where it belongs, the credit, nothing of the player
+fetched before a press) and `music play` (a real press, the player and both
+sounds from the site's own host, each 200, the drawing unmoved, a note lit,
+Stop). Its sounds are planted from the dev cache
+(`browser-checks/lib/plant_sounds.py`). The check aborts every media request
+so nothing plays; a tune's notes are the one exception, and only as data
+(XMLHttpRequest) from the site's own `static/abcjs/sounds/`, decoded into
+the suspended audio context `SILENT_AUDIO` makes. Five sabotages: `music drawing gone`, `music credit`, `music engine` and
+`music sound missing`, each measured red for its own reason in both engines
+on 2026-11-14 against a standalone copy of the page, and `music long line`
+(the long tune's container cut to a tenth of its height, the sliver the
+first build drew), added after the implementation review and not yet run
+against a built folder: it is the director's `verify.sh` run that proves it
+red.
+
+## X. 3D models a student can turn (#691, v2.0.0)
+
+What the build does is in `documentation/05-build-pipeline.md` → "3D models:
+what the build does". On the site's side:
+
+- **`plugins/transformers/plantoirModels.ts`**, straight after music's
+  (`_wire_models_transformer`, every build, idempotent). A ` ```3d ` block or
+  an embed the manifest knows becomes `<figure class="pl-figure pl-model">`:
+  the title, the picture if one is named, the button with the size, the
+  description, and the download link if asked for. One the manifest does not
+  know stays as it was. A model in a quiz's choice is `modelInAChoice`, by
+  `quizRules.verdict`.
+- **`components/scripts/models.inline.ts`**, riding `PlantoirMetaLine` as the
+  music script does. The first press imports `static/three/plantoir-viewer.js`
+  and reads the model's file; the seven buttons
+  (`modelFences.page.controls`) appear when it is drawn, and the keyboard's
+  focus goes to the first. It draws only when something changes, never on a
+  timer. The page's own scroll is never taken: the wheel scrolls the page
+  over a model, and zooming is by the buttons or by two fingers. Leaving the
+  page frees the model.
+- **`components/styles/models.scss`**, every rule under `.pl-model`.
+- **On paper** (`modelFences.print`): the title, the description and the
+  teacher's picture; a model that was opened prints as it stands, from a
+  picture made as the page prints. `words.site.printNote` stands under both.
+
+**The rendered check** (section R) has one row, `model`, on the Models page
+(`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
+viewer, buttons that do nothing, no picture on paper, and a download link the
+site's router takes. The two cubes it
+opens are made in code (`scripts/model_samples.py`); one begins with `solid`
+and has bytes after its last triangle.
 
 ## E. Summary: what is *not* customized
 

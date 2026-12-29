@@ -4047,6 +4047,16 @@
         "why": "Netlify personal access tokens carry a fixed prefix, so this one is recognisable with no label beside it at all."
       },
       {
+        "expect": "using [removed: token]",
+        "input": "using github_pat_madeUpValue123",
+        "why": "#669 (rule githubToken): a GitHub token alone in a sentence. A real one is about 93 characters, so the 40-character rule does not see it."
+      },
+      {
+        "expect": "argument '[removed: token]' is not valid",
+        "input": "argument 'github_pat_madeUpValue123' is not valid",
+        "why": "#669: the same between quotation marks, which stay."
+      },
+      {
         "expect": "deploy.sh ICS3U 1 --target cloudflare --account [removed: account id]",
         "input": "deploy.sh ICS3U 1 --target cloudflare --account 9b2c4d6e8f0a1b3c5d7e9f0a1b2c3d4e",
         "why": "An account identifier is not a credential, but it names the teacher's Cloudflare account and nothing can be diagnosed with it. The flag is kept so the report still shows that an account WAS passed, which is a real failure mode of its own."
@@ -4580,7 +4590,11 @@
           "wrongOrder": { "move": "emailAddress", "before": "labelledSecret" }
         }
       ],
-      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+      "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "githubToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]
+    },
+    "githubToken": {
+      "pattern": "\\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{8,}",
+      "rule": "The githubToken rule of ruleOrder.order, for both apps: each match becomes the token placeholder. A GitHub token starts with github_pat_ (the kind Plantoir asks for) or with ghp_, gho_, ghu_, ghs_ or ghr_."
     },
     "secretLength": 40
   },
@@ -10556,7 +10570,7 @@
     "repair": {
       "note": "What Plantoir offers to put right, and what it says afterwards. Only two of the checks are repairable, and the line is the point: a fix must restore the FEATURE, not merely satisfy the check.",
       "neverOffered": {
-        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady"],
+        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
         "why": "Recreating an empty curriculum folder would silence \"the curriculum map could not be built\" and leave the map missing, because the folder only counts once it holds a page named for an expectation code. A button that makes a warning go away without fixing anything is worse than no button: the teacher then believes it is dealt with. Decide from the check's NAME, not from the `fixable` flag alone — the flag means \"this kind of thing is repairable\", while what has to be true is that THIS app has a repair for it. linksIntoHiddenPages stays in this list because the list is about the ALERT's repair button, and that button is still never offered for it; what #379 reversed is the REASON #333 gave here - see reversed.",
         "reversed": {
           "check": "linksIntoHiddenPages",
@@ -11161,6 +11175,113 @@
             ],
             "sentence": "2 science simulations in SPH3U Section 2 can’t be shown.",
             "detail": "Students see the block’s lines as you wrote them, instead of the simulation, until it is fixed in your notes: “Motion”, simulation 1, line 4: screens: needs the screens' numbers, such as 1, 2, not “first”; “Motion”, simulation 2: there is no sim: line - add one with the simulation's name from its address on phet.colorado.edu, such as gas-properties."
+          }
+        ]
+      },
+      {
+        "name": "musicTunesNotRight",
+        "sentence": "A tune on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} problems with tunes in {course} Section {section} need fixing.",
+        "detail": "Until they are fixed in your notes, students see each tune as described: {tunes}.",
+        "tuneLine": "“{page}”, tune {block}, line {line}: {reason}",
+        "tuneLineNoLine": "“{page}”, tune {block}: {reason}",
+        "andMore": "and {count} more",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's music fences from 1; {line} is the line in the teacher's own file (the setting's line, abcjs's line mapped back through musicFences.lines, the %% line, else the opening fence's line) and tuneLineNoLine is used when it cannot be found; {reason} is musicFences.words.reasons[reason] filled with the problem's {value}, {near}, {said}, {more} and {name} (unknownSound with close names says unknownSoundNear; abcSaid with more says abcSaidMore). `sentence` when there is ONE problem and `sentenceForSeveral` otherwise. `detail` names at most ten, joined with \"; \", then `andMore`. Every value is filled in ONE pass. ONE finding per section build.",
+        "why": "#679: a tune whose notation abcjs reads with a problem is still drawn as abcjs draws it (as the Obsidian plugin shows it), and one it cannot draw at all stays the plain code block it was; either way the teacher, who previews in the app and never reads the build's console, is told where. Each reason sentence says what students see. A sound that could not be DOWNLOADED is never a finding: the build stops instead (keptDownloads.stop). The notes (musicFences.words.notes) are only `plantoir: note:` lines.",
+        "cases": [
+          {
+            "name": "one misspelt sound",
+            "course": "AMU1O",
+            "section": 1,
+            "tunes": [
+              {
+                "page": "Unit 1/Scales",
+                "block": 1,
+                "line": 4,
+                "reason": "unknownSound",
+                "value": "flut",
+                "near": "flute"
+              }
+            ],
+            "sentence": "A tune on “Unit 1/Scales” in AMU1O Section 1 needs fixing.",
+            "detail": "Until they are fixed in your notes, students see each tune as described: “Unit 1/Scales”, tune 1, line 4: there is no sound called “flut” (the closest: flute)."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "AMU2O",
+            "section": 2,
+            "tunes": [
+              {
+                "page": "Rhythm",
+                "block": 1,
+                "line": 9,
+                "reason": "abcSaid",
+                "said": "Expected ']' to end the chords",
+                "more": 2
+              },
+              {
+                "page": "Rhythm",
+                "block": 2,
+                "line": null,
+                "reason": "emptyTune"
+              }
+            ],
+            "sentence": "2 problems with tunes in AMU2O Section 2 need fixing.",
+            "detail": "Until they are fixed in your notes, students see each tune as described: “Rhythm”, tune 1, line 9: the notation has a problem: Expected ']' to end the chords (and 2 more); “Rhythm”, tune 2: there is no tune in the block, so students see it as text."
+          }
+        ]
+      },
+      {
+        "name": "modelsNotReady",
+        "sentence": "A 3D model on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} of the 3D models in {course} Section {section} need fixing.",
+        "detail": "What is wrong, and what to do about it: {models}",
+        "modelLine": "“{page}”, model {block}, line {line}: {reason}",
+        "modelLineNoLine": "“{page}”, model {block}: {reason}",
+        "andMore": "And {count} more.",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's models from 1, blocks and embeds together; {line} is the line in the teacher's own file (the setting's own line, else the opening fence's, or the embed's) and modelLineNoLine is used when it cannot be found; {reason} is modelFences.words.reasons[reason]'s wentWrong, likelyCause and whatToDo joined by spaces (words.composed), filled with the problem's {file}, {name} and {value}. `sentence` when there is ONE problem and `sentenceForSeveral` otherwise. `detail` names at most ten, joined with a space because each reason is whole sentences, then `andMore`. Every value is filled in ONE pass. ONE finding per section build, and at most one problem a model.",
+        "why": "#691: a model that cannot be shown stays the plain code block it was, and a student cannot say why; the teacher, who previews in the app and never reads the build's console, is told where and what to do. A picture that is not there, or a setting that cannot be read, does not stop the model being shown, and its reason says so. The notes (modelFences.words.notes) are only `plantoir: note:` lines. The words are kept in ruling 306's parts (modelFences.words.reasons).",
+        "cases": [
+          {
+            "name": "one of a kind the site cannot show",
+            "course": "TEJ3M",
+            "section": 1,
+            "models": [
+              {
+                "page": "Unit 4/Printing",
+                "block": 1,
+                "line": 8,
+                "reason": "notAKind",
+                "file": "phone-stand.3mf"
+              }
+            ],
+            "sentence": "A 3D model on “Unit 4/Printing” in TEJ3M Section 1 needs fixing.",
+            "detail": "What is wrong, and what to do about it: “Unit 4/Printing”, model 1, line 8: “phone-stand.3mf” can’t be shown. It isn’t a kind of model the website can show. Save it again as STL or GLB."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "TDJ3M",
+            "section": 2,
+            "models": [
+              {
+                "page": "Unit 4/Printing",
+                "block": 1,
+                "line": 8,
+                "reason": "fileNotFound",
+                "file": "phone-stand.stl"
+              },
+              {
+                "page": "Unit 5/Joints",
+                "block": 2,
+                "line": null,
+                "reason": "pointsOutside",
+                "file": "hinge.glb"
+              }
+            ],
+            "sentence": "2 of the 3D models in TDJ3M Section 2 need fixing.",
+            "detail": "What is wrong, and what to do about it: “Unit 4/Printing”, model 1, line 8: “phone-stand.stl” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 5/Joints”, model 2: “hinge.glb” can’t be shown. It needs other files that aren’t inside it. It may have been saved in several pieces. Save it again as one GLB file with everything inside."
           }
         ]
       }
@@ -32332,7 +32453,7 @@
   "deployTokens": {
     "note": "GitHub #696 (Russell, 2026-10-27 and two rulings on 2026-11-13). Plantoir > Settings > Deploying shows the teacher's Netlify and Cloudflare Pages tokens: whether one is saved and accepted, when it ends where the service says, a Change Token... that checks the new one BEFORE saving it, and a Remove Token. First ruling: a token's end date shows beside 'Connected' in Settings where the service gives one (Cloudflare; Netlify gives none; GitHub is #669's to measure), and when it is under 30 days away the course's Deploy screen says so too. Second ruling: a pasted token that cannot reach the course's existing sites is checked before saving, the teacher is told, and offered to keep the old token. The plan was amended by its Opus review (the review won where they differed: the deploy's own paste is checked too, the warning is on the section's Deploy screen from a remembered date, deploy.ps1 is Windows' to write). documentation/07-deployment.md -> 'Deploy tokens in Settings, and a token checked before it is saved (#696)' says why, what was measured and what was rejected; documentation/09-mac-app.md -> 'Settings > Deploying: the tokens (#696)' says what the pane does. The mac runs the launcher half in scripts/test_deploy_tokens.py (the real deploy.sh, with the Keychain and the network stubbed) and the app half in DeployTokenTests.",
     "launcherMode": {
-      "arguments": "deploy.sh --token <saved|status|save|remove> --target <netlify|cloudflare> [--account <ACCOUNT_ID>] [--use-anyway]",
+      "arguments": "deploy.sh --token <saved|status|save|remove> --target <netlify|cloudflare|github> [--account <ACCOUNT_ID>] [--use-anyway]",
       "rule": "A mode of its own, with no course and no section: the token belongs to the teacher. It runs before every course-shaped step, so it never starts the website builder. save reads the token from standard input (all of it, one token), never from an argument or the environment. It answers with exactly ONE line of JSON on standard output, in answerShape, and nothing else; it never prints, logs or passes on the token, and status never clears a token, refused or not. --account is the Account ID from Settings (32 letters and digits); with it a Cloudflare check also asks whether the token can see that account's Pages projects. An --account that is not 32 letters and digits is refused by a Cloudflare save (notSent, accountNotValid: nothing is sent and nothing saved), because saving would skip the account and project checks without saying so; status makes the checks it can without it, since Settings already says the ID is not whole. Every request the mode makes hands the token to the request tool on its standard input, never in its arguments, where other programs on the computer can read it while the request runs. --use-anyway is the teacher's 'Use the New Token' after a save answered tokenCannotReachSites: the reachability check is skipped and the token saved. remove deletes the saved token (for Netlify it also prunes the old tokens file's entry, as --reset-token does) and leaves the Cloudflare account entry alone, because the Account ID belongs to Settings (#457). --reset-token keeps its meaning at the command line. saved (#1129) asks the store alone whether a token is there: no request, the secret is not read, and nothing is cleared. It answers notChecked (a token is saved; for Netlify the old tokens file counts), notSaved, or unheard when the store itself did not answer, which is never read as notSaved.",
       "why": "The app never reads or writes the token store itself. The entries were made by the launcher's own store tool, whose access list names that tool, so an app reading the secret can raise the system's 'wants to use your confidential information' prompt; reading it would also put toolchain logic in the app, and Windows would write a second copy of it. One launcher mode gives both platforms one behaviour and one set of cases."
     },
@@ -32394,7 +32515,8 @@
         "netlifySite:{id}": "https://api.netlify.com/api/v1/sites/{id}",
         "cloudflareVerify": "https://api.cloudflare.com/client/v4/user/tokens/verify",
         "cloudflareAccountProjects": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects",
-        "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}"
+        "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}",
+        "githubUser": "https://api.github.com/user"
       },
       "cases": [
         {"name": "Netlify accepts it: no end date to give", "service": "netlify", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\",\"email\":\"teacher@example.com\"}"}}, "expect": "accepted - -"},
@@ -32410,7 +32532,40 @@
         {"name": "with an Account ID it cannot use (403)", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "why": "The old paste check said yes to this token, and every deploy with it failed: it has no Pages permission, or names another account.", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"Authentication error\"}]}"}}, "expect": "refused tokenCannotUseAccount -"},
         {"name": "with an Account ID it cannot use (404)", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 404, "body": "{\"success\":false,\"errors\":[{\"code\":7003,\"message\":\"Could not route\"}]}"}}, "expect": "refused tokenCannotUseAccount -"},
         {"name": "the account's projects could not be asked", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 500, "body": "<html>oops</html>"}}, "expect": "unheard - -"},
-        {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"}
+        {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"},
+        {
+          "name": "GitHub accepts it: no end date is read",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": "accepted - -"
+        },
+        {
+          "name": "GitHub refuses it",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 401,
+              "body": "{\"message\":\"Bad credentials\",\"documentation_url\":\"https://docs.github.com/rest\",\"status\":\"401\"}"
+            }
+          },
+          "expect": "refused tokenRefused -"
+        },
+        {
+          "name": "GitHub is refusing more requests: not a word about the token",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 403,
+              "body": "{\"message\":\"API rate limit exceeded for user ID 583231.\"}"
+            }
+          },
+          "expect": "unheard - -"
+        }
       ]
     },
     "reachability": {
@@ -32436,7 +32591,62 @@
         {"name": "Settings: a unit-plans marker that names no project yet is passed over", "action": "save", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "markers": [], "planMarkers": [{"course": "MPM2D", "year": 2026}], "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 200, "body": "{\"result\":[],\"success\":true}"}}, "expect": {"saved": true, "answer": "accepted", "endsOn": null, "problem": null, "unreachable": []}, "stored": true, "requests": 2, "why": "The fix review N1: the app writes this marker, holding only the teacher's choices, before the share's question is answered (PlanSharing.writeChoices), and a share cancelled before share_plan.py's clean-up leaves it. Before this rule it was unheard, and every Change Token… was refused with sitesNotChecked, which no retry could change."},
         {"name": "Settings: a token only in the old tokens file is the one the next deploy uses", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"saved": true, "answer": "accepted", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy moves that token into the store and deploys with it, so Settings must not read None yet."},
         {"name": "Settings: a token in the old tokens file is still there when Netlify cannot be asked", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 0, "body": ""}}, "expect": {"saved": true, "answer": "unheard", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926."},
-        {"name": "Settings: a token in the old tokens file that Netlify refuses is no token", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 401, "body": "{\"code\":401,\"message\":\"Access Denied\"}"}}, "expect": {"saved": false, "answer": "notSaved", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy would not use it either."}
+        {"name": "Settings: a token in the old tokens file that Netlify refuses is no token", "action": "status", "service": "netlify", "saved": false, "oldTokensFile": true, "markers": [], "answers": {"netlifyUser": {"status": 401, "body": "{\"code\":401,\"message\":\"Access Denied\"}"}}, "expect": {"saved": false, "answer": "notSaved", "endsOn": null, "problem": null, "unreachable": []}, "stored": false, "requests": 1, "why": "GitHub #926: the next deploy would not use it either."},
+        {
+          "name": "Settings: a GitHub token of the account the websites are in",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true
+        },
+        {
+          "name": "Settings: a GitHub token of another account cannot reach them",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"someone-else\",\"id\":9}"
+            }
+          },
+          "expect": {
+            "saved": false,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": "tokenCannotReachSites",
+            "unreachable": [
+              "ICS3U/1"
+            ]
+          },
+          "stored": false,
+          "why": "A public repository answers anybody's token, so the account is what is compared (githubPages.token.belongsTo). Here a deploy with it would stop, not make a new website (githubPages.failures.anotherAccount)."
+        }
       ],
       "deployCases": [
         {"name": "a deploy's paste that cannot reach this section's Netlify site is not saved", "service": "netlify", "section": "ICS3U/1", "marker": "site-one", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}, "netlifySite:site-one": {"status": 404, "body": "{\"code\":404,\"message\":\"Not Found\"}"}}, "expect": {"refusal": "tokenCannotReachSite", "stored": false, "exit": 1}, "why": "Review MUST 1: the likelier path to the fault is the deploy's own paste after a saved token was refused and cleared (#716). Before #696 this deploy went on, and deploy.py made a new site at a new address."},
@@ -32461,7 +32671,25 @@
         {"name": "a deploy's Cloudflare paste that Cloudflare calls disabled is refused, as Settings refuses it", "service": "cloudflare", "section": "MPM2D/3", "account": "0123456789abcdef0123456789abcdef", "says": "Cloudflare did not accept that token.", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"disabled\"},\"success\":true}"}}, "expect": {"refusal": null, "stored": false, "exit": 1}},
         {"name": "a token in the old tokens file is moved into the store", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": null, "stored": true, "exit": 0, "oldFileKeepsIt": false}, "why": "bothForms: run once with the form Plantoir wrote (tokens.netlify.obf beside a .key file) and once with a plain one."},
         {"name": "a token in the old tokens file is kept when Netlify cannot be asked", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "says": "Plantoir could not reach Netlify to check the saved token", "answers": {"netlifyUser": {"status": 0, "body": ""}}, "expect": {"refusal": null, "stored": false, "exit": 1, "oldFileKeepsIt": true}, "why": "Until 2026-12-24 the form Plantoir wrote read no answer as a refusal and asked for a new token."},
-        {"name": "a token in the old tokens file is kept, and said, when the store refuses it", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "storeRefuses": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": "couldNotSave", "stored": false, "exit": 1, "oldFileKeepsIt": true}}
+        {"name": "a token in the old tokens file is kept, and said, when the store refuses it", "service": "netlify", "section": "ICS3U/1", "oldTokensFile": true, "bothForms": true, "storeRefuses": true, "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\"}"}}, "expect": {"refusal": "couldNotSave", "stored": false, "exit": 1, "oldFileKeepsIt": true}},
+        {
+          "name": "a deploy's paste for another GitHub account is not saved",
+          "service": "github",
+          "section": "ICS3U/1",
+          "owner": "quill",
+          "marker": "ics3u-s1-2026-quillfeather",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"someone-else\",\"id\":9}"
+            }
+          },
+          "expect": {
+            "refusal": "tokenCannotReachSite",
+            "stored": false,
+            "exit": 1
+          }
+        }
       ]
     },
     "deployTimeRefusals": {
@@ -32661,7 +32889,7 @@
        ]
      },
      "partWay": {
-       "rule": "A deploy the app starts for a teacher to watch is given --accounts-from-settings (after --non-interactive's place), so a token refused while it runs is never asked for part-way (#1129): the launcher prints these two lines, {need} being 'Netlify token', 'Cloudflare token' or 'Cloudflare Account ID', and stops with exit code 1. The apps lift and join them into the sentence the teacher reads. Without the flag a deploy typed in a terminal still asks. Sharing unit plans is not given it yet.",
+       "rule": "A deploy the app starts for a teacher to watch is given --accounts-from-settings (after --non-interactive's place), so a token refused while it runs is never asked for part-way (#1129): the launcher prints these two lines, {need} being 'Netlify token', 'Cloudflare token', 'GitHub token' or 'Cloudflare Account ID', and stops with exit code 1. The apps lift and join them into the sentence the teacher reads. Without the flag a deploy typed in a terminal still asks. Sharing unit plans is not given it yet.",
        "flag": "--accounts-from-settings",
        "lines": ["Plantoir needs your {need} to deploy.", "Add it in Settings."]
      },
@@ -32708,7 +32936,8 @@
        },
        "remembered": {
          "rule": "Ruling 209.3 (Russell, 2026-12-24): Plantoir remembers that the token was refused until you change it, or until Cloudflare accepts it again. The same for Netlify. For each service one word is kept, refused or cannotUseAccount, and nothing else: never the token, and no other state. It is kept in the app's own settings, where the token's end date is, under keys; never in a file of its own. It goes when the token is accepted, changed or removed. cannotUseAccount goes too when the Cloudflare Account ID is changed (typed and stored, or by an Undo or a Redo): the token is then saved. Read as the app starts, so Deploy is grey and the Account row says accountRow.notSetUp before anything is asked; an assistant's own process reads the same words before each deploy. In a case, steps are the launcher's answers in order, quit (the app is closed and opened again) and accountIDChanged; expect is the state then.",
-         "keys": {"cloudflare": "cloudflareTokenNotWorking", "netlify": "netlifyTokenNotWorking"},
+         "keys": {"cloudflare": "cloudflareTokenNotWorking", "netlify": "netlifyTokenNotWorking",
+                                                             "github": "githubTokenNotWorking"},
          "words": ["refused", "cannotUseAccount"],
          "cases": [
            {"name": "cloudflare: a refusal is known after a quit, before anything is asked", "service": "cloudflare", "steps": [{"answer": "refused", "saved": true, "problem": "tokenRefused"}, "quit"], "expect": "refused"},
@@ -39180,13 +39409,20 @@
         "source": "PhET",
         "issue": "#674",
         "fences": "phetFences"
+      },
+      "sounds": {
+        "one": "a sound",
+        "several": "sounds",
+        "source": "GitHub",
+        "issue": "#679",
+        "fences": "musicFences"
       }
     },
     "entries": {
       "rule": "`<kind>/<name>/<version>/` holding the files and `record`, which names each file's SHA-256 and size, where it came from, when (downloadedAt) and what the kind keeps about it (`about`). Written into a hidden folder beside it (`.<version>.<process>.<thread>.tmp`) and RENAMED into place, so two sections built at once never read half of one; when the name is already there the second build throws its own copy away and uses the first's. A name or version is lower-case letters, digits, dots, dashes and underscores, at most 80 characters, so no download can name a path outside the folder.",
       "record": "kept.json",
       "checked": "Every file's SHA-256 and size are checked against the record EVERY time an entry is used, and against a pin when the kind has one. An entry that fails is thrown away and counts as not downloaded: the next build that is online downloads it again, and one that is not stops.",
-      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> pins), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
+      "pinned": "A kind whose hashes are known before downloading passes them (#679: contracts/toolchain.json -> fluidR3Sounds), and a download that does not match is refused before anything is kept. PhET publishes no checksum (measured 2026-11-13: no header, no file), so a simulation is pinned by the version PhET's metadata names and by the SHA-256 of what was checked and kept; from then on every build uses that copy, byte for byte.",
       "neverRefreshed": "A kept entry is never downloaded again on its own: a class site must not change under a teacher mid-unit, and a build must not need the internet once it has what its pages use. The one time a newer version is looked for is when a teacher starts a new year with the course (newYearLook)."
     },
     "prune": {
@@ -39345,6 +39581,16 @@
           "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
           "event": "files for the site could not be downloaded",
           "sentence": "could not download a science simulation for the site, so it was not built: something on this computer went wrong while making it ready"
+        },
+        {
+          "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"downloaded\":2,\"bytes\":5254372,\"seconds\":0.9}",
+          "event": "files for the site downloaded",
+          "sentence": "downloaded 2 sounds for the site (5.3 MB in 0.9 s), kept on this computer for later builds"
+        },
+        {
+          "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":1,\"reason\":\"offline\"}",
+          "event": "files for the site could not be downloaded",
+          "sentence": "could not download a sound for the site, so it was not built: no internet connection, or the download stopped"
         },
         {
           "line": "PLANTOIR_DOWNLOADED: {\"kind\":\"newer\",\"course\":\"SCH3U\",\"section\":2,\"downloaded\":4,\"bytes\":8000000,\"seconds\":2.0}",
@@ -39564,7 +39810,7 @@
       ],
       "why": "Russell's ruling on #674, 2026-11-13: a build with no internet and a simulation not yet downloaded stops, naming the page and the simulation; no stand-in card. A damaged download stops too, because the alternative is the same site with the simulation missing; a captive portal's sign-in page answered in place of the file is the likeliest cause, and the sentence says so in plain words."
     },
-    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation.",
+    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation. Done by #679 (scripts/music.py, KeptDownloadsReport.kindWords) as written here.",
     "knownLimits": [
       "A newer PhET version reaches a site only after a Roll Over or a restore from Archived (newYearLook), or once the kept one's folder under .downloaded is removed by hand.",
       "One copy serves the working folder, so a newer version one course's look brought in is what every other course's next build uses.",
@@ -40404,6 +40650,1590 @@
       "A simulation's sounds play after a student touches it; nothing turns them off (it is part of the simulation, and not ruled on).",
       "Obsidian shows the block as a code block (no Obsidian plugin reads ```phet).",
       "Every simulation a site carries adds its inline scripts' hashes to the policy a Netlify publish sends with every file (scripts/netlify_badge.py): 22 for gas-properties, 20 for projectile-motion, none shared, about 1 KB a simulation (measured 2026-11-13). Measured 2026-11-14 on a credentialed test site: a site of 20 stand-in simulations carrying 421 script hashes wrote one policy line of 22,766 characters, Netlify took the deploy and sent that line whole, once, with each of three answers checked (documentation/07). That says a line of that length is served whole; it does not say where Netlify's limit lies."
+    ]
+  },
+  "musicFences": {
+    "rule": "#679 (v2.0.0): a tune in ABC notation written in a ```abc (or ```music-abc) fence on a page students can see is DRAWN when the site is built, by abcjs (support/music/plantoir-music.mjs, the engine the Obsidian plugin \"ABC Music Notation\" also uses), so students see the notation with no script and it prints; under it a Play button plays the tune in the browser from the site's own copy of abcjs and of the sounds it names, each note lit as it sounds. Russell's rulings on #679 (2026-11-13): a Play button, and every one of the 128 General MIDI sounds of the sound set abcjs uses, a site carrying only the sounds its tunes need, downloaded on the teacher's computer the first time and kept (keptDownloads, kind `sounds`), and a build that cannot download one STOPS (keptDownloads.stop). Python prepares and Quartz places (scripts/music.py; support/quartz/plugins/transformers/plantoirMusic.ts; support/quartz/components/scripts/music.inline.ts).",
+    "fences": {
+      "languages": [
+        "abc",
+        "music-abc"
+      ],
+      "rule": "The info string's first word, exactly: `abc` and `music-abc`, the two names the Obsidian plugin registers (its main.ts, read 2026-11-13). Backticks or tildes, at any quote depth, in a list item, with spaces between the fence and its language (``` abc), all read by markdown_code.fenced_blocks_the_site_shows, as phetFences.fences; `ABC` is not a tune. A fence opened after a second container on a list marker's line is left as code, as figures leave theirs. The page is found by the word `abc` anywhere in it (#674's lesson: an opener-shaped scan missed ``` abc).",
+      "cases": [
+        {
+          "name": "backticks",
+          "page": "Intro\n\n```abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 3,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "the plugin's second name, with tildes",
+          "page": "~~~music-abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n~~~\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "music-abc"
+            }
+          ]
+        },
+        {
+          "name": "a space before the language",
+          "page": "``` abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "capitals are not a tune",
+          "page": "```ABC\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "tunes": []
+        },
+        {
+          "name": "in a folded callout",
+          "page": "> [!example]- A scale\n> ```abc\n> X:1\n> K:G\n> G A B c|]\n> ```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 2,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "two on a page",
+          "page": "```abc\nX:1\nK:G\nG2|]\n```\n\nText.\n\n```abc\nX:2\nK:D\nD2|]\n```\n",
+          "tunes": [
+            {
+              "block": 1,
+              "line": 1,
+              "lang": "abc"
+            },
+            {
+              "block": 2,
+              "line": 9,
+              "lang": "abc"
+            }
+          ]
+        },
+        {
+          "name": "inside an HTML comment (#937)",
+          "page": "Intro.\n\n<!--\n```abc\nX:1\nK:G\nG2|]\n```\n-->\n",
+          "tunes": []
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```abc\nX:1\nK:G\nG2|]\n```\n</div>\n",
+          "tunes": []
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```abc\n    X:1\n    K:G\n    G2|]\n    ```\n",
+          "tunes": []
+        }
+      ]
+    },
+    "settings": {
+      "known": [
+        "alt",
+        "play",
+        "sound",
+        "chords"
+      ],
+      "playOff": [
+        "no",
+        "false",
+        "off"
+      ],
+      "rule": "Plantoir's settings are `%` comment lines (one `%`, never two) at the TOP of the fence, before its first line of ABC, so ABC and the Obsidian plugin read them as comments and a page means the same in Obsidian: `% alt:` (what a screen reader reads, in place of the drawing), `% play: no` (no Play button: a theory example), `% sound:` (the whole tune's sound), `% sound V:<voice>:` (one voice's), `% chords:` (the sound chord symbols play in, else the tune's). A known setting written after the tune has begun is an ABC comment and a note says so; any other `%` line is the teacher's own comment and nothing is said. Values are trimmed; `play` is off only for playOff, case-blind.",
+      "cases": [
+        {
+          "name": "nothing set",
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "alt and a sound",
+          "body": "% alt: The G major scale, one octave up.\n% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": "The G major scale, one octave up.",
+            "play": true,
+            "sound": "flute",
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "play: no, any case",
+          "body": "% play: No\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": false,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "a sound for one voice, and chords",
+          "body": "% sound V:2: cello\n% chords: acoustic guitar nylon\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {
+              "2": "cello"
+            },
+            "chords": "acoustic guitar nylon"
+          },
+          "notes": []
+        },
+        {
+          "name": "a setting after the tune has begun is a comment",
+          "body": "X:1\n% sound: flute\nK:G\nG2|]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": [
+            {
+              "reason": "settingAfterTheTune",
+              "blockLine": 2,
+              "name": "sound"
+            }
+          ]
+        },
+        {
+          "name": "a teacher's own comment is not a setting",
+          "body": "% from the Grade 9 warm-up\n% sound: violin\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": "violin",
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        },
+        {
+          "name": "two percent signs are never a setting",
+          "body": "%% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "expect": {
+            "alt": null,
+            "play": true,
+            "sound": null,
+            "voiceSounds": {},
+            "chords": null
+          },
+          "notes": []
+        }
+      ]
+    },
+    "sounds": {
+      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. Drums are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays in piano.",
+      "names": [
+        "acoustic_grand_piano",
+        "bright_acoustic_piano",
+        "electric_grand_piano",
+        "honkytonk_piano",
+        "electric_piano_1",
+        "electric_piano_2",
+        "harpsichord",
+        "clavinet",
+        "celesta",
+        "glockenspiel",
+        "music_box",
+        "vibraphone",
+        "marimba",
+        "xylophone",
+        "tubular_bells",
+        "dulcimer",
+        "drawbar_organ",
+        "percussive_organ",
+        "rock_organ",
+        "church_organ",
+        "reed_organ",
+        "accordion",
+        "harmonica",
+        "tango_accordion",
+        "acoustic_guitar_nylon",
+        "acoustic_guitar_steel",
+        "electric_guitar_jazz",
+        "electric_guitar_clean",
+        "electric_guitar_muted",
+        "overdriven_guitar",
+        "distortion_guitar",
+        "guitar_harmonics",
+        "acoustic_bass",
+        "electric_bass_finger",
+        "electric_bass_pick",
+        "fretless_bass",
+        "slap_bass_1",
+        "slap_bass_2",
+        "synth_bass_1",
+        "synth_bass_2",
+        "violin",
+        "viola",
+        "cello",
+        "contrabass",
+        "tremolo_strings",
+        "pizzicato_strings",
+        "orchestral_harp",
+        "timpani",
+        "string_ensemble_1",
+        "string_ensemble_2",
+        "synth_strings_1",
+        "synth_strings_2",
+        "choir_aahs",
+        "voice_oohs",
+        "synth_choir",
+        "orchestra_hit",
+        "trumpet",
+        "trombone",
+        "tuba",
+        "muted_trumpet",
+        "french_horn",
+        "brass_section",
+        "synth_brass_1",
+        "synth_brass_2",
+        "soprano_sax",
+        "alto_sax",
+        "tenor_sax",
+        "baritone_sax",
+        "oboe",
+        "english_horn",
+        "bassoon",
+        "clarinet",
+        "piccolo",
+        "flute",
+        "recorder",
+        "pan_flute",
+        "blown_bottle",
+        "shakuhachi",
+        "whistle",
+        "ocarina",
+        "lead_1_square",
+        "lead_2_sawtooth",
+        "lead_3_calliope",
+        "lead_4_chiff",
+        "lead_5_charang",
+        "lead_6_voice",
+        "lead_7_fifths",
+        "lead_8_bass_lead",
+        "pad_1_new_age",
+        "pad_2_warm",
+        "pad_3_polysynth",
+        "pad_4_choir",
+        "pad_5_bowed",
+        "pad_6_metallic",
+        "pad_7_halo",
+        "pad_8_sweep",
+        "fx_1_rain",
+        "fx_2_soundtrack",
+        "fx_3_crystal",
+        "fx_4_atmosphere",
+        "fx_5_brightness",
+        "fx_6_goblins",
+        "fx_7_echoes",
+        "fx_8_scifi",
+        "sitar",
+        "banjo",
+        "shamisen",
+        "koto",
+        "kalimba",
+        "bagpipe",
+        "fiddle",
+        "shanai",
+        "tinkle_bell",
+        "agogo",
+        "steel_drums",
+        "woodblock",
+        "taiko_drum",
+        "melodic_tom",
+        "synth_drum",
+        "reverse_cymbal",
+        "guitar_fret_noise",
+        "breath_noise",
+        "seashore",
+        "bird_tweet",
+        "telephone_ring",
+        "helicopter",
+        "applause",
+        "gunshot"
+      ],
+      "aliases": {
+        "piano": "acoustic_grand_piano",
+        "guitar": "acoustic_guitar_nylon",
+        "nylon guitar": "acoustic_guitar_nylon",
+        "steel guitar": "acoustic_guitar_steel",
+        "bass": "acoustic_bass",
+        "organ": "church_organ",
+        "strings": "string_ensemble_1",
+        "choir": "choir_aahs"
+      },
+      "directive": {
+        "program": "%%MIDI program {program}",
+        "chordprog": "%%MIDI chordprog {program}",
+        "bassprog": "%%MIDI bassprog {program}"
+      },
+      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header and after each V: line of the body (the voice's own sound, else the tune's); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
+      "cases": [
+        {
+          "value": "flute",
+          "program": 73
+        },
+        {
+          "value": "Acoustic_Grand_Piano",
+          "program": 0
+        },
+        {
+          "value": "acoustic-guitar-nylon",
+          "program": 24
+        },
+        {
+          "value": "piano",
+          "program": 0
+        },
+        {
+          "value": "nylon guitar",
+          "program": 24
+        },
+        {
+          "value": "1",
+          "program": 0
+        },
+        {
+          "value": "74",
+          "program": 73
+        },
+        {
+          "value": "128",
+          "program": 127
+        },
+        {
+          "value": "0",
+          "program": null
+        },
+        {
+          "value": "129",
+          "program": null
+        },
+        {
+          "value": "flut",
+          "program": null,
+          "near": "flute"
+        },
+        {
+          "value": "",
+          "program": null
+        }
+      ],
+      "emitted": [
+        {
+          "name": "no sound named: the tune unchanged",
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "abc": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "problems": []
+        },
+        {
+          "name": "the whole tune, chords following it",
+          "body": "% sound: flute\nX:1\nM:4/4\nK:G\n\"G\"G A B c|]\n",
+          "abc": "% sound: flute\nX:1\nM:4/4\nK:G\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n\"G\"G A B c|]\n",
+          "problems": []
+        },
+        {
+          "name": "chords in a sound of their own",
+          "body": "% sound: flute\n% chords: piano\nX:1\nK:G\n\"G\"G2|]\n",
+          "abc": "% sound: flute\n% chords: piano\nX:1\nK:G\n%%MIDI program 73\n%%MIDI chordprog 0\n%%MIDI bassprog 0\n\"G\"G2|]\n",
+          "problems": []
+        },
+        {
+          "name": "a sound per voice",
+          "body": "% sound V:1: violin\n% sound V:2: cello\nX:1\nK:G\nV:1\nG2|]\nV:2\nG,2|]\n",
+          "abc": "% sound V:1: violin\n% sound V:2: cello\nX:1\nK:G\nV:1\n%%MIDI program 40\nG2|]\nV:2\n%%MIDI program 42\nG,2|]\n",
+          "problems": []
+        },
+        {
+          "name": "an unknown sound",
+          "body": "% sound: flut\nX:1\nK:G\nG2|]\n",
+          "abc": "% sound: flut\nX:1\nK:G\nG2|]\n",
+          "problems": [
+            {
+              "reason": "unknownSound",
+              "blockLine": 1,
+              "value": "flut",
+              "near": "flute, pan flute"
+            }
+          ]
+        }
+      ],
+      "needed": {
+        "rule": "Which sounds a tune needs is abcjs's OWN answer for the tune as emitted (setUpAudio's tracks, in the helper), never a reading of the setting lines: chord symbols play on chordprog, so a flute tune with chords and no `% chords:` would need piano too if the build did not write chordprog (plan review M2, measured: `%%MIDI program 73` alone with chord symbols gives [0, 73]). That set decides what is downloaded and what the site carries.",
+        "cases": [
+          {
+            "name": "piano by default",
+            "abc": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+            "programs": [
+              0
+            ]
+          },
+          {
+            "name": "flute with chord symbols, chords following it",
+            "abc": "X:1\nM:4/4\nK:G\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n\"G\"G A B c|]\n",
+            "programs": [
+              73
+            ]
+          },
+          {
+            "name": "flute with chord symbols and no chordprog needs piano too",
+            "abc": "X:1\nM:4/4\nK:G\n%%MIDI program 73\n\"G\"G A B c|]\n",
+            "programs": [
+              0,
+              73
+            ]
+          },
+          {
+            "name": "two voices",
+            "abc": "X:1\nK:G\nV:1\n%%MIDI program 40\nG A B c|]\nV:2\n%%MIDI program 42\nG, A, B, C|]\n",
+            "programs": [
+              40,
+              42
+            ]
+          }
+        ]
+      }
+    },
+    "percentPercent": {
+      "rule": "A line inside a music fence that holds `%%` is a folder problem (percentPercentLine), naming its line in the teacher's file, and the tune is drawn as the SITE reads it: Quartz removes everything between two `%%` on a page (Obsidian does not), so a tune copied from the web with `%%MIDI` lines looks right in Obsidian and loses lines on the site. The sentence points at `% sound:` (plan review item 7). Read from the RAW file, so a pair the site removed whole is still reported; the first such line of each tune is named.",
+      "cases": [
+        {
+          "name": "a copied MIDI line",
+          "page": "```abc\nX:1\nT:Copied\nK:G\n%%MIDI program 73\nG A B c|]\n```\n",
+          "lines": [
+            5
+          ]
+        },
+        {
+          "name": "a pair inside one tune",
+          "page": "```abc\nX:1\n%%MIDI program 73\nK:G\n%%MIDI program 74\nG2|]\n```\n",
+          "lines": [
+            3,
+            5
+          ]
+        },
+        {
+          "name": "none",
+          "page": "```abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+          "lines": []
+        }
+      ]
+    },
+    "describe": {
+      "rule": "What a screen reader reads in place of the drawing (the figure's caption, hidden on screen): `% alt:` when the tune has one, else a sentence made from its own T:, K: and M: lines (words.site.describe*), the key in words (`F#m` is F sharp minor; a mode by its name), the metre as written (`C` is 4/4, `C|` is 2/2). The Play button carries its own label.",
+      "cases": [
+        {
+          "body": "% alt: The G major scale.\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "alt": "The G major scale."
+        },
+        {
+          "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+          "alt": "Music: G major scale, in G major, 4/4 time."
+        },
+        {
+          "body": "X:1\nM:C\nK:F#m\nF2|]\n",
+          "alt": "Music in F sharp minor, 4/4 time."
+        },
+        {
+          "body": "X:1\nT:A tune in Dorian\nK:Ador\nA2|]\n",
+          "alt": "Music: A tune in Dorian, in A Dorian."
+        },
+        {
+          "body": "X:1\nT:Free time\nK:none\nG2|]\n",
+          "alt": "Music: Free time."
+        },
+        {
+          "body": "X:1\nM:6/8\nK:Bb\nB2|]\n",
+          "alt": "Music in B flat major, 6/8 time."
+        }
+      ]
+    },
+    "lines": {
+      "rule": "abcjs names each problem by the line and column of the tune it was handed (`Music Line:3:10: ...`). The build maps that line back through the lines it added (sounds.directiveRule) to the fence's own line, and then to the teacher's file (the fence's opening line plus that line), and names the FIRST problem with the number of others. A tune abcjs reads with a problem is still drawn as abcjs draws it, as the Obsidian plugin shows it.",
+      "cases": [
+        {
+          "name": "a line after an added directive",
+          "body": "% sound: flute\nX:1\nK:G\nG A [B c|]\n",
+          "openingLine": 10,
+          "abcjsLine": 7,
+          "pageLine": 14
+        },
+        {
+          "name": "a line in the header",
+          "body": "X:1\nT:t\nK:G\nG2|]\n",
+          "openingLine": 3,
+          "abcjsLine": 2,
+          "pageLine": 5
+        }
+      ]
+    },
+    "drawing": {
+      "options": {
+        "add_classes": true,
+        "responsive": "resize"
+      },
+      "rule": "The SAME options at build time and when the loader draws the tune again on a press of Play (so the notes it lights are the ones on the page), and getBBox answering no size in both (the build's DOM, linkedom, has none; the loader sets it for the length of its call), so abcjs estimates every text width the same way. `responsive: resize` makes the drawing the content's width at any screen size; `add_classes` gives each note the class the highlight and the rendered check find (abcjs-note).",
+      "measured": "2026-11-14, abcjs 6.7.2 under linkedom 0.18.15 (Node 22.6.0) against headless Chromium 155 and WebKit 2359: four tunes (a scale with words, eight bars with chord symbols, first and second endings, two voices) drew identically in all three once attribute order and the spelling of inline styles are set aside (canonical XML). Without the getBBox rule the browser measures text and the drawing moves on the press. Drawing takes 2 to 17 ms a tune after the helper starts.",
+      "rejected": [
+        "jsdom 27 (the planner's 25 drew too): it needs a newer Node than the image's for require of ES modules, and is 4.4 MB to linkedom's 2.8 MB.",
+        "Drawing in the browser only (the functionplot pattern): every student downloads 512 KB of abcjs to see a still picture, and nothing is checked at build time.",
+        "A drawing cache like .figure-cache: a tune draws in milliseconds, so a cache would add a folder and its failure modes to save less than a second."
+      ],
+      "wrap": {
+        "options": {
+          "add_classes": true,
+          "responsive": "resize",
+          "staffwidth": 740,
+          "wrap": {
+            "minSpacing": 1.8,
+            "maxSpacing": 2.7,
+            "preferredMeasuresPerLine": 4
+          }
+        },
+        "widerThan": 780,
+        "rule": "A tune is drawn with `options` first, so the teacher's own line breaks are kept. abcjs fits each line of the tune to its staff by closing the notes up (a drawing 770 wide, at the default staff width of 740), and a line it cannot fit is drawn wider, which `responsive: resize` then shrinks to the page: a tune written on one long line came out 7 px tall (240 bars, #679's implementation review). So when the drawing is wider than `widerThan`, the build draws the tune again with `wrap.options`, abcjs's own line breaking (`staffwidth` and `wrap`: about four bars a line, broken only at bar lines), and that is the drawing students see. The options a tune was drawn with go into the page with it (the figure's data-music), so the loader draws it again on a press of Play with exactly those, and the drawing does not move. The decision is the build's (scripts/music.py, `layout_of`), from the width the helper answers; `cases` pin it.",
+        "measured": "2026-11-14, abcjs 6.7.2 under linkedom 0.18.15 (Node 22.6.0), and the same drawing in headless Chromium 155 and WebKit 2359: a line of quarter notes fits its staff up to 9 bars (770), is 771 to 772 at 10 to 11 bars and 800 at 12, 1,027 at 16 and 13,723 at 240; eighth notes overflow from 7 bars. With `wrap.options` the 240 bars are drawn on 61 staff lines, 770 wide, 4,952 px tall at a print width of 672 px (7 in) in both engines, where the drawing without it was 7 px tall; two voices of 20 bars go from 1,303 wide to six staff lines at 770. A tune of 8 bars written two to a line is drawn as written (770 wide, so `wrap.options` is never used): wrapping it would have joined its lines four bars to a line. In both engines the wrapped drawings of five tunes (240 bars on a line, 16 bars with chord symbols and words, two voices, eight bars two to a line, 160 notes with no bar line) are identical to the build's once attribute order and the spelling of inline styles are set aside (canonical XML), at 743 px and at 360 px wide. Drawing 240 bars with `wrap.options` took 34 ms.",
+        "rejected": [
+          "`wrap.options` for every tune: abcjs then reflows every tune to its own idea of a line, so a tune a teacher set out two bars to a line, a phrase to a line, or with words under each line, would be drawn differently from what was written (measured: eight bars two to a line joined into two lines of four).",
+          "A note when a line holds more than about twelve bars, and nothing else (the review's second option): it tells the teacher, but students still see the sliver until the teacher rewrites the tune.",
+          "A staff width taken from the reader's screen: the build draws once, for every reader, and the loader's drawing on a press must be the build's, so the width is fixed and the page shrinks the drawing to fit, as it shrinks every tune."
+        ]
+      },
+      "readable": {
+        "widerThan": 1000,
+        "rule": "A drawing still wider than `widerThan` after `wrap.options` (a long stretch with no bar line, which abcjs breaks only at bar lines) is shown below about three-quarters of its size on a page as wide as its staff, so it is a folder problem (tooLongToRead) naming the tune, and the tune is still drawn. Measured: 160 notes with no bar line stay 1,793 wide with `wrap.options` and are drawn 55 px tall at a print width of 672 px.",
+        "cases": [
+          {
+            "name": "a tune that fits its staff is drawn as written",
+            "width": 770,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": null
+          },
+          {
+            "name": "ten bars of quarter notes, 1 px over: drawn as written",
+            "width": 771,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": null
+          },
+          {
+            "name": "twelve bars on a line is drawn again with wrap",
+            "width": 800,
+            "wrappedWidth": 770,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "240 bars on one line, the review's case",
+            "width": 13723,
+            "wrappedWidth": 770,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "no bar lines: wrap cannot break it, so it is a problem",
+            "width": 1793,
+            "wrappedWidth": 1793,
+            "drawnWith": "wrap",
+            "problem": "tooLongToRead"
+          },
+          {
+            "name": "a long bar a little over after wrap is still readable",
+            "width": 1300,
+            "wrappedWidth": 990,
+            "drawnWith": "wrap",
+            "problem": null
+          },
+          {
+            "name": "wrap could not draw it: the first drawing is kept, and judged",
+            "width": 13723,
+            "wrappedWidth": null,
+            "drawnWith": "options",
+            "problem": "tooLongToRead"
+          }
+        ]
+      }
+    },
+    "download": {
+      "hosts": [
+        "raw.githubusercontent.com"
+      ],
+      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its address, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "decoded": "Measured 2026-11-14: all 129 files (319,286,148 bytes) decode in 0.85 s into 11,352 notes, 239,159,247 bytes; every note of acoustic_grand_piano (88) and flute (88) is byte for byte the sound set's own per-note file at the same commit.",
+      "names": "abcjs asks for `lead_8_bass_lead`, which the sound set spells `lead_8_bass__lead` (two underscores; measured 2026-11-14: the single-underscore address answers 404). The pin's `file` carries the sound set's spelling and the site carries abcjs's, so that sound plays, as it does not from the sound set's own site.",
+      "sizes": "A sound adds 0.62 to 2.25 MB to a site that uses it (decoded notes, median 1.97 MB); piano is 1,971,564 bytes in 88 notes. The kept copy is 0.82 to 3.0 MB (base64)."
+    },
+    "siteCarries": {
+      "rule": "`static/abcjs/` (abcjs-basic-min.js, 511,968 bytes, its LICENSE.md, a README.txt naming the engine, the sounds' credit and licence, and the sounds carried, and `sounds/<name>-mp3/` for each sound a tune with Play needs) ONLY when a page students can see has a tune with Play that was drawn; a site whose tunes all say `% play: no` carries the drawings and nothing else; a site with no tune carries nothing and its pages are byte for byte as before.",
+      "cases": [
+        {
+          "name": "no tune",
+          "pages": [],
+          "carries": false
+        },
+        {
+          "name": "a tune with Play",
+          "pages": [
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": true,
+          "sounds": [
+            "acoustic_grand_piano"
+          ]
+        },
+        {
+          "name": "only play: no",
+          "pages": [
+            {
+              "body": "% play: no\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "only on a hidden page",
+          "pages": [
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": true
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a tune only in a quiz's choice",
+          "pages": [
+            {
+              "page": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   ```abc\n>   % sound: trumpet\n>   X:1\n>   L:1/4\n>   K:D\n>   [DFA]4 |]\n>   ```\n> - [ ] Not this one\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a tune on a percussion clef",
+          "pages": [
+            {
+              "body": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nc c c c |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": false
+        },
+        {
+          "name": "a flute tune and a piano tune",
+          "pages": [
+            {
+              "body": "% sound: flute\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            },
+            {
+              "body": "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n",
+              "hidden": false
+            }
+          ],
+          "carries": true,
+          "sounds": [
+            "acoustic_grand_piano",
+            "flute"
+          ]
+        }
+      ]
+    },
+    "stop": {
+      "rule": "keptDownloads.stop, kind `sounds`, item the sound in plain words (`flute`, `acoustic guitar nylon`) on each page whose tune with Play needs it. A preview, a deploy and a scheduled deploy stop alike. A fault in the pass itself stops too when a page students can see has a tune with Play (passFails).",
+      "passFails": "As phetFences.stop.passFails: carrying on would make a site with a Play button that plays nothing. Its items name each tune's own `% sound:`, else piano, since without drawing nothing better can be told."
+    },
+    "quizzes": "As phetFences.quizzes, for the same reason: a tune works in a self-check question's QUESTION (before the choices) and in its EXPLANATION, with Play, and is REFUSED in a CHOICE (quizCallouts.words.problems.tuneInAChoice, in quizCallouts.recognise.order straight after simulationInAChoice), found by quizzes.py (an ```abc, ```music-abc, ~~~abc or ~~~music-abc fence opened inside an item of the quiz's boxed list, a callout in the item included) and by the site (quizRules.QuizModel.tuneInAChoice: a plantoirMusic node, or a music code block the build could not draw, inside an item of the first boxed list), whether or not the tune itself can be drawn, so the two agree. A choice is a click target (geogebraFences.quizzes.whyNotInAChoice): a press on Play would also pick the answer. The tune in a refused quiz is still drawn, and never with Play: the build reads it as `% play: no` (music.tunes_in_quiz_choices, by the quiz reader's own lines), so no sound is downloaded for it and it never stops a build that has no internet, and the transformer still leaves the controls out of any tune inside a .plantoir-quiz-choice. The cases are quizCallouts.recognise's aTuneInAChoice, aTuneInACalloutInAChoice and aTuneInTheQuestionWithNoPlay (`% play: no` there, so verify.sh's Quiz Fixture build needs no sound), and musicFences.siteCarries' a tune only in a quiz's choice.",
+    "print": "The drawing prints, black on white; the Play controls and the credit line do not.",
+    "darkMode": "The drawing is fill and stroke currentColor (measured), so it takes the page's text colour in either colour scheme; Quartz's own rule colours svg <text> with the page's grey, which is kept.",
+    "credit": {
+      "sentence": "Sounds: Fluid R3 GM, CC BY 3.0 US.",
+      "licenceName": "CC BY 3.0 US",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+      "sourceUrl": "https://github.com/paulrosen/midi-js-soundfonts",
+      "rule": "Under every tune's Play controls, small, a link on the licence's name (plan review item 6: CC BY 3.0 asks for credit reasonable to the medium, and a README in a folder is never seen). The licence is the one the sound set's own README names and links for Fluid R3 GM at the pinned commit: \"Creative Commons Attribution 3.0 license\", linked to creativecommons.org/licenses/by/3.0/us/, the United States port of version 3.0 (read 2026-11-14; the first build linked the unported /by/3.0/, which the source does not name, #679's implementation review). The README names no author, so none is credited. The README.txt in static/abcjs/ carries the source and its commit; THIRD_PARTY_LICENSES.md records both licences (the sound set's README says CC BY 3.0 US; its repository's LICENSE says MIT)."
+    },
+    "engine": {
+      "version": "6.7.2",
+      "licence": "MIT"
+    },
+    "words": {
+      "site": {
+        "play": "Play",
+        "stop": "Stop",
+        "playLabel": "Play {title}",
+        "stopLabel": "Stop {title}",
+        "gettingReady": "Getting the sounds ready…",
+        "couldNotPlay": "This tune could not be played. Reload the page and press Play again.",
+        "untitledTune": "the tune",
+        "describeTitled": "Music: {title}",
+        "describeUntitled": "Music",
+        "describeKey": "in {key}",
+        "describeMeter": "{meter} time"
+      },
+      "reasons": {
+        "percentPercentLine": "a line with %% is read by the site as the start or end of a hidden note, so the site leaves out what lies between two of them; name a sound with % sound: flute (one %) at the top of the tune instead of %%MIDI program",
+        "unknownSound": "there is no sound called “{value}”; name one from the General MIDI list, such as flute or acoustic grand piano",
+        "unknownSoundNear": "there is no sound called “{value}” (the closest: {near})",
+        "abcSaid": "the notation has a problem: {said}",
+        "abcSaidMore": "the notation has a problem: {said} (and {more} more)",
+        "noKey": "there is no K: line, so the tune is drawn in C major; add one after the header, such as K:G",
+        "emptyTune": "there is no tune in the block, so students see it as text",
+        "engineMissing": "this copy of Plantoir cannot draw tunes, so students see the block as text",
+        "drawingStopped": "the tune could not be drawn, so students see the block as text",
+        "tooLongToRead": "a stretch of this tune with no bar line is too long for one line of the page, so students see it too small to read; add bar lines (|) to it",
+        "tuneNotDrawn": "the tune could not be drawn, so students see the block as text",
+        "settingAfterTheTune": "% {name}: is read as a setting only at the top of the block, before the tune begins; here it is an ABC comment",
+        "moreThanOneTune": "the block holds more than one tune (an X: line each), and only the first is drawn; put each tune in a block of its own"
+      },
+      "notes": [
+        "settingAfterTheTune",
+        "moreThanOneTune"
+      ]
+    },
+    "knownLimits": [
+      "Drums are not offered. abcjs reaches its drum kit two ways: through %%MIDI drum lines, which Quartz removes from a page (plan review item 8), and through a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`), whose notes it plays on a drum kit that is none of the 128 pinned sounds. A tune with a percussion clef in any voice is therefore drawn with NO Play button, as `% play: no` draws it.",
+      "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
+      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
+      "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",
+      "Obsidian shows a tune only with the community plugin \"ABC Music Notation\" installed (Plantoir does not add it: it is AGPL-3.0), and that plugin plays its own default sound, not the `% sound:` named, and draws %% lines the site leaves out.",
+      "The kept sounds belong to one working folder on one computer (keptDownloads.knownLimits): after moving the working folder or changing computers the next build that plays a tune needs the internet.",
+      "The first press of Play on an iPad must come from the student's own tap (Safari's rule for sound); it does, since Play is a button, but it is not measured on a device."
+    ]
+  },
+  "modelFences": {
+    "rule": "#691 (v2.0.0), ruling 305 of 2026-12-28 (305.4 to 305.7). A model file named on a page students can see becomes a model they can turn, opened with a press and served by the class site itself (ruling 289: a built site loads nothing from another website). A teacher names it as they would a picture (embeds), or in a ```3d block, the one the Obsidian add-on \"3D Codeblocks\" draws (fences, settings). Python prepares and Quartz places, as for geogebraFences: scripts/models.py turns embeds into blocks in the build's copy, reads every block, finds and looks into its file, and hands the site's transformer (plantoirModels.ts) a manifest; the loader (models.inline.ts) loads the viewer from static/three only when a student presses. A block that cannot be shown stays the plain code block it was, and is a problem with its page and line (siteHealth modelsNotReady).",
+    "embeds": {
+      "rule": "![[phone-stand.stl]] and ![](Media/phone-stand.stl), in the BUILD's copy of the page only (pasted_frames.with_blocks_in_place, so it stays in its callout or list item and splits a line with words round it), become a ```3d block. After a |, a number is the HEIGHT, as the Obsidian add-on reads it (for a picture it is a width; of 300x400 the second), and any words are the description, as a picture's are. An embed in code, a %% note, an HTML comment or the page's settings is not one; one in a table's row is left as it was, because a block cannot stand in a table. `named` holds the kinds the site shows and the three other common ones, so that a page naming one of those says so on the Problems tab. The teacher's file is not changed, and a problem names the embed's own line.",
+      "named": [
+        "stl",
+        "glb",
+        "gltf",
+        "3mf",
+        "obj"
+      ],
+      "cases": [
+        {
+          "name": "on a line of its own",
+          "page": "Intro.\n\n![[phone-stand.stl]]\n\nAfter.\n",
+          "becomes": "Intro.\n\n\n```3d\nfile: phone-stand.stl\n```\n\n\nAfter.\n"
+        },
+        {
+          "name": "with a height",
+          "page": "![[robot.glb|300]]\n",
+          "becomes": "\n```3d\nfile: robot.glb\nheight: 300\n```\n\n"
+        },
+        {
+          "name": "with a description",
+          "page": "![[robot.glb|A robot with two arms.]]\n",
+          "becomes": "\n```3d\nfile: robot.glb\nalt: A robot with two arms.\n```\n\n"
+        },
+        {
+          "name": "the Markdown form, with a space in its name",
+          "page": "![](Media/phone%20stand.stl)\n",
+          "becomes": "\n```3d\nfile: Media/phone stand.stl\n```\n\n"
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!example] The stand\n> ![[phone-stand.STL]]\n",
+          "becomes": "> [!example] The stand\n>\n> ```3d\n> file: phone-stand.STL\n> ```\n>\n"
+        },
+        {
+          "name": "a kind the site cannot show",
+          "page": "![[phone-stand.3mf]]\n",
+          "becomes": "\n```3d\nfile: phone-stand.3mf\n```\n\n"
+        },
+        {
+          "name": "a picture is not a model",
+          "page": "![[phone-stand.png]]\n",
+          "becomes": null
+        },
+        {
+          "name": "a link to a model is not an embed",
+          "page": "[[phone-stand.stl]]\n",
+          "becomes": null
+        },
+        {
+          "name": "in code",
+          "page": "`![[phone-stand.stl]]`\n",
+          "becomes": null
+        },
+        {
+          "name": "in a hidden note",
+          "page": "%% ![[phone-stand.stl]] %%\n",
+          "becomes": null
+        },
+        {
+          "name": "in a table's row",
+          "page": "| Part |\n| --- |\n| ![[phone-stand.stl]] |\n",
+          "becomes": null
+        },
+        {
+          "name": "a model on another website",
+          "page": "![](https://example.com/part.glb)\n",
+          "becomes": null
+        }
+      ]
+    },
+    "fences": {
+      "rule": "The info string's FIRST WORD, exactly `3d`, read as geogebraFences.fences is: backticks or tildes, at any quote depth or in a list item.",
+      "cases": [
+        {
+          "name": "a 3d block",
+          "page": "Intro.\n\n```3d\nfile: a.stl\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "tildes, with a space before the word",
+          "page": "~~~ 3d\nfile: a.stl\n~~~\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note] Look\n> ```3d\n> file: a.stl\n> ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "name": "two on a page",
+          "page": "```3d\nfile: a.stl\n```\n\n```3d\nfile: b.glb\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            },
+            {
+              "block": 2,
+              "line": 5
+            }
+          ]
+        },
+        {
+          "name": "3D in capitals is not a model",
+          "page": "```3D\nfile: a.stl\n```\n",
+          "found": []
+        },
+        {
+          "name": "inside another block",
+          "page": "````markdown\n```3d\nfile: a.stl\n```\n````\n",
+          "found": []
+        }
+      ]
+    },
+    "settings": {
+      "rule": "`key: value` lines, the Obsidian add-on's keys (file, height, title, view) and Plantoir's own (alt, colour, download, picture). A value may be wrapped in one pair of quotes, and must be for a colour, since Obsidian reads # as it likes; a file may be written as an Obsidian link, whose brackets are taken off; a line on its own is the file. A setting that is not known is left out with a note. A setting whose value cannot be read is a PROBLEM, and the model still opens with what that setting is when it is not written (defaults). The colour is for an STL: a GLB keeps its own, and an STL that holds colours of its own keeps them unless one is asked for.",
+      "known": [
+        "file",
+        "title",
+        "alt",
+        "height",
+        "view",
+        "colour",
+        "download",
+        "picture"
+      ],
+      "alsoWritten": {
+        "color": "colour"
+      },
+      "defaults": {
+        "height": 400,
+        "view": "iso",
+        "colour": "#8fa3b5"
+      },
+      "cases": [
+        {
+          "name": "the page's own example",
+          "body": "file: phone-stand.stl\ntitle: Phone stand\nalt: A phone stand with a slot for the cable.\ncolour: \"#d35400\"",
+          "settings": {
+            "file": "phone-stand.stl",
+            "title": "Phone stand",
+            "alt": "A phone stand with a slot for the cable.",
+            "colour": "#d35400"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a download link and a picture",
+          "body": "file: [[phone-stand.stl]]\ndownload: true\npicture: phone-stand.png",
+          "settings": {
+            "file": "phone-stand.stl",
+            "download": true,
+            "picture": "phone-stand.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "the file on a line of its own",
+          "body": "parts/bracket.stl",
+          "settings": {
+            "file": "parts/bracket.stl"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a view the add-on wrote",
+          "body": "file: a.glb\nview: 45,30,1.2",
+          "settings": {
+            "file": "a.glb",
+            "view": {
+              "azimuth": 45,
+              "elevation": 30,
+              "distance": 1.2
+            }
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a view by its name",
+          "body": "file: a.glb\nview: front",
+          "settings": {
+            "file": "a.glb",
+            "view": {
+              "azimuth": 0,
+              "elevation": 0,
+              "distance": 1
+            }
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "color, spelt so",
+          "body": "file: a.stl\ncolor: '#0a0'",
+          "settings": {
+            "file": "a.stl",
+            "colour": "#0a0"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "four values that cannot be read",
+          "body": "file: a.stl\nheight: tall\nview: sideways\ncolour: burnt orange\ndownload: maybe",
+          "settings": {
+            "file": "a.stl"
+          },
+          "problems": [
+            {
+              "reason": "numberExpected",
+              "blockLine": 2
+            },
+            {
+              "reason": "viewNotKnown",
+              "blockLine": 3
+            },
+            {
+              "reason": "colourNotKnown",
+              "blockLine": 4
+            },
+            {
+              "reason": "trueOrFalseExpected",
+              "blockLine": 5
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a setting nobody knows",
+          "body": "file: a.stl\ncamera: iso",
+          "settings": {
+            "file": "a.stl"
+          },
+          "problems": [],
+          "notes": [
+            {
+              "reason": "unknownSetting",
+              "blockLine": 2
+            }
+          ]
+        },
+        {
+          "name": "nothing at all",
+          "body": "",
+          "settings": {},
+          "problems": [],
+          "notes": []
+        }
+      ]
+    },
+    "files": {
+      "rule": "Ruling 305.4: STL and GLB only. A name is looked for as geogebraFences.files does (beside the page, from the top of the course folder, by its name in Media), then, for a bare name, anywhere in the course, the nearest to the top first, which is the file Obsidian opens for it. The site publishes the file ONCE, by its own emitter (siteFiles.declareRule). A file is looked into before a page promises it. STL: the binary kind is known by its LENGTH (84 bytes, then 50 for each triangle, the count at byte 80), never by its first word, because many programs begin a binary file with \"solid\", the text kind's own first word; one with bytes after the last triangle is read without them (stl). GLB: version 2; one whose buffers or images name a file (a uri that is not data:) is pointsOutside, since nothing may load from elsewhere; one that uses a compression the viewer has no reader for is packed (packedBy: `used` when the file uses it at all, `required` only when it cannot be read without it).",
+      "kinds": [
+        "stl",
+        "glb"
+      ],
+      "pictureKinds": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "svg",
+        "webp",
+        "avif"
+      ],
+      "packedBy": {
+        "used": [
+          "KHR_draco_mesh_compression"
+        ],
+        "required": [
+          "EXT_meshopt_compression",
+          "KHR_meshopt_compression",
+          "KHR_texture_basisu"
+        ]
+      },
+      "size": "Ruling 305.5: a model has no limit of its own, as a picture or a video has none. A file over Cloudflare's 25 MB is refused before a deploy there, as any file is (sectionProblems.deployRefusals.filesTooLargeForCloudflare); a preview shows it.",
+      "cases": [
+        {
+          "name": "beside the page",
+          "files": [
+            "Unit 1/a.stl",
+            "a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 1/a.stl"
+        },
+        {
+          "name": "a path from the course folder",
+          "files": [
+            "Parts/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "Parts/a.stl",
+          "found": "Parts/a.stl"
+        },
+        {
+          "name": "in Media by its name",
+          "files": [
+            "Media/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Media/a.stl"
+        },
+        {
+          "name": "in another folder by its name, as Obsidian finds it",
+          "files": [
+            "Unit 2/Parts/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 2/Parts/a.stl"
+        },
+        {
+          "name": "the nearest to the top of two",
+          "files": [
+            "Unit 2/Parts/a.stl",
+            "Unit 3/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 3/a.stl"
+        },
+        {
+          "name": "another spelling of its capitals",
+          "files": [
+            "Media/A.STL"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Media/A.STL"
+        },
+        {
+          "name": "a folder the site leaves out",
+          "files": [
+            "private/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": null
+        },
+        {
+          "name": "not there",
+          "files": [
+            "Media/b.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": null
+        }
+      ]
+    },
+    "stl": {
+      "rule": "The bytes the viewer's STL reader is given (plantoir-view-rules.js, stlBytes): for a binary file, exactly the triangles the build counted, because the reader takes a file that begins with \"solid\" and is longer than its count says for text. `triangles` null is the text kind, given whole.",
+      "cases": [
+        {
+          "name": "exact",
+          "bytes": 684,
+          "triangles": 12,
+          "given": 684
+        },
+        {
+          "name": "bytes after the last triangle",
+          "bytes": 700,
+          "triangles": 12,
+          "given": 684
+        },
+        {
+          "name": "text",
+          "bytes": 1500,
+          "triangles": null,
+          "given": 1500
+        }
+      ]
+    },
+    "view": {
+      "rule": "azimuth in degrees round the model (0 the front, 90 its right side), elevation in degrees above it, distance as a multiple of the distance at which it just fits: the Obsidian add-on's three numbers and its seven names. An STL is turned so that its Z points up, as programs that print have it. A button turns the MODEL the way it says; steps are degrees, and how many times nearer or farther a press of zoom goes. Reset is the view the model opened in. Straight up and down stop at 89 degrees.",
+      "named": {
+        "front": {
+          "azimuth": 0,
+          "elevation": 0,
+          "distance": 1
+        },
+        "right": {
+          "azimuth": 90,
+          "elevation": 0,
+          "distance": 1
+        },
+        "back": {
+          "azimuth": 180,
+          "elevation": 0,
+          "distance": 1
+        },
+        "left": {
+          "azimuth": 270,
+          "elevation": 0,
+          "distance": 1
+        },
+        "top": {
+          "azimuth": 0,
+          "elevation": 89,
+          "distance": 1
+        },
+        "bottom": {
+          "azimuth": 0,
+          "elevation": -89,
+          "distance": 1
+        },
+        "iso": {
+          "azimuth": 45,
+          "elevation": 30,
+          "distance": 1
+        }
+      },
+      "steps": {
+        "turn": 15,
+        "tilt": 15,
+        "zoom": 1.25
+      },
+      "cases": [
+        {
+          "name": "turn left",
+          "from": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1
+          },
+          "press": "turnLeft",
+          "to": {
+            "azimuth": 15,
+            "elevation": 0,
+            "distance": 1
+          }
+        },
+        {
+          "name": "turn right, past the front",
+          "from": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1
+          },
+          "press": "turnRight",
+          "to": {
+            "azimuth": 345,
+            "elevation": 0,
+            "distance": 1
+          }
+        },
+        {
+          "name": "tilt up shows more of what is underneath",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "tiltUp",
+          "to": {
+            "azimuth": 45,
+            "elevation": 15,
+            "distance": 1
+          }
+        },
+        {
+          "name": "tilt down stops overhead",
+          "from": {
+            "azimuth": 0,
+            "elevation": 85,
+            "distance": 1
+          },
+          "press": "tiltDown",
+          "to": {
+            "azimuth": 0,
+            "elevation": 89,
+            "distance": 1
+          }
+        },
+        {
+          "name": "zoom in",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "zoomIn",
+          "to": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 0.8
+          }
+        },
+        {
+          "name": "zoom out",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "zoomOut",
+          "to": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1.25
+          }
+        }
+      ]
+    },
+    "page": {
+      "rule": "The card: the title, the description (the file's name when there is neither), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
+      "controls": [
+        "turnLeft",
+        "turnRight",
+        "tiltUp",
+        "tiltDown",
+        "zoomIn",
+        "zoomOut",
+        "reset"
+      ]
+    },
+    "print": {
+      "rule": "Ruling 305.7: on paper, the title, the teacher's description and the teacher's own picture if one is named, with words.site.printNote. A model that was opened prints as it stands, in place of the picture. No button and no link prints."
+    },
+    "siteCarries": {
+      "rule": "static/three (viewer.files, about 2.4 MB) only while a page students can see has a model that can be shown (page_features.GATED_ASSETS); none of it is fetched before a press. A site with no model carries nothing and its pages are as before.",
+      "cases": [
+        {
+          "name": "no model",
+          "pages": [
+            {
+              "text": "Just words.",
+              "visible": true
+            }
+          ],
+          "three": 0
+        },
+        {
+          "name": "a block",
+          "pages": [
+            {
+              "text": "```3d\nfile: cube.stl\n```\n",
+              "visible": true
+            }
+          ],
+          "three": 1
+        },
+        {
+          "name": "an embed",
+          "pages": [
+            {
+              "text": "![[cube.glb]]\n",
+              "visible": true
+            }
+          ],
+          "three": 1
+        },
+        {
+          "name": "only on a page students cannot see",
+          "pages": [
+            {
+              "text": "---\npublish: false\n---\n```3d\nfile: cube.stl\n```\n",
+              "visible": false
+            }
+          ],
+          "three": 0
+        },
+        {
+          "name": "a model that cannot be shown",
+          "pages": [
+            {
+              "text": "```3d\nfile: nowhere.stl\n```\n",
+              "visible": true
+            }
+          ],
+          "three": 0
+        }
+      ]
+    },
+    "viewer": {
+      "rule": "three.js (toolchain.json -> pins -> three), its modules side by side as scripts/models_engine.py leaves them, with Plantoir's own two files laid over them from support/gated/three. A model is fetched from the site and read in the page; a published site's policy (geogebraFences.policy) needs no change, because nothing starts a blob: worker.",
+      "files": [
+        "BufferGeometryUtils.js",
+        "GLTFLoader.js",
+        "LICENSE",
+        "OrbitControls.js",
+        "README.txt",
+        "RoomEnvironment.js",
+        "STLLoader.js",
+        "SkeletonUtils.js",
+        "plantoir-view-rules.js",
+        "plantoir-viewer.js",
+        "three.core.js",
+        "three.module.js"
+      ],
+      "firstLoadBytes": {
+        "gzipped": 487765
+      }
+    },
+    "keys": {
+      "rule": "figureFences.cacheKey's rule, as geogebraFences.keys: the build and the site find a model by the same key.",
+      "cases": [
+        {
+          "name": "at the top of the page",
+          "page": "```3d\nfile: a.stl\nalt: A part.\n```\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        },
+        {
+          "name": "in a callout: the same key",
+          "page": "> [!example] Part\n> ```3d\n> file: a.stl\n> alt: A part.\n> ```\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        },
+        {
+          "name": "in a list item, in tildes: the same key",
+          "page": "- The part:\n\n  ~~~3d\n  file: a.stl\n  alt: A part.\n  ~~~\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        }
+      ]
+    },
+    "quizzes": {
+      "rule": "As geogebraFences.quizzes, for the same reason: a model works in a self-check question's QUESTION and in its EXPLANATION, and is REFUSED in a CHOICE (quizCallouts.words.problems.modelInAChoice, straight after tuneInAChoice), found by quizzes.py (a ```3d fence, or an embed the build has made one) and by the site (quizRules.QuizModel.modelInAChoice: a plantoirModel node, or a 3d code block that could not be shown). A choice is a click target, so a drag on the model would pick it."
+    },
+    "words": {
+      "note": "`site` is what students read: page forty's own words, except `controls` (heard, not seen), `loading`, `couldNotOpen` and `cannotDraw`, which follow the sketches' and wait for the owner. `reasons` are written in the shape ruling 306 gave the Problems tab (page forty-two): `name` is the few words of the row (no page name: Page is a column), `wentWrong` the bold sentence, `likelyCause` (null when there is none) and `whatToDo` the short paragraphs under it; `place` and `placeNoLine` are the grey line between them, whose page the tab puts before it. fileNotFound and notAKind are page forty-two's own words; the others follow them and wait for the owner, as do siteHealth modelsNotReady's sentence, sentenceForSeveral and detail, quizCallouts' modelInAChoice, and `notes.unknownSetting`. models.problem_parts fills one problem's fields; words.composed says how today's single cell is made of them. Neither app holds a copy. `notes` are only `plantoir: note:` lines, which an assistant reads.",
+      "site": {
+        "openModel": "Open the model ({size})",
+        "modelSize": "about {megabytes} MB",
+        "loading": "Opening the model…",
+        "couldNotOpen": "This model couldn’t be opened. Check the connection, then reload the page and try again.",
+        "cannotDraw": "This browser can’t show 3D models. Try another browser or another computer.",
+        "controls": "Turn the model",
+        "turnLeft": "Turn left",
+        "turnRight": "Turn right",
+        "tiltUp": "Tilt up",
+        "tiltDown": "Tilt down",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "reset": "Reset",
+        "download": "Download the model",
+        "printNote": "On the class website, this model can be turned."
+      },
+      "reasons": {
+        "fileNotFound": {
+          "name": "File not found",
+          "wentWrong": "“{file}” could not be found.",
+          "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+          "whatToDo": "Put it in Media, or correct its name on the page."
+        },
+        "notAKind": {
+          "name": "Not STL or GLB",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It isn’t a kind of model the website can show.",
+          "whatToDo": "Save it again as STL or GLB."
+        },
+        "notAModel": {
+          "name": "Can’t be read",
+          "wentWrong": "“{file}” can’t be read as a model.",
+          "likelyCause": "The file may be damaged, or only part of it may have been saved.",
+          "whatToDo": "Save it again from the program that made it."
+        },
+        "emptyModel": {
+          "name": "Nothing in the model",
+          "wentWrong": "“{file}” has no shapes in it.",
+          "likelyCause": "The program that made it may have saved an empty design.",
+          "whatToDo": "Save it again with the model in it."
+        },
+        "pointsOutside": {
+          "name": "Needs other files",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It needs other files that aren’t inside it. It may have been saved in several pieces.",
+          "whatToDo": "Save it again as one GLB file with everything inside."
+        },
+        "packed": {
+          "name": "Compressed",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It is compressed in a way the website can’t open.",
+          "whatToDo": "Save it again without compression."
+        },
+        "nothingToShow": {
+          "name": "No model named",
+          "wentWrong": "This block doesn’t say which model to show.",
+          "likelyCause": null,
+          "whatToDo": "Add a line with the model’s name, such as “file: phone-stand.stl”."
+        },
+        "viewerMissing": {
+          "name": "Models can’t be shown",
+          "wentWrong": "This copy of Plantoir can’t show 3D models.",
+          "likelyCause": "Part of Plantoir may be missing.",
+          "whatToDo": "Choose Report a Problem… from the Help menu."
+        },
+        "pictureNotFound": {
+          "name": "Picture not found",
+          "wentWrong": "“{file}” could not be found, so the model is shown without its picture.",
+          "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+          "whatToDo": "Put it in Media, or correct its name on the page."
+        },
+        "pictureNotAPicture": {
+          "name": "Picture can’t be shown",
+          "wentWrong": "“{file}” can’t be shown, so the model is shown without its picture.",
+          "likelyCause": "It isn’t a kind of picture the website can show.",
+          "whatToDo": "Save it again as PNG or JPEG."
+        },
+        "numberExpected": {
+          "name": "Height not a number",
+          "wentWrong": "“{value}” isn’t a height, so the model has its usual height.",
+          "likelyCause": null,
+          "whatToDo": "Write a number, such as “height: 400”."
+        },
+        "trueOrFalseExpected": {
+          "name": "Download not true or false",
+          "wentWrong": "“{value}” isn’t true or false, so there is no download link.",
+          "likelyCause": null,
+          "whatToDo": "Write “download: true” to show one."
+        },
+        "viewNotKnown": {
+          "name": "View not known",
+          "wentWrong": "“{value}” isn’t a view, so the model opens in its usual one.",
+          "likelyCause": null,
+          "whatToDo": "Write front, back, left, right, top, bottom or iso."
+        },
+        "colourNotKnown": {
+          "name": "Colour not known",
+          "wentWrong": "“{value}” isn’t a colour the website can read, so the model has its usual one.",
+          "likelyCause": null,
+          "whatToDo": "Write it with its number, such as “colour: \"#d35400\"”."
+        }
+      },
+      "notes": {
+        "unknownSetting": "{name} isn’t a setting of a 3D model, so it was left out."
+      },
+      "place": "model {block}, line {line}",
+      "placeNoLine": "model {block}",
+      "composed": "Until the tab of ruling 306 is built (#1235), a problem's one cell is siteHealth modelsNotReady's modelLine: the page and the place, then wentWrong, likelyCause and whatToDo joined by single spaces, a null left out. `name` is not in it.",
+      "partsCases": [
+        {
+          "name": "page forty-two's own row",
+          "problem": {
+            "page": "Unit 4/Printing",
+            "block": 1,
+            "line": 8,
+            "reason": "notAKind",
+            "file": "phone-stand.3mf"
+          },
+          "parts": {
+            "name": "Not STL or GLB",
+            "place": "model 1, line 8",
+            "wentWrong": "“phone-stand.3mf” can’t be shown.",
+            "likelyCause": "It isn’t a kind of model the website can show.",
+            "whatToDo": "Save it again as STL or GLB."
+          }
+        },
+        {
+          "name": "no line, no likely cause",
+          "problem": {
+            "page": "Unit 5/Joints",
+            "block": 2,
+            "line": null,
+            "reason": "nothingToShow"
+          },
+          "parts": {
+            "name": "No model named",
+            "place": "model 2",
+            "wentWrong": "This block doesn’t say which model to show.",
+            "likelyCause": null,
+            "whatToDo": "Add a line with the model’s name, such as “file: phone-stand.stl”."
+          }
+        }
+      ]
+    },
+    "knownLimits": [
+      "A file named in a block is plain text to Obsidian: a rename does not rewrite it, and Copy a Page does not carry it. An embed has neither limit.",
+      "An STL does not say its unit, so no size in millimetres is shown.",
+      "A GLB's animations do not play and its cameras are not offered.",
+      "Draco, Meshopt and KTX2 files are not read: the readers for two of them start a worker the site's policy refuses.",
+      "A file changed on the website itself after the build is not looked into again."
     ]
   },
   "previewStartPage": {
@@ -43126,6 +44956,8 @@
         "choicesAndAnswer",
         "sketchInAChoice",
         "simulationInAChoice",
+        "tuneInAChoice",
+        "modelInAChoice",
         "oneChoice",
         "noCorrectChoice",
         "noAnswerLine",
@@ -43736,6 +45568,69 @@
           "quizzes": [
             {
               "problem": "simulationInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInAChoice",
+          "markdown": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   ```abc\n>   % alt: The notes D, F sharp and A together, in a choice.\n>   X:1\n>   L:1/4\n>   K:D\n>   [DFA]4 |]\n>   ```\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "tuneInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInACalloutInAChoice",
+          "markdown": "> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   > [!note] The chord\n>   > ~~~music-abc\n>   > % alt: The notes D, F sharp and A together, in a note in a choice.\n>   > X:1\n>   > L:1/4\n>   > K:D\n>   > [DFA]4 |]\n>   > ~~~\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "tuneInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aTuneInTheQuestionWithNoPlay",
+          "markdown": "> [!quiz] Which chord is drawn here?\n> ```abc\n> % alt: The notes D, F sharp and A together, in a question.\n> % play: no\n> X:1\n> L:1/4\n> K:D\n> [DFA]4 |]\n> ```\n> - [x] D major\n> - [ ] G major\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aModelInAChoice",
+          "markdown": "> [!quiz] Which of these prints without supports?\n> - [x] This one\n>   ```3d\n>   file: bracket.stl\n>   alt: A bracket lying flat, in a choice.\n>   ```\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "modelInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aModelInTheQuestion",
+          "markdown": "> [!quiz] Does this part need supports?\n> ```3d\n> file: bracket.stl\n> alt: A bracket lying flat, in a question.\n> ```\n> - [x] No\n> - [ ] Yes\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
               "line": 1
             }
           ],
@@ -44497,6 +46392,8 @@
         "unknownOption": "“{option}” is not a quiz setting - the only one is shuffle",
         "sketchInAChoice": "a GeoGebra sketch sits inside one of its choices, where dragging the sketch would pick that choice - put the sketch in the question, above the choices, or in its explanation",
         "simulationInAChoice": "a PhET simulation sits inside one of its choices, where a tap on the simulation would pick that choice - put the simulation in the question, above the choices, or in its explanation",
+        "tuneInAChoice": "a tune sits inside one of its choices, where a press on its Play button would pick that choice - put the tune in the question, above the choices, or in its explanation",
+        "modelInAChoice": "a 3D model sits inside one of its choices, where turning the model would pick that choice - put the model in the question, above the choices, or in its explanation",
         "choicesInHtml": "a line of HTML sits between the question and its choices, so the choices read as HTML - leave an empty `>` line after the HTML, or take it out",
       "notAtTopLevel": "it is inside a list or another callout - a quiz works only on its own, starting at the left edge of the page",
         "readDifferently": "the site and the folder check read this question differently - preview the site again, and if this line comes back, rewrite it from one of the patterns in the plantoir-quizzes skill"
@@ -48627,7 +50524,9 @@
       {"kind": "quizzesReadDifferently", "label": "Self-check question", "scope": "page", "from": "site", "facts": "quiz_disagreements", "identity": ["page", "n"], "page": "page", "item": "quizzes"},
       {"kind": "geogebraSketchesNotReady", "label": "GeoGebra sketch", "scope": "page", "from": "build", "facts": "geogebra_problems", "identity": ["page", "key"], "page": "page", "item": "sketches"},
       {"kind": "phetSimulationsNotReady", "label": "Science simulation", "scope": "page", "from": "build", "facts": "phet_problems", "identity": ["page", "key"], "page": "page", "item": "simulations"},
-      {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]}
+      {"kind": "musicTunesNotRight", "label": "Music", "scope": "page", "from": "build", "facts": "music_problems", "identity": ["page", "key"], "page": "page", "item": "tunes"},
+      {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]},
+      {"kind": "modelsNotReady", "label": "3D model", "scope": "page", "from": "build", "facts": "model_problems", "identity": ["page", "key"], "page": "page", "item": "models"}
     ],
     "theFrontPage": {
       "rule": "Russell, 2026-12-27, ruling 274.5: in the table, for every kind, the section's own front page is undo.savesOfSeveralPages.wording.frontPage (ruling 221.6), without quotation marks. It is the page whose place is section<N>/index, N being the record's own section; an index inside another folder keeps its place. The apps say it in the Page column (`cases`: what the column shows for a row's `page` in a record of `section`). section_problems.py writes it in `item`, which the Problem column shows (rowCases). Only what is SHOWN changes: a row's `id`, `page` and `prompt` keep the place, which the identity, rowState and an outside assistant need, and its `sentence` and `detail` stay as the kind's own maker words them.",
@@ -48671,12 +50570,14 @@
     },
     "rowState": {
       "rule": "A row is `current`, or `fixedInTheSource` when ALL of these hold (#717 ruling 11): (1) the row's kind is in clearsAcrossSections; (2) the row's reason is not in notAboutThePage for its kind; (3) of the course's OTHER sections, take the records whose pagesShown holds the row's page, and of those the LATEST alone - never any clean one (implementation review L1: Section 2 clean at 10:00 proves nothing once Section 3 has broken it again at 11:00); (4) that record is later than this one; (5) that record has NO row of the same kind on that page - not merely no row with this id, because the id of a renumbered fence is not the id of the fence it was (plan review, MED 5); (6) for a kind whose `from` is site, that record's siteSaidComplete is true. A fixedInTheSource row stays in the table, says words.fixedInTheSource instead of its item, and keeps the section's marker on: that section's deployed site still carries the broken page until its OWN next build.",
-      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady"],
+      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
       "clearsAcrossSectionsWhy": "The kinds that depend on the page alone. NOT linksIntoHiddenPages, which depends on what THIS section hides; not the whole-section or whole-course kinds; not a deploy's refusal.",
       "notAboutThePage": {
         "figuresCouldNotBeDrawn": ["tookTooLong", "engineMissing", "graphEngineMissing", "drawingEnded"],
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
-        "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"]
+        "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
+        "musicTunesNotRight": ["engineMissing", "drawingStopped"],
+        "modelsNotReady": ["viewerMissing"]
       },
       "notAboutThePageWhy": "Reasons that say something about the machine the build ran on - a busy machine, an engine or Swift not there yet, geogebra.org out of reach - rather than about the page (plan review, MED 5). Section 1 timing out and section 2 drawing the same fence proves nothing was edited. figures.py does not cache tookTooLong, engineMissing or (#718) drawingEnded for the same reason.",
       "cases": [
@@ -53944,7 +55845,7 @@
       "order": "Redact, clean, then redact again, whenever the clean changes the line; a line with nothing to clean is redacted once, as before. Each single order leaks a different shape of secret, measured with the real `LogRedactor.swift` and `OneLineText.swift` compiled together. CLEAN THEN REDACT (the first implementation's order, after the plan review's H4): a control INSIDE a secret becomes a space, `\\S+` and the home-folder rule stop at it, and the rest is written out (`Bearer abc123` NUL `SECRETTAIL` was written `Bearer [removed: token] SECRETTAIL`; `/Users/ann` NUL `e` became `/Users/person e`): the implementation review's H1, a regression against v1.9.3, which took the whole value. REDACT THEN CLEAN (the plan's order): a control placed BETWEEN a label and its value, or inside the label, hides the secret from every rule (a NUL after `Bearer`, an isolate inside `CLOUDFLARE_API_TOKEN`, an override before an email's `@`): the plan review's H4. Redacting first takes the first shape whole when the control inside is one the redactor reads as part of a value (NUL, ESC, DEL and the other controls that are not white space), and redacting the cleaned result takes the second. A tab, LF, CR, VT, FF, NEL (U+0085), U+2028 or U+2029 INSIDE a value is white space to the redactor, so it stops `labelledSecret` and `bearerHeader` in every order and the tail is written (`knownLimits`); v1.9.3 wrote the same tail, after its own line break. Redacting twice is safe only because `LogRedactor` now leaves its own placeholders alone (`problemReportRedaction.redactedAgainCases`); before that it read `token=[removed: token] token]`.",
       "launcherLines": "The launchers' `note_on_the_trail` and the mac's scheduled job's `note` (`FolderContainers.trailFunction`) append with `printf` and go around this writer, so they are not cleaned. They carry course codes and fixed words, which cannot hold a control character, so nothing there changes.",
       "readBack": "Lines already on the trail are not cleaned again when a problem report reads them back: what an older version or a launcher wrote is shown as it is on disk (`problemReportTrail`). Cleaning on the way out would need a second redaction to be safe; the redactor is idempotent now (`problemReportRedaction.redactedAgainCases`), so this is a choice rather than a limit: what is on disk is shown as it is.",
-      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
+      "knownLimits": "A rule that matches a run of particular characters (`emailAddress`, `netlifyToken`, `githubToken`, `accountFlag`, `accountIdentifier`, `accountPath`, and the 40-character run) is cut short by a control in the middle of the value in EVERY order, and was in v1.9.3 too; so are `labelledSecret` and `bearerHeader` when that control is white space to the redactor (a tab, LF, CR, VT, FF, NEL U+0085, U+2028 or U+2029: `Bearer abc` LF `SECRETTAIL` is written `Bearer [removed: token] SECRETTAIL`, as v1.9.3 wrote the tail after its own line break): `teacher@school` NUL `.on.ca` is written `teacher@school .on.ca`, `nfp_9aBcDeFgHi` NUL `JkLmNoP` keeps `JkLmNoP`, a 40-character token split in two is two runs of other lengths (all measured). Taking the control OUT rather than spacing it would join such a value back up, but it would also join two words a NUL stood between, and the line would no longer be the line that was recorded. No case pins these; they are written down so nobody believes the trail catches them.",
       "cases": [
         { "name": "a line break inside a page title is written as one line", "line": "ICS3U/1 · hid \"Day 1\n2026-11-12 09:00:00 · ICS3U/1 · deployed\"", "keepsLineBreaks": false, "written": ["ICS3U/1 · hid \"Day 1 2026-11-12 09:00:00 · ICS3U/1 · deployed\""] },
         { "name": "an escape sequence is not written raw", "line": "ICS3U/1 · opened \u001b[2J", "keepsLineBreaks": false, "written": ["ICS3U/1 · opened  [2J"] },
@@ -55621,6 +57522,11 @@
         "foundBy": "the transformer declares the file (file.data.plantoirFiles, declareRule); the tree's JSON is read from its root as well"
       },
       {
+        "way": "a 3D model, embedded or in a ```3d block, and the picture its picture: line names (#691)",
+        "renderedAs": "data-model-file, the model's address from the site's root (models.inline.ts loads it from there); the picture's <img src> and the download link's <a href>",
+        "foundBy": "the transformer declares both files (file.data.plantoirFiles, declareRule)"
+      },
+      {
         "way": "footer_html in the course's settings",
         "renderedAs": "the Footer component on every page",
         "foundBy": "the build's side file (sideFile.footerAddresses), resolved from every published page as the page's own addresses are"
@@ -55793,6 +57699,14 @@
             "*"
           ],
           "read": "geogebraSketch"
+        },
+        {
+          "attribute": "data-model-file",
+          "property": "dataModelFile",
+          "elements": [
+            "*"
+          ],
+          "read": "fromSiteRoot"
         },
         {
           "attribute": "data-phet",
@@ -58426,6 +60340,11 @@
       "contentNotTimes": "Whether a file has changed since is judged by the content of EXACTLY what the op changed: a front-matter entry byte for byte (carriage returns, comments and a byte-order mark kept; never Unicode-equivalence), a whole file by SHA-256. Never modification or creation times (ruling 4, W6).",
       "linear": "Strictly linear (ruling 9): Undo acts only on the newest step offered that is not undone, then the one before it; Redo only on the most recently undone. A newer step still being made, undone or redone refuses both (anotherChangeIsUnderWay), unless its process is gone and its folder cannot be reached, when both are not available. Any new step, from any process, drops the redo branch when it takes effect. One list for each working folder (Round 24, #899 M1), across every course in it, and the newest step of the front window's folder is undone with no question (ruling 11): stackCases 'rulings 5 and 11'. An op that STANDS APART from its step (opKinds.moveApart, and an external op on a scheduledDeploy) and that an Undo or a Redo finds changed since, or cannot set back now, is left as it is and named once as left apart; the rest of the step is moved and the step goes to the redo side (or back to the undo side) as any other: Russell's ruling of 2026-11-19 on Q3, so a deploy after a rollover onto a new website never makes the rollover a barrier that holds every earlier step out of reach (#959). A step's moveApart ops (a section's website records) move as a GROUP (the director's decision of 2026-11-20, on #899): when any one of them is changed since (one host's deploy filled its place and another's did not), every one is left apart, so a section is never split across two websites. An external op on a scheduledDeploy that the swap itself cannot set (launchd refuses the job; a write is made the same way on any thread) is left apart in the same way, never a refusal, so a label that stays loaded never blocks its step and every step under it; making a step never leaves anything apart. A deploy set for later whose plist does not say its moment (PLANTOIR_SCHEDULED_FOR) cannot be set back. U7 says, once, that the section stays on its new website. With no working folder open the list is undo/no-folder/, and Edit > Undo and Redo act on it; its applied steps join, as the newest, the list of the next working folder opened in a window, and it is then cleared (reason handedOver; file-formats.json -> undoJournal.directory, #899 M5, Round 27 number 4).",
       "clearing": "The whole list is CLEARED by one `cleared` line carrying its reason and, as its seq, the highest step number in the journal when it is written. A reader honours a `cleared` line WHATEVER its reason says, a reason it does not know included: it never checks the reason (stackCases 'a cleared line clears whatever its reason says'), so a later version can clear for a reason of its own; `clearReasons` are the reasons this version writes. This version clears in four cases: when Undo refuses the newest step because what it changed was changed by hand since, whether the check or the swap finds it (ruling 13: the page is named once, at the refusal); when Undo refuses the newest step because content it needs is missing from the list, which never comes back (refused once with its reason, then cleared as ruling 13 does: held question M9 on U1's second reviews, built as recommended behind one constant, UndoSwitch.undoRefusedForMissingContentClearsTheList; turned off, the newest step would be offered and refused on every try until it aged out, and nothing earlier could be undone); when recovery closes a step interrupted (recovery). Every step done or undone at that point with a number up to the line's leaves the list, and so do lines a newer version wrote before it. A step another process has IN FLIGHT when the clearing is written (begun, undoing or redoing, with a number up to the line's) leaves the list too: its own applied, undone or redone, when it comes, records nothing undoable. That is one fixed rule for every clearing (the director's ruling 3 on U1's second reviews, replacing the constant held for Russell when a deploy still cleared). A REFUSED REDO clears nothing: whether what it changed was changed by hand or content it needs is missing, it is refused once with its reason, then the undone steps from it upward are `dropped` (reason redoRefused), so Redo has nothing and Undo still works for everything earlier, and the Redo is never offered and refused again (ruling 20). A refusal because a file is in use changes nothing on the list, to be tried again. WHAT IS COUNTED: what the app does to a course is a step (ruling 17: 'anything else done through the app is counted'). A DEPLOY (from the app, typed in Terminal, or a deploy set for later when it runs) and sharing or stopping sharing unit plans are NOT on the list and do NOT clear it: everything done before them can still be undone after them (rulings 17 and 18, which replaced 14 and 16). Whether SETTING or CANCELLING a deploy for later is a step is held for Russell (M10, raised by the Fable sweep of U1: the reserved `external` op names the LaunchAgent, and a rollover turns a schedule off): until he answers it is counted as not a step and clears nothing (the writer scan's ScheduledDeploy.swift entry says so), and the scan will be relabelled `waitsFor` if he rules it is one. Setting up an outside assistant is not on the list either: it changes no course and writes only outside every course (held question M8 on U1's second reviews, built as recommended; ruling 16 said so, and rulings 17 and 18 replaced it without naming it). Back Up Now is not a step and clears nothing (Russell, 2026-12-13): it changes nothing in a course; a backup no longer wanted is removed with Delete Backup. The writer scan (UndoWriterScanTests) lists every file that writes, with which of these it is.",
+      "kept": {
+        "note": "The two numbers `limits` speaks of, as numbers (#1136). Each app carries them as its own constants (UndoSwitch.stepsKept and daysKept; UndoLimits.StepsKept and DaysKept), held to these by scripts/test_old_cloudflare_versions.py, and deploy.py reads `days` here to know which Cloudflare versions Undo can still reach (oldCloudflareVersions), so the two cannot drift.",
+        "steps": 50,
+        "days": 30
+      },
       "limits": "Judged when the list is OFFERED, not only at the next write (ruling 3): a step whose time is more than 30 days before the moment the list is judged at is not offered, and because the list is linear nothing older than it is either; then only the newest 50 are offered (rulings 3 and 5, counted across the app; done, undone and in-flight steps all count toward the 50). A step's time is its madeAt, or the latest madeAt before it in the list when that is later, so a clock set back for one step never makes it older than the steps before it. The moment the list is judged at is the clock, or the latest step time that is no more than a day ahead of the clock, when one is; a step time further ahead of the clock is not trusted, so a clock set forward and then put right brings the list back. On the DISK only one oldest run is ever pruned (never a step newer in sequence than one kept): past the newest 50, or more than 60 days old (30, and a grace of 30 so a wrong clock does not destroy the list), and nothing for age while the clock is behind any written time by more than a day. A dead process's step still in flight in that run is closed there (recovery), never a reason to stop. Content and old segments are deleted only when nothing kept can need them (file-formats.json -> undoJournal.unknown.deleting): a line this version cannot read keeps exactly the blobs whose names its text holds and its own segment, and that segment goes like any other once the newest time written in it (for a segment with no readable time, the newest time of the first later segment that has one) is more than 60 days before the clock (the director's ruling 5 on U1's second reviews; before it, one such line stopped all deletion for good).",
       "links": "One rule on both platforms (Russell's ruling on #899, 2026-11-25; documentation 09): a daily action whose file is a link writes the file the link leads to (followed link by link, the folders above as the action named them), and the link stays a link: plan, before, staging, swap and any kept file are all at that file, for a link to a file inside the working folder (a link to a file outside it is a step that cannot be named, refused before anything changes, as every such step is). A daily action whose file is a folder, a link to a folder, or a file that cannot be read is refused before anything changes, as is one whose file another program changed between the plan and the make; a refusal part way leaves what a file held kept beside it, hidden, beside the file a link leads to. A link whose file is missing is written through too: the file is made where the link leads, and its folder with it when that is missing as well, as on Windows (UndoSwap.MakeTheFolderOf). The rule is for a WRITE; Plantoir has no other code for a link (Russell's ruling of 2026-11-27, #1055: \"Plantoir can read OR write through a symbolic link BUT we're not writing any code to handle them for other operations\"). A step that removes or renames away a page that is a link plans the link's own place, so it never follows the link and is refused before anything changes by the door's guard for a target that is not a plain file, the link and its file left as they are, as is a new file planned where a link already is. That refuses Insert Class (Make Room, and Duplicate Class, which makes room through the same code) when a later class it would rename is a link, naming that class page as the file that could not be saved.",
       "shadow": "Removed: one mode since M0 (#899, Round 25 number 2). Every step is recorded and offered; a step whose begin cannot be written is refused before anything changes, with the sentence the action already shows. The link rule that was here is rule.links. Windows has one mode since W0 (#949).",
@@ -66911,6 +68830,10 @@
       },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
       "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
+      "undoRollOverNewWebsiteAlsoDeleted": {
+        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it.",
+        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a): a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
+      },
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
       "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
@@ -66920,12 +68843,13 @@
         "placeholder": "{host}",
         "netlify": "Netlify",
         "cloudflare_pages": "Cloudflare",
+        "github_pages": "GitHub",
         "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
       }
     },
     "deployStep": {
       "note": "#1071 D2 (the format holds a deploy; design 2026-12-13-1071-undo-deploy-DESIGN.md, APPROVED Round 9; Round 12 R1 and R2). How a deploy of a section from Plantoir is ONE step on the Undo list, said once here and in file-formats.json -> undoJournal (opKinds.external, family website; opKinds.folderDeploy; events.scheduleRan). The step goes on the list of the working folder the section belongs to (Round 24: each working folder has its own list), like every other step; nothing here spans folders. D2 is the format alone: Swift reads every new shape (UndoDeployStep, UndoFormat) and judges a website op by the rows below as pure functions, and nothing reads a host, rolls a website back, copies a file, writes a step or shows a word yet (D3 writes the step, D4a and D4b perform it, D5 greys the menu, D6 writes the scheduled run's step and its scheduleRan line). A step holding a website op or a folderDeploy op is judged cannotTell until D4a and D4b (refused without clearing), so no guess is ever made in the meantime; no step holds one before D3.",
-      "websiteOp": "One `external` op per web-host leg that succeeded, target `website:<course>/section<N>/<destination>`, destination `netlify` or `cloudflare_pages` (contracts/app-rules.json -> publishingDestinations; GitHub Pages, #669, is designed with it). after is the version the deploy made live and before the version live just before it, from D1's machine line PLANTOIR_DEPLOY_REPLACED: for Netlify {site, version} (the site id and the deploy id), for Cloudflare Pages {project, version} (the project name and the deployment id); exactly those two members, each a non-empty string. before is null for a section's first deploy (no version was live) and the string \"unknown\" when the deploy could not read it (D1). Netlify's op also carries beforeCreated, the earlier version's creation time from D1's line (UTC, ISO 8601), read only to grey an Undo Netlify can no longer do. Undo when the live version equals after: it makes before live by the host's roll-back (Netlify: restore that deploy; Cloudflare: roll back to that deployment), nothing uploaded. Redo when the live version equals before: it makes after live the same way. Any other live version is changed since. A first deploy (before null): Undo publishes the one-page version (every address, and the browser tab, read \"This class website is not available right now.\", Round 9 Q1 and Round 12 R2; D4b) on the same site, keeping its address, and records that version in the `undone` line's `stoodIn` ({target: version}, a key every reader keeps: lines are never rewritten), so Redo rolls forward to after when the live version equals stoodIn; the site record (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) is never in the step and stays. before \"unknown\": Undo is refused as changed since (the first alert below). Compared as editJSON compares. The rows are undo.websiteCheckCases.",
+      "websiteOp": "One `external` op per web-host leg that succeeded, target `website:<course>/section<N>/<destination>`, destination `netlify`, `cloudflare_pages` or `github_pages` (contracts/app-rules.json -> publishingDestinations; the last, #669, also carries keptIn and is put back by sending the kept version again: githubPages.undoDeploy). after is the version the deploy made live and before the version live just before it, from D1's machine line PLANTOIR_DEPLOY_REPLACED: for Netlify {site, version} (the site id and the deploy id), for Cloudflare Pages {project, version} (the project name and the deployment id); exactly those two members, each a non-empty string. before is null for a section's first deploy (no version was live) and the string \"unknown\" when the deploy could not read it (D1). Netlify's op also carries beforeCreated, the earlier version's creation time from D1's line (UTC, ISO 8601), read only to grey an Undo Netlify can no longer do. Undo when the live version equals after: it makes before live by the host's roll-back (Netlify: restore that deploy; Cloudflare: roll back to that deployment), nothing uploaded. Redo when the live version equals before: it makes after live the same way. Any other live version is changed since. A first deploy (before null): Undo publishes the one-page version (every address, and the browser tab, read \"This class website is not available right now.\", Round 9 Q1 and Round 12 R2; D4b) on the same site, keeping its address, and records that version in the `undone` line's `stoodIn` ({target: version}, a key every reader keeps: lines are never rewritten), so Redo rolls forward to after when the live version equals stoodIn; the site record (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) is never in the step and stays. before \"unknown\": Undo is refused as changed since (the first alert below). Compared as editJSON compares. The rows are undo.websiteCheckCases.",
       "order": "THE ORDER D4a FOLLOWS. Undoing and redoing alike, the step's website ops are made FIRST, before any file op of the step and before its folderDeploy ops, one leg after another in the step's op order; each is re-read just before it is set. So a host that cannot be reached, or that turns the roll-back down, stops the Undo before anything in the course has been touched. When a later leg fails, the legs already rolled are set back by the same roll-back the other way (the journal's existing rule: a later change that cannot go in sets it back) before the alert, so the course AND the list stand exactly as they were, as the second alert promises. A file op that cannot go in after the website ops sets them back the same way. The step's other ops follow in the step's ordinary order (opKinds.wholeOps).",
       "folderLeg": "One folderDeploy op per folder leg (file-formats.json -> undoJournal.opKinds.folderDeploy), with these fields: the destination folder; keptIn (the folder D1's --keep-replaced-in filled, made by D3 in the held place courses/_backups/.plantoir-undo-held/, one folder directly in it, named deploy-<pid>-<uuid>, <pid> the process that made it (the process that runs the deploy: the app, or its scheduled run), in decimal ASCII digits as the platform prints a process id, and pruned for good by the list's prune when its step leaves the list, by the held place's existing rules, opKinds.removeTree's heldBy: no second set of rules); keptFiles and written (every file kept and every file written, by path in the destination, with its SHA-256); and added (D1's list, files then folders deepest first). Undo: the added files taken away, then the added folders (each only when empty), then the kept files and folders put back; Redo: the reverse, from the files the Undo took away, which the Undo keeps in the same held folder exactly as D1's keeping does (D4b), checked against written. Changed since: a file at one of its places that is neither what the deploy wrote (written) nor what it replaced (keptFiles), or absent where neither says absent; a kept file gone or changed in keptIn greys the step in both directions, as a heldBy zip gone or changed does (never refused). Round 39 number 5 of 2026-12-12-RULINGS-pm (2026-12-18), the sweep: at the first prune of each working folder in a process (after its recovery, in the same hold), every folder directly in the held place whose name starts deploy-, that no step in the journal names in a folderDeploy op's keptIn, and whose <pid> is not a process running on this computer, is removed for good, and nothing is said. Whether the <pid> is running is judged by the process id alone: the folder is kept while any process with that id is running on this computer, whatever its name and whenever it started, so an id reused by another program only keeps a leftover until a later start. On the Mac that is ProcessLiveness.ownerIsAlive with no name or start time, which judges by the id alone; on Windows it is a check by the process id alone (Windows checks by the process id alone; WorkLease.OwnerIsAlive is not it: given no name and any kind but import, it answers not running without looking). The part of a name after deploy- is read this way: if the whole of it is a UUID (8-4-4-4-12 hexadecimal digits, either case), the name has no <pid>; otherwise, if it is <x>-<UUID>, <x> is the <pid>; a name of any other shape is kept. A name with no <pid> in it (deploy-<UUID>, a dev build's leftover) is removed; a <pid> of 0, a <pid> that is not decimal digits, or a process Plantoir cannot tell is running or not, is kept (a pid of 0 is kept before any liveness check is asked, since both platforms' checks answer not running for it). While the list holds a line this version cannot read, nothing is swept, since the line may name a kept folder; the sweep is not marked as run. The rows are undo.keptPlaceSweepCases.",
       "step": "Action key deploySection (UndoDeployOffer.deployActionKey, letter for letter), arguments {section}; course and section set; holds section; madeBy menu or builtInAssistant:<conversation id>; a deploy set for later, when it runs (D6), takes the madeBy of the Schedule Deploy step that set it, or sheet when that step is no longer on the list (replaces the madeBy note that no deploy is a step, rulings 17 and 18). Ops, in this order: one website op per web-host leg that succeeded (leg order), one folderDeploy op per folder leg that succeeded, the published-pages fragment the deploy wrote (writeFile with no beforeSha: Undo sets it aside by taking it away, so the section reads \" — Edited\" exactly when it did before and undo.rule.deployed reads the website truthfully; Redo writes it again from its blob), the publish stamp (writeFile of SectionPublishState's file, before and after), and the build's preflight writes (course_config.json and folder notes, landed as a preview's are, U4d-5; D3b), from the newest report of the run: the build before the deploy makes one, and a rebuild a leg makes for itself makes another, whole, in its place (#1097; app-rules.json -> launcherFlags.deployExtras, --report-preflight-changes). A leg that failed in the deploy has no op. A deploy with no leg that succeeded is no step. The shapes D3 records into undo-action-steps.json (written from the real code, never by hand) are undo.deployStepCases: one destination, two destinations, a first deploy, a folder deploy.",
@@ -66960,7 +68884,7 @@
         }
       },
       "words": {
-        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3; their Next lines as Round 34 number 3 settled), the message when the version before could not be read (Round 34 number 3; its title the host alert's, Round 37 number 15), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg and Cloudflare for a Cloudflare Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
+        "note": "#1071 D2: Russell's words, letter for letter: the three greyed reason lines (Round 9 Q2), the two alerts (Round 9 Q3; their Next lines as Round 34 number 3 settled), the message when the version before could not be read (Round 34 number 3; its title the host alert's, Round 37 number 15), Redo's two greyed lines and its host alert (Round 12 R1, the alert as drafted in 2026-12-13-u7-ORDER.md section 10), and the reason line under a Redo greyed because the website changed after the Undo (Round 12 R1: the title he read, the director's derivation, on the release's UI review page). {number} is the step's section number; {host} is Netlify for a Netlify leg, Cloudflare for a Cloudflare Pages leg and GitHub for a GitHub Pages leg. Each alert has one button, OK; its Next line is a separate paragraph (memory message-wording-principles). Swift carries the same table (UndoDeployStep.words), checked byte for byte by UndoWebsiteOpFormatTests.",
         "undoGreyedNoInternet": "Connect to the internet to undo this deploy.",
         "undoGreyedNoToken": "Add your {host} token in Settings ▸ Deploying to undo this deploy.",
         "undoGreyedTooOld": "Netlify no longer keeps the website as it was before this deploy, so it cannot be put back.",
@@ -67058,6 +68982,17 @@
       "jsonFileRewritten": "Withdrawn by the hard review of U2b (LOW a): an editJSON no longer rewrites the file; it changes only its member's bytes (file-formats.json -> undoJournal.opKinds.editJSON, undo-json-cases.json -> editJSONCases) and refuses a file where that cannot be done safely, a key written twice on the path among them. Kept as a key so a reader of an older contract finds it answered. Left as they are for the merge with the journal off (the director's ruling after the third review, to be recorded on #899): the member an editJSON sets has its number spelled by the app (2.0 is written 2), and a new object value's non-ASCII keys are sorted as Foundation sorts them, which the contract does not pin. A whole number beyond 2^53 is never compared or written through a double: cannotTell, or refused.",
       "linkBetweenTheCheckAndTheChange": "A place is checked inside the working folder (links resolved) immediately before each change, and the change is a separate system call: a folder on the path replaced by a link to outside in the instant between the two calls is not caught. Measured as a window of one system call by the third hard review of U2b (probe C); closing it needs the change made relative to an open handle of the folder (openat/renameat on the mac, a handle opened without following reparse points on Windows), which is U7's or later. The check runs at plan time, before staging, before each swap, before a re-derivation and in the tidying."
     }
+  },
+  "oldCloudflareVersions": {
+    "note": "#1136, ruling 303.5 (2026-12-28): after a deploy, Plantoir deletes the Cloudflare Pages versions of that class website that Undo can no longer use, about a month after they were replaced. Nothing is shown and there is no setting. They are gone for good, from Cloudflare's own list too. The reason is privacy: each version keeps an address of its own, with every page since hidden or removed still in it, and Cloudflare keeps a project's 100 most recent versions however old they are. Done by scripts/deploy.py (delete_old_cloudflare_versions) for both apps. Netlify is not touched: it deletes older versions itself.",
+    "rule": "A version is deleted when it was made more than undo.rule.kept.days + daysMoreThanUndo days before the version this deploy made, AND it is not the live version, AND no version made within those days replaced it (yesterday's deploy may have replaced a version from September, and Undo Deploy needs that one). Both moments are Cloudflare's own, so this computer's clock decides nothing. What each deploy replaced is read from the section's own record (file-formats.json -> firstDeployMarkers.deploys), never guessed from the order of the dates, because a deploy made after an Undo replaced an older version than the one before it. When a version made within those days is not in the record, nothing at all is deleted until it is older than that.",
+    "never": "It never fails a deploy and prints nothing: it runs after the deploy has succeeded and been recorded, any failure is passed over, a Cancel in those seconds only stops the deleting (the website has gone out, so the deploy still counts as done), and what is left is tried again after the next deploy. A deploy that fails deletes nothing. Plantoir's one page put up by an Undo is recorded, and deletes nothing. Only production versions of the project the deploy has just gone to are looked at.",
+    "daysMoreThanUndo": 1,
+    "daysMoreThanUndoWhy": "A step's time is this computer's and a version's is Cloudflare's, and a deploy to several places can finish some time after its step began. A day covers both, and is the day ahead undo.rule.limits trusts.",
+    "mostDeletes": 20,
+    "seconds": 10,
+    "versionsInAPage": 20,
+    "limitsWhy": "Read in Cloudflare's documentation on 2026-12-28. Its API allows 1200 requests in five minutes for each person, over everything they use, and blocks every call for five minutes past that; it states no limit of its own for deleting versions, and no largest page (20 is the page its sample answer shows). Twenty deletes, with the pages of the list, stay near thirty requests, so several sections deployed together stay well under the limit, and twenty is more versions than a section deployed every school day adds between two deploys. A deploy is held at its end for about ten seconds at most, the list included (one slow last answer can pass it a little); the rest waits for the next deploy."
   },
   "obsidianNeverClosedUnasked": {
     "note": "#995 (HIG stage 2, finding D21 of #975), v2.0.0, mac first; Windows since #1003 (v2.0.0, ObsidianNeverClosedUnaskedTests there too). The waiting sheet, couldNotOpen as it is now and afterClosing came on the mac first and are on Windows too (#1008, Russell's rulings 127 and 132 of 2026-12-23, prototype page four, drawings 33a and 33b); they replace couldNotOpen's two OK alerts of 2026-11-19. Obsidian keeps its list of vaults in memory and writes it back whole when it quits, so a course it has never seen can be added only while it is closed. Until #995 the mac app quit a running Obsidian for that without asking, with every course open in it. Russell's ruling Q13 on #975 (2026-11-18): Plantoir never closes Obsidian without asking, and the button that goes ahead says plainly that Obsidian will be closed. documentation/09-mac-app.md -> \"Plantoir never closes Obsidian unasked (#995)\".",
@@ -67956,7 +69891,7 @@
     },
     "howToRunACase": "Start with the two settings as settingsBefore and a model of the question being asked for `question` (null: a preview). Play each step in order: pressCancel (the task's Cancel, by click, by the accessibility interface or by its key; taskRunning says whether the task can still be stopped), tickDontAskAgain (tick the open question's box), chooseStop (the question's stopButton), chooseCancel (its cancelButton), taskEnded (the task ends while the question is open), settingsTurnOn / settingsTurnOff (the question's row in Settings ▸ Deploying ▸ Stopping). After each step, stopsAfterStep says whether that step stops the task now, and asksAfterStep whether the question is open. At the end the two settings are settingsAfter, and the trail lines written are exactly `trail`, in order.",
     "aStoppedDeploy": {
-      "rule": "What a deploy that was stopped ends as, once Stop Deploy (or Cancel and its key with the question off) has stopped it (#1009's third review). A destination the stop kept the run from reaching did not get the site, so it is counted as not deployed, exactly as the destination the stop landed in is: a stopped run is never every destination deployed, writes no published stamp (the section keeps its “— Edited”), and the assistant is told the sentence for the destinations that did not get the site. A stop that lands once the last destination has finished stops nothing: there is no destination left to keep from the site, and the run ends as every destination deployed. The sentence is the one each app already says when a stop lands inside a destination: on the mac a stop between two destinations cannot land (its Cancel is not shown there), so the case that decided it is the stop during the second of two, where the mac says deployPartiallySucceeded naming the second. One sentence the mac says did change with this rule: stopped during the second of three, its deployPartiallySucceeded named only the second as not deployed, and now names the second and the third, since the third never got the site either (#1009's fourth review).",
+      "rule": "What a deploy that was stopped ends as, once Stop Deploy (or Cancel and its key with the question off) has stopped it (#1009's third review). A destination the stop kept the run from reaching did not get the site, so it is counted as not deployed, exactly as the destination the stop landed in is (unless that one's website had already gone out: a Cancel while old Cloudflare versions are being deleted leaves it deployed, oldCloudflareVersions.never, on both computers): a run stopped before every website has gone out is never every destination deployed, writes no published stamp (the section keeps its “— Edited”), and the assistant is told the sentence for the destinations that did not get the site. A stop that lands once the last destination has finished stops nothing: there is no destination left to keep from the site, and the run ends as every destination deployed. The sentence is the one each app already says when a stop lands inside a destination: on the mac a stop between two destinations cannot land (its Cancel is not shown there), so the case that decided it is the stop during the second of two, where the mac says deployPartiallySucceeded naming the second. One sentence the mac says did change with this rule: stopped during the second of three, its deployPartiallySucceeded named only the second as not deployed, and now names the second and the third, since the third never got the site either (#1009's fourth review).",
       "howToRunACase": "Make a deploy run with one leg per entry of `legs`, each to a destination of that `type`, in order: deployed (finished, and it went out), stoppedDuring (finished, not deployed: the stop landed in it), notReached (never started). `stopped` is the run's own mark that the teacher stopped it. Then the run's outcome is every destination deployed exactly when `everyDestinationDeployed` (the published stamp's own rule), the destinations not deployed are the 1-based `notDeployedTo`, in order, and the sentence the assistant is told is the assist wording named by `told` (deployed, deployDidNotFinish, deployedToMultipleDestinations, deployPartiallySucceeded with the not-deployed destinations' names joined, deployToMultipleDestinationsDidNotFinish) for that course and section.",
       "cases": [
         {
@@ -69261,7 +71196,6 @@
           "buttonOpens": {
             "helpPage": "models-3d"
           },
-          "waitsFor": "#691",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a 3D model on a page"
@@ -69807,6 +71741,14 @@
             "why": "Statistical plots and their Help page are both there (#1093)."
           },
           {
+            "name": "a section of a technological design course",
+            "given": {
+              "course_code": "TDJ2O"
+            },
+            "expect": "showA3DModel",
+            "why": "3D models and their Help page are both there (#691)."
+          },
+          {
             "name": "Obsidian is not installed",
             "given": {
               "course_code": "MPM2D",
@@ -70287,7 +72229,7 @@
           "addAScienceSimulation": "a phet block",
           "letStudentsRunAProgram": "`codeRunner: true` in the page's settings and a python or swift block with the word run",
           "letStudentsChangeACircuit": "a circuit block, as #487 settles it",
-          "showA3DModel": "a 3D model, as #691 settles it",
+          "showA3DModel": "a 3d block, or a model’s file named as a picture is (modelFences.embeds)",
           "writeMusicStudentsCanHear": "an abc or music-abc block (#679)",
           "putAVideoOnAPage": "an address that videoEmbeds makes a player of",
           "drawATimeline": "a mermaid block whose diagram is a timeline"
@@ -70343,6 +72285,26 @@
             "page": "```functionplot\ny = x^2\n```\n",
             "expect": [],
             "why": "Another kind of block, not a statistical plot."
+          },
+          {
+            "name": "a 3D model's block",
+            "page": "```3d\nfile: phone-stand.stl\n```\n",
+            "expect": [
+              "showA3DModel"
+            ]
+          },
+          {
+            "name": "a 3D model named as a picture is",
+            "page": "Text.\n\n![[phone-stand.stl]]\n",
+            "expect": [
+              "showA3DModel"
+            ]
+          },
+          {
+            "name": "a link to a 3D model",
+            "page": "[[phone-stand.stl]]\n",
+            "expect": [],
+            "why": "Students cannot turn it on the page."
           },
           {
             "name": "a program students can run",
@@ -70460,5 +72422,480 @@
       ]
     },
     "higFollowed": "Popovers, Best practices (read 2026-12-25): \"Show one popover at a time.\" and \"If you need to show a new popover, close the open one first.\": 237.1. \"People can unintentionally dismiss a nonmodal popover by clicking or tapping outside its bounds.\": 237.2. TipKit, Highlighting app features: \"Invalidate the tip after a person uses the feature.\": 237.3."
+  },
+  "githubPages": {
+    "note": "GitHub Pages as the third place to deploy a class website (#669). The owner's rulings: 2026-11-13 (public files accepted; one fresh copy each deploy, no growing history; a pasted token; one repository a section, made by Plantoir; input by the box above Run) and 303 of 2026-12-28 (page thirty-nine: 1a, 2a, 3a, 4a, 5a) and 304 (page forty-one: 5a, 6a, 7c, 8a). The sentences under words are that page's, letter for letter, except the parts listed in notOnThePage. Measured 2026-12-28 on a test account; documentation/07-deployment.md -> \"GitHub Pages (#669)\" says what was measured, what was only read, and what was rejected. scripts/test_github_pages.py runs every case here that the shared Python decides.",
+    "destination": {
+      "type": "github_pages",
+      "target": "github",
+      "name": "GitHub Pages",
+      "service": "GitHub",
+      "rule": "type is what course_config.json holds (deploy_target, additional_deploy_targets); target is what the launchers take (--target github); name is the entry in Deploy to and under Also deploy to, for redundancy, and the heading in Settings ▸ Deploying; service fills {service} and {host} in deployTokens.words, deployTokens.accountRow and undo.deployStep.words. Third in the list: app-rules.json -> publishingDestinations.pickerOrder. A new course still starts on Cloudflare Pages.",
+      "noAccountID": "GitHub Pages needs a token and nothing else: no Account ID row, and no 'on this account' check."
+    },
+    "words": {
+      "caption": "Free. The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+      "captionShown": "One grey line under the choice wherever GitHub Pages is chosen, in Course Settings and in New Course, and under its switch in Also deploy to, for redundancy, exactly where Cloudflare Pages has cloudflareCaption (ruling 303.2).",
+      "publicFiles": "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+      "sheetTitle": "Add your GitHub token",
+      "sheetExplanation": [
+        "GitHub keeps each class website in a repository, its word for a folder of files. This token lets Plantoir make them for you.",
+        "The website’s files can be seen by anyone on GitHub. A page you hide later may still be found there.",
+        "This token can also read, change or delete any other repository you own, private ones too. Keep it private, as you would a password."
+      ],
+      "sheetExplanationShown": "Three paragraphs, in this order, above the steps.",
+      "sheetSteps": [
+        "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
+        "Under “Repository access”, choose “All repositories”.",
+        "Choose “Generate token”.",
+        "Copy the long code GitHub shows you before you leave that page.",
+        "Paste it below."
+      ],
+      "sheetFirstStepWhenItEndsInJune": "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date next June. After that date, deploys stop until you make a new token.",
+      "sheetLinkTitle": "Open GitHub’s token page, filled in",
+      "sheetFieldLabel": "GitHub token",
+      "sheetPlaceholderOnAMac": "Paste it here",
+      "saveGreyUntil": "Save is grey while the box is empty or holds only spaces, tabs or line breaks (saveCases). What a paste may look like after that is deployTokens.paste, as for the other two.",
+      "tenMinutes": "A page opened just before this deploy may show its old version for up to 10 minutes.",
+      "tenMinutesShown": "One quiet line in a finished deploy, under the website check's line (ruling 296.3), or under the address while that check has not ended or has nothing to say. For a GitHub Pages leg only, and never after a section's first deploy: shown exactly when `before` in the leg's PLANTOIR_DEPLOY_REPLACED: line is not null (tenMinutesCases)."
+    },
+    "saveCases": [
+      {
+        "box": "",
+        "save": false
+      },
+      {
+        "box": "  \n\t",
+        "save": false
+      },
+      {
+        "box": "github_pat_11EXAMPLE",
+        "save": true
+      }
+    ],
+    "tenMinutesCases": [
+      {
+        "name": "a second deploy",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":\"1f0c\",\"after\":\"2a1d\"}",
+        "shown": true
+      },
+      {
+        "name": "the first deploy: there is no old page to see",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":null,\"after\":\"2a1d\"}",
+        "shown": false
+      },
+      {
+        "name": "what was there before could not be kept, but something was",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"quill/ics3u-s1-2026-quillfeather\",\"before\":\"unknown\",\"after\":\"2a1d\"}",
+        "shown": true
+      },
+      {
+        "name": "another service has no such line",
+        "line": "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"s\",\"before\":\"a\",\"beforeCreated\":null,\"after\":\"b\"}",
+        "shown": false
+      }
+    ],
+    "token": {
+      "kind": "GitHub's fine-grained personal access token (ruling 303.3), over all of the teacher's repositories, so that Plantoir can make one for each section.",
+      "permissions": {
+        "administration": "write",
+        "contents": "write",
+        "pages": "write"
+      },
+      "whyEach": "administration makes a repository, contents puts the website's files in it, pages serves it as a website (docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens). Administration over all repositories also lets the token delete any of them, which the steps say.",
+      "link": {
+        "rule": "The address the sheet's link opens: base, then ?, then name=value pairs in this order joined by &. expires_in is the days from the teacher's today to endDate, by the computer's own calendar. GitHub takes 1 to 366. There is no parameter for All repositories, which is why step 2 exists. Read 2026-12-28 at docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens; not yet opened by a person.",
+        "base": "https://github.com/settings/personal-access-tokens/new",
+        "parameters": [
+          [
+            "name",
+            "Class%20websites"
+          ],
+          [
+            "expires_in",
+            "{days}"
+          ],
+          [
+            "administration",
+            "write"
+          ],
+          [
+            "contents",
+            "write"
+          ],
+          [
+            "pages",
+            "write"
+          ]
+        ],
+        "endDate": "The next 31 July that is at least 60 days away, and never more than 366 days away: a token made in June, July or August belongs to the school year about to start. Ruling 304.6.",
+        "endsInJune": "When endDate falls in June, which is a token made from 2 June to the end of June, it ends before the last classes, so the first step is words.sheetFirstStepWhenItEndsInJune in place of the first of words.sheetSteps. Ruling 304.6. Not on 1 June (it ends on 31 July), nor on 30 June of a year with no 29 February before the next June (it ends on 1 July).",
+        "cases": [
+          {"today": "2026-12-28", "days": 215, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2026-06-30", "days": 366, "ends": "2027-07-01", "endsInJune": false},
+          {"today": "2027-06-01", "days": 60, "ends": "2027-07-31", "endsInJune": false},
+          {"today": "2027-06-02", "days": 366, "ends": "2028-06-02", "endsInJune": true},
+          {"today": "2027-06-15", "days": 366, "ends": "2028-06-15", "endsInJune": true},
+          {"today": "2027-06-30", "days": 366, "ends": "2028-06-30", "endsInJune": true},
+          {"today": "2027-07-01", "days": 366, "ends": "2028-07-01", "endsInJune": false},
+          {"today": "2027-07-31", "days": 366, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-08-01", "days": 365, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2027-09-07", "days": 328, "ends": "2028-07-31", "endsInJune": false},
+          {"today": "2028-06-02", "days": 366, "ends": "2029-06-03", "endsInJune": true}
+        ],
+        "example": "https://github.com/settings/personal-access-tokens/new?name=Class%20websites&expires_in=215&administration=write&contents=write&pages=write"
+      },
+      "savedAs": {
+        "mac": "Keychain service containerized-quartz-github",
+        "windows": "Credential Manager target containerized-quartz-github",
+        "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only: the website build it starts is not given it, nor Netlify's or Cloudflare's token"
+      },
+      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token without the three permissions is found at the first deploy (failures.tokenCannotDoThis).",
+      "belongsTo": "A token reaches a section's website when the account it signs in as is the `owner` in that section's record (capitals ignored). NOT by asking for the repository: a public one answers anybody's token.",
+      "endDateNotRead": "Nothing is shown of the token's end date after it is saved: Settings says \"Connected to GitHub.\", as Netlify's does (page thirty-nine: whether GitHub tells Plantoir is not known)."
+    },
+    "greyedWithoutAToken": {
+      "rule": "deployTokens.deployGreyed as it stands, with {service} GitHub: while GitHub Pages is a destination of the course and no GitHub token is saved, Deploy, a deploy set for later and an assistant's deploy are grey, and the banner is tokenMissing. After a refusal GitHub is remembered as the other two are, under githubTokenNotWorking.",
+      "banner": [
+        "Plantoir needs your GitHub token to deploy.",
+        "Add it in Settings."
+      ],
+      "undo": "undo.deployStep.greyed's own lines, {host} GitHub. An Undo or Redo of a GitHub leg is also grey when the kept copy is gone (undoDeploy.greyedWhenTheKeptCopyIsGone)."
+    },
+    "repository": {
+      "rule": "One public repository a section, in the teacher's own account, made at the section's first deploy and named as a Cloudflare Pages project is (course, section, year and surname in small letters, at most 58 characters; the surname is asked once, as for the others). Nothing else is asked, unless that name is taken (nameTaken). Record: file-formats.json -> firstDeployMarkers.",
+      "onlyOnesPlantoirMade": "Plantoir changes only a repository named in the section's own record AND still carrying the number (id) GitHub gave it when Plantoir made it. A name that is taken is never gone on with, unlike a Cloudflare project of the same name: the teacher is asked for another (nameTaken). A recorded repository that is gone from the account is made again under the same name.",
+      "address": "<account>.github.io/<repository>/",
+      "addressRule": "The account in small letters. Shown to a teacher without https:// and without the last slash, as the other services' addresses are.",
+      "addressCases": [
+        {
+          "owner": "quill",
+          "repository": "ics3u-s1-2026-quillfeather",
+          "address": "quill.github.io/ics3u-s1-2026-quillfeather"
+        },
+        {
+          "owner": "Quill-Feather",
+          "repository": "mcv4u-s2-2026-quillfeather",
+          "address": "quill-feather.github.io/mcv4u-s2-2026-quillfeather"
+        }
+      ],
+      "branch": "site",
+      "commit": "One commit with no parent, by \"Plantoir <noreply@plantoir.app>\", never the teacher's name or address, with the message \"Class website\" (an Undo's one page: \"Plantoir one page\").",
+      "alsoSent": [
+        ".nojekyll",
+        ".plantoir-version"
+      ],
+      "alsoSentWhy": ".nojekyll, empty: without it every name starting with _ or . is a 404 (measured). .plantoir-version names the version, so a deploy can see the new one arrive.",
+      "neverSent": [
+        "_headers",
+        "_redirects"
+      ]
+    },
+    "links": {
+      "rule": "The website is served from /<repository>/, not from the top of its address, so a link typed from the top (/Curriculum/...) misses. As the files are sent, and never in the built site on the disk, each such link in a page (href, src, poster, data) that names something in THIS website is given /<repository> in front. Anything else is left exactly as typed. Only GitHub Pages does this.",
+      "repository": "ics3u-s1",
+      "built": [
+        "index.html",
+        "Curriculum/About-These-Expectations.html",
+        "Media/map.png",
+        "Concepts/index.html"
+      ],
+      "cases": [
+        {
+          "link": "/Curriculum/About-These-Expectations",
+          "sent": "/ics3u-s1/Curriculum/About-These-Expectations",
+          "why": "The example course's footer, on every page (measured: 404)."
+        },
+        {
+          "link": "/Curriculum/About-These-Expectations#a1",
+          "sent": "/ics3u-s1/Curriculum/About-These-Expectations#a1"
+        },
+        {
+          "link": "/Media/map.png",
+          "sent": "/ics3u-s1/Media/map.png"
+        },
+        {
+          "link": "/Concepts/",
+          "sent": "/ics3u-s1/Concepts/"
+        },
+        {
+          "link": "/",
+          "sent": "/ics3u-s1/"
+        },
+        {
+          "link": "/ics3u-s1/Media/map.png",
+          "sent": "/ics3u-s1/Media/map.png",
+          "why": "Already right."
+        },
+        {
+          "link": "/Not-A-Page",
+          "sent": "/Not-A-Page",
+          "why": "Nothing of this website's."
+        },
+        {
+          "link": "./Concepts/",
+          "sent": "./Concepts/"
+        },
+        {
+          "link": "//example.com/Media/map.png",
+          "sent": "//example.com/Media/map.png"
+        },
+        {
+          "link": "https://example.com/",
+          "sent": "https://example.com/"
+        }
+      ]
+    },
+    "limits": {
+      "largestFile": {
+        "bytes": 104857600,
+        "words": "100 MB",
+        "source": "GitHub's documented limit, and measured 2026-12-28: a 101 MB file was refused and the whole deploy with it; a 33 MB file was served whole."
+      },
+      "largestWebsite": {
+        "bytes": 1073741824,
+        "words": "1 GB",
+        "source": "GitHub's documented limit (docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits, read 2026-12-28). Not measured."
+      },
+      "notChecked": "Documented, soft, and not looked at by Plantoir: 100 GB of visits a month, and 10 builds an hour for one website.",
+      "rule": "Both are looked at before anything is sent. A file over the limit is named (failures.fileTooLarge). It is NOT a row in the Problems tab: sectionProblems.deployRefusals is Cloudflare's."
+    },
+    "waiting": {
+      "rule": "A deploy is finished when visitors are given the new version, not when it has been sent: only then is \"Your website is live.\" true, and only then can the website check (ruling 296) look at it. The website's own .plantoir-version is asked for until it names this version; GitHub's record of its work (GET /repos/{owner}/{repo}/pages/builds/latest) is asked beside it, so a failure is known at once.",
+      "askEverySeconds": 2,
+      "giveUpAfterSeconds": 720,
+      "why": "Measured 30 to 58 seconds, fourteen times. GitHub ends a deploy of its own after 10 minutes (its documented limit), so at 12 minutes no answer is coming."
+    },
+    "progress": {
+      "note": "What deploy.py prints, in order, for the apps' milestones (app-rules.json -> milestones is regenerated from the Mac app, which adds them). {made} is one of the two repository lines.",
+      "making": " Making this section's repository on GitHub…",
+      "ready": " GitHub repository ready: {repository}",
+      "existing": " Using this section's existing GitHub repository: {repository}",
+      "madeAgain": "⚠️ This section's repository, {repository}, was no longer on GitHub, so it has been made again.",
+      "keeping": " Keeping a copy of the website this deploy replaces…",
+      "notKept": "⚠️ The website this deploy replaces could not be copied, so this deploy cannot be undone.",
+      "uploading": " Uploading the built site to GitHub…",
+      "waiting": " Waiting for GitHub to put the new version up. This takes about a minute…",
+      "live": " Live URL: https://{address}/",
+      "done": "✅ Deploy complete."
+    },
+    "failures": {
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
+      "tokenMissing": {
+        "lines": [
+          "❌ No GitHub token was given to this deploy, so nothing was deployed.",
+          "   The token has probably not been added on this computer yet, or it was removed.",
+          "   In Settings ▸ Deploying, choose Add Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "tokenRefused": {
+        "lines": [
+          "❌ GitHub did not accept your token, so nothing was deployed.",
+          "   The token has probably reached its end date, or it was deleted on GitHub.",
+          "   In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "tokenCannotDoThis": {
+        "lines": [
+          "❌ Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
+          "   “All repositories” was probably not chosen when the token was made.",
+          "   In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again."
+        ]
+      },
+      "anotherAccount": {
+        "lines": [
+          "❌ This section's website belongs to the GitHub account {owner}, so nothing was deployed.",
+          "   Your token is for another GitHub account, {account}.",
+          "   Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
+        ]
+      },
+      "nameTaken": {
+        "lines": [
+          "❌ Your GitHub account already has a repository named {repository} that Plantoir has no record of making, so nothing was deployed.",
+          "   Plantoir never changes a repository it did not make.",
+          "   Leave that repository as it is: it may hold your own work. To deploy this section now, choose another place in Course Settings, under Deploying."
+        ]
+      },
+      "fileTooLarge": {
+        "lines": [
+          "❌ Some files are too large for GitHub Pages, so nothing was deployed.",
+          "   GitHub refuses any single file bigger than 100 MB. These are bigger:"
+        ],
+        "after": [
+          "   Make each one smaller, or take it out of the course. Then choose Deploy again."
+        ]
+      },
+      "websiteTooLarge": {
+        "lines": [
+          "❌ This website is too large for GitHub Pages, so nothing was deployed.",
+          "   It is {size}, probably because of large files such as videos. GitHub allows 1 GB for each website.",
+          "   Make the largest files smaller, or take them out of the course. Then choose Deploy again."
+        ]
+      },
+      "tooManyRequests": {
+        "lines": [
+          "❌ GitHub is refusing more requests for now, so nothing was deployed.",
+          "   This usually means that many deploys were made close together.",
+          "   Wait an hour, then choose Deploy again."
+        ]
+      },
+      "didNotAnswer": {
+        "lines": [
+          "❌ GitHub did not answer, so nothing was deployed.",
+          "   This computer may be offline, or GitHub may be having trouble.",
+          "   Check your internet connection, then choose Deploy again."
+        ]
+      },
+      "didNotTakeIt": {
+        "lines": [
+          "❌ GitHub did not take the website, so nothing was deployed.",
+          "   GitHub may be having trouble. The reason it gave is in the details.",
+          "   Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        ]
+      },
+      "changedMeanwhile": {
+        "lines": [
+          "❌ This section's website was changed while this deploy was running, so nothing was deployed.",
+          "   Another deploy of this section, perhaps from another computer, probably finished first.",
+          "   Choose Deploy again to put this version up instead."
+        ]
+      },
+      "couldNotPutItUp": {
+        "lines": [
+          "❌ GitHub has the new website but could not put it up.",
+          "   GitHub may be having trouble. The website still shows what it showed before.",
+          "   Wait a few minutes, then choose Deploy again."
+        ]
+      },
+      "sentButNotUp": {
+        "lines": [
+          "❌ This section's files are on GitHub, but the website could not be put up.",
+          "   GitHub may not have answered, or your token may not be allowed to do this.",
+          "   Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."
+        ]
+      },
+      "neverCameUp": {
+        "lines": [
+          "❌ GitHub has the new website, but had not put it up after {minutes} minutes.",
+          "   GitHub may be having trouble. The new version may still appear by itself.",
+          "   Look at the website later. If the new version is not there, choose Deploy again."
+        ]
+      },
+      "keptCopyGone": {
+        "lines": [
+          "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
+          "   Some of its files were probably deleted or changed outside Plantoir.",
+          "   Change the section's pages to what you want students to see, then choose Deploy."
+        ]
+      }
+    },
+    "failuresNotYetConfirmed": [
+      "tokenMissing",
+      "anotherAccount",
+      "fileTooLarge",
+      "websiteTooLarge",
+      "tooManyRequests",
+      "didNotTakeIt",
+      "changedMeanwhile",
+      "couldNotPutItUp",
+      "sentButNotUp",
+      "keptCopyGone"
+    ],
+    "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
+    "nameTaken": {
+      "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
+      "suggested": "The name that was taken, then -2, then -3 and so on (cases), at most 58 characters. A name the teacher typed that is taken too starts again from that name at -2.",
+      "cases": [
+        {
+          "name": "the first time",
+          "tried": [
+            "ics3u-s1-2026-quillfeather"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-2"
+        },
+        {
+          "name": "the suggestion is taken too",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "ics3u-s1-2026-quillfeather-2"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-3"
+        },
+        {
+          "name": "another name was typed, and is taken",
+          "tried": [
+            "ics3u-s1-2026-quillfeather",
+            "maple-ics3u"
+          ],
+          "suggested": "maple-ics3u-2"
+        },
+        {
+          "name": "a year at the end is not counted up",
+          "tried": [
+            "ics3u-s1-2026"
+          ],
+          "suggested": "ics3u-s1-2026-2"
+        },
+        {
+          "name": "58 characters already",
+          "tried": [
+            "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-quill"
+          ],
+          "suggested": "ics3u-s1-2026-quillfeather-quillfeather-quillfeather-qui-2"
+        }
+      ],
+      "handed": "PLANTOIR_QUESTION: repositoryNameConflict {\"taken\": \"<name>\", \"suggested\": \"<name>\"} on a line of its own, then the prompt `question` with [<suggested>] after it (app-rules.json -> scriptQuestions, credentialPrompts). The app sends one line: the name in the box. An empty line takes the suggestion; small letters, digits and hyphens are made of anything else, as for Netlify. q, or the end of the input, stops the deploy with `cancelled` and exit 1.",
+      "question": "Choose a different GitHub repository name (or 'q' to cancel)",
+      "cancelled": "❌ No other name was chosen, so nothing was deployed.",
+      "unattended": "With --non-interactive, or with nobody at a terminal, nothing is asked and nothing is made: exit 3, as for every other question (app-rules.json -> launcherFlags.nonInteractive). The suggestion is never taken by itself.",
+      "sheet": {
+        "title": "Website Address Already Taken",
+        "explanation": "You already have a repository with that name on GitHub.",
+        "steps": [
+          "Add a number suffix (such as -2, pre-filled below).",
+          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Use only lowercase letters, numbers, and hyphens."
+        ],
+        "fieldLabel": "Website address",
+        "fieldHolds": "the `suggested` of the line",
+        "button": "Continue",
+        "cancelButton": "Cancel",
+        "approved": "title, explanation, fieldLabel and both buttons are page forty-one's drawing 7c. The page left the steps out: these are the Netlify sheet's, with -2 for -01, not yet confirmed."
+      }
+    },
+    "undoDeploy": {
+      "rule": "Page thirty-nine, 'Undo Deploy on GitHub Pages: nothing to choose': each deploy replaces everything on GitHub, so Plantoir keeps the earlier website on the teacher's computer, as for a deploy to a folder, and sends it again. It is a website op like the other two (undo.deployStep.websiteOp), with a copy kept beside it.",
+      "keeping": "A deploy the app records as a step passes --keep-replaced-in <folder>, a folder of its own in the held place exactly as a folder leg's keptIn (one folder a leg; pruned for good when its step leaves the list). Before anything is replaced, deploy.py puts there <version>.json (the earlier version's whole list of files) and files/<id> (the bytes of each file the new version does not have). A version somebody changed by hand on GitHub (a file added there) is replaced like any other (the ruling of 2026-11-13: each deploy replaces everything) and kept like any other: `before` then names Plantoir's own version of the same files, which Undo sends. Without the flag nothing is kept, and `before` is \"unknown\" when a website was there. A copy that could not be made does not stop the deploy: progress.notKept is printed and `before` is \"unknown\".",
+      "op": "target website:<course>/section<N>/github_pages; before and after {repository, version}, from PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"github_pages\",\"repository\":\"<owner>/<name>\",\"before\":<version|null|\"unknown\">,\"after\":<version>}; and keptIn, the folder. A version is a git commit id, 40 of 0-9a-f. A version sent again has the SAME id, so 'the live version equals after' means what it means for the other two.",
+      "liveVersion": "GET https://api.github.com/repos/<owner>/<name>/git/ref/heads/site -> object.sha",
+      "undo": "deploy.sh|deploy.ps1 <course> <section> --target github --put-back-version <before> --replacing <after> --keep-replaced-in <keptIn>. The version it takes down is kept in the same folder first, so Redo is the same command with the two versions exchanged. Nothing is built or asked.",
+      "answer": "One line, PLANTOIR_PUT_BACK: {\"destination\":\"github_pages\",\"repository\":\"<owner>/<name>\",\"version\":\"<version>\",\"served\":true}, and exit 0. served is false when GitHub has the version and had not put it up in the time of `waiting`: the Undo is done all the same.",
+      "exitCodes": {
+        "0": "put back",
+        "1": "not put back, nothing changed: the alert hostDidNotAnswer",
+        "4": "the website shows another version than --replacing: the alert changedSince",
+        "5": "the kept copy is gone or was changed: nothing changed"
+      },
+      "firstDeploy": "before null: the one page stands in, by --one-page with --target github, as for Cloudflare Pages (live when it ends). Pass --keep-replaced-in with it, so that Redo can bring the class website back.",
+      "greyedWhenTheKeptCopyIsGone": "As a folder leg's kept file gone or changed in keptIn greys the step, Undo and Redo both, <version>.json or a files/<id> missing greys this one.",
+      "redoAfterAnUndoOfTheUndo": "Nothing extra: the folder holds both versions' lists and each file only one of them has.",
+      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after the same two checks as a deploy, in this order: the account the token signs in as (GET /user, login) is the record's owner, capitals ignored, and GET /repos/<owner>/<name> gives the record's id. Either one failing deletes nothing and is the alert for a website that was not deleted. A repository that is gone (404) counts as deleted, once the account is right. The new record and last year's kept one are compared by id, never by name: the same id, or no kept record, asks nothing (removingTheWebsiteCases). ONLY when the teacher chooses Delete Website in that question, as for the other two: ruled 2026-12-16 (2026-12-12-RULINGS-pm, Round 22 number 1; what is said when it fails, Round 35 number 1), and built as DELETE /sites/{id} for Netlify and DELETE .../pages/projects/{name} for Cloudflare Pages (UndoNewWebsiteAfterRollOver and UndoWebsiteHost, Swift and C#). {host} in undoRollOverNewWebsiteNotDeletedMessage is GitHub. Plantoir deletes a repository nowhere else.",
+      "removingTheWebsiteCases": [
+        {"name": "the new website, by its own token", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "a token of another account deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "someone-else", "github": {"status": 404}, "expect": "notDeleted"},
+        {"name": "a repository of the same name with another number deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 12}, "expect": "notDeleted"},
+        {"name": "already gone from the record's own account", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 404}, "expect": "countsAsDeleted"},
+        {"name": "both records name one repository, renamed or not: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 7}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 7}, "expect": "notOffered"},
+        {"name": "the same name with two numbers is two websites", "newRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "no record kept of last year's website: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": null, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "notOffered"}
+      ]
+    },
+    "notOnThePage": [
+      "words.caption for New Course is the page's Course Settings line",
+      "progress: every line but waiting (page forty-one, 5a)",
+      "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
+      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
+      "undoDeploy.exitCodes 5 has no approved sentence of its own"
+    ]
   }
 }

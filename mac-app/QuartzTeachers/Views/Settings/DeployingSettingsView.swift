@@ -23,7 +23,7 @@ import SwiftUI
 /// websites too) and Remove Token. `DeployTokenRows` draws them and
 /// `DeployTokenPanel` asks `deploy.sh --token`; the app never reads the
 /// token itself. Cloudflare comes first, the one Plantoir recommends, then
-/// Netlify (#1129).
+/// Netlify (#1129), then GitHub Pages (#669).
 ///
 /// **Stopping (#988).** Above them, whether stopping a running deploy or a
 /// share of unit plans asks first (`StopQuestionSettingsSection`).
@@ -44,6 +44,9 @@ struct DeployingSettingsView: View {
 
     /// The Cloudflare token's part of the pane (#696).
     @State var cloudflareToken: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+
+    /// The GitHub token's part of the pane (#669).
+    @State var githubToken: DeployTokenPanel = DeployTokenPanel(destination: .github)
 
     /// The Settings window this pane is in, so its closing commits what was
     /// typed (#899 eve-a) and no other window's closing does.
@@ -110,6 +113,12 @@ struct DeployingSettingsView: View {
             } header: {
                 Text(DeployTokenWording.sectionHeaderNetlify)
             }
+
+            Section {
+                DeployTokenRows(panel: githubToken)
+            } header: {
+                Text("GitHub Pages")
+            }
         }
         .formStyle(.grouped)
         .sheet(isPresented: $isShowingAccountHelp) {
@@ -127,10 +136,10 @@ struct DeployingSettingsView: View {
                 }
             )
         }
-        // Each token is checked when the pane opens: two small requests, and
+        // Each token is checked when the pane opens: small requests, and
         // the pane is opened on purpose. Never cleared from here.
         .task {
-            await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])
+            await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken, githubToken])
         }
         .onDisappear {
             commitTheAccountID()

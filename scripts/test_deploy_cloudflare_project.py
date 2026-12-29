@@ -417,7 +417,8 @@ class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
              mock.patch.object(deploy, "deploy_to_cloudflare", fake_upload), \
              mock.patch.object(deploy, "ensure_base_url_and_rebuild", lambda *arguments: None), \
              redirect_stdout(io.StringIO()):
-            return deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", "Testing")
+            replaced, _ = deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", "Testing")
+            return replaced
 
     def test_a_first_publish_uploads_only_once_cloudflare_knows_the_project(self):
         fake = FakeCloudflare(existing=set(), upload_refusals=3)

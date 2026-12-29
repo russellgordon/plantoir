@@ -218,7 +218,9 @@ public sealed class LauncherRunner : ILauncherRunner
             // Waited for, so its lease files can go; the bound is for a program Windows cannot end.
             try { if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(15_000); } } catch { }
             task.Finished(ActivityTrail.StoppedBeforeItFinished);
-            return new LaunchOutcome(false, "This was stopped before it finished.");
+            // With its replaced lines: a deploy stopped once its website had
+            // gone out is judged by them (#1136, UndoDeployRecord.WebsiteWentOut).
+            return new LaunchOutcome(false, "This was stopped before it finished.", DeployReplacedLines: capture.DeployReplacedLines);
         }
         task.Finished(ActivityTrail.HeadlessOutcome(process.ExitCode));
 

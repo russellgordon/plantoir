@@ -38,9 +38,12 @@ import page_visibility
 import page_features
 import figures
 import geogebra
+import github_pages
+import models
 import kept_downloads
 import pasted_frames
 import phet
+import music
 import swift_blocks
 import section_problems
 import site_said
@@ -165,9 +168,11 @@ def resolve_section_domain(course_dir: Path, config: dict, section_number: int) 
       0. The address deploy.py's own rebuild is for (DEPLOY_BASE_URL_VARIABLE)
       1. Advanced custom domain in course_config.json
       2. The PRIMARY destination's site marker: .cloudflare_sites/sectionN.json
-         for a course that deploys to Cloudflare Pages, else
-         .netlify_sites/sectionN.json (or legacy .netlify_site.json)
-      3. The other service's marker
+         for a course that deploys to Cloudflare Pages, .github_sites/sectionN.json
+         for GitHub Pages, else .netlify_sites/sectionN.json (or legacy
+         .netlify_site.json)
+      3. Another service's marker: Netlify's or Cloudflare's, never GitHub's,
+         whose address has a folder in it that a site elsewhere does not
     Returns empty string if not yet published / no domain assigned.
     """
     section_key = f"section{section_number}"
@@ -270,8 +275,15 @@ def resolve_section_domain(course_dir: Path, config: dict, section_number: int) 
                 pass
         return ""
 
-    if custom_domains.primary_destination_type(config) == "cloudflare_pages":
+    def github_marker_domain() -> str:
+        record = github_pages.load_record(course_dir, section_number)
+        return clean_base_url(record.get("address")) if record else ""
+
+    primary = custom_domains.primary_destination_type(config)
+    if primary == "cloudflare_pages":
         order = (cloudflare_marker_domain, netlify_marker_domain)
+    elif primary == "github_pages":
+        order = (github_marker_domain, netlify_marker_domain, cloudflare_marker_domain)
     else:
         order = (netlify_marker_domain, cloudflare_marker_domain)
     for marker_domain in order:
@@ -1809,6 +1821,8 @@ def _wire_transformers_index(index_ts: Path) -> None:
                          ("PlantoirPictureSizes", "./plantoirPictureSizes"),
                          ("PlantoirGeoGebra", "./plantoirGeoGebra"),
                          ("PlantoirPhet", "./plantoirPhet"),
+                         ("PlantoirMusic", "./plantoirMusic"),
+                         ("PlantoirModels", "./plantoirModels"),
                          ("PlantoirVideo", "./plantoirVideo")):
         if f"export {{ {name} }}" in text:
             continue
@@ -1950,6 +1964,56 @@ def _wire_phet_transformer(config_ts: Path) -> None:
         print("⚠️ Could not add the science simulations: the site's settings have changed shape.")
         return
     text = text[:at] + "\n" + indent + "Plugin.PlantoirPhet()," + text[at:]
+    config_ts.write_text(text, encoding="utf-8")
+
+
+def _wire_models_transformer(config_ts: Path) -> None:
+    """Put the 3D models' transformer (#691) straight AFTER the tunes' and so
+    before the self-check quizzes', for GeoGebra's reason: a model in a
+    question is a finished figure when the quiz transformer packages it.
+    Anchored on PlantoirMusic, wired before it in wire_quartz_additions.
+    Idempotent."""
+    text = config_ts.read_text(encoding="utf-8")
+    if "Plugin.PlantoirModels(" in text:
+        return
+    anchor = "Plugin.PlantoirMusic(),"
+    if text.count(anchor) != 1:
+        print("⚠️ Could not add the 3D models: the site's settings have changed shape.")
+        return
+    at = text.index(anchor) + len(anchor)
+    line_start = text.rfind("\n", 0, text.index(anchor)) + 1
+    indent = text[line_start:text.index(anchor)]
+    if indent.strip():
+        print("⚠️ Could not add the 3D models: the site's settings have changed shape.")
+        return
+    text = text[:at] + "\n" + indent + "Plugin.PlantoirModels()," + text[at:]
+    config_ts.write_text(text, encoding="utf-8")
+
+
+def _wire_music_transformer(config_ts: Path) -> None:
+    """Put the tunes' transformer (#679) straight AFTER the PhET
+    simulations' and so before the self-check quizzes', for GeoGebra's
+    reason: a tune in a question is a finished figure when the quiz
+    transformer packages the question (and the quizzes' reader finds a
+    tune inside a choice as a plantoirMusic node, and refuses the quiz,
+    musicFences.quizzes), and its html stage runs before the quizzes', where
+    a tune inside a choice is still found by the choice's class, which the
+    quizzes' markdown stage has already given it. Anchored on PlantoirPhet,
+    wired before it in wire_quartz_additions. Idempotent."""
+    text = config_ts.read_text(encoding="utf-8")
+    if "Plugin.PlantoirMusic(" in text:
+        return
+    anchor = "Plugin.PlantoirPhet(),"
+    if text.count(anchor) != 1:
+        print("⚠️ Could not add the tunes: the site's settings have changed shape.")
+        return
+    at = text.index(anchor) + len(anchor)
+    line_start = text.rfind("\n", 0, text.index(anchor)) + 1
+    indent = text[line_start:text.index(anchor)]
+    if indent.strip():
+        print("⚠️ Could not add the tunes: the site's settings have changed shape.")
+        return
+    text = text[:at] + "\n" + indent + "Plugin.PlantoirMusic()," + text[at:]
     config_ts.write_text(text, encoding="utf-8")
 
 
@@ -2434,7 +2498,8 @@ def wire_quartz_additions(output_dir: Path) -> None:
     straight after the figures' and so before the quizzes'; export, script
     and styles ride as the quizzes' do), the PhET simulations' one (#674:
     its transformer straight after GeoGebra's; export, script and styles
-    ride the same way), the task boxes' one (#519: its transformer after
+    ride the same way), the tunes' one (#679: its transformer straight
+    after PhET's; the same way again), the task boxes' one (#519: its transformer after
     the quizzes'; export, script and styles ride as the quizzes' do), the
     picture sizes' one (#612: its transformer after the task boxes'; its
     export rides the transformers index, and its one style rule rides the
@@ -2467,6 +2532,8 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz.config.ts", _wire_quizzes_transformer),
         (output_dir / "quartz.config.ts", _wire_geogebra_transformer),
         (output_dir / "quartz.config.ts", _wire_phet_transformer),
+        (output_dir / "quartz.config.ts", _wire_music_transformer),
+        (output_dir / "quartz.config.ts", _wire_models_transformer),
         (output_dir / "quartz.config.ts", _wire_tasks_transformer),
         (output_dir / "quartz.config.ts", _wire_picture_sizes_transformer),
         (output_dir / "quartz.config.ts", _wire_video_transformer),
@@ -2696,6 +2763,78 @@ def _prepare_phet(content_root: Path, output_dir: Path, course_dir: Path, config
             stop = {"reason": "notReady", "missing": places or []}
         return {"counts": {phet.KIND: 0}, "problems": [], "notes": [], "simulations": 0, "shown": 0,
                 "downloaded": [], "fromBefore": [], "bytes": 0, "seconds": 0.0, "stop": stop}
+
+
+def _prepare_models(content_root: Path, output_dir: Path) -> dict:
+    """
+    3D models (#691; scripts/models.py), ALWAYS: every ```3d block on the
+    pages students can see (an embed of a model is one by now), by the gate's
+    own visibility rule, its file found and looked into, and handed to the
+    site. Never stops a build: if this cannot run, every block stays the text
+    it always was.
+    """
+    try:
+        pages = models.pages_students_see(
+            content_root, _is_draft,
+            lambda page: _place_in_the_course(page, content_root),
+            _vault_source_of, skip=_is_media_name)
+        return models.prepare(pages, output_dir, content_root)
+    except Exception as error:
+        print(f"⚠️ Could not prepare the 3D models: {error}")
+        shutil.rmtree(output_dir / "quartz" / models.WORKSPACE, ignore_errors=True)
+        return {"counts": {models.ENGINE: 0}, "problems": [], "notes": [], "models": 0, "shown": 0}
+
+
+def _prepare_music(content_root: Path, output_dir: Path, course_dir: Path,
+                   course_code: str, section_number) -> dict:
+    """
+    Tunes in ABC notation (#679; scripts/music.py), ALWAYS: every ```abc and
+    ```music-abc fence on the pages students can see, by the gate's own
+    visibility rule, drawn by abcjs, and each sound a tune with Play needs
+    found among the copies this computer keeps (keptDownloads, kind
+    `sounds`) or downloaded now and kept. Answers music.prepare's outcome;
+    when that says `stop`, the caller STOPS the build before Quartz runs
+    (musicFences.stop), as for PhET.
+
+    A fault in this pass ITSELF stops the build too when a page students can
+    see has a tune with Play (musicFences.stop.passFails, reason notReady),
+    for _prepare_phet's reason: a site that says it built with a Play button
+    that plays nothing is the fault the stop exists to prevent.
+    """
+    def list_pages():
+        return music.pages_students_see(
+            content_root, _is_draft,
+            lambda page: _place_in_the_course(page, content_root),
+            _vault_source_of, skip=_is_media_name)
+
+    try:
+        pages = list_pages()
+        kept_root = kept_downloads.root_for(course_dir)
+        return music.prepare(pages, output_dir, kept_root, course=course_code, section=section_number)
+    except Exception as error:
+        # The plain reason only, never a path and never Python's name for
+        # the fault (_prepare_phet's rule).
+        if isinstance(error, OSError) and error.strerror:
+            print(f"⚠️ Could not prepare the tunes ({error.strerror}).")
+        else:
+            print("⚠️ Could not prepare the tunes.")
+        shutil.rmtree(output_dir / "quartz" / music.WORKSPACE, ignore_errors=True)
+        shutil.rmtree(output_dir / "quartz" / "static" / music.SITE_FOLDER, ignore_errors=True)
+        places = music.places_after_a_failed_pass(list_pages, content_root)
+        stop = None
+        if places is None or places:
+            stop = {"reason": "notReady", "missing": places or []}
+        return {"counts": {music.ENGINE: 0}, "problems": [], "notes": [], "tunes": 0, "shown": 0,
+                "playable": 0, "sounds": [], "downloaded": [], "fromBefore": [], "bytes": 0,
+                "seconds": 0.0, "stop": stop}
+
+
+def _stop_for_music(outcome: dict, course_code: str, section_number) -> None:
+    """The stop musicFences.stop rules (#679): _stop_for_phet's, for sounds."""
+    print()
+    for line in music.stop_lines(outcome, course_code, section_number):
+        print(line)
+    sys.exit(1)
 
 
 def _stop_for_phet(outcome: dict, course_code: str, section_number) -> None:
@@ -12977,6 +13116,10 @@ def build_section_site(
     # copy, before any pass below reads the page's blocks. Not caught: a page
     # that could not be written would publish GeoGebra's adverts.
     pasted_frames.replace_in_the_builds_copy(content_root, skip=_is_media_name)
+    # A 3D model named as a picture is, ![[phone-stand.stl]] (#691), ALWAYS:
+    # its block, in the build's copy, for the pass below. Not caught, for the
+    # same reason: a page it could not write would hold a broken embed.
+    models.embeds_become_blocks_in_the_builds_copy(content_root, skip=_is_media_name)
     # Diagrams and graphs (#485 E1), ALWAYS: drawn and checked here, before
     # the checks, so a figure that cannot be drawn is said where every folder
     # problem is said.
@@ -12994,6 +13137,17 @@ def build_section_site(
     downloaded_marker = phet.downloaded_line(phet_here, course_code, section_number)
     if downloaded_marker is not None:
         print(downloaded_marker)
+    # Tunes (#679), ALWAYS, and the second pass that can STOP a build: a
+    # sound a tune with Play needs that is neither kept nor downloadable now
+    # (musicFences.stop). Before any check is said and before Quartz.
+    music_here = _prepare_music(content_root, output_dir, course_dir, course_code, section_number)
+    if music_here.get("stop"):
+        _stop_for_music(music_here, course_code, section_number)
+    downloaded_marker = music.downloaded_line(music_here, course_code, section_number)
+    if downloaded_marker is not None:
+        print(downloaded_marker)
+    # 3D models (#691), ALWAYS. Never stops a build: nothing is downloaded.
+    models_here = _prepare_models(content_root, output_dir)
     # Runnable code (#455), ALWAYS: which language engines this site carries.
     runner_pages_here = _count_runner_pages(content_root)
     # Runnable Swift (#493), ALWAYS: the programs the launcher compiled, into
@@ -13047,6 +13201,10 @@ def build_section_site(
         "geogebra_problems": geogebra.health_finding_facts(geogebra_here),
         # PhET simulations that cannot be shown (#674).
         "phet_problems": phet.health_finding_facts(phet_here),
+        # Problems with tunes (#679).
+        "music_problems": music.health_finding_facts(music_here),
+        # Problems with 3D models (#691).
+        "model_problems": models.health_finding_facts(models_here),
     }
     if health_facts["front_page_unreadable"]:
         front_line = _front_page_line(content_root)
@@ -13270,6 +13428,7 @@ def build_section_site(
     gated_counts = dict(print_pages_here["counts"])
     gated_counts.update(figures_here["counts"])
     gated_counts.update(geogebra_here["counts"])
+    gated_counts.update(models_here["counts"])
     gated_counts.update(runner_pages_here)
     # Mermaid (#566): only a site with a diagram students can see carries it.
     def say_diagrams(what, reason):

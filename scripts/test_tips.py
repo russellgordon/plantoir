@@ -20,11 +20,15 @@ Pure Python with no shell, so Windows runs it as well.
 """
 
 import json
+import os
 import re
 import unittest
 from pathlib import Path
 
+os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(Path(__file__).resolve().parent.parent / "contracts"))
+
 import markdown_code
+import models
 import page_features
 import plots
 
@@ -147,6 +151,8 @@ def held_by(page):
             held.add("drawATimeline")
     if plots.plots_on_page(page):
         held.add("showAStatisticalPlot")
+    if models.models_on_page(page) or models.embeds_on_page(page):
+        held.add("showA3DModel")
     for _ in markdown_code.matches_outside_code(re.compile(r"\\ce\{"), page):
         held.add("writeChemicalFormulas")
     video = re.compile(r"!\[[^\]]*\]\(https?://(?:www\.|player\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/")

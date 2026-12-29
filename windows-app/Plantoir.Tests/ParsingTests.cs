@@ -404,7 +404,7 @@ public class TaskMilestoneTests
     {
         // Same rule as folder publishing: a Cloudflare publish that said
         // "Connecting to Netlify…" would be naming the wrong company.
-        foreach (var list in new[] { TaskMilestones.DeployToCloudflare, TaskMilestones.BuildAndDeployToCloudflare })
+        foreach (var list in new[] { TaskMilestones.DeployToCloudflare, TaskMilestones.BuildAndDeployToCloudflare, TaskMilestones.DeployToGitHubPages, TaskMilestones.BuildAndDeployToGitHubPages })
             foreach (var milestone in list)
                 Assert.DoesNotContain("Netlify", milestone.Label, StringComparison.OrdinalIgnoreCase);
     }

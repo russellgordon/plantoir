@@ -402,6 +402,14 @@ class EveryQuestionRefusesUnderTheFlag(unittest.TestCase):
             self.assert_refused(result, "Paste Netlify token")
 
     @unittest.skipUnless(ON_A_MAC, "deploy.sh stops at 'This script targets macOS' first")
+    def test_the_github_token_question_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_working_folder(tmp)
+            result = run_launcher(folder, ["ICS3U", "1", "--image", "unused:tag",
+                                           "--target", "github", "--non-interactive"])
+            self.assert_refused(result, "Paste GitHub token")
+
+    @unittest.skipUnless(ON_A_MAC, "deploy.sh stops at 'This script targets macOS' first")
     def test_the_cloudflare_token_question_refuses(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = a_working_folder(tmp)
@@ -634,7 +642,7 @@ class ACourseCodeWithASpaceReachesDeployPyWhole(unittest.TestCase):
     `docker` standing in, so the script runs here, and `python3` writes down
     the arguments it was given, one per line."""
 
-    def arguments_for(self, target: str) -> list:
+    def arguments_for(self, target: str, more: str = "") -> list:
         text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
         start = text.index("docker exec $_EXEC_TTY \\\n  -e HOST_TZ_OFFSET")
         finish = text.index("\n  '", start) + len("\n  '")
@@ -648,7 +656,8 @@ class ACourseCodeWithASpaceReachesDeployPyWhole(unittest.TestCase):
             bin_folder = Path(scratch) / "bin"
             bin_folder.mkdir()
             (bin_folder / "python3").write_text(
-                '#!/bin/bash\nfor a in "$@"; do echo "$a"; done > "' + scratch + '/words"\n', encoding="utf-8")
+                '#!/bin/bash\nfor a in "$@"; do echo "$a"; done > "' + scratch + '/words"\n'
+                'printf %s "${GITHUB_PAGES_TOKEN-}" > "' + scratch + '/github-token"\n', encoding="utf-8")
             (bin_folder / "python3").chmod(0o755)
             program = "\n".join([
                 # Stands in for docker: every `-e NAME=value` pair is passed on,
@@ -664,6 +673,8 @@ class ACourseCodeWithASpaceReachesDeployPyWhole(unittest.TestCase):
                 'give_back_the_ready_turn() { :; }',
                 'COURSE_CODE="AP CALC"; SECTION_NUM="1"; TARGET="' + target + '"',
                 'NON_INTERACTIVE="false"; DIAGNOSE=""; TEAM_SLUG=""; CF_ACCOUNT=""; HOST_TZ_OFFSET=""',
+                'ONE_PAGE=""; KEEP_IN_THE_BUILDER=""; PUT_BACK_VERSION=""; REPLACING_VERSION=""',
+                more,
                 block,
                 'hand_the_token_to_the_builder "made-up-token"',
                 'handed="$DEPLOY_PAT_FILE"',
@@ -687,20 +698,33 @@ class ACourseCodeWithASpaceReachesDeployPyWhole(unittest.TestCase):
                 run.wait(timeout=30)
             self.assertFalse(still_running, "the stand-in left a process running")
             self.assertEqual(run.returncode, 0, err.decode("utf-8", "replace"))
+            self.assertEqual((Path(scratch) / "github-token").read_text(encoding="utf-8"),
+                             "made-up-token" if target == "github" else "")
             return (Path(scratch) / "words").read_text(encoding="utf-8").splitlines()
 
-    def test_netlify_and_cloudflare_both_get_the_course_whole(self):
-        for target in ["netlify", "cloudflare"]:
+    def test_every_service_gets_the_course_whole(self):
+        for target in ["netlify", "cloudflare", "github"]:
             with self.subTest(target=target):
                 words = self.arguments_for(target)
                 self.assertIn("--course", words, words)
                 self.assertEqual(words[words.index("--course") + 1], "AP CALC", words)
                 self.assertEqual(words[words.index("--section") + 1], "1", words)
-                if target == "cloudflare":
-                    self.assertIn("--target", words, "the Cloudflare line was not the one run")
-                    self.assertEqual(words[words.index("--target") + 1], "cloudflare", words)
+                self.assertNotIn("made-up-token", words)
+                if target != "netlify":
+                    self.assertIn("--target", words, f"the {target} line was not the one run")
+                    self.assertEqual(words[words.index("--target") + 1], target, words)
                 else:
                     self.assertNotIn("--target", words, words)
+
+    def test_an_undo_of_a_github_deploy_reaches_deploy_py(self):
+        """#669: the folder as one word, and both versions."""
+        kept = "/teaching/courses/_backups/a held place/one"
+        words = self.arguments_for("github", f'KEEP_IN_THE_BUILDER="{kept}"; PUT_BACK_VERSION="{"a" * 40}"; '
+                                             f'REPLACING_VERSION="{"b" * 40}"')
+        self.assertEqual(words[words.index("--keep-replaced-in") + 1], kept)
+        self.assertEqual(words[words.index("--put-back-version") + 1], "a" * 40)
+        self.assertEqual(words[words.index("--replacing") + 1], "b" * 40)
+        self.assertNotIn("--keep-replaced-in", self.arguments_for("github"))
 
 
 def run_token_mode_on_a_terminal(folder: Path, arguments: list, typed: bytes = b"\n"):
@@ -816,6 +840,7 @@ class EveryQuestionTheContractNamesIsDrivenHere(unittest.TestCase):
     DRIVEN_ABOVE = {
         "Fix course code to '<CODE>'? [Y/n]": "test_the_course_code_question_refuses",
         "Paste Netlify token": "test_the_netlify_token_question_refuses",
+        "Paste GitHub token": "test_the_github_token_question_refuses",
         "Paste Cloudflare token": "test_the_cloudflare_token_question_refuses",
         "Paste Cloudflare Account ID":
             "test_the_cloudflare_account_question_refuses_ON_THE_SCREEN",

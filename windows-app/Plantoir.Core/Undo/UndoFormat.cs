@@ -139,7 +139,10 @@ internal sealed record UndoOp
     /// <summary><c>folderDeploy</c> (#1071 D1b): the folder the deploy copied the website into, an absolute path.</summary>
     internal string? Destination { get; init; }
 
-    /// <summary><c>folderDeploy</c>: where the files the deploy replaced or removed are kept, one folder directly in the held place.</summary>
+    /// <summary>
+    /// <c>folderDeploy</c>, and a GitHub Pages leg's <c>external</c> (#669):
+    /// where what the deploy replaced is kept, one folder directly in the held place.
+    /// </summary>
     internal string? KeptIn { get; init; }
 
     /// <summary><c>folderDeploy</c>: every file kept in <see cref="KeptIn"/>, by its path in the destination, with its SHA-256.</summary>
@@ -1056,8 +1059,13 @@ internal static class UndoFormat
         List<string>? added = null;
         foreach (string folderKey in new[] { "destination", "keptIn", "keptFiles", "written", "added" })
         {
+            // A GitHub Pages leg keeps what it replaced too (#669): which web
+            // host may carry keptIn is UndoDeployStep.ShapeIsKnown's.
+            if (folderKey == "keptIn" && kind == UndoOp.External) continue;
             if (element.TryGetProperty(folderKey, out _) && kind != UndoOp.FolderDeploy) readable = false;
         }
+        if (kind == UndoOp.External && element.TryGetProperty("keptIn", out _)
+            && (!OptionalString(element, "keptIn", out keptIn) || keptIn is null)) readable = false;
         if (kind == UndoOp.FolderDeploy)
         {
             if (!OptionalString(element, "destination", out destination)) readable = false;
@@ -1188,7 +1196,7 @@ internal static class UndoFormat
                 string family = target[..colon];
                 if (target.Length == colon + 1 || !UndoOp.ExternalFamiliesThisVersionKnows.Contains(family)) return false;
                 if (family == UndoDeployStep.Family) return UndoDeployStep.ShapeIsKnown(op);
-                if (op.BeforeCreated is not null) return false;
+                if (op.BeforeCreated is not null || op.KeptIn is not null) return false;
                 return op.ValueBefore is not null || op.ValueAfter is not null;
             }
         }

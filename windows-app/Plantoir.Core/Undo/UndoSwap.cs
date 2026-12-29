@@ -924,6 +924,12 @@ internal static class UndoSwap
                 if (isAWebsite && external.Value is null or UndoJson.Null
                     && places.ReadWebsite(external.Target, external.Expected) is { CannotTell: false } after && !after.Matches(external.Expected))
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+                // A kept website not sent again, and the website shows neither
+                // version (#669, deploy.ps1's exit 4): changed since.
+                if (isAWebsite && UndoDeployStep.DestinationOf(external.Target) == UndoDeployStep.GitHubPages && external.Value is not (null or UndoJson.Null)
+                    && places.ReadWebsite(external.Target, external.Expected) is { CannotTell: false } shown
+                    && !shown.Matches(external.Expected) && !shown.Matches(external.Value))
+                    return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
             case UndoSwapChange.FolderMove folder:
                 return MoveAFolderDeploy(folder, target, seams);

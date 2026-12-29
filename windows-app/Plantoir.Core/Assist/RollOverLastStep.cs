@@ -294,8 +294,7 @@ public static class RollOverLastStep
             if (Is("published-pages")) return Record.PublishedPages;
             if (Is("links-checklist-answered")) return Record.AnswersAboutPublishing;
             if (Is("later-classes-kept")) return Record.ClassesKeptPublished;
-            if (!part.Equals(".netlify_sites", StringComparison.OrdinalIgnoreCase)
-                && !part.Equals(".cloudflare_sites", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Models.DeployCommand.MarkerFolderNames.Contains(part, StringComparer.OrdinalIgnoreCase)) continue;
             // The folder itself, or this section's file in it: the copy of the
             // course reads every section's.
             if (index == parts.Length - 1

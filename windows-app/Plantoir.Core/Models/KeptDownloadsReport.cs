@@ -26,6 +26,7 @@ public sealed record KeptDownloadsReport(
         new Dictionary<string, (string One, string Several)>(StringComparer.Ordinal)
         {
             ["phet"] = ("a science simulation", "science simulations"),
+            ["sounds"] = ("a sound", "sounds"),
         };
 
     /// <summary><c>keptDownloads.marker.trailWords.unknownKind</c>.</summary>

@@ -8,8 +8,9 @@ namespace Plantoir.Core.Undo;
 /// <summary>
 /// One leg of a deploy as its step reads it: its destination, whether it
 /// succeeded, its <c>PLANTOIR_DEPLOY_REPLACED:</c> line (null: none); for a
-/// folder leg (#1071 D2b) the folder it was told to keep what it replaced in
-/// (null: none) and the folder it copied the website into.
+/// folder leg (#1071 D2b) or a GitHub Pages leg (#669) the folder it was told
+/// to keep what it replaced in (null: none), and for a folder leg the folder
+/// it copied the website into.
 /// </summary>
 internal sealed record UndoDeployLeg(string DestinationType, string Description, bool Succeeded, string? ReplacedLine,
                                      string? KeptPlace = null, string? FolderDestination = null);
@@ -88,7 +89,14 @@ internal static class UndoDeployRecord
     // ---- Functions ----------------------------------------------------------
 
     /// <summary>
-    /// A new folder for one deploy's folder leg to keep what it replaces in
+    /// Whether a leg keeps, on this PC, what it replaces: a folder, and GitHub
+    /// Pages, which keeps no earlier version itself (#669).
+    /// </summary>
+    internal static bool KeepsWhatItReplaces(string destinationType) =>
+        destinationType is "local_folder" or UndoDeployStep.GitHubPages;
+
+    /// <summary>
+    /// A new folder for one deploy's leg to keep what it replaces in
     /// (#1071 D2b, the mac's <c>newKeptPlace</c>): a name of its own directly
     /// in the working folder's held place. deploy.ps1 makes it. The name is
     /// <c>deploy-&lt;pid&gt;-&lt;uuid&gt;</c>, with this process's id (the app's,
@@ -181,7 +189,7 @@ internal static class UndoDeployRecord
     }
 
     /// <summary>
-    /// Removes each leg's kept folder that no recorded <c>folderDeploy</c> op
+    /// Removes each leg's kept folder that no recorded op
     /// names (the mac's <c>removeKeptPlaces</c>): a leg that failed, a line
     /// that did not match, <c>"kept": null</c>, a step the door refused.
     /// Nothing else would ever remove it. Only a <c>deploy-</c> folder
@@ -221,10 +229,23 @@ internal static class UndoDeployRecord
     }
 
     /// <summary>
+    /// Whether a web host's leg put the website up, whatever ended its run
+    /// (#1136, <c>oldCloudflareVersions.never</c>): a web host's deploy prints
+    /// its replaced line only once the website has gone out, and may then
+    /// spend some seconds deleting old Cloudflare versions. A Cancel in those
+    /// seconds takes nothing back, so the leg counts as deployed and its Undo
+    /// step is made. A folder prints the same line and is judged as before.
+    /// </summary>
+    internal static bool WebsiteWentOut(string destinationType, IEnumerable<string>? replacedLines) =>
+        destinationType != "local_folder" && LastLineIn(replacedLines) is not null;
+
+    /// <summary>
     /// The <c>website</c> op a web-host leg's line makes, or null when the
     /// line does not carry what one needs (then the leg records nothing).
+    /// <paramref name="keptPlace"/> is where a GitHub Pages leg kept the website
+    /// it replaced (#669); the other web hosts keep their own earlier versions.
     /// </summary>
-    internal static JsonObject? WebsiteOpOf(string courseCode, int section, string line)
+    internal static JsonObject? WebsiteOpOf(string courseCode, int section, string line, string? keptPlace = null)
     {
         if (!IsTheLine(line)) return null;
         string json = line.Trim()[(MarkerPrefix.Length + 1)..];
@@ -233,7 +254,13 @@ internal static class UndoDeployRecord
         catch (JsonException) { return null; }
         if (read is null || TextOf(read, "destination") is not { } destination) return null;
         if (!UndoDeployStep.WebHosts.Contains(destination)) return null;
-        string siteKey = destination == "netlify" ? "site" : "project";
+        string? keptIn = null;
+        if (destination == UndoDeployStep.GitHubPages)
+        {
+            if (keptPlace is null) return null;
+            keptIn = UndoHeldByZip.HeldPlace + "/" + Path.GetFileName(keptPlace.TrimEnd('\\', '/'));
+        }
+        string siteKey = UndoDeployStep.SiteKey(destination);
         if (TextOf(read, siteKey) is not { Length: > 0 } site) return null;
         if (TextOf(read, "after") is not { Length: > 0 } after) return null;
         UndoJson afterValue = Version(siteKey, site, after);
@@ -245,7 +272,7 @@ internal static class UndoDeployRecord
         if (destination == "netlify" && beforeValue is not UndoJson.Null && before != UndoDeployStep.UnknownBefore)
             beforeCreated = TextOf(read, "beforeCreated");
         string target = UndoDeployStep.Family + ":" + courseCode + "/section" + section + "/" + destination;
-        return UndoDeployStep.WebsiteOp(target, beforeValue, afterValue, beforeCreated);
+        return UndoDeployStep.WebsiteOp(target, beforeValue, afterValue, beforeCreated, keptIn);
     }
 
     /// <summary>The folder deploy.py writes a section's published-pages fragments in.</summary>
@@ -277,7 +304,8 @@ internal static class UndoDeployRecord
     /// <c>website</c> op per web-host leg that succeeded, from its line; each
     /// fragment the run made, as a made <c>writeFile</c>; and, when every leg
     /// succeeded, the publish stamp, planned through the door with the rest.
-    /// No leg succeeded: no step. A folder leg that kept what it replaced is
+    /// No leg succeeded: no step. A GitHub Pages leg's op names the folder it
+    /// kept the earlier website in (#669). A folder leg that kept what it replaced is
     /// one <c>folderDeploy</c> op (D2b); every kept folder no op names is removed.
     /// </summary>
     internal static UndoDeployStepAnswer RecordTheDeploysStep(
@@ -341,7 +369,7 @@ internal static class UndoDeployRecord
         foreach (UndoDeployLeg leg in legs)
         {
             if (!leg.Succeeded || !UndoDeployStep.WebHosts.Contains(leg.DestinationType)) continue;
-            JsonObject? op = leg.ReplacedLine is null ? null : WebsiteOpOf(courseCode, section, leg.ReplacedLine);
+            JsonObject? op = leg.ReplacedLine is null ? null : WebsiteOpOf(courseCode, section, leg.ReplacedLine, leg.KeptPlace);
             if (op is null)
             {
                 // Never expected: the launcher is the bundle's own, which
@@ -351,6 +379,7 @@ internal static class UndoDeployRecord
                 continue;
             }
             step.RecordAlreadyMade(op);
+            if (leg.KeptPlace is { } keptByTheLeg) recordedKeptPlaces.Add(keptByTheLeg);
         }
         foreach (UndoDeployLeg leg in legs)
         {

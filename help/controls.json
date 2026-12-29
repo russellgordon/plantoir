@@ -3509,14 +3509,36 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
-  "problemsTabKindFileTooLarge": {
-   "label": "File too large",
+  "problemsTabKindMusic": {
+   "label": "Music",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[16].label"
    },
    "windows": {
-    "label": "File too large",
+    "label": "Music",
     "say": "shared-rules#sectionProblems.kinds[16].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindFileTooLarge": {
+   "label": "File too large",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[17].label"
+   },
+   "windows": {
+    "label": "File too large",
+    "say": "shared-rules#sectionProblems.kinds[17].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKind3DModel": {
+   "label": "3D model",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[18].label"
+   },
+   "windows": {
+    "label": "3D model",
+    "say": "shared-rules#sectionProblems.kinds[18].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },

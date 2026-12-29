@@ -93,9 +93,25 @@ nonisolated enum UndoWebsite {
     static let markerFolders: [String: String] = [
         "netlify": ".netlify_sites",
         "cloudflare": ".cloudflare_sites",
+        "github": ".github_sites",
     ]
 
     // MARK: - Functions
+
+    /// The word a published-pages fragment's name has for a destination type
+    /// (`file-formats.json` -> `publishedPagesRecord.writtenBy`).
+    static func recordWord(forDestinationType type: String) -> String {
+        switch type {
+        case "cloudflare_pages":
+            return "cloudflare"
+        case "github_pages":
+            return "github"
+        case "local_folder":
+            return "folder"
+        default:
+            return type
+        }
+    }
 
     /// The answer for one move of one section.
     ///
@@ -106,7 +122,7 @@ nonisolated enum UndoWebsite {
     ///   when that folder is there and cannot be listed (#1004-b), so what
     ///   every destination shows is unknown.
     /// - `destinations`: the destination types the section deploys to NOW
-    ///   (`netlify`, `cloudflare`, `folder`): its primary and any additional.
+    ///   (`netlify`, `cloudflare`, `github`, `folder`): its primary and any additional.
     /// - `siteMarkers`: those of them that have a site marker.
     static func answer(
         moves: [PageMove],

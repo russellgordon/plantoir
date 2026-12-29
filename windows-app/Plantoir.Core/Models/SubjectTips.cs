@@ -64,7 +64,7 @@ public static class SubjectTips
         new("showA3DModel", TipAudience.Subject,
             "Show a 3D model",
             "Add the model’s file to the course and name it on a page. On the class website, students can turn it around.",
-            Button: ShowHow, ButtonOpensHelpPage: "models-3d", WaitsFor: "#691"),
+            Button: ShowHow, ButtonOpensHelpPage: "models-3d"),
         new("writeMusicStudentsCanHear", TipAudience.Subject,
             "Write music students can hear",
             "Type a tune in a block in Obsidian. On the class website, students see the notes and can press Play.",
