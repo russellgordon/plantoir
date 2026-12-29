@@ -120,6 +120,12 @@ class QuizDiagramsOnTheSiteTests(WithQuartz):
                 cls.content[entry["title"]] = html.unescape(entry["content"])
 
     def drawings(self, markup: str, kind: Kind) -> list:
+        # A page written on a PC may end its lines with a carriage return, and
+        # a block outside a quiz keeps it in the source it offers to copy,
+        # where a block inside a quiz does not. The drawing is the same, so
+        # the comparison leaves the carriage returns out (seen on the PC, in
+        # tree twenty-eight's suite).
+        markup = markup.replace("\\r\\n", "\\n").replace("\r\n", "\n")
         if kind.language == "mermaid":
             return re.findall(r'<pre><button class="expand-button".*?<code class="mermaid".*?</pre>', markup, re.DOTALL)
         engine = "statplot" if kind.language == "plot" else kind.language
