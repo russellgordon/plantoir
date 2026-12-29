@@ -24,6 +24,8 @@ namespace Plantoir.UiTests;
 public class LinksChecklistUiTests
 {
     internal const string Code = "SPH3U";
+    /// <summary>The class students can see; <see cref="ClassPlace"/> is the one still hidden.</summary>
+    internal const string ShownClassPlace = "section1/All Classes/Unit 1, Day 1";
     internal const string ClassPlace = "section1/All Classes/Unit 1, Day 2";
     internal const string WorksheetPlace = "Concepts/Worksheet";
 
