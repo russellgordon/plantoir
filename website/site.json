@@ -17,6 +17,13 @@
         "sha256": "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c",
         "source": "https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip",
         "namedBy": "contracts/toolchain.json -> pins -> geogebra 5.4.933.1 (first released in the version that ships #578)"
+      },
+      {
+        "file": "circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz",
+        "bytes": 6990270,
+        "sha256": "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400",
+        "source": "https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f",
+        "namedBy": "contracts/toolchain.json -> pins -> circuitjs (first released in the version that ships #487)"
       }
     ]
   },

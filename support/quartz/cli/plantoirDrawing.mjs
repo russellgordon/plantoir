@@ -16,6 +16,9 @@ import fs from "fs"
 import path from "path"
 
 export const DRAWING_ADDRESS = "/plantoir/draw-a-circuit/"
+// An empty sheet, on white as every circuit on a page is. The simulator
+// otherwise opens on an example of its own.
+export const DRAWING_OPENS = "?startCircuit=blank.txt&whiteBackground=true"
 export const MISSING =
   "The circuit simulator is missing from this copy of Plantoir. Choose Report a Problem… from the Help menu."
 
@@ -56,9 +59,8 @@ export function drawingFile(address) {
 // Answers the drawing page and its files. False when the address is any
 // other, and then nothing has been sent and the site's own server goes on.
 export function answerDrawing(address, res, folder = engineFolder()) {
-  const asked = String(address).split("?")[0]
-  if (asked + "/" === DRAWING_ADDRESS) {
-    res.writeHead(302, { Location: DRAWING_ADDRESS })
+  if (address === DRAWING_ADDRESS || address + "/" === DRAWING_ADDRESS) {
+    res.writeHead(302, { Location: DRAWING_ADDRESS + DRAWING_OPENS, "Cache-Control": "no-store" })
     res.end()
     return true
   }

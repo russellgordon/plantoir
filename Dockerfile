@@ -288,6 +288,35 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
  && python3 /tmp/geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra \
  && rm -f /tmp/ggb.zip /tmp/geogebra_engine.py
 
+# CircuitJS1 (#487): the circuit simulator a class site's ```circuit blocks
+# run on, built from its source at one commit into /opt/vendor/circuitjs, and
+# carried by a section's site (static/circuitjs, 4.9 MB; about 0.4 MB to open
+# a circuit) only while a page students can see has a circuit.
+# scripts/circuit_engine.py is the ONE recipe (Windows runs it too): it checks
+# the source's SHA-256 again, makes each of its changes exactly once or stops
+# here, builds with the esbuild Quartz already carries, and puts the licence,
+# what was changed and the whole changed source beside the program (GNU GPL 2
+# or later). GitHub makes the source's file when it is asked for one, and has
+# never promised the same bytes for ever, so plantoir.app's mirror and a file
+# attached to a release of this repository are the second and third addresses,
+# one SHA-256 whichever answered, as GeoGebra's above.
+ARG CIRCUITJS_COMMIT=602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+ARG CIRCUITJS_URL=https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz
+ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz
+COPY scripts/circuit_engine.py /tmp/circuit_engine.py
+COPY support/circuits /tmp/circuits
+RUN test "$(python3 /tmp/circuit_engine.py version)" = "$CIRCUITJS_COMMIT" \
+ && for address in "$CIRCUITJS_URL" "$CIRCUITJS_MIRROR" "$CIRCUITJS_GITHUB"; do \
+      if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/circuitjs.tar.gz "$address" \
+         && echo "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400  /tmp/circuitjs.tar.gz" | sha256sum -c -; then break; fi; \
+      echo "$address did not give the circuit simulator's pinned source"; \
+      rm -f /tmp/circuitjs.tar.gz; \
+    done \
+ && test -f /tmp/circuitjs.tar.gz \
+ && python3 /tmp/circuit_engine.py adapt /tmp/circuitjs.tar.gz /opt/vendor/circuitjs /tmp/circuits /opt/quartz/node_modules \
+ && rm -rf /tmp/circuitjs.tar.gz /tmp/circuit_engine.py /tmp/circuits
+
 # Mermaid 11.4.0 (#566): what draws a page's ```mermaid diagrams in the
 # student's browser, the version Quartz v4.5.0 used to import from
 # cdnjs.cloudflare.com on every page with one. Into /opt/vendor beside the
@@ -453,6 +482,10 @@ COPY scripts/pasted_frames.py /opt/scripts/pasted_frames.py
 # sounds beside the simulations (kept_downloads) and stops a build that cannot
 # download one, as phet does.
 COPY scripts/music.py /opt/scripts/music.py
+# Circuits (#487): reads the ```circuit blocks, finds and checks each circuit's
+# file, and gates the simulator the site carries. Imports geogebra.py and
+# figures.py by bare name.
+COPY scripts/circuits.py /opt/scripts/circuits.py
 # Runnable Swift (#493): which blocks the launcher must compile (`plan`, run by
 # preview.sh through docker exec before the build) and what the build gives
 # the site (`prepare`). Imported by build_site.py by bare name.

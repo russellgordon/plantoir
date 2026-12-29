@@ -337,12 +337,13 @@ class DrawingPageTests(Scratch):
             "const answer = (address, folder) => { const res = { writeHead(s, h) { this.status = s; this.headers = h },"
             " end(d) { this.body = String(d ?? '') } };"
             " const taken = drawing.answerDrawing(address, res, folder); return { taken, ...res } }\n"
-            "console.log(JSON.stringify({ address: drawing.DRAWING_ADDRESS, missing: drawing.MISSING,"
+            "console.log(JSON.stringify({ address: drawing.DRAWING_ADDRESS, opens: drawing.DRAWING_OPENS, missing: drawing.MISSING,"
             " files: cases.map((c) => drawing.drawingFile(c.address)),"
-            " page: answer('/plantoir/draw-a-circuit/', process.argv[4]),"
+            " slash: answer('/plantoir/draw-a-circuit/', process.argv[4]),"
+            " page: answer('/plantoir/draw-a-circuit/' + drawing.DRAWING_OPENS, process.argv[4]),"
             " bare: answer('/plantoir/draw-a-circuit', process.argv[4]),"
             " start: answer('/plantoir/draw-a-circuit/start.js', process.argv[4]),"
-            " none: answer('/plantoir/draw-a-circuit/', process.argv[4] + '-gone'),"
+            " none: answer('/plantoir/draw-a-circuit/' + drawing.DRAWING_OPENS, process.argv[4] + '-gone'),"
             " other: answer('/Unit-2/Capacitors', process.argv[4]) }))\n", encoding="utf-8")
         said = subprocess.run(
             ["node", str(script), str(self.MODULE), json.dumps(rules("drawingPage", "cases")),
@@ -353,8 +354,10 @@ class DrawingPageTests(Scratch):
         self.assertEqual(answered["missing"], rules("drawingPage", "missing"))
         self.assertEqual(answered["files"], [case["file"] for case in rules("drawingPage", "cases")])
         self.assertEqual((answered["page"]["status"], answered["page"]["body"]), (200, "<html></html>\n"))
-        self.assertEqual((answered["bare"]["status"], answered["bare"]["headers"]["Location"]),
-                         (302, rules("drawingPage", "address")))
+        self.assertEqual(answered["opens"], rules("drawingPage", "opens"))
+        for way in ("bare", "slash"):
+            self.assertEqual((answered[way]["status"], answered[way]["headers"]["Location"]),
+                             (302, rules("drawingPage", "address") + rules("drawingPage", "opens")))
         # Without this the simulator would go to its licence page.
         self.assertEqual((answered["start"]["status"], answered["start"]["body"]), (200, ""))
         self.assertEqual((answered["none"]["status"], answered["none"]["body"]),
