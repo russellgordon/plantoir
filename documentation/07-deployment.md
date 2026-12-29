@@ -2132,12 +2132,13 @@ holds both apps' Undo constants to the same key.
   about 10 seconds, the list included; an error is passed over, and what is
   left is tried again after the next deploy.
 - **A Cancel in those seconds only stops the deleting.** The website has gone
-  out, so `deploy.py` ends 0 and the Mac app makes the deploy's Undo step (it
-  goes by the machine line, whatever the ending: 09).
+  out, so `deploy.py` ends 0 and both apps make the deploy's Undo step (each
+  goes by the machine line, whatever the ending: 09 and 12).
   `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
   gets the same Cancel and would end 130 by itself. On Windows a cancelled
-  destination still counts as not deployed
-  (`MultiDestinationDeployRunner.cs`, `leg.Succeeded`).
+  web-host destination that printed the line counts as deployed too
+  (`MultiDestinationDeployRunner.cs`; the assistant's deploy in
+  `LauncherRunner.cs`).
 - **Netlify is not touched:** it deletes older versions itself.
 - A section that is no longer deployed keeps its last versions, because the
   deleting is part of a deploy.
