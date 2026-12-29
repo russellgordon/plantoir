@@ -9,7 +9,7 @@ using Plantoir.Core.Models;
 namespace Plantoir.Views;
 
 /// <summary>
-/// The publishing choice — Netlify, Cloudflare Pages, or a folder on this PC —
+/// The publishing choice — Cloudflare Pages, Netlify, GitHub Pages, or a folder on this PC —
 /// used by BOTH Course Settings and the new-course wizard, so the two offer
 /// exactly the same behaviour and wording (rows 101–102; mirrors the mac's
 /// PublishingChoiceView). Validation is live: the problem line follows every
@@ -30,7 +30,8 @@ namespace Plantoir.Views;
 /// first (<see cref="PublishingDestinations.PickerOrder"/>), says
 /// <see cref="PublishingDestinations.CloudflareCaption"/> wherever Cloudflare is
 /// configured and <see cref="PublishingDestinations.NetlifyNote"/> wherever
-/// Netlify is.</para>
+/// Netlify is. GitHub Pages is third (#669), with
+/// <see cref="PublishingDestinations.GitHubPagesCaption"/> wherever it is chosen.</para>
 /// </summary>
 public sealed class PublishingChoiceView
 {
@@ -55,7 +56,9 @@ public sealed class PublishingChoiceView
     private readonly StackPanel _additionalArea;
     private readonly AccountRow? _cloudflareAccount;
     private readonly AccountRow? _netlifyAccount;
+    private readonly AccountRow? _githubAccount;
     private readonly StackPanel _netlifyArea;
+    private readonly StackPanel _githubArea;
     private readonly FolderDetail _folder;
     private FolderDetail? _additionalFolder;
     private readonly ComboBox _targetBox;
@@ -73,7 +76,7 @@ public sealed class PublishingChoiceView
     /// The Account row under "Also deploy to" when Cloudflare is the ADDITIONAL
     /// destination: the primary's own Cloudflare block is collapsed then.
     /// </summary>
-    /// <summary>Two when the first destination is a folder and both services are added.</summary>
+    /// <summary>One for each web service switched on or off under "Also deploy to".</summary>
     private readonly List<AccountRow?> _additionalAccounts = new();
     private TextBlock? _additionalNetlifyNote;
 
@@ -126,7 +129,7 @@ public sealed class PublishingChoiceView
 
         Root = new StackPanel { Spacing = 6 };
 
-        // In pickerOrder (#739): Cloudflare Pages, Netlify, a folder. An
+        // In pickerOrder (#739, #669): Cloudflare Pages, Netlify, GitHub Pages, a folder. An
         // unknown or absent saved value shows as Netlify, which is what it
         // deploys to (whenTheKeyIsAbsent).
         var targetBox = _targetBox = new ComboBox { MinWidth = 300 };
@@ -163,6 +166,12 @@ public sealed class PublishingChoiceView
         // deploy fails halfway through an upload.
         _cloudflareArea.Children.Add(SizeNote("cloudflareSizeNote"));
         Root.Children.Add(_cloudflareArea);
+
+        // ---- GitHub Pages (#669) ----
+        _githubArea = new StackPanel { Spacing = 4 };
+        _githubArea.Children.Add(GitHubPagesCaption("githubPagesCaption"));
+        _githubAccount = AddAccountRow(_githubArea, DeployTokenDestination.GitHub, "githubAccount");
+        Root.Children.Add(_githubArea);
 
         // ---- Also publish to, for redundancy — real redundancy needs a
         // second copy of the site ALREADY live, not a scramble to
@@ -441,6 +450,7 @@ public sealed class PublishingChoiceView
     {
         ShowAccount(_cloudflareAccount);
         ShowAccount(_netlifyAccount);
+        ShowAccount(_githubAccount);
         foreach (var row in _additionalAccounts) ShowAccount(row);
     }
 
@@ -455,6 +465,7 @@ public sealed class PublishingChoiceView
     {
         "local_folder" => "A folder on this PC",
         "cloudflare_pages" => "Cloudflare Pages",
+        "github_pages" => "GitHub Pages",
         _ => "Netlify",
     };
 
@@ -529,6 +540,13 @@ public sealed class PublishingChoiceView
                 detailArea.Children.Add(_additionalNetlifyNote);
                 _additionalArea.Children.Add(detailArea);
             }
+            else if (type == "github_pages")
+            {
+                detailArea = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
+                detailArea.Children.Add(GitHubPagesCaption("additionalGithubPagesCaption"));
+                _additionalAccounts.Add(AddAccountRow(detailArea, DeployTokenDestination.GitHub, "additionalGithubAccount"));
+                _additionalArea.Children.Add(detailArea);
+            }
 
             string capturedType = type;
             StackPanel? capturedDetailArea = detailArea;
@@ -553,6 +571,14 @@ public sealed class PublishingChoiceView
         }
         ShowTheFolders();
         RefreshNotes();
+    }
+
+    /// <summary>GitHub Pages' grey line under the choice (#669, ruling 303.2).</summary>
+    private static TextBlock GitHubPagesCaption(string automationId)
+    {
+        var line = FormBuilders.ExampleCaption(PublishingDestinations.GitHubPagesCaption);
+        AutomationProperties.SetAutomationId(line, automationId);
+        return line;
     }
 
     private static TextBlock SizeNote(string automationId)
@@ -585,7 +611,7 @@ public sealed class PublishingChoiceView
         _netlifyNote.Visibility = shows && netlifyIsPrimary ? Visibility.Visible : Visibility.Collapsed;
         if (_additionalNetlifyNote is not null)
             _additionalNetlifyNote.Visibility = shows && !netlifyIsPrimary ? Visibility.Visible : Visibility.Collapsed;
-        // The words behind the i name both services once the course uses both.
+        // The words behind the i name Netlify and Cloudflare once the course uses both.
         RefreshAccountValues();
     }
 
@@ -594,9 +620,11 @@ public sealed class PublishingChoiceView
         string target = _getTarget();
         bool folderMode = target == "local_folder";
         bool cloudflareMode = target == "cloudflare_pages";
-        _netlifyArea.Visibility = !folderMode && !cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
+        bool githubMode = target == "github_pages";
+        _netlifyArea.Visibility = !folderMode && !cloudflareMode && !githubMode ? Visibility.Visible : Visibility.Collapsed;
         _folderArea.Visibility = folderMode ? Visibility.Visible : Visibility.Collapsed;
         _cloudflareArea.Visibility = cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
+        _githubArea.Visibility = githubMode ? Visibility.Visible : Visibility.Collapsed;
 
         ShowTheFolders();
         RefreshNotes();

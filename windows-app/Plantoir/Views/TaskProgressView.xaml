@@ -46,6 +46,11 @@
                         AutomationProperties.AutomationId="publishedSiteLink">
                 <TextBlock Text="Your website is live." />
                 <HyperlinkButton x:Name="LiveLinkButton" Padding="0" />
+                <!-- #669: after a deploy to GitHub Pages; the words are
+                     GitHubPagesTenMinutes', set in code. The website check's
+                     own line, when there is one, comes above it. -->
+                <TextBlock x:Name="GitHubPagesTenMinutesNote" Visibility="Collapsed" Opacity="0.7" FontSize="12" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="githubPagesTenMinutesNote" />
             </StackPanel>
             <!-- Every SUCCEEDED destination's own link, once a
                  multi-destination run has finished — occupies the exact

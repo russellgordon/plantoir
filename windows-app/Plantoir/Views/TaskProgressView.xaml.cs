@@ -426,8 +426,11 @@ public sealed partial class TaskProgressView : UserControl
                 else if (exitCode == 0 && !_runner.WasCancelled && _runner.PublishedSiteUrl is { } url)
                 {
                     LiveLink.Visibility = Visibility.Visible;
-                    LiveLinkButton.Content = url.AbsoluteUri;
+                    LiveLinkButton.Content = GitHubPagesAddress.Shown(url.AbsoluteUri);
                     LiveLinkButton.NavigateUri = url;
+                    bool saysTenMinutes = GitHubPagesTenMinutes.IsShown(_runner.DeployReplacedLines);
+                    GitHubPagesTenMinutesNote.Text = saysTenMinutes ? GitHubPagesTenMinutes.Line : "";
+                    GitHubPagesTenMinutesNote.Visibility = saysTenMinutes ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
         }
@@ -554,8 +557,14 @@ public sealed partial class TaskProgressView : UserControl
             }
             else if (leg.Runner.PublishedSiteUrl is { } url)
             {
-                var link = new HyperlinkButton { Content = url.AbsoluteUri, NavigateUri = url, Padding = new Thickness(0) };
+                var link = new HyperlinkButton { Content = GitHubPagesAddress.Shown(url.AbsoluteUri), NavigateUri = url, Padding = new Thickness(0) };
                 block.Children.Add(link);
+                if (GitHubPagesTenMinutes.IsShown(leg.Runner.DeployReplacedLines))
+                {
+                    var note = new TextBlock { Text = GitHubPagesTenMinutes.Line, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+                    AutomationProperties.SetAutomationId(note, "githubPagesTenMinutesNote");
+                    block.Children.Add(note);
+                }
             }
             else continue;
             DestinationLinks.Children.Add(block);

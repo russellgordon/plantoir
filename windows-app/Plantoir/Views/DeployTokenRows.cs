@@ -166,7 +166,13 @@ public sealed class DeployTokenRows
     private async Task ShowTheBoxAsync(Func<Task>? atOnce)
     {
         string service = DeployTokenAnswer.ServiceName(_panel.Destination);
-        var request = _panel.Destination == DeployTokenDestination.Cloudflare ? CredentialRequests.CloudflareToken : CredentialRequests.NetlifyToken;
+        CredentialRequest request = _panel.Destination switch
+        {
+            DeployTokenDestination.Cloudflare => CredentialRequests.CloudflareToken,
+            // Made as the window opens: its link carries the end date to fill in (#669).
+            DeployTokenDestination.GitHub => CredentialRequests.GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today)),
+            _ => CredentialRequests.NetlifyToken,
+        };
 
         var box = new PasswordBox { Header = request.FieldLabel, Password = _panel.PasteForTheBox };
         AutomationProperties.SetAutomationId(box, _id + "TokenField");
