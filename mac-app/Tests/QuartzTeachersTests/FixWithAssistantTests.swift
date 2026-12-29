@@ -85,7 +85,7 @@ final class FixWithAssistantTests: XCTestCase {
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) {
             kinds.insert(try XCTUnwrap(kind["kind"] as? String))
         }
-        XCTAssertEqual(kinds.count, 18)
+        XCTAssertEqual(kinds.count, 19)
         var deployKinds: Set<String> = []
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) where (kind["from"] as? String) == "deploy" {
             deployKinds.insert(try XCTUnwrap(kind["kind"] as? String))
@@ -117,7 +117,7 @@ final class FixWithAssistantTests: XCTestCase {
         // #487: a circuit's row goes to the page-authoring skill too, where
         // circuit blocks are written, and the skill must say how it shows up.
         XCTAssertEqual(FixWithAssistant.skill(forKind: "circuitsNotReady"), FixWithAssistant.otherwiseSkill)
-        XCTAssertTrue(pageAuthoringText.contains("Problems tab in Plantoir, as a Circuit row"), "the skill says where a circuit's problem is named")
+        XCTAssertTrue(pageAuthoringText.contains("Problems tab, as a Circuit row"), "the skill says where a circuit's problem is named")
     }
 
     // MARK: - The contract's cases

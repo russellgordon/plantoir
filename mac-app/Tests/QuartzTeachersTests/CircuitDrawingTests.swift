@@ -32,23 +32,21 @@ final class CircuitDrawingTests: XCTestCase {
         return try XCTUnwrap(URL(string: text))
     }
 
-    /// A page that saves each of `texts`, one after the other, as the
-    /// simulator does, under the name `RC charging.txt`.
-    private func pageSaving(_ texts: [String]) -> String {
-        var script: String = ""
-        for text in texts {
-            script += """
-                {
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(new Blob(["\(text)"], { type: "text/plain" }));
-                    a.setAttribute("download", "RC charging.txt");
-                    document.body.appendChild(a);
-                    a.click();
-                }
-
-                """
-        }
-        return "<!DOCTYPE html><html><body><script>\(script)</script></body></html>"
+    /// A page that saves `first` as the simulator does, under the name
+    /// `RC charging.txt`, and can be asked by a script to save another.
+    private func pageSaving(_ first: String) -> String {
+        return """
+            <!DOCTYPE html><html><body><script>
+            function save(text) {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+                a.setAttribute("download", "RC charging.txt");
+                document.body.appendChild(a);
+                a.click();
+            }
+            save("\(first)");
+            </script></body></html>
+            """
     }
 
     private func source(_ relativePath: String) throws -> String {
@@ -156,10 +154,15 @@ final class CircuitDrawingTests: XCTestCase {
         var asked: [String] = []
         var places: [URL?] = []
         var complaints: Int = 0
+        let cancelled: XCTestExpectation = expectation(description: "the first was asked about")
         controller.circuitFiles.askWhereToSave = { name, place, _ in
             asked.append(name)
             places.append(place)
-            return asked.count == 1 ? nil : destination
+            if asked.count == 1 {
+                cancelled.fulfill()
+                return nil
+            }
+            return destination
         }
         controller.circuitFiles.whenNotSaved = {
             complaints += 1
@@ -169,12 +172,14 @@ final class CircuitDrawingTests: XCTestCase {
             saved.fulfill()
         }
         let base: URL? = CircuitDrawing.page(previewRoot: try address("http://127.0.0.1:1/"))
-        controller.webView.loadHTMLString(pageSaving(["first", "second"]), baseURL: base)
+        controller.webView.loadHTMLString(pageSaving("first"), baseURL: base)
+        await fulfillment(of: [cancelled], timeout: 30)
+        _ = try await controller.webView.evaluateJavaScript("save('second'); true")
         await fulfillment(of: [saved], timeout: 30)
         XCTAssertEqual(asked, ["RC charging.txt", "RC charging.txt"])
         XCTAssertEqual(places, [folder, folder])
         XCTAssertEqual(complaints, 0, "Cancel is not a failure")
-        XCTAssertNotEqual(try String(contentsOf: destination, encoding: .utf8), "an older circuit")
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "second")
     }
 
     func testACircuitThatCannotBeWrittenIsSaid() async throws {
@@ -188,7 +193,7 @@ final class CircuitDrawingTests: XCTestCase {
             said.fulfill()
         }
         let base: URL? = CircuitDrawing.page(previewRoot: try address("http://127.0.0.1:1/"))
-        controller.webView.loadHTMLString(pageSaving(["a circuit"]), baseURL: base)
+        controller.webView.loadHTMLString(pageSaving("a circuit"), baseURL: base)
         await fulfillment(of: [said], timeout: 30)
     }
 }
