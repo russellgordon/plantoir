@@ -41768,7 +41768,13 @@
       "rule": "Ruling 305.2, page forty 2a: a teacher draws a circuit in the very copy students get. While a section's preview is showing, the preview's own server (support/quartz/cli/plantoirDrawing.mjs, asked by Quartz's cli/handlers.js) answers `address` with the simulator, straight from the engine Plantoir carries, by way of `opens`: an empty sheet, on white as every circuit on a page is. It is NEVER WRITTEN into the site: no file of it is in quartz/static or public, so no deploy, to any host or to a folder, can hold it (test_circuits.py DrawingPageTests). The copy of the simulator a site does carry shows a circuit only inside a course page's frame; opened by itself it goes to licence.html.",
       "address": "/plantoir/draw-a-circuit/",
       "opens": "?startCircuit=blank.txt&whiteBackground=true",
-      "theAppsOwe": "Section > Draw a Circuit, grey until the section's preview is showing, opens `address` on that preview's own address in the Website tab. Saving from the simulator's File menu (Save As…, Export As Text…) is a download the app's web view must let through.",
+      "inTheApps": "Section > Draw a Circuit (subjectMenus.layout.drawACircuit), grey until the section's preview is showing, opens `address` on that preview's own address in the Website tab, and Back returns to the page the teacher was on. Chosen again while the drawing page is there, it only shows the Website tab: the circuit on it is left alone. The page is never the page last viewed (#504), nor the page an assistant is told the teacher is looking at (#518).",
+      "saving": "The simulator's own File > Save As… asks for a name, then downloads the circuit. The app's web view lets that download through to the system's own save dialog, which starts in the course's Media folder (the course folder when there is no Media) with the simulator's name for the file. Its other files (Export As Image…, As SVG…, KiCad, SPICE) go the same way, and so do those of a circuit opened on a page of the preview. File > Export As Text… downloads nothing: it shows the text, to copy. File > Open File… opens the system's own open dialog, in the same folder. A file saved there is the teacher's own, as one saved from any program is: not a step of Edit > Undo.",
+      "notSaved": {
+        "title": "The circuit could not be saved.",
+        "message": "Nothing was written. Try saving it somewhere else.",
+        "placeholder": "PLACEHOLDER WORDS (#487): when the file cannot be written. Not shown to Russell."
+      },
       "missing": "The circuit simulator is missing from this copy of Plantoir. Choose Report a Problem… from the Help menu.",
       "cases": [
         {
@@ -69082,6 +69088,7 @@
       { "id": "cannotDeployYet", "says": "Cannot Deploy Yet", "couldBeLost": null, "critical": false },
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
+      { "id": "circuitNotSaved", "says": "shared-rules.json circuitFences.drawingPage.notSaved", "couldBeLost": null, "critical": false },
       { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
       { "id": "frontPageStillShows", "says": "class-planning.json sectionIndexPointer.whenItCannotFollow.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeReachedAPage", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished", "couldBeLost": null, "critical": false },
@@ -70844,7 +70851,6 @@
           "buttonOpens": {
             "helpPage": "circuits"
           },
-          "waitsFor": "#487",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a circuit on a page"
@@ -71404,6 +71410,14 @@
             "why": "Statistical plots and their Help page are both there (#1093)."
           },
           {
+            "name": "a section of a computer technology course",
+            "given": {
+              "course_code": "TEJ3M"
+            },
+            "expect": "letStudentsChangeACircuit",
+            "why": "Circuits and their Help page are both there (#487)."
+          },
+          {
             "name": "Obsidian is not installed",
             "given": {
               "course_code": "MPM2D",
@@ -71883,7 +71897,7 @@
           "writeChemicalFormulas": "\\ce{ outside code",
           "addAScienceSimulation": "a phet block",
           "letStudentsRunAProgram": "`codeRunner: true` in the page's settings and a python or swift block with the word run",
-          "letStudentsChangeACircuit": "a circuit block, as #487 settles it",
+          "letStudentsChangeACircuit": "a circuit block",
           "showA3DModel": "a 3D model, as #691 settles it",
           "writeMusicStudentsCanHear": "an abc or music-abc block (#679)",
           "putAVideoOnAPage": "an address that videoEmbeds makes a player of",
@@ -71940,6 +71954,19 @@
             "page": "```functionplot\ny = x^2\n```\n",
             "expect": [],
             "why": "Another kind of block, not a statistical plot."
+          },
+          {
+            "name": "a circuit",
+            "page": "```circuit\nfile: RC charging.txt\n```\n",
+            "expect": [
+              "letStudentsChangeACircuit"
+            ]
+          },
+          {
+            "name": "a circuit's file, linked",
+            "page": "[[RC charging.txt]]\n",
+            "expect": [],
+            "why": "Students cannot change it on the page."
           },
           {
             "name": "a program students can run",
