@@ -46,8 +46,6 @@ public static class OneSectionRestore
         new OutsideFile(".netlify_sites/section{N}.json", false, Treatment.LeftAsItIs),
         new OutsideFile(".cloudflare_sites/section{N}.json", false, Treatment.LeftAsItIs),
         new OutsideFile(".cloudflare_sites/section{N}.address.json", false, Treatment.LeftAsItIs),
-        new OutsideFile(".github_sites/section{N}.json", false, Treatment.LeftAsItIs),
-        new OutsideFile(".github_sites/section{N}.address.json", false, Treatment.LeftAsItIs),
     };
 
     /// <summary>What a one-section restore from the menu did, for the finished sentence and the trail (the mac's <c>Outcome</c>).</summary>

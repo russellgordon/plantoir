@@ -64,7 +64,9 @@ public static class UndoNewWebsiteAfterRollOver
     // ---- Stored properties -----------------------------------------------------------
 
     /// <summary>The new website a Roll Over's record names now (the op's <c>from</c>), and where last year's is kept (its <c>to</c>).</summary>
-    internal sealed record NewWebsite(string Destination, string Site, string RecordPath, string KeptPath);
+    /// <param name="Site">The Netlify site id, the Cloudflare Pages project, or the GitHub repository (<c>owner/name</c>).</param>
+    /// <param name="RepositoryNumber">The number GitHub gave the repository when Plantoir made it (#669); null on the other hosts.</param>
+    internal sealed record NewWebsite(string Destination, string Site, string RecordPath, string KeptPath, long? RepositoryNumber = null);
 
     /// <summary>How the question ended, for the trail and the tests.</summary>
     internal enum Answer { NotOffered, Kept, Deleted, NotDeleted }
@@ -109,7 +111,11 @@ public static class UndoNewWebsiteAfterRollOver
     /// <summary><c>undo.wording.undoRollOverNewWebsiteNotDeletedHost</c>'s <c>cloudflare_pages</c>.</summary>
     internal const string CloudflareName = "Cloudflare";
 
+    /// <summary><c>githubPages.undoDeploy.removingTheWebsite</c>: {host} is GitHub.</summary>
+    internal const string GitHubName = "GitHub";
+
     private const string Netlify = "netlify";
+    private const string GitHub = UndoDeployStep.GitHubPages;
     private const string Cloudflare = "cloudflare_pages";
 
     // ---- Functions -------------------------------------------------------------------
@@ -121,7 +127,12 @@ public static class UndoNewWebsiteAfterRollOver
         + "\n\n" + MessageSecond;
 
     /// <summary>The host as the alert names it.</summary>
-    internal static string HostName(string destination) => destination == Cloudflare ? CloudflareName : NetlifyName;
+    internal static string HostName(string destination) => destination switch
+    {
+        Cloudflare => CloudflareName,
+        GitHub => GitHubName,
+        _ => NetlifyName,
+    };
 
     /// <summary>The failure alert's text for the website's host and section.</summary>
     internal static string NotDeletedMessage(string destination, int section) =>
@@ -154,8 +165,21 @@ public static class UndoNewWebsiteAfterRollOver
             if (DestinationOfRecordAt(from) is not { } destination) continue;
             if (SiteInRecordAt(Path.Combine(root, from), destination) is not { } newSite) continue;
             // Without last year's kept record nothing says which website is new.
-            if (SiteInRecordAt(Path.Combine(root, to), destination) is not { } lastYearsSite || lastYearsSite == newSite) continue;
-            found.Add(new NewWebsite(destination, newSite, from, to));
+            if (SiteInRecordAt(Path.Combine(root, to), destination) is not { } lastYearsSite) continue;
+            long? newNumber = null;
+            if (destination == GitHub)
+            {
+                // By the number GitHub gave each, never by name (#669): a
+                // repository can be renamed, and a name used again.
+                newNumber = RepositoryNumberAt(Path.Combine(root, from));
+                long? lastYearsNumber = RepositoryNumberAt(Path.Combine(root, to));
+                if (newNumber is null || lastYearsNumber is null || newNumber == lastYearsNumber) continue;
+            }
+            else if (lastYearsSite == newSite)
+            {
+                continue;
+            }
+            found.Add(new NewWebsite(destination, newSite, from, to, newNumber));
         }
         return found.Count == 1 ? found[0] : null;
     }
@@ -168,10 +192,11 @@ public static class UndoNewWebsiteAfterRollOver
         string slashed = "/" + Slashed(path);
         if (slashed.Contains("/.netlify_sites/", StringComparison.Ordinal)) return Netlify;
         if (slashed.Contains("/.cloudflare_sites/", StringComparison.Ordinal)) return Cloudflare;
+        if (slashed.Contains("/.github_sites/", StringComparison.Ordinal)) return GitHub;
         return null;
     }
 
-    /// <summary>The site a record names, as a deploy goes on with it: Netlify's <c>id</c> else <c>site_id</c>; Cloudflare's <c>name</c>.</summary>
+    /// <summary>The site a record names, as a deploy goes on with it: Netlify's <c>id</c> else <c>site_id</c>; Cloudflare's <c>name</c>; GitHub's <c>owner</c> and <c>name</c>.</summary>
     internal static string? SiteInRecordAt(string fullPath, string destination)
     {
         if (NetlifyRecords.BytesOf(fullPath) is not { } bytes) return null;
@@ -183,11 +208,18 @@ public static class UndoNewWebsiteAfterRollOver
     {
         if (NetlifyRecords.Parsed(bytes) is not { } parsed) return null;
         if (destination == Netlify) return NetlifyRecords.SiteNamedBy(parsed);
-        if (parsed.ValueKind == System.Text.Json.JsonValueKind.Object && parsed.TryGetProperty("name", out System.Text.Json.JsonElement name)
-            && name.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrEmpty(name.GetString()))
-            return name.GetString();
-        return null;
+        if (TextIn(parsed, "name") is not { } name) return null;
+        if (destination != GitHub) return name;
+        return TextIn(parsed, "owner") is { } owner ? owner + "/" + name : null;
     }
+
+    private static string? TextIn(System.Text.Json.JsonElement record, string key) =>
+        record.ValueKind == System.Text.Json.JsonValueKind.Object && record.TryGetProperty(key, out System.Text.Json.JsonElement value)
+        && value.ValueKind == System.Text.Json.JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;
+
+    /// <summary>The number GitHub gave the repository a record names, or null.</summary>
+    private static long? RepositoryNumberAt(string fullPath) =>
+        NetlifyRecords.BytesOf(fullPath) is { } bytes ? UndoWebsiteHostOverHttps.RepositoryNumberIn(System.Text.Encoding.UTF8.GetString(bytes)) : null;
 
     /// <summary>
     /// After a move is shown (the mac's <c>EditUndoCommands</c> near 799):
@@ -238,7 +270,9 @@ public static class UndoNewWebsiteAfterRollOver
     internal static async Task<(Answer Answer, string? Why)> DeleteAsync(NewWebsite website, string root, IUndoWebsiteHost host,
                                                                         Action<UndoTrailLine> trail, string? course, int section)
     {
-        string? whyNot = await host.WhyTheSiteWasNotDeletedAsync(website.Destination, website.Site).ConfigureAwait(false);
+        string? whyNot = website.RepositoryNumber is { } number
+            ? await host.WhyTheRepositoryWasNotDeletedAsync(website.Site, number).ConfigureAwait(false)
+            : await host.WhyTheSiteWasNotDeletedAsync(website.Destination, website.Site).ConfigureAwait(false);
         if (whyNot is not null) return (Answer.NotDeleted, whyNot);
         // One rename over the deleted website's record: the place never
         // stands empty, so no deploy meanwhile starts another new website.

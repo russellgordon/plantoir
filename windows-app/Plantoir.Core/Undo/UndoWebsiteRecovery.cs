@@ -234,6 +234,13 @@ internal sealed class UndoWebsiteAnswerWatcher(IUndoWebsiteHost host) : IUndoWeb
         return made;
     }
 
+    public bool PutBack(UndoPutBackRequest request)
+    {
+        bool made = host.PutBack(request);
+        if (!made) NoteItDidNotAnswer();
+        return made;
+    }
+
     private UndoWebsiteReadBack Noted(UndoWebsiteReadBack read)
     {
         Noted(read.Live);

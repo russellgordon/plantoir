@@ -66,6 +66,9 @@ internal static class UndoDeployStep
 
     internal static string? DestinationOf(string target) => Parts(target)?[2];
 
+    /// <summary>The course a target names, or null.</summary>
+    internal static string? CourseCodeOf(string target) => Parts(target)?[0] is { Length: > 0 } code ? code : null;
+
     /// <summary>The section number <c>section&lt;N&gt;</c> names: ASCII digits only, as the mac reads it.</summary>
     internal static int? SectionNumberOf(string target)
     {
