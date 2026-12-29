@@ -422,6 +422,20 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         )
     }
 
+    /// Ruling 304.8: on GitHub the repository goes too, and only there is it said.
+    func testOnlyGitHubsQuestionSaysTheRepositoryGoesToo() {
+        let words: String = UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1)
+        XCTAssertEqual(
+            UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1, destination: "github_pages"),
+            words + "\n\nIts repository on GitHub will be deleted too, with anything you added to it."
+        )
+        for destination in ["netlify", "cloudflare_pages"] {
+            XCTAssertEqual(
+                UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1, destination: destination), words
+            )
+        }
+    }
+
     func testNotDeletedSaysWhy() {
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.notDeleted, why: "no token"),

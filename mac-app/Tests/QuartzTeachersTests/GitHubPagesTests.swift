@@ -46,7 +46,7 @@ final class GitHubPagesTests: XCTestCase {
         XCTAssertEqual(request.title, words["sheetTitle"] as? String)
         let paragraphs: [String] = try XCTUnwrap(words["sheetExplanation"] as? [String])
         XCTAssertEqual(request.explanation, paragraphs.joined(separator: "\n\n"))
-        XCTAssertEqual(request.steps, words["sheetSteps"] as? [String])
+        XCTAssertEqual(CredentialRequest.githubTokenSteps(endsInJune: false), words["sheetSteps"] as? [String])
         var said: [String] = []
         for (_, value) in words {
             if let sentence = value as? String {
@@ -167,6 +167,18 @@ final class GitHubPagesTests: XCTestCase {
                 markers.append(milestone.marker)
             }
             let lastThree: [String] = Array(markers.suffix(3))
+            for key in ["ready", "existing"] {
+                XCTAssertTrue(try XCTUnwrap(progress[key]).contains("GitHub repository"), key)
+            }
+            XCTAssertTrue(markers.contains("GitHub repository"))
+            var labels: [String] = []
+            for milestone in list {
+                labels.append(milestone.label)
+            }
+            XCTAssertEqual(Array(labels.suffix(4)), [
+                "Connecting to GitHub…", "Uploading your pages…",
+                "Waiting for GitHub to put the new version up. This takes about a minute…", "Finishing up…",
+            ])
             for (marker, key) in zip(lastThree, ["uploading", "waiting", "done"]) {
                 XCTAssertTrue(try XCTUnwrap(progress[key]).contains(marker), marker)
             }
@@ -186,14 +198,15 @@ final class GitHubPagesTests: XCTestCase {
             var output: String = " Uploading the built site to GitHub…\n" + lines.joined(separator: "\n") + "\n"
             var expected: String = String(lines[0].dropFirst()).trimmingCharacters(in: .whitespaces)
             for line in lines.dropFirst() {
-                expected += " " + line.trimmingCharacters(in: .whitespaces)
+                expected += "\n\n" + line.trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: "This computer may", with: "This Mac may")
             }
             if let after = failure["after"] as? [String] {
                 output += "      Media/film.mp4 — 120.0 MB\n      Media/song.wav — 101.0 MB\n"
                 output += after.joined(separator: "\n") + "\n"
-                expected += " Media/film.mp4 — 120.0 MB; Media/song.wav — 101.0 MB."
+                expected += "\n\nMedia/film.mp4 — 120.0 MB\nMedia/song.wav — 101.0 MB"
                 for line in after {
-                    expected += " " + line.trimmingCharacters(in: .whitespaces)
+                    expected += "\n\n" + line.trimmingCharacters(in: .whitespaces)
                 }
             }
             output += " Details: API rate limit exceeded\n"
@@ -202,6 +215,61 @@ final class GitHubPagesTests: XCTestCase {
             explained += 1
         }
         XCTAssertEqual(explained, FailureExplainer.gitHubPagesFailureMarkers.count)
+    }
+
+    /// The files that are too large are the rows of a table, never one line.
+    func testFilesTooLargeAreListedInATable() throws {
+        let output: String = """
+        ❌ Some files are too large for GitHub Pages, so nothing was deployed.
+           GitHub refuses any single file bigger than 100 MB:
+              Media/film — take 2.mp4 — 120.0 MB
+              Media/song.wav — 101.0 MB
+              …and 3 more.
+           Make each one smaller, or take it out of the course. Then choose Deploy again.
+        """
+        let failure: GitHubPagesFailure = try XCTUnwrap(FailureExplainer.gitHubPagesFailure(in: output))
+        XCTAssertEqual(failure.paragraphs.count, 2)
+        XCTAssertEqual(failure.files, [
+            PageListRow(position: 0, page: "Media/film — take 2.mp4", says: "120.0 MB"),
+            PageListRow(position: 1, page: "Media/song.wav", says: "101.0 MB"),
+        ])
+        XCTAssertEqual(failure.filesNotListed, "…and 3 more.")
+        XCTAssertEqual(failure.paragraphsAfterTheFiles.count, 1)
+        XCTAssertTrue(
+            try GitHubPagesTests.source("Views/Console/TaskProgressView.swift")
+                .contains("GitHubPagesFailureView(failure: tooLarge)")
+        )
+    }
+
+    /// A repository with the website's name is there already: the sheet asks
+    /// for another, with the launcher's next one filled in (ruling 304.7).
+    func testATakenRepositoryNameAsksForAnother() throws {
+        let asked = ScriptRunner.separateDefaultAnswer(
+            from: "Choose a different GitHub repository name (or 'q' to cancel) [ics3u-s1-2026-quillfeather-2]:"
+        )
+        XCTAssertEqual(asked.suggestedAnswer, "ics3u-s1-2026-quillfeather-2")
+        let request: CredentialRequest = try XCTUnwrap(CredentialRequest.matching(asked.question))
+        XCTAssertEqual(request.name, "repositoryNameConflict")
+        XCTAssertEqual(request.title, "Website Address Already Taken")
+        XCTAssertEqual(request.explanation, "You already have a repository with that name on GitHub.")
+        XCTAssertEqual(request.fieldLabel, "Website address")
+        XCTAssertFalse(request.isSecret)
+    }
+
+    /// A token made in June, from the 2nd on, ends the next June.
+    func testTheFirstStepSaysNextJuneForATokenMadeInJune() throws {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Toronto"))
+        let days: [(month: Int, day: Int, says: String)] = [
+            (6, 1, "with an end date after your school year."), (6, 2, "with an end date next June."),
+            (6, 15, "with an end date next June."), (7, 15, "with an end date after your school year."),
+            (12, 28, "with an end date after your school year."),
+        ]
+        for (month, day, says) in days {
+            let today: Date = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: month, day: day)))
+            let request: CredentialRequest = CredentialRequest.githubToken(today: today, calendar: calendar)
+            XCTAssertTrue(try XCTUnwrap(request.steps.first).contains(says), "\(month)-\(day)")
+        }
     }
 
     // MARK: - A finished deploy

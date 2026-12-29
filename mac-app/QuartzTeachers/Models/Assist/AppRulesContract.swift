@@ -72,17 +72,19 @@ enum AppRulesContract {
         // `shared-rules.json` -> `specialNames.platformWording.machine`.
         for request in CredentialRequest.all(machine: MachineWord.placeholder) {
             var linkAddress: String = request.linkAddress?.absoluteString ?? ""
+            var steps: [String] = request.steps
             if request.name == "githubToken" {
                 // Only its start: the rest is worked out from the day's date
                 // (`shared-rules.json` -> `githubPages.token.link`), and a
                 // readout must not change from one day to the next.
                 linkAddress = GitHubTokenLink.base
+                steps = CredentialRequest.githubTokenSteps(endsInJune: false)
             }
             requests.append([
                 "name": request.name,
                 "title": request.title,
                 "explanation": request.explanation,
-                "steps": request.steps,
+                "steps": steps,
                 "linkTitle": request.linkTitle,
                 "linkAddress": linkAddress,
                 "fieldLabel": request.fieldLabel,

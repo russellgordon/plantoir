@@ -477,9 +477,13 @@ struct TaskProgressView: View {
                         // underneath is there to consult, not to decode.
                         if !runner.wasCancelled, !runner.wasStoppedByUser, !runner.wasClosedForADeploy,
                            exitCode != 0, let explanation = runner.failureExplanation {
-                            Text(explanation)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("failureExplanation")
+                            if let tooLarge = runner.gitHubFilesTooLarge {
+                                GitHubPagesFailureView(failure: tooLarge)
+                            } else {
+                                Text(explanation)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("failureExplanation")
+                            }
                         }
 
                         // Finish with something to click: the live site,

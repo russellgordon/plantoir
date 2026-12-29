@@ -86,6 +86,21 @@ struct CredentialRequest: Equatable {
         return githubToken(today: Date(), calendar: Calendar(identifier: .gregorian))
     }
 
+    /// The five steps. A token made in June ends the next June, before the
+    /// last classes, so the first step says so (ruling 304.6).
+    static func githubTokenSteps(endsInJune: Bool) -> [String] {
+        let endDate: String = endsInJune ? "next June" : "after your school year"
+        return [
+            "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is "
+                + "already filled in, with an end date " + endDate + ". After that date, deploys "
+                + "stop until you make a new token.",
+            "Under “Repository access”, choose “All repositories”.",
+            "Choose “Generate token”.",
+            "Copy the long code GitHub shows you before you leave that page.",
+            "Paste it below.",
+        ]
+    }
+
     /// The same sheet on any day: its link carries the end date to fill in.
     static func githubToken(today: Date, calendar: Calendar) -> CredentialRequest {
         return CredentialRequest(
@@ -97,15 +112,7 @@ struct CredentialRequest: Equatable {
                        + "still be found there.\n\n"
                        + "This token can also read, change or delete any other repository you own, private "
                        + "ones too. Keep it private, as you would a password.",
-            steps: [
-                "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is "
-                    + "already filled in, with an end date after your school year. After that date, deploys "
-                    + "stop until you make a new token.",
-                "Under “Repository access”, choose “All repositories”.",
-                "Choose “Generate token”.",
-                "Copy the long code GitHub shows you before you leave that page.",
-                "Paste it below.",
-            ],
+            steps: githubTokenSteps(endsInJune: GitHubTokenLink.endsInJune(from: today, calendar: calendar)),
             linkTitle: "Open GitHub’s token page, filled in",
             linkAddress: GitHubTokenLink.address(today: today, calendar: calendar),
             fieldLabel: "GitHub token",
@@ -270,6 +277,27 @@ struct CredentialRequest: Equatable {
         )
     }
 
+    /// Asked when the teacher's GitHub account already has a repository with
+    /// the website's name (#669, ruling 304.7): the sheet Netlify's taken name
+    /// has, with its own first line.
+    static var repositoryNameConflict: CredentialRequest {
+        return CredentialRequest(
+            name: "repositoryNameConflict",
+            title: "Website Address Already Taken",
+            explanation: "You already have a repository with that name on GitHub.",
+            steps: [
+                "Add a number suffix (such as -2, pre-filled below).",
+                "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                "Use only lowercase letters, numbers, and hyphens.",
+            ],
+            linkTitle: "",
+            linkAddress: nil,
+            fieldLabel: "Website address",
+            fieldPlaceholder: "e.g. mcv4u-s1-2026-quillfeather-2",
+            isSecret: false
+        )
+    }
+
     /// The username colleagues are asked for before a course's shared unit
     /// plans open (#709). The teacher's own choice, not an account.
     static var unitPlanUsername: CredentialRequest {
@@ -337,6 +365,7 @@ struct CredentialRequest: Equatable {
             CredentialRequest.teacherSurname,
             CredentialRequest.siteName,
             CredentialRequest.siteNameConflict,
+            CredentialRequest.repositoryNameConflict,
             CredentialRequest.unitPlanUsername(machine: machine),
             CredentialRequest.unitPlanPassword,
         ]
@@ -364,6 +393,9 @@ struct CredentialRequest: Equatable {
         }
         if wording.contains("last name") || wording.contains("surname") {
             return CredentialRequest.teacherSurname
+        }
+        if wording.contains("github") && wording.contains("name") && !wording.contains("token") {
+            return CredentialRequest.repositoryNameConflict
         }
         if wording.contains("choose a different netlify site name") || wording.contains("different netlify site name") {
             return CredentialRequest.siteNameConflict

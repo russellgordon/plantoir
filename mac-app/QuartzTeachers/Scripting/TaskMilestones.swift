@@ -121,8 +121,9 @@ enum TaskMilestones {
         TaskMilestone(label: "Building your website builder…", marker: "Building your website builder"),
         TaskMilestone(label: "Starting up…", marker: "Getting this folder's website builder ready"),
         TaskMilestone(label: "Checking your site…", marker: "Deploying from local build"),
+        TaskMilestone(label: "Connecting to GitHub…", marker: "GitHub repository"),
         TaskMilestone(label: "Uploading your pages…", marker: "Uploading the built site to GitHub"),
-        TaskMilestone(label: "Waiting for GitHub to put it up…", marker: "Waiting for GitHub to put the new version up"),
+        TaskMilestone(label: "Waiting for GitHub to put the new version up. This takes about a minute…", marker: "Waiting for GitHub to put the new version up"),
         TaskMilestone(label: "Finishing up…", marker: "Deploy complete"),
     ]
 
@@ -133,8 +134,9 @@ enum TaskMilestones {
         TaskMilestone(label: "Starting up…", marker: "Getting this folder's website builder ready"),
         TaskMilestone(label: "Gathering your content…", marker: "Copying shared folders"),
         TaskMilestone(label: "Building your site…", marker: "Quartz v4"),
+        TaskMilestone(label: "Connecting to GitHub…", marker: "GitHub repository"),
         TaskMilestone(label: "Uploading your pages…", marker: "Uploading the built site to GitHub"),
-        TaskMilestone(label: "Waiting for GitHub to put it up…", marker: "Waiting for GitHub to put the new version up"),
+        TaskMilestone(label: "Waiting for GitHub to put the new version up. This takes about a minute…", marker: "Waiting for GitHub to put the new version up"),
         TaskMilestone(label: "Finishing up…", marker: "Deploy complete"),
     ]
 

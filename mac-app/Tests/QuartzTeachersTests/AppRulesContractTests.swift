@@ -841,6 +841,20 @@ final class AppRulesContractTests: XCTestCase {
         XCTAssertEqual(written.count, CredentialRequest.all.count)
     }
 
+    /// The rest of GitHub's address is worked out from the day's date (#669),
+    /// so the readout gives only its start and is the same on every day.
+    func testTheReadoutGivesOnlyTheStartOfGitHubsAddress() throws {
+        let readout: [String: Any] = try XCTUnwrap(
+            AppRulesContract.generated()["credentialRequests"] as? [String: Any]
+        )
+        for request in try XCTUnwrap(readout["requests"] as? [[String: Any]]) where request["name"] as? String == "githubToken" {
+            XCTAssertEqual(request["linkAddress"] as? String, GitHubTokenLink.base)
+            XCTAssertEqual(request["steps"] as? [String], CredentialRequest.githubTokenSteps(endsInJune: false))
+            return
+        }
+        XCTFail("the readout has no GitHub token")
+    }
+
     /// The help variant exists to be opened from a FORM, possibly before any
     /// token has been made, so it must never be what a launcher's prompt
     /// resolves to — its twin's "the token you just made" would be a lie

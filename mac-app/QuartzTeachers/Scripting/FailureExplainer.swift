@@ -657,7 +657,7 @@ struct FailureExplainer {
         "Some files are too large for GitHub Pages, so nothing was deployed.",
         "This website is too large for GitHub Pages, so nothing was deployed.",
         "GitHub is refusing more requests for now, so nothing was deployed.",
-        "GitHub did not answer as it should, so nothing was deployed.",
+        "GitHub did not answer",
         "GitHub did not take the website, so nothing was deployed.",
         "This section's website was changed while this deploy was running, so nothing was deployed.",
         "GitHub has the new website but could not put it up.",
@@ -666,41 +666,40 @@ struct FailureExplainer {
         "The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
     ]
 
-    /// Why a deploy to GitHub Pages stopped: the deploy's own lines, lifted
-    /// and joined into sentences. Files that are too large are listed after
-    /// the line that names the limit, with "; " between them. GitHub's own
-    /// answer (" Details:") stays in the output.
+    /// Why a deploy to GitHub Pages stopped, for a place that shows only
+    /// text: each paragraph on its own, and each file on a line of its own.
     static func gitHubPagesExplanation(in output: String) -> String? {
+        return gitHubPagesFailure(in: output)?.text
+    }
+
+    /// The same, in its parts: the deploy's own lines, each a short paragraph
+    /// (what went wrong, the likely cause, what to do: ruling 304.5), and the
+    /// files that are too large, which the window lists in a table. GitHub's
+    /// own answer (" Details:") stays in the output.
+    static func gitHubPagesFailure(in output: String) -> GitHubPagesFailure? {
         let lines: [Substring] = output.split(separator: "\n", omittingEmptySubsequences: false)
         var index: Int = 0
         while index < lines.count {
             var carriesAMarker: Bool = false
-            for marker in gitHubPagesFailureMarkers {
-                if lines[index].contains(marker) {
-                    carriesAMarker = true
-                }
+            for marker in gitHubPagesFailureMarkers where lines[index].contains(marker) {
+                carriesAMarker = true
             }
             if !carriesAMarker {
                 index += 1
                 continue
             }
-            var explanation: String = liftedSentence(from: lines[index])
-            var files: [String] = []
+            var failure: GitHubPagesFailure = GitHubPagesFailure(paragraphs: [liftedSentence(from: lines[index])])
             var next: Int = index + 1
             while next < lines.count && lines[next].hasPrefix("   ") {
                 let words: String = lines[next].trimmingCharacters(in: .whitespacesAndNewlines)
                 if lines[next].hasPrefix("      ") {
-                    files.append(words)
+                    failure.addFile(words)
                 } else {
-                    if !files.isEmpty {
-                        explanation += " " + files.joined(separator: "; ") + "."
-                        files = []
-                    }
-                    explanation += " " + words
+                    failure.addParagraph(words)
                 }
                 next += 1
             }
-            return explanation
+            return failure
         }
         return nil
     }

@@ -12,11 +12,15 @@ nonisolated enum GitHubTokenLink {
     /// A token is made to last at least this many days.
     static let fewestDays: Int = 60
 
+    /// GitHub makes no token that lasts longer.
+    static let mostDays: Int = 366
+
     // MARK: - Functions
 
     /// The days from today to the end date: the next 31 July that is at least
-    /// 60 days away. A token made in June, July or August belongs to the
-    /// school year about to start.
+    /// 60 days away, or 366 days from now when that comes first (ruling
+    /// 304.6). A token made in June, July or August belongs to the school
+    /// year about to start.
     static func daysUntilTheEndDate(from today: Date, calendar: Calendar) -> Int? {
         let startOfToday: Date = calendar.startOfDay(for: today)
         let thisYear: Int = calendar.component(.year, from: startOfToday)
@@ -29,10 +33,20 @@ nonisolated enum GitHubTokenLink {
                 continue
             }
             if days >= fewestDays {
-                return days
+                return min(days, mostDays)
             }
         }
         return nil
+    }
+
+    /// Whether the end date falls in June, which is before the last classes:
+    /// so for a token made in June, from the 2nd on (ruling 304.6).
+    static func endsInJune(from today: Date, calendar: Calendar) -> Bool {
+        guard let days = daysUntilTheEndDate(from: today, calendar: calendar),
+              let endDate = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: today)) else {
+            return false
+        }
+        return calendar.component(.month, from: endDate) == 6
     }
 
     /// The whole address, or GitHub's page with nothing about the date when

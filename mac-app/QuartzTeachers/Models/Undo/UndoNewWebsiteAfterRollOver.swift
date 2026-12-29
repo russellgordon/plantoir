@@ -73,6 +73,10 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     static let stillOnline: String = "The new website you deployed is still online, and this section still uses it. "
         + "The old website was not changed."
 
+    /// Said of a website on GitHub Pages alone.
+    static let repositoryGoesToo: String =
+        "Its repository on GitHub will be deleted too, with anything you added to it."
+
     static let keepButton: String = "Keep Website"
 
     static let deleteButton: String = "Delete Website"
@@ -86,12 +90,16 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     // MARK: - Functions
 
     /// The words of the question, Round 22 number 1, letter for letter: the
-    /// text, then the second paragraph.
-    static func message(course: String, section: Int) -> String {
+    /// text, then the second paragraph; for GitHub Pages one more (ruling
+    /// 304.8), since the repository goes with the website.
+    static func message(course: String, section: Int, destination: String = "") -> String {
         let first: String = "Section \(section) of \(course) is back as it was before Roll Over. "
             + stillOnline
         let second: String = "If you delete the new website, links students have saved to it will stop working, "
             + "and Undo can't bring it back."
+        if destination == "github_pages" {
+            return first + "\n\n" + second + "\n\n" + repositoryGoesToo
+        }
         return first + "\n\n" + second
     }
 
@@ -244,7 +252,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         guard let website = newWebsite(step: step, leftApart: leftApart, root: root) else {
             return Answer.notOffered
         }
-        let deleteIt: Bool = await ask(title, message(course: course, section: section))
+        let deleteIt: Bool = await ask(title, message(course: course, section: section, destination: website.destination))
         var answer: Answer = Answer.kept
         var why: String? = nil
         var tryingToDelete: Bool = deleteIt

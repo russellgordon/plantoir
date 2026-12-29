@@ -661,6 +661,7 @@ final class DialogHelpButtonTests: XCTestCase {
             "teacherSurname": .siteAddress,
             "siteName": .siteAddress,
             "siteNameConflict": .siteAddress,
+            "repositoryNameConflict": .siteAddress,
         ]
         for request in CredentialRequest.all {
             let sheet: CredentialRequestSheet = CredentialRequestSheet(request: request, onSend: { (_: String) in }, onCancel: {})
