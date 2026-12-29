@@ -7,8 +7,8 @@ namespace Plantoir.Tests;
 /// <summary>
 /// #1194: whether a tip about something written on a page has been used, read
 /// from the pages, against <c>contracts/shared-rules.json</c> →
-/// <c>tips.subjectTips.usedInPages</c>, <c>videoEmbeds.cases</c> and
-/// <c>codeRunnerBlocks.fences</c>.
+/// <c>tips.subjectTips.usedInPages</c>, <c>videoEmbeds.cases</c>,
+/// <c>modelFences</c> and <c>codeRunnerBlocks.fences</c>.
 /// </summary>
 public sealed class PageUsesContractTests : IDisposable
 {
@@ -62,7 +62,7 @@ public sealed class PageUsesContractTests : IDisposable
     public void EveryPageHoldsWhatTheContractSays()
     {
         var cases = Rules["tips"]!["subjectTips"]!["usedInPages"]!["holdsCases"]!.AsArray();
-        Assert.True(cases.Count >= 16, $"{cases.Count} cases");
+        Assert.True(cases.Count >= 19, $"{cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             byte[] page = Bytes((string)one!["page"]!);
@@ -176,6 +176,34 @@ public sealed class PageUsesContractTests : IDisposable
         }
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         Assert.False(PageUses.Holds("putAVideoOnAPage", Bytes("Type `![](https://vimeo.com/76979871)`.\n")));
+    }
+
+    /// <summary>
+    /// The website's own cases: a 3D model is held exactly where the site
+    /// shows one, from its file's name or from a block. MUST FAIL with a model
+    /// in a table's row, or in code, taken for one.
+    /// </summary>
+    [Fact]
+    public void AModelIsHeldWhereTheSiteShowsOne()
+    {
+        JsonNode embeds = Rules["modelFences"]!["embeds"]!;
+        Assert.Equal(embeds["named"]!.AsArray().Select(kind => (string)kind!), ModelEmbeds.Kinds);
+        var named = embeds["cases"]!.AsArray();
+        Assert.True(named.Count >= 12, $"{named.Count} cases");
+        foreach (JsonNode? one in named)
+        {
+            bool held = PageUses.Holds("showA3DModel", Bytes((string)one!["page"]!));
+            Assert.True(held == (one["becomes"] is not null), $"{(string?)one["name"]}: {held}");
+        }
+        var blocks = Rules["modelFences"]!["fences"]!["cases"]!.AsArray();
+        Assert.True(blocks.Count >= 6, $"{blocks.Count} cases");
+        foreach (JsonNode? one in blocks)
+        {
+            bool held = PageUses.Holds("showA3DModel", Bytes((string)one!["page"]!));
+            Assert.True(held == (one["found"]!.AsArray().Count > 0), $"{(string?)one["name"]}: {held}");
+        }
+        Assert.False(PageUses.Holds("showA3DModel", Bytes("<!-- ![[phone-stand.stl]] -->\n")));
+        Assert.False(PageUses.Holds("showA3DModel", Bytes("---\ncover: \"![[phone-stand.stl]]\"\n---\nText.\n")));
     }
 
     /// <summary>The website's own cases: which blocks run, and where on a page one may sit. MUST FAIL with the word run found inside another.</summary>

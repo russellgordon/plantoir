@@ -3538,7 +3538,8 @@
    },
    "windows": {
     "label": "3D model",
-    "say": "shared-rules#sectionProblems.kinds[18].label"
+    "say": "shared-rules#sectionProblems.kinds[18].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
   "progressViewWhyMightThisTakeAWhileLink": {
