@@ -559,6 +559,11 @@ final class OneSectionRestoreTests: XCTestCase {
         }
         // The name waiting for the section's next new website (#915).
         expected.append(RollOverAddressWord.waitingURL(forSection: 2, in: directory).path)
+        // The same two files for GitHub Pages (#669).
+        if let marker = DeployCommand.firstDeployMarkerURL(forSection: 2, in: course, destinationType: "github_pages") {
+            expected.append(marker.path)
+        }
+        expected.append(RollOverAddressWord.waitingURL(forSection: 2, in: directory, destinationType: "github_pages").path)
         var listed: [String] = []
         for file in OneSectionRestore.filesOutsideTheSection {
             listed.append(directory.appendingPathComponent(file.path(forSection: 2)).path)
