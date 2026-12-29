@@ -670,7 +670,8 @@ non-commercial grant's "copy, distribute, modify", which is the clause for
 GeoGebra's Materials (installers, web services, graphics), not its code
 (stage-1 review, 2026-10-24). The engine used as GeoGebra's product, with
 its style and interface files, stays under the non-commercial licence. We
-redistribute in three places — the mirror, the Windows installer, every
+redistribute in four places — the mirror, the file attached to the GitHub
+release `mirror-geogebra-5.4.933.1`, the Windows installer, every
 class site with a sketch — all permitted non-commercially. **Free while Plantoir is free: if Plantoir is ever sold, contact
 office@geogebra.org first.** `THIRD_PARTY_LICENSES.md` has the row.
 
