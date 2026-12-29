@@ -222,7 +222,6 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 | `github-pages` | #669 | the places a course deploys to are Cloudflare Pages, Netlify and a folder |
 | `music-notation` | #679 | nothing in `scripts/` or `patches/` draws or plays notation |
 | `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
-| `models-3d` | #691 | nothing in `scripts/` or `patches/` shows a 3D file |
 | `subject-music` | #852, #679 | `support/example_content` has no Music course |
 
 ## Words that wait for the owner
@@ -232,6 +231,8 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
+| `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); the row's own sentences, beyond file not found and a kind that is not STL or GLB (`modelFences.words.reasons`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
+| `models-3d` | If it does not work | an STL that opens lying on its side: there is no setting to stand it up (#691) |
 
 ## Named by the reviews, with no paragraph flagged
 

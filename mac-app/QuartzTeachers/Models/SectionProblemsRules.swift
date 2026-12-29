@@ -34,6 +34,7 @@ nonisolated enum SectionProblemsRules {
         "geogebraSketchesNotReady",
         "phetSimulationsNotReady",
         "musicTunesNotRight",
+        "modelsNotReady",
     ]
 
     /// `sectionProblems.rowState.notAboutThePage`: reasons that say something
@@ -43,6 +44,7 @@ nonisolated enum SectionProblemsRules {
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
         "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
         "musicTunesNotRight": ["engineMissing", "drawingStopped"],
+        "modelsNotReady": ["viewerMissing"],
     ]
 
     /// The kinds only the site says (`sectionProblems.kinds` → `from: site`).
