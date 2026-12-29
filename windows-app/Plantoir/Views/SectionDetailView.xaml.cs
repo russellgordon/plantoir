@@ -287,6 +287,7 @@ public sealed partial class SectionDetailView : UserControl
             Visibility = Visibility.Collapsed,
         };
         ContentArea.Children.Add(_problemsView);
+        PutTheWebsiteCheckAboveTheTabs();   // #1233
 
         // The empty-state invitation follows the course's destination —
         // "to Netlify" would be wrong twice over for a folder-publishing course.
@@ -427,6 +428,11 @@ public sealed partial class SectionDetailView : UserControl
         // here and let go on Unloaded: the event is static.
         SectionProblems.Changed -= OnProblemsChanged;
         SectionProblems.Changed += OnProblemsChanged;
+        // #1233: the section's website check, whichever view began it. Held
+        // for the life of the app, so let go on Unloaded.
+        WebsiteChecks.Shared.Changed -= OnWebsiteCheckMoved;
+        WebsiteChecks.Shared.Changed += OnWebsiteCheckMoved;
+        ShowTheWebsiteCheck();
         // #889: a deployed folder shown or stopped (from any place, or on its own).
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         DeployedFolderShows.Shared.Changed += OnDeployedFolderShowsChanged;
@@ -514,6 +520,7 @@ public sealed partial class SectionDetailView : UserControl
         _deployRun.PropertyChanged -= OnDeployRunChanged;
         _deployRun.Runner.PropertyChanged -= OnDeployRunnerChanged;
         SectionProblems.Changed -= OnProblemsChanged;
+        WebsiteChecks.Shared.Changed -= OnWebsiteCheckMoved;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         ChangesLeftPartWay.Current.Changed -= OnChangesLeftPartWayChanged;
@@ -1054,7 +1061,7 @@ public sealed partial class SectionDetailView : UserControl
                     ? $"Deploying {TitleText} — destination {Math.Min(deployRunner.CurrentLegIndex + 1, deployRunner.Legs.Count)} of {deployRunner.Legs.Count}"
                     : $"Deploying {TitleText}";
                 Progress.Show(deployRunner.ActiveRunner, title, onCancel: CancelDeploy, multiRunner: deployRunner,
-                              stopQuestion: StopQuestion.Deploy);
+                              stopQuestion: StopQuestion.Deploy, websiteCheck: WebsiteCheckHere);
             }
         }
         else
@@ -3522,6 +3529,8 @@ public sealed partial class SectionDetailView : UserControl
         // split one deploy across two runs).
         SectionDeployRun? run = null;
         bool ranTheRunner = false;
+        // Where a website check follows (#1233), once this deploy holds the section.
+        (string Folder, Course Course)? checksAfter = null;
         try
         {
             // The token store first (#1129): nothing below waits between
@@ -3744,6 +3753,9 @@ public sealed partial class SectionDetailView : UserControl
             // claim, which it gives back on Unloaded — mid-deploy.
             run.EndPublish();   // anything a previous deploy left (never expected)
             run.Hold(CourseActivity.BeginPublish(workspacePath, _course.Code, _sectionNumber));
+            // A check of the website stops: it is about to be replaced (#1233).
+            WebsiteChecks.Shared.ADeployBegins(workspacePath, saved, _sectionNumber);
+            checksAfter = (workspacePath, saved);
             // Handed over to the run, which gives them back in EndPublish. A
             // deploy builds and then uploads, and both end together, so the
             // build claim can simply run its whole length.
@@ -3825,6 +3837,11 @@ public sealed partial class SectionDetailView : UserControl
             // console stay stuck showing "Preparing to deploy…" in every view
             // of the section until quit. Clearing it redraws them.
             if (run is { IsPreparing: true }) run.IsPreparing = false;
+
+            // The deploy is finished first and the section given back; then the
+            // website it put up is checked, whichever way this method ended
+            // (#1233). Begun here and never waited for.
+            if (checksAfter is { } after) WebsiteChecks.Shared.ADeployEnded(after.Folder, after.Course, _sectionNumber);
         }
         return outcomeMessage;
     }

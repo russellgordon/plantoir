@@ -33,6 +33,8 @@
   <ItemGroup>
     <Compile Include="..\Plantoir\Views\GuardedSite.cs" Link="GuardedSite.cs" />
     <Compile Include="..\Plantoir\Views\LocalPagesEnvironment.Arguments.cs" Link="LocalPagesEnvironment.Arguments.cs" />
+    <!-- #1233: the website check's hidden browser, run by WebsiteCheckPageTests. -->
+    <Compile Include="..\Plantoir\Views\WebsiteCheckBrowser.cs" Link="WebsiteCheckBrowser.cs" />
   </ItemGroup>
 
 </Project>

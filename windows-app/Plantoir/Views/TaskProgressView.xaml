@@ -55,6 +55,10 @@
                  documentation/13-windows-port-archive.md, the multi-leg console). -->
             <StackPanel x:Name="DestinationLinks" Visibility="Collapsed" Spacing="10"
                         AutomationProperties.AutomationId="destinationLinks" />
+            <!-- #1233: the check of the website this deploy put up, under its
+                 address: how far it is with Cancel, then what it found.
+                 Filled by code (WebsiteCheckLines). -->
+            <StackPanel x:Name="WebsiteCheckPlace" Visibility="Collapsed" />
             <!-- Folder publishing's completion: the folder, not a live link
                  (rows 101-102) — with the quiet note that pages opened
                  straight from the folder will not look right. -->

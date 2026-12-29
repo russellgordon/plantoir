@@ -27,7 +27,9 @@ namespace Plantoir.GuardProbe;
 /// instead makes the section preview's environment and the local pages' in one
 /// process, in that order; then closes the local pages' view and opens
 /// another (<c>LOCAL AGAIN</c>), and stops that one's browser and opens a
-/// third (<c>LOCAL AFTER A STOP</c>).</para>
+/// third (<c>LOCAL AFTER A STOP</c>).
+/// <c>--website-check &lt;list&gt;</c> instead checks the pages of that list
+/// (<see cref="WebsiteCheckProbe"/>).</para>
 ///
 /// <para>Printed: <c>REQ served|refused &lt;address&gt;</c>,
 /// <c>DECIDE &lt;decision&gt; &lt;address&gt;</c>, <c>DONE &lt;ok&gt; &lt;status&gt;</c>,
@@ -78,6 +80,7 @@ internal static class Program
     {
         if (Array.IndexOf(args, "--env-check") is int check and >= 0) 
             return await EnvironmentCheckAsync(args[check + 1], args[check + 2], args[check + 3] == "local-first", hwnd);
+        if (Arg(args, "--website-check") is { } websiteCheck) return await WebsiteCheckProbe.RunAsync(websiteCheck, hwnd, Say);
 
         string root = Arg(args, "--root") ?? throw new ArgumentException("--root");
         string udf = Arg(args, "--udf") ?? throw new ArgumentException("--udf");

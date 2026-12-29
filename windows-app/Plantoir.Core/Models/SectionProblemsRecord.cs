@@ -184,7 +184,7 @@ public sealed record SectionProblemRow
     /// <summary>One bounded line for an outside assistant (#736 hands it over).</summary>
     public string Prompt { get; init; } = "";
 
-    /// <summary><c>build</c>, <c>site</c> or <c>deploy</c>: which writer owns it.</summary>
+    /// <summary><c>build</c>, <c>site</c>, <c>deploy</c> or <c>check</c> (the website check's, in its own file): which writer owns it.</summary>
     public string From { get; init; } = "build";
     public DateTimeOffset? FirstSeen { get; init; }
     public DateTimeOffset? LastSeen { get; init; }

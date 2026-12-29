@@ -76,6 +76,12 @@
     <Content Include="..\..\contracts\**" Exclude="..\..\contracts\**\__pycache__\**;..\..\contracts\**\*.pyc;..\..\contracts\**\*.pyo" Link="Toolchain\contracts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- #1233: the website check's three scripts, beside the app and not in
+       Toolchain: they run in the app's own browser and go in no working folder. -->
+  <ItemGroup>
+    <Content Include="..\..\website-check\*.js" Link="website-check\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- #559: a manifest of the bundled recipe, Toolchain\.hashes - each file's
        relative path, length, last-write time (UTC ticks) and SHA-256 - so the
        app can compare a working folder's .toolchain with the bundle without
