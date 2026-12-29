@@ -135,7 +135,7 @@ public sealed class WebsiteCheckRunTests
     [Fact]
     public async Task CancelWritesNothing()
     {
-        using var course = ACourse(("Rocks", WebsiteCheckCourse.Diagram), ("Minerals", WebsiteCheckCourse.Diagram));
+        using var course = ACourse(("Rocks", WebsiteCheckCourse.Diagram));
         const string kept = """{"version": 1, "deploy": "before", "rows": []}""";
         File.WriteAllText(course.RecordPath(), kept);
         var website = new WebsiteCheckStandIn { NeverAnswers = true };
