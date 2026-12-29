@@ -71766,7 +71766,7 @@
         "lines": [
           "❌ Your GitHub account already has a repository named {repository} that Plantoir has no record of making, so nothing was deployed.",
           "   Plantoir never changes a repository it did not make.",
-          "   Leave that repository as it is: it may hold your own work. To deploy this section now, choose another place under Deploy to in Course Settings."
+          "   Leave that repository as it is: it may hold your own work. To deploy this section now, choose another place in Course Settings, under Deploying."
         ]
       },
       "fileTooLarge": {
@@ -71856,7 +71856,16 @@
       "firstDeploy": "before null: the one page stands in, by --one-page with --target github, as for Cloudflare Pages (live when it ends). Pass --keep-replaced-in with it, so that Redo can bring the class website back.",
       "greyedWhenTheKeptCopyIsGone": "As a folder leg's kept file gone or changed in keptIn greys the step, Undo and Redo both, <version>.json or a files/<id> missing greys this one.",
       "redoAfterAnUndoOfTheUndo": "Nothing extra: the folder holds both versions' lists and each file only one of them has.",
-      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after GET gives the id in the section's record; a repository that is gone (404) counts as deleted. ONLY when the teacher chooses Delete Website in that question, as for the other two: ruled 2026-12-16 (2026-12-12-RULINGS-pm, Round 22 number 1; what is said when it fails, Round 35 number 1), and built as DELETE /sites/{id} for Netlify and DELETE .../pages/projects/{name} for Cloudflare Pages (UndoNewWebsiteAfterRollOver and UndoWebsiteHost, Swift and C#). {host} in undoRollOverNewWebsiteNotDeletedMessage is GitHub. Plantoir deletes a repository nowhere else."
+      "removingTheWebsite": "Undo of Roll Over's \"Delete the new website too?\": DELETE https://api.github.com/repos/<owner>/<name>, only after the same two checks as a deploy, in this order: the account the token signs in as (GET /user, login) is the record's owner, capitals ignored, and GET /repos/<owner>/<name> gives the record's id. Either one failing deletes nothing and is the alert for a website that was not deleted. A repository that is gone (404) counts as deleted, once the account is right. The new record and last year's kept one are compared by id, never by name: the same id, or no kept record, asks nothing (removingTheWebsiteCases). ONLY when the teacher chooses Delete Website in that question, as for the other two: ruled 2026-12-16 (2026-12-12-RULINGS-pm, Round 22 number 1; what is said when it fails, Round 35 number 1), and built as DELETE /sites/{id} for Netlify and DELETE .../pages/projects/{name} for Cloudflare Pages (UndoNewWebsiteAfterRollOver and UndoWebsiteHost, Swift and C#). {host} in undoRollOverNewWebsiteNotDeletedMessage is GitHub. Plantoir deletes a repository nowhere else.",
+      "removingTheWebsiteCases": [
+        {"name": "the new website, by its own token", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "a token of another account deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "someone-else", "github": {"status": 404}, "expect": "notDeleted"},
+        {"name": "a repository of the same name with another number deletes nothing", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 12}, "expect": "notDeleted"},
+        {"name": "already gone from the record's own account", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 404}, "expect": "countsAsDeleted"},
+        {"name": "both records name one repository, renamed or not: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 7}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 7}, "expect": "notOffered"},
+        {"name": "the same name with two numbers is two websites", "newRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": {"name": "ics3u-s1-2026-quillfeather", "owner": "Quill", "id": 7}, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "delete"},
+        {"name": "no record kept of last year's website: nothing is asked", "newRecord": {"name": "ics3u-s1-2027-quillfeather", "owner": "Quill", "id": 9}, "keptRecord": null, "tokenIsFor": "quill", "github": {"status": 200, "id": 9}, "expect": "notOffered"}
+      ]
     },
     "notOnThePage": [
       "words.caption for New Course is the page's Course Settings line",

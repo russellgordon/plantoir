@@ -775,6 +775,28 @@ class TheRules(WithAFakeGitHub):
                 self.assertEqual(github_pages.moved_page(page, "/" + RULES["links"]["repository"], built),
                                  page.replace(f'href="{case["link"]}"', f'href="{case["sent"]}"'))
 
+    def test_every_case_of_deleting_the_website_after_an_undo_of_roll_over(self):
+        """The apps do the deleting; the two checks are a deploy's own, so
+        they are asked of recorded_repository."""
+        cases = RULES["undoDeploy"]["removingTheWebsiteCases"]
+        self.assertEqual({case["expect"] for case in cases}, {"delete", "notDeleted", "countsAsDeleted", "notOffered"})
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                new, kept = case["newRecord"], case["keptRecord"]
+                if kept is None or kept["id"] == new["id"]:
+                    self.assertEqual(case["expect"], "notOffered")
+                    continue
+                self.hub.login = case["tokenIsFor"]
+                self.hub.repositories.clear()
+                if case["github"]["status"] == 200:
+                    self.hub.make(new["name"], new["owner"])["id"] = case["github"]["id"]
+                try:
+                    found = github_pages.recorded_repository(github_pages.GitHub(TOKEN), new)
+                    said = "delete" if found else "countsAsDeleted"
+                except github_pages.GitHubProblem:
+                    said = "notDeleted"
+                self.assertEqual(said, case["expect"])
+
     def test_every_address_case(self):
         for case in RULES["repository"]["addressCases"]:
             self.assertEqual(github_pages.address_of(case["owner"], case["repository"]), case["address"])
