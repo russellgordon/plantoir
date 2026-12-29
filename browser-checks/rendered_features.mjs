@@ -67,6 +67,7 @@ import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./l
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROWS = JSON.parse(readFileSync(join(HERE, "rendered_rows.json"), "utf-8"))
@@ -1336,7 +1337,14 @@ ROW_CHECKS.model = async ({ page, record }) => {
   const download = await coming
   const bars = await page.locator(".navigation-progress").count()
   if (download === null || download.suggestedFilename() !== "Rendered Check Cube.stl" || bars > 0 || page.url() !== where) {
-    return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${page.url()}` }
+    const now = page.url()
+    // The page is opened again for the rows after this one. In Safari's
+    // engine a page left for a file that is then downloaded gets no more
+    // files: its next font never answers (measured 2026-12-29, the hang of
+    // the sabotage `model download`).
+    await download?.cancel()
+    await page.goto(where, { waitUntil: "load", timeout: 30000 })
+    return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${now}` }
   }
   await download.cancel()
   await page.emulateMedia({ media: "print" })
@@ -1849,9 +1857,11 @@ async function quietPage(page, record, fullQuiet = true) {
   return Date.now() - began
 }
 
+const FONTS_LIMIT_MS = 30000
+
 async function judgeFonts(page, network) {
   if (network.google) return { skip: `no network - ${network.google}; the theme's fonts come from Google until #566` }
-  const outcome = await page.evaluate(async (deviceFamilies) => {
+  const { answer: outcome, ranOut } = await withinLimit(page.evaluate(async (deviceFamilies) => {
     const device = new Set(deviceFamilies)
     const style = getComputedStyle(document.documentElement)
     const chosen = []
@@ -1878,7 +1888,8 @@ async function judgeFonts(page, network) {
       judged.push({ family, loaded: states.filter((one) => one === "loaded").length, declared: states.length })
     }
     return judged
-  }, Array.from(DEVICE_FAMILIES))
+  }, Array.from(DEVICE_FAMILIES)), FONTS_LIMIT_MS)
+  if (ranOut) return { fail: `the page's fonts did not answer in ${FONTS_LIMIT_MS / 1000} s` }
   const missing = outcome.filter((one) => one.loaded === 0)
   if (missing.length > 0) return { fail: missing.map((one) => `no face of ${one.family} loaded (${one.declared} declared)`).join("; ") }
   return { ok: outcome.length === 0 ? "the theme uses the device's own fonts only" : outcome.map((one) => `${one.family}: ${one.loaded} of ${one.declared} faces loaded`).join("; ") }
@@ -2452,6 +2463,9 @@ function takeWebKitKeys() {
   return before.then(() => release)
 }
 
+// PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS shortens it, to see it work.
+const sabotageLimit = Number(process.env.PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS) || SABOTAGE_LIMIT_MS
+
 async function redRun(engines, network) {
   const named = options.expectRed === "all" ? ROWS.sabotages.filter((one) => one.gate !== false) : ROWS.sabotages.filter((one) => one.name === options.expectRed)
   if (named.length === 0) throw new Error(`no sabotage called ${options.expectRed}`)
@@ -2531,9 +2545,16 @@ async function redRun(engines, network) {
           try {
             const browser = await engines[name].type.launch({ headless: true, ...engines[name].launch })
             try {
-              outcomes = await runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims))
+              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
+              if (ran.ranOut) {
+                say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ran out of time: no answer in ${Math.round(sabotageLimit / 1000)} s, so it was ended and the others went on`)
+                return
+              }
+              outcomes = ran.answer
             } finally {
-              await browser.close().catch(() => {})
+              // Limited too: a browser that has stopped answering may not
+              // close; the driver ends it with this process.
+              await withinLimit(browser.close().catch(() => {}), 10000)
             }
           } finally {
             release()

@@ -661,19 +661,21 @@ def music_credit(site: Path) -> str:
 
 
 def music_long_line(site: Path) -> str:
-    """The long tune drawn as a sliver again: its container's height cut to
-    a tenth, the shape a tune on one long line had before the build broke
-    it into lines (musicFences.drawing.wrap)."""
+    """The long tune drawn as a build leaves it that does not break it into
+    lines (musicFences.drawing.wrap): one line ten times as wide for its
+    height, in a container a tenth as tall. The drawing takes its shape from
+    its own viewBox, so cutting only the container hid most of a drawing that
+    was still broken into lines, and the row passed (2026-12-29)."""
     path = page_file(site, "Music")
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(r'(<div(?=[^>]*class="abcjs-container pl-music-drawing")[^>]*?padding-bottom:\s*)([0-9.]+)(%'
-                         r'(?:(?!</figure>).)*?plantoir-rendered-music-long)', re.DOTALL)
-    found = pattern.search(text)
-    if found is None:
-        raise SystemExit("sabotage: the Music page has no long tune drawn in a sized container")
-    shrunk = f"{float(found.group(2)) / 10:.3f}"
-    path.write_text(text[:found.start(2)] + shrunk + text[found.end(2):], encoding="utf-8")
-    return f"the long tune's drawing cut from {found.group(2)}% to {shrunk}% of its width tall"
+    pattern = re.compile(r'(<div(?=[^>]*class="abcjs-container pl-music-drawing")[^>]*?padding-bottom:\s*)([0-9.]+)(%[^>]*>\s*'
+                         r'<svg[^>]*?viewBox="0 0 )([0-9.]+)( [0-9.]+")((?:(?!</figure>).)*?plantoir-rendered-music-long)', re.DOTALL)
+    changed, count = pattern.subn(
+        lambda found: f"{found[1]}{float(found[2]) / 10:.3f}{found[3]}{float(found[4]) * 10:g}{found[5]}{found[6]}", text)
+    if count != 1:
+        raise SystemExit(f"sabotage: the Music page has {count} long tunes drawn in a sized container, not its 1")
+    path.write_text(changed, encoding="utf-8")
+    return "the long tune's drawing made one line, ten times as wide for its height"
 
 
 def music_engine(site: Path) -> str:

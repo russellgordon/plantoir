@@ -147,6 +147,31 @@ class Sabotages(unittest.TestCase):
         never_finished = drag[drag.index("if (!settled)"):].split("\n")[0]
         self.assertNotIn(reason, never_finished)
 
+    def test_a_sabotage_that_never_answers_is_given_up_at_its_limit(self):
+        # One hung the whole pass at the gate of 2026-12-29.
+        if shutil.which("node") is None:
+            self.skipTest("no Node on this computer")
+        ran = subprocess.run(["node", str(HERE / "test_time_limit.mjs")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        self.assertIn("withinLimit(runPage(browser, name, base, sabotage.page", checks)
+
+    def test_the_long_tune_is_drawn_as_one_line(self):
+        root = Path(tempfile.mkdtemp(prefix="plantoir-rendered-test-"))
+        try:
+            page = sabotage.page_file(root, "Music")
+            page.parent.mkdir(parents=True)
+            one = ('<figure><div style="padding-bottom:24%;" class="abcjs-container pl-music-drawing">'
+                   '<svg viewBox="0 0 770 187.05"></svg></div>{}</figure>')
+            long = ('<figure><div style="padding-bottom:77.8%;" class="abcjs-container pl-music-drawing">'
+                    '<svg viewBox="0 0 770 599.7"></svg></div>plantoir-rendered-music-long</figure>')
+            page.write_text(one.format("first") + long + one.format("last"), encoding="utf-8")
+            sabotage.music_long_line(root)
+            sliver = long.replace("77.8%", "7.780%").replace("0 0 770 ", "0 0 7700 ")
+            self.assertEqual(page.read_text(encoding="utf-8"), one.format("first") + sliver + one.format("last"))
+        finally:
+            shutil.rmtree(root)
+
     def test_refuses_a_folder_without_the_pages(self):
         empty = Path(tempfile.mkdtemp(prefix="plantoir-rendered-test-"))
         try:
