@@ -3523,11 +3523,11 @@
   "problemsTabKindFileTooLarge": {
    "label": "File too large",
    "mac": {
-    "say": "shared-rules#sectionProblems.kinds[17].label"
+    "say": "shared-rules#sectionProblems.kinds[18].label"
    },
    "windows": {
     "label": "File too large",
-    "say": "shared-rules#sectionProblems.kinds[17].label",
+    "say": "shared-rules#sectionProblems.kinds[18].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
