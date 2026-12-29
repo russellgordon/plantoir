@@ -3,7 +3,7 @@ import Foundation
 /// Every sentence of the website check (#1233): page thirty-eight's words
 /// (ruling 296), retyped from `contracts/shared-rules.json` →
 /// `websiteCheck.words` and `websiteCheck.rows` and pinned against them key by
-/// key (`WebsiteCheckWordingTests`), as `SectionProblemsWording` is.
+/// key (`WebsiteCheckRulesTests`), as `SectionProblemsWording` is.
 nonisolated enum WebsiteCheckWording {
 
     // MARK: - Types
@@ -100,7 +100,7 @@ nonisolated enum WebsiteCheckWording {
             kind: "mathematicsNotShownOnTheWebsite",
             item: "“{page}”: some mathematics did not show properly on the website.",
             sentence: "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
-            detail: "The mathematics may have a typing mistake. Open the page on the website and look for words in red. Correct them in your notes, then deploy the section again."
+            detail: "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."
         ),
         "picture": RowTemplate(
             kind: "pictureMissingOnTheWebsite",
@@ -112,7 +112,7 @@ nonisolated enum WebsiteCheckWording {
             kind: "videoNotLoadedOnTheWebsite",
             item: "“{page}”: the {host} video did not load.",
             sentence: "A {host} video on “{page}” in {course} Section {section} did not load.",
-            detail: "Its owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+            detail: "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
         ),
     ]
 

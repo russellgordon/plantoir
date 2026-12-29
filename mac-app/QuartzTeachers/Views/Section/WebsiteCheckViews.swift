@@ -43,25 +43,27 @@ struct WebsiteCheckLines: View {
     // MARK: - Functions
 
     private func progress(page: Int?, count: Int?) -> some View {
-        HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             if let page, let count {
-                ProgressView(value: Double(page - 1), total: Double(count)) {
-                    Text(WebsiteCheckWording.progress(page: String(page), count: String(count)))
-                }
+                Text(WebsiteCheckWording.progress(page: String(page), count: String(count)))
+                ProgressView(value: Double(page - 1), total: Double(count))
             } else {
                 ProgressView()
                     .progressViewStyle(.linear)
             }
-            Button(WebsiteCheckWording.cancel) {
-                run.cancel()
+            HStack {
+                Spacer()
+                Button(WebsiteCheckWording.cancel) {
+                    run.cancel()
+                }
+                .accessibilityIdentifier("websiteCheckCancelButton")
             }
-            .accessibilityIdentifier("websiteCheckCancelButton")
         }
         .accessibilityIdentifier("websiteCheckProgress")
     }
 }
 
-/// Section ▸ Check Website's place: above the section's tabs, so it is seen
+/// Section ▸ Check Website's place (304.4): above the section's tabs, so it is seen
 /// over a preview, the Coverage tab and the Problems tab alike.
 struct WebsiteCheckBand: View {
 
@@ -86,6 +88,10 @@ struct WebsiteCheckBand: View {
                             }
                             .accessibilityIdentifier("websiteCheckDoneButton")
                         }
+                    }
+                    if let address = run.address {
+                        Link(address.absoluteString, destination: address)
+                            .accessibilityIdentifier("websiteCheckAddress")
                     }
                     WebsiteCheckLines(run: run)
                 }

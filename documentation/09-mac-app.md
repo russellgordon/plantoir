@@ -1485,6 +1485,15 @@ second, a healthy Python page needs 58 seconds, and a limit of 60 called it
 broken every time. A page with something broken is opened a second time with
 nothing kept from the first, and only what is broken both times is a row.
 
+**The version just deployed.** A host may serve the version before for a while.
+After a deploy a page is judged only once its `<article>`, asked for as plain
+text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
+because Plantoir lower-cases them for Netlify). No marker inside the website
+says which build it is: the build's id stays outside `public/`.
+
+**Left to the build.** A Swift program or a self-check question the build could
+not make ready is in the Problems tab already, so the check leaves it out.
+
 **Tests.** `WebsiteCheckRulesTests` runs every contract case.
 `WebsiteCheckPageTests` runs the judgements on the small saved pages of
 `browser-checks/fixtures/website-check-pages.json`, served from this Mac, with

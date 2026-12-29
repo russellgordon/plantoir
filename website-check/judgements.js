@@ -66,6 +66,26 @@
       : { state: "wait", reason: "the page stopped waiting" }
   }
 
+  // ---- Into view ----------------------------------------------------------
+
+  // The site draws a graph, and loads a player, only once it is in view: each
+  // is brought there in turn, half a second each, until none is left. In
+  // turn, so one that never comes up does not keep the rest out of view.
+  const bringIntoView = (waiting) => {
+    if (waiting.length === 0) return
+    const one = waiting[Math.floor(seconds() * 2) % waiting.length]
+    // What sits in a closed callout has no room to be seen: opened as a
+    // student opens it, the outermost first.
+    // Each time while it is still closed: the page's own script may not have
+    // been listening yet.
+    const closed = []
+    for (let at = one.closest(".callout.is-collapsed"); at; at = at.parentElement?.closest(".callout.is-collapsed")) closed.unshift(at)
+    for (const callout of closed) {
+      callout.querySelector(":scope > .callout-title")?.click()
+    }
+    one.scrollIntoView({ block: "center" })
+  }
+
   // ---- Diagrams -----------------------------------------------------------
 
   // Words in ANY group: the first group is empty in a healthy pie chart or
@@ -81,10 +101,12 @@
   }
   const diagrams = () => all("code.mermaid")
 
-  const graph = (box) => {
+  const isDrawn = (box) => {
     const curves = all("svg path.line", box)
-    const drawn = curves.some((path) => ((path.getAttribute("d") ?? "").match(/[LlCcQqHhVv]/g) ?? []).length > 1)
-    return drawn ? { state: "ok", reason: "drawn" } : awaited("no curve drawn", ["static/function-plot/function-plot.js"])
+    return curves.some((path) => ((path.getAttribute("d") ?? "").match(/[LlCcQqHhVv]/g) ?? []).length > 1)
+  }
+  const graph = (box) => {
+    return isDrawn(box) ? { state: "ok", reason: "drawn" } : awaited("no curve drawn", ["static/function-plot/function-plot.js"])
   }
 
   // ---- GeoGebra -------------------------------------------------------------
@@ -178,6 +200,10 @@
 
   // ---- Self-check questions ---------------------------------------------------
 
+  // One the build could not make ready never gets a Check button, and the
+  // build has already told the teacher: left out, and counted.
+  const isNotReady = (quiz) => quiz.dataset.quizKind === "notReady"
+
   const question = (quiz) => {
     const button = quiz.querySelector(".plantoir-quiz-check")
     if (button === null) return awaited("no Check button")
@@ -241,8 +267,13 @@
     return engine
   }
 
+  // A Swift program the build could not prepare names no program. It is the
+  // build's to tell, not the website's: left out, and counted.
+  const programs = (language) => all(`.plantoir-runner[data-runner-language="${language}"]`)
+  const isPrepared = (block) => block.dataset.runnerLanguage !== "swift" || Boolean(block.dataset.runnerWasm)
+
   const code = (language) => {
-    const blocks = all(`.plantoir-runner[data-runner-language="${language}"]`)
+    const blocks = programs(language).filter(isPrepared)
     const unready = blocks.filter((block) => !block.classList.contains("plantoir-runner-live"))
     if (unready.length > 0) return awaited("no Run button")
     // Each file is asked about first, so a missing one is known at once and
@@ -258,7 +289,7 @@
     const prepared = language === "python" || engine.programs === blocks.length
     return engine.ready && prepared ? { state: "ok", reason: "ready" } : { state: "wait", reason: "starting" }
   }
-  const languages = () => ["python", "swift"].filter((language) => document.querySelector(`.plantoir-runner[data-runner-language="${language}"]`) !== null)
+  const languages = () => ["python", "swift"].filter((language) => programs(language).some(isPrepared))
 
   // ---- Mathematics and pictures -------------------------------------------------
 
@@ -266,7 +297,10 @@
     ? { state: "ok", reason: "shown" }
     : { state: "broken", reason: "KaTeX shows an error" })
 
+  // Not the small picture on a sketch's or a simulation's card: the number
+  // must count the teacher's own.
   const ownPictures = () => all("article img[src]").filter((picture) => {
+    if (picture.closest("figure.pl-geogebra, figure.pl-phet") !== null) return false
     const address = new URL(picture.getAttribute("src"), location.href)
     return address.origin === location.origin
   })
@@ -288,13 +322,9 @@
   // ---- Videos -------------------------------------------------------------------
 
   // The app asks the video's host: this page may not look into another
-  // website's frame. The player is brought into view, since it loads lazily.
+  // website's frame. The player is brought into view (judge), since it loads lazily.
   const video = (frame) => {
     const host = frame.classList.contains("vimeo") ? "vimeo" : "youtube"
-    if (!pressedAt.has(frame)) {
-      pressedAt.set(frame, performance.now())
-      frame.scrollIntoView({ block: "center" })
-    }
     return { state: "ask", reason: "for its host to say", host, address: frame.src }
   }
 
@@ -303,14 +333,20 @@
   const numbered = (kind, answers) => answers.map((answer, index) => ({ kind, number: index + 1, ...answer }))
 
   const judge = () => {
-    if (!loaded()) return { ready: false, items: [] }
+    if (!loaded()) return { ready: false, leftOut: 0, items: [] }
+    const graphs = all(".pl-plot")
+    const videos = all("iframe.plantoir-video")
+    const quizzes = all(".plantoir-quiz")
+    bringIntoView([...graphs.filter((box) => !isDrawn(box)), ...videos])
+    const leftOut = quizzes.filter(isNotReady).length + programs("swift").filter((block) => !isPrepared(block)).length
     const items = [
       ...numbered("diagram", diagrams().map(diagram)),
-      ...numbered("graph", all(".pl-plot").map(graph)),
+      ...numbered("graph", graphs.map(graph)),
       ...numbered("simulation", simulations()),
-      ...numbered("question", all(".plantoir-quiz").map(question)),
+      // Numbered as they stand on the page, then the ones left out taken away.
+      ...numbered("question", quizzes.map((quiz) => (isNotReady(quiz) ? null : question(quiz)))).filter((item) => item.state !== undefined),
       ...numbered("picture", ownPictures().map(picture)),
-      ...numbered("video", all("iframe.plantoir-video").map(video)),
+      ...numbered("video", videos.map(video)),
     ]
     for (const [index, figure] of all("figure.pl-geogebra").entries()) {
       items.push({ kind: "sketch", number: index + 1, ...sketch(figure) })
@@ -326,7 +362,7 @@
     if (document.querySelector("article .katex, article .katex-error") !== null) {
       items.push({ kind: "mathematics", number: 1, ...mathematics() })
     }
-    return { ready: true, items }
+    return { ready: true, leftOut, items }
   }
 
   window.plantoirWebsiteCheck = {

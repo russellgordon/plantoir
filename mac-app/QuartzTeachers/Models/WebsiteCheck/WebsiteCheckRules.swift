@@ -30,6 +30,7 @@ nonisolated enum WebsiteCheckRules {
     static let millisecondsBetweenLooks: Int = 100
     static let drawingClockMilliseconds: Int = 16
     static let secondsBeforeAskingForFiles: Int = 5
+    static let secondsBetweenAsksForTheNewVersion: Int = 3
     static let secondsAPageGivesUpAfter: Int = 50
     static let triesBeforeAProblem: Int = 2
 
@@ -113,6 +114,28 @@ nonisolated enum WebsiteCheckRules {
         return URL(string: website.absoluteString + escaped) ?? website
     }
 
+    // MARK: - Functions: the version just deployed
+
+    /// `websiteCheck.newVersion`: whether the page the website serves is the
+    /// one that was built, by its article without the links' addresses.
+    static func isTheSameVersion(built: String, served: String) -> Bool {
+        guard let builtArticle = article(of: built), let servedArticle = article(of: served) else {
+            return false
+        }
+        return builtArticle == servedArticle
+    }
+
+    private static func article(of html: String) -> String? {
+        guard let start = html.range(of: "<article"),
+              let end = html.range(of: "</article>", options: .backwards),
+              start.lowerBound < end.lowerBound else {
+            return nil
+        }
+        return html[start.lowerBound..<end.upperBound].replacingOccurrences(
+            of: " href=(\"[^\"]*\"|'[^']*')", with: "", options: .regularExpression
+        )
+    }
+
     // MARK: - Functions: what an answer means
 
     /// One item's outcome from the state it ended in on each try.
@@ -163,11 +186,15 @@ nonisolated enum WebsiteCheckRules {
 
     /// `websiteCheck.videos.byNumber`: what the host's public address says,
     /// or nil when the player has to be asked.
-    static func videoOutcome(publicStatus: Int?) -> Outcome? {
+    ///
+    /// Vimeo's 404 is not enough: it says that of a working unlisted video too
+    /// when it is asked without its private part, and a working video must
+    /// never be called missing.
+    static func videoOutcome(publicStatus: Int?, host: String) -> Outcome? {
         if publicStatus == 200 {
             return .ok
         }
-        if publicStatus == 404 {
+        if publicStatus == 404 && host == "youtube" {
             return .broken
         }
         return nil
@@ -186,6 +213,10 @@ nonisolated enum WebsiteCheckRules {
         if status == "ERROR" {
             return "broken"
         }
+        // `video-player.js`: its owner has made it private, so no student sees it.
+        if status == "PRIVATE" {
+            return "broken"
+        }
         if status == "OK" {
             return hasVideo ? "ok" : "wait"
         }
@@ -201,6 +232,13 @@ nonisolated enum WebsiteCheckRules {
         if host == "vimeo" {
             for character in id where !character.isNumber {
                 return nil
+            }
+            // An unlisted video's private part (`videoRules.js`): without it
+            // Vimeo is asked about a video it does not show.
+            for part in address.queryItems ?? [] where part.name == "h" {
+                if let hash = part.value, !hash.isEmpty {
+                    return "https://vimeo.com/\(id)/\(hash)"
+                }
             }
             return "https://vimeo.com/\(id)"
         }
@@ -240,7 +278,7 @@ nonisolated enum WebsiteCheckRules {
     }
 
     /// The rows of a finished check: every broken item, and the last check's
-    /// rows for a page that could not be checked this time.
+    /// rows for what could not be judged this time.
     static func rows(
         pages: [WebsiteCheckPageResult], courseShown: String, section: Int, checkedAt: String, before: [[String: Any]]
     ) -> [[String: Any]] {
@@ -252,12 +290,11 @@ nonisolated enum WebsiteCheckRules {
         }
         var rows: [[String: Any]] = []
         for page in pages {
-            if page.couldNotBeChecked {
-                for var row in before where row["page"] as? String == page.place {
+            for var row in before where row["page"] as? String == page.place {
+                if isStillNotKnown(row: row, on: page) {
                     row["carried"] = true
                     rows.append(row)
                 }
-                continue
             }
             for item in page.items where outcome(ofTries: [item.state]) == .broken {
                 guard let words = WebsiteCheckWording.row(
@@ -275,6 +312,28 @@ nonisolated enum WebsiteCheckRules {
             }
         }
         return rows
+    }
+
+    /// Whether what `row` tells of could not be judged this time.
+    private static func isStillNotKnown(row: [String: Any], on page: WebsiteCheckPageResult) -> Bool {
+        if page.items.isEmpty {
+            return page.couldNotBeChecked
+        }
+        let id: String = (row["id"] as? String) ?? ""
+        for item in page.items where outcome(ofTries: [item.state]) == .unknown {
+            guard let template = WebsiteCheckWording.rows[item.kind] else {
+                continue
+            }
+            if id == identity(kind: template.kind, page: page.place, item: item) {
+                return true
+            }
+            // A sketch that has not opened has not tried its lines.
+            if item.kind == "sketch", let line = WebsiteCheckWording.rows["sketchLine"],
+               id.hasPrefix("\(line.kind)|\(page.place)|\(item.number)|") {
+                return true
+            }
+        }
+        return false
     }
 
     /// `sectionProblems.prompt`: one bounded line for an outside assistant.
@@ -389,6 +448,8 @@ nonisolated struct WebsiteCheckAnswer: Codable, Equatable, Sendable {
     // MARK: - Stored properties
 
     let ready: Bool
+    /// What the build could not make ready and has listed itself.
+    let leftOut: Int
     let items: [WebsiteCheckItem]
 }
 
@@ -400,15 +461,18 @@ nonisolated struct WebsiteCheckPageResult: Equatable, Sendable {
     let place: String
     /// Whether anything answered at all: false is no connection.
     var wasReached: Bool
-    /// Empty when the page did not arrive, or was not the page it should be.
+    /// Empty when the page did not arrive, or was not the page it should be,
+    /// or when all it holds was left out.
     var items: [WebsiteCheckItem]
+    /// What is on the page and is the build's to tell, not the website's.
+    var leftOut: Int = 0
 
     // MARK: - Computed properties
 
     /// No row is broken, and something is not known (`websiteCheck.outcomes`).
     var couldNotBeChecked: Bool {
         if items.isEmpty {
-            return true
+            return leftOut == 0
         }
         var hasAnUnknown: Bool = false
         for item in items {

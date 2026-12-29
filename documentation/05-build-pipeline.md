@@ -4394,8 +4394,8 @@ and `scripts/test_phet.py` runs every case.
    `kept_downloads.Fetcher(<its hosts>)` to download;
    `kept_downloads.Store(kept_downloads.root_for(course_dir), "sounds")`,
    `.put(name, version, files, expected=<the pinned SHA-256s>)` and
-   `.get(name, version, expected=...)`; `.prune(now)` once its pass is
-   done, as `phet.prepare` does; and when a sound is missing and cannot be
+   `.get(name, version, expected=...)`; `.prune(now)` before its pass,
+   as `phet.prepare` does; and when a sound is missing and cannot be
    downloaded, `kept_downloads.stop_lines("sounds", ...)` then
    `kept_downloads.marker_line(...)`, printed before `sys.exit(1)` as
    `build_site._stop_for_phet` does. One more table gains the kind: each

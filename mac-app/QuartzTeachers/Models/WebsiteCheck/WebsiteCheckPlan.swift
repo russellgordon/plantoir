@@ -16,6 +16,8 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
         /// Its place in the course folder, without `.md`.
         let place: String
         let address: URL
+        /// The page as it was built; nil when nothing has to be compared.
+        var built: String? = nil
     }
 
     /// The website a section was last deployed to.
@@ -63,9 +65,12 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
 
     /// The pages to open: the ones the last deploy showed students whose
     /// built page holds something that runs, in the order of their places.
-    /// Reads every built page, so never on the main actor.
+    /// Reads every built page, so never on the main actor. Right after a
+    /// deploy (`isJustDeployed`) the built page goes with it, to be compared.
     @concurrent
-    static func pages(courseFolder: URL, sectionNumber: Int, website: Website) async -> [Page] {
+    static func pages(
+        courseFolder: URL, sectionNumber: Int, website: Website, isJustDeployed: Bool = false
+    ) async -> [Page] {
         let fragment: URL = UndoDeployRecord.fragmentFolder(courseDirectory: courseFolder, section: sectionNumber)
             .appendingPathComponent(website.deploy + ".json")
         let output: URL = WebsiteCheckRecord.sectionOutput(courseFolder: courseFolder, sectionNumber: sectionNumber)
@@ -91,7 +96,10 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
                 continue
             }
             if WebsiteCheckRules.isOpened(html: html) {
-                pages.append(Page(place: place, address: WebsiteCheckRules.pageAddress(slug: slug, website: website.address)))
+                pages.append(Page(
+                    place: place, address: WebsiteCheckRules.pageAddress(slug: slug, website: website.address),
+                    built: isJustDeployed ? html : nil
+                ))
             }
         }
         return pages

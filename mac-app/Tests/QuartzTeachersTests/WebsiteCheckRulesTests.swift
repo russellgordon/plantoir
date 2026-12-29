@@ -1,3 +1,4 @@
+import JavaScriptCore
 import XCTest
 @testable import QuartzTeachers
 
@@ -66,6 +67,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
             "millisecondsBetweenLooks": WebsiteCheckRules.millisecondsBetweenLooks,
             "drawingClockMilliseconds": WebsiteCheckRules.drawingClockMilliseconds,
             "secondsBeforeAskingForFiles": WebsiteCheckRules.secondsBeforeAskingForFiles,
+            "secondsBetweenAsksForTheNewVersion": WebsiteCheckRules.secondsBetweenAsksForTheNewVersion,
             "secondsAPageGivesUpAfter": WebsiteCheckRules.secondsAPageGivesUpAfter,
             "triesBeforeAProblem": WebsiteCheckRules.triesBeforeAProblem,
         ]
@@ -126,11 +128,43 @@ final class WebsiteCheckRulesTests: XCTestCase {
         XCTAssertTrue(nothing.couldNotBeChecked)
     }
 
+    /// The words inside a YouTube player, read by the bundled script itself.
+    func testAYouTubePlayersWordsAreReadAsTheContractSays() throws {
+        let script: String = try XCTUnwrap(WebsiteCheckScripts.bundled()).videoPlayer
+        let videos: [String: Any] = try part("videos")
+        for testCase in try cases(videos, "playerWordCases") {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let host: String = try XCTUnwrap(URL(string: try XCTUnwrap(testCase["address"] as? String))?.host())
+            var response: [String: Any] = [:]
+            if let says = testCase["says"] as? [String: Any] {
+                response["previewPlayabilityStatus"] = says
+            }
+            let context: JSContext = try XCTUnwrap(JSContext())
+            let said: Data = try JSONSerialization.data(withJSONObject: response)
+            context.setObject(String(decoding: said, as: UTF8.self), forKeyedSubscript: "said" as NSString)
+            context.setObject(host, forKeyedSubscript: "host" as NSString)
+            context.evaluateScript("""
+                var location = { hostname: host }
+                var document = { querySelector: () => null }
+                var window = { ytcfg: { data_: { PLAYER_VARS: { embedded_player_response: said } } } }
+                """)
+            let answer: String = try XCTUnwrap(context.evaluateScript(script)?.toString(), name)
+            let facts: [String: Any] = try XCTUnwrap(
+                try JSONSerialization.jsonObject(with: Data(answer.utf8)) as? [String: Any], name
+            )
+            XCTAssertEqual(facts["status"] as? String, testCase["status"] as? String, name)
+        }
+    }
+
     func testVideosAreJudgedAsTheContractSays() throws {
         let videos: [String: Any] = try part("videos")
         for number in try cases(videos, "byNumber") {
-            let outcome: WebsiteCheckRules.Outcome? = WebsiteCheckRules.videoOutcome(publicStatus: number["status"] as? Int)
-            XCTAssertEqual(outcome?.rawValue ?? "askThePlayer", number["means"] as? String)
+            for host in ["youtube", "vimeo"] where (number["host"] as? String ?? host) == host {
+                let outcome: WebsiteCheckRules.Outcome? = WebsiteCheckRules.videoOutcome(
+                    publicStatus: number["status"] as? Int, host: host
+                )
+                XCTAssertEqual(outcome?.rawValue ?? "askThePlayer", number["means"] as? String, host)
+            }
         }
         for testCase in try cases(videos, "playerCases") {
             XCTAssertEqual(
@@ -160,7 +194,42 @@ final class WebsiteCheckRulesTests: XCTestCase {
         )
     }
 
+    /// The page the website serves is the one just deployed, whatever the
+    /// deploy did to its links and the host to what is round the article.
+    func testTheVersionJustDeployedIsKnownByItsArticle() throws {
+        for testCase in try cases(try part("newVersion")) {
+            XCTAssertEqual(
+                WebsiteCheckRules.isTheSameVersion(
+                    built: try XCTUnwrap(testCase["built"] as? String), served: try XCTUnwrap(testCase["served"] as? String)
+                ),
+                testCase["same"] as? Bool, "\(testCase["name"] ?? "")"
+            )
+        }
+    }
+
     // MARK: - Tests: the record
+
+    /// Beside something broken, what could not be judged keeps the row it had.
+    func testWhatIsNotKnownKeepsItsRowBesideSomethingBroken() throws {
+        let one: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 1, state: "broken")
+        let two: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 2, state: "broken")
+        let line: WebsiteCheckItem = WebsiteCheckItem(kind: "sketchLine", number: 2, state: "broken", line: 4, text: "x")
+        let before: [[String: Any]] = WebsiteCheckRules.rows(
+            pages: [WebsiteCheckPageResult(place: "a", wasReached: true, items: [two, line])],
+            courseShown: "MPM2D", section: 1, checkedAt: "T1", before: []
+        )
+        let after: [[String: Any]] = WebsiteCheckRules.rows(
+            pages: [WebsiteCheckPageResult(place: "a", wasReached: true, items: [one, two.changed(to: "wait")])],
+            courseShown: "MPM2D", section: 1, checkedAt: "T2", before: before
+        )
+        var ids: Set<String> = []
+        for row in after {
+            ids.insert((row["id"] as? String) ?? "")
+        }
+        XCTAssertEqual(ids, [
+            "sketchNotOpenOnTheWebsite|a|1", "sketchNotOpenOnTheWebsite|a|2", "sketchLineNotUnderstood|a|2|4",
+        ])
+    }
 
     func testAPageThatCouldNotBeCheckedKeepsItsRows() throws {
         let broken: WebsiteCheckItem = WebsiteCheckItem(kind: "sketch", number: 2, state: "broken")
@@ -253,7 +322,8 @@ final class WebsiteCheckRulesTests: XCTestCase {
             "vimeo": try XCTUnwrap(WebsiteCheckWording.hostNames["vimeo"]),
         ]
         var theirs: [String: String] = [:]
-        for (key, value) in words where key != "note" && key != "howTheyJoin" && key != "websiteNotReachedMark" {
+        let notSaid: Set<String> = ["note", "howTheyJoin", "websiteNotReachedMark", "confirmed", "where"]
+        for (key, value) in words where !notSaid.contains(key) {
             if let sentence = value as? String {
                 theirs[key] = sentence
             }
@@ -292,6 +362,24 @@ final class WebsiteCheckRulesTests: XCTestCase {
             fromACheck.insert(try XCTUnwrap(kind["kind"] as? String))
         }
         XCTAssertEqual(kinds, fromACheck)
+    }
+
+    /// The parts of a row (306) say what today's row says, so the two cannot
+    /// drift apart before the Problems tab uses them (#1235).
+    func testTheRowsPartsAreTodaysWords() throws {
+        for (kind, value) in try part("rows") {
+            guard let row = value as? [String: String] else {
+                continue
+            }
+            XCTAssertFalse(try XCTUnwrap(row["name"], kind).isEmpty, kind)
+            XCTAssertFalse(try XCTUnwrap(row["whatWentWrong"], kind).isEmpty, kind)
+            XCTAssertTrue(try XCTUnwrap(row["place"], kind).hasPrefix("{page}"), kind)
+            var detail: String = try XCTUnwrap(row["whatToDo"], kind)
+            if let cause = row["likelyCause"] {
+                detail = cause + " " + detail
+            }
+            XCTAssertEqual(detail, row["detail"], kind)
+        }
     }
 
     func testARowNamesWhatIsWrongAndTheFrontPageByItsName() throws {

@@ -82,6 +82,19 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
         let video: Bool
     }
 
+    /// What is known of one video.
+    private struct KnownVideo {
+
+        // MARK: - Stored properties
+
+        var state: String
+        /// Whether its host or its player has answered at all.
+        var hostAnswered: Bool
+        /// Vimeo's public address says it does not have it, which settles
+        /// nothing: only the player's own word does.
+        var isDoubted: Bool = false
+    }
+
     // MARK: - Stored properties
 
     private let webView: WKWebView
@@ -96,9 +109,8 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
     private var didNotArrive: Bool = false
     private var playerFrames: [String: WKFrameInfo] = [:]
     private var playerStatuses: [String: Int] = [:]
-    /// What is known of each video, by its player's address: its state, and
-    /// whether its host has answered at all.
-    private var videos: [String: (state: String, hostAnswered: Bool)] = [:]
+    /// What is known of each video, by its player's address.
+    private var videos: [String: KnownVideo] = [:]
 
     // MARK: - Initializer
 
@@ -135,6 +147,9 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
     /// Opens `page` and answers what it says, at the limit at the latest.
     /// Cancelling the task ends it at once.
     func check(_ page: WebsiteCheckPlan.Page) async -> WebsiteCheckPageResult {
+        // No page may make a sound out of the teacher's sight, whatever it
+        // takes for a person's press.
+        await webView.setAllMediaPlaybackSuspended(true)
         turnTheDrawingClock()
         defer {
             close()
@@ -142,12 +157,14 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
         let clock: ContinuousClock = ContinuousClock()
         let limit: ContinuousClock.Instant = clock.now.advanced(by: .seconds(secondsAllowed))
         var items: [WebsiteCheckItem] = []
+        var leftOut: Int = 0
         webView.load(URLRequest(url: page.address))
         while clock.now < limit && !Task.isCancelled {
             if didNotArrive || pageStatus >= 400 {
                 break
             }
             if hasArrived, let answer = await ask(), answer.ready {
+                leftOut = answer.leftOut
                 items = await askingAboutVideos(in: answer.items)
                 if !WebsiteCheckBrowser.isStillWaiting(items) {
                     break
@@ -157,7 +174,8 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
             try? await Task.sleep(for: .milliseconds(WebsiteCheckRules.millisecondsBetweenLooks))
         }
         return WebsiteCheckPageResult(
-            place: page.place, wasReached: pageStatus != 0, items: WebsiteCheckBrowser.settledAtTheEnd(items, videos: videos)
+            place: page.place, wasReached: pageStatus != 0,
+            items: WebsiteCheckBrowser.settledAtTheEnd(items, videos: videos), leftOut: leftOut
         )
     }
 
@@ -170,11 +188,12 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
 
     /// A video whose host answered without settling it: nothing is said.
     private static func settledAtTheEnd(
-        _ items: [WebsiteCheckItem], videos: [String: (state: String, hostAnswered: Bool)]
+        _ items: [WebsiteCheckItem], videos: [String: KnownVideo]
     ) -> [WebsiteCheckItem] {
         var settled: [WebsiteCheckItem] = []
         for item in items {
-            let isAnswered: Bool = videos[item.address ?? ""]?.hostAnswered ?? false
+            let known: KnownVideo? = videos[item.address ?? ""]
+            let isAnswered: Bool = known?.hostAnswered == true && known?.isDoubted == false
             settled.append(item.state == "ask" && isAnswered ? item.changed(to: "notSaid") : item)
         }
         return settled
@@ -230,19 +249,19 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
     }
 
     /// The host's public address first (`websiteCheck.videos`).
-    private func askTheHost(player: String, host: String) async -> (state: String, hostAnswered: Bool) {
+    private func askTheHost(player: String, host: String) async -> KnownVideo {
         guard let video = WebsiteCheckRules.videoAddress(player: player, host: host),
               let address = WebsiteCheckRules.publicAddress(video: video, host: host) else {
-            return (state: "notSaid", hostAnswered: true)
+            return KnownVideo(state: "notSaid", hostAnswered: true)
         }
         let status: Int? = await videoHost.status(of: address)
-        switch WebsiteCheckRules.videoOutcome(publicStatus: status) {
+        switch WebsiteCheckRules.videoOutcome(publicStatus: status, host: host) {
         case .ok:
-            return (state: "ok", hostAnswered: true)
+            return KnownVideo(state: "ok", hostAnswered: true)
         case .broken:
-            return (state: "broken", hostAnswered: true)
+            return KnownVideo(state: "broken", hostAnswered: true)
         default:
-            return (state: "ask", hostAnswered: status != nil)
+            return KnownVideo(state: "ask", hostAnswered: status != nil, isDoubted: status == 404)
         }
     }
 
