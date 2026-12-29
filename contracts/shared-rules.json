@@ -10556,7 +10556,7 @@
     "repair": {
       "note": "What Plantoir offers to put right, and what it says afterwards. Only two of the checks are repairable, and the line is the point: a fix must restore the FEATURE, not merely satisfy the check.",
       "neverOffered": {
-        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
+        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
         "why": "Recreating an empty curriculum folder would silence \"the curriculum map could not be built\" and leave the map missing, because the folder only counts once it holds a page named for an expectation code. A button that makes a warning go away without fixing anything is worse than no button: the teacher then believes it is dealt with. Decide from the check's NAME, not from the `fixable` flag alone — the flag means \"this kind of thing is repairable\", while what has to be true is that THIS app has a repair for it. linksIntoHiddenPages stays in this list because the list is about the ALERT's repair button, and that button is still never offered for it; what #379 reversed is the REASON #333 gave here - see reversed.",
         "reversed": {
           "check": "linksIntoHiddenPages",
@@ -11215,6 +11215,59 @@
             ],
             "sentence": "2 problems with tunes in AMU2O Section 2 need fixing.",
             "detail": "Until they are fixed in your notes, students see each tune as described: “Rhythm”, tune 1, line 9: the notation has a problem: Expected ']' to end the chords (and 2 more); “Rhythm”, tune 2: there is no tune in the block, so students see it as text."
+          }
+        ]
+      },
+      {
+        "name": "modelsNotReady",
+        "sentence": "A 3D model on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} of the 3D models in {course} Section {section} need fixing.",
+        "detail": "What is wrong, and what to do about it: {models}",
+        "modelLine": "“{page}”, model {block}, line {line}: {reason}",
+        "modelLineNoLine": "“{page}”, model {block}: {reason}",
+        "andMore": "And {count} more.",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's models from 1, blocks and embeds together; {line} is the line in the teacher's own file (the setting's own line, else the opening fence's, or the embed's) and modelLineNoLine is used when it cannot be found; {reason} is modelFences.words.reasons[reason]'s wentWrong, likelyCause and whatToDo joined by spaces (words.composed), filled with the problem's {file}, {name} and {value}. `sentence` when there is ONE problem and `sentenceForSeveral` otherwise. `detail` names at most ten, joined with a space because each reason is whole sentences, then `andMore`. Every value is filled in ONE pass. ONE finding per section build, and at most one problem a model.",
+        "why": "#691: a model that cannot be shown stays the plain code block it was, and a student cannot say why; the teacher, who previews in the app and never reads the build's console, is told where and what to do. A picture that is not there, or a setting that cannot be read, does not stop the model being shown, and its reason says so. The notes (modelFences.words.notes) are only `plantoir: note:` lines. The words are kept in ruling 306's parts (modelFences.words.reasons).",
+        "cases": [
+          {
+            "name": "one of a kind the site cannot show",
+            "course": "TEJ3M",
+            "section": 1,
+            "models": [
+              {
+                "page": "Unit 4/Printing",
+                "block": 1,
+                "line": 8,
+                "reason": "notAKind",
+                "file": "phone-stand.3mf"
+              }
+            ],
+            "sentence": "A 3D model on “Unit 4/Printing” in TEJ3M Section 1 needs fixing.",
+            "detail": "What is wrong, and what to do about it: “Unit 4/Printing”, model 1, line 8: “phone-stand.3mf” can’t be shown. It isn’t a kind of model the website can show. Save it again as STL or GLB."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "TDJ3M",
+            "section": 2,
+            "models": [
+              {
+                "page": "Unit 4/Printing",
+                "block": 1,
+                "line": 8,
+                "reason": "fileNotFound",
+                "file": "phone-stand.stl"
+              },
+              {
+                "page": "Unit 5/Joints",
+                "block": 2,
+                "line": null,
+                "reason": "pointsOutside",
+                "file": "hinge.glb"
+              }
+            ],
+            "sentence": "2 of the 3D models in TDJ3M Section 2 need fixing.",
+            "detail": "What is wrong, and what to do about it: “Unit 4/Printing”, model 1, line 8: “phone-stand.stl” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 5/Joints”, model 2: “hinge.glb” can’t be shown. It needs other files that aren’t inside it. It may have been saved in several pieces. Save it again as one GLB file with everything inside."
           }
         ]
       }
@@ -41263,6 +41316,804 @@
       "The first press of Play on an iPad must come from the student's own tap (Safari's rule for sound); it does, since Play is a button, but it is not measured on a device."
     ]
   },
+  "modelFences": {
+    "rule": "#691 (v2.0.0), ruling 305 of 2026-12-28 (305.4 to 305.7). A model file named on a page students can see becomes a model they can turn, opened with a press and served by the class site itself (ruling 289: a built site loads nothing from another website). A teacher names it as they would a picture (embeds), or in a ```3d block, the one the Obsidian add-on \"3D Codeblocks\" draws (fences, settings). Python prepares and Quartz places, as for geogebraFences: scripts/models.py turns embeds into blocks in the build's copy, reads every block, finds and looks into its file, and hands the site's transformer (plantoirModels.ts) a manifest; the loader (models.inline.ts) loads the viewer from static/three only when a student presses. A block that cannot be shown stays the plain code block it was, and is a problem with its page and line (siteHealth modelsNotReady).",
+    "embeds": {
+      "rule": "![[phone-stand.stl]] and ![](Media/phone-stand.stl), in the BUILD's copy of the page only (pasted_frames.with_blocks_in_place, so it stays in its callout or list item and splits a line with words round it), become a ```3d block. After a |, a number is the HEIGHT, as the Obsidian add-on reads it (for a picture it is a width; of 300x400 the second), and any words are the description, as a picture's are. An embed in code, a %% note, an HTML comment or the page's settings is not one; one in a table's row is left as it was, because a block cannot stand in a table. `named` holds the kinds the site shows and the three other common ones, so that a page naming one of those says so on the Problems tab. The teacher's file is not changed, and a problem names the embed's own line.",
+      "named": [
+        "stl",
+        "glb",
+        "gltf",
+        "3mf",
+        "obj"
+      ],
+      "cases": [
+        {
+          "name": "on a line of its own",
+          "page": "Intro.\n\n![[phone-stand.stl]]\n\nAfter.\n",
+          "becomes": "Intro.\n\n\n```3d\nfile: phone-stand.stl\n```\n\n\nAfter.\n"
+        },
+        {
+          "name": "with a height",
+          "page": "![[robot.glb|300]]\n",
+          "becomes": "\n```3d\nfile: robot.glb\nheight: 300\n```\n\n"
+        },
+        {
+          "name": "with a description",
+          "page": "![[robot.glb|A robot with two arms.]]\n",
+          "becomes": "\n```3d\nfile: robot.glb\nalt: A robot with two arms.\n```\n\n"
+        },
+        {
+          "name": "the Markdown form, with a space in its name",
+          "page": "![](Media/phone%20stand.stl)\n",
+          "becomes": "\n```3d\nfile: Media/phone stand.stl\n```\n\n"
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!example] The stand\n> ![[phone-stand.STL]]\n",
+          "becomes": "> [!example] The stand\n>\n> ```3d\n> file: phone-stand.STL\n> ```\n>\n"
+        },
+        {
+          "name": "a kind the site cannot show",
+          "page": "![[phone-stand.3mf]]\n",
+          "becomes": "\n```3d\nfile: phone-stand.3mf\n```\n\n"
+        },
+        {
+          "name": "a picture is not a model",
+          "page": "![[phone-stand.png]]\n",
+          "becomes": null
+        },
+        {
+          "name": "a link to a model is not an embed",
+          "page": "[[phone-stand.stl]]\n",
+          "becomes": null
+        },
+        {
+          "name": "in code",
+          "page": "`![[phone-stand.stl]]`\n",
+          "becomes": null
+        },
+        {
+          "name": "in a hidden note",
+          "page": "%% ![[phone-stand.stl]] %%\n",
+          "becomes": null
+        },
+        {
+          "name": "in a table's row",
+          "page": "| Part |\n| --- |\n| ![[phone-stand.stl]] |\n",
+          "becomes": null
+        },
+        {
+          "name": "a model on another website",
+          "page": "![](https://example.com/part.glb)\n",
+          "becomes": null
+        }
+      ]
+    },
+    "fences": {
+      "rule": "The info string's FIRST WORD, exactly `3d`, read as geogebraFences.fences is: backticks or tildes, at any quote depth or in a list item.",
+      "cases": [
+        {
+          "name": "a 3d block",
+          "page": "Intro.\n\n```3d\nfile: a.stl\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "tildes, with a space before the word",
+          "page": "~~~ 3d\nfile: a.stl\n~~~\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note] Look\n> ```3d\n> file: a.stl\n> ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "name": "two on a page",
+          "page": "```3d\nfile: a.stl\n```\n\n```3d\nfile: b.glb\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            },
+            {
+              "block": 2,
+              "line": 5
+            }
+          ]
+        },
+        {
+          "name": "3D in capitals is not a model",
+          "page": "```3D\nfile: a.stl\n```\n",
+          "found": []
+        },
+        {
+          "name": "inside another block",
+          "page": "````markdown\n```3d\nfile: a.stl\n```\n````\n",
+          "found": []
+        }
+      ]
+    },
+    "settings": {
+      "rule": "`key: value` lines, the Obsidian add-on's keys (file, height, title, view) and Plantoir's own (alt, colour, download, picture). A value may be wrapped in one pair of quotes, and must be for a colour, since Obsidian reads # as it likes; a file may be written as an Obsidian link, whose brackets are taken off; a line on its own is the file. A setting that is not known is left out with a note. A setting whose value cannot be read is a PROBLEM, and the model still opens with what that setting is when it is not written (defaults). The colour is for an STL: a GLB keeps its own, and an STL that holds colours of its own keeps them unless one is asked for.",
+      "known": [
+        "file",
+        "title",
+        "alt",
+        "height",
+        "view",
+        "colour",
+        "download",
+        "picture"
+      ],
+      "alsoWritten": {
+        "color": "colour"
+      },
+      "defaults": {
+        "height": 400,
+        "view": "iso",
+        "colour": "#8fa3b5"
+      },
+      "cases": [
+        {
+          "name": "the page's own example",
+          "body": "file: phone-stand.stl\ntitle: Phone stand\nalt: A phone stand with a slot for the cable.\ncolour: \"#d35400\"",
+          "settings": {
+            "file": "phone-stand.stl",
+            "title": "Phone stand",
+            "alt": "A phone stand with a slot for the cable.",
+            "colour": "#d35400"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a download link and a picture",
+          "body": "file: [[phone-stand.stl]]\ndownload: true\npicture: phone-stand.png",
+          "settings": {
+            "file": "phone-stand.stl",
+            "download": true,
+            "picture": "phone-stand.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "the file on a line of its own",
+          "body": "parts/bracket.stl",
+          "settings": {
+            "file": "parts/bracket.stl"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a view the add-on wrote",
+          "body": "file: a.glb\nview: 45,30,1.2",
+          "settings": {
+            "file": "a.glb",
+            "view": {
+              "azimuth": 45,
+              "elevation": 30,
+              "distance": 1.2
+            }
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "a view by its name",
+          "body": "file: a.glb\nview: front",
+          "settings": {
+            "file": "a.glb",
+            "view": {
+              "azimuth": 0,
+              "elevation": 0,
+              "distance": 1
+            }
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "color, spelt so",
+          "body": "file: a.stl\ncolor: '#0a0'",
+          "settings": {
+            "file": "a.stl",
+            "colour": "#0a0"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "four values that cannot be read",
+          "body": "file: a.stl\nheight: tall\nview: sideways\ncolour: burnt orange\ndownload: maybe",
+          "settings": {
+            "file": "a.stl"
+          },
+          "problems": [
+            {
+              "reason": "numberExpected",
+              "blockLine": 2
+            },
+            {
+              "reason": "viewNotKnown",
+              "blockLine": 3
+            },
+            {
+              "reason": "colourNotKnown",
+              "blockLine": 4
+            },
+            {
+              "reason": "trueOrFalseExpected",
+              "blockLine": 5
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a setting nobody knows",
+          "body": "file: a.stl\ncamera: iso",
+          "settings": {
+            "file": "a.stl"
+          },
+          "problems": [],
+          "notes": [
+            {
+              "reason": "unknownSetting",
+              "blockLine": 2
+            }
+          ]
+        },
+        {
+          "name": "nothing at all",
+          "body": "",
+          "settings": {},
+          "problems": [],
+          "notes": []
+        }
+      ]
+    },
+    "files": {
+      "rule": "Ruling 305.4: STL and GLB only. A name is looked for as geogebraFences.files does (beside the page, from the top of the course folder, by its name in Media), then, for a bare name, anywhere in the course, the nearest to the top first, which is the file Obsidian opens for it. The site publishes the file ONCE, by its own emitter (siteFiles.declareRule). A file is looked into before a page promises it. STL: the binary kind is known by its LENGTH (84 bytes, then 50 for each triangle, the count at byte 80), never by its first word, because many programs begin a binary file with \"solid\", the text kind's own first word; one with bytes after the last triangle is read without them (stl). GLB: version 2; one whose buffers or images name a file (a uri that is not data:) is pointsOutside, since nothing may load from elsewhere; one that uses a compression the viewer has no reader for is packed (packedBy: `used` when the file uses it at all, `required` only when it cannot be read without it).",
+      "kinds": [
+        "stl",
+        "glb"
+      ],
+      "pictureKinds": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "svg",
+        "webp",
+        "avif"
+      ],
+      "packedBy": {
+        "used": [
+          "KHR_draco_mesh_compression"
+        ],
+        "required": [
+          "EXT_meshopt_compression",
+          "KHR_meshopt_compression",
+          "KHR_texture_basisu"
+        ]
+      },
+      "size": "Ruling 305.5: a model has no limit of its own, as a picture or a video has none. A file over Cloudflare's 25 MB is refused before a deploy there, as any file is (sectionProblems.deployRefusals.filesTooLargeForCloudflare); a preview shows it.",
+      "cases": [
+        {
+          "name": "beside the page",
+          "files": [
+            "Unit 1/a.stl",
+            "a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 1/a.stl"
+        },
+        {
+          "name": "a path from the course folder",
+          "files": [
+            "Parts/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "Parts/a.stl",
+          "found": "Parts/a.stl"
+        },
+        {
+          "name": "in Media by its name",
+          "files": [
+            "Media/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Media/a.stl"
+        },
+        {
+          "name": "in another folder by its name, as Obsidian finds it",
+          "files": [
+            "Unit 2/Parts/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 2/Parts/a.stl"
+        },
+        {
+          "name": "the nearest to the top of two",
+          "files": [
+            "Unit 2/Parts/a.stl",
+            "Unit 3/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Unit 3/a.stl"
+        },
+        {
+          "name": "another spelling of its capitals",
+          "files": [
+            "Media/A.STL"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": "Media/A.STL"
+        },
+        {
+          "name": "a folder the site leaves out",
+          "files": [
+            "private/a.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": null
+        },
+        {
+          "name": "not there",
+          "files": [
+            "Media/b.stl"
+          ],
+          "page": "Unit 1/Lesson.md",
+          "value": "a.stl",
+          "found": null
+        }
+      ]
+    },
+    "stl": {
+      "rule": "The bytes the viewer's STL reader is given (plantoir-view-rules.js, stlBytes): for a binary file, exactly the triangles the build counted, because the reader takes a file that begins with \"solid\" and is longer than its count says for text. `triangles` null is the text kind, given whole.",
+      "cases": [
+        {
+          "name": "exact",
+          "bytes": 684,
+          "triangles": 12,
+          "given": 684
+        },
+        {
+          "name": "bytes after the last triangle",
+          "bytes": 700,
+          "triangles": 12,
+          "given": 684
+        },
+        {
+          "name": "text",
+          "bytes": 1500,
+          "triangles": null,
+          "given": 1500
+        }
+      ]
+    },
+    "view": {
+      "rule": "azimuth in degrees round the model (0 the front, 90 its right side), elevation in degrees above it, distance as a multiple of the distance at which it just fits: the Obsidian add-on's three numbers and its seven names. An STL is turned so that its Z points up, as programs that print have it. A button turns the MODEL the way it says; steps are degrees, and how many times nearer or farther a press of zoom goes. Reset is the view the model opened in. Straight up and down stop at 89 degrees.",
+      "named": {
+        "front": {
+          "azimuth": 0,
+          "elevation": 0,
+          "distance": 1
+        },
+        "right": {
+          "azimuth": 90,
+          "elevation": 0,
+          "distance": 1
+        },
+        "back": {
+          "azimuth": 180,
+          "elevation": 0,
+          "distance": 1
+        },
+        "left": {
+          "azimuth": 270,
+          "elevation": 0,
+          "distance": 1
+        },
+        "top": {
+          "azimuth": 0,
+          "elevation": 89,
+          "distance": 1
+        },
+        "bottom": {
+          "azimuth": 0,
+          "elevation": -89,
+          "distance": 1
+        },
+        "iso": {
+          "azimuth": 45,
+          "elevation": 30,
+          "distance": 1
+        }
+      },
+      "steps": {
+        "turn": 15,
+        "tilt": 15,
+        "zoom": 1.25
+      },
+      "cases": [
+        {
+          "name": "turn left",
+          "from": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1
+          },
+          "press": "turnLeft",
+          "to": {
+            "azimuth": 15,
+            "elevation": 0,
+            "distance": 1
+          }
+        },
+        {
+          "name": "turn right, past the front",
+          "from": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1
+          },
+          "press": "turnRight",
+          "to": {
+            "azimuth": 345,
+            "elevation": 0,
+            "distance": 1
+          }
+        },
+        {
+          "name": "tilt up shows more of what is underneath",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "tiltUp",
+          "to": {
+            "azimuth": 45,
+            "elevation": 15,
+            "distance": 1
+          }
+        },
+        {
+          "name": "tilt down stops overhead",
+          "from": {
+            "azimuth": 0,
+            "elevation": 85,
+            "distance": 1
+          },
+          "press": "tiltDown",
+          "to": {
+            "azimuth": 0,
+            "elevation": 89,
+            "distance": 1
+          }
+        },
+        {
+          "name": "zoom in",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "zoomIn",
+          "to": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 0.8
+          }
+        },
+        {
+          "name": "zoom out",
+          "from": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1
+          },
+          "press": "zoomOut",
+          "to": {
+            "azimuth": 45,
+            "elevation": 30,
+            "distance": 1.25
+          }
+        }
+      ]
+    },
+    "page": {
+      "rule": "The card: the title, the description (the file's name when there is neither), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
+      "controls": [
+        "turnLeft",
+        "turnRight",
+        "tiltUp",
+        "tiltDown",
+        "zoomIn",
+        "zoomOut",
+        "reset"
+      ]
+    },
+    "print": {
+      "rule": "Ruling 305.7: on paper, the title, the teacher's description and the teacher's own picture if one is named, with words.site.printNote. A model that was opened prints as it stands, in place of the picture. No button and no link prints."
+    },
+    "siteCarries": {
+      "rule": "static/three (viewer.files, about 2.4 MB) only while a page students can see has a model that can be shown (page_features.GATED_ASSETS); none of it is fetched before a press. A site with no model carries nothing and its pages are as before.",
+      "cases": [
+        {
+          "name": "no model",
+          "pages": [
+            {
+              "text": "Just words.",
+              "visible": true
+            }
+          ],
+          "three": 0
+        },
+        {
+          "name": "a block",
+          "pages": [
+            {
+              "text": "```3d\nfile: cube.stl\n```\n",
+              "visible": true
+            }
+          ],
+          "three": 1
+        },
+        {
+          "name": "an embed",
+          "pages": [
+            {
+              "text": "![[cube.glb]]\n",
+              "visible": true
+            }
+          ],
+          "three": 1
+        },
+        {
+          "name": "only on a page students cannot see",
+          "pages": [
+            {
+              "text": "---\npublish: false\n---\n```3d\nfile: cube.stl\n```\n",
+              "visible": false
+            }
+          ],
+          "three": 0
+        },
+        {
+          "name": "a model that cannot be shown",
+          "pages": [
+            {
+              "text": "```3d\nfile: nowhere.stl\n```\n",
+              "visible": true
+            }
+          ],
+          "three": 0
+        }
+      ]
+    },
+    "viewer": {
+      "rule": "three.js (toolchain.json -> pins -> three), its modules side by side as scripts/models_engine.py leaves them, with Plantoir's own two files laid over them from support/gated/three. A model is fetched from the site and read in the page; a published site's policy (geogebraFences.policy) needs no change, because nothing starts a blob: worker.",
+      "files": [
+        "BufferGeometryUtils.js",
+        "GLTFLoader.js",
+        "LICENSE",
+        "OrbitControls.js",
+        "README.txt",
+        "RoomEnvironment.js",
+        "STLLoader.js",
+        "SkeletonUtils.js",
+        "plantoir-view-rules.js",
+        "plantoir-viewer.js",
+        "three.core.js",
+        "three.module.js"
+      ],
+      "firstLoadBytes": {
+        "gzipped": 487765
+      }
+    },
+    "keys": {
+      "rule": "figureFences.cacheKey's rule, as geogebraFences.keys: the build and the site find a model by the same key.",
+      "cases": [
+        {
+          "name": "at the top of the page",
+          "page": "```3d\nfile: a.stl\nalt: A part.\n```\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        },
+        {
+          "name": "in a callout: the same key",
+          "page": "> [!example] Part\n> ```3d\n> file: a.stl\n> alt: A part.\n> ```\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        },
+        {
+          "name": "in a list item, in tildes: the same key",
+          "page": "- The part:\n\n  ~~~3d\n  file: a.stl\n  alt: A part.\n  ~~~\n",
+          "key": "cc4ccb106495bfb8fae9e6bf4ddbc9e7d1112d487b6387124a6e49c18ce7ec38"
+        }
+      ]
+    },
+    "quizzes": {
+      "rule": "As geogebraFences.quizzes, for the same reason: a model works in a self-check question's QUESTION and in its EXPLANATION, and is REFUSED in a CHOICE (quizCallouts.words.problems.modelInAChoice, straight after tuneInAChoice), found by quizzes.py (a ```3d fence, or an embed the build has made one) and by the site (quizRules.QuizModel.modelInAChoice: a plantoirModel node, or a 3d code block that could not be shown). A choice is a click target, so a drag on the model would pick it."
+    },
+    "words": {
+      "note": "`site` is what students read: page forty's own words, except `controls` (heard, not seen), `loading`, `couldNotOpen` and `cannotDraw`, which follow the sketches' and wait for the owner. `reasons` are written in the shape ruling 306 gave the Problems tab (page forty-two): `name` is the few words of the row (no page name: Page is a column), `wentWrong` the bold sentence, `likelyCause` (null when there is none) and `whatToDo` the short paragraphs under it; `place` and `placeNoLine` are the grey line between them, whose page the tab puts before it. fileNotFound and notAKind are page forty-two's own words; the others follow them and wait for the owner. models.problem_parts fills one problem's fields; words.composed says how today's single cell is made of them. Neither app holds a copy. `notes` are only `plantoir: note:` lines, which an assistant reads.",
+      "site": {
+        "openModel": "Open the model ({size})",
+        "modelSize": "about {megabytes} MB",
+        "loading": "Opening the model…",
+        "couldNotOpen": "This model couldn’t be opened. Check the connection, then reload the page and try again.",
+        "cannotDraw": "This browser can’t show 3D models. Try another browser or another computer.",
+        "controls": "Turn the model",
+        "turnLeft": "Turn left",
+        "turnRight": "Turn right",
+        "tiltUp": "Tilt up",
+        "tiltDown": "Tilt down",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "reset": "Reset",
+        "download": "Download the model",
+        "printNote": "On the class website, this model can be turned."
+      },
+      "reasons": {
+        "fileNotFound": {
+          "name": "File not found",
+          "wentWrong": "“{file}” could not be found.",
+          "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+          "whatToDo": "Put it in Media, or correct its name on the page."
+        },
+        "notAKind": {
+          "name": "Not STL or GLB",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It isn’t a kind of model the website can show.",
+          "whatToDo": "Save it again as STL or GLB."
+        },
+        "notAModel": {
+          "name": "Can’t be read",
+          "wentWrong": "“{file}” can’t be read as a model.",
+          "likelyCause": "The file may be damaged, or only part of it may have been saved.",
+          "whatToDo": "Save it again from the program that made it."
+        },
+        "emptyModel": {
+          "name": "Nothing in the model",
+          "wentWrong": "“{file}” has no shapes in it.",
+          "likelyCause": "The program that made it may have saved an empty design.",
+          "whatToDo": "Save it again with the model in it."
+        },
+        "pointsOutside": {
+          "name": "Needs other files",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It needs other files that aren’t inside it. It may have been saved in several pieces.",
+          "whatToDo": "Save it again as one GLB file with everything inside."
+        },
+        "packed": {
+          "name": "Compressed",
+          "wentWrong": "“{file}” can’t be shown.",
+          "likelyCause": "It is compressed in a way the website can’t open.",
+          "whatToDo": "Save it again without compression."
+        },
+        "nothingToShow": {
+          "name": "No model named",
+          "wentWrong": "This block doesn’t say which model to show.",
+          "likelyCause": null,
+          "whatToDo": "Add a line with the model’s name, such as “file: phone-stand.stl”."
+        },
+        "viewerMissing": {
+          "name": "Models can’t be shown",
+          "wentWrong": "This copy of Plantoir can’t show 3D models.",
+          "likelyCause": "Part of Plantoir may be missing.",
+          "whatToDo": "Choose Report a Problem… from the Help menu."
+        },
+        "pictureNotFound": {
+          "name": "Picture not found",
+          "wentWrong": "“{file}” could not be found, so the model is shown without its picture.",
+          "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+          "whatToDo": "Put it in Media, or correct its name on the page."
+        },
+        "pictureNotAPicture": {
+          "name": "Picture can’t be shown",
+          "wentWrong": "“{file}” can’t be shown, so the model is shown without its picture.",
+          "likelyCause": "It isn’t a kind of picture the website can show.",
+          "whatToDo": "Save it again as PNG or JPEG."
+        },
+        "numberExpected": {
+          "name": "Height not a number",
+          "wentWrong": "“{value}” isn’t a height, so the model has its usual height.",
+          "likelyCause": null,
+          "whatToDo": "Write a number, such as “height: 400”."
+        },
+        "trueOrFalseExpected": {
+          "name": "Download not true or false",
+          "wentWrong": "“{value}” isn’t true or false, so there is no download link.",
+          "likelyCause": null,
+          "whatToDo": "Write “download: true” to show one."
+        },
+        "viewNotKnown": {
+          "name": "View not known",
+          "wentWrong": "“{value}” isn’t a view, so the model opens in its usual one.",
+          "likelyCause": null,
+          "whatToDo": "Write front, back, left, right, top, bottom or iso."
+        },
+        "colourNotKnown": {
+          "name": "Colour not known",
+          "wentWrong": "“{value}” isn’t a colour the website can read, so the model has its usual one.",
+          "likelyCause": null,
+          "whatToDo": "Write it with its number, such as “colour: \"#d35400\"”."
+        }
+      },
+      "notes": {
+        "unknownSetting": "{name} isn’t a setting of a 3D model, so it was left out."
+      },
+      "place": "model {block}, line {line}",
+      "placeNoLine": "model {block}",
+      "composed": "Until the tab of ruling 306 is built (#1235), a problem's one cell is siteHealth modelsNotReady's modelLine: the page and the place, then wentWrong, likelyCause and whatToDo joined by single spaces, a null left out. `name` is not in it.",
+      "partsCases": [
+        {
+          "name": "page forty-two's own row",
+          "problem": {
+            "page": "Unit 4/Printing",
+            "block": 1,
+            "line": 8,
+            "reason": "notAKind",
+            "file": "phone-stand.3mf"
+          },
+          "parts": {
+            "name": "Not STL or GLB",
+            "place": "model 1, line 8",
+            "wentWrong": "“phone-stand.3mf” can’t be shown.",
+            "likelyCause": "It isn’t a kind of model the website can show.",
+            "whatToDo": "Save it again as STL or GLB."
+          }
+        },
+        {
+          "name": "no line, no likely cause",
+          "problem": {
+            "page": "Unit 5/Joints",
+            "block": 2,
+            "line": null,
+            "reason": "nothingToShow"
+          },
+          "parts": {
+            "name": "No model named",
+            "place": "model 2",
+            "wentWrong": "This block doesn’t say which model to show.",
+            "likelyCause": null,
+            "whatToDo": "Add a line with the model’s name, such as “file: phone-stand.stl”."
+          }
+        }
+      ]
+    },
+    "knownLimits": [
+      "A file named in a block is plain text to Obsidian: a rename does not rewrite it, and Copy a Page does not carry it. An embed has neither limit.",
+      "An STL does not say its unit, so no size in millimetres is shown.",
+      "A GLB's animations do not play and its cameras are not offered.",
+      "Draco, Meshopt and KTX2 files are not read: the readers for two of them start a worker the site's policy refuses.",
+      "A file changed on the website itself after the build is not looked into again."
+    ]
+  },
   "previewStartPage": {
     "note": "GitHub #504 (v1.7.1, mac first; Russell's comment of 2026-10-11 is binding). A teacher who stops a preview to change something and starts it again lands on the front page and has to click back to where they were. An app-wide setting now chooses where a press of Preview opens - the site's front page (the default, what Preview always did) or the page last viewed in that section's preview - and holding Option (Alt on Windows) while pressing does the OPPOSITE. The button and the menu item are TITLED by what a press will do, the setting's choice or, while the modifier is held, the other (decision 504-2). documentation/09-mac-app.md -> 'Opening the preview at the page last viewed (#504)' says what was measured and rejected.",
     "rule": "THE PRESS DECIDES, THE APP OPENS. Where the site opens is opensAt = setting XOR modifierHeld, read at the moment of the press - from the keyboard for the toolbar button, from which of the two items was chosen for the menu. Only the TEACHER's press of Preview (the toolbar button, Section > Preview and its alternate) can ask for the page last viewed; every other way a preview starts - the assistant, Rebuild Preview, Course Settings' Preview Again, Start of the Year, a repair - opens the front page as before. The launcher is never told a page: the preview starts exactly as it always did, and once the site's root answers 200 the app asks the remembered page's address on the same server and opens it if it answers 200; a 404 or 410 means it is gone and the front page opens; anything else - a timeout, an error, another status - is asked again, `attempts` times in all, and then the front page opens. A request made while the server rebuilds WAITS for the build rather than failing (measured, Quartz v4.5.0 handlers.js), which is why silence is retried and not read as 'gone'. Falling back is SILENT on screen - no dialog, no band - and says why on the trail (activityTrail -> 'preview started at the page last viewed'). A Show on Front Page answer to the question about today's class (#397) that wrote the page opens the FRONT page whatever was asked: the teacher has just asked to change it. WHAT IS REMEMBERED is the PATH below the site's root (no query, no fragment, percent-encoded as it arrived; '' for the front page), per working folder, course and section, across quits - and ONLY from the teacher's own navigations in the app's preview pane: a click, Back, Forward. The app's own loads - the first page of a fresh build, Reload, Rebuild Preview, a restart by the assistant - never change it, or the first rebuild would erase the page being read. An address on another site, another port, or no address at all is ignored and leaves what was remembered alone. A page opened in the teacher's web browser is not observable and is not remembered.",
@@ -43984,6 +44835,7 @@
         "sketchInAChoice",
         "simulationInAChoice",
         "tuneInAChoice",
+        "modelInAChoice",
         "oneChoice",
         "noCorrectChoice",
         "noAnswerLine",
@@ -44624,6 +45476,32 @@
         {
           "name": "aTuneInTheQuestionWithNoPlay",
           "markdown": "> [!quiz] Which chord is drawn here?\n> ```abc\n> % alt: The notes D, F sharp and A together, in a question.\n> % play: no\n> X:1\n> L:1/4\n> K:D\n> [DFA]4 |]\n> ```\n> - [x] D major\n> - [ ] G major\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aModelInAChoice",
+          "markdown": "> [!quiz] Which of these prints without supports?\n> - [x] This one\n>   ```3d\n>   file: bracket.stl\n>   alt: A bracket lying flat, in a choice.\n>   ```\n> - [ ] Not this one\n",
+          "quizzes": [
+            {
+              "problem": "modelInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aModelInTheQuestion",
+          "markdown": "> [!quiz] Does this part need supports?\n> ```3d\n> file: bracket.stl\n> alt: A bracket lying flat, in a question.\n> ```\n> - [x] No\n> - [ ] Yes\n",
           "quizzes": [
             {
               "kind": "single",
@@ -45393,6 +46271,7 @@
         "sketchInAChoice": "a GeoGebra sketch sits inside one of its choices, where dragging the sketch would pick that choice - put the sketch in the question, above the choices, or in its explanation",
         "simulationInAChoice": "a PhET simulation sits inside one of its choices, where a tap on the simulation would pick that choice - put the simulation in the question, above the choices, or in its explanation",
         "tuneInAChoice": "a tune sits inside one of its choices, where a press on its Play button would pick that choice - put the tune in the question, above the choices, or in its explanation",
+        "modelInAChoice": "a 3D model sits inside one of its choices, where turning the model would pick that choice - put the model in the question, above the choices, or in its explanation",
         "choicesInHtml": "a line of HTML sits between the question and its choices, so the choices read as HTML - leave an empty `>` line after the HTML, or take it out",
       "notAtTopLevel": "it is inside a list or another callout - a quiz works only on its own, starting at the left edge of the page",
         "readDifferently": "the site and the folder check read this question differently - preview the site again, and if this line comes back, rewrite it from one of the patterns in the plantoir-quizzes skill"
@@ -49524,7 +50403,8 @@
       {"kind": "geogebraSketchesNotReady", "label": "GeoGebra sketch", "scope": "page", "from": "build", "facts": "geogebra_problems", "identity": ["page", "key"], "page": "page", "item": "sketches"},
       {"kind": "phetSimulationsNotReady", "label": "Science simulation", "scope": "page", "from": "build", "facts": "phet_problems", "identity": ["page", "key"], "page": "page", "item": "simulations"},
       {"kind": "musicTunesNotRight", "label": "Music", "scope": "page", "from": "build", "facts": "music_problems", "identity": ["page", "key"], "page": "page", "item": "tunes"},
-      {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]}
+      {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]},
+      {"kind": "modelsNotReady", "label": "3D model", "scope": "page", "from": "build", "facts": "model_problems", "identity": ["page", "key"], "page": "page", "item": "models"}
     ],
     "theFrontPage": {
       "rule": "Russell, 2026-12-27, ruling 274.5: in the table, for every kind, the section's own front page is undo.savesOfSeveralPages.wording.frontPage (ruling 221.6), without quotation marks. It is the page whose place is section<N>/index, N being the record's own section; an index inside another folder keeps its place. The apps say it in the Page column (`cases`: what the column shows for a row's `page` in a record of `section`). section_problems.py writes it in `item`, which the Problem column shows (rowCases). Only what is SHOWN changes: a row's `id`, `page` and `prompt` keep the place, which the identity, rowState and an outside assistant need, and its `sentence` and `detail` stay as the kind's own maker words them.",
@@ -49568,13 +50448,14 @@
     },
     "rowState": {
       "rule": "A row is `current`, or `fixedInTheSource` when ALL of these hold (#717 ruling 11): (1) the row's kind is in clearsAcrossSections; (2) the row's reason is not in notAboutThePage for its kind; (3) of the course's OTHER sections, take the records whose pagesShown holds the row's page, and of those the LATEST alone - never any clean one (implementation review L1: Section 2 clean at 10:00 proves nothing once Section 3 has broken it again at 11:00); (4) that record is later than this one; (5) that record has NO row of the same kind on that page - not merely no row with this id, because the id of a renumbered fence is not the id of the fence it was (plan review, MED 5); (6) for a kind whose `from` is site, that record's siteSaidComplete is true. A fixedInTheSource row stays in the table, says words.fixedInTheSource instead of its item, and keeps the section's marker on: that section's deployed site still carries the broken page until its OWN next build.",
-      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight"],
+      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
       "clearsAcrossSectionsWhy": "The kinds that depend on the page alone. NOT linksIntoHiddenPages, which depends on what THIS section hides; not the whole-section or whole-course kinds; not a deploy's refusal.",
       "notAboutThePage": {
         "figuresCouldNotBeDrawn": ["tookTooLong", "engineMissing", "graphEngineMissing", "drawingEnded"],
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
         "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
-        "musicTunesNotRight": ["engineMissing", "drawingStopped"]
+        "musicTunesNotRight": ["engineMissing", "drawingStopped"],
+        "modelsNotReady": ["viewerMissing"]
       },
       "notAboutThePageWhy": "Reasons that say something about the machine the build ran on - a busy machine, an engine or Swift not there yet, geogebra.org out of reach - rather than about the page (plan review, MED 5). Section 1 timing out and section 2 drawing the same fence proves nothing was edited. figures.py does not cache tookTooLong, engineMissing or (#718) drawingEnded for the same reason.",
       "cases": [
@@ -56519,6 +57400,11 @@
         "foundBy": "the transformer declares the file (file.data.plantoirFiles, declareRule); the tree's JSON is read from its root as well"
       },
       {
+        "way": "a 3D model, embedded or in a ```3d block, and the picture its picture: line names (#691)",
+        "renderedAs": "data-model-file, the model's address from the site's root (models.inline.ts loads it from there); the picture's <img src> and the download link's <a href>",
+        "foundBy": "the transformer declares both files (file.data.plantoirFiles, declareRule)"
+      },
+      {
         "way": "footer_html in the course's settings",
         "renderedAs": "the Footer component on every page",
         "foundBy": "the build's side file (sideFile.footerAddresses), resolved from every published page as the page's own addresses are"
@@ -56691,6 +57577,14 @@
             "*"
           ],
           "read": "geogebraSketch"
+        },
+        {
+          "attribute": "data-model-file",
+          "property": "dataModelFile",
+          "elements": [
+            "*"
+          ],
+          "read": "fromSiteRoot"
         },
         {
           "attribute": "data-phet",

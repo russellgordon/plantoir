@@ -460,6 +460,41 @@ def music_finding(facts: dict, course: str, section, table: dict, most: int = MO
     )
 
 
+def models_finding(facts: dict, course: str, section, table: dict, most: int = MOST_PAGES_NAMED) -> Finding:
+    """
+    ONE finding for every problem with a 3D model this build found (#691),
+    never one per model: phet_finding's shape, the reason through
+    modelFences.words.reasons (scripts/models.py reason_sentence). Each reason
+    is whole sentences, so they are joined with a space.
+    """
+    import models  # here, not at the top: models imports this module
+    entry = table["modelsNotReady"]
+    problems = facts.get("model_problems") or []
+    said = contracts.section(CONTRACT_FILE, "modelFences", "words")
+    named = []
+    for problem in problems[:most]:
+        fill = {"page": problem.get("page", ""), "block": problem.get("block", 1),
+                "reason": models.reason_sentence(problem, said)}
+        if problem.get("line") is not None:
+            fill["line"] = problem["line"]
+            piece = entry["modelLine"]
+        else:
+            piece = entry["modelLineNoLine"]
+        named.append(filled(piece, fill))
+    if len(problems) > most:
+        named.append(filled(entry["andMore"], {"count": len(problems) - most}))
+    extra = {
+        "page": problems[0].get("page", "") if problems else "",
+        "count": len(problems),
+        "models": " ".join(named),
+    }
+    return finding(
+        "modelsNotReady", course, section, table,
+        extra_fill=extra,
+        sentence_key="sentence" if len(problems) == 1 else "sentenceForSeveral",
+    )
+
+
 def swift_finding(facts: dict, course: str, section, table: dict, windows=None, most: int = MOST_PAGES_NAMED) -> Finding:
     """
     ONE finding for every runnable Swift block this build has no program
@@ -762,6 +797,10 @@ def findings(facts: dict, course: str, section) -> list:
                                "reason": musicFences.words.reasons key,
                                "value", "near", "said", "more", "name" where
                                they apply}], each a problem with a tune (#679)
+    * `model_problems`       — [{"page": place, "block": n, "line": n or None,
+                               "reason": modelFences.words.reasons key,
+                               "file", "name", "value" where they apply}],
+                               each a problem with a 3D model (#691)
     """
     table = _checks_by_name()
     found = []
@@ -856,6 +895,9 @@ def findings(facts: dict, course: str, section) -> list:
     # (#679). From build_site.py, beside PhET's.
     if facts.get("music_problems"):
         found.append(shortenable(music_finding, facts, course, section, table))
+    # After everything above, for the same reason (#691).
+    if facts.get("model_problems"):
+        found.append(shortenable(models_finding, facts, course, section, table))
 
     return found
 

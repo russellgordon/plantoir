@@ -502,6 +502,24 @@ function holdsTune(node: AnyNode): boolean {
   return false
 }
 
+// A 3D model anywhere inside a node (#691, modelFences.quizzes): the
+// "plantoirModel" node the models' transformer leaves, or a ```3d code block
+// the build could not show, found the same way.
+const MODEL_NODE = "plantoirModel"
+const MODEL_LANGUAGE = "3d"
+
+function holdsModel(node: AnyNode): boolean {
+  if (node.type === MODEL_NODE || (node.type === "code" && node.lang === MODEL_LANGUAGE)) {
+    return true
+  }
+  for (const child of node.children ?? []) {
+    if (holdsModel(child)) {
+      return true
+    }
+  }
+  return false
+}
+
 function holdsSketch(node: AnyNode): boolean {
   if (node.type === SKETCH_NODE || (node.type === "code" && node.lang === SKETCH_LANGUAGE)) {
     return true
@@ -526,6 +544,7 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
   let sketchInAChoice = false
   let simulationInAChoice = false
   let tuneInAChoice = false
+  let modelInAChoice = false
   for (const child of content?.children ?? []) {
     const kind = calloutKind(child)
     if (child.type === "list") {
@@ -543,6 +562,9 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
             }
             if (holdsTune(item)) {
               tuneInAChoice = true
+            }
+            if (holdsModel(item)) {
+              modelInAChoice = true
             }
           }
         }
@@ -569,6 +591,7 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
     sketchInAChoice,
     simulationInAChoice,
     tuneInAChoice,
+    modelInAChoice,
   }
 }
 
@@ -925,7 +948,8 @@ function withoutAnswers(node: any): any {
       (classes.includes("pl-geogebra") ||
         classes.includes("pl-phet") ||
         classes.includes("pl-statplot") ||
-        classes.includes("pl-music"))
+        classes.includes("pl-music") ||
+        classes.includes("pl-model"))
     ) {
       // A GeoGebra sketch reads as its description alone (#578 stage 5), as
       // Description - which runs before the sketch's card is put in - read
@@ -936,7 +960,8 @@ function withoutAnswers(node: any): any {
       // reason: never its button or its credit line. A statistical plot
       // (#1093) reads as its title: never its lettering or its numbers.
       // A tune (#679) reads as its description too: never the drawing's
-      // lettering, its Play button or its credit line.
+      // lettering, its Play button or its credit line. A 3D model (#691) reads
+      // as its title and description: never its buttons.
       const captions: any[] = []
       for (const child of node.children ?? []) {
         if (child?.type === "element" && child.tagName === "figcaption") {

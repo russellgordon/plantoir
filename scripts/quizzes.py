@@ -243,6 +243,8 @@ def verdict(model: dict) -> dict:
         return problem("simulationInAChoice")
     if has_choices and model.get("tuneInAChoice"):
         return problem("tuneInAChoice")
+    if has_choices and model.get("modelInAChoice"):
+        return problem("modelInAChoice")
     if has_choices:
         if len(model["choices"]) == 1:
             return problem("oneChoice")
@@ -421,6 +423,9 @@ SIMULATION_LANGUAGE = "phet"
 # A music fence's languages (musicFences.fences.languages, #679): a tune in a
 # choice is refused as a simulation is (musicFences.quizzes).
 TUNE_LANGUAGES = ("abc", "music-abc")
+# A ```3d block's language (models.LANGUAGE, #691): refused in a choice too
+# (modelFences.quizzes).
+MODEL_LANGUAGE = "3d"
 
 
 def _note_a_figure_in_a_choice(state: dict, language: str, file_line=None) -> None:
@@ -434,6 +439,8 @@ def _note_a_figure_in_a_choice(state: dict, language: str, file_line=None) -> No
         state["listHasSimulation"] = True
     elif language in TUNE_LANGUAGES:
         state["listTuneLines"].append(file_line)
+    elif language == MODEL_LANGUAGE:
+        state["listHasModel"] = True
 
 
 def _code_spans(text: str) -> list:
@@ -476,6 +483,7 @@ def _read_quiz(entries: list, title: str, metadata) -> dict:
         "listHasSketch": False, "sketchInAChoice": False,
         "listHasSimulation": False, "simulationInAChoice": False,
         "listTuneLines": [], "tuneLinesInChoices": [],
+        "listHasModel": False, "modelInAChoice": False,
     }
     answers = []
     answer_lines_at = []
@@ -489,12 +497,14 @@ def _read_quiz(entries: list, title: str, metadata) -> dict:
                 state["sketchInAChoice"] = state["listHasSketch"]
                 state["simulationInAChoice"] = state["listHasSimulation"]
                 state["tuneLinesInChoices"] = list(state["listTuneLines"])
+                state["modelInAChoice"] = state["listHasModel"]
         state["listKind"] = None
         state["listHasBox"] = False
         state["listItems"] = []
         state["listHasSketch"] = False
         state["listHasSimulation"] = False
         state["listTuneLines"] = []
+        state["listHasModel"] = False
 
     def close_stem():
         if state["stem"]:
@@ -688,6 +698,7 @@ def _read_quiz(entries: list, title: str, metadata) -> dict:
             "sketchInAChoice": state["sketchInAChoice"],
             "simulationInAChoice": state["simulationInAChoice"],
             "tuneInAChoice": bool(state["tuneLinesInChoices"]),
+            "modelInAChoice": state["modelInAChoice"],
         },
         "tuneLinesInChoices": state["tuneLinesInChoices"],
         "answerLinesAt": answer_lines_at,

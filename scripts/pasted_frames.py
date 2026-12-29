@@ -127,15 +127,7 @@ def frames_on_page(text: str) -> list:
     in an HTML comment or in the page's settings is not a frame."""
     if "<iframe" not in text.lower():
         return []
-    left_out = markdown_code.not_a_link_ranges(text)
-    settings = _FRONTMATTER.match(text)
-    if settings is not None:
-        left_out = left_out + [settings.span()]
-    comments = []
-    for comment in _HTML_COMMENT.finditer(text):
-        if not _is_inside(left_out, comment.start()):
-            comments.append(comment.span())
-    left_out = left_out + comments
+    left_out = ranges_left_out(text)
     found = []
     for match in _FRAME.finditer(text):
         if _is_inside(left_out, match.start()):
@@ -146,6 +138,20 @@ def frames_on_page(text: str) -> list:
                           "line": text.count("\n", 0, match.start()) + 1,
                           "key": figures.key_of(block["body"]), **block})
     return found
+
+
+def ranges_left_out(text: str) -> list:
+    """Where nothing a page holds is shown as itself: code, a %% note, an
+    HTML comment, the page's settings. Read by models.py too (#691)."""
+    left_out = markdown_code.not_a_link_ranges(text)
+    settings = _FRONTMATTER.match(text)
+    if settings is not None:
+        left_out = left_out + [settings.span()]
+    comments = []
+    for comment in _HTML_COMMENT.finditer(text):
+        if not _is_inside(left_out, comment.start()):
+            comments.append(comment.span())
+    return left_out + comments
 
 
 def _is_inside(ranges: list, position: int) -> bool:
@@ -246,6 +252,13 @@ def without_pasted_frames(text: str) -> tuple:
     """(the page with every GeoGebra and PhET frame replaced by its block, how
     many were replaced)."""
     frames = frames_on_page(text)
+    return with_blocks_in_place(text, frames), len(frames)
+
+
+def with_blocks_in_place(text: str, frames: list) -> str:
+    """`text` with each of `frames` ({"start", "end", "language", "body",
+    "key"}, in the page's order) replaced by its block. A model named by an
+    embed is put in place by this too (models.py, #691)."""
     # Last first, so the places of those before it still hold.
     for frame in reversed(frames):
         shown = _blocks_the_site_shows(text, frame)
@@ -255,7 +268,7 @@ def without_pasted_frames(text: str) -> tuple:
             line_start = text.rfind("\n", 0, frame["start"]) + 1
             changed = _with_the_block(text, frame, _CONTAINERS.match(text, line_start).group("quote"))
         text = changed
-    return text, len(frames)
+    return text
 
 
 def replace_in_the_builds_copy(content_root, skip=None, printer=print) -> int:

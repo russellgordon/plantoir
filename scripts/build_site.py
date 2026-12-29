@@ -38,6 +38,7 @@ import page_visibility
 import page_features
 import figures
 import geogebra
+import models
 import kept_downloads
 import pasted_frames
 import phet
@@ -1811,6 +1812,7 @@ def _wire_transformers_index(index_ts: Path) -> None:
                          ("PlantoirGeoGebra", "./plantoirGeoGebra"),
                          ("PlantoirPhet", "./plantoirPhet"),
                          ("PlantoirMusic", "./plantoirMusic"),
+                         ("PlantoirModels", "./plantoirModels"),
                          ("PlantoirVideo", "./plantoirVideo")):
         if f"export {{ {name} }}" in text:
             continue
@@ -1952,6 +1954,29 @@ def _wire_phet_transformer(config_ts: Path) -> None:
         print("⚠️ Could not add the science simulations: the site's settings have changed shape.")
         return
     text = text[:at] + "\n" + indent + "Plugin.PlantoirPhet()," + text[at:]
+    config_ts.write_text(text, encoding="utf-8")
+
+
+def _wire_models_transformer(config_ts: Path) -> None:
+    """Put the 3D models' transformer (#691) straight AFTER the tunes' and so
+    before the self-check quizzes', for GeoGebra's reason: a model in a
+    question is a finished figure when the quiz transformer packages it.
+    Anchored on PlantoirMusic, wired before it in wire_quartz_additions.
+    Idempotent."""
+    text = config_ts.read_text(encoding="utf-8")
+    if "Plugin.PlantoirModels(" in text:
+        return
+    anchor = "Plugin.PlantoirMusic(),"
+    if text.count(anchor) != 1:
+        print("⚠️ Could not add the 3D models: the site's settings have changed shape.")
+        return
+    at = text.index(anchor) + len(anchor)
+    line_start = text.rfind("\n", 0, text.index(anchor)) + 1
+    indent = text[line_start:text.index(anchor)]
+    if indent.strip():
+        print("⚠️ Could not add the 3D models: the site's settings have changed shape.")
+        return
+    text = text[:at] + "\n" + indent + "Plugin.PlantoirModels()," + text[at:]
     config_ts.write_text(text, encoding="utf-8")
 
 
@@ -2498,6 +2523,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz.config.ts", _wire_geogebra_transformer),
         (output_dir / "quartz.config.ts", _wire_phet_transformer),
         (output_dir / "quartz.config.ts", _wire_music_transformer),
+        (output_dir / "quartz.config.ts", _wire_models_transformer),
         (output_dir / "quartz.config.ts", _wire_tasks_transformer),
         (output_dir / "quartz.config.ts", _wire_picture_sizes_transformer),
         (output_dir / "quartz.config.ts", _wire_video_transformer),
@@ -2727,6 +2753,26 @@ def _prepare_phet(content_root: Path, output_dir: Path, course_dir: Path, config
             stop = {"reason": "notReady", "missing": places or []}
         return {"counts": {phet.KIND: 0}, "problems": [], "notes": [], "simulations": 0, "shown": 0,
                 "downloaded": [], "fromBefore": [], "bytes": 0, "seconds": 0.0, "stop": stop}
+
+
+def _prepare_models(content_root: Path, output_dir: Path) -> dict:
+    """
+    3D models (#691; scripts/models.py), ALWAYS: every ```3d block on the
+    pages students can see (an embed of a model is one by now), by the gate's
+    own visibility rule, its file found and looked into, and handed to the
+    site. Never stops a build: if this cannot run, every block stays the text
+    it always was.
+    """
+    try:
+        pages = models.pages_students_see(
+            content_root, _is_draft,
+            lambda page: _place_in_the_course(page, content_root),
+            _vault_source_of, skip=_is_media_name)
+        return models.prepare(pages, output_dir, content_root)
+    except Exception as error:
+        print(f"⚠️ Could not prepare the 3D models: {error}")
+        shutil.rmtree(output_dir / "quartz" / models.WORKSPACE, ignore_errors=True)
+        return {"counts": {models.ENGINE: 0}, "problems": [], "notes": [], "models": 0, "shown": 0}
 
 
 def _prepare_music(content_root: Path, output_dir: Path, course_dir: Path,
@@ -13060,6 +13106,10 @@ def build_section_site(
     # copy, before any pass below reads the page's blocks. Not caught: a page
     # that could not be written would publish GeoGebra's adverts.
     pasted_frames.replace_in_the_builds_copy(content_root, skip=_is_media_name)
+    # A 3D model named as a picture is, ![[phone-stand.stl]] (#691), ALWAYS:
+    # its block, in the build's copy, for the pass below. Not caught, for the
+    # same reason: a page it could not write would hold a broken embed.
+    models.embeds_become_blocks_in_the_builds_copy(content_root, skip=_is_media_name)
     # Diagrams and graphs (#485 E1), ALWAYS: drawn and checked here, before
     # the checks, so a figure that cannot be drawn is said where every folder
     # problem is said.
@@ -13086,6 +13136,8 @@ def build_section_site(
     downloaded_marker = music.downloaded_line(music_here, course_code, section_number)
     if downloaded_marker is not None:
         print(downloaded_marker)
+    # 3D models (#691), ALWAYS. Never stops a build: nothing is downloaded.
+    models_here = _prepare_models(content_root, output_dir)
     # Runnable code (#455), ALWAYS: which language engines this site carries.
     runner_pages_here = _count_runner_pages(content_root)
     # Runnable Swift (#493), ALWAYS: the programs the launcher compiled, into
@@ -13141,6 +13193,8 @@ def build_section_site(
         "phet_problems": phet.health_finding_facts(phet_here),
         # Problems with tunes (#679).
         "music_problems": music.health_finding_facts(music_here),
+        # Problems with 3D models (#691).
+        "model_problems": models.health_finding_facts(models_here),
     }
     if health_facts["front_page_unreadable"]:
         front_line = _front_page_line(content_root)
@@ -13364,6 +13418,7 @@ def build_section_site(
     gated_counts = dict(print_pages_here["counts"])
     gated_counts.update(figures_here["counts"])
     gated_counts.update(geogebra_here["counts"])
+    gated_counts.update(models_here["counts"])
     gated_counts.update(runner_pages_here)
     # Mermaid (#566): only a site with a diagram students can see carries it.
     def say_diagrams(what, reason):
