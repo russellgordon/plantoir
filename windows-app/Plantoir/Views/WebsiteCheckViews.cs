@@ -93,7 +93,7 @@ internal sealed class WebsiteCheckLines : UserControl
 
         // How it ended, told once: to a view that saw it running, never to one made again since.
         if (_wasRunning && (notReached ?? (summary.Count > 0 ? string.Join(" ", summary) : null)) is { } ended)
-            FrameworkElementAutomationPeer.CreatePeerForElement(_progressWords)?.RaiseNotificationEvent(
+            FrameworkElementAutomationPeer.CreatePeerForElement(notReached is null ? _found.Text.Length > 0 ? _found : _notChecked : _notReached)?.RaiseNotificationEvent(
                 AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.All, ended, "websiteCheck");
         _wasRunning = isRunning;
     }
@@ -148,13 +148,14 @@ internal sealed class WebsiteCheckBand : UserControl
         _address = new HyperlinkButton { Padding = new Thickness(0) };
         AutomationProperties.SetAutomationId(_address, "websiteCheckAddress");
         _lines = new WebsiteCheckLines(whenAButtonGoes);
-        Content = new Border
+        var band = new Border
         {
             Padding = new Thickness(12),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            BorderBrush = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
             Child = new StackPanel { Spacing = 8, Children = { top, _address, _lines } },
         };
+        StatusColour.FollowTheTheme(band, () => band.BorderBrush = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"]);
+        Content = band;
         Visibility = Visibility.Collapsed;
     }
 
