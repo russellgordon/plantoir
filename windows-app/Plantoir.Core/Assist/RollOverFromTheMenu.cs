@@ -59,16 +59,19 @@ public static class RollOverFromTheMenu
     /// The rule, read from the disk and the course's settings: the markers
     /// through <see cref="AssistWorkspace.SectionIsPinned"/> (by the same rule
     /// the release asks), the destinations
-    /// through <c>AllDeployDestinations</c>, and the Cloudflare names this
-    /// section's records hold against <paramref name="year"/>.
+    /// through <c>AllDeployDestinations</c>, and the Cloudflare and GitHub
+    /// Pages names this section's records hold against <paramref name="year"/>.
+    /// A new name is waiting only when every host that needs one has one.
     /// </summary>
     public static Website WebsiteFor(string workingFolder, Course course, int section, int year)
     {
+        RollOverAddressWord.Question? question = WordQuestion(course, section, year);
         return WebsiteFor(
             SectionIsPinned(workingFolder, course, section),
             hasAHostedDestination: !DeploysOnlyToAFolder(course),
-            aNewWebsiteWouldReuseItsAddress: WordQuestion(course, section, year) is not null,
-            aNewNameIsWaiting: RollOverAddressWord.ANewNameIsWaiting(course.DirectoryPath, section, CloudflareRecordsKept(course, section)));
+            aNewWebsiteWouldReuseItsAddress: question is not null,
+            aNewNameIsWaiting: question is not null && question.Hosts.All(host =>
+                RollOverAddressWord.ANewNameIsWaiting(course.DirectoryPath, section, host.Records, host.DestinationType)));
     }
 
     /// <summary>
@@ -90,14 +93,11 @@ public static class RollOverFromTheMenu
     }
 
     /// <summary>Whether one of the course's websites is on Cloudflare.</summary>
-    public static bool DeploysToCloudflare(Course course)
-    {
-        foreach (var destination in course.Configuration.AllDeployDestinations)
-        {
-            if (destination.Type == "cloudflare_pages") return true;
-        }
-        return false;
-    }
+    public static bool DeploysToCloudflare(Course course) => DeploysTo("cloudflare_pages", course);
+
+    /// <summary>Whether one of the course's websites is on this web host.</summary>
+    public static bool DeploysTo(string destinationType, Course course) =>
+        course.Configuration.AllDeployDestinations.Any(destination => destination.Type == destinationType);
 
     // ---- Cloudflare's name (cloudflareAddressReuse) -----------------------------
 
@@ -147,19 +147,28 @@ public static class RollOverFromTheMenu
     }
 
     /// <summary>
-    /// Each of this section's Cloudflare records that names a website: the one
-    /// deploying reads (<c>.cloudflare_sites/section&lt;N&gt;.json</c>), then
+    /// Each of this section's Cloudflare records that names a website
+    /// (<see cref="RecordsKept"/>).
+    /// </summary>
+    public static List<RollOverAddressWord.Kept> CloudflareRecordsKept(Course course, int section) =>
+        RecordsKept("cloudflare_pages", course, section).Records;
+
+    /// <summary>
+    /// Each of this section's records on one web host that names a website: the one
+    /// deploying reads (<c>section&lt;N&gt;.json</c>), then
     /// every one a rollover set aside beside it
     /// (<c>section&lt;N&gt;.previous-&lt;stamp&gt;.json</c>), the newest first.
-    /// A record that cannot be read is left out.
+    /// A record that cannot be read is left out. With them, on GitHub, the
+    /// account the newest that says one is in.
     /// </summary>
-    public static List<RollOverAddressWord.Kept> CloudflareRecordsKept(Course course, int section)
+    private static (List<RollOverAddressWord.Kept> Records, string Owner) RecordsKept(string destinationType, Course course, int section)
     {
         var records = new List<RollOverAddressWord.Kept>();
-        string folder = Path.Combine(course.DirectoryPath, ".cloudflare_sites");
+        string owner = "";
+        string folder = Path.Combine(course.DirectoryPath, DeployCommand.MarkerFolderName(destinationType));
         string[] entries;
         try { entries = Directory.Exists(folder) ? Directory.GetFiles(folder) : Array.Empty<string>(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return records; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return (records, owner); }
         var setAside = new List<string>();
         string setAsidePrefix = $"section{section}.previous-";
         foreach (string entry in entries)
@@ -173,24 +182,33 @@ public static class RollOverFromTheMenu
         setAside.Insert(0, Path.Combine(folder, $"section{section}.json"));
         foreach (string place in setAside)
         {
-            if (RollOverAddressWord.RecordAt(place) is { } record) records.Add(record);
+            if (RollOverAddressWord.RecordAt(place) is not { } record) continue;
+            records.Add(record);
+            if (owner.Length == 0 && RollOverAddressWord.ObjectAt(place) is { } whole)
+                owner = RollOverAddressWord.TextIn(whole, "owner") ?? "";
         }
-        return records;
+        return (records, owner);
     }
 
     /// <summary>
-    /// The word asked for under A new address (#915): only on Cloudflare, and
-    /// only when the new website would otherwise have an old one's address;
+    /// The word asked for under A new address (#915): only on Cloudflare and
+    /// GitHub Pages (#669), whose new websites Plantoir names, and only when the new website would otherwise have an old one's address;
     /// null when it needs none.
     /// </summary>
     public static RollOverAddressWord.Question? WordQuestion(Course course, int section, int year)
     {
-        if (!DeploysToCloudflare(course)) return null;
-        var records = CloudflareRecordsKept(course, section);
-        var names = new List<string>();
-        foreach (var record in records) names.Add(record.Name);
-        if (!ANewWebsiteWouldReuseItsAddress(names, course.Code, section, year)) return null;
-        return new RollOverAddressWord.Question(records, CloudflareNameStem(course.Code, section, year));
+        var hosts = new List<RollOverAddressWord.Host>();
+        foreach (var destination in course.Configuration.AllDeployDestinations)
+        {
+            if (!RollOverAddressWord.DestinationTypes.Contains(destination.Type)) continue;
+            var (records, owner) = RecordsKept(destination.Type, course, section);
+            var names = new List<string>();
+            foreach (var record in records) names.Add(record.Name);
+            if (ANewWebsiteWouldReuseItsAddress(names, course.Code, section, year))
+                hosts.Add(new RollOverAddressWord.Host(destination.Type, records, owner));
+        }
+        if (hosts.Count == 0) return null;
+        return new RollOverAddressWord.Question(hosts, CloudflareNameStem(course.Code, section, year));
     }
 
     // ---- What the dialog sends, says and leaves on the trail ---------------------

@@ -1954,12 +1954,13 @@ public sealed partial class AssistWorkspace
         {
             // unattended: --non-interactive, so a question refuses with exit 3
             // instead of waiting for ever on a terminal nobody reads (#391).
-            // A folder leg keeps what it replaces in a folder of its own in
+            // A folder leg, and a GitHub Pages leg (#669), keeps what it
+            // replaces in a folder of its own in
             // the held place (#1071 D2b, review MEDIUM 1; the mac's assistant
             // runs the button's runner). Never for an outside assistant: its
             // deploy makes no step, so nothing would ever remove the folder.
             bool aFolderLeg = destination.Type == "local_folder";
-            string? keptPlace = !IsOutside && aFolderLeg ? UndoDeployRecord.NewKeptPlace(_folder) : null;
+            string? keptPlace = !IsOutside && UndoDeployRecord.KeepsWhatItReplaces(destination.Type) ? UndoDeployRecord.NewKeptPlace(_folder) : null;
             // A rebuild the leg makes for itself reports in a file of the
             // leg's own (#1097), as the build before it does.
             PreflightReport? legsReport = reports?.ForTheNextRun(outcomeLegs.Count);
@@ -2172,6 +2173,7 @@ public sealed partial class AssistWorkspace
     public static string DestinationOf(Course course) =>
         course.Configuration.DeploysToLocalFolder ? course.Configuration.DeployFolderPath
         : course.Configuration.DeploysToCloudflare ? "Cloudflare Pages"
+        : course.Configuration.DeployTarget == "github_pages" ? "GitHub Pages"
         : "Netlify";
 
     // ---- Doing it --------------------------------------------------------
@@ -3336,7 +3338,7 @@ public sealed partial class AssistWorkspace
     /// Cut a section loose from last year's website, so the next publish makes
     /// a new one instead of overwriting it.
     ///
-    /// The marker under <c>.netlify_sites/</c> (or <c>.cloudflare_sites/</c>)
+    /// The marker under <c>.netlify_sites/</c> (or <c>.cloudflare_sites/</c>, <c>.github_sites/</c>)
     /// pins the section to a site whose name has the year in it —
     /// <c>exc2o-s1-2026-quillfeather</c>. Roll the course over without removing it
     /// and the first publish of the new year lands on last year's URL, which
@@ -3469,7 +3471,7 @@ public sealed partial class AssistWorkspace
         var names = new KeptNames();
         foreach (string marker in CurrentMarkers(course, sectionNumber))
         {
-            bool isInUse = hostsInUse.Contains(marker == current ? "netlify" : "cloudflare_pages");
+            bool isInUse = hostsInUse.Contains(HostOfMarker(marker));
             if (isInUse && onlyHostsNotInUse) continue;
             if (!File.Exists(marker) && !Directory.Exists(marker)) continue;   // nothing pinning this destination
             // A folder in its place, or bytes that cannot be read.
@@ -3513,14 +3515,22 @@ public sealed partial class AssistWorkspace
         return hosts;
     }
 
-    /// <summary>The section's current records, <c>.netlify_sites</c> then <c>.cloudflare_sites</c>.</summary>
+    /// <summary>The section's current records, <c>.netlify_sites</c>, then <c>.cloudflare_sites</c> and <c>.github_sites</c>.</summary>
     private static List<string> CurrentMarkers(Course course, int sectionNumber)
     {
         var markers = new List<string>();
-        foreach (string folder in new[] { ".netlify_sites", ".cloudflare_sites" })
+        foreach (string folder in Models.DeployCommand.MarkerFolderNames)
             markers.Add(Path.Combine(course.DirectoryPath, folder, $"section{sectionNumber}.json"));
         return markers;
     }
+
+    /// <summary>The web host whose record this is, by the folder it is in.</summary>
+    private static string HostOfMarker(string marker) => Path.GetFileName(Path.GetDirectoryName(marker)) switch
+    {
+        ".cloudflare_sites" => "cloudflare_pages",
+        ".github_sites" => "github_pages",
+        _ => "netlify",
+    };
 
     /// <summary>The legacy Netlify record's place in each of <see cref="LegacyMarkerHomes"/>, in their order.</summary>
     private static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
@@ -3819,7 +3829,7 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// Whether a section is on a website a rollover would release (the mac's
     /// <c>DeployCommand.sectionIsPinned</c>; <c>rollOverSheet.factKeys.sectionIsPinned</c>):
-    /// a Cloudflare record there; a Netlify record, current or legacy, that
+    /// a Cloudflare or GitHub Pages record there; a Netlify record, current or legacy, that
     /// cannot be read (what it names cannot be told); or a site a deploy goes
     /// on with, by the same rule the release asks. Only a record of a host the
     /// course deploys to NOW counts (#960): the next deploy does not go to the
@@ -3830,8 +3840,10 @@ public sealed partial class AssistWorkspace
         HashSet<string> hostsInUse = WebHostsInUse(course);
         List<string> markers = CurrentMarkers(course, sectionNumber);
         string current = markers[0];
-        string cloudflare = markers[1];
-        if (hostsInUse.Contains("cloudflare_pages") && (File.Exists(cloudflare) || Directory.Exists(cloudflare))) return true;
+        foreach (string marker in markers.Skip(1))
+        {
+            if (hostsInUse.Contains(HostOfMarker(marker)) && (File.Exists(marker) || Directory.Exists(marker))) return true;
+        }
         // What is left to ask is Netlify's: the current record and the older one.
         if (!hostsInUse.Contains("netlify")) return false;
         List<string> legacies = LegacyRecords(workingFolder, course, sectionNumber);
@@ -3998,8 +4010,8 @@ public sealed partial class AssistWorkspace
         /// <summary>The word that tells the new website's address from the old one's (#915); null when none is needed.</summary>
         public RollOverAddressWord.Question? Word { get; init; }
 
-        /// <summary>The file naming the next new website, when the step writes or removes it: today's undo keeps it with the records.</summary>
-        internal string? AddressFile { get; set; }
+        /// <summary>Each file naming the next new website that the step writes or removes: today's undo keeps them with the records.</summary>
+        internal List<string> AddressFiles { get; } = [];
 
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
@@ -4069,33 +4081,36 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// The name the next new Cloudflare website gets, planned into the
+    /// The name the next new Cloudflare or GitHub Pages website gets, planned into the
     /// rollover's step (#915; the mac's <c>planTheAddress</c>): the chosen
     /// word's, or none, a word from an earlier rollover then going, unless it
     /// is still waiting to be used. Planned before the records are, so that
     /// what they say of the address is still what the teacher saw. A rollover
     /// that keeps the website leaves the file while the course deploys to
-    /// Cloudflare. When it does not, the file goes with the old record, or a
-    /// deploy to Cloudflare added back in a later year would go on with the old
+    /// that host. When it does not, the file goes with the old record, or a
+    /// deploy to that host added back in a later year would go on with the old
     /// website by this name.
     /// </summary>
     private static void PlanTheAddress(UndoActionStep step, Course course, int section, WebsiteRelease release)
     {
-        if (release.KeepsTheWebsite && RollOverFromTheMenu.DeploysToCloudflare(course)) return;
-        string path = RollOverAddressWord.WaitingPath(course.DirectoryPath, section);
-        string? before = step.ReadTextIfAny(path);
-        if (release.Word is { } chosen)
+        foreach (string host in RollOverAddressWord.DestinationTypes)
         {
-            string after = RollOverAddressWord.WaitingText(chosen.Word, chosen.Name);
-            if (before == after) return;
-            step.Write(path, after);
+            if (release.KeepsTheWebsite && RollOverFromTheMenu.DeploysTo(host, course)) continue;
+            string path = RollOverAddressWord.WaitingPath(course.DirectoryPath, section, host);
+            string? before = step.ReadTextIfAny(path);
+            if (release.Word is { } chosen && chosen.NameOn(host) is { } name)
+            {
+                string after = RollOverAddressWord.WaitingText(chosen.Word, name);
+                if (before == after) continue;
+                step.Write(path, after);
+            }
+            else
+            {
+                if (before is null || RollOverFromTheMenu.WordQuestion(course, section, DateTime.Now.Year)?.NameOn(host) is not null) continue;
+                step.Remove(path);
+            }
+            release.AddressFiles.Add(path);
         }
-        else
-        {
-            if (before is null || RollOverFromTheMenu.WordQuestion(course, section, DateTime.Now.Year) is not null) return;
-            step.Remove(path);
-        }
-        release.AddressFile = path;
     }
 
     /// <summary>The deploys set for later of this working folder's section.</summary>
@@ -4126,7 +4141,7 @@ public sealed partial class AssistWorkspace
     {
         List<string> markers = CurrentMarkers(course, section);
         return NetlifyRecords.SiteADeployGoesOnWith(markers[0], LegacyRecords(_folder, course, section)) is not null
-               || NetlifyRecords.BytesOf(markers[1]) is not null;
+               || markers.Skip(1).Any(marker => NetlifyRecords.BytesOf(marker) is not null);
     }
 
     /// <summary>
