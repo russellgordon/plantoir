@@ -236,6 +236,9 @@ class MultiDestinationDeployRunner {
         if type == "cloudflare_pages" {
             return TaskMilestones.deployToCloudflare
         }
+        if type == "github_pages" {
+            return TaskMilestones.deployToGitHubPages
+        }
         return TaskMilestones.deploy
     }
 
@@ -248,6 +251,9 @@ class MultiDestinationDeployRunner {
         }
         if type == "cloudflare_pages" {
             return TaskMilestones.buildAndDeployToCloudflare
+        }
+        if type == "github_pages" {
+            return TaskMilestones.buildAndDeployToGitHubPages
         }
         return TaskMilestones.buildAndDeploy
     }
@@ -332,8 +338,9 @@ class MultiDestinationDeployRunner {
         var publishedFingerprint: String?
 
         // What the deploy's step records (#1071 D3a): the fragments there
-        // before the run, by name, and for each folder leg the place in the
-        // working folder's held place it keeps what it replaces in.
+        // before the run, by name, and for each leg that keeps what it
+        // replaces (a folder, GitHub Pages) the place in the working
+        // folder's held place it keeps it in.
         let workingFolder: URL? = JournaledStep.workingFolder(ofCourseAt: course.directoryURL)
         let fragmentFolder: URL = UndoDeployRecord.fragmentFolder(
             courseDirectory: course.directoryURL, section: sectionNumber
@@ -439,7 +446,8 @@ class MultiDestinationDeployRunner {
 
             // Only a step on a real list ever removes what a leg kept, so an
             // outside assistant's leg keeps nothing (review of D3a, MEDIUM 1).
-            if destination.type == "local_folder", let workingFolder, !maker.appendsNothing {
+            if UndoDeployRecord.keepsWhatItReplaces(destinationType: destination.type),
+               let workingFolder, !maker.appendsNothing {
                 keptPlaces[index] = UndoDeployRecord.newKeptPlace(forWorkingFolder: workingFolder)
             }
             // A rebuild the leg makes for itself reports its changes the
@@ -598,10 +606,13 @@ class MultiDestinationDeployRunner {
                 continue
             }
             let recorded: Bool = UndoDeployRecord.recordTheWebsite(
-                into: step, courseCode: course.code, section: sectionNumber, replaced: replaced
+                into: step, courseCode: course.code, section: sectionNumber, replaced: replaced,
+                keptPlace: keptPlaces[index]
             )
             if !recorded {
                 noteALegWithNoLine(leg, course: course, sectionNumber: sectionNumber)
+            } else if let keptPlace = keptPlaces[index] {
+                recordedKeptPlaces.insert(keptPlace)
             }
         }
         UndoDeployRecord.recordTheMadeFragments(
@@ -692,14 +703,15 @@ class MultiDestinationDeployRunner {
     }
 
     /// Removes each folder a leg kept what it replaced in that no recorded
-    /// `folderDeploy` op names (review of D3a, LOW 2): a leg that failed, a
+    /// op names (review of D3a, LOW 2): a leg that failed, a
     /// line that did not match, a step the door refused. Nothing else would
     /// ever remove it. Only a folder in the held place is removed.
     func removeKeptPlaces(_ keptPlaces: [Int: URL], exceptThoseNamedIn recorded: Set<URL>) {
         for (_, keptPlace) in keptPlaces where !recorded.contains(keptPlace) {
             let parent: URL = keptPlace.deletingLastPathComponent()
             guard parent.lastPathComponent == (UndoHeldByZip.heldPlace as NSString).lastPathComponent,
-                  keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix) else {
+                  keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix),
+                  FileManager.default.fileExists(atPath: keptPlace.path) else {
                 continue
             }
             do {

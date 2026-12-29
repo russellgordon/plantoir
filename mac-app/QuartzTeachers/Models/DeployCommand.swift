@@ -93,8 +93,20 @@ enum DeployCommand {
             // Where the copy keeps every file it replaces or removes (#1071
             // D1), so the deploy's step can put the folder back: a folder of
             // its own in the working folder's held place, named by
-            // `MultiDestinationDeployRunner` for this deploy (D3a). Only a
-            // folder leg the app starts passes it; a web leg never does.
+            // `MultiDestinationDeployRunner` for this deploy (D3a). GitHub
+            // Pages passes it too, below; the other web hosts never do.
+            if let keepReplacedIn {
+                arguments.append("--keep-replaced-in")
+                arguments.append(keepReplacedIn.path)
+            }
+            return arguments
+        }
+        if destination.type == "github_pages" {
+            arguments.append("--target")
+            arguments.append("github")
+            // GitHub keeps no earlier version of a website, so the deploy
+            // keeps the one it replaces here, for Undo Deploy (#669:
+            // `shared-rules.json` -> `githubPages.undoDeploy`).
             if let keepReplacedIn {
                 arguments.append("--keep-replaced-in")
                 arguments.append(keepReplacedIn.path)
@@ -151,6 +163,9 @@ enum DeployCommand {
         if destination.type == "cloudflare_pages" {
             return "Cloudflare Pages"
         }
+        if destination.type == "github_pages" {
+            return "GitHub Pages"
+        }
         return "Netlify"
     }
 
@@ -170,7 +185,7 @@ enum DeployCommand {
     /// HERE?" — `deploy.py` reads it to reuse the site rather than asking
     /// what to call a new one. A folder deploy asks nothing, so it has no
     /// marker. Marker files are keyed purely by destination TYPE
-    /// (`.netlify_sites/`, `.cloudflare_sites/`), never by whether that
+    /// (`.netlify_sites/`, `.cloudflare_sites/`, `.github_sites/`), never by whether that
     /// type happens to be this course's primary or an additional target —
     /// `deploy.py` itself has never known the difference, so an additional
     /// Cloudflare target reuses the identical marker path a primary
@@ -183,10 +198,21 @@ enum DeployCommand {
         if destinationType == "local_folder" {
             return nil
         }
-        let folderName: String = destinationType == "cloudflare_pages" ? ".cloudflare_sites" : ".netlify_sites"
         return course.directoryURL
-            .appendingPathComponent(folderName)
+            .appendingPathComponent(markerFolderName(destinationType: destinationType))
             .appendingPathComponent("section\(sectionNumber).json")
+    }
+
+    /// The folder in a course that holds its records of one web host.
+    static func markerFolderName(destinationType: String) -> String {
+        switch destinationType {
+        case "cloudflare_pages":
+            return ".cloudflare_sites"
+        case "github_pages":
+            return ".github_sites"
+        default:
+            return ".netlify_sites"
+        }
     }
 
     /// The marker file for this course's PRIMARY destination — a thin
@@ -585,12 +611,17 @@ enum DeployCommand {
         if netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil {
             return true
         }
-        guard let cloudflareURL = firstDeployMarkerURL(
-            forSection: sectionNumber, in: course, destinationType: "cloudflare_pages"
-        ) else {
-            return false
+        for destinationType in ["cloudflare_pages", "github_pages"] {
+            guard let recordURL = firstDeployMarkerURL(
+                forSection: sectionNumber, in: course, destinationType: destinationType
+            ) else {
+                continue
+            }
+            if (try? String(contentsOf: recordURL, encoding: .utf8)) != nil {
+                return true
+            }
         }
-        return (try? String(contentsOf: cloudflareURL, encoding: .utf8)) != nil
+        return false
     }
 
     /// The legacy Netlify marker `releaseSite` also moves: inside the BUILT

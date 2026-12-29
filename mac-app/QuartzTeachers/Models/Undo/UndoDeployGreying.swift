@@ -15,7 +15,7 @@ nonisolated struct UndoDeployFacts: Sendable {
 
     let isConnected: @Sendable () -> Bool?
 
-    /// Whether the token for `destination` (`netlify`, `cloudflare_pages`)
+    /// Whether the token for `destination` (`UndoDeployStep.webHosts`)
     /// is saved; presence only, never the token itself.
     let hasToken: @Sendable (_ destination: String) -> Bool?
 
@@ -158,6 +158,9 @@ nonisolated enum UndoDeployTokens {
         }
         if destination == "cloudflare_pages" {
             return UndoWebsiteHostOverHTTPS.cloudflareTokenService
+        }
+        if destination == "github_pages" {
+            return UndoWebsiteHostOverHTTPS.githubTokenService
         }
         return nil
     }

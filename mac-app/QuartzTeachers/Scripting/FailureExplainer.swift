@@ -44,6 +44,11 @@ struct FailureExplainer {
         if let reason = folderCopyDidNotFinishExplanation(in: output) {
             return reason
         }
+        // Before the rest: GitHub's own answer under these lines can say
+        // "rate limit", which the next checks would take for Netlify's.
+        if let reason = gitHubPagesExplanation(in: output) {
+            return reason
+        }
         if let reason = cloudflareAccountFullExplanation(in: output) {
             return reason
         }
@@ -598,7 +603,7 @@ struct FailureExplainer {
     /// not there (#1129): the launcher's two lines, lifted and joined
     /// (`deployTokens.partWay`).
     static func accountMissingPartWayExplanation(in output: String) -> String? {
-        for need in ["Netlify token", "Cloudflare token", "Cloudflare Account ID"] {
+        for need in ["Netlify token", "Cloudflare token", "Cloudflare Account ID", "GitHub token"] {
             let firstLine: String = DeployTokenWording.filled(DeployAccountWording.partWayLines[0], ["need": need])
             if let sentence = liftedAndJoinedSentence(startingWith: firstLine, in: output) {
                 return sentence
@@ -638,6 +643,66 @@ struct FailureExplainer {
     /// joined like the refusal above.
     static func tokenNotSavedExplanation(in output: String) -> String? {
         return liftedAndJoinedSentence(startingWith: tokenNotSavedMarker, in: output)
+    }
+
+    /// The words the first line of each failure of a deploy to GitHub Pages
+    /// carries (#669: `shared-rules.json` -> `githubPages.failures`), between
+    /// the names and numbers in it.
+    static let gitHubPagesFailureMarkers: [String] = [
+        "No GitHub token was given to this deploy, so nothing was deployed.",
+        "GitHub did not accept your token, so nothing was deployed.",
+        "Your GitHub token is not allowed to make or change this section's website, so nothing was deployed.",
+        "This section's website belongs to the GitHub account ",
+        "Your GitHub account already has a repository named ",
+        "Some files are too large for GitHub Pages, so nothing was deployed.",
+        "This website is too large for GitHub Pages, so nothing was deployed.",
+        "GitHub is refusing more requests for now, so nothing was deployed.",
+        "GitHub did not answer as it should, so nothing was deployed.",
+        "GitHub did not take the website, so nothing was deployed.",
+        "This section's website was changed while this deploy was running, so nothing was deployed.",
+        "GitHub has the new website but could not put it up.",
+        "This section's files are on GitHub, but the website could not be put up.",
+        "GitHub has the new website, but had not put it up after ",
+        "The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
+    ]
+
+    /// Why a deploy to GitHub Pages stopped: the deploy's own lines, lifted
+    /// and joined into sentences. Files that are too large are listed after
+    /// the line that names the limit, with "; " between them. GitHub's own
+    /// answer (" Details:") stays in the output.
+    static func gitHubPagesExplanation(in output: String) -> String? {
+        let lines: [Substring] = output.split(separator: "\n", omittingEmptySubsequences: false)
+        var index: Int = 0
+        while index < lines.count {
+            var carriesAMarker: Bool = false
+            for marker in gitHubPagesFailureMarkers {
+                if lines[index].contains(marker) {
+                    carriesAMarker = true
+                }
+            }
+            if !carriesAMarker {
+                index += 1
+                continue
+            }
+            var explanation: String = liftedSentence(from: lines[index])
+            var files: [String] = []
+            var next: Int = index + 1
+            while next < lines.count && lines[next].hasPrefix("   ") {
+                let words: String = lines[next].trimmingCharacters(in: .whitespacesAndNewlines)
+                if lines[next].hasPrefix("      ") {
+                    files.append(words)
+                } else {
+                    if !files.isEmpty {
+                        explanation += " " + files.joined(separator: "; ") + "."
+                        files = []
+                    }
+                    explanation += " " + words
+                }
+                next += 1
+            }
+            return explanation
+        }
+        return nil
     }
 
     /// The first line carrying `marker`, lifted, with the next line that has

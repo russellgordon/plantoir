@@ -93,6 +93,7 @@ nonisolated enum UndoWebsite {
     static let markerFolders: [String: String] = [
         "netlify": ".netlify_sites",
         "cloudflare": ".cloudflare_sites",
+        "github": ".github_sites",
     ]
 
     // MARK: - Functions
@@ -106,7 +107,7 @@ nonisolated enum UndoWebsite {
     ///   when that folder is there and cannot be listed (#1004-b), so what
     ///   every destination shows is unknown.
     /// - `destinations`: the destination types the section deploys to NOW
-    ///   (`netlify`, `cloudflare`, `folder`): its primary and any additional.
+    ///   (`netlify`, `cloudflare`, `github`, `folder`): its primary and any additional.
     /// - `siteMarkers`: those of them that have a site marker.
     static func answer(
         moves: [PageMove],

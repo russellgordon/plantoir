@@ -80,6 +80,40 @@ struct CredentialRequest: Equatable {
         )
     }
 
+    /// GitHub's token, as page thirty-nine has its sheet (#669, ruling 303.3:
+    /// `shared-rules.json` -> `githubPages.words`).
+    static var githubToken: CredentialRequest {
+        return githubToken(today: Date(), calendar: Calendar(identifier: .gregorian))
+    }
+
+    /// The same sheet on any day: its link carries the end date to fill in.
+    static func githubToken(today: Date, calendar: Calendar) -> CredentialRequest {
+        return CredentialRequest(
+            name: "githubToken",
+            title: "Add your GitHub token",
+            explanation: "GitHub keeps each class website in a repository, its word for a folder of files. "
+                       + "This token lets Plantoir make them for you.\n\n"
+                       + "The website’s files can be seen by anyone on GitHub. A page you hide later may "
+                       + "still be found there.\n\n"
+                       + "This token can also read, change or delete any other repository you own, private "
+                       + "ones too. Keep it private, as you would a password.",
+            steps: [
+                "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is "
+                    + "already filled in, with an end date after your school year. After that date, deploys "
+                    + "stop until you make a new token.",
+                "Under “Repository access”, choose “All repositories”.",
+                "Choose “Generate token”.",
+                "Copy the long code GitHub shows you before you leave that page.",
+                "Paste it below.",
+            ],
+            linkTitle: "Open GitHub’s token page, filled in",
+            linkAddress: GitHubTokenLink.address(today: today, calendar: calendar),
+            fieldLabel: "GitHub token",
+            fieldPlaceholder: "Paste it here",
+            isSecret: true
+        )
+    }
+
     /// Cloudflare's API token, asked for the first time a section is
     /// deployed to Cloudflare Pages.
     static var cloudflareToken: CredentialRequest {
@@ -299,6 +333,7 @@ struct CredentialRequest: Equatable {
             CredentialRequest.cloudflareToken,
             CredentialRequest.cloudflareAccountID,
             CredentialRequest.cloudflareAccountIDHelp,
+            CredentialRequest.githubToken,
             CredentialRequest.teacherSurname,
             CredentialRequest.siteName,
             CredentialRequest.siteNameConflict,
@@ -344,6 +379,9 @@ struct CredentialRequest: Equatable {
         }
         if wording.contains("cloudflare") && wording.contains("token") {
             return CredentialRequest.cloudflareToken
+        }
+        if wording.contains("github") && wording.contains("token") {
+            return CredentialRequest.githubToken
         }
         return nil
     }

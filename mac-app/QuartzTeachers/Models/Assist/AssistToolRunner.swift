@@ -7042,7 +7042,7 @@ final class AssistToolRunner {
             // Read before the step sets any record aside.
             let noWebsite = fromTheMenu ? nil : noWebsiteToKeep(course, sectionNumber: sectionNumber)
             planTheHostsNotInUseAside(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
-            planAWordOffCloudflareAway(
+            planAWordOffAHostNotInUseAway(
                 located: Located(course: course, sectionNumber: sectionNumber), into: step, planned: &planned
             )
             if let noWebsite {
@@ -7129,50 +7129,59 @@ final class AssistToolRunner {
         return planned
     }
 
-    /// The name the next new Cloudflare website gets, planned into the
-    /// rollover's step (#915): the chosen word's, or none, a word from an
-    /// earlier rollover then going, unless it is still waiting to be used.
+    /// The name the next new website gets on Cloudflare and on GitHub Pages
+    /// (#669), planned into the rollover's step (#915): the chosen word's, or
+    /// none, a word from an earlier rollover then going, unless it is still
+    /// waiting to be used.
     private func planTheAddress(
         _ word: WordOfARollover, located: Located, into step: JournaledStep, planned: inout PlannedWebsite
     ) {
-        let url: URL = RollOverAddressWord.waitingURL(
-            forSection: located.sectionNumber, in: located.course.directoryURL
-        )
-        let before: String? = try? String(contentsOf: url, encoding: .utf8)
+        var chosen: RollOverAddressWord.Question?
         if case .settled(let question?) = word {
             planned.isNamedByAWord = true
-            let after: String = RollOverAddressWord.waitingText(word: question.word, name: question.name)
-            if before == after {
-                return
-            }
-            step.write(after, to: url)
-            planned.addressFiles = [AssistSavedFile(fileURL: url, before: before, after: after)]
-            return
+            chosen = question
         }
-        let oneIsStillNeeded: Bool = RollOverFromTheMenu.wordQuestion(
+        let needed: RollOverAddressWord.Question? = RollOverFromTheMenu.wordQuestion(
             forSection: located.sectionNumber, in: located.course, today: today
-        ) != nil
-        if !oneIsStillNeeded {
-            planTheWaitingNameAway(at: url, holding: before, into: step, planned: &planned)
+        )
+        for destinationType in RollOverAddressWord.destinationTypes {
+            let url: URL = RollOverAddressWord.waitingURL(
+                forSection: located.sectionNumber, in: located.course.directoryURL, destinationType: destinationType
+            )
+            let before: String? = try? String(contentsOf: url, encoding: .utf8)
+            if let chosen, let name = chosen.name(on: destinationType) {
+                let after: String = RollOverAddressWord.waitingText(word: chosen.word, name: name)
+                if before != after {
+                    step.write(after, to: url)
+                    planned.addressFiles.append(AssistSavedFile(fileURL: url, before: before, after: after))
+                }
+                continue
+            }
+            if needed?.name(on: destinationType) == nil {
+                planTheWaitingNameAway(at: url, holding: before, into: step, planned: &planned)
+            }
         }
     }
 
     /// Off Cloudflare, the name goes when the address is kept too: its record
     /// is set aside, and a deploy to Cloudflare added back in a later year
-    /// would otherwise go on with the old website by this name.
-    private func planAWordOffCloudflareAway(
+    /// would otherwise go on with the old website by this name. So for GitHub
+    /// Pages (#669).
+    private func planAWordOffAHostNotInUseAway(
         located: Located, into step: JournaledStep, planned: inout PlannedWebsite
     ) {
-        for destination in located.course.configuration.allDeployDestinations
-        where destination.type == "cloudflare_pages" {
-            return
+        var typesInUse: [String] = []
+        for destination in located.course.configuration.allDeployDestinations {
+            typesInUse.append(destination.type)
         }
-        let url: URL = RollOverAddressWord.waitingURL(
-            forSection: located.sectionNumber, in: located.course.directoryURL
-        )
-        planTheWaitingNameAway(
-            at: url, holding: try? String(contentsOf: url, encoding: .utf8), into: step, planned: &planned
-        )
+        for destinationType in RollOverAddressWord.destinationTypes where !typesInUse.contains(destinationType) {
+            let url: URL = RollOverAddressWord.waitingURL(
+                forSection: located.sectionNumber, in: located.course.directoryURL, destinationType: destinationType
+            )
+            planTheWaitingNameAway(
+                at: url, holding: try? String(contentsOf: url, encoding: .utf8), into: step, planned: &planned
+            )
+        }
     }
 
     private func planTheWaitingNameAway(
@@ -7182,7 +7191,7 @@ final class AssistToolRunner {
             return
         }
         step.remove(url)
-        planned.addressFiles = [AssistSavedFile(fileURL: url, before: before, after: nil)]
+        planned.addressFiles.append(AssistSavedFile(fileURL: url, before: before, after: nil))
     }
 
     /// The teacher's choice for each custom domain, planned into the
@@ -8672,7 +8681,7 @@ final class AssistToolRunner {
     }
 
     /// One destination, named by TYPE rather than described: "a folder on
-    /// this computer", "Cloudflare Pages" or "Netlify". Never a path — a path
+    /// this computer", "Cloudflare Pages", "GitHub Pages" or "Netlify". Never a path — a path
     /// is machinery here — and never blank for a folder not chosen yet.
     static func destinationName(of destination: CourseConfiguration.DeployDestination) -> String {
         if destination.type == "local_folder" {
@@ -8680,6 +8689,9 @@ final class AssistToolRunner {
         }
         if destination.type == "cloudflare_pages" {
             return "Cloudflare Pages"
+        }
+        if destination.type == "github_pages" {
+            return "GitHub Pages"
         }
         return "Netlify"
     }

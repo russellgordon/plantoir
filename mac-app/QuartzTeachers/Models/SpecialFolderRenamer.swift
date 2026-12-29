@@ -129,7 +129,7 @@ enum SpecialFolderRenamer {
     /// private, and `.merged_output` in particular is a whole second copy of
     /// the course, so rewriting links in it would be both pointless and slow.
     nonisolated static let foldersNeverWalked: Set<String> = [
-        ".merged_output", "merged_output", ".obsidian", ".netlify_sites",
+        ".merged_output", "merged_output", ".obsidian", ".netlify_sites", ".github_sites",
         ".toolchain", "node_modules", ".git",
     ]
 

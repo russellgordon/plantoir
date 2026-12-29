@@ -286,43 +286,55 @@ nonisolated enum RollOverFromTheMenu {
         for destination in course.configuration.allDeployDestinations where destination.type != "local_folder" {
             hosted = true
         }
+        let question: RollOverAddressWord.Question? = wordQuestion(forSection: sectionNumber, in: course, today: today)
+        // Waiting only when every host that needs a new name has one.
+        var aNewNameIsWaiting: Bool = question != nil
+        for host in question?.hosts ?? [] {
+            let waitsThere: Bool = RollOverAddressWord.aNewNameIsWaiting(
+                forSection: sectionNumber, in: course.directoryURL, kept: host.kept,
+                destinationType: host.destinationType
+            )
+            if !waitsThere {
+                aNewNameIsWaiting = false
+            }
+        }
         return website(
             sectionIsPinned: DeployCommand.sectionIsPinned(forSection: sectionNumber, in: course),
             hasAHostedDestination: hosted,
-            aNewWebsiteWouldReuseItsAddress: wordQuestion(forSection: sectionNumber, in: course, today: today) != nil,
-            aNewNameIsWaiting: RollOverAddressWord.aNewNameIsWaiting(
-                forSection: sectionNumber, in: course.directoryURL,
-                kept: cloudflareRecordsKept(forSection: sectionNumber, in: course)
-            )
+            aNewWebsiteWouldReuseItsAddress: question != nil,
+            aNewNameIsWaiting: aNewNameIsWaiting
         )
     }
 
-    /// The word asked for under A new address (#915): only on Cloudflare, and
-    /// only when the new website would otherwise have an old one's address.
+    /// The word asked for under A new address (#915): only on Cloudflare and
+    /// GitHub Pages (#669), whose new websites Plantoir names, and only when
+    /// the new website would otherwise have an old one's address.
     @MainActor
     static func wordQuestion(
         forSection sectionNumber: Int, in course: Course, today: CalendarDay
     ) -> RollOverAddressWord.Question? {
-        var onCloudflare: Bool = false
-        for destination in course.configuration.allDeployDestinations where destination.type == "cloudflare_pages" {
-            onCloudflare = true
+        var hosts: [RollOverAddressWord.Host] = []
+        for destination in course.configuration.allDeployDestinations
+        where RollOverAddressWord.destinationTypes.contains(destination.type) {
+            let host: RollOverAddressWord.Host = recordsKept(
+                on: destination.type, forSection: sectionNumber, in: course
+            )
+            var names: [String] = []
+            for record in host.kept {
+                names.append(record.name)
+            }
+            let wouldReuse: Bool = aNewWebsiteWouldReuseItsAddress(
+                keptNames: names, courseCode: course.code, section: sectionNumber, year: today.year
+            )
+            if wouldReuse {
+                hosts.append(host)
+            }
         }
-        if !onCloudflare {
-            return nil
-        }
-        let kept: [RollOverAddressWord.Kept] = cloudflareRecordsKept(forSection: sectionNumber, in: course)
-        var names: [String] = []
-        for record in kept {
-            names.append(record.name)
-        }
-        let wouldReuse: Bool = aNewWebsiteWouldReuseItsAddress(
-            keptNames: names, courseCode: course.code, section: sectionNumber, year: today.year
-        )
-        if !wouldReuse {
+        if hosts.isEmpty {
             return nil
         }
         return RollOverAddressWord.Question(
-            kept: kept, stem: cloudflareNameStem(courseCode: course.code, section: sectionNumber, year: today.year)
+            hosts: hosts, stem: cloudflareNameStem(courseCode: course.code, section: sectionNumber, year: today.year)
         )
     }
 
@@ -395,12 +407,16 @@ nonisolated enum RollOverFromTheMenu {
         return false
     }
 
-    /// Each of this section's Cloudflare records that names a website: the
-    /// one deploying reads (`.cloudflare_sites/section<N>.json`), then every
+    /// Each of this section's records on one web host that names a website:
+    /// the one deploying reads (`section<N>.json`), then every
     /// one a rollover set aside beside it (`section<N>.previous-<stamp>.json`),
     /// the newest first. A record that cannot be read is left out.
-    static func cloudflareRecordsKept(forSection sectionNumber: Int, in course: Course) -> [RollOverAddressWord.Kept] {
-        let folder: URL = course.directoryURL.appendingPathComponent(".cloudflare_sites")
+    static func recordsKept(
+        on destinationType: String, forSection sectionNumber: Int, in course: Course
+    ) -> RollOverAddressWord.Host {
+        let folder: URL = course.directoryURL.appendingPathComponent(
+            DeployCommand.markerFolderName(destinationType: destinationType)
+        )
         var entries: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         entries.sort(by: { (one: String, other: String) in return one > other })
         let current: String = "section\(sectionNumber).json"
@@ -410,25 +426,32 @@ nonisolated enum RollOverFromTheMenu {
             places.append(entry)
         }
         var records: [RollOverAddressWord.Kept] = []
+        var owner: String = ""
         for place in places {
             guard let record = cloudflareRecord(at: folder.appendingPathComponent(place)) else {
                 continue
             }
             records.append(RollOverAddressWord.Kept(name: record.name, word: record.word))
+            if owner.isEmpty {
+                owner = record.owner
+            }
         }
-        return records
+        return RollOverAddressWord.Host(destinationType: destinationType, kept: records, owner: owner)
     }
 
-    /// What one Cloudflare record says, its word and its subdomain empty
-    /// when it has none; nil when it cannot be read or names no website.
-    static func cloudflareRecord(at fileURL: URL) -> (name: String, word: String, subdomain: String)? {
+    /// What one Cloudflare or GitHub record says, its word, its subdomain
+    /// (Cloudflare) and its owner (GitHub) empty when it has none; nil when it cannot be read or names no website.
+    static func cloudflareRecord(at fileURL: URL) -> (name: String, word: String, subdomain: String, owner: String)? {
         guard let data = try? Data(contentsOf: fileURL),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let name = object["name"] as? String,
               !name.isEmpty else {
             return nil
         }
-        return (name, object["word"] as? String ?? "", object["subdomain"] as? String ?? "")
+        return (
+            name, object["word"] as? String ?? "", object["subdomain"] as? String ?? "",
+            object["owner"] as? String ?? ""
+        )
     }
 
     /// The sheet's choice as it opens: the website rule, no answer, and the

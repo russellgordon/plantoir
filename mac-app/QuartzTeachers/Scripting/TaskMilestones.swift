@@ -113,6 +113,31 @@ enum TaskMilestones {
         TaskMilestone(label: "Finishing up…", marker: "Deploy complete"),
     ]
 
+    /// Deploying a section to GitHub Pages (#669). The website is live only
+    /// when GitHub has put it up, about a minute after the upload, so that
+    /// wait is a step of its own.
+    static let deployToGitHubPages: [TaskMilestone] = [
+        TaskMilestone(label: "Getting this Mac ready…", marker: "Setting up this Mac"),
+        TaskMilestone(label: "Building your website builder…", marker: "Building your website builder"),
+        TaskMilestone(label: "Starting up…", marker: "Getting this folder's website builder ready"),
+        TaskMilestone(label: "Checking your site…", marker: "Deploying from local build"),
+        TaskMilestone(label: "Uploading your pages…", marker: "Uploading the built site to GitHub"),
+        TaskMilestone(label: "Waiting for GitHub to put it up…", marker: "Waiting for GitHub to put the new version up"),
+        TaskMilestone(label: "Finishing up…", marker: "Deploy complete"),
+    ]
+
+    /// Deploying to GitHub Pages when the site has to be rebuilt first.
+    static let buildAndDeployToGitHubPages: [TaskMilestone] = [
+        TaskMilestone(label: "Getting this Mac ready…", marker: "Setting up this Mac"),
+        TaskMilestone(label: "Building your website builder…", marker: "Building your website builder"),
+        TaskMilestone(label: "Starting up…", marker: "Getting this folder's website builder ready"),
+        TaskMilestone(label: "Gathering your content…", marker: "Copying shared folders"),
+        TaskMilestone(label: "Building your site…", marker: "Quartz v4"),
+        TaskMilestone(label: "Uploading your pages…", marker: "Uploading the built site to GitHub"),
+        TaskMilestone(label: "Waiting for GitHub to put it up…", marker: "Waiting for GitHub to put the new version up"),
+        TaskMilestone(label: "Finishing up…", marker: "Deploy complete"),
+    ]
+
     /// Deploying a section to a folder on this Mac. Netlify is never
     /// involved, and neither is the container: the built site already
     /// sits on this Mac, so the whole deploy is a quick local copy.
@@ -158,6 +183,8 @@ enum TaskMilestones {
         ("buildAndDeploy", buildAndDeploy),
         ("deployToCloudflare", deployToCloudflare),
         ("buildAndDeployToCloudflare", buildAndDeployToCloudflare),
+        ("deployToGitHubPages", deployToGitHubPages),
+        ("buildAndDeployToGitHubPages", buildAndDeployToGitHubPages),
         ("deployToFolder", deployToFolder),
         ("buildAndDeployToFolder", buildAndDeployToFolder),
     ]

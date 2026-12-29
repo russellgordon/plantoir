@@ -21,13 +21,19 @@ nonisolated enum UndoWebsiteLive: Equatable, Sendable {
 /// test passes a fake, never a real host.
 nonisolated protocol UndoWebsiteHost: Sendable {
 
-    /// The version live now on `site` (a Netlify site id, or a Cloudflare
-    /// Pages project name) at `destination` (`netlify`, `cloudflare_pages`).
+    /// The version live now on `site` (a Netlify site id, a Cloudflare Pages
+    /// project name, or a GitHub repository, `<owner>/<name>`) at
+    /// `destination` (`UndoDeployStep.webHosts`).
     func live(destination: String, site: String) -> UndoWebsiteLive
 
     /// Makes `version` live on `site` by the host's own roll-back. False
     /// when the host did not answer or turned it down.
     func makeLive(destination: String, site: String, version: String) -> Bool
+
+    /// #669: sends the version kept on this computer to GitHub Pages again,
+    /// which keeps no earlier version of its own, by `deploy.sh
+    /// --put-back-version`.
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer
 
     /// The version live now, read before the list's lock is taken, awaited
     /// without holding a thread (D4a's review, MEDIUM 2 and LOW 1).
@@ -56,6 +62,42 @@ nonisolated protocol UndoWebsiteHost: Sendable {
     /// Why the website was not deleted, for the support log, or nil when it
     /// was (#899 u7-11b-3): the kind of error, never a token or an address.
     func whyTheSiteWasNotDeleted(destination: String, site: String) async -> String?
+
+    /// The same for a GitHub repository (`<owner>/<name>`), deleted only
+    /// while it still has the number GitHub gave the one Plantoir made (#669).
+    func whyTheRepositoryWasNotDeleted(_ repository: String, number: Int) async -> String?
+}
+
+/// #669: one version to send to GitHub Pages again, and what is needed to.
+nonisolated struct UndoPutBackRequest: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let workingFolder: URL
+
+    let courseCode: String
+
+    let section: Int
+
+    /// The repository, `<owner>/<name>`.
+    let repository: String
+
+    let version: String
+
+    /// The version the website shows now, which this one takes the place of.
+    let replacing: String
+
+    /// Where the deploy kept what it replaced.
+    let keptIn: URL
+}
+
+/// How sending a kept version again ended (`deploy.sh`'s exit status:
+/// `shared-rules.json` -> `githubPages.undoDeploy.exitCodes`).
+nonisolated enum UndoPutBackAnswer: Equatable, Sendable {
+    case putBack
+    /// The website shows another version than the one to replace.
+    case changedSince
+    case notPutBack
 }
 
 nonisolated extension UndoWebsiteHost {
@@ -64,6 +106,14 @@ nonisolated extension UndoWebsiteHost {
 
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
         return nil
+    }
+
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer {
+        return .notPutBack
+    }
+
+    func whyTheRepositoryWasNotDeleted(_ repository: String, number: Int) async -> String? {
+        return "the host did not delete it"
     }
 
     func liveAhead(destination: String, site: String) async -> UndoWebsiteLive {
@@ -147,6 +197,16 @@ nonisolated struct UndoWebsiteReadAheadHost: UndoWebsiteHost, Sendable {
         return made
     }
 
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer {
+        let answer: UndoPutBackAnswer = base.putBack(request)
+        if answer == .putBack {
+            readings.note("github_pages", request.repository, UndoWebsiteLive.version(request.version))
+        } else {
+            readings.note("github_pages", request.repository, nil)
+        }
+        return answer
+    }
+
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
         let made: String? = base.standIn(destination: destination, site: site, page: page)
         if let made, destination != "netlify" {
@@ -184,7 +244,8 @@ nonisolated struct UndoOnePage: Sendable {
     /// The sentence every address shows, and the tab's title.
     static let sentence: String = "This class website is not available right now."
 
-    /// #1071 D4e: the message the one page carries on Cloudflare Pages
+    /// #1071 D4e: the message the one page carries on Cloudflare Pages, and
+    /// on GitHub Pages (#669)
     /// (`deploy.py`'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).
     static let cloudflareMessage: String = "Plantoir one page"
 
@@ -198,6 +259,10 @@ nonisolated struct UndoOnePage: Sendable {
     let section: Int
 
     let folder: URL
+
+    /// Where the class website it takes the place of is kept, for Redo; only
+    /// GitHub Pages needs it (#669).
+    var keptIn: URL? = nil
 
     // MARK: - Computed properties
 
@@ -366,19 +431,38 @@ nonisolated final class UndoStandIns: Sendable {
     }
 }
 
+/// #669: where each GitHub Pages leg of a move keeps what it replaces, by its
+/// target.
+nonisolated final class UndoKeptWebsites: Sendable {
+
+    // MARK: - Stored properties
+
+    private let places: Mutex<[String: (workingFolder: URL, keptIn: URL)]> = Mutex([:])
+
+    // MARK: - Functions
+
+    func note(_ target: String, workingFolder: URL, keptIn: URL) {
+        places.withLock { (noted: inout [String: (workingFolder: URL, keptIn: URL)]) -> Void in
+            noted[target] = (workingFolder, keptIn)
+        }
+    }
+
+    func place(of target: String) -> (workingFolder: URL, keptIn: URL)? {
+        return places.withLock { (noted: inout [String: (workingFolder: URL, keptIn: URL)]) -> (workingFolder: URL, keptIn: URL)? in
+            return noted[target]
+        }
+    }
+}
+
 /// #1071 D4a: a `website:` target read and set through an `UndoWebsiteHost`,
 /// as `UndoExternalPlaces` reads and sets every other `external` target.
 nonisolated enum UndoWebsitePlace {
 
     // MARK: - Functions
 
-    /// The member a version names its site by: `site` for Netlify,
-    /// `project` for Cloudflare Pages.
+    /// The member a version names its site by.
     static func siteKey(_ destination: String) -> String {
-        if destination == "netlify" {
-            return "site"
-        }
-        return "project"
+        return UndoDeployStep.siteKey(destination)
     }
 
     /// A version's `site` (or `project`) and `version`, or nil when the
@@ -449,6 +533,9 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
     /// The one-page versions of this move (#1071 D4d).
     let standIns: UndoStandIns = UndoStandIns()
 
+    /// Where this move's GitHub Pages legs keep what they replace (#669).
+    let keptWebsites: UndoKeptWebsites = UndoKeptWebsites()
+
     // MARK: - Computed properties
 
     /// The host as the plan and the swap read it: what was read ahead,
@@ -481,6 +568,9 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
                   let destination = UndoDeployStep.destination(ofTarget: target),
                   UndoDeployStep.webHosts.contains(destination) else {
                 continue
+            }
+            if let keptIn = op.keptIn, let stepFolder = step.workingFolder, let root = UndoReach.root(for: stepFolder) {
+                keptWebsites.note(target, workingFolder: root, keptIn: root.appendingPathComponent(keptIn, isDirectory: true))
             }
             var named: (site: String, version: String)? = UndoWebsitePlace.parts(of: op.valueAfter, destination: destination)
             if named == nil {
@@ -517,9 +607,10 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
     /// Makes the one page, uploads it through the host, removes it.
     func uploadTheOnePage(_ target: String, destination: String, site: String) -> String? {
         guard let firstDeploy = standIns.firstDeploy(target),
-              let page = UndoOnePage(target: target, workingFolder: firstDeploy.folder) else {
+              var page = UndoOnePage(target: target, workingFolder: firstDeploy.folder) else {
             return nil
         }
+        page.keptIn = keptWebsites.place(of: target)?.keptIn
         defer {
             UndoOnePage.remove(page.folder)
         }
@@ -589,6 +680,41 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
         return true
     }
 
+    /// #669: a GitHub Pages website set to a version kept on this computer,
+    /// in place of the one it shows now.
+    func sendTheKeptVersion(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
+        guard let named = UndoWebsitePlace.parts(of: value, destination: "github_pages"),
+              let place = keptWebsites.place(of: target),
+              let section = UndoDeployStep.sectionNumber(ofTarget: target),
+              let courseCode = UndoDeployStep.courseCode(ofTarget: target),
+              case .version(let shown) = hostInsideTheLock.live(destination: "github_pages", site: named.site) else {
+            return .notWritten
+        }
+        let answer: UndoPutBackAnswer = hostInsideTheLock.putBack(UndoPutBackRequest(
+            workingFolder: place.workingFolder, courseCode: courseCode, section: section,
+            repository: named.site, version: named.version, replacing: shown, keptIn: place.keptIn
+        ))
+        switch answer {
+        case .putBack:
+            return .written
+        case .changedSince:
+            return .changedSince
+        case .notPutBack:
+            return .notWritten
+        }
+    }
+
+    /// Any `website:` target set, saying how it went.
+    func writeTheWebsite(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
+        if value == .null {
+            return standIn(target) ? .written : .notWritten
+        }
+        if UndoDeployStep.destination(ofTarget: target) == "github_pages" {
+            return sendTheKeptVersion(target, value)
+        }
+        return UndoWebsitePlace.write(target, value, host: hostInsideTheLock) ? .written : .notWritten
+    }
+
     func stoodIn(_ target: String) -> UndoJSON? {
         return standIns.stoodIn(target)
     }
@@ -607,18 +733,15 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
     }
 
     func write(_ target: String, _ value: UndoJSON?) -> Bool {
-        if UndoDeployStep.isWebsiteTarget(target) && value == .null {
-            return standIn(target)
-        }
         if UndoDeployStep.isWebsiteTarget(target) {
-            return UndoWebsitePlace.write(target, value, host: hostInsideTheLock)
+            return writeTheWebsite(target, value) == .written
         }
         return base.write(target, value)
     }
 
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
         if UndoDeployStep.isWebsiteTarget(target) {
-            return write(target, value) ? .written : .notWritten
+            return writeTheWebsite(target, value)
         }
         return base.writeSaying(target, value)
     }
@@ -649,6 +772,8 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     static let netlifyTokenService: String = "containerized-quartz-netlify"
 
     static let cloudflareTokenService: String = "containerized-quartz-cloudflare"
+
+    static let githubTokenService: String = "containerized-quartz-github"
 
     static let cloudflareAccountService: String = "containerized-quartz-cloudflare-account"
 
@@ -703,6 +828,10 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     }
 
     func makeLive(destination: String, site: String, version: String) -> Bool {
+        // GitHub Pages has no roll-back: `putBack` sends the kept version.
+        if destination == "github_pages" {
+            return false
+        }
         guard let token = token(for: destination) else {
             return false
         }
@@ -720,6 +849,42 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
             return false
         }
         return answer.status >= 200 && answer.status <= 299
+    }
+
+    /// #669: the kept version sent again by the working folder's own
+    /// launcher, waited for to its end, as the one page's upload is.
+    func putBack(_ request: UndoPutBackRequest) -> UndoPutBackAnswer {
+        let finish: UndoStandInOutput = UndoStandInOutput()
+        startTheLauncher(
+            in: request.workingFolder, arguments: UndoWebsiteHostOverHTTPS.arguments(toPutBack: request),
+            whenDone: { (result: (text: String, status: Int32)?) in
+                finish.finish(result)
+            }
+        )
+        let result: (text: String, status: Int32)? = finish.waitForTheEnd()
+        noteARefusal(in: result?.text ?? "", destination: "github_pages", step: "putting the kept website back")
+        return UndoWebsiteHostOverHTTPS.putBackAnswer(status: result?.status)
+    }
+
+    /// `deploy.sh`'s arguments for a kept version (`githubPages.undoDeploy.undo`).
+    static func arguments(toPutBack request: UndoPutBackRequest) -> [String] {
+        return [
+            request.courseCode, String(request.section), "--non-interactive", "--target", "github",
+            "--put-back-version", request.version, "--replacing", request.replacing,
+            "--keep-replaced-in", request.keptIn.path
+        ]
+    }
+
+    /// What the launcher's exit status says; nil when it could not be run.
+    static func putBackAnswer(status: Int32?) -> UndoPutBackAnswer {
+        switch status {
+        case 0:
+            return .putBack
+        case 4:
+            return .changedSince
+        default:
+            return .notPutBack
+        }
     }
 
     /// #1071 D4d: the one page uploaded by the working folder's own
@@ -757,10 +922,22 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         destination: String, page: UndoOnePage,
         whenDone: @escaping @Sendable ((text: String, status: Int32)?) -> Void
     ) {
-        let launcher: URL = page.workingFolder.appendingPathComponent("deploy.sh")
-        var arguments: [String] = [launcher.path, page.courseCode, String(page.section), "--non-interactive", "--target"]
+        startTheLauncher(
+            in: page.workingFolder, arguments: arguments(toUpload: page, destination: destination), whenDone: whenDone
+        )
+    }
+
+    /// `deploy.sh`'s arguments for the one page.
+    func arguments(toUpload page: UndoOnePage, destination: String) -> [String] {
+        var arguments: [String] = [page.courseCode, String(page.section), "--non-interactive", "--target"]
         if destination == "netlify" {
             arguments.append("netlify")
+        } else if destination == "github_pages" {
+            arguments.append("github")
+            if let keptIn = page.keptIn {
+                arguments.append("--keep-replaced-in")
+                arguments.append(keptIn.path)
+            }
         } else {
             arguments.append("cloudflare")
             let accountID: String = cloudflareAccountID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -771,10 +948,19 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         }
         arguments.append("--one-page")
         arguments.append(page.folder.path)
+        return arguments
+    }
+
+    /// Runs `deploy.sh` in `workingFolder`; `whenDone` as above.
+    func startTheLauncher(
+        in workingFolder: URL, arguments: [String],
+        whenDone: @escaping @Sendable ((text: String, status: Int32)?) -> Void
+    ) {
+        let launcher: URL = workingFolder.appendingPathComponent("deploy.sh")
         let process: Process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = arguments
-        process.currentDirectoryURL = page.workingFolder
+        process.arguments = [launcher.path] + arguments
+        process.currentDirectoryURL = workingFolder
         process.environment = HelperPrograms.environment()
         let output: Pipe = Pipe()
         process.standardOutput = output
@@ -808,12 +994,7 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         guard let result else {
             return nil
         }
-        if let refusal = UndoWebsiteHostOverHTTPS.refusal(inOutput: result.text) {
-            let line: String = ActivityTrail.actionMetAnErrorLine(
-                action: "Undo", step: "uploading the one page", about: destination, errorKind: nil, next: refusal
-            )
-            ActivityTrail.note(.actionMetAnError, line)
-        }
+        noteARefusal(in: result.text, destination: destination, step: "uploading the one page")
         if result.status != 0 {
             return nil
         }
@@ -827,10 +1008,25 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         return nil
     }
 
+    /// The launcher's refusal, if it gave one, written to the support log.
+    func noteARefusal(in output: String, destination: String, step: String) {
+        guard let refusal = UndoWebsiteHostOverHTTPS.refusal(inOutput: output) else {
+            return
+        }
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: "Undo", step: step, about: destination, errorKind: nil, next: refusal
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
     /// #1071 D4e: the live version, when it is the one page (by its message).
     func onePageLive(destination: String, site: String) async -> String? {
+        var address: String? = liveAddress(destination: destination, site: site)
+        if destination == "github_pages", let repository = repositoryAddress(site) {
+            address = repository + "/commits/site"
+        }
         guard destination != "netlify", let token = token(for: destination),
-              let address = liveAddress(destination: destination, site: site),
+              let address,
               let request = request("GET", address, token: token) else {
             return nil
         }
@@ -838,7 +1034,45 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
               let http = response as? HTTPURLResponse, http.statusCode >= 200, http.statusCode <= 299 else {
             return nil
         }
+        if destination == "github_pages" {
+            return UndoWebsiteHostOverHTTPS.onePageVersionOnGitHub(in: data)
+        }
         return UndoWebsiteHostOverHTTPS.onePageVersion(in: data)
+    }
+
+    /// #669: the repository a new website is in, deleted on GitHub: only
+    /// after GitHub says it still has the number in the section's record. One
+    /// already gone counts as deleted.
+    func whyTheRepositoryWasNotDeleted(_ repository: String, number: Int) async -> String? {
+        let token: String? = token(for: "github_pages")
+        let address: String? = repositoryAddress(repository)
+        guard let token, let address, let asking = request("GET", address, token: token),
+              let deleting = request("DELETE", address, token: token) else {
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: token != nil, hasAddress: address != nil, status: nil)
+        }
+        guard let (data, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: asking),
+              let found = response as? HTTPURLResponse else {
+            return "did not answer"
+        }
+        if found.statusCode == 404 {
+            return nil
+        }
+        if found.statusCode != 200 {
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: found.statusCode)
+                ?? "the host answered \(found.statusCode)"
+        }
+        if UndoWebsiteHostOverHTTPS.repositoryNumber(in: data) != number {
+            return "it is not the repository Plantoir made"
+        }
+        let answer: (Data, URLResponse)? = try? await UndoWebsiteHostOverHTTPS.session.data(for: deleting)
+        let deleted: HTTPURLResponse? = answer?.1 as? HTTPURLResponse
+        return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: deleted?.statusCode)
+    }
+
+    /// The number GitHub gives a repository, in its answer about one.
+    static func repositoryNumber(in data: Data) -> Int? {
+        let object: [String: Any]? = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return object?["id"] as? Int
     }
 
     /// #899 u7-28: the website deleted on its host (Netlify: `DELETE
@@ -914,6 +1148,21 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         return id
     }
 
+    /// The live version's id in GitHub's answer about the website's last
+    /// commit, when it carries the one page's message (#669).
+    static func onePageVersionOnGitHub(in data: Data) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let id = object["sha"] as? String, !id.isEmpty,
+              let commit = object["commit"] as? [String: Any],
+              let message = commit["message"] as? String else {
+            return nil
+        }
+        if message.trimmingCharacters(in: .whitespacesAndNewlines) != UndoOnePage.cloudflareMessage {
+            return nil
+        }
+        return id
+    }
+
     /// #1071 D4e: the launcher's own refusal (its "❌" line), for the
     /// support log, with any path left out.
     static func refusal(inOutput output: String) -> String? {
@@ -935,10 +1184,26 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
         if destination == "netlify" {
             return "https://api.netlify.com/api/v1/sites/" + escaped(site)
         }
+        if destination == "github_pages" {
+            guard let repository = repositoryAddress(site) else {
+                return nil
+            }
+            return repository + "/git/ref/heads/site"
+        }
         guard let account = account() else {
             return nil
         }
         return "https://api.cloudflare.com/client/v4/accounts/" + escaped(account) + "/pages/projects/" + escaped(site)
+    }
+
+    /// GitHub's address for a repository (`<owner>/<name>`), or nil when the
+    /// text names none.
+    func repositoryAddress(_ repository: String) -> String? {
+        let parts: [Substring] = repository.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count != 2 || parts[0].isEmpty || parts[1].isEmpty {
+            return nil
+        }
+        return "https://api.github.com/repos/" + escaped(String(parts[0])) + "/" + escaped(String(parts[1]))
     }
 
     /// The live version an answer to `liveAddress` names.
@@ -962,6 +1227,13 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
             }
             return .version(id)
         }
+        if destination == "github_pages" {
+            guard let shown = object["object"] as? [String: Any],
+                  let id = shown["sha"] as? String, !id.isEmpty else {
+                return .notAnswered
+            }
+            return .version(id)
+        }
         guard let result = object["result"] as? [String: Any] else {
             return .notAnswered
         }
@@ -982,6 +1254,9 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     func token(for destination: String) -> String? {
         if destination == "netlify" {
             return secrets.secret(UndoWebsiteHostOverHTTPS.netlifyTokenService)
+        }
+        if destination == "github_pages" {
+            return secrets.secret(UndoWebsiteHostOverHTTPS.githubTokenService)
         }
         return secrets.secret(UndoWebsiteHostOverHTTPS.cloudflareTokenService)
     }

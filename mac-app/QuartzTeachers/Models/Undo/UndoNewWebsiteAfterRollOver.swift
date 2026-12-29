@@ -36,11 +36,16 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
 
         // MARK: - Stored properties
 
-        /// `netlify` or `cloudflare_pages`, as a website op names it.
+        /// The web host, as a website op names it.
         let destination: String
 
-        /// The Netlify site id, or the Cloudflare Pages project name.
+        /// The Netlify site id, the Cloudflare Pages project name, or the
+        /// GitHub repository (`<owner>/<name>`).
         let site: String
+
+        /// The number GitHub gave the repository when Plantoir made it
+        /// (#669); nil on the other hosts, or when the record has none.
+        var repositoryNumber: Int? = nil
 
         /// The record's place, from the working folder (the op's `from`).
         let recordPath: String
@@ -96,6 +101,9 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         if destination == "cloudflare_pages" {
             return "Cloudflare"
         }
+        if destination == "github_pages" {
+            return "GitHub"
+        }
         return "Netlify"
     }
 
@@ -134,7 +142,13 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             guard let lastYearsSite, lastYearsSite != newSite else {
                 continue
             }
-            found.append(NewWebsite(destination: destination, site: newSite, recordPath: from, keptPath: to))
+            var website: NewWebsite = NewWebsite(
+                destination: destination, site: newSite, recordPath: from, keptPath: to
+            )
+            if destination == "github_pages", let record = try? Data(contentsOf: root.appendingPathComponent(from)) {
+                website.repositoryNumber = UndoWebsiteHostOverHTTPS.repositoryNumber(in: record)
+            }
+            found.append(website)
         }
         // One website in the ruled words: a section deployed since to two
         // new websites at once is set aside.
@@ -152,11 +166,15 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         if path.contains("/.cloudflare_sites/") || path.hasPrefix(".cloudflare_sites/") {
             return "cloudflare_pages"
         }
+        if path.contains("/.github_sites/") || path.hasPrefix(".github_sites/") {
+            return "github_pages"
+        }
         return nil
     }
 
     /// The site a record names, as a deploy goes on with it: Netlify's `id`
-    /// else `site_id`; Cloudflare's `name`. Nil when missing or unreadable.
+    /// else `site_id`; Cloudflare's `name`; GitHub's `owner` and `name`. Nil
+    /// when missing or unreadable.
     static func site(inRecordAt url: URL, destination: String) -> String? {
         guard let data = try? Data(contentsOf: url) else {
             return nil
@@ -179,6 +197,12 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             return nil
         }
         if let name = object["name"] as? String, !name.isEmpty {
+            if destination == "github_pages" {
+                guard let owner = object["owner"] as? String, !owner.isEmpty else {
+                    return nil
+                }
+                return owner + "/" + name
+            }
             return name
         }
         return nil
@@ -246,7 +270,17 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// its place. The record stays as it is when the host did not delete it.
     @concurrent
     static func delete(_ website: NewWebsite, root: URL, host: UndoWebsiteHost) async -> (answer: Answer, why: String?) {
-        let whyNot: String? = await host.whyTheSiteWasNotDeleted(destination: website.destination, site: website.site)
+        var whyNot: String?
+        if website.destination == "github_pages" {
+            if let number = website.repositoryNumber {
+                whyNot = await host.whyTheRepositoryWasNotDeleted(website.site, number: number)
+            } else {
+                // Never deleted on its name alone.
+                whyNot = "its record has no number"
+            }
+        } else {
+            whyNot = await host.whyTheSiteWasNotDeleted(destination: website.destination, site: website.site)
+        }
         if let whyNot {
             return (answer: Answer.notDeleted, why: whyNot)
         }

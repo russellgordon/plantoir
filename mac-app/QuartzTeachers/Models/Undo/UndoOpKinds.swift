@@ -1955,6 +1955,9 @@ nonisolated protocol UndoExternalPlaces: Sendable {
 nonisolated enum UndoExternalWrite: Equatable, Sendable {
     case written
     case notWritten
+    /// A website shows another version than the one this move takes down
+    /// (#669): found by the launcher as it was about to change it.
+    case changedSince
     /// A deploy set for later is back on disk, its files as the value says,
     /// and launchd would not load it now: it starts at the next login, and
     /// will not run at its moment unless the teacher logs out and in first.
