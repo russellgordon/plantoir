@@ -1087,6 +1087,169 @@ def cloudflare_live_deployment(token: str, account_id: str, project_name: str):
         return None
     return canonical.get("id")
 
+# ---------- Cloudflare versions Undo can no longer use (#1136) ----------
+# Every upload to Cloudflare Pages keeps an address of its own, with every page
+# since hidden or removed still in it, and Cloudflare keeps a project's 100 most
+# recent versions however old they are. So after a deploy, the ones Undo Deploy
+# can no longer reach are deleted. The rule and its numbers:
+# contracts/shared-rules.json -> oldCloudflareVersions, and undo.rule.kept for
+# how far back Undo reaches.
+
+def record_cloudflare_deploy(course_dir: Path, section: str | int, version: str | None, replaced: str | None) -> None:
+    """Write in the section's Cloudflare record what this upload put up and
+    what it replaced (file-formats.json -> firstDeployMarkers.deploys). Never
+    stops a deploy: one not written down only puts the deleting off."""
+    if not version:
+        return
+    try:
+        marker = load_cloudflare_marker(course_dir, section)
+        if not marker:
+            return
+        deploys = list(marker.get("deploys") or [])
+        deploys.append({"version": version, "replaced": replaced})
+        marker["deploys"] = deploys
+        _replace_cloudflare_marker(course_dir, section, marker)
+    except Exception:
+        pass
+
+def _replace_cloudflare_marker(course_dir: Path, section: str | int, marker: dict) -> None:
+    """Written whole beside the record and moved into its place, so a Cancel
+    part way never leaves a section without its website's name."""
+    path = _cf_marker_path(course_dir, section)
+    waiting = path.with_name(f".{path.name}.writing")
+    try:
+        waiting.write_text(json.dumps(marker, indent=2), encoding="utf-8")
+        try:
+            os.chmod(waiting, 0o600)
+        except OSError:
+            pass
+        os.replace(waiting, path)
+    finally:
+        waiting.unlink(missing_ok=True)
+
+def _cloudflare_moment(version: dict) -> dt.datetime | None:
+    """When Cloudflare says a version was made; None when that cannot be read."""
+    made = str(version.get("created_on") or "")
+    if not made.endswith("Z"):
+        return None
+    try:
+        return dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+def cloudflare_versions_undo_can_reach(versions: list[dict], made_now: str, deploys: list[dict],
+                                       days: int) -> tuple[set[str], set[str]] | None:
+    """The versions made in the last `days` days, and the ones those replaced.
+    Counted back from the version this deploy made, by Cloudflare's own dates.
+    None when that cannot be known: this deploy's version is not in the list,
+    or a version made in those days is not in the section's record."""
+    now = None
+    for version in versions:
+        if version.get("id") == made_now:
+            now = _cloudflare_moment(version)
+    if now is None:
+        return None
+    oldest_kept = now - dt.timedelta(days=days)
+    replaced_by = {}
+    for deploy_made in deploys:
+        replaced_by[deploy_made.get("version")] = deploy_made.get("replaced")
+    recent = set()
+    replaced = set()
+    for version in versions:
+        moment = _cloudflare_moment(version)
+        # A date that cannot be read is never old enough.
+        if moment is not None and moment < oldest_kept:
+            continue
+        if version.get("id") not in replaced_by:
+            return None
+        recent.add(version.get("id"))
+        replaced.add(replaced_by[version.get("id")])
+    return recent, replaced
+
+def cloudflare_versions_to_delete(versions: list[dict], live: str, made_now: str, deploys: list[dict],
+                                  days: int) -> list[str]:
+    """The ids of the versions Undo can no longer use, oldest first. Empty
+    when what Undo can use cannot be known."""
+    reachable = cloudflare_versions_undo_can_reach(versions, made_now, deploys, days)
+    if reachable is None:
+        return []
+    recent, replaced = reachable
+    unwanted = []
+    for version in versions:
+        identifier = version.get("id")
+        if identifier in recent or identifier in replaced or identifier == live:
+            continue
+        unwanted.append((_cloudflare_moment(version), identifier))
+    unwanted.sort()
+    ids = []
+    for _, identifier in unwanted:
+        ids.append(identifier)
+    return ids
+
+def delete_old_cloudflare_versions(course_dir: Path, section: str | int, account_id: str,
+                                   project_name: str, made_now: str | None) -> None:
+    """After a deploy that succeeded: delete this project's versions Undo can
+    no longer use. Says nothing, never fails the deploy, and stops at the
+    contract's number of deletes and seconds; what is left, a delete Cloudflare
+    refused included, is tried again after the next deploy."""
+    if not made_now:
+        return
+    try:
+        rules = contracts.load("shared-rules")
+        limits = rules["oldCloudflareVersions"]
+        days = rules["undo"]["rule"]["kept"]["days"] + limits["daysMoreThanUndo"]
+        token = os.environ["CLOUDFLARE_API_TOKEN"]
+        project_path = f"/accounts/{account_id}/pages/projects/{project_name}"
+        stop_at = time.monotonic() + limits["seconds"]
+
+        def ask(method: str, path: str):
+            left = stop_at - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("the rest waits for the next deploy")
+            return cloudflare_api(method, path, token, timeout=left)
+
+        # Every page of the list before anything is deleted: a delete moves the
+        # ones after it up a page. The end is a page with nothing new on it,
+        # because Cloudflare may give fewer to a page than it was asked for.
+        versions = {}
+        page = 1
+        while True:
+            listed = ask("GET", f"{project_path}/deployments?env=production&page={page}"
+                                f"&per_page={limits['versionsInAPage']}")
+            known = len(versions)
+            for version in listed or []:
+                versions[version["id"]] = version
+            if len(versions) == known:
+                break
+            page += 1
+
+        live = (ask("GET", project_path).get("canonical_deployment") or {}).get("id")
+        if not live:
+            return
+        marker = load_cloudflare_marker(course_dir, section) or {}
+        deploys = marker.get("deploys") or []
+        listed_versions = list(versions.values())
+        reachable = cloudflare_versions_undo_can_reach(listed_versions, made_now, deploys, days)
+        if reachable is None:
+            return
+        still_needed = []
+        for deploy_made in deploys:
+            if deploy_made.get("version") in reachable[0]:
+                still_needed.append(deploy_made)
+        if len(still_needed) < len(deploys):
+            marker["deploys"] = still_needed
+            _replace_cloudflare_marker(course_dir, section, marker)
+
+        unwanted = cloudflare_versions_to_delete(listed_versions, live, made_now, deploys, days)
+        for identifier in unwanted[:limits["mostDeletes"]]:
+            try:
+                ask("DELETE", f"{project_path}/deployments/{identifier}?force=true")
+            except Exception:
+                # Refused, or out of time: tried again after the next deploy.
+                continue
+    except Exception:
+        return
+
 def deployment_id_wrangler_wrote(output_path: str):
     """The new deployment's id from wrangler's own machine-readable output
     (WRANGLER_OUTPUT_FILE_PATH: one JSON object per line; `pages deploy`
@@ -1299,13 +1462,14 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         after = cloudflare_live_deployment(token, account_id, project_name)
         if after == BEFORE_UNKNOWN:
             after = None
+    record_cloudflare_deploy(course_dir, section, after, before)
 
     # The marker's subdomain is authoritative when Cloudflare has given one;
     # otherwise the production address is <project>.pages.dev by construction.
     print(f" Live URL: https://{host}")
     print("\n✅ Deploy complete.")
     return {"destination": "cloudflare_pages", "project": project_name,
-            "before": before, "after": after}
+            "before": before, "after": after}, account_id
 
 # ---------- Netlify ad-badge suppression ----------
 # Netlify can inject its own "Powered by Netlify" badge (and a matching
@@ -1729,6 +1893,7 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
         if not after:
             print("❌ Cloudflare did not say which version it made. Nothing more was done.")
             sys.exit(1)
+        record_cloudflare_deploy(course_dir, section, after, before)
         print_what_the_deploy_replaced({"destination": "cloudflare_pages", "project": project_name,
                                         "before": before, "after": after})
         return
@@ -1989,7 +2154,7 @@ def main():
     # Everything above is target-independent: the same built folder is what
     # gets published wherever it goes.
     if args.target == "cloudflare":
-        replaced = publish_to_cloudflare(
+        replaced, account_id = publish_to_cloudflare(
             public_dir=public_dir,
             course_dir=course_dir,
             course_code=args.course,
@@ -1999,6 +2164,10 @@ def main():
         # Only reached when the upload succeeded: every failure above exits.
         record_published_pages(course_dir, section_dir, args.section, "cloudflare")
         print_what_the_deploy_replaced(replaced)
+        # Last of all, once everything the deploy has to say is said (#1136).
+        sys.stdout.flush()
+        delete_old_cloudflare_versions(course_dir, args.section, account_id,
+                                       replaced["project"], replaced["after"])
         return
 
     # --- Token handling (new, simplified) ---
