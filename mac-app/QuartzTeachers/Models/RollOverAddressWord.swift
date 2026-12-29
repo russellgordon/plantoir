@@ -11,7 +11,8 @@ import Foundation
 ///
 /// GitHub Pages works the same way (#669: `file-formats.json` ->
 /// `firstDeployMarkers.theNameForANewWebsite.gitHubPages`): its repository is
-/// named as a Cloudflare website is, and a name that is taken stops a deploy.
+/// named as a Cloudflare website is, and a deploy asks for another name when
+/// that one is taken.
 nonisolated enum RollOverAddressWord {
 
     // MARK: - Types

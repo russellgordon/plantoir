@@ -276,6 +276,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         var host = ContractLoader.LoadJson("shared-rules.json")!["undo"]!["wording"]!["undoRollOverNewWebsiteNotDeletedHost"]!;
         Assert.Equal(host["netlify"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("netlify"));
         Assert.Equal(host["cloudflare_pages"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("cloudflare_pages"));
+        Assert.Equal(host["github_pages"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("github_pages"));
         Assert.Equal("Cloudflare didn't answer, so the website you deployed for Section 2 is still online. Check your internet connection. "
                      + "To delete it yourself, open Cloudflare and delete the website there.",
                      UndoNewWebsiteAfterRollOver.NotDeletedMessage("cloudflare_pages", 2));

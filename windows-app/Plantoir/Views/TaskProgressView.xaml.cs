@@ -786,6 +786,14 @@ public sealed partial class TaskProgressView : UserControl
                         XamlRoot = XamlRoot,
                     };
                     DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
+                    // An empty box saves nothing and stops the deploy, so
+                    // Continue waits for a token (the mac's sheet does too).
+                    if (inputControl is PasswordBox token)
+                    {
+                        void GreyContinue() => DialogButtons.EnablePrimary(dialog, token.Password.Trim().Length > 0);
+                        token.PasswordChanged += (_, _) => GreyContinue();
+                        GreyContinue();
+                    }
                     inputControl.Loaded += (_, _) => inputControl.Focus(FocusState.Programmatic);
                     richDialogShown = true;
                     _openQuestion = dialog;

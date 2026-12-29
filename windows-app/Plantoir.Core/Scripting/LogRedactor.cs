@@ -56,6 +56,7 @@ public static class LogRedactor
         new("bearerHeader", @"(?i)\bBearer\s+(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "Bearer " + RemovedToken),
         new("labelledSecret", @"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s*)(?>(?:[""'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
         new("netlifyToken", @"\bnfp_[A-Za-z0-9]{8,}", RemovedToken),
+        new("githubToken", @"\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{8,}", RemovedToken),
         new("accountFlag", @"(?i)(--account[=\s]\s*)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         new("accountIdentifier", @"(?i)(account\s*id\s*(?:[:=]\s*)?)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         // #739: wrangler's "A request to the Cloudflare API (/accounts/<id>/pages/...) failed."

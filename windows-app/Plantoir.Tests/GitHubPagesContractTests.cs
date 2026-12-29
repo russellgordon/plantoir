@@ -66,6 +66,15 @@ public class GitHubPagesContractTests
             Assert.Equal((bool)c!["save"]!, ((string)c["box"]!).Trim().Length > 0);
     }
 
+    /// <summary>Continue is grey too, while a deploy asks for a token and its box is empty: every token's question.</summary>
+    [Fact]
+    public void ContinueIsGreyUntilATokenIsPastedDuringADeploy()
+    {
+        string source = View("TaskProgressView.xaml.cs");
+        Assert.Contains("void GreyContinue() => DialogButtons.EnablePrimary(dialog, token.Password.Trim().Length > 0);", source);
+        Assert.Contains("token.PasswordChanged += (_, _) => GreyContinue();", source);
+    }
+
     // ---- The token's link ------------------------------------------------------------
 
     [Fact]
@@ -277,6 +286,10 @@ public class GitHubPagesContractTests
             Assert.True(string.Join("\n\n", expected) == said, $"{name}: {said ?? "nothing"}");
             compared++;
         }
+        // The one line that is no failure of GitHub's: q typed as the name.
+        string cancelled = (string)Rules["nameTaken"]!["cancelled"]!;
+        Assert.Equal(WithoutItsStart(cancelled), FailureExplainer.Explanation(" Making this section's repository on GitHub…\n" + cancelled + "\n"));
+        compared++;
         Assert.Equal(GitHubPagesFailures.FirstLines.Count, compared);
     }
 

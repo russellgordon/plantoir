@@ -30,6 +30,7 @@ public static class GitHubPagesFailures
         "This section's files are on GitHub, but the website could not be put up.",
         "GitHub has the new website, but had not put it up after ",
         "The earlier website Plantoir kept on this computer is no longer whole",
+        "No other name was chosen, so nothing was deployed.",
     };
 
     /// <summary>How deploy.py writes a file that is too large and its size.</summary>
