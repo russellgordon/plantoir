@@ -51,7 +51,8 @@ public class CoursePageTabsTests
         XElement line = Named("ChangeLeftPartWayNotice");
         Assert.Equal(new[] { "1", "2", "3" }, new[] { line, Named("CourseTabs"), Named("TabArea") }.Select(e => (string?)e.Attribute("Grid.Row")));
         Assert.Equal("Collapsed", (string?)line.Attribute("Visibility"));
-        Assert.Same(line.Parent, Named("CourseTabs").Parent);
+        // Beside the tabs, in the same grid. Named reads the file anew each time, so two elements it gives never share a parent object.
+        Assert.Contains(line.ElementsAfterSelf(), e => (string?)e.Attribute(X + "Name") == "CourseTabs");
         Assert.True(int.Parse((string)Named("ChangeLeftPartWayFinish").Attribute("Grid.Column")!) < int.Parse((string)Named("ChangeLeftPartWayPutBack").Attribute("Grid.Column")!));
         string connections = Source("CourseSettingsView.Connections.cs"), shown = Source("CourseSettingsView.LeftPartWay.cs");
         Assert.Contains("ChangesLeftPartWay.Current.Changed += OnWhatTheConnectionsWaitForChanged;", connections);
