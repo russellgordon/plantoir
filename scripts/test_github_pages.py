@@ -40,6 +40,7 @@ import deploy  # noqa: E402
 import test_deploy_sh_questions as launcher_harness  # noqa: E402
 import test_deploy_tokens as tokens_harness  # noqa: E402
 import github_pages  # noqa: E402
+import launcher_test_trail  # noqa: E402,F401  keeps these runs out of the real trail
 import toolchain_paths  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
