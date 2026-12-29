@@ -4765,6 +4765,71 @@ WebKit 2359; nothing played).**
 belong to one working folder on one computer, so a moved folder or a new
 computer fetches again (keptDownloads' limit, said in Help).
 
+## 3D models: what the build does (#691, v2.0.0)
+
+A teacher shows a model students can turn, from a ` ```3d ` block or by naming
+the file as a picture is (`![[phone-stand.stl]]`); students press a button
+that says the size, then drag it or use the seven buttons under it. The
+owner's rulings are 305.4 to 305.7 (STL and GLB only; always a press; a
+download link only when asked for; what paper gets) and 289 (a built site
+loads nothing from other websites). The contract is
+`contracts/shared-rules.json` → `modelFences`; `scripts/test_models.py` runs
+every case, and `scripts/check_geogebra_rules_against_the_site.py modelFences
+3d` runs the keys and fences through the site's own Markdown reader.
+
+**Python prepares and Quartz places**, as for figures, PhET and music:
+
+1. **Finding the models.** `models.py` reads the fences and the embeds with
+   the readers the other blocks use, so code, comments and hidden text are
+   left alone. An embed of a kind a teacher may think is shown (`.3mf`) is
+   read too, so that it can be named as a problem.
+2. **Looking into the file**, before a page promises it
+   (`modelFences.files`). STL: the binary kind is known by its LENGTH (84
+   bytes, then 50 for each triangle), never by its first word, because many
+   programs begin a binary file with `solid`, the text kind's own first word.
+   GLB: version 2; one whose buffers or images name a file outside itself is
+   `pointsOutside`, since nothing may load from elsewhere; one packed with
+   Draco, Meshopt or KTX2 is `packed`, because the site carries no
+   reader for them, and two of those readers start a `blob:` worker a
+   published site's policy refuses.
+3. **The manifest**, `quartz/plantoir-models/manifest.json`: for each model
+   its file's address on the site, its size in words, its description, colour,
+   height, view, picture and download line. `plantoirModels.ts` puts the
+   figure in (06, section X). The site publishes each model once, by its own
+   emitter (`siteFiles.declareRule`); one no page shows is not carried.
+4. **Folder problems** (`siteHealth` → `modelsNotReady`, the Problems tab's
+   "3D model" kind). `modelFences.words.reasons` holds each problem in the
+   parts of ruling 306 (`name`, `wentWrong`, `likelyCause`, `whatToDo`), and
+   `models.problem_parts` fills one with its place. Today's single cell is
+   composed from the same parts (`words.composed`). A block that cannot be
+   shown stays a block of text; one with a setting that cannot be read is
+   shown without that setting.
+5. **A model in a quiz's choice** is refused as a tune is
+   (`quizCallouts.words.problems.modelInAChoice`).
+
+**The viewer** is three.js 0.188.0 (MIT; `contracts/toolchain.json` → pins →
+`three`), eight of its modules side by side, as `scripts/models_engine.py`
+leaves them: each bare `"three"` import becomes a file beside it, by exact
+replacements that stop the image build when one no longer matches. Two example
+addresses in comments of `GLTFLoader.js` are taken out as well, because the
+reader that writes the site's policy (`netlify_badge._imported_origins`) took
+them for a host the site imports from. Plantoir's own two files
+(`support/gated/three/`) are laid over them. `static/three` (about 2.4 MB, and
+about 0.5 MB sent for the first model) is carried only by a site with a model
+students can see (`page_features.GATED_ASSETS`), and nothing of it is fetched
+before a press.
+
+**The STL reader is given only the triangles** (`modelFences.stl`): three's
+own takes a file that begins with `solid` and is longer than its count says
+for text, and shows nothing.
+
+**Rejected:** a CDN (ruling 289); `<model-viewer>` (GLB only, and larger);
+three.js bundled into every page's script (every site would pay for it); a
+model that opens by itself when it is small (ruling 305.5 withdrew it);
+allowing `blob:` workers in the site's policy for packed files.
+
+**Known limits** are `modelFences.knownLimits`.
+
 ## Self-check quizzes: what the build does (#563, v1.8.0)
 
 A `> [!quiz]` callout at the left edge of a page becomes a question students

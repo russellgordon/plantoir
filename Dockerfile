@@ -306,6 +306,21 @@ RUN curl -fsSL -o /tmp/mermaid.tgz https://registry.npmjs.org/mermaid/-/mermaid-
  && cp /tmp/mermaid/package/dist/mermaid.min.js /tmp/mermaid/package/LICENSE /opt/vendor/mermaid/ \
  && rm -rf /tmp/mermaid /tmp/mermaid.tgz
 
+# three.js 0.188.0 (#691): lets a student turn a 3D model on a page. Into
+# /opt/vendor beside the other engines, under the same gate: a section's site
+# carries it (static/three, 2.4 MB, about 0.49 MB as a browser fetches it) only
+# while a page students can see has a model. scripts/models_engine.py is the
+# ONE recipe (Windows runs it too): it checks the tarball's SHA-256 again, keeps
+# eight of its modules and the licence, and makes each address they import each
+# other by the file beside it. contracts/toolchain.json -> pins -> three carries
+# the why. MIT. Late, its own layer; the recipe is copied to /tmp only.
+COPY scripts/models_engine.py /tmp/models_engine.py
+RUN test "$(python3 /tmp/models_engine.py version)" = "0.188.0" \
+ && curl -fsSL -o /tmp/three.tgz https://registry.npmjs.org/three/-/three-0.188.0.tgz \
+ && echo "6a831e501974e52888e996ef7f02dd6e4d964e469717f3171249a14049d8b8d9  /tmp/three.tgz" | sha256sum -c - \
+ && python3 /tmp/models_engine.py adapt /tmp/three.tgz /opt/vendor/three \
+ && rm -f /tmp/three.tgz /tmp/models_engine.py
+
 # Vega 6.4.4 and Vega-Lite 6.5.0 (#1093): what draws a page's statistical plots
 # while the site is made, so a student's browser is sent a finished drawing and
 # never the engine. One minified file of each (786,203 bytes together), not the
@@ -449,6 +464,10 @@ COPY scripts/phet.py /opt/scripts/phet.py
 # A pasted GeoGebra or PhET frame becomes that block in the build's copy of
 # the page (#1207). Imports geogebra.py and phet.py by bare name.
 COPY scripts/pasted_frames.py /opt/scripts/pasted_frames.py
+# 3D models (#691): turns an embed of a model into its block, reads the ```3d
+# blocks, looks into each file and gates the viewer the site carries. Imports
+# geogebra.py, figures.py and pasted_frames.py by bare name.
+COPY scripts/models.py /opt/scripts/models.py
 # Tunes (#679): draws them with support/music/plantoir-music.mjs, keeps their
 # sounds beside the simulations (kept_downloads) and stops a build that cannot
 # download one, as phet does.

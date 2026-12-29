@@ -3531,6 +3531,17 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
+  "problemsTabKind3DModel": {
+   "label": "3D model",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[18].label"
+   },
+   "windows": {
+    "label": "3D model",
+    "say": "shared-rules#sectionProblems.kinds[18].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
   "progressViewWhyMightThisTakeAWhileLink": {
    "label": "Why might this take a while?",
    "mac": {

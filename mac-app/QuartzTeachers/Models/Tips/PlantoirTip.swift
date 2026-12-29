@@ -236,8 +236,6 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
         switch self {
         case .letStudentsChangeACircuit:
             return "#487"
-        case .showA3DModel:
-            return "#691"
         case .writeMusicStudentsCanHear:
             return "#679"
         default:

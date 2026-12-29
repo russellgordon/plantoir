@@ -30,7 +30,9 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         locked dependencies, run at build time only),
                         music-engine\ (abcjs 6.7.2, which draws tunes at
                         build time and plays them in a student's browser, and
-                        linkedom 0.18.15, build time only, #679) and
+                        linkedom 0.18.15, build time only, #679), three\
+                        (three.js 0.188.0, adapted by
+                        scripts\models_engine.py, for 3D models, #691) and
                         geogebra\ (GeoGebra Math Apps 5.4.933.1, adapted by
                         scripts\geogebra_engine.py, for sketches, #578/#687)
     runtime\manifest.json
@@ -131,6 +133,7 @@ $AbcjsVersion        = "6.7.2"
 $LinkedomVersion     = "0.18.15"
 # The SHA-256 of support\music\package-lock.json, for the same reason (#679).
 $MusicLockfileSha256 = "289560919429fff69b641763ecc1ee0fa7e4126d753c87ef37aee19a48ac923c"
+$ThreeVersion        = "0.188.0"
 $PyodideVersion      = "314.0.7"
 # ONE space before the "=", deliberately, not aligned with the lines above:
 # contracts/toolchain.json -> pins -> geogebra -> windowsRuntimeContains is
@@ -152,6 +155,7 @@ $VegaLiteUrl     = "https://registry.npmjs.org/vega-lite/-/vega-lite-6.5.0.tgz"
 $NodeTikzjaxSpec = "node-tikzjax@1.0.5"
 $AbcjsSpec       = "abcjs@6.7.2"
 $LinkedomSpec    = "linkedom@0.18.15"
+$ThreeUrl        = "https://registry.npmjs.org/three/-/three-0.188.0.tgz"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
 # GeoGebra's own host first, then plantoir.app's mirror of the SAME zip, then
 # the SAME zip attached to a release of Plantoir's repository on GitHub (#1231)
@@ -171,6 +175,7 @@ foreach ($pair in @(
         @($NodeTikzjaxSpec, "node-tikzjax@$NodeTikzjaxVersion"),
         @($AbcjsSpec, "abcjs@$AbcjsVersion"),
         @($LinkedomSpec, "linkedom@$LinkedomVersion"),
+        @($ThreeUrl, "three-$ThreeVersion.tgz"),
         @($PyodideUrl, "$PyodideVersion/pyodide-core-$PyodideVersion.tar.bz2"),
         @($GeogebraUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
         @($GeogebraMirrorUrl, "geogebra-math-apps-bundle-$($GeogebraVersion.Replace('.', '-')).zip"),
@@ -294,6 +299,8 @@ $VegaTgzSha256         = "bbe28283fb69db5380f45d6273570ae1ebfaf4fd6a792213743151
 $VegaJsSha256          = "6ab760065de58bd8f906202f791679778a758ba20c76de15fbaf7720e08dea4c"
 $VegaLiteTgzSha256     = "811230a6bfd2cdbfc359d0c38f624a90df86657b7f251b67be88bcc4eee32b7f"
 $VegaLiteJsSha256      = "83e215e84e308ee8688fa6503ba0f1cf8a3c05c0d61df2841a0b92bf86809e00"
+# three.js (#691): scripts\models_engine.py checks the same hash again.
+$ThreeTgzSha256        = "6a831e501974e52888e996ef7f02dd6e4d964e469717f3171249a14049d8b8d9"
 # The one file of abcjs a site carries (pins -> abcjs -> fileSha256).
 $AbcjsJsSha256         = "3290ef44c918d5e882029d3a47ad3dd63c16c8819da5abe921f3d1e642b4f4f0"
 $LatinModernFiles = [ordered]@{
@@ -358,6 +365,7 @@ $VendorPins = [ordered]@{
     abcjs        = $AbcjsVersion
     linkedom     = $LinkedomVersion
     musicLockfile = $MusicLockfileSha256
+    three        = $ThreeVersion
     pyodide      = $PyodideVersion
     geogebra     = $GeogebraVersion
 }
@@ -1122,6 +1130,23 @@ if missing:
     $musicBytes = ($musicFiles | Measure-Object -Property Length -Sum).Sum
     Write-Host ("Music engine abcjs $AbcjsVersion and linkedom $LinkedomVersion in place: {0} packages, {1} files, {2:N1} MB." -f `
         ($musicInstalled.Count - 1), $musicFiles.Count, ($musicBytes / 1MB)) -ForegroundColor Green
+
+    # three.js 0.188.0 (#691): what lets a student turn a page's 3D models,
+    # copied into a site's static\three only while a page students can see has
+    # one. The folder name is load-bearing (page_features.GATED_ASSETS).
+    # scripts\models_engine.py `adapt` is the ONE recipe, the same file the
+    # Dockerfile runs, so both platforms carry identical bytes (the pin's
+    # `files` hashes); never re-implemented here.
+    $threeRecipe = Join-Path $RepoRoot "scripts\models_engine.py"
+    $threeSays = (& "$pyDir\python.exe" -I $threeRecipe version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $threeSays -ne $ThreeVersion) {
+        throw "scripts\models_engine.py prepares three.js '$threeSays', and the pin here is ${ThreeVersion}: change them together."
+    }
+    $threeTgz = Join-Path $Temp "three.tgz"
+    Fetch $ThreeUrl $threeTgz $ThreeTgzSha256
+    & "$pyDir\python.exe" -I $threeRecipe adapt $threeTgz (Join-Path $VendorOut "three")
+    if ($LASTEXITCODE -ne 0) { throw "Preparing three.js failed (scripts\models_engine.py adapt)" }
+    Write-Host "three.js $ThreeVersion in place." -ForegroundColor Green
 
     # GeoGebra Math Apps 5.4.933.1 (#578, #687): the engine a page's
     # ```geogebra sketches run on, copied into a site's static\geogebra only

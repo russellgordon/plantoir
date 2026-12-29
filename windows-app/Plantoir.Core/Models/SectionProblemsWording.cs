@@ -79,6 +79,7 @@ public static class SectionProblemsWording
         ["phetSimulationsNotReady"] = "Science simulation",
         ["musicTunesNotRight"] = "Music",
         ["filesTooLargeForCloudflare"] = "File too large",
+        ["modelsNotReady"] = "3D model",
     };
 
     /// <summary><c>sectionProblems.kinds</c> → each kind's <c>scope</c>.</summary>
@@ -102,6 +103,7 @@ public static class SectionProblemsWording
         ["phetSimulationsNotReady"] = "page",
         ["musicTunesNotRight"] = "page",
         ["filesTooLargeForCloudflare"] = "section",
+        ["modelsNotReady"] = "page",
     };
 
     /// <summary>

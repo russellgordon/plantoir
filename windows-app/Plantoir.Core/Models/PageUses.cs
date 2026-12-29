@@ -28,6 +28,7 @@ public static class PageUses
         ["writeChemicalFormulas"] = HoldsAChemicalFormula,
         ["addAScienceSimulation"] = page => HoldsABlock(page, "phet"),
         ["letStudentsRunAProgram"] = page => PagesAsTheyCame.IsOn("codeRunner", page) && CodeRunnerBlocks.AreOn(page),
+        ["showA3DModel"] = page => HoldsABlock(page, "3d") || ModelEmbeds.AreOn(page),
         ["putAVideoOnAPage"] = VideoAddresses.AreOn,
         ["drawATimeline"] = HoldsATimeline,
     };

@@ -692,6 +692,42 @@ def music_sound_missing(site: Path) -> str:
     return "static/abcjs/sounds/flute-mp3/ taken out"
 
 
+def model_viewer(site: Path) -> str:
+    folder = site / "static" / "three"
+    if not folder.is_dir():
+        raise RuntimeError("the site has no static/three to remove")
+    shutil.rmtree(folder)
+    return "static/three/ removed"
+
+
+def model_stuck(site: Path) -> str:
+    """The buttons under a model do nothing: their presses are stopped
+    before the site's own listener hears them."""
+    add_script(site, "Models", "model.js", """
+document.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest("[data-model-press]")) event.stopImmediatePropagation()
+}, true)
+""")
+    return "every press of the buttons under a model stopped"
+
+
+def model_paper(site: Path) -> str:
+    add_style(site, "Models", "@media print { .pl-figure.pl-model .pl-model-print { display: none !important; } }")
+    return "the picture of an open model hidden on paper"
+
+
+def model_download(site: Path) -> str:
+    """The download link given back to the site's router, which goes to the
+    file's address instead of downloading it."""
+    path = page_file(site, "Models")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r' data-router-ignore(="[^"]*")?', "", text)
+    if count != 1:
+        raise SystemExit(f"sabotage: the Models page has {count} links the router leaves alone, not its 1")
+    path.write_text(changed, encoding="utf-8")
+    return "the download link's data-router-ignore taken out"
+
+
 def cold_visit(site: Path) -> str:
     if not (site / "index.css").is_file():
         raise SystemExit("sabotage: the site has no index.css")
@@ -715,6 +751,10 @@ DOERS = {
     "task key": task_key,
     "progress manifest": progress_manifest,
     "geogebra file": geogebra_file,
+    "model viewer": model_viewer,
+    "model stuck": model_stuck,
+    "model paper": model_paper,
+    "model download": model_download,
     "geogebra dialog": geogebra_dialog,
     "geogebra keys": geogebra_keys,
     "geogebra reset": geogebra_reset,

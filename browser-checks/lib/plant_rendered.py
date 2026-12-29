@@ -6,9 +6,9 @@ out again.
     python3 browser-checks/lib/plant_rendered.py remove <course folder>
 
 `plant` copies every page in browser-checks/fixtures/rendered/ into
-`<course>/Rendered Check/`, makes the three files the pages show (a GeoGebra
-sketch, a one-page PDF and a small picture: the repository ships recipes,
-not binaries), and adds `Rendered Check` to the course's shared folders, so
+`<course>/Rendered Check/`, makes the five files the pages show (a GeoGebra
+sketch, a one-page PDF, a small picture and two cubes: the repository ships
+recipes, not binaries), and adds `Rendered Check` to the course's shared folders, so
 the pages and the files beside them reach every section's site. `remove`
 takes all of it out again: the folder only when it carries this script's
 marker, and the course's settings put back as they were when nothing else
@@ -31,6 +31,10 @@ import zipfile
 import zlib
 from pathlib import Path
 
+# The cubes are made by the code the build's own tests use (#691).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
+import model_samples  # noqa: E402
+
 FOLDER = "Rendered Check"
 MARKER = ".plantoir-rendered-check"
 PAGES = Path(__file__).resolve().parent.parent / "fixtures" / "rendered"
@@ -38,6 +42,8 @@ PAGES = Path(__file__).resolve().parent.parent / "fixtures" / "rendered"
 SKETCH_NAME = "Rendered Check Sketch.ggb"
 PDF_NAME = "Rendered Check Handout.pdf"
 PICTURE_NAME = "Rendered Check Picture.png"
+STL_NAME = "Rendered Check Cube.stl"
+GLB_NAME = "Rendered Check Cube.glb"
 
 # The sketch: two points and the segment between them, the shape
 # verify.sh's GeoGebra fixture has used since #578 (GeoGebra opens it, and
@@ -96,6 +102,11 @@ def plant(course: Path) -> int:
         sketch.writestr("geogebra_thumbnail.png", png(64, 36, b"\xff\xff\xff"))
     (target / PDF_NAME).write_bytes(PDF_BYTES)
     (target / PICTURE_NAME).write_bytes(png(120, 60))
+    # Binary, though it begins with the text kind's first word, and with bytes
+    # after its last triangle: what a CAD program saves, and what the reader
+    # alone takes for text (modelFences.stl).
+    (target / STL_NAME).write_bytes(model_samples.binary_stl(b"solid rendered check", b"after the last triangle"))
+    (target / GLB_NAME).write_bytes(model_samples.glb())
     before = config_path.read_bytes()
     config = json.loads(before.decode("utf-8"))
     shared = config.setdefault("shared_folders", [])
@@ -109,7 +120,7 @@ def plant(course: Path) -> int:
         "configBefore": base64.b64encode(before).decode("ascii"),
         "configAfter": base64.b64encode(after).decode("ascii"),
     }), encoding="utf-8")
-    print(f"plant_rendered: planted {len(pages)} pages and 3 files in {FOLDER}/"
+    print(f"plant_rendered: planted {len(pages)} pages and 5 files in {FOLDER}/"
           + (", and shared the folder" if added else ", the folder already shared"))
     return 0
 

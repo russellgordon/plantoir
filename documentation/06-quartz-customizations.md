@@ -6194,6 +6194,38 @@ first build drew), added after the implementation review and not yet run
 against a built folder: it is the director's `verify.sh` run that proves it
 red.
 
+## X. 3D models a student can turn (#691, v2.0.0)
+
+What the build does is in `documentation/05-build-pipeline.md` → "3D models:
+what the build does". On the site's side:
+
+- **`plugins/transformers/plantoirModels.ts`**, straight after music's
+  (`_wire_models_transformer`, every build, idempotent). A ` ```3d ` block or
+  an embed the manifest knows becomes `<figure class="pl-figure pl-model">`:
+  the title, the picture if one is named, the button with the size, the
+  description, and the download link if asked for. One the manifest does not
+  know stays as it was. A model in a quiz's choice is `modelInAChoice`, by
+  `quizRules.verdict`.
+- **`components/scripts/models.inline.ts`**, riding `PlantoirMetaLine` as the
+  music script does. The first press imports `static/three/plantoir-viewer.js`
+  and reads the model's file; the seven buttons
+  (`modelFences.page.controls`) appear when it is drawn, and the keyboard's
+  focus goes to the first. It draws only when something changes, never on a
+  timer. The page's own scroll is never taken: the wheel scrolls the page
+  over a model, and zooming is by the buttons or by two fingers. Leaving the
+  page frees the model.
+- **`components/styles/models.scss`**, every rule under `.pl-model`.
+- **On paper** (`modelFences.print`): the title, the description and the
+  teacher's picture; a model that was opened prints as it stands, from a
+  picture made as the page prints. `words.site.printNote` stands under both.
+
+**The rendered check** (section R) has one row, `model`, on the Models page
+(`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
+viewer, buttons that do nothing, no picture on paper, and a download link the
+site's router takes. The two cubes it
+opens are made in code (`scripts/model_samples.py`); one begins with `solid`
+and has bytes after its last triangle.
+
 ## E. Summary: what is *not* customized
 
 Everything else is stock Quartz v4.5.0 — the explorer's STYLES included,

@@ -1172,6 +1172,17 @@ else
   fail "Tunes (scripts/test_music.py, #679)"
   cat /tmp/verify_music_test.log
 fi
+# 3D models (#691): every modelFences case (embeds, fences, settings, files,
+# the bytes the STL reader is given, the views, what a site carries, the
+# parts of each problem), over cubes made in code; the recipe that adapts
+# three.js; and the page's own arithmetic in this Mac's Node, which it names
+# and SKIPS without one. Stdlib only, no network.
+if (cd scripts && python3 "$(ran_by_name test_models.py)" && python3 "$(ran_by_name test_models_engine.py)") >/tmp/verify_models_test.log 2>&1; then
+  pass "3D models: embeds, blocks, settings, files looked into, the views and buttons, the site's files, the folder problem in its parts, and the recipe that adapts three.js - $(grep '^Ran ' /tmp/verify_models_test.log | tr '\n' ' ')(scripts/test_models.py, test_models_engine.py, #691)"
+else
+  fail "3D models (scripts/test_models.py or test_models_engine.py, #691)"
+  cat /tmp/verify_models_test.log
+fi
 
 if (cd scripts && python3 "$(ran_by_name test_port_blocks.py)") >/tmp/verify_port_blocks_test.log 2>&1; then
   pass "the launchers walk forty blocks for a folder's preview addresses, skip any another folder holds, and say so truthfully when none is free (scripts/test_port_blocks.py)"
@@ -2237,6 +2248,16 @@ else
   fail "a phetFences key or fence case reads differently through the site's own Markdown reader (scripts/check_phet_rules_against_the_site.py, #674)"
   cat /tmp/verify_phet_rules_site.log
 fi
+# #691: the key every 3D model is found by, the same way, through the same check.
+if docker run --rm --network none \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/check_geogebra_rules_against_the_site.py" /opt/scripts/check_geogebra_rules_against_the_site.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 /opt/scripts/check_geogebra_rules_against_the_site.py modelFences 3d \
+  >/tmp/verify_model_rules_site.log 2>&1; then
+  pass "every modelFences key and fence case holds through the site's own Markdown reader: the site and the build find each 3D model by the same key (scripts/check_geogebra_rules_against_the_site.py modelFences 3d, #691)"
+else
+  fail "a modelFences key or fence case reads differently through the site's own Markdown reader (scripts/check_geogebra_rules_against_the_site.py modelFences 3d, #691)"
+  cat /tmp/verify_model_rules_site.log
+fi
 # #679: every musicFences fence case through the SITE's own Markdown reader
 # (count, line and key, as the build reads them), the sounds the image's own
 # abcjs says each musicFences.sounds.needed tune uses, and the engine file a
@@ -2699,6 +2720,9 @@ check_baked scripts/pasted_frames.py      /opt/scripts/pasted_frames.py
 # Tunes (#679): the pass; its helper and the site's transformer, script and
 # styles are in the loop below (support/music, support/quartz).
 check_baked scripts/music.py              /opt/scripts/music.py
+# 3D models (#691): the pass; the viewer and the site's transformer, script and
+# styles are in the loop below (support/gated/three, support/quartz).
+check_baked scripts/models.py             /opt/scripts/models.py
 # Runnable Swift (#493): plan and prepare; and (in the loop) the Swift image's
 # recipe, which the build hashes for its toolchain id, and the page's thread.
 check_baked scripts/swift_blocks.py       /opt/scripts/swift_blocks.py
@@ -2942,6 +2966,39 @@ if [[ -z "$GEOGEBRA_PROBLEMS" ]]; then
   pass "The image carries GeoGebra at /opt/vendor/geogebra, matching its pin: the pinned file count, bytes and hashes, the six replacements each made once, the 83 language files left out, and its README (#578)"
 else
   fail "The image's GeoGebra does not match contracts/toolchain.json -> geogebra: $GEOGEBRA_PROBLEMS"
+fi
+# three.js (#691), by its pin: exactly `fileCount` files and `bytes` bytes at
+# /opt/vendor/three, each module matching the pin (hashed AFTER the recipe's
+# replacements).
+THREE_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'THREEPY'
+import json, subprocess, sys
+pin = [p for p in json.load(open("contracts/toolchain.json"))["pins"] if p["pin"] == "three"][0]
+script = "cd /opt/vendor/three && sha256sum * && echo TOTAL $(cat * | wc -c) $(find . -type f | wc -l) && test -r LICENSE"
+run = subprocess.run(["docker", "run", "--rm", "--network", "none", sys.argv[1], "sh", "-c", script],
+                     capture_output=True, text=True)
+problems = []
+if run.returncode != 0:
+    problems.append(f"/opt/vendor/three could not be read: {run.stderr.strip()[-300:]}")
+found = {}
+total = None
+for line in run.stdout.splitlines():
+    words = line.split()
+    if words and words[0] == "TOTAL":
+        total = (int(words[1]), int(words[2]))
+    elif len(words) == 2:
+        found[words[1]] = words[0]
+for name, digest in pin["files"].items():
+    if found.get(name) != digest:
+        problems.append(f"{name} does not match its pin")
+if total != (pin["bytes"], pin["fileCount"]):
+    problems.append(f"{total} bytes and files, the pin says {(pin['bytes'], pin['fileCount'])}")
+print("; ".join(problems))
+THREEPY
+)"
+if [[ -z "$THREE_PROBLEMS" ]]; then
+  pass "The image carries three.js at /opt/vendor/three, matching its pin: the file count, the bytes and every module's hash (#691)"
+else
+  fail "The image's three.js does not match contracts/toolchain.json -> three: $THREE_PROBLEMS"
 fi
 # The certificate store (#639), by its pin: Debian's ca-certificates at
 # least the floor, neither root it distrusts left anywhere a TLS client here
@@ -3193,7 +3250,7 @@ fi
 # that is accepted at a lower severity than it has now, FAILS. quartz and
 # tikz-engine and music-engine (#679) have lockfiles; wrangler is a global install with none, so one is
 # built next to a copy of the installed tree (no network needed); pagedjs,
-# function-plot, mermaid, vega and vega-lite are prebuilt files, so a lockfile is
+# function-plot, mermaid, vega, vega-lite and three are prebuilt files, so a lockfile is
 # built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
 # line on stderr, and exits 1 either way. The registry not answering is a SKIP
@@ -3242,10 +3299,13 @@ if synthesise /tmp/a/v vega "$5"; then (cd /tmp/a/v && audit_here); else step_fa
 echo "=====TREE vega-lite"
 mkdir -p /tmp/a/vl
 if synthesise /tmp/a/vl vega-lite "$6"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
+echo "=====TREE three"
+mkdir -p /tmp/a/t
+if synthesise /tmp/a/t three "$7"; then (cd /tmp/a/t && audit_here); else step_failed /tmp/a/t; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
                       pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
-                      pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"]],
+                      pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"], pins["three"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")
 shutil.rmtree(out, ignore_errors=True)
@@ -5147,6 +5207,13 @@ if not (course / "Media" / "Slope Angle Conjecture.ggb").exists():
                 data = data.replace(b"plantoir-verify-578", b"plantoir-verify-578-authoring")
             sketch.writestr(name, data)
     plant("Media/Slope Angle Conjecture.ggb", made.getvalue())
+# #691: the skill's 3D model example names two files in Media: cubes, made by
+# the code the build's own tests use.
+sys.path.insert(0, "scripts")
+import model_samples
+for name, data in (("phone-stand.stl", model_samples.binary_stl()), ("robot.glb", model_samples.glb())):
+    if not (course / "Media" / name).exists():
+        plant(f"Media/{name}", data)
 record.write_text("\n".join(planted) + "\n", encoding="utf-8")
 print(f"   planted {len(examples)} examples from the page-authoring skill")
 AUTHORPLANTS
@@ -6866,6 +6933,11 @@ claims = [
      lambda a, p: [spec.get("sketch") for spec in geogebra_specs(a)] == ["Media/Slope-Angle-Conjecture.ggb", None]
      and [line["text"] for line in geogebra_specs(a)[1].get("commands", [])] == ["f(x) = 2x + 1", "A = Point(f)"]
      and has_file("Media/Slope-Angle-Conjecture.ggb")),
+    ("file: phone-stand.stl", "two 3D models, one from a block and one named as a picture is, and what opens them, in the site's own copy (#691)",
+     lambda a, p: a.count('class="pl-figure pl-model"') == 2 and 'data-model-file="Media/phone-stand.stl"' in a
+     and 'data-model-file="Media/robot.glb"' in a and a.count('class="pl-model-open"') == 2
+     and has_file("Media/phone-stand.stl") and has_file("Media/robot.glb")
+     and has_file("static/three/plantoir-viewer.js") and has_file("static/three/LICENSE")),
     ("%% Tomorrow:", "a note only the teacher sees",
      lambda a, p: "Students see only this sentence." in a and "Tomorrow" not in p["full"]),
     ("title: Unit 3 Test Review", "publish: false keeps the page off the site",

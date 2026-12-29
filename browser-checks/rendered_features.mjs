@@ -76,6 +76,7 @@ const PROGRESS_WORDS = CONTRACT.myProgress.words
 const RESET_ICON = CONTRACT.geogebraFences.reset.icon
 const PHET = CONTRACT.phetFences
 const MUSIC = CONTRACT.musicFences
+const MODELS = CONTRACT.modelFences
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -1281,6 +1282,74 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
   if (!greyed) return { fail: "greyed controls: the simulation marked none in its list for screen readers, so nothing shows whether they stay off" }
   if (greyed.stopped !== greyed.all) return { fail: `greyed controls: a click got through to ${greyed.all - greyed.stopped} of the simulation's ${greyed.all} greyed controls (the policy its files are sent refuses PhET's onclick="return false")` }
   return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, ${greyed.all} greyed controls stayed off when clicked, PhET's credit line under it)` }
+}
+
+// 3D models (#691): opened by a real press, from the site's own files, turned
+// by the buttons under it, and what paper gets.
+ROW_CHECKS.model = async ({ page, record }) => {
+  const figures = page.locator("figure.pl-model[data-model]")
+  const count = await figures.count()
+  if (count !== 2) return { fail: `not placed: the Models page has ${count} models, not its 2` }
+  const ours = (path) => path.startsWith("/static/three/") || /\.(stl|glb)$/i.test(path)
+  const early = record.sitePaths.filter(ours)
+  if (early.length > 0) return { fail: `fetched before any press: ${early[0]}` }
+  for (let index = 0; index < count; index += 1) {
+    await figures.nth(index).locator(".pl-model-open").click({ timeout: 15000 })
+    const outcome = await waitInPage(page, (index) => {
+      const figure = document.querySelectorAll("figure.pl-model[data-model]")[index]
+      const message = figure?.querySelector(".pl-model-message")
+      if (message && !message.hidden) return { open: false, said: message.textContent }
+      const controls = figure?.querySelector(".pl-model-controls")
+      return figure?.querySelector(".pl-model-view canvas") && controls && !controls.hidden ? { open: true } : null
+    }, 30000, index)
+    if (!outcome || !outcome.open) return { fail: `did not open: model ${index + 1} said "${outcome?.said ?? "nothing"}"` }
+  }
+  const first = figures.first()
+  const canvas = first.locator(".pl-model-view canvas")
+  const look = async () => (await canvas.screenshot()).toString("base64")
+  const opened = await look()
+  let before = opened
+  for (const name of MODELS.page.controls) {
+    await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
+    const after = await look()
+    if (name === "reset") {
+      if (after !== opened) return { fail: "Reset did not put back what the model opened with" }
+    } else if (after === before) {
+      return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
+    }
+    // Zoom out undoes Zoom in, so each is judged against the press before it;
+    // one more turn keeps Reset from having nothing to do.
+    before = after
+    if (name === "zoomOut") await first.getByRole("button", { name: MODELS.words.site.turnLeft, exact: true }).click({ timeout: 15000 })
+  }
+  const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
+  if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
+  // Pressed, not only read: a link the site's own router takes goes to the
+  // file's address with the router's progress bar left on the page.
+  const where = page.url()
+  const coming = page.waitForEvent("download", { timeout: 15000 }).catch(() => null)
+  await first.locator(".pl-model-download a").click({ timeout: 15000 })
+  const download = await coming
+  const bars = await page.locator(".navigation-progress").count()
+  if (download === null || download.suggestedFilename() !== "Rendered Check Cube.stl" || bars > 0 || page.url() !== where) {
+    return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${page.url()}` }
+  }
+  await download.cancel()
+  await page.emulateMedia({ media: "print" })
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+  const paper = await page.evaluate(() => {
+    const seen = (one) => one !== null && getComputedStyle(one).display !== "none" && one.getClientRects().length > 0
+    return Array.from(document.querySelectorAll("figure.pl-model[data-model]")).map((figure) => ({
+      picture: seen(figure.querySelector(":scope > .pl-model-print")),
+      note: seen(figure.querySelector(".pl-model-print-note")) ? figure.querySelector(".pl-model-print-note").textContent : null,
+      buttons: Array.from(figure.querySelectorAll("button")).filter(seen).length,
+    }))
+  })
+  await page.emulateMedia({ media: null })
+  for (const [index, one] of paper.entries()) {
+    if (!one.picture || one.note !== MODELS.words.site.printNote || one.buttons > 0) return { fail: `on paper model ${index + 1} has ${one.picture ? "its picture" : "no picture"}, the note "${one.note}" and ${one.buttons} buttons` }
+  }
+  return { ok: "two models opened by a real press, a binary STL that begins with the word solid and a GLB named as a picture is, nothing fetched before; every button changes the picture and Reset puts it back; the download link downloads the file by its own name; both print as they stand" }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.

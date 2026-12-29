@@ -1,0 +1,191 @@
+// 3D models (#691). EVERY rule here is under .pl-model (the #454 B2 lesson):
+// a page with no model is not touched by a single declaration, on screen or
+// on paper.
+
+.pl-figure.pl-model {
+  text-align: left;
+
+  > figcaption {
+    margin: 0 0 0.5rem;
+    text-align: left;
+    font-style: normal;
+    color: var(--darkgray);
+  }
+
+  .pl-model-title {
+    display: block;
+    color: var(--dark);
+  }
+
+  .pl-model-description {
+    display: block;
+  }
+
+  .pl-model-card,
+  .pl-model-view {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    background: var(--light);
+    overflow: hidden;
+  }
+
+  .pl-model-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1.25rem 1rem;
+  }
+
+  .pl-model-picture {
+    display: block;
+    max-width: 100%;
+    max-height: var(--pl-model-height, 400px);
+    object-fit: contain;
+    margin: 0;
+    border-radius: 4px;
+  }
+
+  .pl-model-open,
+  .pl-model-control {
+    font: inherit;
+    border-radius: 6px;
+    border: 1px solid var(--secondary);
+    background: var(--light);
+    color: var(--secondary);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--secondary);
+      color: var(--light);
+    }
+
+    &:disabled {
+      cursor: progress;
+      opacity: 0.8;
+    }
+  }
+
+  .pl-model-open {
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+  }
+
+  // Room under the page's own height for the buttons, on a short window.
+  .pl-model-view {
+    height: min(var(--pl-model-height, 400px), 80vh);
+
+    &[hidden] {
+      display: none;
+    }
+
+    canvas {
+      display: block;
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+
+  // While it opens, the words take the button's place; once it is open the
+  // model takes the card's.
+  .pl-model-loading:empty {
+    display: none;
+  }
+
+  &.pl-model-opening .pl-model-open {
+    display: none;
+  }
+
+  &.pl-model-open-now .pl-model-card {
+    display: none;
+  }
+
+  .pl-model-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .pl-model-control {
+    padding: 0.35rem 0.75rem;
+    min-height: 2.25rem;
+  }
+
+  .pl-model-message {
+    margin: 0.5rem 0 0;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .pl-model-download {
+    margin: 0.5rem 0 0;
+  }
+
+  // Paper only.
+  .pl-model-print-note,
+  .pl-model-print {
+    display: none;
+  }
+}
+
+@media print {
+  .pl-figure.pl-model {
+    break-inside: avoid;
+
+    .pl-model-open,
+    .pl-model-loading,
+    .pl-model-message,
+    .pl-model-download,
+    .pl-model-controls,
+    .pl-model-view {
+      display: none !important;
+    }
+
+    > figcaption,
+    .pl-model-title {
+      color: #000;
+    }
+
+    .pl-model-card {
+      border: none;
+      padding: 0;
+      align-items: flex-start;
+    }
+
+    // Opened, it prints as it stands; unopened, the teacher's own picture.
+    .pl-model-print {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0;
+    }
+
+    &.pl-model-open-now:not(:has(> .pl-model-print)) .pl-model-card {
+      display: flex !important;
+    }
+
+    .pl-model-card:not(:has(.pl-model-picture)) {
+      display: none !important;
+    }
+
+    .pl-model-print-note {
+      display: block;
+      margin: 0.25rem 0 0;
+      font-size: 8pt;
+      color: #000;
+    }
+  }
+}
