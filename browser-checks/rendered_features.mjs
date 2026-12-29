@@ -1325,6 +1325,14 @@ function notMoved(before, after, right, down) {
   return null
 }
 
+// The same model in the same place, to within 2 px: the page may have been
+// scrolled between the two pictures, which can redraw every edge by one.
+function sameStanding(one, other) {
+  if (one.picture === other.picture) return true
+  if (one.model === null || other.model === null) return false
+  return ["wide", "tall", "right", "down"].every((name) => Math.abs(one.model[name] - other.model[name]) <= 2)
+}
+
 function notTurned(before, after) {
   if (after.model === null) return "nothing of it is in the picture"
   if (after.picture === before.picture) return "the picture did not change"
@@ -1380,7 +1388,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   const from = await scrolled()
   await hand.wheel(from > 100 ? -100 : 100)
   if (!await waitInPage(page, (from) => window.scrollY !== from, 5000, from)) return { fail: "a wheel over the model did not scroll the page" }
-  if ((await hand.look()).picture !== still.picture) return { fail: "a wheel over the model changed the model as it scrolled the page" }
+  if (!sameStanding(await hand.look(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
   return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" }
 }
 
@@ -1415,7 +1423,7 @@ ROW_CHECKS["model moved reset"] = async ({ page }) => {
   if (why !== null) return { fail: `the model was not moved, so there was nothing to put back: ${why}` }
   await hand.press("reset")
   const back = await hand.look()
-  if (back.picture !== opened.picture || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
+  if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
   return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
 }
 
