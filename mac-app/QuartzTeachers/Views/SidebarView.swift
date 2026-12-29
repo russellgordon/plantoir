@@ -2562,7 +2562,7 @@ struct SidebarView: View {
             }
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive, .reloadCourses,
              .courseReviseWithLocalAssistant,
-             .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .back, .forward, .reloadPage,
+             .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .drawACircuit, .back, .forward, .reloadPage,
              .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:

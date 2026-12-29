@@ -3520,6 +3520,16 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
+  "problemsTabKindCircuit": {
+   "label": "Circuit",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[17].label"
+   },
+   "windows": {
+    "label": "Circuit",
+    "say": "shared-rules#sectionProblems.kinds[17].label"
+   }
+  },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",
    "mac": {

@@ -102,6 +102,7 @@ nonisolated enum SubjectMenuRules {
         case openInBrowser
         /// Stop Showing Deployed Folder (#850).
         case stopShowingDeployedFolder
+        case drawACircuit
         case scheduleDeploy
         /// Change Deploy Time… (#525): the Schedule Deploy sheet, already
         /// holding the time that was set.
@@ -441,6 +442,10 @@ nonisolated enum SubjectMenuRules {
             // Stop writes nothing, so nothing holds it back.
             if situation.deployedFolderShown {
                 enabled.insert(.stopShowingDeployedFolder)
+            }
+            // #487: the drawing page is the preview's own server's.
+            if situation.previewIsShowing {
+                enabled.insert(.drawACircuit)
             }
             // Neither on a course kept for reference: nothing deploys from
             // one, and its section row's context menu offers neither — the

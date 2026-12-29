@@ -188,7 +188,8 @@ nonisolated enum PreviewStartPage {
     /// no query and no fragment — so `#plantoir-print=` is never replayed —
     /// or "" for the front page. Nil means ignore it and keep what was
     /// remembered: nothing (`nil`, `about:blank`), another site, another port
-    /// (a dead server's provisional address, measured: `http://localhost:1/…`).
+    /// (a dead server's provisional address, measured: `http://localhost:1/…`),
+    /// or the page for drawing a circuit (#487).
     ///
     /// `percentEncodedPath`, not `URL.path`, which DECODES.
     static func rememberedPath(page: URL?, previewRoot: URL) -> String? {
@@ -208,6 +209,10 @@ nonisolated enum PreviewStartPage {
             return nil
         }
         if pageParts.port != rootParts.port {
+            return nil
+        }
+        // The page a circuit is drawn on is no page of the site (#487).
+        if CircuitDrawing.isTheDrawingPage(page) {
             return nil
         }
         var path: String = pageParts.percentEncodedPath

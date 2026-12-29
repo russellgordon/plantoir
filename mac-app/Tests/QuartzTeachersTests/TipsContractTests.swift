@@ -400,7 +400,7 @@ final class TipsContractTests: XCTestCase {
     func testEveryPlaceIsReadyAsTheContractSays() throws {
         let place: [String: Any] = try XCTUnwrap(try TipsContractTests.subjectBlock()["place"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(place["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 14)
+        XCTAssertEqual(cases.count, 15)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let window: SubjectTips.Window = try TipsContractTests.window(try XCTUnwrap(testCase["given"] as? [String: Any]))

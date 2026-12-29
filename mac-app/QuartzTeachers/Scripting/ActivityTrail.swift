@@ -1873,6 +1873,9 @@ nonisolated enum ActivityTrail {
         case tipsTurnedOffOrOn = "tips turned off or on"
         /// The teacher chose Help ▸ Show Tips Again.
         case tipsShownAgain = "tips shown again"
+        /// Section ▸ Draw a Circuit put the simulator where the preview's
+        /// page was (#487). Nothing about the circuit.
+        case openedThePageForDrawingACircuit = "opened the page for drawing a circuit"
     }
 
     // MARK: - Stored properties

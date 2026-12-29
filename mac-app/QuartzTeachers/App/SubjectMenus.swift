@@ -300,6 +300,8 @@ struct SectionMenu: Commands {
             return DeployedFolderWording.menuItem
         case .stopShowingDeployedFolder:
             return DeployedFolderWording.stopMenuItem
+        case .drawACircuit:
+            return CircuitDrawing.menuItem
         case .publishClassForADate:
             return SubjectMenuLayout.titleSayingTheNoun(of: item, noun: noun)
         case .publishPages:
@@ -464,7 +466,7 @@ struct SectionMenu: Commands {
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
             switch item {
-            case .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder,
+            case .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .drawACircuit,
                  .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
                  .addClass,
                  .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:

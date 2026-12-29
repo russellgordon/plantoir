@@ -221,7 +221,6 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 | `tips` | #851 | no tips switch in Settings, and no Show Tips Again in the Help menu |
 | `github-pages` | #669 | the places a course deploys to are Cloudflare Pages, Netlify and a folder |
 | `music-notation` | #679 | nothing in `scripts/` or `patches/` draws or plays notation |
-| `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
 | `models-3d` | #691 | nothing in `scripts/` or `patches/` shows a 3D file |
 | `subject-music` | #852, #679 | `support/example_content` has no Music course |
 
@@ -232,6 +231,7 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
+| `circuits` | What students see; If it does not work | what the page says while a circuit opens and when it cannot be opened (`circuitFences.words.site`: `loading`, `couldNotLoad`); the row's own sentences, beyond file not found (`circuitFences.words.problems`); a circuit in a quiz's choice (`quizCallouts`, `circuitInAChoice`); the message when a circuit could not be saved (`circuitFences.drawingPage.notSaved`) (#487) |
 
 ## Named by the reviews, with no paragraph flagged
 

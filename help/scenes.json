@@ -2013,6 +2013,31 @@
    "windows": null,
    "raw": false
   },
+  "circuits-1": {
+   "page": "circuits",
+   "shows": "A circuit block as typed in Obsidian",
+   "labels": [
+    "file:",
+    "alt:"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A computer technology page of a ready-made course with one circuit block naming a circuit of our own making",
+   "windows": null,
+   "raw": false
+  },
+  "circuits-2": {
+   "page": "circuits",
+   "shows": "A circuit opened on the class website",
+   "labels": [
+    "Start over"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after the button is pressed",
+   "windows": null,
+   "raw": false
+  },
   "phet-1": {
    "page": "phet",
    "shows": "A phet block as typed in Obsidian",
