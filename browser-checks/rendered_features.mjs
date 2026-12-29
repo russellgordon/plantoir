@@ -1140,12 +1140,16 @@ ROW_CHECKS.music = async ({ page, record }) => {
 
 // A real press of Play: the player and the sounds from the site's own copy,
 // the drawing drawn again in place, a note lit, and Stop.
-ROW_CHECKS["music play"] = async ({ page, record }) => {
+ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_SOUNDS
   if (absent) return { skip: `no copy of the sounds on this Mac - ${absent}` }
   const fixture = ROWS.soundsFixture
   const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
   if (expectsIsolation() && !isolated) return { fail: `could not play where it must: the Music page is not cross-origin isolated on ${options.host}` }
+  // The one browser that has no Web Audio cannot play a tune: the press is
+  // left out there, by name (the director's reading of ruling 288.1).
+  const allowed = skipAllowed("rows", "music play", browserEngine)
+  if (allowed) return { allowed: skipWords(allowed) }
   const answered = []
   const listen = (response) => {
     const path = new URL(response.url()).pathname

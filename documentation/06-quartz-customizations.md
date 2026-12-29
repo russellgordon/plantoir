@@ -5476,6 +5476,13 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
+  - *288.1 as the director reads it for music, awaiting the owner's word, on a
+    PC, in WebKit only:* the `music play` row stops before the press, for the
+    same missing Web Audio: with no `AudioContext` the page says the tune could
+    not be played before it asks for the player or a sound (seen 2026-12-29 on
+    both hosts, while Edge played it). The page's isolation, the `music` row and
+    the rows every page carries are still judged there. The sabotages that need
+    the press (`music engine`, `music sound missing`) are left to Edge.
   - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
     WebKit fetches a sound past Playwright's router, so the own-host row cannot
     see one asked of another website there. Edge proves it on a PC, and Safari's
