@@ -57,6 +57,7 @@ public sealed class CopyAPageFullDiskUiTests
         {
             app.PressRowMenuItem("sidebar-" + CopyAPageDialogUiTests.Source, "Copy a Page from This Course…");
             app.ClickOnceShown("copyPagePicker", "the page picker");
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Big");
             Assert.True(Becomes(() => CopyAPageEscapeUiTests.ListIsDrawn(app)), "typing in the page picker drew no list");
             Keyboard.Type(VirtualKeyShort.DOWN);

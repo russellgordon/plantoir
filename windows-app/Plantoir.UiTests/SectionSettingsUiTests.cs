@@ -230,6 +230,17 @@ public class SectionSettingsUiTests
     private static double InView(DrivenApp app) =>
         app.Find("courseSettingsForm", "the Course Settings form").Patterns.Scroll.Pattern.VerticalViewSize.Value;
 
+    private static bool IsWhollyInTheForm(DrivenApp app)
+    {
+        var form = app.Find("courseSettingsForm", "the Course Settings form").BoundingRectangle;
+        var preview = Preview(app, 1).BoundingRectangle;
+        return !preview.IsEmpty && preview.Top >= form.Top && preview.Bottom <= form.Bottom;
+    }
+
+    /// <summary>For a failure only.</summary>
+    private static string WhereThePreviewIs(DrivenApp app) =>
+        $"it is at {Preview(app, 1).BoundingRectangle}, the form at {app.Find("courseSettingsForm", "the Course Settings form").BoundingRectangle}, the page {Down(app):0.0}% down";
+
     /// <summary>How far down the page is once it has stopped moving.</summary>
     private static double AtRest(DrivenApp app)
     {
@@ -257,7 +268,8 @@ public class SectionSettingsUiTests
             app.Window.Patterns.Window.Pattern.SetWindowVisualState(size);
             Eventually(() => app.Window.Patterns.Window.Pattern.WindowVisualState.Value == size, $"the window never became {size}");
             Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
-            Eventually(() => !Preview(app, 1).IsOffscreen, "Section 1's preview was never scrolled into view");
+            // All of it: one that is still on its way would be measured, and pointed at, where it is not.
+            Eventually(() => IsWhollyInTheForm(app), $"{size}: Section 1's preview was never scrolled into view: {WhereThePreviewIs(app)}");
             app.BringToFront();
             double top = AtRest(app), across = Across(app);
 
@@ -268,6 +280,7 @@ public class SectionSettingsUiTests
             Eventually(() => Down(app) < top, "a turn beside the row did not move the page");
             double down = AtRest(app), aTurn = top - down;
 
+            Assert.False(Preview(app, 1).IsOffscreen, $"{size}: a turn of {aTurn} took Section 1's preview out of sight: {WhereThePreviewIs(app)}");
             Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
             Mouse.Scroll(-1);
             Eventually(() => Down(app) > down, $"the page stayed at {down} and the row went from {across} to {Across(app)}");

@@ -83,6 +83,7 @@ public class CopyAPageEscapeUiTests
 
         var picker = app.Find("copyPagePicker", "the page picker");
         app.ClickMiddleOf(picker);
+        PickerHasTheKeyboard(app);
         Keyboard.Type("Big");
         Assert.True(Retry.WhileFalse(() => ListIsDrawn(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "typing in the page picker drew no list");

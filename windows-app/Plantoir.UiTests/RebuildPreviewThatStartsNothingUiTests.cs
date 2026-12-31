@@ -38,7 +38,7 @@ public class RebuildPreviewThatStartsNothingUiTests
         {
             EndToEnd.PressMenuBarItem(app, "Section", "sectionRebuildPreview");
             Assert.True(app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, TimeSpan.FromSeconds(90), except: Title),
-                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar);
+                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar + MenuBar.WhatWasLogged(app));
             Assert.Contains(ScriptRunner.FolderIsMissingAPiece, DrivenApp.TextsUnder(app.OpenDialog()!));
             MenuBar.CloseDialog(app);
             Assert.True(app.WaitAnsweringDialogs(() => MenuBar.Trail(app).Contains(Asked), TimeSpan.FromSeconds(30)),

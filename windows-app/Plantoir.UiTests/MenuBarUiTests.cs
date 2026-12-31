@@ -113,6 +113,23 @@ internal static class MenuBar
         catch (IOException) { return ""; }
     }
 
+    /// <summary>For a failure only: the last lines of the activity trail and of the app's own log, without their dates.</summary>
+    internal static string WhatWasLogged(DrivenApp app, int lines = 6)
+    {
+        string log = "";
+        try
+        {
+            using var stream = new FileStream(Path.Combine(app.StateDirectory, "startup.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            log = reader.ReadToEnd();
+        }
+        catch (IOException) { }
+        return $" The trail ends: {LastLines(Trail(app), lines)}. The log ends: {LastLines(log, lines)}.";
+    }
+
+    private static string LastLines(string text, int count) =>
+        string.Join(" / ", text.TrimEnd().Split('\n').TakeLast(count).Select(line => line.Trim()));
+
     /// <summary>Wait for the one open ContentDialog, or fail saying what was expected.</summary>
     public static AutomationElement Dialog(DrivenApp app, string what) =>
         Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
@@ -121,7 +138,9 @@ internal static class MenuBar
     /// <summary>Close the open dialog by its Close button and wait for it to go.</summary>
     public static void CloseDialog(DrivenApp app)
     {
-        var dialog = app.OpenDialog() ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
+        // One look at a dialog that is still opening may find none of its buttons.
+        var dialog = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result
+                     ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the dialog would not close");
     }

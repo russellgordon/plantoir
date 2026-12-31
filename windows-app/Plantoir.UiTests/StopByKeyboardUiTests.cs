@@ -265,7 +265,7 @@ public class StopByKeyboardUiTests
         ticked.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
         AssertGone(app, "Stop Deploy");
         AssertCancelled(app, "Stop Deploy");
-        Assert.False(AskedSetting(app), "Stop Deploy with Don't ask again ticked left the question on");
+        DrivenApp.Until(() => !AskedSetting(app), "Stop Deploy with Don't ask again ticked left the question on");
         string line = StopQuestionWording.TrailLine(StopQuestion.Deploy, false, StopQuestionChangedFrom.DontAskAgain);
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), DrivenApp.LongEnough).Result,
                     $"the trail has no \"{line}\"");
@@ -454,6 +454,8 @@ public class StopByKeyboardUiTests
                 // A fresh Escape, after the release, is the question's Cancel as before.
                 Press(app, VirtualKeyShort.ESCAPE);
                 AssertGone(app, "Escape after a held Escape");
+                // Off the screen before the window has its place back: an Escape in between is nobody's.
+                AssertStillDeploying(app, "Escape on the question a held Escape opened");
             }
         }
         Assert.True(closedBy.Count == 0, $"a held Escape opened the question and its repeats closed it (repeats after {string.Join(", ", closedBy)} ms)");

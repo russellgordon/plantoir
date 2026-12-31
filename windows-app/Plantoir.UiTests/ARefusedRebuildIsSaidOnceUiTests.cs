@@ -30,7 +30,7 @@ public class ARefusedRebuildIsSaidOnceUiTests
         {
             EndToEnd.PressMenuBarItem(app, "Section", "sectionRebuildPreview");
             Assert.True(app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, DrivenApp.LongEnough, except: Title),
-                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar);
+                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar + MenuBar.WhatWasLogged(app));
             // The menu has its answer while the dialog is still up: nobody waits on the OK.
             DrivenApp.Until(() => MenuBar.Trail(app).Contains(Ended), "the menu was not answered while the dialog was up");
             MenuBar.CloseDialog(app);

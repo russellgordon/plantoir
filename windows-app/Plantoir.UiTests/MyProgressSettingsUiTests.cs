@@ -65,6 +65,24 @@ public class MyProgressSettingsUiTests
                + $"the marked row's box is there: {app.FindOrNull(Field, TimeSpan.Zero) is not null}; {WhereTheListStands(app)}";
     }
 
+    private static bool TheBoxHasTheKeyboard(DrivenApp app) =>
+        app.IsThere(Field) && app.Find(Field, Field).Properties.HasKeyboardFocus.Value;
+
+    /// <summary>
+    /// Held for a moment: a − that takes the keyboard does so as it goes down,
+    /// and the row typed in is then saved before − takes it away again. The end
+    /// is the same, so only the press shows it.
+    /// </summary>
+    private static void PressMinusAndSeeTheRowKeepTheKeyboard(DrivenApp app)
+    {
+        AutomationElement remove = app.ShowInCourseSettings("removeSuccessCriteriaHeading", "− under the headings");
+        app.BringToFront();
+        Mouse.MoveTo(DrivenApp.MiddleOf(remove, app.Window.BoundingRectangle));
+        Mouse.Down(MouseButton.Left);
+        try { DrivenApp.StaysSo(() => TheBoxHasTheKeyboard(app), "− took the keyboard from the row being typed in"); }
+        finally { Mouse.Up(MouseButton.Left); }
+    }
+
     private static AutomationElement Row(DrivenApp app, string heading) => app.Find("successCriteriaHeading:" + heading, heading);
 
     /// <summary>The group is far down a long form: a click is made only once what it is on has been scrolled to.</summary>
@@ -147,10 +165,9 @@ public class MyProgressSettingsUiTests
         Mouse.Down(MouseButton.Left);
         try
         {
-            Wait.UntilInputIsProcessed();
-            Retry.WhileTrue(() => app.FindOrNull(Field, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true, TimeSpan.FromSeconds(2));
+            DrivenApp.Until(() => !TheBoxHasTheKeyboard(app), "the box kept the keyboard while another row was held down");
+            DrivenApp.StaysSo(() => app.IsThere(Field) && InTheFile(app) == """["A","B","C"]""", "the edit ended before the button was let go");
             Assert.Equal("Z", app.Find(Field, Field).AsTextBox().Text);
-            Assert.Equal("""["A","B","C"]""", InTheFile(app));
         }
         finally { Mouse.Up(MouseButton.Left); }
         FileHolds(app, """["B","C","Z"]""", "after the click");
@@ -278,7 +295,7 @@ public class MyProgressSettingsUiTests
             Click(app, "addSuccessCriteriaHeading");
             Type(app, "Not kept");
             if (byEscape) Keyboard.Type(VirtualKeyShort.ESCAPE);
-            else Click(app, "removeSuccessCriteriaHeading");
+            else PressMinusAndSeeTheRowKeepTheKeyboard(app);
             Assert.True(Retry.WhileFalse(() => app.FindOrNull(Field, TimeSpan.Zero) is null, Patience).Result, "the new row stayed");
             Assert.Equal("absent", InTheFile(app));
         }
