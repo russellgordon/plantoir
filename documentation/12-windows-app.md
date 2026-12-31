@@ -14543,9 +14543,9 @@ says: 0, 1 or 2.
 
 **wrangler's tree is read from the lockfile npm wrote beside the prefix
 install** (`runtime\wrangler\package-lock.json`), after `npm ls --all`
-agrees with it. Rejected: verify.sh's copy-into-an-empty-project. In the
-image wrangler is a global install whose dependencies sit inside its own
-folder, so a copy carries them. Here they are hoisted beside it, so a copy of
+agrees with it. The image has been
+read the same way since 2026-12-31, when its wrangler stopped being a global
+install. Rejected: a copy in an empty project. The dependencies are hoisted beside it, so a copy of
 the package alone would make npm resolve them again from the registry, at
 today's newest versions, and audit a tree nobody installed.
 

@@ -70,11 +70,12 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 
 # Pre-install dependencies inside the image so npm install does not run over slow 9P mounts
 #
-# Four packages are moved past the versions v4.5.0's lockfile names (#1066,
-# #1119), three
+# Five packages are moved past the versions v4.5.0's lockfile names (#1066,
+# #1119, #667), four
 # because npm audit found high and critical advisories in those versions:
-# ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.1
-# (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0), and cross-spawn, under
+# ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.4
+# (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0, and four more of 2026-12-30, the
+# last two fixed in 8.23.4), and cross-spawn, under
 # foreground-child (^7.0.0, locked 7.0.6), to exactly 7.1.2 by an override
 # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, fixed in
 # 7.1.1). Those two are in range of what asks for them, so nothing else in the
@@ -89,14 +90,20 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 # pages in this image. Not 9.2.1, the oldest that asks for parse5 8.1: it
 # drops a "<" that ends a piece of HTML. What changes in a built site:
 # documentation/02-docker-image.md, "Re-run 2026-12-23 for #1119".
-# Each package has its own `npm ls`, which fails the image build if
+# The fifth is js-yaml (GHSA-2xrw-5p2q-h55j, #667), in the tree twice, each
+# moved inside the range that asks for it: Quartz's own (^4.1.0, locked 4.1.0),
+# to exactly 4.3.3, and gray-matter's (^3.13.1, locked 3.14.1), to exactly
+# 3.15.3 by an override.
+# Each version has its own `npm ls`, which fails the image build if
 # that package resolves another version: one `npm ls` naming both exits 0
 # when EITHER matches (npm's ls fails only when no argument matches), so it
 # would let one of them drift unnoticed (#1066 review).
 RUN cd /opt/quartz \
- && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2 \
+ && npm pkg set dependencies.ws=8.23.4 dependencies.js-yaml=4.3.3 overrides.cross-spawn=7.1.2 overrides.gray-matter.js-yaml=3.15.3 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2 \
  && npm install --no-audit \
- && npm ls ws@8.23.1 \
+ && npm ls ws@8.23.4 \
+ && npm ls js-yaml@4.3.3 \
+ && npm ls js-yaml@3.15.3 \
  && npm ls cross-spawn@7.1.2 \
  && npm ls parse5@8.1.1 \
  && npm ls hast-util-raw@9.2.2 \
@@ -361,7 +368,18 @@ COPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt
 # pins -> wrangler carries why. Moved to 4.171.1 (#1066, published
 # 2026-12-07): 4.156.0's miniflare pins ws 8.21.0 exactly, which has a high
 # advisory (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); 4.171.1's pins ws 8.23.1.
-RUN npm install -g wrangler@4.171.1 && npm cache clean --force
+# That one has four high advisories of its own (2026-12-30, #667), and every
+# wrangler up to 4.177.0, the newest that day, still pins it. So wrangler is
+# installed in a project of its own, /opt/wrangler, whose package.json overrides
+# ws to exactly 8.23.4: `npm install -g` reads no overrides. It is the shape
+# Windows' runtime has always had, and it leaves a lockfile for the npm audit.
+# When a wrangler pins ws 8.23.4 or later itself, the override can go.
+RUN mkdir -p /opt/wrangler && cd /opt/wrangler \
+ && echo '{"name":"plantoir-wrangler","private":true,"overrides":{"ws":"8.23.4"}}' > package.json \
+ && npm install --no-audit --save-exact wrangler@4.171.1 \
+ && npm ls ws@8.23.4 \
+ && ln -s /opt/wrangler/node_modules/.bin/wrangler /usr/bin/wrangler \
+ && npm cache clean --force
 
 # Tunes drawn from a page's ```abc fence at BUILD time, and played in the
 # student's browser (#679): abcjs 6.7.2 and linkedom 0.18.15 (the document
