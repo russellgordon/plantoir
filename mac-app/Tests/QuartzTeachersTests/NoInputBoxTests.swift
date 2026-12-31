@@ -236,6 +236,11 @@ final class NoInputBoxTests: XCTestCase {
         let contract: [String: Any] = try XCTUnwrap(try NoInputBoxTests.rules()["deployWithNoSheet"] as? [String: Any])
         XCTAssertEqual(DeployWithNoSheetWording.title, contract["title"] as? String)
         XCTAssertEqual(DeployWithNoSheetWording.says, contract["says"] as? [String])
+        // Ruling 340, 9a: the one form.
+        XCTAssertEqual(
+            DeployWithNoSheetWording.says.last,
+            "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."
+        )
     }
 
     /// A deploy says so in its panel, with the details closed.

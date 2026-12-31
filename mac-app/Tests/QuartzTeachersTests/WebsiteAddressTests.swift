@@ -106,6 +106,8 @@ final class WebsiteAddressTests: XCTestCase {
         XCTAssertEqual(WebsiteAddressWording.addressLabel, words["addressLabel"] as? String)
         XCTAssertEqual(WebsiteAddressWording.addressSuffix, words["addressSuffix"] as? String)
         XCTAssertEqual(WebsiteAddressWording.addressCannotBeUsed, words["addressCannotBeUsed"] as? String)
+        // Ruling 340, 2a: the comma, in both sentences of the sheet.
+        XCTAssertEqual(WebsiteAddressWording.addressCannotBeUsed, "Use only lowercase letters, numbers, and hyphens.")
         XCTAssertEqual(
             WebsiteAddressWording.addressNote(address: "maple-ics3u"),
             filled(try XCTUnwrap(words["addressNote"] as? String), address: "maple-ics3u")

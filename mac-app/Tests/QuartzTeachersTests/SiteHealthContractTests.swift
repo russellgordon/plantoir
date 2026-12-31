@@ -28,6 +28,37 @@ final class SiteHealthContractTests: XCTestCase {
         siteHealth = try XCTUnwrap(all["siteHealth"] as? [String: Any])
     }
 
+    /// Ruling 340, 4a: an assistant is given a circuit's faults a line each,
+    /// under the sentence. A check not named there keeps its one paragraph.
+    func testACircuitsFaultsAreALineEachInAnAssistantsAnswer() throws {
+        let rule: [String: Any] = try XCTUnwrap(siteHealth["detailUnderItsSentence"] as? [String: Any])
+        XCTAssertEqual(rule["checks"] as? [String], ["circuitsNotReady"])
+        var wasTried: Bool = false
+        for check in try XCTUnwrap(siteHealth["checks"] as? [[String: Any]])
+        where check["name"] as? String == "circuitsNotReady" {
+            for one in try XCTUnwrap(check["cases"] as? [[String: Any]]) {
+                let sentence: String = try XCTUnwrap(one["sentence"] as? String)
+                let detail: String = try XCTUnwrap(one["detail"] as? String)
+                XCTAssertTrue(detail.hasPrefix("Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n"))
+                XCTAssertEqual(try answer(naming: "circuitsNotReady", sentence, detail), "Done.\n\n\(sentence)\n\n\(detail)")
+                wasTried = true
+            }
+        }
+        XCTAssertTrue(wasTried)
+        XCTAssertEqual(try answer(naming: "mediaFolderMissing", "One.", "Two."), "Done.\n\nOne. Two.")
+    }
+
+    /// What an assistant is told after a build that found this one problem.
+    private func answer(naming name: String, _ sentence: String, _ detail: String) throws -> String {
+        let finding: [String: Any] = [
+            "name": name, "sentence": sentence, "detail": detail, "fixable": false, "course": "SNC2D", "section": 2,
+        ]
+        let line: String = String(decoding: try JSONSerialization.data(withJSONObject: finding), as: UTF8.self)
+        let runner: ScriptRunner = ScriptRunner()
+        runner.receiveOutput(SiteHealthFinding.markerPrefix + " " + line + "\n")
+        return SiteHealthFinding.appending(to: "Done.", from: runner)
+    }
+
     /// `siteHealth.linksIntoHiddenPages.cases` through the mac's own reader of
     /// the same question, `AssistSectionGraph.linksIntoHiddenPages` — the one
     /// check_section answers with (#333). The build's reader runs the same

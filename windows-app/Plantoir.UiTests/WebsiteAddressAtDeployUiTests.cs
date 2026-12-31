@@ -83,6 +83,7 @@ public sealed class WebsiteAddressAtDeployUiTests
         Part(dialog, "CloseButton").AsButton().Invoke();
         DrivenApp.Until(() => app.OpenDialog() is null && app.Find("deployButton", "the Deploy button").IsEnabled, "Cancel did not give Deploy back");
         Assert.DoesNotContain($"started deploy.ps1 {Code} 1", MenuBar.Trail(app));
+        Assert.Contains($"{Code}/1 · asked for the website address before deploying — Cancel", MenuBar.Trail(app));
 
         PressDeploy(app);
         dialog = TheDialog(app);
@@ -98,6 +99,7 @@ public sealed class WebsiteAddressAtDeployUiTests
         string typed = "";
         bool cameWhole = Retry.WhileFalse(() => (typed = TextNow(answered)) == "Quillfeather|maple-uiaddr", DrivenApp.LongEnough).Result;
         Assert.True(cameWhole, $"the script was not answered with the last name and the address; it kept \"{typed}\"");
+        Assert.Contains($"{Code}/1 · asked for the website address before deploying — Deploy", MenuBar.Trail(app));
         Assert.DoesNotContain("maple", MenuBar.Trail(app));
         Assert.DoesNotContain("Quillfeather", MenuBar.Trail(app));
     }

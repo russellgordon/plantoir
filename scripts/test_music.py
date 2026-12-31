@@ -425,6 +425,18 @@ class KindTests(unittest.TestCase):
                                            form["course"], form["section"])
                 self.assertIn("\n".join(printed), outputs)
 
+    def test_the_table_where_only_text_can_be_shown(self):
+        """Ruling 340, 7a: the lines as built, a bar between the two columns."""
+        forms = [case for case in contracts.section("shared-rules", "keptDownloads", "stop", "cases") if "text" in case]
+        self.assertEqual([form["kind"] for form in forms], [music.KIND])
+        form = forms[0]
+        blocks = form["text"].split("\n\n")
+        self.assertEqual(blocks[-1].split("\n")[0], "Sound | Page")
+        printed = music.stop_lines({"stop": {"reason": form["reason"], "missing": form["missing"]}},
+                                   form["course"], form["section"])
+        self.assertEqual([line.strip() for line in printed],
+                         ["❌ " + blocks[0]] + blocks[1:-1] + blocks[-1].split("\n"))
+
     def test_the_credit_links_the_licence_the_sound_set_names(self):
         # The sound set's README at the pinned commit names "Creative Commons
         # Attribution 3.0 license" and links the United States port.

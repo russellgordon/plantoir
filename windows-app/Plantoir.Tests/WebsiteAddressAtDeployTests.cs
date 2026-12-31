@@ -245,6 +245,33 @@ public sealed class WebsiteAddressAtDeployTests : IDisposable
         Assert.Contains("workspacePath, buildReason, givenAtDeploy);", deploy);
     }
 
+    // MARK: - Functions: the record
+
+    /// <summary>Ruling 340, 1a: one line for the dialog, with the button pressed (<c>websiteAddress.trail</c>).</summary>
+    [Fact]
+    public void TheRecordSaysWhichButtonAnsweredTheDialog()
+    {
+        JsonNode trail = Rules["trail"]!;
+        JsonArray cases = trail["cases"]!.AsArray();
+        Assert.Equal(4, cases.Count);
+        foreach (JsonNode? row in cases)
+        {
+            var asks = new WebsiteAddressAtDeploy(row!["sheet"]!.ToString() == "atDeploy", true, "");
+            Assert.Equal(row["line"]!.ToString(), asks.AnsweredLine(row["pressed"]!.ToString() == "deployButton"));
+        }
+        Assert.Equal(trail["event"]!.ToString(), ActivityTrail.KeyFor(ActivityTrail.Event.WebsiteAddressAskedAtDeploy));
+    }
+
+    /// <summary>Written when the dialog is answered, before anything else can end the deploy.</summary>
+    [Fact]
+    public void TheRecordIsWrittenAsSoonAsTheDialogIsAnswered()
+    {
+        string view = View("SectionDetailView.xaml.cs");
+        int shown = view.IndexOf("ShowDialogSafelyAsync(dialog), ContentDialogResult.None);\n            ActivityTrail.Note(ActivityTrail.Event.WebsiteAddressAskedAtDeploy,", StringComparison.Ordinal);
+        Assert.True(shown > 0, "the line is not written straight after the dialog");
+        Assert.Contains("asks.AnsweredLine(pressed == ContentDialogResult.Primary), _course.Code, _sectionNumber);", view);
+    }
+
     // MARK: - Functions: the dialog, read from the source
 
     [Fact]

@@ -169,6 +169,32 @@ class WordTests(unittest.TestCase):
                 self.assertEqual(made.sentence, case["sentence"])
                 self.assertEqual(made.detail, case["detail"])
 
+    def test_the_finding_says_what_students_see_and_gives_each_fault_a_line(self):
+        """Ruling 340, 4a, as page forty-seven draws it; a console says the
+        same lines, each indented."""
+        table = {entry["name"]: entry for entry in contracts.section("shared-rules", "siteHealth", "checks")}
+        case = table["circuitsNotReady"]["cases"][1]
+        made = site_health.circuit_finding({"circuit_problems": case["circuits"]}, "SNC2D", 2, table)
+        self.assertEqual(made.sentence, "2 problems with circuits in SNC2D Section 2 need fixing.")
+        paragraphs = [
+            "Until a circuit can be shown, students see its block’s lines as you wrote them.",
+            "“Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the "
+            "page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct "
+            "its name on the page.",
+            "“Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the "
+            "file, such as “file: RC charging.txt”."]
+        self.assertEqual(made.detail.split("\n\n"), paragraphs)
+        said = []
+        site_health.announce([made], printer=said.append)
+        self.assertEqual(said[2:5], ["   " + paragraph for paragraph in paragraphs])
+
+    def test_the_three_phrases_he_kept(self):
+        """Ruling 340, 3a: no change."""
+        site = rules("words", "site")
+        self.assertEqual(site["loading"], "Opening the circuit…")
+        self.assertEqual(site["couldNotLoad"], "This circuit couldn’t be opened. Check the connection, then try again.")
+        self.assertEqual(site["untitled"], "A circuit to try.")
+
     def test_the_kind_is_a_section_problem_kind(self):
         kinds = section_problems.kinds()
         self.assertEqual(kinds["circuitsNotReady"]["label"], "Circuit")

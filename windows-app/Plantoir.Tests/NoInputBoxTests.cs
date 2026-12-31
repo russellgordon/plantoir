@@ -163,6 +163,8 @@ public sealed class NoInputBoxTests : IDisposable
         var says = new List<string>();
         foreach (JsonNode? paragraph in words["says"]!.AsArray()) says.Add((string)paragraph!);
         Assert.Equal(string.Join("\n\n", says), runner.FailureExplanation);
+        // Ruling 340, 9a: the one form.
+        Assert.EndsWith("\n\nChoose Deploy again. If it happens again, choose Report a Problem… from the Help menu.", runner.FailureExplanation);
         Assert.Contains($"OutcomeWentWrong(\"{(string)words["title"]!}\", _runner.FailureExplanation)", AppSource("TaskProgressView.xaml.cs"));
         // The Mac's words, and not the question's name, which is a script's own.
         string trail = File.ReadAllText(_trailPath);
