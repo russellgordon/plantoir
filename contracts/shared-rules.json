@@ -32458,6 +32458,11 @@
       "chooseNewTitle": "Choose a New Website Address for Section {section}",
       "takenTitle": "Choose Another Website Address",
       "takenExplanation": "Someone else on Netlify already uses {address}.netlify.app. Adding your school’s initials usually makes it unique.",
+      "takenSteps": [
+        "Add a number suffix (such as -01, pre-filled below).",
+        "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+        "Use only lowercase letters, numbers, and hyphens."
+      ],
       "lastNameLabel": "Last name",
       "lastNameNote": "Asked once, then remembered.",
       "addressLabel": "Website address",
@@ -32496,6 +32501,7 @@
         "moment": "addressTaken",
         "title": "takenTitle",
         "explanation": "takenExplanation",
+        "steps": "takenSteps",
         "fields": [
           "address"
         ],
@@ -32503,7 +32509,7 @@
         "defaultButton": "useButton"
       }
     ],
-    "sheetsHow": "Each value but `moment` and `fields` is a key of `words`. Escape is cancelButton, Return is defaultButton. A sheet shown before anything starts has Cancel; one shown while a deploy waits has Stop Deploying. `lastName` is there only when lastName.askedWhen says so. defaultButton is grey until the address is canBeUsed and, when the last name is asked, until a letter is left of it (lastName.rule).",
+    "sheetsHow": "`steps`, where a sheet has them, are the three suggestions, in order, between the explanation and the box. Each value but `moment` and `fields` is a key of `words`. Escape is cancelButton, Return is defaultButton. A sheet shown before anything starts has Cancel; one shown while a deploy waits has Stop Deploying. `lastName` is there only when lastName.askedWhen says so. defaultButton is grey until the address is canBeUsed and, when the last name is asked, until a letter is left of it (lastName.rule).",
     "whenItIsAsked": {
       "rule": "At Deploy, when Netlify is among the section's SAVED destinations, first or additional, and the section has no Netlify website on record: a deploy would read none (undo.netlifyRecordCases). Once for a section.",
       "order": "After every refusal the deploy makes itself, so a deploy that will be refused asks nothing; before the question about classes dated later (classesDatedLater), because that one can hide pages and nothing may be changed before a Cancel; and before a preview is stopped. Cancel deploys nothing and changes nothing.",
@@ -32630,6 +32636,22 @@
         "state": "cannotBeUsed"
       }
     ],
+    "nameAlreadyInUse": {
+      "rule": "Ruling 316 (Russell, 2026-12-30), over ruling 127 for this sheet only: on every service where a deploy finds the website's name already in use, the sheet offers the three suggestions for fixing it, and its buttons are words.stopButton (Escape) and words.useButton (Return).",
+      "services": [
+        {
+          "service": "netlify",
+          "question": "siteNameConflict",
+          "sheet": "websiteAddress.sheets, addressTaken"
+        },
+        {
+          "service": "github_pages",
+          "question": "repositoryNameConflict",
+          "sheet": "githubPages.nameTaken.sheet"
+        }
+      ],
+      "notCloudflarePages": "deploy.py never asks for another name there: a Pages project of that name in the teacher's account is used again (ensure_pages_project)."
+    },
     "duringADeploy": {
       "held": "The last name and the address chosen at Deploy are typed when the script asks teacherSurname, whichever destination asks it, and siteName. Neither is ever on the activity trail or in a log.",
       "websiteDeleted": "siteName when no address was chosen at Deploy: the website on record was deleted at Netlify. The box holds the line's `suggested`.",
@@ -73057,9 +73079,9 @@
         ],
         "fieldLabel": "Website address",
         "fieldHolds": "the `suggested` of the line",
-        "button": "Continue",
-        "cancelButton": "Cancel",
-        "approved": "title, explanation, fieldLabel and both buttons are page forty-one's drawing 7c. The page left the steps out: these are the Netlify sheet's, with -2 for -01, not yet confirmed."
+        "button": "Use This Address",
+        "cancelButton": "Stop Deploying",
+        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying sends q."
       }
     },
     "undoDeploy": {
@@ -73093,7 +73115,7 @@
       "words.caption for New Course is the page's Course Settings line",
       "progress: every line but waiting (page forty-one, 5a)",
       "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
-      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
+      "nameTaken.question",
       "undoDeploy.exitCodes 5 has no approved sentence of its own"
     ]
   }

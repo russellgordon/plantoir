@@ -88,7 +88,25 @@ class TheSheets(unittest.TestCase):
             for part in ("title", "explanation", "cancelButton", "defaultButton"):
                 self.assertIn(sheet[part], words, sheet["moment"])
                 used.add(sheet[part])
+            if "steps" in sheet:
+                self.assertIn(sheet["steps"], words, sheet["moment"])
+                used.add(sheet["steps"])
         self.assertEqual(words, used)
+
+    def test_a_name_in_use_has_the_same_sheet_on_every_service(self):
+        """Ruling 316: three suggestions, Stop Deploying and Use This Address,
+        each naming the ending its own question fills in."""
+        words = RULES["words"]
+        taken = [sheet for sheet in RULES["sheets"] if sheet["moment"] == "addressTaken"][0]
+        github = contracts.section("shared-rules", "githubPages", "nameTaken", "sheet")
+        for steps, stop, use, ending in (
+                (words[taken["steps"]], words[taken["cancelButton"]], words[taken["defaultButton"]], "-01"),
+                (github["steps"], github["cancelButton"], github["button"],
+                 deploy.another_repository_name(["ics3u"]).removeprefix("ics3u"))):
+            self.assertEqual((3, "Stop Deploying", "Use This Address"), (len(steps), stop, use))
+            self.assertIn(f"such as {ending},", steps[0])
+        self.assertEqual({name for name in QUESTIONS if name.endswith("NameConflict")},
+                         {row["question"] for row in RULES["nameAlreadyInUse"]["services"]})
 
     def test_the_rows_whose_answer_may_be_held(self):
         held = {name for name, row in QUESTIONS.items() if "alreadyHeld" in row}
