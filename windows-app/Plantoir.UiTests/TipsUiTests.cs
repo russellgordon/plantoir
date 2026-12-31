@@ -186,7 +186,7 @@ public class TipsUiTests
         app.SelectSection(CoverageTabUiTests.Code, 1);
         WaitForTip(app, covers);
 
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
 
         WaitUntilGone(app, covers);
         WaitForTip(app, TipOf("tipsCanBeTurnedOff"));
@@ -265,7 +265,7 @@ public class TipsUiTests
 
         Assert.InRange(TopOf(app, units), top - 4, top + 4);
         Assert.DoesNotContain(TipTrail.Closed(units, withItsButton: false), MenuBar.Trail(app));
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        app.ClickOnceShown("courseTabPlanning", "the Planning tab");
         WaitUntilGone(app, units);
         WaitForTip(app, TipOf("tipsCanBeTurnedOff"));
     });

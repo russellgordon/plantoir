@@ -69,7 +69,7 @@ public class GettingReadyUiTests
             // The banner, once the copy has outlasted its one-second delay.
             bool bannerShown = Retry.WhileFalse(() =>
                     app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyTitle),
-                TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(bannerShown && (app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyMessage)),
                 "the banner never said the folder was being got ready");
         }

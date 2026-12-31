@@ -210,12 +210,12 @@ public sealed class FullCloudflareAccountUiTests : IDisposable
         Assert.False(app.Find("deleteAnOldWebsiteButton", "Delete an Old Website…").IsEnabled, "there is nothing to delete");
 
         // Written to a file in a test's run, never opened.
-        app.ClickMiddleOf(app.Find("openCloudflareButton", "Open Cloudflare"));
+        app.ClickOnceShown("openCloudflareButton", "Open Cloudflare");
         string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
         Until(() => File.ReadAllText(opened).Trim() == Full["message"]!["openCloudflareAddress"]!.ToString(), "Open Cloudflare opened something else, or nothing");
         Assert.True(TheMessageShows(app), "Open Cloudflare took the message away");
 
-        app.ClickMiddleOf(app.Find("fullAccountDoneButton", "Done"));
+        app.ClickOnceShown("fullAccountDoneButton", "Done");
         Until(() => !Shows(app, "taskTitle") && !Shows(app, "fullAccountDoneButton"), "Done left the message up");
         DeployAndBeRefused(app);
         Assert.Equal(0, TimesAsked);

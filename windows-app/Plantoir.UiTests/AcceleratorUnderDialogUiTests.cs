@@ -69,7 +69,7 @@ public class AcceleratorUnderDialogUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         var desktop = app.Window.Automation.GetDesktop();
 
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));       // F2 renames the SELECTED course
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");       // F2 renames the SELECTED course
 
         // ---- The positive control: no dialog up, each key arrives, and what it opens is shut.
         foreach (string key in Pressed)

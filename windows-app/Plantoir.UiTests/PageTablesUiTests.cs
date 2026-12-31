@@ -87,7 +87,7 @@ public class PageTablesUiTests
             }
             catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.Now - started < TimeSpan.FromSeconds(30))
             {
-                MenuBar.Close();
+                MenuBar.Close(app);
                 Thread.Sleep(500);
             }
         }

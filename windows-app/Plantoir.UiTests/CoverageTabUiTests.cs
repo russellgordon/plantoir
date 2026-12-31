@@ -98,6 +98,20 @@ public class CoverageTabUiTests
     private static void WaitToShow(DrivenApp app, string id) =>
         Assert.True(Retry.WhileFalse(() => Showing(app, id), Patience).Result, $"{id} never showed");
 
+    /// <summary>
+    /// Whether the map shows, its tab pressed when it does not. Asked again and
+    /// again: a section's page may be made anew just after it opened, and one
+    /// look then says that the OLD page shows the map.
+    /// </summary>
+    /// <param name="presses">How often the tab was pressed: more than once is printed, as the page may then have gone back to Website.</param>
+    private static bool TheMapShows(DrivenApp app, ref int presses)
+    {
+        if (Showing(app, "coverageLine-asOf")) return true;
+        if (++presses > 1) Console.WriteLine($"The Coverage tab is pressed {presses} times before the map shows.");
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
+        return Showing(app, "coverageLine-asOf");
+    }
+
     private static string TrailOf(DrivenApp app)
     {
         string path = Path.Combine(app.StateDirectory, "Logs", "activity.txt");
@@ -183,7 +197,7 @@ public class CoverageTabUiTests
             Assert.DoesNotContain("previewWebView", FocusedAndAbove(app));
         }
 
-        app.ClickMiddleOf(app.Find("coverageWebView", "the map"));
+        app.ClickOnceShown("coverageWebView", "the map");
         Assert.True(Retry.WhileFalse(() => TrailOf(app).Contains("did not open A9.9 from the Coverage tab: ", StringComparison.Ordinal), Patience).Result,
                     "the click was never told");
         // On a PC without Obsidian the tab says so in a line of its own instead.
@@ -193,7 +207,7 @@ public class CoverageTabUiTests
             Assert.Equal(CoverageTabWording.Sentence("pageGone", code: "A9.9"), app.Find("coverageClickLine", "why nothing opened").Name);
         }
 
-        app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+        app.ClickOnceShown("sectionTabWebsite", "the Website tab");
         Assert.True(Retry.WhileFalse(() => !Showing(app, "coverageLine-asOf"), Patience).Result, "the map's lines stay over Website");
     }
 
@@ -209,7 +223,7 @@ public class CoverageTabUiTests
         using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMapThatIsUpToDate);
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         WaitToShow(app, "coverageLine-asOf");
         string Caution() => app.FindOrNull("coverageCaution", TimeSpan.FromMilliseconds(200)) is { IsOffscreen: false } line ? line.Name : "";
         // Long enough for the walk that would have said something: the map loads after it is asked for.
@@ -222,17 +236,17 @@ public class CoverageTabUiTests
         app.Find("remove:Shared folders (all sections)", "the minus under the shared folders").AsButton().Invoke();
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
         string expected = CoverageTabWording.Sentence("cautionLabel") + ": " + CoverageTabWording.Sentence("settingsChangedSince");
-        Assert.True(Retry.WhileFalse(() => Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
+        int presses = 0;
+        Assert.True(Retry.WhileFalse(() => TheMapShows(app, ref presses) && Caution() == expected, Patience).Result, $"the caution reads \"{Caution()}\"");
 
         EndToEnd.PressEditItemOnceLit(app, "editUndo", "Undo");
         // An Undo shows where its step was made (UndoResultShown): here the course's settings.
         app.Find("row:Shared folders (all sections):Concepts", "the shared folder Concepts, put back");
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        if (!Showing(app, "coverageLine-asOf")) app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
-        Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf") && Caution() == "", Patience).Result, $"after Undo the caution reads \"{Caution()}\"");
+        presses = 0;
+        Assert.True(Retry.WhileFalse(() => TheMapShows(app, ref presses) && Caution() == "", Patience).Result, $"after Undo the map {(Showing(app, "coverageLine-asOf") ? "shows" : "does not show")} and the caution reads \"{Caution()}\"");
     }
 
     /// <summary>
@@ -246,7 +260,7 @@ public class CoverageTabUiTests
         using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         WaitToShow(app, "coverageLine-asOf");
         WaitToShow(app, "coverageWebView");
 
@@ -280,7 +294,7 @@ public class CoverageTabUiTests
         using var app = new DrivenApp(WithACurriculum);
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         WaitToShow(app, "coverageInsteadTitle");
         Assert.Equal(CoverageTabWording.Sentence("emptyTitle"), app.Find("coverageInsteadTitle", "the empty tab's title").Name);
         Assert.Equal(CoverageTabWording.Sentence("emptyDescription"), app.Find("coverageInsteadDescription", "the empty tab's words").Name);
@@ -336,7 +350,7 @@ public class CoverageTabUiTests
     {
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         WaitToShow(app, "coverageLine-asOf");
         // A build that goes on, and has not come to its map.
         File.WriteAllText(Path.Combine(app.WorkspacePath, "preview.ps1"),
@@ -367,7 +381,7 @@ public class CoverageTabUiTests
         using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
         app.SelectSection(Code, 1);
         WaitToShow(app, "sectionTabCoverage");
-        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        app.ClickOnceShown("sectionTabCoverage", "the Coverage tab");
         WaitToShow(app, "coverageLine-asOf");
 
         string launcher = Path.Combine(app.WorkspacePath, "preview.ps1");

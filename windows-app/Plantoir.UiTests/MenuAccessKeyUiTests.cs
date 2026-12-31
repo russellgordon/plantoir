@@ -85,15 +85,15 @@ public class MenuAccessKeyUiTests
         app.BringToFront();
         AltAnd('l');
         Assert.Equal("Add Class…", TheMenuShows(app, "classesAddClass", "Alt+L").Name);
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
 
         app.SelectCourse(CourseFixtures.Club);
         app.BringToFront();
         AltAnd('m');
         Assert.Equal("Add Meeting…", TheMenuShows(app, "classesAddClass", "Alt+M in a club").Name);
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     [UiFact]
@@ -105,8 +105,8 @@ public class MenuAccessKeyUiTests
         AltAnd('s');
         TheMenuShows(app, "sectionDeploy", "Alt+S");
         WindowPicture.IfAsked(app.Window, "access-keys-section");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>With a section selected, in every menu and in Open Recent's own: a letter is beside the row it presses, and a greyed row has none.</summary>
@@ -129,10 +129,10 @@ public class MenuAccessKeyUiTests
             {
                 Keyboard.Type(char.ToLowerInvariant(MenuAccessKeys.For("fileOpenRecent")[0]));
                 EachRowHasItsLetter(app, TheMenuShows(app, "openRecentClearMenu", "Open Recent's letter"), "Open Recent");
-                MenuBar.Close();
+                MenuBar.Close(app);
             }
-            MenuBar.Close();
-            MenuBar.Close();
+            MenuBar.Close(app);
+            MenuBar.Close(app);
         }
     }
 
@@ -147,8 +147,8 @@ public class MenuAccessKeyUiTests
         AutomationElement keepACopy = TheMenuShows(app, "courseKeepACopy", "Alt+C");
         Assert.True(keepACopy.IsEnabled, "Keep a Copy for Reference… was greyed, so its letter was not looked at");
         EachRowHasItsLetter(app, keepACopy, "Course");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>
@@ -217,7 +217,7 @@ public class MenuAccessKeyUiTests
         // The same letter with Alt alone does open it.
         AltAnd('e');
         TheMenuShows(app, "editUndo", "Alt+E");
-        MenuBar.Close();
+        MenuBar.Close(app);
     }
 
     /// <summary>
@@ -253,8 +253,8 @@ public class MenuAccessKeyUiTests
         // top-level element of the process too (#770).
         var windows = AcceleratorUnderDialogUiTests.OwnWindows(app);
         Assert.True(windows.Count == 1, $"Plantoir has {windows.Count} windows, not one: New Window's letter was not kept by the dialog");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>Alt held for a click, as on Preview (#514), then let go: the next letter is typed, not taken by the menus.</summary>

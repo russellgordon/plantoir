@@ -81,7 +81,7 @@ public class ReferenceGroupsUiTests
     private static List<string> LiveInTheCourseMenu(DrivenApp app, params string[] ids)
     {
         app.BringToFront();
-        AutomationElement top = app.Window.FindFirstDescendant(cf => cf.ByName("Course").And(cf.ByControlType(ControlType.MenuItem)))!;
+        AutomationElement top = MenuBar.Menu(app, "Course");
         top.Patterns.ExpandCollapse.Pattern.Expand();
         var live = new List<string>();
         foreach (string id in ids)
@@ -125,7 +125,7 @@ public class ReferenceGroupsUiTests
     /// </summary>
     private static void SelectTheRow(DrivenApp app, string automationId, string what)
     {
-        app.ClickMiddleOf(app.Find(automationId, what));
+        app.ClickOnceShown(automationId, what);
         Assert.True(Becomes(() => app.FindOrNull(automationId, TimeSpan.Zero)?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true),
                     $"a click on {what} did not select it");
         Assert.True(Becomes(() => app.FindOrNull(automationId, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true),
@@ -177,9 +177,9 @@ public class ReferenceGroupsUiTests
         string course = "sidebar-MPM2D-2025", group = "referenceGroup-" + id;
 
         // A click: the group's own two items are live, a course's are not.
-        app.ClickMiddleOf(app.Find(course, "a course's row"));
+        app.ClickOnceShown(course, "a course's row");
         Assert.True(Becomes(() => !ShowsNothingSelected(app)), "the course was never selected");
-        app.ClickMiddleOf(app.Find(group, "the group's row"));
+        app.ClickOnceShown(group, "the group's row");
         Assert.True(Becomes(() => ShowsNothingSelected(app)), "a selected group does not show \"Select a Course or Section\"");
         Assert.Equal(["courseRenameGroup", "courseRemoveGroup"], LiveInTheCourseMenu(app, GroupAndCourseItems));
 
@@ -225,10 +225,10 @@ public class ReferenceGroupsUiTests
     {
         using var app = new DrivenApp(WriteCourses);
         string[] aCourses = ["courseSetSchoolYear", "courseMoveToGroup", "courseBackUpNow", "courseRemoveCourse"];
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U-2025", "a course's row"));
+        app.ClickOnceShown("sidebar-ICS3U-2025", "a course's row");
         Assert.True(Becomes(() => !ShowsNothingSelected(app)), "the course was never selected");
 
-        app.ClickMiddleOf(app.Find("referenceGroup", "the shelf's heading"));
+        app.ClickOnceShown("referenceGroup", "the shelf's heading");
         Assert.True(Becomes(() => app.Find("sidebar-ICS3U-2025", "a course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault),
                     "a click on a heading took the highlight from the selected course");
         Assert.False(ShowsNothingSelected(app), "a click on a heading closed the open page");
@@ -266,14 +266,14 @@ public class ReferenceGroupsUiTests
         string id = MakeAGroup(app, "From colleagues");
         bool MinusIs(bool enabled) => Becomes(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled);
 
-        app.ClickMiddleOf(app.Find("referenceYear-2025", "the school year's row"));
+        app.ClickOnceShown("referenceYear-2025", "the school year's row");
         // The click has landed first: − may be grey already.
         Assert.True(Becomes(() => app.Find("referenceYear-2025", "the school year's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault),
                     "the school year's row was not selected");
         Assert.True(MinusIs(false), "− is offered on a school year's own group");
         Keyboard.Type(VirtualKeyShort.F2);
 
-        app.ClickMiddleOf(app.Find("referenceGroup-" + id, "the group's row"));
+        app.ClickOnceShown("referenceGroup-" + id, "the group's row");
         Assert.True(app.OpenDialog() is null, "F2 opened a dialog on a school year's own group");
         Assert.True(MinusIs(true), "− is grey on a group the teacher made");
         Keyboard.Type(VirtualKeyShort.F2);

@@ -137,8 +137,7 @@ public class PlanTableUiTests
             _output.WriteLine($"tab {press}: focus on {at?.ControlType} \"{at?.Name}\" ({id})");
             Assert.False(id.StartsWith("sectionVerbPlanSort"), $"Tab reached the sort header {id} before the table");
             CopyAPageEscapeUiTests.Front(app);
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Thread.Sleep(250);
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
         }
         Assert.True(FocusIsIn(app, table), "Tab never put the focus on the plan's table");
     }
@@ -228,7 +227,7 @@ public class PlanTableUiTests
 
         // A picture of the plan as it first appears, the table holding the
         // focus, for judging how that focus is drawn (doc 12).
-        Thread.Sleep(500);
+        DrivenApp.Until(() => FocusIsIn(app, table), "the table did not take the focus when the plan appeared");
         try { FlaUI.Core.Capturing.Capture.Element(app.Window).ToFile(Path.Combine(Path.GetTempPath(), "plantoir-548-plan.png")); }
         catch (Exception error) { _output.WriteLine("no picture: " + error.Message); }
 
@@ -313,10 +312,18 @@ public class PlanTableUiTests
         var window = app.Window;
         int before = window.BoundingRectangle.Height;
         window.Patterns.Transform.Pattern.Resize(window.BoundingRectangle.Width, 300);
-        Retry.WhileFalse(() => window.BoundingRectangle.Height != before, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200));
-        Thread.Sleep(800);
+        Retry.WhileFalse(() => window.BoundingRectangle.Height != before, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100));   // not one already at its smallest
+        DrivenApp.AtRest(() => window.BoundingRectangle.Height, "the window's height");
+        // The plan is laid out after the window: it comes to fit, and goes on fitting.
+        bool ItAllFits() { AssertItAllFits(app, table); return window.BoundingRectangle.Height <= before || table.BoundingRectangle.Height > tableBefore; }
+        DrivenApp.Until(ItAllFits, "the plan never came to fit the window's new size, or its table did not grow with it");
+        // A plan that does not fit is an answer here, not a look to be taken again.
+        bool ItStillFits() { try { return ItAllFits(); } catch (Xunit.Sdk.XunitException) { return false; } }
+        DrivenApp.StaysSo(ItStillFits, "the plan did not go on fitting the window's new size");
         AssertItAllFits(app, table);
         int tableAfter = table.BoundingRectangle.Height;
+        if (window.BoundingRectangle.Height == before)
+            Console.WriteLine($"PlanTable: the window was already at its smallest ({before}), so its change of size was NOT checked on this run.");
         _output.WriteLine($"window {before} -> {window.BoundingRectangle.Height} epx tall; table {tableBefore} -> {tableAfter}");
         Assert.True(window.BoundingRectangle.Height <= before || tableAfter > tableBefore,
                     $"the window grew ({before} -> {window.BoundingRectangle.Height}) and the table did not ({tableBefore} -> {tableAfter})");
