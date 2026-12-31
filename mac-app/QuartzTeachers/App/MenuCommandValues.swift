@@ -76,6 +76,11 @@ struct SectionSiteCommands: Equatable {
     var deployedFolderReady: Bool = false
     var deployedFolderShown: Bool = false
 
+    /// Check Website (#1233): there is a website to check, and it is being
+    /// checked now.
+    var hasWebsiteToCheck: Bool = false
+    var websiteCheckIsRunning: Bool = false
+
     /// The assistant's functions (#457 batch B): one of them is running on
     /// this section.
     var verbIsRunning: Bool = false
@@ -122,6 +127,8 @@ enum MenuSituation {
             situation.deployedFolderReady = site.deployedFolderReady
             situation.deployedFolderShown = site.deployedFolderShown
             situation.verbIsRunning = site.verbIsRunning
+            situation.hasWebsiteToCheck = site.hasWebsiteToCheck
+            situation.websiteCheckIsRunning = site.websiteCheckIsRunning
         }
         if let previewController {
             situation.previewIsShowing = true

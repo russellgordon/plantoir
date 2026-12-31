@@ -103,6 +103,11 @@ targets:
       - path: ../contracts
         type: folder
         buildPhase: resources
+      # What the website check runs on a page (#1233): one copy for both
+      # apps and for browser-checks/rendered_features.mjs.
+      - path: ../website-check
+        type: folder
+        buildPhase: resources
       - path: ../setup.bat
         buildPhase: resources
       - path: ../preview.bat

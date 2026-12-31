@@ -1,0 +1,653 @@
+{
+ "note": "Small saved pages for the website check's judgements (contracts/shared-rules.json -> websiteCheck.judged, #1233), run by both apps' own tests in a web view in no window. Each `body` goes inside <article> in <body>, after a <head> naming ./postscript.js, which is there and does nothing. `files` are served beside the page, any other address answers 404. `videoHostAnswers` is what the test's stand-in for YouTube or Vimeo answers: nothing here goes to the internet. `runsOutOfTime`: the page never settles, and the test gives it a second or two. `expect` is every item the page holds, by outcome. `couldNotBeChecked`, where given, is whether the page as a whole counts as one that could not be checked.",
+ "cases": [
+  {
+   "name": "a diagram drawn",
+   "body": "<pre><code class=\"mermaid\"><svg aria-roledescription=\"pie\"><g></g><g><text>Rocks</text></g></svg></code></pre>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "diagram",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a diagram with a typing mistake",
+   "body": "<pre><code class=\"mermaid\"><svg aria-roledescription=\"error\"><g><text>Syntax error</text></g></svg></code></pre>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "diagram",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a diagram whose drawing file is missing",
+   "body": "<pre><code class=\"mermaid\">graph TD</code></pre>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "diagram",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a diagram that is only late",
+   "body": "<pre><code class=\"mermaid\">graph TD</code></pre>",
+   "files": {
+    "static/mermaid/mermaid.min.js": "0"
+   },
+   "filesBase64": {},
+   "runsOutOfTime": true,
+   "expect": [
+    {
+     "kind": "diagram",
+     "number": 1,
+     "outcome": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "a graph drawn",
+   "body": "<div class=\"pl-figure pl-plot\"><svg><path class=\"line\" d=\"M0 0L1 1L2 4\"></path></svg></div>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "graph",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a graph whose drawing file is missing",
+   "body": "<div class=\"pl-figure pl-plot\"></div>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "graph",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a sketch that opens and is drawn on",
+   "body": "<figure class=\"pl-figure pl-geogebra\" data-geogebra='{\"commands\":[]}'><button class=\"pl-geogebra-open\">Open</button><div class=\"pl-geogebra-applet\"></div><p class=\"pl-geogebra-message\" hidden></p><script>document.querySelector(\".pl-geogebra-open\").onclick = () => { const f = document.querySelector(\".pl-geogebra\"); const c = document.createElement(\"canvas\"); c.width = 300; c.height = 200; f.querySelector(\".pl-geogebra-applet\").append(c); f.classList.add(\"pl-geogebra-loaded\"); requestAnimationFrame(() => { const p = c.getContext(\"2d\"); p.fillStyle = \"white\"; p.fillRect(0, 0, 300, 200); p.fillStyle = \"blue\"; p.fillRect(20, 20, 60, 60);  f.dataset.geogebraCommands = \"ran\" }) }</script></figure>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "sketch",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a sketch the page says could not be opened",
+   "body": "<figure class=\"pl-figure pl-geogebra\" data-geogebra='{\"commands\":[]}'><button class=\"pl-geogebra-open\">Open</button><div class=\"pl-geogebra-applet\"></div><p class=\"pl-geogebra-message\" hidden></p><script>document.querySelector(\".pl-geogebra-open\").onclick = () => { const f = document.querySelector(\".pl-geogebra\"); const m = f.querySelector(\".pl-geogebra-message\"); m.hidden = false; m.textContent = \"This could not be opened.\" }</script></figure>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "sketch",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a sketch with a line GeoGebra refused",
+   "body": "<figure class=\"pl-figure pl-geogebra\" data-geogebra='{\"commands\":[{\"line\":2,\"text\":\"Cirle(A, 3)\"}]}'><button class=\"pl-geogebra-open\">Open</button><div class=\"pl-geogebra-applet\"></div><p class=\"pl-geogebra-message\" hidden></p><script>document.querySelector(\".pl-geogebra-open\").onclick = () => { const f = document.querySelector(\".pl-geogebra\"); const c = document.createElement(\"canvas\"); c.width = 300; c.height = 200; f.querySelector(\".pl-geogebra-applet\").append(c); f.classList.add(\"pl-geogebra-loaded\"); requestAnimationFrame(() => { const p = c.getContext(\"2d\"); p.fillStyle = \"white\"; p.fillRect(0, 0, 300, 200); p.fillStyle = \"blue\"; p.fillRect(20, 20, 60, 60); const l = document.createElement(\"ul\"); l.className = \"pl-geogebra-lines\"; l.innerHTML = \"<li>Line 2</li>\"; f.append(l); f.dataset.geogebraCommands = \"ran\" }) }</script></figure>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "sketch",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "sketchLine",
+     "number": 1,
+     "outcome": "broken",
+     "line": 2,
+     "text": "Cirle(A, 3)"
+    }
+   ]
+  },
+  {
+   "name": "a simulation that starts, by the drawing clock",
+   "body": "<figure class=\"pl-figure pl-phet\"><button class=\"pl-phet-open\">Open</button><p class=\"pl-phet-message\" hidden></p></figure><script>document.querySelector(\".pl-phet-open\").onclick = () => { const f = document.querySelector(\".pl-phet\"); const w = document.createElement(\"iframe\"); w.src = \"./sim.html\"; f.append(w); f.classList.add(\"pl-phet-loaded\") }</script>",
+   "files": {
+    "sim.html": "<!doctype html><script>const sim = { isConstructionCompleteProperty: { value: false }, frameCounter: 0 }; window.phet = { joist: { sim } }; const step = () => { sim.isConstructionCompleteProperty.value = true; sim.frameCounter += 1; requestAnimationFrame(step) }; requestAnimationFrame(step)</script>"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "simulation",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a simulation the page says could not be opened",
+   "body": "<figure class=\"pl-figure pl-phet\"><button class=\"pl-phet-open\">Open</button><p class=\"pl-phet-message\" hidden></p></figure><script>document.querySelector(\".pl-phet-open\").onclick = () => { const f = document.querySelector(\".pl-phet\"); const m = f.querySelector(\".pl-phet-message\"); m.hidden = false; m.textContent = \"This could not be opened.\" }</script>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "simulation",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a self-check question that answers",
+   "body": "<div class=\"plantoir-quiz\" data-quiz='{\"answer\":1}'><input type=\"radio\" class=\"plantoir-quiz-input\"><button class=\"plantoir-quiz-check\">Check</button><p class=\"plantoir-quiz-feedback\" hidden></p></div><script>document.querySelector(\".plantoir-quiz-check\").onclick = () => { const f = document.querySelector(\".plantoir-quiz-feedback\"); f.hidden = false; f.textContent = \"Not quite.\" }</script>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "question",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a self-check question that does not know its answer",
+   "body": "<div class=\"plantoir-quiz\" data-quiz='{}'><input type=\"radio\" class=\"plantoir-quiz-input\"><button class=\"plantoir-quiz-check\">Check</button><p class=\"plantoir-quiz-feedback\" hidden></p></div><script>document.querySelector(\".plantoir-quiz-check\").onclick = () => { const f = document.querySelector(\".plantoir-quiz-feedback\"); f.hidden = false; f.textContent = \"Not quite.\" }</script>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "question",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "mathematics shown",
+   "body": "<span class=\"katex\">A</span>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "mathematics",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "mathematics with a mistake",
+   "body": "<span class=\"katex-error\">\\frac{1</span>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "mathematics",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "Python that starts",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"python\"></div>",
+   "files": {
+    "static/pyodide/pyodide.mjs": "x",
+    "static/pyodide/pyodide.asm.mjs": "x",
+    "static/pyodide/pyodide.asm.wasm": "x",
+    "static/pyodide/python_stdlib.zip": "x",
+    "static/pyodide/pyodide-lock.json": "x",
+    "static/pyodide/plantoir-worker.js": "postMessage({ type: \"ready\" })"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "ok",
+     "language": "python"
+    }
+   ]
+  },
+  {
+   "name": "Python with a file missing",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"python\"></div>",
+   "files": {
+    "static/pyodide/pyodide.mjs": "x",
+    "static/pyodide/pyodide.asm.mjs": "x",
+    "static/pyodide/python_stdlib.zip": "x",
+    "static/pyodide/pyodide-lock.json": "x",
+    "static/pyodide/plantoir-worker.js": "0"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "broken",
+     "language": "python"
+    }
+   ]
+  },
+  {
+   "name": "Python that stops as it starts",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"python\"></div>",
+   "files": {
+    "static/pyodide/pyodide.mjs": "x",
+    "static/pyodide/pyodide.asm.mjs": "x",
+    "static/pyodide/pyodide.asm.wasm": "x",
+    "static/pyodide/python_stdlib.zip": "x",
+    "static/pyodide/pyodide-lock.json": "x",
+    "static/pyodide/plantoir-worker.js": "postMessage({ type: \"fail\" })"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "broken",
+     "language": "python"
+    }
+   ]
+  },
+  {
+   "name": "Python on a slow connection",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"python\"></div>",
+   "files": {
+    "static/pyodide/pyodide.mjs": "x",
+    "static/pyodide/pyodide.asm.mjs": "x",
+    "static/pyodide/pyodide.asm.wasm": "x",
+    "static/pyodide/python_stdlib.zip": "x",
+    "static/pyodide/pyodide-lock.json": "x",
+    "static/pyodide/plantoir-worker.js": "0"
+   },
+   "filesBase64": {},
+   "runsOutOfTime": true,
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "unknown",
+     "language": "python"
+    }
+   ]
+  },
+  {
+   "name": "Swift that starts",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"swift\" data-runner-wasm=\"static/swift/a.wasm\"></div>",
+   "files": {
+    "static/swift/plantoir-swift-worker.js": "postMessage({ type: \"ready\" })"
+   },
+   "filesBase64": {
+    "static/swift/a.wasm": "AGFzbQEAAAA="
+   },
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "ok",
+     "language": "swift"
+    }
+   ]
+  },
+  {
+   "name": "Swift with its program missing",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"swift\" data-runner-wasm=\"static/swift/a.wasm\"></div>",
+   "files": {
+    "static/swift/plantoir-swift-worker.js": "postMessage({ type: \"ready\" })"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "broken",
+     "language": "swift"
+    }
+   ]
+  },
+  {
+   "name": "a picture shown",
+   "body": "<img src=\"./dot.png\">",
+   "files": {},
+   "filesBase64": {
+    "dot.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   },
+   "expect": [
+    {
+     "kind": "picture",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a picture missing",
+   "body": "<img src=\"./gone.png\">",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "picture",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a video that is there",
+   "body": "<iframe class=\"external-embed plantoir-video youtube\" src=\"./player/76979871\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/76979871.html": "<!doctype html><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 200,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "youtube"
+    }
+   ]
+  },
+  {
+   "name": "a video that is gone",
+   "body": "<iframe class=\"external-embed plantoir-video youtube\" src=\"./player/76979871\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/76979871.html": "<!doctype html><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "broken",
+     "host": "youtube"
+    }
+   ]
+  },
+  {
+   "name": "a private video its player has",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/76979871\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/76979871.html": "<!doctype html><script>window.playerConfig = {}</script><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 403,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a private video its player does not have",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/76979871\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {},
+   "filesBase64": {},
+   "videoHostAnswers": 403,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "broken",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a video whose player does not say",
+   "body": "<iframe class=\"external-embed plantoir-video youtube\" src=\"./player/76979871\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/76979871.html": "<!doctype html><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 401,
+   "runsOutOfTime": true,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "youtube"
+    }
+   ]
+  },
+  {
+   "name": "nothing that runs",
+   "body": "<p>Area</p>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [],
+   "couldNotBeChecked": true
+  },
+  {
+   "name": "Swift that starts, beside a program the build could not prepare",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"swift\" data-runner-unready=\"notCompiled\"></div><div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"swift\" data-runner-wasm=\"static/swift/a.wasm\"></div>",
+   "files": {
+    "static/swift/plantoir-swift-worker.js": "postMessage({ type: \"ready\" })"
+   },
+   "filesBase64": {
+    "static/swift/a.wasm": "AGFzbQEAAAA="
+   },
+   "expect": [
+    {
+     "kind": "code",
+     "number": 1,
+     "outcome": "ok",
+     "language": "swift"
+    }
+   ]
+  },
+  {
+   "name": "only a Swift program the build could not prepare",
+   "body": "<div class=\"plantoir-runner plantoir-runner-live\" data-runner-language=\"swift\" data-runner-unready=\"notCompiled\"></div>",
+   "files": {},
+   "filesBase64": {},
+   "couldNotBeChecked": false,
+   "expect": []
+  },
+  {
+   "name": "a self-check question beside one the build could not make ready",
+   "body": "<div class=\"plantoir-quiz\" data-quiz-kind=\"notReady\" data-quiz-problem=\"noAnswer\"><p>This question can't be checked on this site yet.</p></div><div class=\"plantoir-quiz\" data-quiz='{\"answer\":1}'><input type=\"radio\" class=\"plantoir-quiz-input\"><button class=\"plantoir-quiz-check\">Check</button><p class=\"plantoir-quiz-feedback\" hidden></p></div><script>document.querySelector(\".plantoir-quiz-check\").onclick = () => { const f = document.querySelector(\".plantoir-quiz-feedback\"); f.hidden = false; f.textContent = \"Not quite.\" }</script>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "question",
+     "number": 2,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "only a self-check question the build could not make ready",
+   "body": "<div class=\"plantoir-quiz\" data-quiz-kind=\"notReady\" data-quiz-problem=\"noAnswer\"><p>This question can't be checked on this site yet.</p></div>",
+   "files": {},
+   "filesBase64": {},
+   "couldNotBeChecked": false,
+   "expect": []
+  },
+  {
+   "name": "two graphs far down the page, each drawn when it is seen",
+   "body": "<div style=\"height: 3000px\"></div><figure class=\"pl-figure pl-functionplot\"><div class=\"pl-plot\" style=\"height: 300px\"></div></figure><div style=\"height: 3000px\"></div><figure class=\"pl-figure pl-functionplot\"><div class=\"pl-plot\" style=\"height: 300px\"></div></figure><script>const seen = new IntersectionObserver((entries) => { for (const entry of entries) { if (entry.isIntersecting) { seen.unobserve(entry.target); entry.target.querySelector(\".pl-plot\").innerHTML = '<svg><path class=\"line\" d=\"M0 0L1 1L2 4\"></path></svg>' } } }, { threshold: 0.1 }); for (const figure of document.querySelectorAll(\"figure.pl-functionplot\")) seen.observe(figure)</script>",
+   "files": {
+    "static/function-plot/function-plot.js": "0"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "graph",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "graph",
+     "number": 2,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a graph in a closed callout, drawn when it is seen",
+   "body": "<div class=\"callout is-collapsible is-collapsed\" style=\"overflow: clip; height: 30px\"><div class=\"callout-title\">Answer</div><div class=\"callout-content\" style=\"padding-top: 60px\"><figure class=\"pl-figure pl-functionplot\"><div class=\"pl-plot\" style=\"height: 300px\"></div></figure></div></div><script>addEventListener(\"load\", () => { const c = document.querySelector(\".callout\"); c.querySelector(\".callout-title\").onclick = () => { c.classList.toggle(\"is-collapsed\"); c.style.height = c.classList.contains(\"is-collapsed\") ? \"30px\" : \"auto\" } })</script><script>const seen = new IntersectionObserver((entries) => { for (const entry of entries) { if (entry.isIntersecting) { seen.unobserve(entry.target); entry.target.querySelector(\".pl-plot\").innerHTML = '<svg><path class=\"line\" d=\"M0 0L1 1L2 4\"></path></svg>' } } }, { threshold: 0.1 }); for (const figure of document.querySelectorAll(\"figure.pl-functionplot\")) seen.observe(figure)</script>",
+   "files": {
+    "static/function-plot/function-plot.js": "0"
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "graph",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "an unlisted Vimeo video that its public address does not own to",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?h=abcdef1234&amp;dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {}</script><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a Vimeo video that its owner has made private",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 2, video: {id: 123456789}, request: {lang: \"en\"}}</script><div class=\"player\"></div>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "broken",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a Vimeo video that asks for a password first",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 4, video: {id: 123456789}, request: {lang: \"en\"}}</script><div class=\"player\"></div>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "an unlisted Vimeo video, as its player describes it",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html><script>window.playerConfig = {view: 1, video: {id: 123456789, title: \"Mitosis\", privacy: \"unlisted\"}, request: {files: {hls: {}}}}</script><video></video>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "ok",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a Vimeo video that is gone, by its player's word",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?h=abcdef1234&amp;dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {},
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "broken",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "a Vimeo video whose public address says no and whose player does not say",
+   "body": "<iframe class=\"external-embed plantoir-video vimeo\" src=\"./player/123456789?h=abcdef1234&amp;dnt=1\" loading=\"lazy\" width=\"600\" height=\"300\"></iframe>",
+   "files": {
+    "player/123456789.html": "<!doctype html>"
+   },
+   "filesBase64": {},
+   "videoHostAnswers": 404,
+   "runsOutOfTime": true,
+   "expect": [
+    {
+     "kind": "video",
+     "number": 1,
+     "outcome": "unknown",
+     "host": "vimeo"
+    }
+   ]
+  },
+  {
+   "name": "the picture on a sketch's card is not the teacher's",
+   "body": "<img src=\"./dot.png\"><figure class=\"pl-figure pl-geogebra\" data-geogebra='{\"commands\":[]}'><img src=\"./gone.png\"><button class=\"pl-geogebra-open\">Open</button><div class=\"pl-geogebra-applet\"></div><p class=\"pl-geogebra-message\" hidden></p><script>document.querySelector(\".pl-geogebra-open\").onclick = () => { const f = document.querySelector(\".pl-geogebra\"); const c = document.createElement(\"canvas\"); c.width = 300; c.height = 200; f.querySelector(\".pl-geogebra-applet\").append(c); f.classList.add(\"pl-geogebra-loaded\"); requestAnimationFrame(() => { const p = c.getContext(\"2d\"); p.fillStyle = \"white\"; p.fillRect(0, 0, 300, 200); p.fillStyle = \"blue\"; p.fillRect(20, 20, 60, 60);  f.dataset.geogebraCommands = \"ran\" }) }</script></figure>",
+   "files": {},
+   "filesBase64": {
+    "dot.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   },
+   "expect": [
+    {
+     "kind": "picture",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "sketch",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  }
+ ]
+}

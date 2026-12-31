@@ -159,6 +159,22 @@ nonisolated enum FixWithAssistant {
         "filesTooLargeForCloudflare",
     ]
 
+    /// The website check's kinds (`sectionProblems.kinds` whose `from` is
+    /// check, #1233): cleared by a deploy, to whichever host, and the check
+    /// after it.
+    static let websiteCheckKinds: Set<String> = [
+        "sketchNotOpenOnTheWebsite",
+        "sketchLineNotUnderstood",
+        "simulationNotStartedOnTheWebsite",
+        "codeNotStartedOnTheWebsite",
+        "diagramNotDrawnOnTheWebsite",
+        "graphNotDrawnOnTheWebsite",
+        "questionNotAnsweredOnTheWebsite",
+        "mathematicsNotShownOnTheWebsite",
+        "pictureMissingOnTheWebsite",
+        "videoNotLoadedOnTheWebsite",
+    ]
+
     /// The skill that knows each kind (`fixWith.skillForKind`); every other
     /// kind gets `otherwiseSkill`.
     static let skillForKind: [String: String] = [
@@ -169,6 +185,13 @@ nonisolated enum FixWithAssistant {
         "quizzesNotReady": "plantoir-quizzes",
         "quizzesReadDifferently": "plantoir-quizzes",
         "printPdfNotFound": "plantoir-printing",
+        "sketchNotOpenOnTheWebsite": "plantoir-math-graphs",
+        "sketchLineNotUnderstood": "plantoir-math-graphs",
+        "diagramNotDrawnOnTheWebsite": "plantoir-math-graphs",
+        "graphNotDrawnOnTheWebsite": "plantoir-math-graphs",
+        "mathematicsNotShownOnTheWebsite": "plantoir-math-graphs",
+        "codeNotStartedOnTheWebsite": "plantoir-runnable-code",
+        "questionNotAnsweredOnTheWebsite": "plantoir-quizzes",
     ]
 
     static let otherwiseSkill: String = "plantoir-page-authoring"
@@ -206,6 +229,9 @@ nonisolated enum FixWithAssistant {
 
     static let closingBoth: String =
         "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears."
+
+    static let closingDeployAgain: String =
+        "When you are done, deploy Section {section} again so its Problems tab clears."
 
     /// What a button that cannot be pressed tells VoiceOver
     /// (`fixWith.notEnabledHelp`, proposed from Windows with #736; #776).
@@ -326,18 +352,40 @@ nonisolated enum FixWithAssistant {
         return "courses/\(courseCode)/\(place).md"
     }
 
+    /// What found `rows`: the website check when every one is its own,
+    /// otherwise the build that wrote the record.
+    static func occasionNamed(for rows: [SectionProblemRow], buildOccasion: String) -> String {
+        var allAreTheChecks: Bool = !rows.isEmpty
+        for row in rows where !websiteCheckKinds.contains(row.kind) {
+            allAreTheChecks = false
+        }
+        if allAreTheChecks {
+            return "check"
+        }
+        return buildOccasion == "deploy" ? "deploy" : "preview"
+    }
+
     /// The closing for `rows`: a preview clears most problems, but only a
     /// deploy clears Cloudflare's refusal, and a message holding both says
     /// both.
     static func closing(for rows: [SectionProblemRow]) -> String {
         var needsAPreview: Bool = false
         var needsADeploy: Bool = false
+        var isTheWebsiteChecks: Bool = false
         for row in rows {
+            if websiteCheckKinds.contains(row.kind) {
+                isTheWebsiteChecks = true
+                continue
+            }
             if deployOnlyKinds.contains(row.kind) {
                 needsADeploy = true
             } else {
                 needsAPreview = true
             }
+        }
+        // A deploy builds the section first, so it clears a preview's rows too.
+        if isTheWebsiteChecks {
+            return needsADeploy ? closingDeploy : closingDeployAgain
         }
         if needsADeploy && needsAPreview {
             return closingBoth
@@ -398,7 +446,7 @@ nonisolated enum FixWithAssistant {
         if !trimmedName.isEmpty && trimmedName != courseCode {
             courseNamed.append(" (\(trimmedName))")
         }
-        let occasionWord: String = occasion == "deploy" ? "deploy" : "preview"
+        let occasionWord: String = occasionNamed(for: rows, buildOccasion: occasion)
         let section: String = String(sectionNumber)
         let opening: String = fill(rows.count == 1 ? openingOne : openingSeveral, [
             "{course}": courseNamed,

@@ -35,7 +35,7 @@ enum PreviewedPageSource {
     // MARK: - Stored properties
 
     /// The list's name, beside `public/` in the section's built output.
-    static let listFileName: String = ".page-sources.json"
+    nonisolated static let listFileName: String = ".page-sources.json"
 
     /// The only version this app reads; any other is no list.
     static let listVersion: Int = 1

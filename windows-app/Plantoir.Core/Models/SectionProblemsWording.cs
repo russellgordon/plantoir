@@ -39,7 +39,7 @@ public static class SectionProblemsWording
     public const string ColumnLastFound = "Last found";
     public const string WholeSection = "Whole section";
     public const string WholeCourse = "Whole course";
-    public const string Intro = "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.";
+    public const string Intro = "What the last preview, deploy or check of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.";
     public const string FixedInTheSource = "Fixed on the page — preview or deploy this section to update it.";
 
     // ---- The band (#991)
@@ -54,7 +54,7 @@ public static class SectionProblemsWording
 
     // ---- The marker
 
-    public const string MarkerHelp = "The last preview or deploy of this section found problems. Open its Problems tab to see them.";
+    public const string MarkerHelp = "The last preview, deploy or check of this section found problems. Open its Problems tab to see them.";
 
     // ---- Kinds
 
@@ -80,6 +80,16 @@ public static class SectionProblemsWording
         ["musicTunesNotRight"] = "Music",
         ["filesTooLargeForCloudflare"] = "File too large",
         ["modelsNotReady"] = "3D model",
+        ["sketchNotOpenOnTheWebsite"] = "GeoGebra sketch",
+        ["sketchLineNotUnderstood"] = "GeoGebra sketch",
+        ["simulationNotStartedOnTheWebsite"] = "Science simulation",
+        ["codeNotStartedOnTheWebsite"] = "Runnable code",
+        ["diagramNotDrawnOnTheWebsite"] = "Diagram, graph or plot",
+        ["graphNotDrawnOnTheWebsite"] = "Diagram, graph or plot",
+        ["questionNotAnsweredOnTheWebsite"] = "Self-check question",
+        ["mathematicsNotShownOnTheWebsite"] = "Mathematics",
+        ["pictureMissingOnTheWebsite"] = "Picture",
+        ["videoNotLoadedOnTheWebsite"] = "Video",
     };
 
     /// <summary><c>sectionProblems.kinds</c> → each kind's <c>scope</c>.</summary>
@@ -104,6 +114,16 @@ public static class SectionProblemsWording
         ["musicTunesNotRight"] = "page",
         ["filesTooLargeForCloudflare"] = "section",
         ["modelsNotReady"] = "page",
+        ["sketchNotOpenOnTheWebsite"] = "page",
+        ["sketchLineNotUnderstood"] = "page",
+        ["simulationNotStartedOnTheWebsite"] = "page",
+        ["codeNotStartedOnTheWebsite"] = "page",
+        ["diagramNotDrawnOnTheWebsite"] = "page",
+        ["graphNotDrawnOnTheWebsite"] = "page",
+        ["questionNotAnsweredOnTheWebsite"] = "page",
+        ["mathematicsNotShownOnTheWebsite"] = "page",
+        ["pictureMissingOnTheWebsite"] = "page",
+        ["videoNotLoadedOnTheWebsite"] = "page",
     };
 
     /// <summary>

@@ -1,0 +1,89 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Web.WebView2.Core;
+using Plantoir.Core.Models;
+using Plantoir.Views;
+
+namespace Plantoir.GuardProbe;
+
+/// <summary>
+/// The website check's own browser (#1233, <see cref="WebsiteCheckBrowser"/>)
+/// on the real WebView2 runtime, for <c>WebsiteCheckPageTests</c>, and for
+/// measuring it by hand on a page of a real website.
+/// </summary>
+/// <remarks>
+/// <para>The list is a JSON file: <c>{udf, scripts, atOnce, parent, visible,
+/// pages}</c>. <c>parent</c> is <c>message</c> (the app's own way) or
+/// <c>form</c> (a window that is never shown), and <c>visible</c> what the
+/// browser is told, both to be measured against each other. Each page is
+/// <c>{name, address, seconds, secondsBeforeAskingForFiles, videoHostAnswers}</c>;
+/// <c>videoHostAnswers</c> is a number, or null for no answer, or <c>"real"</c>
+/// to ask YouTube or Vimeo themselves. One with <c>stopped</c> true is asked
+/// for by a check that was cancelled already, and prints <c>STOPPED name</c>
+/// when no browser is opened for it.</para>
+/// <para>Printed for each page: <c>PAGE {name, reached, couldNotBeChecked,
+/// leftOut, seconds, items}</c>, as JSON on one line.</para>
+/// </remarks>
+internal static class WebsiteCheckProbe
+{
+    /// <summary>YouTube and Vimeo, answering one number.</summary>
+    private sealed class VideoHostStandIn(int? answer) : IWebsiteCheckReaching
+    {
+        public Task<bool> AnswersAsync(Uri address, CancellationToken stop) => Task.FromResult(true);
+        public Task<string?> HtmlAsync(Uri address, CancellationToken stop) => Task.FromResult<string?>(null);
+        public Task<int?> VideoStatusAsync(Uri address, CancellationToken stop) => Task.FromResult(answer);
+    }
+
+    public static async Task<int> RunAsync(string listPath, nint form, Action<string> say)
+    {
+        var list = JsonNode.Parse(File.ReadAllText(listPath))!.AsObject();
+        if (WebsiteCheckScripts.ReadFrom(list["scripts"]!.GetValue<string>()) is not { } scripts)
+        {
+            say("ERROR the scripts are not at " + list["scripts"]);
+            return 2;
+        }
+        var environment = await CoreWebView2Environment.CreateAsync(null, list["udf"]!.GetValue<string>(),
+            new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true });
+        nint parent = list["parent"]?.GetValue<string>() == "form" ? form : WebsiteCheckBrowser.Arrangement.MessageOnly;
+        bool visible = list["visible"]?.GetValue<bool>() ?? true;
+        var waiting = new Queue<JsonObject>(list["pages"]!.AsArray().Select(page => page!.AsObject()));
+
+        async Task CheckTheNextPages()
+        {
+            while (waiting.TryDequeue(out var page))
+            {
+                string name = page["name"]!.GetValue<string>();
+                var answer = page["videoHostAnswers"];
+                IWebsiteCheckReaching reaching = answer?.GetValueKind() == JsonValueKind.String
+                    ? new WebsiteCheckReachingOverHttps() : new VideoHostStandIn(answer?.GetValue<int>());
+                var arrangement = new WebsiteCheckBrowser.Arrangement(parent, visible, TimeSpan.FromSeconds(page["seconds"]!.GetValue<double>()),
+                                                                      page["secondsBeforeAskingForFiles"]!.GetValue<double>());
+                var browser = new WebsiteCheckBrowser(() => Task.FromResult(environment),
+                                                      core => core.Settings.IsReputationCheckingRequired = false, scripts, reaching, arrangement);
+                var took = Stopwatch.StartNew();
+                bool isStopped = page["stopped"]?.GetValue<bool>() == true;
+                using var pages = await browser.OpenAsync(tries: 0, new CancellationToken(canceled: isStopped));
+                if (pages is null)
+                {
+                    say((isStopped ? "STOPPED " : "ERROR no browser for ") + name);
+                    continue;
+                }
+                var result = await pages.CheckAsync(new WebsiteCheckPlan.Page(name, new Uri(page["address"]!.GetValue<string>())), CancellationToken.None);
+                say("PAGE " + JsonSerializer.Serialize(new
+                {
+                    name,
+                    reached = result.WasReached,
+                    couldNotBeChecked = result.CouldNotBeChecked,
+                    leftOut = result.LeftOut,
+                    seconds = Math.Round(took.Elapsed.TotalSeconds, 1),
+                    items = result.Items,
+                }));
+            }
+        }
+
+        int atOnce = list["atOnce"]?.GetValue<int>() ?? WebsiteCheckRules.PagesAtOnce;
+        await Task.WhenAll(Enumerable.Range(0, atOnce).Select(_ => CheckTheNextPages()));
+        return 0;
+    }
+}

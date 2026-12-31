@@ -101,7 +101,7 @@ class RowCases(unittest.TestCase):
         for kind, spec in kinds.items():
             self.assertTrue(spec["label"], kind)
             self.assertIn(spec["scope"], ("page", "section", "course"), kind)
-            self.assertIn(spec["from"], ("build", "site", "deploy"), kind)
+            self.assertIn(spec["from"], ("build", "site", "deploy", "check"), kind)
             if spec.get("facts"):
                 self.assertIn(kind, section_problems._MAKERS, kind)
                 detail = site_health._checks_by_name()[kind]["detail"]

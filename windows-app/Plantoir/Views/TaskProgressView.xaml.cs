@@ -221,9 +221,10 @@ public sealed partial class TaskProgressView : UserControl
     /// single-destination deploy behave byte-for-byte as before.
     /// </summary>
     public void Show(ScriptRunner runner, string title, Action? onCancel = null, MultiDestinationDeployRunner? multiRunner = null,
-                     StopQuestion? stopQuestion = null)
+                     StopQuestion? stopQuestion = null, WebsiteCheckRun? websiteCheck = null)
     {
         _stopQuestion = stopQuestion;
+        _websiteCheck = websiteCheck;
         Register(runner);
         if (!ReferenceEquals(_runner, runner)) _renderedTranscriptVersion = -1;
         _runner = runner;
@@ -261,6 +262,8 @@ public sealed partial class TaskProgressView : UserControl
         _runner = null;
         _multiRunner = null;
         _deployRun = null;
+        _websiteCheck = null;
+        ShowTheWebsiteCheck();
         OnCancel = null;
         _stopQuestion = null;
         EnsureTicking(_questionRefused is not null);
@@ -286,6 +289,29 @@ public sealed partial class TaskProgressView : UserControl
         LaunchProblemText.Visibility = Visibility.Collapsed;
         ConsoleInputRow.Visibility = Visibility.Collapsed;
         ShowTheFullAccount(null);
+    }
+
+    // ---- The website check after a deploy (#1233) --------------------------
+
+    /// <summary>The section's website check; null for every other task.</summary>
+    private WebsiteCheckRun? _websiteCheck;
+    private WebsiteCheckLines? _websiteCheckLines;
+
+    /// <summary>
+    /// Under the ended deploy's address, only the check that deploy began: one
+    /// asked for from the menu has a place of its own (<see cref="WebsiteCheckBand"/>).
+    /// </summary>
+    internal void ShowTheWebsiteCheck()
+    {
+        bool isUnderAnEndedDeploy = _runner is { LastExitCode: not null } runner && _websiteCheck is { Why: WebsiteCheckReason.Deploy }
+                                    && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(runner, _deployRun);
+        if (isUnderAnEndedDeploy && _websiteCheckLines is null)
+        {
+            _websiteCheckLines = new WebsiteCheckLines(() => DisclosureButton.Focus(FocusState.Programmatic));
+            WebsiteCheckPlace.Children.Add(_websiteCheckLines);
+        }
+        _websiteCheckLines?.Show(isUnderAnEndedDeploy ? _websiteCheck : null);
+        WebsiteCheckPlace.Visibility = _websiteCheckLines?.Visibility ?? Visibility.Collapsed;
     }
 
     private void RunnerChanged(ScriptRunner runner, System.ComponentModel.PropertyChangedEventArgs e)
@@ -441,6 +467,7 @@ public sealed partial class TaskProgressView : UserControl
         }
 
         ShowTheFilesTooLarge(_runner);
+        ShowTheWebsiteCheck();
         ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
         if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun)) EnsureTicking(false);
