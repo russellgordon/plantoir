@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.UiTests;
@@ -37,6 +38,13 @@ public sealed class WebsiteAddressAtDeployUiTests
         var utf8 = new UTF8Encoding(false);
         File.WriteAllText(Path.Combine(workingFolder, "preview.ps1"), "exit 0\r\n", utf8);
         File.WriteAllText(Path.Combine(workingFolder, "deploy.ps1"), string.Join("\r\n", deploy) + "\r\n", utf8);
+    }
+
+    /// <summary>The file as text, or "" while it is not there yet or the script still holds it.</summary>
+    private static string TextNow(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (IOException) { return ""; }
     }
 
     private static AutomationElement TheDialog(DrivenApp app)
@@ -86,8 +94,10 @@ public sealed class WebsiteAddressAtDeployUiTests
         DrivenApp.Until(() => Part(dialog, "PrimaryButton").IsEnabled, "Deploy stayed grey");
         Part(dialog, "PrimaryButton").AsButton().Invoke();
 
-        DrivenApp.Until(() => File.Exists(answered), "the script was never answered");
-        Assert.Equal("Quillfeather|maple-uiaddr", File.ReadAllText(answered));
+        // The file is there before its text is: wait for the text, and say what was there if it never comes.
+        string typed = "";
+        bool cameWhole = Retry.WhileFalse(() => (typed = TextNow(answered)) == "Quillfeather|maple-uiaddr", DrivenApp.LongEnough).Result;
+        Assert.True(cameWhole, $"the script was not answered with the last name and the address; it kept \"{typed}\"");
         Assert.DoesNotContain("maple", MenuBar.Trail(app));
         Assert.DoesNotContain("Quillfeather", MenuBar.Trail(app));
     }

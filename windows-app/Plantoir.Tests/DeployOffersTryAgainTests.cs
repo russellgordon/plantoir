@@ -1189,8 +1189,11 @@ public sealed class DeployOffersTryAgainTests : IDisposable
         Assert.Contains("return IsClosed ? otherwise : await answer;", verbs);
         Assert.DoesNotContain("Task.Delay", question);
 
-        // The in-app assistant's deploy waits for this answer and no other.
-        Assert.Contains("return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);", AppSource("Views", "SectionDetailView.xaml.cs"));
+        // The in-app assistant's deploy waits for this answer and no other. Cancel, or no way to ask, drops the
+        // website's address given just before it (#1019), and the answer is handed on as it came.
+        Assert.Contains("        LaterClassesAnswer answer = await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);\n"
+            + "        if (answer is LaterClassesAnswer.Cancelled or LaterClassesAnswer.CannotAsk) _deployRun.GivenAtDeploy = null;\n"
+            + "        return answer;\n", AppSource("Views", "SectionDetailView.xaml.cs").Replace("\r\n", "\n"));
         // Nothing is said of the front page after the deploy: this page keeps nothing of it to say. One left
         // refused earlier is changed before the build (#1175, piece F), and that says nothing either.
         string page = AppSource("Views", "SectionDetailView.xaml.cs").Replace("\r\n", "\n");

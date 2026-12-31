@@ -4101,8 +4101,8 @@ Check the five things nothing pins:
    section that box must not appear again.
 2. The address field is **PRE-FILLED** as `<course>-s<section>-<year>-<surname>`
    and follows the last name as it is typed (`WebsiteAddress.Suggested`).
-3. **Cancel cancels**, and does not hang. The run should end as cancelled
-   rather than sit waiting on a question nobody can answer.
+3. **Cancel starts nothing.** No run begins, a preview that is open stays
+   open, and Deploy can be pressed again.
 4. **Deploy** sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
 5. Neither the address nor the last name is on the breadcrumb trail.
