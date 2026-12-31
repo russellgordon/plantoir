@@ -1420,7 +1420,9 @@ ROW_CHECKS.model = async ({ page, record }) => {
   let before = opened
   for (const name of [...turns, "turnLeft"]) {
     await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-    const after = await lookUntil(canvas, (seen) => !sameView(seen, before))
+    // An empty picture is no change: it is a model not drawn yet, or lost.
+    const after = await lookUntil(canvas, (seen) => seen.model !== null && !sameView(seen, before))
+    if (after.model === null) return { fail: `nothing of the model is in the picture after a press of "${MODELS.words.site[name]}"` }
     if (sameView(after, before)) return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
     before = after
   }
@@ -1504,17 +1506,32 @@ async function modelInHand(page) {
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
   }
   const press = (name) => figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-  const look = () => lookAt(canvas)
+  // Never one look: a drawing reaches the screen when the machine gets to it,
+  // and until then the picture is empty or the one before it (the stand-in
+  // for Safari on a PC, 2026-12-31: the `model` row, which looks again, saw
+  // the model there, and every row that looked once saw nothing). lookFor
+  // looks until the picture is what the row asks, still until two looks
+  // running agree; both give up after 10 s, and the row judges the last look.
+  const lookFor = (wanted) => lookUntil(canvas, wanted)
+  const still = () => lookOnceStill(canvas)
   return {
-    canvas, middle, press, look, heard, untilHeard,
+    canvas, middle, press, lookFor, still, heard, untilHeard,
     // As it opened, then two presses farther off, so there is room to move it
     // in; the reason it cannot start from there, or its picture.
     async start() {
       await press("reset")
+      const opened = await still()
+      if (opened.model === null) return { fail: "nothing of the model is in the picture after Reset, looked at for 10 s" }
       await press("zoomOut")
       await press("zoomOut")
-      const seen = await look()
-      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag" }
+      let last = null
+      const seen = await lookFor((seen) => {
+        const settled = last !== null && smaller(seen, opened) && sameView(seen, last)
+        last = seen
+        return settled
+      })
+      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag, looked at for 10 s" }
+      if (!smaller(seen, opened)) return { fail: `two presses of "${MODELS.words.site.zoomOut}" did not make the model smaller: ${standing(seen.model)}, from ${standing(opened.model)}` }
       if (!nearTheMiddle(seen.model)) return { fail: `the model does not start in the middle: ${standing(seen.model)}` }
       return seen
     },
@@ -1548,6 +1565,9 @@ async function modelInHand(page) {
     },
   }
 }
+
+const smaller = (one, other) => one.model !== null && one.model.wide < other.model.wide && one.model.tall < other.model.tall
+const larger = (one, other) => one.model !== null && one.model.wide > other.model.wide && one.model.tall > other.model.tall
 
 function standing(model) {
   return model === null ? "nothing in the picture" : `${model.wide} by ${model.tall} px, ${Math.round(model.right)} right and ${Math.round(model.down)} down from the middle`
@@ -1587,7 +1607,7 @@ ROW_CHECKS["model turn"] = async ({ page }) => {
     const before = await hand.start()
     if (before.fail) return before
     await hand.drag(right, down)
-    const why = notTurned(before, await hand.look())
+    const why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
     if (why !== null) return { fail: `a drag ${words} did not turn the model: ${why}` }
   }
   return { ok: "a real drag across, and one down, each turn the model where it stands" }
@@ -1600,11 +1620,11 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   const start = await hand.start()
   if (start.fail) return start
   await hand.wheel(-200, { key: "Control" })
-  const nearer = await hand.look()
-  if (nearer.model === null || nearer.model.wide <= start.model.wide || nearer.model.tall <= start.model.tall) return { fail: `Control and a wheel did not zoom in: ${standing(nearer.model)}, from ${standing(start.model)}` }
+  const nearer = await hand.lookFor((seen) => larger(seen, start))
+  if (!larger(nearer, start)) return { fail: `Control and a wheel did not zoom in: ${standing(nearer.model)}, from ${standing(start.model)}` }
   await hand.wheel(400, { key: "Control" })
-  const farther = await hand.look()
-  if (farther.model === null || farther.model.wide >= start.model.wide || farther.model.tall >= start.model.tall) return { fail: `Control and a wheel did not zoom out: ${standing(farther.model)}, from ${standing(start.model)}` }
+  const farther = await hand.lookFor((seen) => smaller(seen, start))
+  if (!smaller(farther, start)) return { fail: `Control and a wheel did not zoom out: ${standing(farther.model)}, from ${standing(start.model)}` }
   // Each end by the wheel, then by the buttons, which stop at the contract's
   // own numbers: the pictures must be one. So close, a model may fill the
   // picture or be out of it, so both are looked at from the same six
@@ -1616,7 +1636,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
       if (by === "wheel") await hand.wheel(down, { times: 10, key: "Control" })
       else for (let press = 0; press < 12; press += 1) await hand.press(button)
       for (let press = 0; press < presses; press += 1) await hand.press(back)
-      ends.push(await hand.look())
+      ends.push(await hand.still())
     }
     if (ends[1].model === null) return { fail: `nothing of the model is in the picture at its ${end}` }
     if (Math.abs(ends[0].model?.wide - ends[1].model.wide) > 2 || !(Math.abs(ends[0].model?.tall - ends[1].model.tall) <= 2)) return { fail: `Control and a wheel did not stop at the ${end} the buttons go: ${standing(ends[0].model)}, not ${standing(ends[1].model)}` }
@@ -1628,7 +1648,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   const from = await scrolled()
   await hand.wheel(from > 100 ? -100 : 100)
   if (!await waitInPage(page, (from) => window.scrollY !== from, 5000, from)) return { fail: "a wheel over the model did not scroll the page" }
-  if (!sameStanding(await hand.look(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
+  if (!sameStanding(await hand.still(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
   return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" }
 }
 
@@ -1645,7 +1665,7 @@ ROW_CHECKS["model move"] = async ({ page }) => {
     const before = await hand.start()
     if (before.fail) return before
     await hand.drag(90, 40, how)
-    const why = notMoved(before, await hand.look(), 90, 40)
+    const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
     if (why !== null) return { fail: `a drag with ${words} did not move the model: ${why}` }
   }
   return { ok: `a real drag with ${MOVES.map(([words]) => words).join(", ")} each move the model with the pointer, without turning it` }
@@ -1654,15 +1674,15 @@ ROW_CHECKS["model move"] = async ({ page }) => {
 ROW_CHECKS["model moved reset"] = async ({ page }) => {
   const hand = await modelInHand(page)
   await hand.press("reset")
-  const opened = await lookOnceStill(hand.canvas)
+  const opened = await hand.still()
   const before = await hand.start()
   if (before.fail) return before
   await hand.drag(90, 40, { key: "Shift" })
   // Moved, not only turned: a turn is what the `model` row already puts back.
-  const why = notMoved(before, await hand.look(), 90, 40)
+  const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
   if (why !== null) return { fail: `the model was not moved, so there was nothing to put back: ${why}` }
   await hand.press("reset")
-  const back = await lookUntil(hand.canvas, (seen) => sameStanding(seen, opened))
+  const back = await hand.lookFor((seen) => sameStanding(seen, opened))
   if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
   return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
 }
@@ -1685,18 +1705,19 @@ ROW_CHECKS["model fingers"] = async ({ page, context }) => {
   let before = await hand.start()
   if (before.fail) return before
   await fingers([[0, 0, 60, 0]])
-  let why = notTurned(before, await hand.look())
+  let why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
   if (why !== null) return { fail: `one finger did not turn the model: ${why}` }
   before = await hand.start()
   if (before.fail) return before
   await fingers([[-40, 0, 50, 40], [40, 0, 130, 40]])
-  why = notMoved(before, await hand.look(), 90, 40)
+  why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
   if (why !== null) return { fail: `two fingers did not move the model: ${why}` }
   before = await hand.start()
   if (before.fail) return before
   await fingers([[-40, 0, -60, 0], [40, 0, 60, 0]])
-  const nearer = await hand.look()
-  if (nearer.model === null || nearer.model.wide < 1.2 * before.model.wide || !nearTheMiddle(nearer.model)) return { fail: `two fingers spreading did not zoom in: ${standing(nearer.model)}, from ${standing(before.model)}` }
+  const spread = (seen) => seen.model !== null && seen.model.wide >= 1.2 * before.model.wide && nearTheMiddle(seen.model)
+  const nearer = await hand.lookFor(spread)
+  if (!spread(nearer)) return { fail: `two fingers spreading did not zoom in: ${standing(nearer.model)}, from ${standing(before.model)}` }
   await input.detach()
   return { ok: "one real finger turns the model, two together move it, and two spreading zoom in" }
 }

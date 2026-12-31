@@ -6240,7 +6240,11 @@ paper, and a download link the site's router takes. It judges a view by how
 much of the canvas's picture differs (`shareApart`: at most 1.5 % for the same
 view, while a press changes 4.8 % or more) and waits, at most 10 s, for the
 picture to show it. Asked for the same picture to the pixel, it failed on a
-PC on 2026-12-30, and does on a Mac when the page scrolls between the two. Five more rows turn, zoom and move the first model by
+PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
+a scale of 1.5. No row judges one look: a drawing reaches the screen when the
+machine gets to it, and on a PC on 2026-12-31 the rows below, which then
+looked once, saw an empty picture in WebKit while `model`, which looks again,
+saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
 real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
 `model move`, `model moved reset`, `model fingers`, with eleven sabotages).
 `browser-checks/lib/model_picture.mjs` reads where the model stands from the
