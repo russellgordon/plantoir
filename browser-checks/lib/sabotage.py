@@ -694,6 +694,14 @@ def music_sound_missing(site: Path) -> str:
     return "static/abcjs/sounds/flute-mp3/ taken out"
 
 
+def music_percussion_missing(site: Path) -> str:
+    folder = site / "static" / "abcjs" / "sounds" / "woodblock-mp3"
+    if not folder.is_dir():
+        raise SystemExit("sabotage: the site carries no static/abcjs/sounds/woodblock-mp3/")
+    shutil.rmtree(folder)
+    return "static/abcjs/sounds/woodblock-mp3/ taken out"
+
+
 def model_viewer(site: Path) -> str:
     folder = site / "static" / "three"
     if not folder.is_dir():
@@ -805,6 +813,7 @@ DOERS = {
     "music long line": music_long_line,
     "music engine": music_engine,
     "music sound missing": music_sound_missing,
+    "music percussion missing": music_percussion_missing,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
     "own host off its pin": own_host_off_its_pin,

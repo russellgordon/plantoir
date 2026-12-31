@@ -22,6 +22,8 @@
 //   ten presses hold one context, not ten (iPad Safari limits how many a
 //   page may have open; #679's implementation review counted 10 made and
 //   none closed).
+// * A rhythm on a percussion clef plays on a wood block unless the teacher
+//   named a sound (musicFences.sounds.percussion).
 // * Quartz's page change stops whatever is playing, and frees it.
 // * Printing: the controls never print (music.scss); the drawing does.
 
@@ -30,6 +32,7 @@ type MusicSpec = {
   options: Record<string, unknown>
   engine: string
   sounds: string
+  percussion: number
   play: string
   stop: string
   playLabel: string
@@ -175,6 +178,34 @@ function redraw(ABCJS: any, holder: HTMLElement, spec: MusicSpec): any {
   }
 }
 
+// Each voice on a percussion clef that names no sound is given one, in the
+// tune abcjs has just drawn: left alone, abcjs plays such a clef on a drum
+// kit no site carries (musicFences.sounds.percussion, ruling 305.8). The
+// SAME lines as support/music/plantoir-music.mjs, which tells the build which
+// sounds the site needs; scripts/test_music.py compares the two.
+function percussionPlaysOn(tune: any, program: number) {
+  if (Array.isArray(tune.formatting?.midi?.program)) {
+    return
+  }
+  const settled = new Set()
+  for (const line of tune.lines ?? []) {
+    for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
+      for (const [voiceNumber, voice] of (staff.voices ?? []).entries()) {
+        const place = `${staffNumber}:${voiceNumber}`
+        for (const element of voice) {
+          if (element.el_type === "midi" && element.cmd === "program") {
+            settled.add(place)
+          }
+        }
+        if (staff.clef?.type === "perc" && !settled.has(place)) {
+          voice.unshift({ el_type: "midi", cmd: "program", params: [program] })
+          settled.add(place)
+        }
+      }
+    }
+  }
+}
+
 async function playTune(figure: HTMLElement) {
   if (figure.dataset.musicState === "playing") {
     stopMusic()
@@ -221,6 +252,7 @@ async function playTune(figure: HTMLElement) {
   try {
     ABCJS.synth.registerAudioContext(context)
     const tune = redraw(ABCJS, holder, spec)
+    percussionPlaysOn(tune, spec.percussion)
     const synth = new ABCJS.synth.CreateSynth()
     await synth.init({
       audioContext: context,

@@ -8,6 +8,8 @@
 //
 //   node plantoir-music.mjs --engine <folder holding node_modules/abcjs and
 //                                     node_modules/linkedom>
+//                          --options <drawing options, as JSON>
+//                          --percussion <the program a percussion clef plays on>
 //
 // First line out: {"ready": true, "abcjs": "<version>"}.
 // Each line in:   {"id": "...", "abc": "<the tune as the site will read it>",
@@ -40,7 +42,8 @@
 //
 // Which sounds a tune needs is abcjs's own answer (setUpAudio), never a
 // reading of the teacher's setting line: chord symbols play on their own
-// program, so a flute tune with chords may need piano too (plan review M2).
+// program, so a flute tune with chords may need piano too (plan review M2),
+// and a percussion clef plays on --percussion (musicFences.sounds.percussion).
 
 import path from "path"
 import { createRequire } from "module"
@@ -54,8 +57,9 @@ function argument(name) {
 
 const engine = argument("--engine")
 const optionsText = argument("--options")
-if (engine === null || optionsText === null) {
-  process.stderr.write("Error: plantoir-music.mjs needs --engine and --options\n")
+const percussion = Number(argument("--percussion") ?? NaN)
+if (engine === null || optionsText === null || !Number.isInteger(percussion)) {
+  process.stderr.write("Error: plantoir-music.mjs needs --engine, --options and --percussion\n")
   process.exit(2)
 }
 const options = JSON.parse(optionsText)
@@ -101,7 +105,37 @@ function warningOf(text) {
   return { line: Number(match[1]), column: Number(match[2]), said: said.slice(0, 160) }
 }
 
+// Each voice on a percussion clef that names no sound is given one, in the
+// tune abcjs has already drawn: left alone, abcjs plays such a clef on a drum
+// kit that is none of the 128 sounds (musicFences.sounds.percussion, ruling
+// 305.8). The site's loader (music.inline.ts) does this with the SAME lines
+// before it plays, so a press asks for the sounds the build put in the site;
+// scripts/test_music.py compares the two.
+function percussionPlaysOn(tune, program) {
+  if (Array.isArray(tune.formatting?.midi?.program)) {
+    return
+  }
+  const settled = new Set()
+  for (const line of tune.lines ?? []) {
+    for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
+      for (const [voiceNumber, voice] of (staff.voices ?? []).entries()) {
+        const place = `${staffNumber}:${voiceNumber}`
+        for (const element of voice) {
+          if (element.el_type === "midi" && element.cmd === "program") {
+            settled.add(place)
+          }
+        }
+        if (staff.clef?.type === "perc" && !settled.has(place)) {
+          voice.unshift({ el_type: "midi", cmd: "program", params: [program] })
+          settled.add(place)
+        }
+      }
+    }
+  }
+}
+
 function programsOf(tune) {
+  percussionPlaysOn(tune, percussion)
   const found = new Set()
   const audio = tune.setUpAudio({})
   for (const track of audio.tracks ?? []) {

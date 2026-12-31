@@ -37,6 +37,19 @@ public sealed class NativeMusicTests
     private static JsonNode Rules =>
         ContractLoader.LoadJson("shared-rules.json")["musicFences"]!;
 
+    /// <summary>The 0-based program a percussion clef plays on (musicFences.sounds.percussion, ruling 305.8).</summary>
+    private static int PercussionProgram
+    {
+        get
+        {
+            JsonNode sounds = Rules["sounds"]!;
+            string sound = sounds["percussion"]!["sound"]!.ToString();
+            int program = sounds["names"]!.AsArray().Select(name => name!.ToString()).ToList().IndexOf(sound);
+            Assert.True(program >= 0, sound + " is not one of the 128 sounds");
+            return program;
+        }
+    }
+
     /// <summary>Starts the helper, sends it each tune in turn, and gives back its answers in order.</summary>
     private static List<JsonNode> Draw(params string[] tunes)
     {
@@ -52,6 +65,8 @@ public sealed class NativeMusicTests
         start.ArgumentList.Add(Path.Combine(runtime, "vendor", "music-engine"));
         start.ArgumentList.Add("--options");
         start.ArgumentList.Add(Rules["drawing"]!["options"]!.ToJsonString());
+        start.ArgumentList.Add("--percussion");
+        start.ArgumentList.Add(PercussionProgram.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         using var helper = Process.Start(start)!;
         var complaints = helper.StandardError.ReadToEndAsync();

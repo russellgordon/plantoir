@@ -1115,7 +1115,7 @@ ROW_CHECKS.music = async ({ page, record }) => {
       }
     })
   })
-  if (seen.length !== 4) return { fail: `not drawn: the Music page has ${seen.length} tunes, not its 4` }
+  if (seen.length !== 5) return { fail: `not drawn: the Music page has ${seen.length} tunes, not its 5` }
   for (const [index, tune] of seen.entries()) {
     if (!tune.drawn) return { fail: `not drawn: tune ${index + 1} has no drawing` }
     if (tune.fill !== "currentColor" || tune.colour !== tune.dark) return { fail: `tune ${index + 1} is not in the page's text colour (fill ${tune.fill}, ${tune.colour} against ${tune.dark})` }
@@ -1129,6 +1129,7 @@ ROW_CHECKS.music = async ({ page, record }) => {
   if (long.play) return { fail: "the long tune, which says play: no, has a Play button" }
   if (long.height < fixture.longLineAtLeast * long.width) return { fail: `too small to read: the tune written on one long line is drawn ${long.height} px tall at ${long.width} px wide, so it was not broken into lines` }
   if (!seen[3].inQuiz || seen[3].inChoice || !seen[3].play) return { fail: "the tune in the quiz's question has no Play button, or the quiz did not take it" }
+  if (!seen[4].play) return { fail: "the rhythm on a percussion clef has no Play button" }
   const credit = seen[0].credit
   if (!credit) return { fail: "credit line: the sounds' credit is not under the tune with Play" }
   if (credit.text !== MUSIC.credit.sentence || !credit.links.some((link) => link.href === MUSIC.credit.licenceUrl && /\blicense\b/.test(link.rel))) {
@@ -1136,11 +1137,13 @@ ROW_CHECKS.music = async ({ page, record }) => {
   }
   const early = record.sitePaths.filter((path) => path.startsWith("/static/abcjs/"))
   if (early.length > 0) return { fail: `the player was fetched before any press: ${early[0]}` }
-  return { ok: `${seen.length} tunes drawn by the build (${servedNotes} notes in the page as served), the long line broken into lines (${long.height} px tall at ${long.width} px wide), Play on the two that have it, one of them in a quiz's question, the sounds' credit under it, nothing of the player fetched` }
+  return { ok: `${seen.length} tunes drawn by the build (${servedNotes} notes in the page as served), the long line broken into lines (${long.height} px tall at ${long.width} px wide), Play on the three that have it, one of them in a quiz's question and one a rhythm on a percussion clef, the sounds' credit under it, nothing of the player fetched` }
 }
 
 // A real press of Play: the player and the sounds from the site's own copy,
-// the drawing drawn again in place, a note lit, and Stop.
+// the drawing drawn again in place, a note lit, and Stop. Then the rhythm on
+// a percussion clef, which plays on a wood block (musicFences.sounds
+// .percussion, ruling 305.8) and asks for no other sound.
 ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_SOUNDS
   if (absent) return { skip: `no copy of the sounds on this Mac - ${absent}` }
@@ -1192,7 +1195,39 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
     return f && f.dataset.musicState === "stopped" ? { button: f.querySelector(".pl-music-play").textContent, lit: f.querySelectorAll(".pl-music-now").length } : null
   }, 10000)
   if (!stopped || stopped.button !== MUSIC.words.site.play || stopped.lit !== 0) return { fail: "a second press did not stop the tune" }
-  return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it` }
+  const rhythm = await playTheRhythm(page, fixture)
+  if (rhythm.fail) return rhythm
+  return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it; ${rhythm.ok}` }
+}
+
+// The rhythm on a percussion clef, pressed after the first tune has stopped.
+async function playTheRhythm(page, fixture) {
+  const which = "figure.pl-music[data-music]:has(figcaption:text('plantoir-rendered-music-rhythm'))"
+  const figure = page.locator(which)
+  if (await figure.count() !== 1) return { fail: "the rhythm on a percussion clef has no Play button" }
+  const answered = []
+  const listen = (response) => {
+    const path = new URL(response.url()).pathname
+    if (path.startsWith("/static/abcjs/sounds/")) answered.push({ path, status: response.status() })
+  }
+  page.on("response", listen)
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  const outcome = await waitInPage(page, () => {
+    const f = Array.from(document.querySelectorAll("figure.pl-music[data-music]"))
+      .find((one) => one.querySelector("figcaption")?.textContent.includes("plantoir-rendered-music-rhythm"))
+    if (!f) return null
+    if (f.dataset.musicState === "failed") return { playing: false, said: f.querySelector(".pl-music-status")?.textContent ?? "" }
+    if (f.dataset.musicState === "playing" && f.querySelectorAll(".pl-music-now").length > 0) return { playing: true }
+    return null
+  }, 60000)
+  page.off("response", listen)
+  if (!outcome?.playing) return { fail: `the rhythm on a percussion clef could not play on a real press (the page said: ${outcome?.said || "nothing within 60 s"})` }
+  const folders = [...new Set(answered.map((one) => one.path.split("/static/abcjs/sounds/")[1].split("/")[0]))].sort()
+  if (JSON.stringify(folders) !== JSON.stringify(fixture.rhythmFolders)) return { fail: `the rhythm on a percussion clef could not play as it should: the press fetched the sounds ${folders.join(", ") || "none"}, not ${fixture.rhythmFolders.join(", ")}` }
+  const bad = answered.find((one) => one.status !== 200)
+  if (bad) return { fail: `the rhythm on a percussion clef could not play: ${bad.path} answered ${bad.status}` }
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  return { ok: `the rhythm on a percussion clef played from ${folders.join(" and ")}` }
 }
 
 // PhET (#674): the simulation opens on a real press from the site's own
