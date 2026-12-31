@@ -8844,5 +8844,138 @@
         "why": "A folder may be named like a unit. A click names a group by its id, never by the name shown, so a reader that looked the name up would reach the first group of that name and tick the wrong pages. The page in the folder is not a class, so the unit never holds it."
       }
     ]
+  },
+  "pagesAnAssistantChanged": {
+    "note": "GitHub #1001, ruling 304.11: \"use a table for listing pages\". After Plantoir's own assistant publishes or hides pages, every page is named. One page is named in the sentence. More than one is counted in the sentence, with a table of the pages under it, in the assistant's window. An outside assistant (Claude, Codex, GitHub Copilot) reads text and draws its own answer; the Section menu showed its table before Go and only counts. Run by AssistChangedPagesTests on each computer.",
+    "rule": [
+      "The columns are assist-wording.json -> wording.menuPlanPageColumn and menuPlanFolderColumn. Folder is written as the menu's plan table writes it: from the course folder, the course's code for a page at its root.",
+      "Only the pages that were written are listed. A page whose settings had no room for the change is named in the sentence that says so.",
+      "The pages asked for come first, then the pages that links led to. Each part is in the order the Finder sorts names, and two pages of one name are in the order of their folders.",
+      "The sentence is publishedThePage or thePageIsNowHidden for one page, and pagesArePublished or pagesAreNowHidden for more. A whole unit keeps aWholeUnitWasPublished or aWholeUnitWasHidden, and a day's class publishedTheClassesOn; the table goes under those too.",
+      "No table for one page."
+    ],
+    "mostRowsShown": {
+      "mac": 8,
+      "windows": 8,
+      "why": "Then it scrolls inside itself. The assistant's smallest window is 420 points tall on a Mac; with sixteen rows the table would be taller than the conversation it is in."
+    },
+    "cases": [
+      {
+        "name": "one page hidden is named, with no table",
+        "change": "hidden",
+        "pages": [
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "“Unit 4, Day 1” is now hidden.",
+        "expectRows": []
+      },
+      {
+        "name": "one page published is named, with no table",
+        "change": "published",
+        "pages": [
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Published “Unit 4, Day 1”.",
+        "expectRows": []
+      },
+      {
+        "name": "three pages hidden, the linked one last though its name is first",
+        "change": "hidden",
+        "pages": [
+          {
+            "title": "Parabolas",
+            "folder": "Concepts",
+            "becauseLinked": true
+          },
+          {
+            "title": "Unit 4, Day 2",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          },
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "3 pages are now hidden.",
+        "expectRows": [
+          [
+            "Unit 4, Day 1",
+            "section1/All Classes"
+          ],
+          [
+            "Unit 4, Day 2",
+            "section1/All Classes"
+          ],
+          [
+            "Parabolas",
+            "Concepts"
+          ]
+        ]
+      },
+      {
+        "name": "Day 10 after Day 9",
+        "change": "published",
+        "pages": [
+          {
+            "title": "Unit 4, Day 10",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          },
+          {
+            "title": "Unit 4, Day 9",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Published 2 pages.",
+        "expectRows": [
+          [
+            "Unit 4, Day 9",
+            "section1/All Classes"
+          ],
+          [
+            "Unit 4, Day 10",
+            "section1/All Classes"
+          ]
+        ]
+      },
+      {
+        "name": "two pages of one name, told apart by their folders",
+        "change": "published",
+        "pages": [
+          {
+            "title": "Notes",
+            "folder": "Tutorials",
+            "becauseLinked": false
+          },
+          {
+            "title": "Notes",
+            "folder": "Concepts",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Published 2 pages.",
+        "expectRows": [
+          [
+            "Notes",
+            "Concepts"
+          ],
+          [
+            "Notes",
+            "Tutorials"
+          ]
+        ]
+      }
+    ]
   }
 }
