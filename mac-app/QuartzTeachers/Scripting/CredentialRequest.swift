@@ -94,7 +94,8 @@ struct CredentialRequest: Equatable {
             "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is "
                 + "already filled in, with an end date " + endDate + ". After that date, deploys "
                 + "stop until you make a new token.",
-            "Under “Repository access”, choose “All repositories”.",
+            "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for "
+                + "each section, and GitHub lets a token make repositories only with this choice.",
             "Choose “Generate token”.",
             "Copy the long code GitHub shows you before you leave that page.",
             "Paste it below.",

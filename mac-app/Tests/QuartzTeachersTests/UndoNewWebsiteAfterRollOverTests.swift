@@ -269,7 +269,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
             asked.last,
             "Section 1 of ICS3U is back as it was before Roll Over. The new website you deployed is still online, "
                 + "and this section still uses it. The old website was not changed.\n\n"
-                + "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back."
+                + "If you delete the new website, links students have saved to it will stop working, and Undo can’t bring it back."
         )
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.keepButton, "Keep Website")
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.deleteButton, "Delete Website")
@@ -288,8 +288,8 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         let answer = await ask(made, undone, delete: true, host: host, asked: &asked, tryAgainTimes: 0, told: &told)
         XCTAssertEqual(answer, .notDeleted)
         XCTAssertEqual(told, [
-            "The new website wasn't deleted.",
-            "Netlify didn't answer, so the website you deployed for Section 1 is still online. "
+            "The new website wasn’t deleted.",
+            "Netlify didn’t answer, so the website you deployed for Section 1 is still online. "
                 + "Check your internet connection. To delete it yourself, open Netlify and delete the website there.",
         ], "said once, then Keep Website says nothing more")
         XCTAssertEqual(host.asked(), ["netlify/this-year"], "Keep Website asks the host nothing more")
@@ -338,15 +338,15 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     /// Cloudflare's words follow Netlify's (Round 37 number 8), and both
     /// are the contract's. MUST FAIL on any changed word.
     func testTheNotDeletedWordsForBothHostsAreRuled() throws {
-        XCTAssertEqual(UndoNewWebsiteAfterRollOver.notDeletedTitle, "The new website wasn't deleted.")
+        XCTAssertEqual(UndoNewWebsiteAfterRollOver.notDeletedTitle, "The new website wasn’t deleted.")
         XCTAssertEqual(
-            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "netlify", section: 2),
-            "Netlify didn't answer, so the website you deployed for Section 2 is still online. "
+            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "netlify", site: "this-year", section: 2),
+            "Netlify didn’t answer, so the website you deployed for Section 2 is still online. "
                 + "Check your internet connection. To delete it yourself, open Netlify and delete the website there."
         )
         XCTAssertEqual(
-            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "cloudflare_pages", section: 2),
-            "Cloudflare didn't answer, so the website you deployed for Section 2 is still online. "
+            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "cloudflare_pages", site: "this-year", section: 2),
+            "Cloudflare didn’t answer, so the website you deployed for Section 2 is still online. "
                 + "Check your internet connection. To delete it yourself, open Cloudflare and delete the website there."
         )
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.tryAgainButton, "Try Again")
@@ -417,8 +417,27 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
                 XCTAssertEqual(expected, "notDeleted", name)
             }
         }
-        XCTAssertTrue(
-            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "github_pages", section: 1).hasPrefix("GitHub didn't answer")
+    }
+
+    /// Ruling 313.14: on GitHub the alert names the section's own repository,
+    /// without the account in front, in a paragraph of its own. MUST FAIL with
+    /// the other hosts' sentence, or with the account's name.
+    func testGitHubsNotDeletedWordsNameTheRepository() throws {
+        let said: String = UndoNewWebsiteAfterRollOver.notDeletedMessage(
+            destination: "github_pages", site: "quillfeather/ics3u-s1-2026-quillfeather", section: 1
+        )
+        XCTAssertEqual(
+            said,
+            "GitHub didn’t answer, so the website you deployed for Section 1 is still online. Check your internet connection.\n\n"
+                + "To delete it yourself, open GitHub and delete the repository “ics3u-s1-2026-quillfeather”."
+        )
+        let undo: [String: Any] = try SharedRulesContractTests.section("undo")
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        let ruled: String = try XCTUnwrap(wording["undoRollOverNewWebsiteNotDeletedMessageOnGitHub"] as? String)
+        XCTAssertEqual(
+            said,
+            ruled.replacingOccurrences(of: "{section}", with: "1")
+                .replacingOccurrences(of: "{repository}", with: "ics3u-s1-2026-quillfeather")
         )
     }
 
@@ -431,7 +450,8 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         let words: String = UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1)
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.message(course: "ICS3U", section: 1, destination: "github_pages"),
-            words + "\n\nIts repository on GitHub will be deleted too, with anything you added to it."
+            words + "\n\nIts repository on GitHub will be deleted too, with anything you added to it. "
+                + "Its pages may stay visible for up to 10 minutes."
         )
         for destination in ["netlify", "cloudflare_pages"] {
             XCTAssertEqual(

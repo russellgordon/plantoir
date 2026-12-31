@@ -111,7 +111,7 @@ enum ProblemReportPresenter {
         It includes the messages Plantoir showed you while it worked, your \
         course codes and section numbers, the names of your pages, and what \
         kind of Mac this is. It leaves out what you have written on your \
-        pages, your sign-in details for Netlify or Cloudflare, and your name.
+        pages, \(ProblemReportBuilder.signInDetailsLeftOut), and your name.
 
         Save the report first. Plantoir will then help you send it.
         """

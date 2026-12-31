@@ -463,6 +463,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "undoRollOverNewWebsiteNotDeletedTitle": UndoNewWebsiteAfterRollOver.notDeletedTitle,
             "undoRollOverNewWebsiteNotDeletedMessage": UndoNewWebsiteAfterRollOver.notDeletedMessage(hostName: "{host}", section: 0)
                 .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
+            "undoRollOverNewWebsiteNotDeletedMessageOnGitHub": UndoNewWebsiteAfterRollOver.notDeletedMessageOnGitHub(
+                repository: "{repository}", section: 0
+            ).replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
             "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
         XCTAssertEqual(ours, wording)
