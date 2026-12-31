@@ -101,7 +101,7 @@ B B B B | B2 B2 |]
 
 - **To choose another sound**, name it as you would for a melody, such as `% sound: taiko drum`.
 - **Every line of the staff plays the one sound.** A part for bass drum, snare and cymbal is heard as one instrument.
-- **For a rhythm under a melody**, `% sound:` names the sound of both. To give each its own, use `% sound V:1:` and `% sound V:2:`. Put each `V:` line on a line of its own. A voice written as `[V:2]` within a line of notes ignores the sound named for it.
+- **For a rhythm under a melody**, `% sound:` names the melody's sound, and the rhythm keeps its wood block. To choose the rhythm's sound too, name it for that voice, such as `% sound V:2: taiko drum`. Put each `V:` line on a line of its own. A voice written as `[V:2]` within a line of notes ignores the sound named for it.
 
 ## The first preview downloads the sound
 
@@ -135,7 +135,7 @@ A tune works in the question, above the choices, and in the explanation. It is r
 
 Look for a row of the kind {{control:problemsTabKindMusic}} on the section's {{control:problemsTab}} tab. It names the page, the tune and the line. See [The Problems tab](page:problems).
 
-- **The tune plays on a piano or a wood block, not the sound you named.** The name is misspelt. The row gives the closest names, when there are any.
+- **The tune plays on a piano or a wood block, not the sound you named.** The name is misspelt. The row gives the closest names, when there are any. A rhythm under a melody is different. It plays on a wood block until you name a sound for its own voice.
 - **Part of the tune is missing.** A line in the block has two percent signs together, as tunes copied from other websites often do. The website reads two percent signs as the start or end of a hidden note. Take that line out, and name the sound with `% sound:`.
 - **The notes are too small to read.** A long stretch has no bar line, so the website could not break it. Add bar lines, typed as `|`.
 - **The page shows the block's lines as you typed them.** The tune could not be drawn.

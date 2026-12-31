@@ -231,8 +231,8 @@ def program_of(value: str):
 
 def percussion_program() -> int:
     """The program a rhythm on a percussion clef plays on when the teacher
-    names no sound: a wood block (musicFences.sounds.percussion, ruling
-    305.8)."""
+    names no sound for it: a wood block (musicFences.sounds.percussion,
+    rulings 305.8 and 318.8)."""
     return sound_names().index(rules("sounds", "percussion", "sound"))
 
 
@@ -245,10 +245,13 @@ def tune_as_played(body: str, settings: dict) -> dict:
     """
     The tune as the site draws and plays it (musicFences.sounds.emitted):
     the fence's own lines, and, when a sound is named, `%%MIDI program N`
-    after the K: line that ends the header and after each V: line of the
-    body (the voice's own sound, else the tune's), with `%%MIDI chordprog`
-    and `%%MIDI bassprog` after the K: line so chord symbols play in the
-    tune's sound, or in `% chords:`'s (plan review item 3). Answers {"abc",
+    after the K: line that ends the header (the tune's sound) and after each
+    V: line of the body whose voice has a sound of its own, with `%%MIDI
+    chordprog` and `%%MIDI bassprog` after the K: line so chord symbols play
+    in the tune's sound, or in `% chords:`'s (plan review item 3). A voice
+    with none gets no line: abcjs plays it in the tune's, and the line is how
+    percussionPlaysOn knows a sound named for a drum part from the tune's
+    (ruling 318.8). Answers {"abc",
     "from" [the fence line each line came from, None for an added line],
     "problems" [unknownSound]}.
     """
@@ -295,7 +298,7 @@ def tune_as_played(body: str, settings: dict) -> dict:
             continue
         voice = re.match(r"^V:\s*([^\s\]]+)", text)
         if header_ended and voice:
-            program = voice_programs.get(voice.group(1), tune_program)
+            program = voice_programs.get(voice.group(1))
             if program is not None:
                 out.append(directive["program"].format(program=program))
                 came_from.append(None)

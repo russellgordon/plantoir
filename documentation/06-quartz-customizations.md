@@ -5463,7 +5463,7 @@ build that fails is a FAIL, never a skip.
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
 - **What the owner let the check leave out** (ruling 288, 2026-12-28; #893,
-  #917) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
+  #917; and 313.17) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
   `ALLOWED:` line naming its ruling, and the `DONE:` line counts them; the exit
   code does not change. A `SKIPPED:` line is still something that was not there,
   and still fails a release run. A skip holds in one browser on one platform,
@@ -5476,8 +5476,8 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
-  - *288.1 as the director reads it for music, awaiting the owner's word, on a
-    PC, in WebKit only:* the `music play` row stops before the press, for the
+  - *313.17 (2026-12-30), which extends 288.1 to music, on a PC, in WebKit
+    only:* the `music play` row stops before the press, for the
     same missing Web Audio: with no `AudioContext` the page says the tune could
     not be played before it asks for the player or a sound (seen 2026-12-29 on
     both hosts, while Edge played it). The page's isolation, the `music` row and
