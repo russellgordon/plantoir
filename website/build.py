@@ -485,9 +485,15 @@ MACHINERY = re.compile(
     r"models?|sparkle|appcast|feeds?|pyodide|webassembly|wasm|workers?)\b",
     re.IGNORECASE,
 )
-# Exact phrases a page needs although they contain a word above. Empty today;
-# add a phrase here, with the reason, rather than loosening the pattern.
-MACHINERY_ALLOWED: list[str] = []
+# Exact phrases a page needs although they contain a word above. Add a phrase
+# here, with the reason, rather than loosening the pattern.
+MACHINERY_ALLOWED: list[str] = [
+    # A 3D model students turn on a class website (#691): the feature's own
+    # name in the app and in Help, never a language model.
+    "3D model",
+    # The name of the button students press to open one (help/pages/models-3d.md).
+    "Open the model",
+]
 
 
 def blank_out(text: str, pattern: str, flags: int = 0) -> str:
