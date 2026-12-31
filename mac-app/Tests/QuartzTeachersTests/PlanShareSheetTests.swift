@@ -106,6 +106,7 @@ final class PlanShareSheetTests: XCTestCase {
     /// Asks the lists' question and notes the answer in answers.txt.
     private var asksAboutTheLists: String {
         return """
+            echo 'PLANTOIR_QUESTION: unitPlanLists {"protected": false}'
             read -rp "Share these files with anyone who has the address? [y/N]: " yes; echo
             echo "lists $yes" >> answers.txt
             if [ "$yes" != y ]; then echo "Nothing was shared."; exit 0; fi
@@ -194,8 +195,6 @@ final class PlanShareSheetTests: XCTestCase {
             return "planShareListsShare"
         case .passwordQuestion:
             return "planShareWarningGoAhead"
-        case .plainQuestion:
-            return "taskAnswerField"
         case .newPasswordQuestion:
             return "planShareNewPasswordGoAhead"
         case .result:
@@ -335,7 +334,7 @@ final class PlanShareSheetTests: XCTestCase {
             ("a token", Situation(isUnderWay: true, isAwaitingInput: true, asksForACredential: true), .credential),
             ("the lists", Situation(isUnderWay: true, isAwaitingInput: true, asksAboutTheFiles: true), .files),
             ("after Continue", Situation(isUnderWay: true, isAwaitingInput: true, asksAboutTheFiles: true, isAtThePasswordQuestion: true), .passwordQuestion),
-            ("some other question", Situation(isUnderWay: true, isAwaitingInput: true), .plainQuestion),
+            ("a question with no step", Situation(isUnderWay: true, isAwaitingInput: true), .working),
             ("stopped at a question", Situation(isUnderWay: true, isPuttingBack: true, isAwaitingInput: true, asksAboutTheFiles: true), .working),
             ("ended", Situation(), .result),
             ("ended while it asked", Situation(isAwaitingInput: true, asksAboutTheFiles: true), .result),
@@ -504,13 +503,6 @@ final class PlanShareSheetTests: XCTestCase {
         }
         XCTAssertTrue(isDrawn("planShareCredentialContinue", enabled: false, on: screen), "a password of seven")
         planRunner.typedPassword = " quiet river 9 "
-        // A line of output takes the step away; what was typed stays.
-        planRunner.runner.isAwaitingInput = false
-        wait(for: .working, of: planRunner, on: screen)
-        planRunner.runner.isAwaitingInput = true
-        wait(for: .usernameAndPassword, of: planRunner, on: screen)
-        XCTAssertEqual(planRunner.typedUsername, "science", "what the teacher typed was lost")
-        XCTAssertEqual(planRunner.typedPassword, " quiet river 9 ", "what the teacher typed was lost")
         screen.wait("Continue may be pressed") { return isDrawn("planShareCredentialContinue", enabled: true, on: screen) }
         screen.press("planShareCredentialContinue")
 

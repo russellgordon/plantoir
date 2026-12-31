@@ -49,7 +49,6 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     // as well as in Run, because tests feed ReceiveOutput on a runner that
     // never launched anything.
     private CursorMoveLineBreaks _lineBreaks = new();
-    private CancellationTokenSource? _promptCheck;
     private readonly StringBuilder _pendingOutput = new();
     private readonly object _outputGate = new();
     // Held while a piece of output is read, so the finish waits for a piece
@@ -107,12 +106,25 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     /// <summary>
     /// The question the script named and waits at (#1019, <c>app-rules.json</c>
-    /// → <c>scriptQuestions</c>), when it is one with a dialog of its own; null
-    /// for a question known by its words, and once it is answered. It stands
-    /// from its line, before its prompt has been printed, so output does not
-    /// take it away: only an answer, a stop, the next question or the end does.
+    /// → <c>scriptQuestions</c>); null while it asks nothing, and once it is
+    /// answered. It stands from its line, before its prompt has been printed,
+    /// so output does not take it away: only an answer, a stop, the next
+    /// question or the end does.
     /// </summary>
     public ScriptQuestion? NamedQuestion { get; private set; }
+
+    /// <summary>Whether what shows this run has a dialog for a question. A deploy's by default; a share of unit plans has its own.</summary>
+    public Func<ScriptQuestion, bool> HasADialogFor { get; init; } = question => question.HasADialogInATask;
+
+    /// <summary>
+    /// The name of the question that ended this run, because there is no dialog
+    /// to answer it in (<c>app-rules.json</c> → <c>scriptQuestions.deployWithNoSheet</c>);
+    /// null for every other run.
+    /// </summary>
+    public string? QuestionWithNoDialog { get; private set; }
+
+    /// <summary>This run is one place of a section's deploy, its build included: ended by a question with no dialog, it says so in the contract's words.</summary>
+    public bool IsPartOfADeploy { get; init; }
 
     /// <summary>Goes up with every question put, so a dialog can tell its own from the next one.</summary>
     public int QuestionNumber { get; private set; }
@@ -120,16 +132,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>The answers the teacher gave before this run (#1019); null when none was asked for. This runner's own, never shared with another place of the same deploy (<see cref="HeldAnswers.Copy"/>). Set before the run, and kept from a build to its deploy.</summary>
     public HeldAnswers? Answers { get; set; }
 
-    /// <summary>A named question was just answered and its prompt's line is not finished: the prompt on it is no question any more.</summary>
-    private bool _promptIsAnswered;
-
     /// <summary>The question read without echo whose held answer waits for its prompt; null when none does.</summary>
     private string? _waitsForItsPrompt;
 
     /// <summary>What is typed to the script, for a test that has no script.</summary>
     internal Action<string>? TypedForTests { get; set; }
 
-    public string PendingQuestion { get; private set; } = "";
     public string SuggestedAnswer { get; private set; } = "";
     public string PendingCancelToken { get; private set; } = "";
     public bool WasCancelled { get; private set; }
@@ -352,7 +360,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         HasBeenServing = false;
         WhenAServedRunEndsByItself = null;
         NamedQuestion = null;
-        _promptIsAnswered = false;
+        QuestionWithNoDialog = null;
         _waitsForItsPrompt = null;
         _runArguments = arguments.ToArray();
         _runFolder = workingDirectory;
@@ -686,13 +694,13 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// The FIRST thing done to it is <see cref="CursorMoveLineBreaks"/> (#661):
     /// under ConPTY a blank line in the first screenful arrives as a cursor
     /// jump, and the stripper would glue the lines either side of it into one
-    /// — in the console, in the saved transcript, in the question box, and in
+    /// — in the console, in the saved transcript, in the dialogs' facts, and in
     /// a PLANTOIR_HEALTH line that then no longer parses. Every reader below
     /// sees the restored breaks, and none keeps a copy from before the stage.
     /// </remarks>
     public void ReceiveOutput(string text) => ReceiveProcessedOutput(_lineBreaks.Process(text));
 
-    private void ReceiveProcessedOutput(string text, bool checkForQuestion = true)
+    private void ReceiveProcessedOutput(string text)
     {
         Transcript.Append(text);
         AdvanceMilestones(text);
@@ -704,12 +712,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // got a different port block, and its preview never appeared (issue 7).
         CapturePreviewAddress(text);
         LastOutputAt = DateTime.UtcNow;
-        // Output means a busy script, but a named question's own prompt comes
-        // after its line and takes nothing away (#1019).
-        if (NamedQuestion is null) LetGoOfTheQuestion();
         TypeWhatWaitedForThisPrompt();
         Notify(nameof(Transcript));
-        if (checkForQuestion) SchedulePromptCheck();
     }
 
     /// <summary>
@@ -739,80 +743,65 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         NotifyRunState();
     }
 
-    // ---- Question detection ---------------------------------------------
+    // ---- Questions -------------------------------------------------------
 
     /// <summary>
-    /// A question is published when a prompt-shaped current line has sat in
-    /// silence for three seconds — fresh output always cancels the pending
-    /// check, so a busy script is never mistaken for a waiting one.
-    /// </summary>
-    private void SchedulePromptCheck()
-    {
-        _promptCheck?.Cancel();
-        var check = new CancellationTokenSource();
-        _promptCheck = check;
-        Task.Delay(3000, check.Token).ContinueWith(t =>   // timed: the silence that makes a line a question
-        {
-            if (t.IsCanceled) return;
-            Post(LookForAQuestion);
-        });
-    }
-
-    /// <summary>After the silence: the last line, when it reads as a question, is put to the teacher in its own words.</summary>
-    internal void LookForAQuestion()
-    {
-        if (!IsRunning) return;
-        // Known by its name, not by these words (#1019).
-        if (NamedQuestion is not null || _promptIsAnswered) return;
-        string line = Transcript.CurrentLine.Trim();
-        if (line.Length == 0 || !QuestionParser.LooksLikeQuestion(line)) return;
-        _waitsForItsPrompt = null;   // the teacher answers this one
-        var asked = QuestionParser.SeparateDefaultAnswer(line);
-        PendingQuestion = asked.Question;
-        SuggestedAnswer = asked.SuggestedAnswer;
-        PendingCancelToken = asked.CancelToken;
-        QuestionNumber++;
-        IsAwaitingInput = true;
-        Notify(nameof(PendingQuestion));
-        Notify(nameof(SuggestedAnswer));
-        Notify(nameof(IsAwaitingInput));
-    }
-
-    /// <summary>
-    /// The script's line that names the question it is about to ask (#1019).
-    /// An answer the teacher gave before the run is typed at once, and nothing
-    /// is shown; it is used once, so the same question asked again is put to
-    /// the teacher. One read without echo waits for its prompt
-    /// (<see cref="TypeWhatWaitedForThisPrompt"/>). A question with a dialog of
-    /// its own is put at once. Any other is found by its words, as before.
+    /// The script's line that names the question it is about to ask (#1019):
+    /// the only thing that raises a question. An answer the teacher gave before
+    /// the run is typed at once, and nothing is shown; it is used once, so the
+    /// same question asked again is put to the teacher. One read without echo
+    /// waits for its prompt (<see cref="TypeWhatWaitedForThisPrompt"/>). Any
+    /// other question with a dialog is put at once, and one with none ends the
+    /// run, which would otherwise wait for ever.
     /// </summary>
     private void TakeTheNamedQuestion(ScriptQuestion question)
     {
-        // A run that is over, or was told to stop, asks nothing more.
-        if (Volatile.Read(ref _unfinishedRun) == 0 || WasCancelled || WasStoppedByUser) return;
+        // A run that was told to stop asks nothing more, and one with nobody
+        // to answer refuses the question itself, in its own words.
+        if (WasCancelled || WasStoppedByUser || _runArguments.Contains("--non-interactive")) return;
+        if (question.IsAnsweredByNewCourse) return;
+        bool isOver = Volatile.Read(ref _unfinishedRun) == 0;
+        bool isHeld = Answers?.Holds(question.Id) == true;
+        if (!isHeld && !HasADialogFor(question))
+        {
+            // Noted for a run that is over as well: a question nobody answers
+            // ends its script by itself, and its line can be the last one read.
+            EndAtAQuestionWithNoDialog(question.Id);
+            return;
+        }
+        if (isOver) return;
         LetGoOfTheQuestion();
         _waitsForItsPrompt = null;
-        if (question.IsReadWithoutEcho && Answers?.Holds(question.Id) == true)
+        if (isHeld && question.IsReadWithoutEcho)
         {
             _waitsForItsPrompt = question.Id;
             return;
         }
         if (Answers?.Take(question.Id) is { } held)
         {
-            _promptIsAnswered = true;
             TypeAHeldAnswer(held);
             return;
         }
-        if (!question.OpensItsOwnDialog) return;
         NamedQuestion = question;
-        PendingQuestion = "";
         SuggestedAnswer = question.Fact("suggested");
         PendingCancelToken = ScriptQuestion.WayOutOf(question.Id) ?? "";
         QuestionNumber++;
         IsAwaitingInput = true;
-        Notify(nameof(PendingQuestion));
         Notify(nameof(SuggestedAnswer));
         Notify(nameof(IsAwaitingInput));
+    }
+
+    /// <summary>
+    /// A question the teacher cannot be shown: the run is ended, and ends as a
+    /// failure, not as a stop of the teacher's. Also for a dialog that could
+    /// not be made.
+    /// </summary>
+    public void EndAtAQuestionWithNoDialog(string questionId)
+    {
+        QuestionWithNoDialog = questionId;
+        LetGoOfTheQuestion();
+        _waitsForItsPrompt = null;
+        if (Volatile.Read(ref _unfinishedRun) != 0) Terminate();
     }
 
     private void TypeAHeldAnswer(string held)
@@ -829,18 +818,17 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     /// <summary>
     /// Types the answer that waited for its prompt, once that prompt is on the
-    /// line being written. A password's prompt has no line end, so it is looked
-    /// for in each piece of output. The prompt is not marked as answered: if it
-    /// still stands bare after the silence that makes a question
-    /// (<see cref="LookForAQuestion"/>), the answer was not taken, and the
-    /// teacher is asked instead of the run waiting for ever.
+    /// line being written. The words of the prompt are not looked at: the
+    /// script names a question directly before it asks, so what stands on the
+    /// line after that is its prompt, and it is whole at the colon, which
+    /// PowerShell's own <c>Read-Host</c> writes after any words. It has no line
+    /// end, so it is looked for in each piece of output.
     /// </summary>
     private void TypeWhatWaitedForThisPrompt()
     {
         if (_waitsForItsPrompt is not { } questionId) return;
         if (Volatile.Read(ref _unfinishedRun) == 0 || WasCancelled || WasStoppedByUser) return;
-        string line = Transcript.CurrentLine.Trim();
-        if (!QuestionParser.LooksLikeQuestion(line) || CredentialRequests.MatchPrompt(line)?.Name != questionId) return;
+        if (!Transcript.CurrentLine.TrimEnd().EndsWith(':')) return;
         _waitsForItsPrompt = null;
         if (Answers?.Take(questionId) is { } held) TypeAHeldAnswer(held);
     }
@@ -854,20 +842,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         Notify(nameof(IsAwaitingInput));
     }
 
-    /// <summary>Safety-net hint: prompt-shaped line plus ≥4 s of silence.</summary>
-    public bool MayBeWaitingForInput(DateTime asOf)
-    {
-        if (!IsRunning) return false;
-        if ((asOf - LastOutputAt).TotalSeconds < 4) return false;
-        string line = Transcript.CurrentLine.Trim();
-        return line.Length > 0 && QuestionParser.LooksLikeQuestion(line);
-    }
-
     // ---- Input ----------------------------------------------------------
 
     public void SendLine(string line)
     {
-        if (NamedQuestion is not null) _promptIsAnswered = true;
         LetGoOfTheQuestion();
         SendRaw(line + "\r");
     }
@@ -1033,14 +1011,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private void TakeInTheLastOutput(int exitCode)
     {
-        _promptCheck?.Cancel();
         LetGoOfTheQuestion();
         FlushBufferedOutput();
         // Whatever the line-break stage still holds (an escape the process
-        // never finished), BEFORE anything below reads the transcript. No
-        // question check: the process has gone, so nothing can be waiting.
+        // never finished), BEFORE anything below reads the transcript.
         string heldBack = _lineBreaks.Flush();
-        if (heldBack.Length > 0) ReceiveProcessedOutput(heldBack, checkForQuestion: false);
+        if (heldBack.Length > 0) ReceiveProcessedOutput(heldBack);
         FlushUnfinishedPreviewLine();
         // A machine line can come without its end: ConPTY holds a line's end
         // back until the next drawing, and there is none after a stop.
@@ -1050,8 +1026,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             EachLine?.Invoke(unfinishedLine);
             // The last thing a deploy says: its Undo step needs it. And the
             // last thing a build that could not open a folder says (#870): the
-            // dialog, the trail and the assistant's answer need it.
+            // dialog, the trail and the assistant's answer need it. And the
+            // question a script names and stops at by itself (#1019).
             if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)
+                || ScriptQuestion.Parse(unfinishedLine) is not null
                 || Plantoir.Core.Models.CourseFolderNotOpened.Parse(unfinishedLine) is not null)
                 RecordHealthFinding(unfinishedLine);
         }
@@ -1126,18 +1104,22 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// its serve and exits 0, and checking the exit code first recorded a stop
     /// as "succeeded" (#1009's fifth review). The mac's order
     /// (<c>ScriptRunner.outcomeDescription</c>): stopped, closed for a deploy,
-    /// backed out, then the exit code.
+    /// backed out, then the exit code. Exit 3 is a script that refused at a
+    /// question nobody could answer; a run this app ended at one ends with
+    /// whatever code being ended gave it. The question's own name is a
+    /// script's, and is on no line a teacher could read.
     /// </summary>
-    public static string FinishedOutcome(int exitCode, bool wasStoppedByUser, bool wasCancelled, bool wasClosedForADeploy) =>
+    public static string FinishedOutcome(int exitCode, bool wasStoppedByUser, bool wasCancelled, bool wasClosedForADeploy, bool stoppedAtAQuestion = false) =>
         wasStoppedByUser ? "stopped by the teacher"
         : wasClosedForADeploy ? "closed for a deploy"
         : wasCancelled ? "backed out at a question"
         : exitCode == 0 ? "succeeded"
+        : exitCode == 3 || stoppedAtAQuestion ? ActivityTrail.StoppedAtAQuestionNobodyCouldAnswer(exitCode)
         : $"failed (exit code {exitCode})";
 
     private void NoteTaskFinished(int exitCode)
     {
-        string outcome = FinishedOutcome(exitCode, WasStoppedByUser, WasCancelled, WasClosedForADeploy);
+        string outcome = FinishedOutcome(exitCode, WasStoppedByUser, WasCancelled, WasClosedForADeploy, stoppedAtAQuestion: QuestionWithNoDialog is not null);
         string duration = "";
         if (StartedAt is { } startedAt)
         {
@@ -1259,7 +1241,6 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             string line = _unscannedHealthOutput[..lineEnd].TrimEnd('\r');
             _unscannedHealthOutput = _unscannedHealthOutput[(lineEnd + 1)..];
-            _promptIsAnswered = false;   // its line is finished
             EachLine?.Invoke(line);
             RecordHealthFinding(line);
         }
@@ -1658,7 +1639,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>The folder a folder-mode publish landed in, or null (a Netlify publish).</summary>
     public string? PublishedFolder => OutputParsers.PublishedFolder(Transcript.RecentText(8000));
 
-    public string? FailureExplanation => FailureExplainer.Explanation(Transcript.RecentText(8000));
+    public string? FailureExplanation => QuestionWithNoDialog is not null && IsPartOfADeploy
+        ? ScriptQuestion.DeployWithNoDialog
+        : FailureExplainer.Explanation(Transcript.RecentText(8000));
 
     /// <summary>A deploy to GitHub Pages stopped by files that are too large, for the table that lists them (#669); null for any other ending.</summary>
     public GitHubPagesFailure? GitHubFilesTooLarge =>

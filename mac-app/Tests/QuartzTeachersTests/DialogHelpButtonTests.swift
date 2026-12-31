@@ -66,7 +66,6 @@ final class DialogHelpButtonTests: XCTestCase {
         Place(file: "Planning/PlanShareAnswerSteps.swift", view: "PlanShareUsernameAndPasswordStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareWorkingStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareCredentialStep", page: ".sharePlan"),
-        Place(file: steps, view: "PlanSharePlainQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareResultStep", page: ".sharePlan"),
         Place(file: "Section/CourseFolderNotOpenedSheet.swift", view: "CourseFolderNotOpenedSheet", page: ".deployFailed"),
@@ -102,9 +101,8 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: DeployingSettingsView's account help (CredentialRequestSheet)": ("CredentialRequestSheet", .cloudflare),
         "sheet: CredentialRequestSheet (netlifyToken)": ("CredentialRequestSheet", .netlify),
         "sheet: CredentialRequestSheet (githubToken)": ("CredentialRequestSheet", .githubPages),
-        "sheet: CredentialRequestSheet (teacherSurname)": ("CredentialRequestSheet", .siteAddress),
-        "sheet: CredentialRequestSheet (siteName)": ("WebsiteAddressAtDeploySheet", .siteAddress),
-        "sheet: CredentialRequestSheet (siteNameConflict)": ("WebsiteAddressQuestionSheet", .siteAddress),
+        "sheet: WebsiteAddressAtDeploySheet": ("WebsiteAddressAtDeploySheet", .siteAddress),
+        "sheet: WebsiteAddressQuestionSheet": ("WebsiteAddressQuestionSheet", .siteAddress),
         "sheet: CredentialRequestSheet (repositoryNameConflict)": ("CredentialRequestSheet", .siteAddress),
         "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)": ("CredentialRequestSheet", .deployTokens),
         "sheet: SectionVerbSheet (.addClass: the ways, then the answer or the copy's plan)": ("SectionVerbSheet", .addNextClass),
@@ -195,7 +193,6 @@ final class DialogHelpButtonTests: XCTestCase {
         "PlanShareUsernameAndPasswordStep": "PlanShareSheet",
         "PlanShareWorkingStep": "PlanShareSheet",
         "PlanShareCredentialStep": "PlanShareSheet",
-        "PlanSharePlainQuestionStep": "PlanShareSheet",
         "PlanShareQuestionStep": "PlanShareSheet",
         "PlanShareResultStep": "PlanShareSheet",
     ]
@@ -663,9 +660,6 @@ final class DialogHelpButtonTests: XCTestCase {
             "cloudflareToken": .cloudflare,
             "cloudflareAccountID": .cloudflare,
             "cloudflareAccountIDHelp": .cloudflare,
-            "teacherSurname": .siteAddress,
-            "siteName": .siteAddress,
-            "siteNameConflict": .siteAddress,
             "repositoryNameConflict": .siteAddress,
         ]
         for request in CredentialRequest.all {

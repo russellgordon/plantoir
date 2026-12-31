@@ -281,9 +281,6 @@ final class SiteHealthFindingTests: XCTestCase {
         let cut: String.Index = mediaLine.index(mediaLine.startIndex, offsetBy: 60)
         let half: String = String(mediaLine[..<cut]).trimmingCharacters(in: .whitespaces)
         XCTAssertTrue(half.hasSuffix(":"), half)
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(half))
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion("PLANTOIR_DATED: {\"course\":"))
-        XCTAssertTrue(ScriptRunner.looksLikeQuestion("Enter Netlify site name:"), "real prompts still ask")
     }
 
     /// The trail sentence is the one the contract writes down — read out of

@@ -2246,9 +2246,8 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: CredentialRequestSheet (teacherSurname)",
-      "sheet: CredentialRequestSheet (siteName)",
-      "sheet: CredentialRequestSheet (siteNameConflict)",
+      "sheet: WebsiteAddressAtDeploySheet",
+      "sheet: WebsiteAddressQuestionSheet",
       "sheet: CredentialRequestSheet (repositoryNameConflict)"
      ],
      "assistant": false,

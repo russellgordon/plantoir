@@ -1599,11 +1599,8 @@ links with ~190-character page names (4,382 whole) name 9.
   (`visibleCurrentLine`) — which is Windows' own rule, adopted
   (`CarriesTheHealthMarker`, `VisibleCurrentLine`, `IndexOf`). The same
   applies to `PLANTOIR_DATED:`, whose trail read is unaffected because it
-  reads the raw text, never the transcript. The prompt check also refuses a
-  marker line: half a payload cut after `"sentence":` ends in a colon, which
-  it would otherwise have offered as a question — `looksLikeQuestion`
-  answers false for any marker line, pinned by
-  `SiteHealthFindingTests.testHalfAMarkerIsNeverAQuestion`. The cases are
+  reads the raw text, never the transcript. (On the Mac nothing is taken for
+  a question by how it ends, #1019.) The cases are
   `contracts/shared-rules.json` → `siteHealth.marker.consoleCases`.
 
   How a glue could arise: `site_health.py` prints each line whole, so it takes

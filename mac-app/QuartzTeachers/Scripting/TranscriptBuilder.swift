@@ -56,9 +56,7 @@ struct TranscriptBuilder {
     /// first half was shown as raw JSON through both `displayText` and
     /// `recentText`, measured by feeding the first 60 characters of a real
     /// marker. Windows hides the line under construction the same way
-    /// (`VisibleCurrentLine`). `currentLine` itself is untouched: the prompt
-    /// check reads it, and refuses a marker line itself
-    /// (`ScriptRunner.looksLikeQuestion`).
+    /// (`VisibleCurrentLine`). `currentLine` itself is untouched.
     ///
     /// Named residual, the same on Windows: a chunk that ends in the middle of
     /// the PREFIX ("…PLANTOIR_HE") shows that fragment until the next chunk.

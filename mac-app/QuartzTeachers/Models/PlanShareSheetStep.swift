@@ -20,8 +20,6 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
     case files
     /// "Share without a password?", after the files.
     case passwordQuestion
-    /// Any other question the launcher asks.
-    case plainQuestion
     /// How the run ended.
     case result
     /// "Share the plans again with the new password?", after a Change Password.
@@ -55,7 +53,7 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
     /// so Cancel asks nothing first.
     var isAQuestionOfTheLauncher: Bool {
         switch self {
-        case .credential, .usernameAndPassword, .files, .passwordQuestion, .plainQuestion:
+        case .credential, .usernameAndPassword, .files, .passwordQuestion:
             return true
         case .lastName, .working, .result, .newPasswordQuestion:
             return false
@@ -80,7 +78,7 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
         if situation.asksForTheUsernameAndPassword {
             return .usernameAndPassword
         }
-        return situation.asksForACredential ? .credential : .plainQuestion
+        return situation.asksForACredential ? .credential : .working
     }
 }
 

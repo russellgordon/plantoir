@@ -201,8 +201,6 @@ final class WorkspaceInUseReportTests: XCTestCase {
 
     func testAMarkerCutAfterItsColonIsNeitherShownNorAQuestion() {
         let half: String = "Building ICS4U " + WorkspaceInUseReport.markerPrefix
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(half), "a half-arrived marker ends in a colon")
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(WorkspaceInUseReport.markerPrefix))
 
         let runner: ScriptRunner = ScriptRunner()
         runner.receiveOutput(half)

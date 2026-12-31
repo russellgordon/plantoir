@@ -615,7 +615,6 @@ final class HowITeachTests: XCTestCase {
                 .replacingOccurrences(of: "page(s)", with: "page")
                 .replacingOccurrences(of: "{names}", with: "How I Teach")
         )
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(example))
     }
 
     /// Through the real runner, with real line endings: the line lands on the

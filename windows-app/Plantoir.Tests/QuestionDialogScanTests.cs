@@ -343,7 +343,6 @@ public class QuestionDialogScanTests
         ["shareCouldNotStart"] = ("Views/PlanShareBarView.cs", "private async Task SayTheCourseIsBusy("),
         ["courseSettingsNotSaved"] = ("Views/CourseSettingsView.xaml.cs", "private void SayTheSettingsCouldNotBeSaved("),
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
-        ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
         ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // at Deploy, which waits; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
         ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)

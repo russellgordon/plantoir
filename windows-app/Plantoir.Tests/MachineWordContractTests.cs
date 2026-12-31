@@ -30,7 +30,7 @@ public class MachineWordContractTests
     private static readonly Dictionary<string, Func<string, string?>> Said = new()
     {
         // #824: the username a share of unit plans asks for.
-        ["app-rules.json:credentialRequests.requests[7].explanation"] = filled =>
+        ["app-rules.json:credentialRequests.requests[4].explanation"] = filled =>
             filled == CredentialRequests.UnitPlanUsername.Explanation ? null : $"CredentialRequests says \"{CredentialRequests.UnitPlanUsername.Explanation}\"",
         // #824: the last fact of Stop Sharing's question.
         ["shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"] = filled =>

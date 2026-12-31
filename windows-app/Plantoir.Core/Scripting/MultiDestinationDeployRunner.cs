@@ -65,7 +65,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         public Leg(CourseConfiguration.DeployDestination destination, SynchronizationContext? uiContext)
         {
             Destination = destination;
-            Runner = new ScriptRunner(uiContext);
+            Runner = new ScriptRunner(uiContext) { IsPartOfADeploy = true };
         }
     }
 
@@ -514,6 +514,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     WasStoppedByUser = WasStoppedByUser || runner.WasStoppedByUser;
                     break;
                 }
+                // A question with no dialog stops the whole deploy, not one place
+                // of it: the panel stays on this place and says so
+                // (scriptQuestions.deployWithNoSheet).
+                if (runner.QuestionWithNoDialog is not null) break;
             }
         }
         finally

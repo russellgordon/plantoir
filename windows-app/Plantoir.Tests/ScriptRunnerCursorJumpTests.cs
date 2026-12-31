@@ -103,8 +103,8 @@ public class ScriptRunnerCursorJumpTests : IDisposable
     /// <summary>
     /// A stub that prints <c>"\nGot testing.\n"</c> and then asks
     /// <c>input("Continue anyway? [y/N] ")</c>, run at LauncherColumns x 30:
-    /// the read that came back. <see cref="ScriptRunner.MayBeWaitingForInput"/>
-    /// and the question box read <c>Transcript.CurrentLine</c>; before #661 it
+    /// the read that came back. What waits for a prompt
+    /// reads <c>Transcript.CurrentLine</c>; before #661 it
     /// was "Got testing.Continue anyway? [y/N] ".
     /// </summary>
     [Fact]
@@ -119,10 +119,9 @@ public class ScriptRunnerCursorJumpTests : IDisposable
     /// <summary>
     /// A first publish to Netlify (<c>deploy.ps1 ICS3U 1</c>, a working
     /// folder with no site record), the read that carried the site-name
-    /// question. Before #661 the question box would have asked "This name is
-    /// shared globally with all users across the world.Enter Netlify site
-    /// name"; now it asks the question alone, with the offered name lifted
-    /// into the answer field.
+    /// question. Before #661 the line
+    /// being written began with the sentence before it; now it is the
+    /// question alone.
     /// </summary>
     [Fact]
     public void TheSiteNameQuestionIsAskedAlone()
@@ -137,10 +136,7 @@ public class ScriptRunnerCursorJumpTests : IDisposable
         runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), read, quietSeconds: 5);
 
         Assert.Equal("Enter Netlify site name [ics3u-s1-2026-vdopkqmy]: ", runner.Transcript.CurrentLine);
-        Assert.True(runner.MayBeWaitingForInput(DateTime.UtcNow));
-        var asked = QuestionParser.SeparateDefaultAnswer(runner.Transcript.CurrentLine.Trim());
-        Assert.DoesNotContain("world", asked.Question, StringComparison.Ordinal);
-        Assert.Equal("ics3u-s1-2026-vdopkqmy", asked.SuggestedAnswer);
+        Assert.False(runner.IsAwaitingInput);   // its words raise nothing (#1019)
         Assert.Contains("Choose a Website Address.", runner.Transcript.Lines);
     }
 

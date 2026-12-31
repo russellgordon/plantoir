@@ -33,7 +33,7 @@ namespace Plantoir.Core.Scripting;
 /// <para><b>Two users.</b> PtyDriver (#623), so the harnesses match the
 /// prompt alone; and, since #661, <see cref="ScriptRunner.ReceiveOutput"/>,
 /// the app's single entry point for a launcher's output, so the console, the
-/// saved transcript, the question box and the PLANTOIR_HEALTH reader all see
+/// saved transcript, the held password's prompt and the PLANTOIR_HEALTH reader all see
 /// the restored breaks. #661 confirmed the joins in the app's own window
 /// (x64 Debug, 2026-10-28, i5-8365U): a fresh section's
 /// <c>preview.ps1 --build-only</c> saved "📋 Timetable sections for this
@@ -42,7 +42,7 @@ namespace Plantoir.Core.Scripting;
 /// <c>print("\n…")</c>. #662's 8192 columns does not help: the jump depends
 /// on the screen's ROWS. A question was affected too: <c>print("\nGot
 /// x.\n")</c> then <c>input("Continue anyway? [y/N] ")</c> left "Got
-/// x.Continue anyway? [y/N] " as the line the question box reads. The setup
+/// x.Continue anyway? [y/N] " as the line being written. The setup
 /// wizard's colour picker was measured through this stage as well: its
 /// footer arrives as <c>\e[24;1HUse ← / → …</c>, becomes its own line, and
 /// NewCourseCreator still answers it. documentation/12-windows-app.md →

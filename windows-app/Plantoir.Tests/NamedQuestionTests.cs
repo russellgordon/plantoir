@@ -57,14 +57,13 @@ public sealed class NamedQuestionTests : IDisposable
         Assert.Equal("ics3u-s2-2026-quillfeather", runner.SuggestedAnswer);
     }
 
-    /// <summary>The panel asks for the name first, and looks at the words only when there is none.</summary>
+    /// <summary>The panel opens a dialog by the question's name, and has nothing else to open one by.</summary>
     [Fact]
-    public void ThePanelOpensTheDialogOfTheNameBeforeItReadsAnyWords()
+    public void ThePanelOpensEveryDialogByItsName()
     {
         string panel = Panel();
-        int byName = panel.IndexOf("if (runner.NamedQuestion is { } named", StringComparison.Ordinal);
-        int byWords = panel.IndexOf("CredentialRequests.MatchPrompt(runner.PendingQuestion)", StringComparison.Ordinal);
-        Assert.True(byName > 0 && byWords > byName);
+        Assert.Contains("if (runner.NamedQuestion is { } named", panel);
+        Assert.Contains("CredentialRequests.For(runner.NamedQuestion?.Id)", panel);
         Assert.Contains("runner.SendLine(field.Address)", panel);
     }
 
@@ -96,7 +95,6 @@ public sealed class NamedQuestionTests : IDisposable
         runner.ReceiveOutput(Deleted);
         int number = runner.QuestionNumber;
         runner.ReceiveOutput(DeletedPrompt);
-        runner.LookForAQuestion();
         Assert.True(runner.IsAwaitingInput);
         Assert.Equal(ScriptQuestion.SiteName, runner.NamedQuestion?.Id);
         Assert.Equal(number, runner.QuestionNumber);
@@ -126,7 +124,6 @@ public sealed class NamedQuestionTests : IDisposable
         answers.Hold(ScriptQuestion.SiteName, "maple-ics3u");
         ScriptRunner runner = Running(answers);
         runner.ReceiveOutput(Deleted + DeletedPrompt);
-        runner.LookForAQuestion();
         Assert.Equal(new[] { "maple-ics3u\r" }, _typed);
         Assert.False(runner.IsAwaitingInput);
 
@@ -157,7 +154,6 @@ public sealed class NamedQuestionTests : IDisposable
         runner.ReceiveOutput(PasswordPrompt[20..]);
         Assert.Equal(new[] { " two spaces \r" }, _typed);
         runner.ReceiveOutput("************\r\n");
-        runner.LookForAQuestion();
         Assert.False(runner.IsAwaitingInput);
     }
 
@@ -167,62 +163,56 @@ public sealed class NamedQuestionTests : IDisposable
         ScriptRunner runner = Running(HoldingAPassword());
         runner.ReceiveOutput(AsksForThePassword + PasswordPrompt);
         runner.ReceiveOutput("************\r\n" + AsksForThePassword + "Please choose a password of 8 to 64 letters, digits, spaces or symbols: ");
-        runner.LookForAQuestion();
         Assert.Single(_typed);
         Assert.True(runner.IsAwaitingInput);
     }
 
-    /// <summary>The prompt still bare after the silence: what was typed was not taken, and the run must not wait for ever.</summary>
+    /// <summary>The words of its prompt may change; its name does not.</summary>
     [Fact]
-    public void APasswordThatWasNotTakenIsAskedFor()
+    public void AHeldPasswordIsTypedWhateverItsPromptSays()
     {
         ScriptRunner runner = Running(HoldingAPassword());
-        runner.ReceiveOutput(AsksForThePassword + PasswordPrompt);
-        runner.LookForAQuestion();
-        Assert.Single(_typed);
-        Assert.True(runner.IsAwaitingInput);
+        runner.ReceiveOutput(AsksForThePassword + "Which secret word will colleagues type?: ");
+        Assert.Equal(new[] { " two spaces \r" }, _typed);
     }
 
-    /// <summary>A question with no dialog of its own is answered by its name as well, and otherwise still found by its words.</summary>
+    /// <summary>The last name is asked for before a run starts, so in one there is no dialog for it: held, it is typed; not held, the run ends.</summary>
     [Fact]
-    public void ALastNameHeldIsTypedAndOneNotHeldIsAskedForAsBefore()
+    public void ALastNameHeldIsTypedAndOneNotHeldEndsTheRun()
     {
         const string asks = "PLANTOIR_QUESTION: teacherSurname {}\r\nFirst time setup... what is your last name? (letters only): ";
         var answers = new HeldAnswers();
         answers.Hold("teacherSurname", "Quillfeather");
         ScriptRunner runner = Running(answers);
         runner.ReceiveOutput(asks);
-        runner.LookForAQuestion();
         Assert.Equal(new[] { "Quillfeather\r" }, _typed);
         Assert.False(runner.IsAwaitingInput);
+        Assert.Null(runner.QuestionWithNoDialog);
 
         runner.ReceiveOutput("Quillfeather\r\n" + asks);
         Assert.False(runner.IsAwaitingInput);
-        runner.LookForAQuestion();
-        Assert.True(runner.IsAwaitingInput);
-        Assert.Null(runner.NamedQuestion);
-        Assert.Same(CredentialRequests.TeacherSurname, CredentialRequests.MatchPrompt(runner.PendingQuestion));
+        Assert.Equal(ScriptQuestion.TeacherSurname, runner.QuestionWithNoDialog);
+        Assert.Single(_typed);
     }
 
     /// <summary>Each place a deploy goes to is a run of its own (BD-M1): each types the answer once, and a second asking there is the teacher's.</summary>
     [Fact]
     public void EachPlaceOfADeployTypesTheAnswerOnce()
     {
-        const string asks = "PLANTOIR_QUESTION: teacherSurname {}\r\nFirst time setup... what is your last name? (letters only): ";
+        const string asks = Deleted + DeletedPrompt;
         var given = new HeldAnswers();
-        given.Hold("teacherSurname", "Quillfeather");
+        given.Hold(ScriptQuestion.SiteName, "maple-ics3u");
         ScriptRunner first = Running(given.Copy());
         ScriptRunner second = Running(given.Copy());
 
         first.ReceiveOutput(asks);
-        Assert.Equal(new[] { "Quillfeather\r" }, _typed);
+        Assert.Equal(new[] { "maple-ics3u\r" }, _typed);
         second.ReceiveOutput(asks);
-        Assert.Equal(new[] { "Quillfeather\r", "Quillfeather\r" }, _typed);
+        Assert.Equal(new[] { "maple-ics3u\r", "maple-ics3u\r" }, _typed);
 
         foreach (ScriptRunner place in new[] { first, second })
         {
-            place.ReceiveOutput("Quillfeather\r\n" + asks);
-            place.LookForAQuestion();
+            place.ReceiveOutput("maple-ics3u\r\n" + asks);
             Assert.True(place.IsAwaitingInput);
         }
         Assert.Equal(2, _typed.Count);

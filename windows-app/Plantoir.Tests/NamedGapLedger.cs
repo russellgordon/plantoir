@@ -166,9 +166,6 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: as <see cref="AssistWordingNotSaidHere"/>, for the Get Ready sheet.</summary>
     internal const string StartOfYearWordingNotSaidHere = "shared-rules.json → startOfYear.wording (in the contract, not said here)";
 
-    /// <summary><c>app-rules.json</c> → <c>credentialPrompts.cases</c>, by <c>prompt</c>: a prompt that matches no request here yet (<c>ContractTests.AppRules_CredentialPrompts_MatchesContract</c>); a held prompt must match nothing.</summary>
-    internal const string CredentialPromptCases = "app-rules.json → credentialPrompts.cases";
-
     /// <summary><c>app-rules.json</c> → <c>credentialRequests.requests</c> and <c>credentialPrompts.everyRequest</c>, by <c>name</c> (<c>ContractTests.AppRules_CredentialRequests_MatchesContract</c>, <c>PublishAndLauncherContractTests.EachCredentialIsHiddenOrShownAsTheContractSays</c>).</summary>
     internal const string CredentialRequestNames = "app-rules.json → credentialRequests.requests";
 
