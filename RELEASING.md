@@ -982,7 +982,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    ```
 
    **The sounds a tune plays have the same two copies (#679, ruling 305.9),
-   and NEITHER IS MADE YET (2026-12-30).** A build asks `contracts/toolchain.json`
+   and the GitHub one is made (2026-12-30: pre-release
+   `mirror-fluid-r3-gm-cbd6b6f6d1af`, 129 files); plantoir.app's is NOT yet.** A build asks `contracts/toolchain.json`
    → `fluidR3Sounds` → `bases` in order: the sound set's own page on GitHub,
    plantoir.app, then a release of this repository. Until the copies are there
    those two answer 404 and are passed over; a teacher loses nothing the first
