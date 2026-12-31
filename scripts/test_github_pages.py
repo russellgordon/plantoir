@@ -69,6 +69,7 @@ class FakeGitHub:
         self.builds_put_up = True
         self.build_status = "building"
         self.sent_blobs = []
+        self.never_sent = []  # What a refused push named, and GitHub does not have.
 
     def make(self, name, owner=None):
         self.next_id += 1
@@ -167,6 +168,8 @@ class FakeGitHub:
         if rest.startswith("/git/blobs/"):
             return github_pages.Answer(200, {}, repository["objects"][rest.rsplit("/", 1)[1]][1])
         if rest.startswith("/tarball/"):
+            if rest.rsplit("/", 1)[1] not in repository["objects"]:
+                return refused(404, "Not Found")
             held = io.BytesIO()
             with tarfile.open(fileobj=held, mode="w:gz") as archive:
                 for name, (_, data) in self.files(repository, rest.rsplit("/", 1)[1]).items():
@@ -240,11 +243,17 @@ class FakeGitHub:
         if old != shown:
             line = f"ng {branch} cannot lock ref '{branch}': is at {shown} but expected {old}\n"
         else:
-            repository["objects"].update(objects)
-            repository["head"] = new
-            self.files(repository)  # Every object the version names is there.
-            self.put_up(repository)
-            line = f"ok {branch}\n"
+            held = {**repository["objects"], **objects}
+            try:
+                self.files({"objects": held}, new)  # Every object the version names is there.
+            except KeyError as missing:
+                self.never_sent.append(missing.args[0])
+                line = f"ng {branch} missing necessary objects\n"
+            else:
+                repository["objects"] = held
+                repository["head"] = new
+                self.put_up(repository)
+                line = f"ok {branch}\n"
         report = "".join(f"{len(piece) + 4:04x}{piece}" for piece in ("unpack ok\n", line)) + "0000"
         return github_pages.Answer(200, {}, report.encode())
 
@@ -711,7 +720,8 @@ class UndoDeploy(WithAFakeGitHub):
                 by_hand = self.hub.add_by_hand(repository, "README.md", b"mine")
                 self.write("index.html", f"<html>two {many}</html>")
                 line, out = self.deployed("--keep-replaced-in", str(self.kept))
-                self.assertNotIn(RULES["progress"]["notKept"], out)
+                self.assertNotIn(RULES["progress"]["notKept"], out,
+                                 "the website changed by hand could not be fetched from GitHub, so Undo has no copy of it")
                 self.assertNotIn("README.md", self.hub.files(repository))
                 self.assertRegex(line["before"], "^[0-9a-f]{40}$")
                 self.assertNotEqual(line["before"], by_hand)
@@ -730,8 +740,10 @@ class UndoDeploy(WithAFakeGitHub):
         self.deployed()
         self.hub.add_by_hand(self.hub.only(), "README.md", b"mine")
         self.write("README.md", "mine")
-        line, _ = self.deployed("--keep-replaced-in", str(self.kept))
-        self.assertEqual(self.hub.only()["served"], line["after"])
+        status, out = self.run_deploy("--keep-replaced-in", str(self.kept))
+        self.assertEqual(self.hub.never_sent, [], "the deploy left out a file GitHub does not have, as if it were there")
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.hub.only()["served"], self.marker(out, "PLANTOIR_DEPLOY_REPLACED:")["after"])
 
     def test_a_dropped_connection_after_the_pages_question_leaves_an_undo_done(self):
         """Everything that can stop an Undo is asked before the push, so exit
@@ -1077,8 +1089,9 @@ Look at the website later. If the new version is not there, choose Deploy again.
         store = self.temp / "store.git"
         git = ["git", "--git-dir", str(store)]
         subprocess.run(["git", "init", "-q", "--bare", str(store)], check=True)
-        subprocess.run(git + ["index-pack", "--stdin", "--strict"], input=sent["body"][sent["body"].index(b"PACK"):],
-                       check=True, capture_output=True)
+        taken = subprocess.run(git + ["index-pack", "--stdin", "--strict"],
+                               input=sent["body"][sent["body"].index(b"PACK"):], capture_output=True)
+        self.assertEqual(taken.returncode, 0, "git refuses the pack: " + taken.stderr.decode("utf-8", "replace"))
         subprocess.run(git + ["update-ref", "refs/heads/site", version.identity], check=True)
         subprocess.run(git + ["fsck", "--strict", "--full"], check=True, capture_output=True)
         # git writes names in UTF-8 on every computer; Windows would read them as something else.
