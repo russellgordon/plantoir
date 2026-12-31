@@ -509,6 +509,11 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
     margin: 0 0 0.7em;
   }
 
+  // A question nobody numbered starts at the margin (ruling 342).
+  .plantoir-question.plantoir-unnumbered {
+    padding-left: 0;
+  }
+
   // In the first line of the question's words, pulled into the margin, so it
   // sits on that line's baseline whatever else is in the line (absolutely
   // placed, it rode up to the top of a line holding a footnote mark).

@@ -114,19 +114,26 @@ export function questionNumber(text: string, template: string): number | null {
   return found ? parseInt(found[1], 10) : null
 }
 
-// A question's number on paper (#499), for each question on the page in page
-// order: 1, 2, 3, counted here. What a title says is never read for it, so the
-// number a teacher typed in "### Question 2" never decides what prints (ruling
-// 325). A self-check quiz straight under a question label's heading is that
-// heading's question and shares its number (#511, printablePages.quizzes).
-export function numberQuestions(titles: string[], straightUnder: boolean[] = []): number[] {
-  const numbers: number[] = []
-  let last = 0
+// A heading that is a question with no number typed: questionLabel's own words
+// and nothing else ("### Question"), in any capitals. It prints as typed.
+export function noNumberTyped(text: string, template: string): boolean {
+  return normalised(text) === normalised(template.replace("{n}", ""))
+}
+
+// A question's number on paper, for each question on the page in page order:
+// the number typed in its title, or null. Plantoir adds none of its own, so
+// paper never shows a number the teacher did not write, and numbers that skip
+// or repeat print that way (ruling 342). `straightUnder` marks a self-check
+// quiz or a question box straight under a numbered heading: it is that
+// heading's question and has its number.
+export function numberQuestions(titles: string[], straightUnder: boolean[], template: string): Array<number | null> {
+  const numbers: Array<number | null> = []
   for (let index = 0; index < titles.length; index += 1) {
-    if (straightUnder[index] !== true) {
-      last += 1
+    if (straightUnder[index] === true && index > 0) {
+      numbers.push(numbers[index - 1])
+    } else {
+      numbers.push(questionNumber(titles[index], template))
     }
-    numbers.push(last)
   }
   return numbers
 }
@@ -157,10 +164,11 @@ export function partLetter(n: number): string {
 // What an answer is called in the answers, and where it belongs: the label
 // printed, the question's number (null when it has none) and the part's
 // letter (null when it is not a part). Answers of one question's parts are
-// gathered under that question's number in the answers (review N1).
-// `printedNumber` is the number the question it sits under PRINTS with
-// (numberQuestions), never one typed in a heading, and null under no question.
-// That question is the heading, or an open question callout (heading null).
+// gathered under that question's label in the answers (review N1).
+// `printedNumber` is the number typed for the question it sits under
+// (numberQuestions), null when none was. `firstLine` is that question's own
+// first line, given when it has no number (ruling 343). The question is the
+// heading, or an open question callout (heading null).
 export type AnswerPlace = { label: string; question: number | null; part: string | null }
 
 export function answerPlace(
@@ -172,8 +180,11 @@ export function answerPlace(
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
+  firstLine: string | null = null,
 ): AnswerPlace {
-  const trimmed = heading !== null && heading !== undefined ? heading.trim() : ""
+  // What the question is called when it has no number: its own first line,
+  // rather than a heading that says only "Question", or the heading above.
+  const called = (firstLine ?? heading ?? "").trim()
   if (!isGenericTitle(title, kind, answerTitleWords)) {
     return { label: cleanTitle(title), question: null, part: null }
   }
@@ -184,19 +195,24 @@ export function answerPlace(
       const part = partLetter(listItem)
       return { label: fill(words.partLabel, { n: printedNumber, part }), question: printedNumber, part }
     }
+    // In an open question callout with no number the items are parts as well,
+    // lettered under the callout's first line.
+    if (firstLine !== null && heading === null) {
+      return { label: called, question: null, part: partLetter(listItem) }
+    }
     const item: string = fill(words.numberLabel, { n: listItem })
     // Under another heading the item's number alone repeats across lists
     // (the verify fixture's practice list beside "Question 1", #454 review N2).
-    if (trimmed !== "") {
-      return { label: trimmed + " · " + item, question: null, part: null }
+    if (called !== "") {
+      return { label: called + " · " + item, question: null, part: null }
     }
     return { label: item, question: listItem, part: null }
   }
   if (printedNumber !== null) {
     return { label: fill(words.numberLabel, { n: printedNumber }), question: printedNumber, part: null }
   }
-  if (trimmed !== "") {
-    return { label: trimmed, question: null, part: null }
+  if (called !== "") {
+    return { label: called, question: null, part: null }
   }
   return { label: fill(words.answerLabel, { n: answerNumber }), question: null, part: null }
 }
@@ -211,8 +227,9 @@ export function label(
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
+  firstLine: string | null = null,
 ): string {
-  return answerPlace(title, kind, listItem, heading, printedNumber, answerNumber, words, answerTitleWords).label
+  return answerPlace(title, kind, listItem, heading, printedNumber, answerNumber, words, answerTitleWords, firstLine).label
 }
 
 // How many columns a question's lettered parts print in (#499, the LaTeX

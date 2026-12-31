@@ -23,7 +23,7 @@ export const READ_HANDOUT = `(function (doc) {
     for (const item of doc.querySelectorAll(".plantoir-question, .plantoir-titled")) {
       if ((item.closest(".plantoir-answers") !== null) !== inKey) continue
       // An item the print layout carried onto the next page is one item.
-      if (item.dataset.splitFrom && found.length > 0) found[found.length - 1] += " " + said(item)
+      if (item.dataset.splitFrom && found.length > 0) found[found.length - 1] = (found[found.length - 1] + " " + said(item)).trim()
       else found.push(said(item))
     }
     return found
