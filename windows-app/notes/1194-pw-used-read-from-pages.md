@@ -16,11 +16,11 @@ Contract: `shared-rules.json` → `tips.subjectTips.usedInPages`, and `file-form
 - Copy a Page asks the SOURCE course's record, about the source's bytes, and adds the digest of the bytes written to the DESTINATION's record.
 - A record that cannot be read just now, is read-only, or is online only is left as it is, and the change to the pages is made all the same.
 - Make Room: a renamed class is compared with its text under its old name. The blank class put where a renamed one stood is not that class changed.
-- Add Section always writes the record, after the settings and before the folder. When the Mac's `addSection` recording in `undo-action-steps.json` names the record, take the `addSection` row out of `WindowsOwnFileInTheStep` (`UndoActionStepsOnWindowsTests`).
+- Add Section always writes the record, after the settings and before the folder. The Mac's `addSection` recording in `undo-action-steps.json` names it.
 
-## Owed
+## The form of the curriculum connections
 
-- `CurriculumConnectionChange.cs` (#1070) is not in this tree. Whichever of the two joins later renews the record there, with `PagesAsTheyCameInAStep`.
+`CurriculumConnectionChange` (#1070) adds no digest: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.IsAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`).
 
 ## Tests
 
