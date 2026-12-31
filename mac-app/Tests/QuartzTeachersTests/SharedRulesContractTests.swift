@@ -2463,6 +2463,14 @@ final class SharedRulesContractTests: XCTestCase {
             (rename["doneRelinkedMany"] as? String)?.replacingOccurrences(of: "{count}", with: "4")
         )
 
+        let interrupted: [String: Any] = try XCTUnwrap(rename["interruptedRename"] as? [String: Any])
+        XCTAssertEqual(
+            SpecialNames.renameFolderInterrupted(from: "Tasks", to: "Assessments"),
+            (interrupted["message"] as? String)?
+                .replacingOccurrences(of: "{old}", with: "Tasks")
+                .replacingOccurrences(of: "{new}", with: "Assessments")
+        )
+
         let renameProblems: [String: Any] = try XCTUnwrap(rename["problems"] as? [String: Any])
         XCTAssertEqual(SpecialNames.renameFolderProblemEmpty, renameProblems["empty"] as? String)
         XCTAssertEqual(SpecialNames.renameFolderProblemUnchanged, renameProblems["unchanged"] as? String)

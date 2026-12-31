@@ -50,7 +50,7 @@ extension SectionDetailView {
 
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
-        return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
+        return verbSheet != nil || addressQuestion != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
             || deployRefusal != nil || folderNotOpened != nil
             || anotherProgramsChange != nil || versionsKept != nil || workspace.sheetIsUp
     }
@@ -87,7 +87,8 @@ extension SectionDetailView {
         if workspace.sectionIsHeld(course.code, section: sectionNumber) || workspace.folderIsAway {
             return false
         }
-        if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp || deployRefusal != nil {
+        if verbSheet != nil || addressQuestion != nil || linksChecklist != nil || previewAlertIsUp
+            || repairOutcomeIsUp || deployRefusal != nil {
             return false
         }
         if workspace.sheetIsUp && !afterTheDates {
@@ -669,6 +670,67 @@ extension SectionDetailView {
         default:
             return ""
         }
+    }
+
+    // MARK: - The website address at Deploy (#1019)
+
+    /// The section's website address, and the last name when none is saved,
+    /// asked before the question about classes dated later and before
+    /// anything is stopped (`shared-rules.json` →
+    /// `websiteAddress.whenItIsAsked`). A deploy that will be refused asks
+    /// nothing and goes on to its refusal.
+    func askForTheWebsiteAddress(askedByTheAssistant: Bool = false) async -> WebsiteAddressAnswer {
+        let nothingAsked: WebsiteAddressAnswer = .goAhead(AnswersAtDeploy.nothingAsked)
+        guard let workingFolder = workspace.workspaceURL, let saved = try? course.asSavedNow(),
+              let sheet = WebsiteAddressAtDeploy.sheet(for: saved, section: sectionNumber, workingFolder: workingFolder)
+        else {
+            return nothingAsked
+        }
+        // The deploy reads the tokens before it refuses, so this does too.
+        await DeployTokenStates.shared.read(in: workingFolder)
+        let run: SectionDeployRun = deployRun
+        switch SectionDetailView.whatDeployDoesFirst(
+            willBeRefused: deployWillBeRefused(), flagged: 1,
+            somethingIsUp: somethingIsUpOnThisWindow || run.waitsForAnAnswer
+        ) {
+        case .goStraightOn:
+            return nothingAsked
+        case .cannotAsk:
+            return .cannotAsk
+        case .ask:
+            break
+        }
+        let question: WebsiteAddressQuestionAtDeploy = WebsiteAddressQuestionAtDeploy(
+            courseName: course.displayCode,
+            entry: WebsiteAddressEntry(
+                sheet: sheet, course: course.code, section: String(sectionNumber),
+                year: WebsiteAddressAtDeploy.thisYear(),
+                savedLastName: WebsiteAddressAtDeploy.savedLastName(in: workingFolder)
+            )
+        )
+        if SectionDetailView.bringsItsWindowForward(askedByTheAssistant: askedByTheAssistant) {
+            bringThisWindowForward()
+        }
+        run.waitsForAnAnswer = true
+        let answer: WebsiteAddressAnswer = await withCheckedContinuation { continuation in
+            question.wait(on: continuation)
+            addressQuestionToFinish = question
+            addressQuestion = question
+        }
+        run.waitsForAnAnswer = false
+        return answer
+    }
+
+    /// Gives the deploy its answer once the sheet has left the window. SwiftUI
+    /// says the sheet is dismissed and AppKit says it has ended, in either
+    /// order; the next question needs both, or it finds the window busy.
+    func goOnOnceTheAddressSheetHasGone() {
+        if addressQuestion != nil || workspace.sheetIsUp {
+            return
+        }
+        let question: WebsiteAddressQuestionAtDeploy? = addressQuestionToFinish
+        addressQuestionToFinish = nil
+        question?.finish()
     }
 
     // MARK: - Classes dated after the next class (#475)

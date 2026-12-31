@@ -427,6 +427,9 @@ public sealed class ScheduledDeployTests : IDisposable
         // At the smallest window (900 x 600 epx, a root of 563) the facts give way, and are never less than two lines.
         Assert.Equal(563 - PlanTableLayout.TitleAndButtons - 250, PlanTableLayout.LeftToScroll(563, 250));
         Assert.Equal(PlanTableLayout.FewestToScroll, PlanTableLayout.LeftToScroll(563, 380));
+        // A button whose label takes a second line takes its height from what scrolls; a dialog with less than usual gives nothing more.
+        Assert.Equal(PlanTableLayout.LeftToScroll(563, 250) - 19, PlanTableLayout.LeftToScroll(563, 250, PlanTableLayout.TitleAndButtons + 19));
+        Assert.Equal(PlanTableLayout.LeftToScroll(563, 250), PlanTableLayout.LeftToScroll(563, 250, 90));
         // A dialog is never taller than 756, however tall the window.
         Assert.Equal(PlanTableLayout.LeftToScroll(PlanTableLayout.DialogMaxHeight, 250), PlanTableLayout.LeftToScroll(1400, 250));
     }

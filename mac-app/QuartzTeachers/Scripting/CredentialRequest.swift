@@ -49,6 +49,15 @@ struct CredentialRequest: Equatable {
 
     // MARK: - Computed properties
 
+    /// What the two buttons say while a deploy waits on this request. A name
+    /// that is taken has the same two on every service (ruling 316).
+    var sendTitleDuringADeploy: String {
+        return name == NamedQuestion.repositoryNameConflict ? WebsiteAddressWording.useButton : "Continue"
+    }
+    var cancelTitleDuringADeploy: String {
+        return name == NamedQuestion.repositoryNameConflict ? WebsiteAddressWording.stopButton : "Cancel"
+    }
+
     /// Netlify's personal access token, asked for the first time a section
     /// is deployed there.
     static var netlifyToken: CredentialRequest {
@@ -216,68 +225,6 @@ struct CredentialRequest: Equatable {
         )
     }
 
-    /// The teacher's surname, asked once per working folder on a first deploy
-    /// so that website addresses can be built automatically.
-    static var teacherSurname: CredentialRequest {
-        return CredentialRequest(
-            name: "teacherSurname",
-            title: "Teacher Surname",
-            explanation: "Your surname is used to create a clear, recognizable web address for your "
-                       + "students and families (such as mcv4u-s1-2026-quillfeather), and to prevent naming "
-                       + "conflicts with other classes. It is saved on this computer and only asked once.",
-            steps: [
-                "Type your surname below using letters only (for example, “Quillfeather”).",
-                "It will be combined with course codes and the school year to name your class websites.",
-            ],
-            linkTitle: "",
-            linkAddress: nil,
-            fieldLabel: "Surname",
-            fieldPlaceholder: "e.g. Quillfeather",
-            isSecret: false
-        )
-    }
-
-    /// The website address (subdomain), asked the first time a section is deployed.
-    static var siteName: CredentialRequest {
-        return CredentialRequest(
-            name: "siteName",
-            title: "Choose a Website Address",
-            explanation: "Every website deployed to Netlify (*.netlify.app) or Cloudflare Pages "
-                       + "(*.pages.dev) needs a unique web address. On Netlify, this name is shared "
-                       + "globally with all users across the world.",
-            steps: [
-                "Standard address (recommended): <course>-s<section>-<year>-<surname> (e.g. mcv4u-s1-2026-quillfeather)",
-                "With school abbreviation: <school>-<course>-s<section>-<year>-<surname> (e.g. jhc-mcv4u-s1-2026-quillfeather)",
-                "Use only lowercase letters, numbers, and hyphens.",
-            ],
-            linkTitle: "",
-            linkAddress: nil,
-            fieldLabel: "Website address",
-            fieldPlaceholder: "e.g. mcv4u-s1-2026-quillfeather",
-            isSecret: false
-        )
-    }
-
-    /// Prompted when the chosen website address is already taken on Netlify.
-    static var siteNameConflict: CredentialRequest {
-        return CredentialRequest(
-            name: "siteNameConflict",
-            title: "Website Address Already Taken",
-            explanation: "That website address is already in use by another site on Netlify. You can "
-                       + "add a number suffix or include your school's initials to make it unique.",
-            steps: [
-                "Add a number suffix (such as -01, pre-filled below).",
-                "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
-                "Use only lowercase letters, numbers, and hyphens.",
-            ],
-            linkTitle: "",
-            linkAddress: nil,
-            fieldLabel: "Website address",
-            fieldPlaceholder: "e.g. mcv4u-s1-2026-quillfeather-01",
-            isSecret: false
-        )
-    }
-
     /// Asked when the teacher's GitHub account already has a repository with
     /// the website's name (#669, ruling 304.7): the sheet Netlify's taken name
     /// has, with its own first line.
@@ -288,7 +235,7 @@ struct CredentialRequest: Equatable {
             explanation: "You already have a repository with that name on GitHub.",
             steps: [
                 "Add a number suffix (such as -2, pre-filled below).",
-                "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
                 "Use only lowercase letters, numbers, and hyphens.",
             ],
             linkTitle: "",
@@ -362,9 +309,6 @@ struct CredentialRequest: Equatable {
             CredentialRequest.cloudflareToken,
             CredentialRequest.cloudflareAccountID,
             CredentialRequest.cloudflareAccountIDHelp,
-            CredentialRequest.teacherSurname,
-            CredentialRequest.siteName,
-            CredentialRequest.siteNameConflict,
             CredentialRequest.unitPlanUsername(machine: machine),
             CredentialRequest.unitPlanPassword,
             // Last, so each request above keeps its place in the contract's
@@ -376,47 +320,15 @@ struct CredentialRequest: Equatable {
 
     // MARK: - Functions
 
-    /// The request a launcher's one-line prompt is asking for, or nil when
-    /// it is asking something ordinary that the plain dialog handles.
-    ///
-    /// Matched on the words that name the credential rather than on the
-    /// whole line, because the same prompt is worded slightly differently
-    /// by the two launchers and neither wording is worth pinning.
-    static func matching(_ question: String) -> CredentialRequest? {
-        let wording: String = question.lowercased()
-        // First, and on words no other prompt uses: a unit plan's username
-        // and password (#709) are the teacher's own choice, never a host's.
-        if wording.contains("unit plans") || wording.contains("username of") || wording.contains("password of") {
-            if wording.contains("password") {
-                return CredentialRequest.unitPlanPassword
-            }
-            if wording.contains("username") {
-                return CredentialRequest.unitPlanUsername
-            }
+    /// The request that a question a script named opens, or nil for one with
+    /// a sheet of another kind, or none. By its name: the words a script asks
+    /// in are never read (#1019).
+    static func asked(by question: NamedQuestion) -> CredentialRequest? {
+        if question.answeredIn != .credentialSheet {
+            return nil
         }
-        if wording.contains("last name") || wording.contains("surname") {
-            return CredentialRequest.teacherSurname
-        }
-        if wording.contains("github") && wording.contains("name") && !wording.contains("token") {
-            return CredentialRequest.repositoryNameConflict
-        }
-        if wording.contains("choose a different netlify site name") || wording.contains("different netlify site name") {
-            return CredentialRequest.siteNameConflict
-        }
-        if wording.contains("enter netlify site name") || wording.contains("netlify site name") || wording.contains("website name") {
-            return CredentialRequest.siteName
-        }
-        if wording.contains("netlify") && (wording.contains("token") || wording.contains("personal access")) {
-            return CredentialRequest.netlifyToken
-        }
-        if wording.contains("cloudflare") && (wording.contains("account id") || wording.contains("account")) {
-            return CredentialRequest.cloudflareAccountID
-        }
-        if wording.contains("cloudflare") && wording.contains("token") {
-            return CredentialRequest.cloudflareToken
-        }
-        if wording.contains("github") && wording.contains("token") {
-            return CredentialRequest.githubToken
+        for request in CredentialRequest.all where request.name == question.name {
+            return request
         }
         return nil
     }

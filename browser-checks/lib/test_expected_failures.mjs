@@ -18,30 +18,39 @@ function expect(name, good, detail) {
   if (!good) failures += 1
 }
 
-const today = new Map([["fonts.googleapis.com", "/css2"], ["fonts.gstatic.com", "/s/plex.woff2"]])
+// The list is empty since #566, so the sorting is tested on a list of the
+// test's own.
+const TWO = ["library.example", "faces.example"]
+const today = new Map([["library.example", "/css2"], ["faces.example", "/s/plex.woff2"]])
 
-let sorted = sortAsked(today, LISTED, false)
+let sorted = sortAsked(today, TWO, false)
 expect("on this Mac a listed host is allowed: no stranger, nothing expected", sorted.strangers.length === 0 && sorted.expected.length === 0, JSON.stringify(sorted))
 
-sorted = sortAsked(today, LISTED, true)
+sorted = sortAsked(today, TWO, true)
 expect("on a deployed site a listed host is an expected failure, never allowed", sorted.strangers.length === 0 && sorted.expected.length === 2, JSON.stringify(sorted))
 
-sorted = sortAsked(new Map([...today, ["example.com", "/pixel.png"]]), LISTED, true)
+sorted = sortAsked(new Map([...today, ["example.com", "/pixel.png"]]), TWO, true)
 expect("a host the list does not name is a stranger on a deployed site", sorted.strangers.length === 1 && sorted.strangers[0].host === "example.com" && sorted.expected.length === 2, JSON.stringify(sorted))
 
-sorted = sortAsked(new Map([["example.com", "/pixel.png"]]), LISTED, false)
+sorted = sortAsked(new Map([["example.com", "/pixel.png"]]), TWO, false)
 expect("and on this Mac", sorted.strangers.length === 1, JSON.stringify(sorted))
 
-expect("every listed host asked: nothing stopped failing", stoppedFailing(LISTED, [...LISTED, "example.com"]).length === 0, "")
+expect("every listed host asked: nothing stopped failing", stoppedFailing(TWO, [...TWO, "example.com"]).length === 0, "")
 
-// #566's first piece: Mermaid comes from the site, so cdnjs is a stranger.
-expect("cdnjs is off the list since #566", !LISTED.includes("cdnjs.cloudflare.com"), JSON.stringify(LISTED))
+// #566: Mermaid and the fonts come from the site, so nobody is on the list,
+// and a page that asks one of the old hosts again fails on this Mac and on a
+// deployed site alike.
+expect("no other host is on the list since #566", LISTED.length === 0, JSON.stringify(LISTED))
+for (const deployed of [false, true]) {
+  sorted = sortAsked(new Map([["fonts.googleapis.com", "/css2"], ["fonts.gstatic.com", "/s/plex.woff2"]]), LISTED, deployed)
+  expect(`a page that asks Google for a font again is a stranger (deployed: ${deployed})`, sorted.strangers.length === 2 && sorted.expected.length === 0, JSON.stringify(sorted))
+}
 sorted = sortAsked(new Map([["cdnjs.cloudflare.com", "/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"]]), LISTED, false)
 expect("a page that asks cdnjs for Mermaid again is a stranger, on this Mac too", sorted.strangers.length === 1, JSON.stringify(sorted))
-const stopped = stoppedFailing(["fonts.googleapis.com", "fonts.gstatic.com"], ["fonts.googleapis.com"])
-expect("a listed host no page asked any more is reported, so the list shrinks", stopped.length === 1 && stopped[0] === "fonts.gstatic.com", JSON.stringify(stopped))
+const stopped = stoppedFailing(TWO, ["library.example"])
+expect("a listed host no page asked any more is reported, so the list shrinks", stopped.length === 1 && stopped[0] === "faces.example", JSON.stringify(stopped))
 
-expect("an empty list (after #566) has nothing to stop", stoppedFailing([], ["example.com"]).length === 0, "")
+expect("an empty list has nothing to stop", stoppedFailing([], ["example.com"]).length === 0, "")
 
 // Pins (597b review finding 2): pages and paths, on a list of the test's own,
 // so they are judged whatever the real one still holds.

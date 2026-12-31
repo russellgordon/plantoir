@@ -79,6 +79,8 @@ public class DialogHelpPagesTests
         ("Views/SidebarPane.xaml.cs", "RestoreWholeCourseWording.Question(item.CourseCode, item.Maker,", "Backups"),
         ("Views/StartOfYearDialog.cs", "\"startOfYearDialog\"", "StartOfYear"),
         ("Views/TaskProgressView.xaml.cs", "Title = req.Title,", "ForCredential(req.Name)"),
+        ("Views/WebsiteAddressAtDeployDialog.cs", "\"websiteAddressAtDeployDialog\"", "ForCredential(asks.Address ? ScriptQuestion.SiteName : ScriptQuestion.TeacherSurname)"),
+        ("Views/WebsiteAddressDialog.cs", "\"websiteAddressDialog\"", "ForCredential(question.QuestionId)"),
     ];
 
     private static readonly Regex AGiving = new(@"DialogHelp\.(?:Give|With)\(");
@@ -171,7 +173,6 @@ public class DialogHelpPagesTests
     {
         foreach (CredentialRequest request in new[] { CredentialRequests.CloudflareToken, CredentialRequests.CloudflareAccountID, CredentialRequests.NetlifyToken,
                                                       CredentialRequests.GitHubToken,
-                                                      CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict,
                                                       CredentialRequests.RepositoryNameConflict })
         {
             DialogHelpPage? page = DialogHelpPages.ForCredential(request.Name);

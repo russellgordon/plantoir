@@ -47,7 +47,15 @@ public sealed class PlanShareDialog
 
     /// <summary>What is typed for the question now, and which question that is: kept until it is sent, however often its step is made again.</summary>
     private string? _typed;
-    private string? _typedFor;
+    private int _typedFor;
+
+    /// <summary>What is in the boxes of the steps that ask for more than one thing, or before anything starts: kept however often a step is made again. The password goes once it is sent.</summary>
+    private string _username = "";
+    private string _password = "";
+
+    /// <summary>The box the password is typed in now: one whose step has gone still tells of its last change, and is not heard.</summary>
+    private PasswordBox? _passwordBox;
+    private string _lastName = "";
     private PlanShareTables? _tables;
 
     /// <summary>The tables as drawn, kept while "Share without a password?" shows, so that Back finds what was chosen in them.</summary>
@@ -195,6 +203,7 @@ public sealed class PlanShareDialog
     private void RunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => OnTheWindow(() =>
     {
         if (_share.CancelIsGrey || !_share.IsUnderWay) _stopAsking.TaskEnded();
+        if (!_share.IsUnderWay) ForgetWhatWasTyped();
         Draw();
     });
 
@@ -235,10 +244,11 @@ public sealed class PlanShareDialog
         _back = null;
         switch (step)
         {
+            case PlanShareDialogStep.LastName: MakeLastName(); break;
             case PlanShareDialogStep.Working: MakeWorking(); break;
             case PlanShareDialogStep.StopQuestion: MakeStopQuestion(); break;
+            case PlanShareDialogStep.UsernameAndPassword: MakeUsernameAndPassword(); break;
             case PlanShareDialogStep.Credential: MakeCredential(); break;
-            case PlanShareDialogStep.PlainQuestion: MakePlainQuestion(); break;
             case PlanShareDialogStep.Files: MakeFiles(); break;
             case PlanShareDialogStep.WithoutPassword: MakeWithoutPassword(); break;
             case PlanShareDialogStep.NewPassword: MakeNewPassword(); break;
@@ -312,7 +322,7 @@ public sealed class PlanShareDialog
         _tablesView = null;
         _asksWithoutPassword = false;
         ForgetWhatWasTyped();
-        _share.Start(_share.Work!, choice, _includesAnswerKeys);
+        _share.PressAgain(_share.Work!, choice, _includesAnswerKeys);
         ShowWhatStarted();
     }
 
@@ -322,14 +332,47 @@ public sealed class PlanShareDialog
         ShowWhatStarted();
     }
 
-    /// <summary>A course something else has just taken is said by the bar, once this has closed.</summary>
+    /// <summary>A course something else has just taken is said by the bar, once this has closed. Neither started nor ended: Plantoir is quitting.</summary>
     private void ShowWhatStarted()
     {
-        if (_share.CourseWasBusy) Finish();
+        bool hasNothingToShow = !_share.IsUnderWay && !_share.AsksForTheLastName && _share.Ending is null;
+        if (_share.CourseWasBusy || hasNothingToShow) Finish();
         else Draw(afresh: true);
     }
 
     // ---- The steps -----------------------------------------------------------
+
+    /// <summary><c>lastNameStep</c>: nothing has started, so Cancel only closes the dialog.</summary>
+    private void MakeLastName()
+    {
+        var box = new TextBox { Text = _lastName, IsSpellCheckEnabled = false };
+        AutomationProperties.SetName(box, PlanLastNameStep.LastNameLabel);
+        AutomationProperties.SetAutomationId(box, "planShareLastNameField");
+        box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
+        var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
+        content.Children.Add(FormBuilders.DialogExplanation(PlanLastNameStep.Explanation));
+        content.Children.Add(Labelled(PlanLastNameStep.LastNameLabel, box, FormBuilders.ExampleCaption(PlanLastNameStep.LastNameNote)));
+
+        void Check()
+        {
+            _lastName = box.Text;
+            DialogButtons.EnablePrimary(_dialog, WebsiteAddress.LastNameCanBeUsed(_lastName));
+        }
+        box.TextChanged += (_, _) => Check();
+        _primary = () =>
+        {
+            _share.StartWithTheLastName(_lastName.Trim());
+            ShowWhatStarted();
+        };
+        _close = () =>
+        {
+            _share.ForgetThePress();
+            Finish();
+        };
+        Put(PlanLastNameStep.Heading, content, PlanLastNameStep.ContinueButton, PlanLastNameStep.CancelButton,
+            PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Check();
+    }
 
     private void MakeWorking()
     {
@@ -377,34 +420,99 @@ public sealed class PlanShareDialog
             StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled);
     }
 
-    /// <summary>A username, a password or a token, in the shape every credential is asked for in.</summary>
+    /// <summary>
+    /// <c>usernameAndPassword</c>: both boxes, while the launcher waits at its
+    /// question for the username. The line under Username is always there; a
+    /// password that cannot be used has its reason in place of the line under
+    /// it, in the one mark of a refused entry. If the launcher asks for the
+    /// password again, the username it has taken is shown and cannot be changed.
+    /// </summary>
+    private void MakeUsernameAndPassword()
+    {
+        ActivityTrail.Note(ActivityTrail.Event.AskedForACredential,
+            $"asked for the {PlanUsernameAndPassword.UsernameLabel} and {PlanUsernameAndPassword.PasswordLabel}");
+        bool isThePasswordAlone = _share.AsksForThePasswordAlone;
+        var username = new TextBox { Text = _username, IsSpellCheckEnabled = false, IsEnabled = !isThePasswordAlone };
+        AutomationProperties.SetName(username, PlanUsernameAndPassword.UsernameLabel);
+        AutomationProperties.SetAutomationId(username, "planShareUsernameField");
+        TextBlock usernameNote = FormBuilders.ExampleCaption(PlanUsernameAndPassword.UsernameNote);
+        AutomationProperties.SetAutomationId(usernameNote, "planShareUsernameNote");
+
+        var password = new PasswordBox { Password = _password };
+        AutomationProperties.SetName(password, PlanUsernameAndPassword.PasswordLabel);
+        AutomationProperties.SetAutomationId(password, "planSharePasswordField");
+        var passwordEntry = new RefusedEntry(password, "planSharePasswordProblem");
+        TextBlock passwordNote = FormBuilders.ExampleCaption(PlanUsernameAndPassword.PasswordNote);
+        AutomationProperties.SetAutomationId(passwordNote, "planSharePasswordNote");
+
+        Control first = isThePasswordAlone ? password : username;
+        first.Loaded += (_, _) => first.Focus(FocusState.Programmatic);
+        var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
+        content.Children.Add(FormBuilders.DialogExplanation(PlanUsernameAndPassword.Explanation));
+        content.Children.Add(Labelled(PlanUsernameAndPassword.UsernameLabel, username, usernameNote));
+        content.Children.Add(Labelled(PlanUsernameAndPassword.PasswordLabel, passwordEntry, passwordNote));
+
+        void Check()
+        {
+            PlanPasswordCheck.Problem? found = PlanPasswordCheck.ProblemIn(_password);
+            passwordEntry.Show(found is { } wrong ? string.Join("\n", PlanPasswordCheck.Words(wrong)) : null);
+            passwordNote.Visibility = found is null ? Visibility.Visible : Visibility.Collapsed;
+            DialogButtons.EnablePrimary(_dialog, isThePasswordAlone
+                ? PlanPasswordCheck.CanBeUsed(_password)
+                : PlanUsernameAndPassword.CanContinue(_username, _password));
+        }
+        username.TextChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(_passwordBox, password)) return;   // a step that has gone
+            _username = username.Text;
+            Check();
+        };
+        password.PasswordChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(_passwordBox, password)) return;
+            _password = password.Password;
+            Check();
+        };
+        _passwordBox = password;
+        _primary = () =>
+        {
+            string typedName = PlanUsernameAndPassword.UsernameToSend(username.Text), typedPassword = password.Password;
+            _username = typedName;
+            ForgetWhatWasTyped();
+            _share.AnswerTheUsernameAndPassword(typedName, typedPassword);
+        };
+        _close = CancelTheQuestion;
+        Put(PlanUsernameAndPassword.Heading, content, PlanUsernameAndPassword.ContinueButton, PlanUsernameAndPassword.CancelButton,
+            PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Check();
+    }
+
+    /// <summary>A box with its label over it and its line under it.</summary>
+    private static StackPanel Labelled(string label, FrameworkElement box, TextBlock note)
+    {
+        var column = new StackPanel { Spacing = 4 };
+        column.Children.Add(new TextBlock { Text = label });
+        column.Children.Add(box);
+        column.Children.Add(note);
+        return column;
+    }
+
+    /// <summary>A token, in the shape every credential is asked for in.</summary>
     private void MakeCredential()
     {
-        CredentialRequest request = CredentialRequests.MatchPrompt(_share.Runner.PendingQuestion)!;
+        if (CredentialRequests.For(_share.Runner.NamedQuestion?.Id) is not { } request) return;   // answered as it was drawn
         ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {request.FieldLabel}");
         StackPanel content = CredentialRequestPanel.Build(request);
         content.HorizontalAlignment = HorizontalAlignment.Left;   // under its question's first letter
-        bool isThePlansPassword = ReferenceEquals(request, CredentialRequests.UnitPlanPassword);
         string placeholder = request.FieldPlaceholder.Length > 0 ? request.FieldPlaceholder : request.FieldLabel;
         Func<string> typed;
         Control field;
-        var problem = new StackPanel { Spacing = 4, Visibility = Visibility.Collapsed };
-        AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Polite);
 
         void Check()
         {
             string text = typed();
             KeepWhatIsTyped(text);
-            PlanPasswordCheck.Problem? found = isThePlansPassword ? PlanPasswordCheck.ProblemIn(text) : null;
-            problem.Children.Clear();
-            foreach (string words in found is { } wrong ? PlanPasswordCheck.Words(wrong) : Array.Empty<string>())
-            {
-                TextBlock line = Paragraph(words, $"credentialProblem{problem.Children.Count}");
-                StatusColour.Wear(line, StatusKind.Blocking);
-                problem.Children.Add(line);
-            }
-            problem.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
-            DialogButtons.EnablePrimary(_dialog, isThePlansPassword ? PlanPasswordCheck.CanBeUsed(text) : text.Trim().Length > 0);
+            DialogButtons.EnablePrimary(_dialog, text.Trim().Length > 0);
         }
 
         if (request.IsSecret)
@@ -427,7 +535,6 @@ public sealed class PlanShareDialog
         var column = new StackPanel { Spacing = 4 };
         column.Children.Add(new TextBlock { Text = request.FieldLabel });
         column.Children.Add(field);
-        column.Children.Add(problem);
         content.Children.Add(column);
 
         _primary = () => SendWhatWasTyped(typed());
@@ -436,33 +543,20 @@ public sealed class PlanShareDialog
         Check();
     }
 
-    private void MakePlainQuestion()
-    {
-        var answer = new TextBox { Text = TypedOr(_share.Runner.SuggestedAnswer), PlaceholderText = "Your answer" };
-        AutomationProperties.SetName(answer, "Your answer");
-        answer.Loaded += (_, _) => { answer.Focus(FocusState.Programmatic); answer.SelectAll(); };
-        var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
-        content.Children.Add(Paragraph(_share.Runner.PendingQuestion, "planShareQuestion"));
-        content.Children.Add(answer);
-        answer.TextChanged += (_, _) => KeepWhatIsTyped(answer.Text);
-        _primary = () => SendWhatWasTyped(answer.Text);
-        _close = CancelTheQuestion;
-        Put("Input required", content, "Send", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
-    }
-
     private string TypedOr(string suggested) =>
-        _typed is { } typed && _typedFor == _share.Runner.PendingQuestion ? typed : suggested;
+        _typed is { } typed && _typedFor == _share.Runner.QuestionNumber ? typed : suggested;
 
     private void KeepWhatIsTyped(string text)
     {
         _typed = text;
-        _typedFor = _share.Runner.PendingQuestion;
+        _typedFor = _share.Runner.QuestionNumber;
     }
 
     private void ForgetWhatWasTyped()
     {
         _typed = null;
-        _typedFor = null;
+        _passwordBox = null;
+        _password = "";
     }
 
     private void SendWhatWasTyped(string text)

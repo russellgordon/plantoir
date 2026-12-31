@@ -401,7 +401,17 @@ class PlotsOnTheSiteTests(WithQuartz):
         hidden = set()
         for engines in re.findall(r"((?:\.pl-figure\.pl-\w+\s*>\s*\.pl-sr-only,?\s*)+)\{display:none\}", css):
             hidden.update(re.findall(r"\.pl-figure\.pl-(\w+)", engines))
-        self.assertEqual(hidden, {"tikz", "functionplot", "geogebra", "phet"})
+        # Every figure whose description only a screen reader reads, by the
+        # transformers Plantoir puts in a site: a kind added later is asked for here
+        # by itself. A plot has its own rule (above); a 3D model's
+        # description is on the page for everybody.
+        described = set()
+        for path in sorted((HERE.parent / "support" / "quartz" / "plugins" / "transformers").glob("plantoir*.ts")):
+            source = path.read_text(encoding="utf-8")
+            if 'className: ["pl-sr-only"]' in source:
+                described.update(re.findall(r'\["pl-figure", "pl-(\w+)"\]', source))
+        self.assertEqual(described, {"geogebra", "phet", "circuit", "music"})
+        self.assertEqual(hidden, described | {"tikz", "functionplot"})
         self.assertRegex(css, r"\.pl-geogebra:not\(:has\(\.pl-geogebra-thumbnail\)\)[^{}]*>\s*figcaption\.pl-sr-only\{[^}]*display:block")
 
 

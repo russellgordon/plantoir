@@ -1122,9 +1122,10 @@
   },
   "netlify-1": {
    "page": "netlify",
-   "shows": "The Teacher Surname question at a first Netlify deploy",
+   "shows": "The sheet that asks for the website address at a first Netlify deploy, with no last name saved",
    "labels": [
-    "Surname"
+    "Last name",
+    "Website address"
    ],
    "expectText": [],
    "awaiting_capture": true,
@@ -1159,7 +1160,7 @@
   },
   "site-address-1": {
    "page": "site-address",
-   "shows": "The Choose a Website Address sheet at a first Netlify deploy, filled with the suggested address",
+   "shows": "The sheet that asks for the website address at a first Netlify deploy, filled with the suggested address",
    "labels": [
     "Website address"
    ],
@@ -2010,6 +2011,31 @@
    "expectText": [],
    "awaiting_capture": true,
    "setup": "The preview of that page; no video is played while the picture is taken",
+   "windows": null,
+   "raw": false
+  },
+  "circuits-1": {
+   "page": "circuits",
+   "shows": "A circuit block as typed in Obsidian",
+   "labels": [
+    "file:",
+    "alt:"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A computer technology page of a ready-made course with one circuit block naming a circuit of our own making",
+   "windows": null,
+   "raw": false
+  },
+  "circuits-2": {
+   "page": "circuits",
+   "shows": "A circuit opened on the class website",
+   "labels": [
+    "Start over"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after the button is pressed",
    "windows": null,
    "raw": false
   },

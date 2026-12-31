@@ -37,23 +37,12 @@ class ScriptRunner {
     /// preview adds it to its own `preview could not start` as well.
     var launchProblemDetail: String?
 
-    /// When output last arrived — used to sense a stalled prompt.
+    /// When output last arrived, for the "still working…" count.
     var lastOutputAt: Date = Date()
-
-    /// True when the script appears to be waiting for an answer, with the
-    /// question it is waiting on. Maintained HERE rather than in a view,
-    /// so nothing decides it while a view body is being evaluated.
-    var isAwaitingInput: Bool = false
-    var pendingQuestion: String = ""
 
     /// When this runner last began a task. Lets the interface tell which
     /// of several tasks is the current one once they have all finished.
     var startedAt: Date?
-
-    /// What the script itself accepts as "cancel" at this question, when
-    /// it offered one. Sending it lets the script wind itself down and
-    /// tidy up, rather than being killed mid-step.
-    var pendingCancelToken: String = ""
 
     /// True when the teacher backed out of a question and the script was
     /// told to stop the way it stops itself.
@@ -197,18 +186,36 @@ class ScriptRunner {
     /// by `run()` itself, so starting anything new always clears it.
     var isBetweenPhases: Bool = false
 
-    /// Set when the pending question is a launcher asking for a
-    /// publishing credential, so the interface can explain how to get one
-    /// rather than repeating the launcher's one-line prompt. Nil for every
-    /// ordinary question.
-    var pendingCredentialRequest: CredentialRequest?
+    /// The question the script named and is waiting on (#1019): set by its
+    /// `PLANTOIR_QUESTION:` line, and let go of when it is answered or the
+    /// run is stopped or ends. Always one there is a sheet for. Nil while an
+    /// answer already given is typed.
+    private(set) var pendingNamedQuestion: NamedQuestion?
+
+    /// True when this run was stopped because its script asked something no
+    /// sheet asks, so nobody could have answered it
+    /// (`scriptQuestions.deployWithNoSheet`).
+    private(set) var stoppedAtAQuestionWithNoSheet: Bool = false
+
+    /// Answers the teacher gave before the run began, by question name, each
+    /// typed once, when its question is asked. Never on the trail: one may be
+    /// a password.
+    @ObservationIgnored
+    private var answersAlreadyGiven: [String: String] = [:]
+
+    /// The question whose answer is already given, from its line until the
+    /// words that ask it: a script asking for a password throws away
+    /// anything typed before those words.
+    @ObservationIgnored
+    private var questionToAnswer: String?
+
+    /// How many questions this runner's scripts have named.
+    @ObservationIgnored
+    private var questionsNamed: Int = 0
 
     /// The open share's two lists (#709), read from the launcher's marker
-    /// lines as they arrive, and whether the question waiting now is the one
-    /// they come before: that question is answered only in the lists' own
-    /// sheet, never the plain question alert (fix review H1).
+    /// lines as they arrive.
     var planShareLists: PlanShareLists?
-    var isAskingAboutPlanShareLists: Bool = false
 
     /// The two tables made from those lists as their question is asked
     /// (#992): kept here, not in the step that draws them, so the teacher's
@@ -257,11 +264,6 @@ class ScriptRunner {
     /// A machine line, so the transcript never shows it.
     var deployReplacedLines: [String] = []
 
-    /// The answer the script would use if the teacher simply agreed —
-    /// what it showed in square brackets. Offered in the answer field
-    /// rather than left in the wording of the question.
-    var suggestedAnswer: String = ""
-
     /// What the current (or most recent) run was, kept so that a record of
     /// it can be written once it finishes. Held here rather than passed
     /// through the termination handler because the handler runs on whatever
@@ -280,8 +282,6 @@ class ScriptRunner {
     /// Where a finished task's record is written. Replaceable so a test can
     /// point it at a folder of its own rather than at the real one.
     var reportStore: ProblemReportStore = ProblemReportStore.standard
-
-    private var promptCheck: Task<Void, Never>?
 
     private var process: Process?
     private var terminal: PseudoTerminal?
@@ -303,6 +303,33 @@ class ScriptRunner {
     nonisolated static let beforeEachOutputReadForTests: Mutex<(@Sendable () -> Void)?> = Mutex(nil)
 
     // MARK: - Computed properties
+
+    /// Whether the script waits for an answer: it said so, by naming its
+    /// question. Never guessed from its words or from its silence (#1019).
+    var isAwaitingInput: Bool {
+        return pendingNamedQuestion != nil
+    }
+
+    /// What the sheet for a token, an Account ID or a name says, when that is
+    /// what the script waits for. Nil for every other question.
+    var pendingCredentialRequest: CredentialRequest? {
+        guard let pendingNamedQuestion else {
+            return nil
+        }
+        return CredentialRequest.asked(by: pendingNamedQuestion)
+    }
+
+    /// Whether the open share's question about its two lists waits (#709).
+    var isAskingAboutPlanShareLists: Bool {
+        return pendingNamedQuestion?.name == NamedQuestion.unitPlanLists
+    }
+
+    /// Whether this run was told to refuse every question by itself, because
+    /// nobody is there to answer. Its own refusal says why, so nothing is
+    /// opened and nothing is stopped here.
+    private var refusesItsOwnQuestions: Bool {
+        return runArguments.contains("--non-interactive")
+    }
 
     /// True when the last run finished with exit code 0.
     var lastRunSucceeded: Bool {
@@ -492,6 +519,8 @@ class ScriptRunner {
         forgetWhatThePreviousRunSaid(keepingTranscript: keepingTranscript)
         wasCancelled = false
         wasStoppedByUser = false
+        stoppedAtAQuestionWithNoSheet = false
+        forgetTheNamedQuestion()
         wasClosedForADeploy = false
         hasBeenServing = false
         isBetweenPhases = false
@@ -653,9 +682,7 @@ class ScriptRunner {
 
     /// Sends one line of input to the script, as if typed in Terminal.
     func send(line: String) {
-        isAwaitingInput = false
-        pendingCredentialRequest = nil
-        isAskingAboutPlanShareLists = false
+        forgetTheNamedQuestion()
         guard let terminal else {
             return
         }
@@ -663,20 +690,43 @@ class ScriptRunner {
         try? terminal.masterHandle.write(contentsOf: data)
     }
 
+    /// Keeps an answer the teacher has already given, to be typed the first
+    /// time the script asks the question of that name (`scriptQuestions`).
+    /// Give it before the run begins.
+    func holdAnswer(_ answer: String, toQuestionNamed name: String) {
+        answersAlreadyGiven[name] = answer
+    }
+
+    /// Whether an answer to this question is still to be typed.
+    func holdsAnAnswer(toQuestionNamed name: String) -> Bool {
+        return answersAlreadyGiven[name] != nil
+    }
+
+    /// Lets go of every answer still to be typed: one may be a password.
+    func forgetTheAnswersAlreadyGiven() {
+        answersAlreadyGiven = [:]
+        questionToAnswer = nil
+    }
+
+    private func forgetTheNamedQuestion() {
+        pendingNamedQuestion = nil
+        questionToAnswer = nil
+    }
+
     /// Backs out of the question the way the script's own cancel option
     /// would, so its clean-up runs. Without such an option there is
     /// nothing safe to send, so the question is simply dismissed.
     func cancelPendingQuestion() {
         wasCancelled = true
-        isAwaitingInput = false
-        pendingCredentialRequest = nil
-        if pendingCancelToken.isEmpty {
+        let asked: String = pendingNamedQuestion?.name ?? ""
+        forgetTheNamedQuestion()
+        guard let wayOut = NamedQuestion.wayOut(ofQuestionNamed: asked) else {
             // No option to decline, so the only way to honour Cancel is
             // to stop the task itself.
             terminate()
             return
         }
-        send(line: pendingCancelToken)
+        send(line: wayOut)
     }
 
     /// Sends raw text (no newline added) to the script.
@@ -691,6 +741,7 @@ class ScriptRunner {
     /// Stops the task because the teacher asked it to stop.
     func stopByUser() {
         wasStoppedByUser = true
+        forgetTheNamedQuestion()
         terminate()
     }
 
@@ -702,18 +753,44 @@ class ScriptRunner {
     func cancelByUser(onCleanup: (() -> Void)? = nil) {
         wasCancelled = true
         wasStoppedByUser = true
+        forgetTheNamedQuestion()
         onCleanup?()
+        interruptThenEnd()
+    }
+
+    /// Control-C, then two seconds for the script to end by itself, then this
+    /// run and no other is ended: a new run may have begun on this runner
+    /// (#1033).
+    private func interruptThenEnd() {
         send(rawText: "\u{03}")
-        // Two seconds for the script to end by itself, then this run and no
-        // other is ended: a new run may have begun on this runner (#1033).
-        let cancelledProcess: Process? = process
+        let interruptedProcess: Process? = process
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(2))
-            guard let self, let cancelledProcess, self.process === cancelledProcess else {
+            guard let self, let interruptedProcess, self.process === interruptedProcess else {
                 return
             }
             self.terminate()
         }
+    }
+
+    /// Ends a run whose script asks something no sheet asks: waiting would be
+    /// waiting for nobody. Its id goes to the log and nowhere a teacher reads.
+    private func stop(atAQuestionWithNoSheet question: NamedQuestion) {
+        stoppedAtAQuestionWithNoSheet = true
+        AppLog.output.error("Stopped at a question with no sheet: \(question.name, privacy: .public)")
+        forgetTheAnswersAlreadyGiven()
+        forgetTheNamedQuestion()
+        if process?.isRunning == true {
+            interruptThenEnd()
+        }
+    }
+
+    /// Cancels the task at a question that has its own way out: the script is
+    /// told, and stops the way it stops itself.
+    func cancelByUser(answering wayOut: String) {
+        wasCancelled = true
+        wasStoppedByUser = true
+        send(line: wayOut)
     }
 
     /// Stops the running script.
@@ -821,51 +898,6 @@ class ScriptRunner {
         showTheSentencesAfterTheStep()
         advanceMilestones(with: text)
         lastOutputAt = Date()
-
-        // Fresh output means the script is working, not waiting.
-        isAwaitingInput = false
-        pendingCredentialRequest = nil
-        schedulePromptCheck()
-    }
-
-    /// After a quiet spell, decide whether the script is sitting at a
-    /// question and, if so, publish it for the interface to ask.
-    private func schedulePromptCheck() {
-        promptCheck?.cancel()
-        // The delay is the behaviour: three seconds with nothing said.
-        promptCheck = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
-            if Task.isCancelled {
-                return
-            }
-            if !self.isRunning {
-                return
-            }
-            let line: String = self.transcript.currentLine.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty {
-                return
-            }
-            if ScriptRunner.looksLikeQuestion(line) {
-                let asked = ScriptRunner.separateDefaultAnswer(from: line)
-                self.pendingQuestion = asked.question
-                self.suggestedAnswer = asked.suggestedAnswer
-                self.pendingCancelToken = asked.cancelToken
-                self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
-                if self.isAskingAboutPlanShareLists {
-                    self.readyThePlanShareTables()
-                }
-                self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
-                    ? nil : CredentialRequest.matching(asked.question)
-                if let request = self.pendingCredentialRequest {
-                    // A first publish that "never finished" is usually
-                    // this: a task waiting behind a dialog nobody saw.
-                    // The line names WHICH credential; the answer to it
-                    // is a secret and is never recorded.
-                    ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
-                }
-                self.isAwaitingInput = true
-            }
-        }
     }
 
     /// Makes the two tables, once a run, when the lists' question is asked.
@@ -1063,7 +1095,6 @@ class ScriptRunner {
         hasAnnouncedSiteLanded = false
         planShareLists = nil
         planShareTables = nil
-        isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
         planStillOpenNotice = nil
         planShareSteps = []
@@ -1319,6 +1350,68 @@ class ScriptRunner {
                 deployReplacedLines.append(trimmed)
             }
         }
+        rememberTheNamedQuestion(in: completeLines, unfinished: carried)
+    }
+
+    /// Reads the questions the script names (#1019). The words that ask one
+    /// come after its line, and do not put it away.
+    private func rememberTheNamedQuestion(in lines: [String], unfinished: String) {
+        for line in lines {
+            guard var question = NamedQuestion.reading(line) else {
+                answerWhatIsAlreadyKnown(asItsWordsArriveIn: line)
+                continue
+            }
+            if wasCancelled || wasStoppedByUser || stoppedAtAQuestionWithNoSheet || refusesItsOwnQuestions {
+                continue
+            }
+            questionsNamed += 1
+            question.asking = questionsNamed
+            if answersAlreadyGiven[question.name] != nil {
+                pendingNamedQuestion = nil
+                questionToAnswer = question.name
+                continue
+            }
+            questionToAnswer = nil
+            switch question.answeredIn {
+            case .settings:
+                // New Course reads its script's questions itself.
+                continue
+            case .nothing:
+                stop(atAQuestionWithNoSheet: question)
+            case .theFilesOfUnitPlans:
+                readyThePlanShareTables()
+                pendingNamedQuestion = question
+            case .websiteAddressSheet, .credentialSheet:
+                pendingNamedQuestion = question
+                noteWhatIsAskedFor(by: question)
+            }
+        }
+        answerWhatIsAlreadyKnown(asItsWordsArriveIn: unfinished)
+    }
+
+    /// A first deploy that "never finished" is usually this: a task waiting
+    /// behind a sheet nobody saw. The line names WHAT is asked for; the answer
+    /// may be a secret and is never recorded.
+    private func noteWhatIsAskedFor(by question: NamedQuestion) {
+        var asked: String = WebsiteAddressWording.addressLabel
+        if CredentialRequest.isForSharedUnitPlans(named: question.name) {
+            asked = PlanShareAnswersWording.trailName
+        } else if let request = CredentialRequest.asked(by: question) {
+            asked = request.fieldLabel
+        }
+        ActivityTrail.note(.askedForACredential, "asked for the " + asked)
+    }
+
+    /// Types the answer already given, once, when the words that ask for it
+    /// begin to arrive.
+    private func answerWhatIsAlreadyKnown(asItsWordsArriveIn text: String) {
+        guard let name = questionToAnswer, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+        questionToAnswer = nil
+        if let answer = answersAlreadyGiven.removeValue(forKey: name) {
+            send(line: answer)
+        }
     }
 
     /// Turns the launcher's `PLANTOIR_WAITING_FOR:` lines into the status
@@ -1462,201 +1555,6 @@ class ScriptRunner {
             return "https://" + String(address.dropFirst(insecurePrefix.count))
         }
         return address
-    }
-
-    /// Prompt shapes the toolchain's scripts actually use.
-    ///
-    /// Never a marker line (#153): half a health payload cut after
-    /// `"sentence":` ends in a colon, and would otherwise be offered to the
-    /// teacher as something to answer, raw JSON and all.
-    static func looksLikeQuestion(_ line: String) -> Bool {
-        // Every marker, by the one rule (#128) that subsumes each reader's own
-        // `isMarkerLine`.
-        if BuildMarkerLine.isMachineLine(line) {
-            return false
-        }
-        if HelperBootstrapReport.isMarkerLine(line) {
-            return false
-        }
-        if line.hasSuffix(":") || line.hasSuffix("?") || line.hasSuffix(">") {
-            return true
-        }
-        if line.contains("(y/n)") || line.contains("[Y/n]") || line.contains("[Default:") {
-            return true
-        }
-        return false
-    }
-
-    /// Splits a question into the wording to show and the default answer
-    /// to offer, when the script named one in square brackets.
-    ///
-    /// "Enter Netlify site name [ics3u-s3-2026-quillfeather]:" becomes
-    /// "Enter Netlify site name:" with "ics3u-s3-2026-quillfeather" waiting in
-    /// the answer field, ready to accept or type over. That reads as a
-    /// filled-in form rather than as instructions to follow.
-    static func separateDefaultAnswer(from question: String) -> AskedQuestion {
-        guard let openIndex = question.lastIndex(of: "["), let closeIndex = question.lastIndex(of: "]") else {
-            return AskedQuestion(question: ScriptRunner.asked(question), suggestedAnswer: "", cancelToken: ScriptRunner.cancelToken(in: question))
-        }
-        if openIndex >= closeIndex {
-            return AskedQuestion(question: ScriptRunner.asked(question), suggestedAnswer: "", cancelToken: ScriptRunner.cancelToken(in: question))
-        }
-        var offered: String = String(question[question.index(after: openIndex)..<closeIndex]).trimmingCharacters(in: .whitespaces)
-
-        // Some prompts name what they are offering: "[Default: foo]".
-        let defaultLabel: String = "Default:"
-        if offered.hasPrefix(defaultLabel) {
-            offered = String(offered.dropFirst(defaultLabel.count)).trimmingCharacters(in: .whitespaces)
-        }
-        if offered.isEmpty {
-            return AskedQuestion(question: ScriptRunner.asked(question), suggestedAnswer: "", cancelToken: ScriptRunner.cancelToken(in: question))
-        }
-        // "[Y/n]" lists choices rather than naming a value, so the
-        // wording keeps it and nothing is filled in.
-        if offered.contains("/") {
-            return AskedQuestion(question: ScriptRunner.asked(question), suggestedAnswer: "", cancelToken: ScriptRunner.cancelToken(in: question))
-        }
-
-        var wording: String = String(question[question.startIndex..<openIndex]).trimmingCharacters(in: .whitespaces)
-        let afterBracket: String = String(question[question.index(after: closeIndex)...]).trimmingCharacters(in: .whitespaces)
-        wording += afterBracket
-        return AskedQuestion(question: ScriptRunner.asked(wording), suggestedAnswer: offered, cancelToken: ScriptRunner.cancelToken(in: question))
-    }
-
-    /// The key the script offered as a way out, such as the "q" in
-    /// "(or 'q' to cancel)". Empty when it offered none.
-    static func cancelToken(in question: String) -> String {
-        var token: String = ""
-        var aside: String = ""
-        var depth: Int = 0
-        for character in question {
-            if character == "(" {
-                depth += 1
-                if depth == 1 {
-                    aside = ""
-                    continue
-                }
-            }
-            if character == ")" && depth > 0 {
-                depth -= 1
-                if depth == 0 {
-                    if ScriptRunner.offersAWayOut(aside) {
-                        let quoted: String = ScriptRunner.quotedText(in: aside)
-                        if !quoted.isEmpty {
-                            token = quoted
-                        }
-                    }
-                    continue
-                }
-            }
-            if depth > 0 {
-                aside.append(character)
-            }
-        }
-        return token
-    }
-
-    /// True when a parenthetical offers a way to abandon the task.
-    static func offersAWayOut(_ aside: String) -> Bool {
-        let wording: String = aside.lowercased()
-        if wording.contains("cancel") || wording.contains("quit") {
-            return true
-        }
-        return false
-    }
-
-    /// The text between the first pair of quotation marks.
-    static func quotedText(in text: String) -> String {
-        var collected: String = ""
-        var isInsideQuotes: Bool = false
-        for character in text {
-            if character == "\'" || character == "\"" {
-                if isInsideQuotes {
-                    return collected
-                }
-                isInsideQuotes = true
-                continue
-            }
-            if isInsideQuotes {
-                collected.append(character)
-            }
-        }
-        return ""
-    }
-
-    /// The wording as a dialog should ask it.
-    static func asked(_ question: String) -> String {
-        return ScriptRunner.tidyingSpacing(in: ScriptRunner.removingKeystrokeAside(from: question))
-    }
-
-    /// Removes a parenthetical that names a key to type, such as
-    /// "(or 'q' to cancel)". The dialog has a Cancel button, so telling
-    /// a teacher to type a letter is both wrong and puzzling here.
-    static func removingKeystrokeAside(from question: String) -> String {
-        var result: String = ""
-        var aside: String = ""
-        var depth: Int = 0
-        for character in question {
-            if character == "(" {
-                depth += 1
-                if depth == 1 {
-                    aside = ""
-                    continue
-                }
-            }
-            if character == ")" && depth > 0 {
-                depth -= 1
-                if depth == 0 {
-                    if !ScriptRunner.namesAKeyToType(aside) {
-                        result += "(" + aside + ")"
-                    }
-                    continue
-                }
-            }
-            if depth > 0 {
-                aside.append(character)
-            } else {
-                result.append(character)
-            }
-        }
-        // An unclosed bracket is not an aside; keep what was written.
-        if depth > 0 {
-            result += "(" + aside
-        }
-        return result
-    }
-
-    /// True when a parenthetical is an escape hatch for a typist, rather
-    /// than information the question needs (such as "(y/n)").
-    static func namesAKeyToType(_ aside: String) -> Bool {
-        let wording: String = aside.lowercased()
-        if wording.contains("cancel") || wording.contains("quit") || wording.contains("skip") {
-            return true
-        }
-        return false
-    }
-
-    /// Closes up the gaps left behind by a removed aside.
-    static func tidyingSpacing(in text: String) -> String {
-        var result: String = ""
-        var previousWasSpace: Bool = false
-        for character in text {
-            if character == " " {
-                if previousWasSpace {
-                    continue
-                }
-                previousWasSpace = true
-                result.append(character)
-                continue
-            }
-            let closesTheSentence: Bool = character == ":" || character == "?"
-            if closesTheSentence && previousWasSpace {
-                result.removeLast()
-            }
-            previousWasSpace = false
-            result.append(character)
-        }
-        return result.trimmingCharacters(in: .whitespaces)
     }
 
     /// Folds newly arrived output into the milestone count.
@@ -1886,34 +1784,8 @@ class ScriptRunner {
         return bestLabel
     }
 
-    /// True when the task appears stuck at a question: the current line
-    /// is prompt-shaped and no output has arrived for a few seconds.
-    /// (Normally the app answers questions itself; this is the safety
-    /// net that tells the teacher to look at the details.)
-    func mayBeWaitingForInput(asOf now: Date) -> Bool {
-        if !isRunning {
-            return false
-        }
-        if now.timeIntervalSince(lastOutputAt) < 4 {
-            return false
-        }
-        let line: String = transcript.currentLine.trimmingCharacters(in: .whitespaces)
-        if line.isEmpty {
-            return false
-        }
-        if line.hasSuffix(":") || line.hasSuffix("?") || line.hasSuffix(">") {
-            return true
-        }
-        if line.contains("(y/n)") || line.contains("[Y/n]") || line.contains("[Default:") {
-            return true
-        }
-        return false
-    }
-
     private func finishRun(exitCode: Int32) {
-        promptCheck?.cancel()
         recordWrite?.cancel()
-        isAwaitingInput = false
         // Show anything still buffered when the script ended.
         flushBufferedOutput()
         // And read the last line even if it never got a newline. The carry-over
@@ -1922,6 +1794,8 @@ class ScriptRunner {
         // failure the buffer was added to prevent, surviving at the end of the
         // run instead of in the middle of it.
         flushPendingLine()
+        // Nothing is left to answer, a question in that last output included.
+        forgetTheNamedQuestion()
         showTheSentencesAfterTheStep()
         // A report file the line never came to read (#899 U4d-P2): in the
         // builds folder, outside every working folder, so not a course write.
@@ -1978,7 +1852,8 @@ class ScriptRunner {
                     exitCode: exitCode,
                     wasStoppedByUser: wasStoppedByUser,
                     wasCancelled: wasCancelled,
-                    wasClosedForADeploy: wasClosedForADeploy
+                    wasClosedForADeploy: wasClosedForADeploy,
+                    stoppedAtAQuestion: stoppedAtAQuestionWithNoSheet
                 ).lowercased()
                 + String(format: " after %.1fs", Date().timeIntervalSince(startedAt ?? Date()))
             )
@@ -2092,7 +1967,8 @@ class ScriptRunner {
                 exitCode: exitCode,
                 wasStoppedByUser: wasStoppedByUser,
                 wasCancelled: wasCancelled,
-                wasClosedForADeploy: wasClosedForADeploy
+                wasClosedForADeploy: wasClosedForADeploy,
+                stoppedAtAQuestion: stoppedAtAQuestionWithNoSheet
             ),
             wasFailure: wasFailure,
             explanation: explanation,
@@ -2132,7 +2008,8 @@ class ScriptRunner {
         exitCode: Int32?,
         wasStoppedByUser: Bool,
         wasCancelled: Bool,
-        wasClosedForADeploy: Bool = false
+        wasClosedForADeploy: Bool = false,
+        stoppedAtAQuestion: Bool = false
     ) -> String {
         guard let exitCode else {
             return ScriptRunner.stillRunningOutcome
@@ -2154,8 +2031,10 @@ class ScriptRunner {
         // answer for (#1019), it reached a question and refused rather than
         // wait for an answer nobody could give (#378 — an assistant's deploy
         // from another app, or a deploy set for later).
-        if exitCode == 3 {
-            return "Stopped at a question nobody was there to answer (exit 3)"
+        // A run this app stopped at such a question ends with whatever code
+        // being stopped gave it.
+        if exitCode == 3 || stoppedAtAQuestion {
+            return "Stopped at a question nobody was there to answer (exit \(exitCode))"
         }
         return "Failed (exit \(exitCode))"
     }

@@ -493,12 +493,6 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertEqual(section["byName"] as? String, PlanSharingWording.listsByName)
         XCTAssertEqual(section["shareButton"] as? String, PlanSharingWording.listsShareButton)
         XCTAssertEqual(section["continueButton"] as? String, PlanSharingWording.listsContinueButton)
-        for key in ["question", "questionProtected"] {
-            let question: String = try XCTUnwrap(section[key] as? String)
-            XCTAssertTrue(PlanShareLists.isTheListsQuestion(
-                ScriptRunner.separateDefaultAnswer(from: question.trimmingCharacters(in: .whitespaces)).question
-            ), key)
-        }
         let markers: [String: Any] = try XCTUnwrap(section["markers"] as? [String: Any])
         XCTAssertEqual(markers["begin"] as? String, PlanShareLists.beginMarker)
         XCTAssertEqual(markers["document"] as? String, PlanShareLists.documentMarker)
@@ -532,24 +526,14 @@ final class PlanSharingTests: XCTestCase {
     /// The share's question is answered only in the tables: the plain
     /// question and the credential never take it.
     func testTheListsQuestionCanOnlyBeAnsweredInTheListsSheet() {
-        for line in ["Share these files with anyone who has the address? [y/N]:",
-                     "Share these files with anyone who has the address and the password? [y/N]:"] {
-            let asked = ScriptRunner.separateDefaultAnswer(from: line)
-            XCTAssertTrue(PlanShareLists.isTheListsQuestion(asked.question), line)
-            XCTAssertNil(CredentialRequest.matching(asked.question))
-        }
         let planRunner: PlanShareRunner = PlanShareRunner()
         let runner: ScriptRunner = planRunner.runner
         runner.isRunning = true
-        runner.isAwaitingInput = true
-        runner.isAskingAboutPlanShareLists = true
+        runner.receiveOutput("PLANTOIR_QUESTION: unitPlanLists {\"protected\": false}\r\n")
         XCTAssertEqual(planRunner.step, .files)
-        runner.pendingCredentialRequest = CredentialRequest.unitPlanPassword
-        XCTAssertEqual(planRunner.step, .files)
-        runner.isAskingAboutPlanShareLists = false
-        runner.pendingCredentialRequest = nil
-        XCTAssertEqual(planRunner.step, .plainQuestion)
-        XCTAssertFalse(PlanShareLists.isTheListsQuestion("Fix course code to 'ICS3O'?"))
+        XCTAssertNotNil(runner.planShareTables)
+        XCTAssertNil(runner.pendingCredentialRequest)
+        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .none)
     }
 
     // MARK: - Tests: the credential requests
@@ -590,14 +574,6 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertTrue(CredentialRequestSheet.canSend("sci", for: CredentialRequest.unitPlanUsername))
         XCTAssertFalse(CredentialRequestSheet.canSend("  ", for: CredentialRequest.cloudflareToken))
         XCTAssertFalse(CredentialRequestSheet.canSend("abc", for: CredentialRequest.unitPlanPassword))
-    }
-
-    func testThePlansQuestionsAreTheirOwnRequests() {
-        XCTAssertEqual(CredentialRequest.matching("Choose a username for these unit plans: ")?.name, "unitPlanUsername")
-        XCTAssertEqual(CredentialRequest.matching("Choose a password for these unit plans (8 to 64 characters): ")?.name, "unitPlanPassword")
-        XCTAssertEqual(CredentialRequest.matching("Please choose a password of 8 to 64 letters, digits, spaces or symbols: ")?.isSecret, true)
-        XCTAssertEqual(CredentialRequest.unitPlanUsername.isSecret, false)
-        XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare token: ")?.name, "cloudflareToken")
     }
 
     /// The username request's explanation is written in the contract with

@@ -988,6 +988,14 @@ else
   fail "maths: KaTeX's stylesheet, copy-tex and faces copied into every site, and latex.ts linking them instead of a CDN (scripts/test_katex_assets.py, #494)"
   cat /tmp/verify_katex_assets_test.log
 fi
+# The site's own fonts (#566): the carried faces against their hashes, the
+# stylesheet every page links, and a typed font downloaded once. No network.
+if (cd scripts && python3 "$(ran_by_name test_site_fonts.py)") >/tmp/verify_site_fonts_test.log 2>&1; then
+  pass "fonts: every website carries its own, each file as pinned, and none names Google; a typed font downloaded once and kept (scripts/test_site_fonts.py, #566)"
+else
+  fail "fonts: every website carries its own, each file as pinned, and none names Google; a typed font downloaded once and kept (scripts/test_site_fonts.py, #566)"
+  cat /tmp/verify_site_fonts_test.log
+fi
 # Font variables quote one family at a time, and the "System fonts" choice
 # gets the system stack first (#629). The generated-CSS cases need a node of
 # 22.6 or later and skip without one; 6h's index.css check below reads the
@@ -1116,6 +1124,20 @@ if (cd scripts && python3 "$(ran_by_name test_geogebra_engine.py)") >/tmp/verify
   pass "GeoGebra's engine: the pinned zip, the web3d codebase kept, the language files left out, six replacements each made exactly once or nothing written, and the Dockerfile's three addresses, tried in order against one hash (scripts/test_geogebra_engine.py, #578, #1231)"
 else
   fail "GeoGebra's engine: the pinned zip, the six replacements and the Dockerfile layer (scripts/test_geogebra_engine.py, #578)"
+fi
+# Circuits (#487): the recipe that builds the simulator, and the pass over
+# the pages. Stdlib only; the real simulator is checked in the image below.
+if (cd scripts && python3 "$(ran_by_name test_circuit_engine.py)") >/tmp/verify_circuit_engine_test.log 2>&1; then
+  pass "The circuit simulator's recipe: the pinned source, each change made exactly once or nothing written, the licence, what was changed and the source beside it, and the Dockerfile's three addresses, tried in order against one hash (scripts/test_circuit_engine.py, #487)"
+else
+  fail "The circuit simulator's recipe or its Dockerfile layer (scripts/test_circuit_engine.py, #487)"
+  cat /tmp/verify_circuit_engine_test.log
+fi
+if (cd scripts && python3 "$(ran_by_name test_circuits.py)") >/tmp/verify_circuits_test.log 2>&1; then
+  pass "Circuits: the blocks, settings, files, addresses, keys, what a site carries, the manifest, the folder problem and its parts, and the page a teacher draws on, answered by the preview and never written to the site - $(grep '^Ran ' /tmp/verify_circuits_test.log) (scripts/test_circuits.py, #487)"
+else
+  fail "Circuits (scripts/test_circuits.py, #487)"
+  cat /tmp/verify_circuits_test.log
 fi
 if (cd scripts && python3 "$(ran_by_name test_figures.py)") >/tmp/verify_figures_test.log 2>&1; then
   pass "diagrams and graphs: fences, tidying, the cache and its clock, what a site carries, and the words (scripts/test_figures.py, #485)"
@@ -2258,6 +2280,17 @@ else
   fail "a modelFences key or fence case reads differently through the site's own Markdown reader (scripts/check_geogebra_rules_against_the_site.py modelFences 3d, #691)"
   cat /tmp/verify_model_rules_site.log
 fi
+# #487: the key every circuit's card is found by, through the SITE's own
+# Markdown reader in Node, as GeoGebra's above.
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/check_circuit_rules_against_the_site.py" /opt/scripts/check_circuit_rules_against_the_site.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 /opt/scripts/check_circuit_rules_against_the_site.py \
+  >/tmp/verify_circuit_rules_site.log 2>&1; then
+  pass "every circuitFences key and fence case holds through the site's own Markdown reader: the site and the build find each circuit by the same key (scripts/check_circuit_rules_against_the_site.py, #487)"
+else
+  fail "a circuitFences key or fence case reads differently through the site's own Markdown reader (scripts/check_circuit_rules_against_the_site.py, #487)"
+  cat /tmp/verify_circuit_rules_site.log
+fi
 # #679: every musicFences fence case through the SITE's own Markdown reader
 # (count, line and key, as the build reads them), the sounds the image's own
 # abcjs says each musicFences.sounds.needed tune uses, and the engine file a
@@ -2724,6 +2757,8 @@ check_baked scripts/music.py              /opt/scripts/music.py
 # 3D models (#691): the pass; the viewer and the site's transformer, script and
 # styles are in the loop below (support/gated/three, support/quartz).
 check_baked scripts/models.py             /opt/scripts/models.py
+# Circuits (#487): the pass; the simulator itself is checked by its pin below.
+check_baked scripts/circuits.py           /opt/scripts/circuits.py
 # Runnable Swift (#493): plan and prepare; and (in the loop) the Swift image's
 # recipe, which the build hashes for its toolchain id, and the page's thread.
 check_baked scripts/swift_blocks.py       /opt/scripts/swift_blocks.py
@@ -2738,7 +2773,7 @@ check_baked scripts/my_progress.py        /opt/scripts/my_progress.py
 check_baked scripts/isolation_headers.py  /opt/scripts/isolation_headers.py
 while IFS= read -r addition; do
   check_baked "$addition" "/opt/$addition"
-done < <(find support/quartz support/agent_guidance support/figures support/music support/gated support/swift -type f ! -name '.*' | sort)
+done < <(find support/quartz support/agent_guidance support/figures support/music support/circuits support/gated support/swift -type f ! -name '.*' | sort)
 # The print engine itself, by the hash the pin carries (contracts/toolchain.json).
 PAGEDJS_PIN="$(python3 -c 'import json; print([p["fileSha256"] for p in json.load(open("contracts/toolchain.json"))["pins"] if p["pin"] == "pagedjs"][0])')"
 PAGEDJS_BAKED="$(docker run --rm "$DEV_TEST_IMAGE" sha256sum /opt/vendor/pagedjs/paged.min.js 2>/dev/null | cut -d' ' -f1)"
@@ -3001,6 +3036,66 @@ if [[ -z "$THREE_PROBLEMS" ]]; then
 else
   fail "The image's three.js does not match contracts/toolchain.json -> three: $THREE_PROBLEMS"
 fi
+# The circuit simulator (#487), by its pin: the file count and the hashes of
+# the built program and its styles, the four files its licence asks for with
+# the source among them, parts.json for the check of each circuit, and nothing
+# the recipe took out in any file a browser runs.
+CIRCUITJS_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'CJPY'
+import json, subprocess, sys
+sys.path.insert(0, "scripts")
+import circuit_engine
+pin = [p for p in json.load(open("contracts/toolchain.json"))["pins"] if p["pin"] == "circuitjs"][0]
+carried = json.load(open("contracts/shared-rules.json"))["circuitFences"]["licence"]["carried"]
+inside = r"""
+import hashlib, json, os, sys, zipfile
+root = "/opt/vendor/circuitjs"
+wanted, never = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+files, says = [], []
+for folder, _dirs, names in os.walk(root):
+    for name in names:
+        path = os.path.join(folder, name)
+        files.append(os.path.relpath(path, root).replace(os.sep, "/"))
+        if name.endswith((".js", ".html", ".css")):
+            text = open(path, encoding="utf-8").read()
+            says += [f"{files[-1]} names {word}" for word in never if word in text]
+hashes = {}
+for relative in wanted:
+    path = os.path.join(root, relative)
+    hashes[relative] = hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.isfile(path) else "missing"
+source = zipfile.ZipFile(os.path.join(root, "source.zip")).namelist() if "source.zip" in files else []
+parts = json.load(open(os.path.join(root, "parts.json"))) if "parts.json" in files else {}
+print(json.dumps({"files": files, "hashes": hashes, "says": says, "source": len(source),
+                  "builds": "circuitjs1/plantoir/build-engine.mjs" in source, "parts": len(parts.get("tags", []))}))
+"""
+run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "python3", "-c", inside,
+                      json.dumps(sorted(pin["files"])), json.dumps(list(circuit_engine.NEVER_SERVED))],
+                     capture_output=True, text=True)
+try:
+    seen = json.loads(run.stdout)
+except ValueError:
+    print(f"/opt/vendor/circuitjs could not be read: {run.stderr.strip()[-300:]}")
+    sys.exit(0)
+problems = list(seen["says"])
+if len(seen["files"]) != pin["fileCount"]:
+    problems.append(f"it holds {len(seen['files'])} files, not the pinned {pin['fileCount']}")
+for relative, digest in sorted(pin["files"].items()):
+    if seen["hashes"].get(relative) != digest:
+        problems.append(f"{relative} is {seen['hashes'].get(relative)}, not the pinned {digest}")
+for needed in list(carried) + ["licence.html"]:
+    if needed not in seen["files"]:
+        problems.append(f"it carries no {needed}")
+if seen["source"] < 100 or not seen["builds"]:
+    problems.append("source.zip does not hold the source and what builds it")
+if seen["parts"] < 100:
+    problems.append(f"parts.json names {seen['parts']} parts")
+print("; ".join(problems))
+CJPY
+)"
+if [[ -z "$CIRCUITJS_PROBLEMS" ]]; then
+  pass "The image carries the circuit simulator at /opt/vendor/circuitjs, matching its pin, with its licence, what was changed and its whole source (#487)"
+else
+  fail "The image's circuit simulator does not match contracts/toolchain.json -> circuitjs: $CIRCUITJS_PROBLEMS"
+fi
 # The certificate store (#639), by its pin: Debian's ca-certificates at
 # least the floor, neither root it distrusts left anywhere a TLS client here
 # looks - the bundle (curl, and Node with --use-openssl-ca), Python's default
@@ -3207,7 +3302,7 @@ console.log(JSON.stringify({
   node: process.version,
   npm: execFileSync("npm", ["--version"], { encoding: "utf8" }).trim(),
   wrangler: wranglerSays.trim(),
-  engines: require("/usr/lib/node_modules/wrangler/package.json").engines.node,
+  engines: require("/opt/wrangler/node_modules/wrangler/package.json").engines.node,
   count: subjects.length,
   trusted: trusted,
 }));
@@ -3249,8 +3344,7 @@ fi
 # and compared by scripts/npm_audit.py against contracts/toolchain.json ->
 # npmAudit: a high or critical advisory that is not accepted for its tree, or
 # that is accepted at a lower severity than it has now, FAILS. quartz and
-# tikz-engine and music-engine (#679) have lockfiles; wrangler is a global install with none, so one is
-# built next to a copy of the installed tree (no network needed); pagedjs,
+# tikz-engine, music-engine (#679) and wrangler (a project of its own, /opt/wrangler) have lockfiles; pagedjs,
 # function-plot, mermaid, vega, vega-lite and three are prebuilt files, so a lockfile is
 # built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
@@ -3276,36 +3370,31 @@ synthesise() {
 step_failed() {
   printf '{"plantoir":"lockfile-step-failed","message":"%s"}\n' "$(grep -m1 -i 'error' "$1/lock.err" | tr -d '"\\' | cut -c1-200)"
 }
-for tree in quartz:/opt/quartz tikz-engine:/opt/vendor/tikz-engine music-engine:/opt/vendor/music-engine; do
+for tree in quartz:/opt/quartz tikz-engine:/opt/vendor/tikz-engine music-engine:/opt/vendor/music-engine wrangler:/opt/wrangler; do
   echo "=====TREE ${tree%%:*}"
   if [ -f "${tree#*:}/package-lock.json" ]; then (cd "${tree#*:}" && audit_here); else echo '{"plantoir":"no-lockfile"}'; fi
 done
-echo "=====TREE wrangler"
-if [ -f /usr/lib/node_modules/wrangler/package.json ]; then
-  mkdir -p /tmp/a/w/node_modules && cp -a /usr/lib/node_modules/wrangler /tmp/a/w/node_modules/
-  if synthesise /tmp/a/w wrangler "$1"; then (cd /tmp/a/w && audit_here); else step_failed /tmp/a/w; fi
-else echo '{"plantoir":"no-lockfile"}'; fi
 echo "=====TREE pagedjs"
 mkdir -p /tmp/a/p
-if synthesise /tmp/a/p pagedjs "$2"; then (cd /tmp/a/p && audit_here); else step_failed /tmp/a/p; fi
+if synthesise /tmp/a/p pagedjs "$1"; then (cd /tmp/a/p && audit_here); else step_failed /tmp/a/p; fi
 echo "=====TREE function-plot"
 mkdir -p /tmp/a/f
-if synthesise /tmp/a/f function-plot "$3"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
+if synthesise /tmp/a/f function-plot "$2"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
 echo "=====TREE mermaid"
 mkdir -p /tmp/a/m
-if synthesise /tmp/a/m mermaid "$4"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
+if synthesise /tmp/a/m mermaid "$3"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
 echo "=====TREE vega"
 mkdir -p /tmp/a/v
-if synthesise /tmp/a/v vega "$5"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
+if synthesise /tmp/a/v vega "$4"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
 echo "=====TREE vega-lite"
 mkdir -p /tmp/a/vl
-if synthesise /tmp/a/vl vega-lite "$6"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
+if synthesise /tmp/a/vl vega-lite "$5"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
 echo "=====TREE three"
 mkdir -p /tmp/a/t
-if synthesise /tmp/a/t three "$7"; then (cd /tmp/a/t && audit_here); else step_failed /tmp/a/t; fi
+if synthesise /tmp/a/t three "$6"; then (cd /tmp/a/t && audit_here); else step_failed /tmp/a/t; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
-                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
+                      pins["pagedjs"]["value"], pins["functionPlot"]["value"],
                       pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"], pins["three"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")
@@ -5194,6 +5283,11 @@ if not (course / "Media" / "Unit 2 Review.pdf").exists():
     plant("Media/Unit 2 Review.pdf",
           b"%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
           b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+# #487: the skill's circuit example names "RC charging.txt".
+if not (course / "Media" / "RC charging.txt").exists():
+    sys.path.insert(0, "browser-checks/lib")
+    import plant_rendered
+    plant("Media/RC charging.txt", plant_rendered.CIRCUIT_TEXT)
 # #578: the skill's GeoGebra example names "Slope Angle Conjecture.ggb",
 # found in Media by its name. A copy of the planted fixture sketch with its
 # own id, so the fixture's file is still in the site once (6i-g).
@@ -6933,6 +7027,11 @@ claims = [
      lambda a, p: a.count('class="pl-figure pl-music"') == 1 and 'class="abcjs-note ' in a and 'class="pl-music-play"' in a
      and 'class="pl-music-credit"' in a and has_file("static/abcjs/abcjs-basic-min.js")
      and has_file("static/abcjs/LICENSE.md") and has_file("static/abcjs/sounds/flute-mp3/G4.mp3")),
+    ("file: RC charging.txt", "a circuit from the site's own simulator, its button, its licence link, and the licence and source beside the simulator (#487)",
+     lambda a, p: a.count('class="pl-figure pl-circuit"') == 1 and 'class="pl-circuit-open"' in a
+     and "static/circuitjs/licence.html" in a and has_file("static/circuitjs/circuitjs.js")
+     and has_file("static/circuitjs/COPYING.txt") and has_file("static/circuitjs/source.zip")
+     and not (public / "plantoir").exists()),
     ("file: Slope Angle Conjecture.ggb", "two GeoGebra sketches: a file found in Media and one from commands (#578)",
      lambda a, p: [spec.get("sketch") for spec in geogebra_specs(a)] == ["Media/Slope-Angle-Conjecture.ggb", None]
      and [line["text"] for line in geogebra_specs(a)[1].get("commands", [])] == ["f(x) = 2x + 1", "A = Point(f)"]
@@ -7150,14 +7249,31 @@ for variable in ("--headerFont", "--bodyFont"):
         problems.append(f"index.css lacks {variable}: system-ui, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif")
 if not re.search(r'--codeFont:\s*"IBM Plex Mono",\s*ui-monospace', css):
     problems.append('index.css lacks --codeFont: "IBM Plex Mono", ui-monospace')
+# #566: the site's own fonts, whole.
+fonts_folder = public / "static" / "fonts"
+sheet = (fonts_folder / "fonts.css").read_text(encoding="utf-8") if (fonts_folder / "fonts.css").is_file() else ""
+if "font-family: 'IBM Plex Mono'" not in sheet:
+    problems.append("static/fonts/fonts.css does not hold the code font, IBM Plex Mono")
+for address in re.findall(r"url\(([^)]+)\)", sheet):
+    if not (fonts_folder / address).is_file():
+        problems.append(f"static/fonts/fonts.css names {address}, which the site does not carry")
+# Every page, by which of the two kinds it is: one the site's builder wrote links
+# these fonts; one carried whole with somebody else's program (a simulation, the
+# circuit simulator) brings its own look. Neither asks another website for a font.
+sys.dont_write_bytecode = True
+sys.path.insert(0, "scripts")
+import check_fonts_on_the_site
+page_problems, written, carried = check_fonts_on_the_site.problems_with(public)
+problems.extend(page_problems)
+print(f"   {written} pages of the course; {len(carried)} carried whole: {', '.join(carried) or 'none'}")
 for problem in problems:
     print("   " + problem)
 sys.exit(1 if problems else 0)
 FONTVARPY
 then
-  pass "the system-font choice is written as the system stack, system-ui first, and the code font as Quartz wrote it, in the built index.css (#629)"
+  pass "the system-font choice is written as the system stack, system-ui first, and the code font as Quartz wrote it, in the built index.css (#629); every page of the course links the site's own fonts, and no page, a simulation's or the circuit simulator's included, asks another website for one (#566)"
 else
-  fail "the built index.css quotes a font stack as one family, or the system-font choice is not on the system stack (#629)"
+  fail "the built index.css quotes a font stack as one family, or the system-font choice is not on the system stack (#629), or a page does not link the site's own fonts or asks another website for one (#566): see the lines above"
 fi
 
 # ---- #612: pictures carry their real width and height, by the built text ----

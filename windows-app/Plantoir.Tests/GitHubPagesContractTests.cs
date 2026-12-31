@@ -112,15 +112,30 @@ public class GitHubPagesContractTests
     public void ANameInUseOnGitHubIsAskedAboutInTheWebsiteAddressSheet()
     {
         JsonNode taken = Rules["nameTaken"]!, sheet = taken["sheet"]!;
-        CredentialRequest? asked = CredentialRequests.MatchPrompt((string)taken["question"]! + " [ics3u-s1-2026-quillfeather-2]:");
+        CredentialRequest? asked = CredentialRequests.For(ScriptQuestion.RepositoryNameConflict);
         Assert.Same(CredentialRequests.RepositoryNameConflict, asked);
         Assert.Equal((string)sheet["title"]!, asked!.Title);
         Assert.Equal((string)sheet["explanation"]!, asked.Explanation);
         Assert.Equal((string)sheet["fieldLabel"]!, asked.FieldLabel);
         Assert.Equal(sheet["steps"]!.AsArray().Select(step => (string)step!).ToList(), asked.Steps);
-        Assert.Equal(CredentialRequests.SiteNameConflict.Title, asked.Title);
-        Assert.Equal(CredentialRequests.SiteNameConflict.FieldLabel, asked.FieldLabel);
         Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
+    }
+
+    /// <summary>Its two buttons are the contract's (ruling 316), and Stop Deploying sends the question's own way out.</summary>
+    [Fact]
+    public void ANameInUseOnGitHubHasTheContractsTwoButtons()
+    {
+        JsonNode sheet = Rules["nameTaken"]!["sheet"]!;
+        Assert.Equal((string)sheet["button"]!, CredentialRequests.RepositoryNameConflict.GoOnButton);
+        Assert.Equal((string)sheet["cancelButton"]!, CredentialRequests.RepositoryNameConflict.StopButton);
+        Assert.Equal("q", ScriptQuestion.WayOutOf(CredentialRequests.RepositoryNameConflict.Name));
+        // Every other request keeps Continue and Cancel.
+        Assert.Null(CredentialRequests.NetlifyToken.GoOnButton);
+        Assert.Null(CredentialRequests.CloudflareToken.StopButton);
+        string panel = View("TaskProgressView.xaml.cs");
+        Assert.Contains("if (req.GoOnButton is { } goOn) dialog.PrimaryButtonText = goOn;", panel);
+        Assert.Contains("if (req.StopButton is { } stop) dialog.CloseButtonText = stop;", panel);
+        Assert.Contains("case QuestionAskers.Answer.Cancel when req.StopButton is not null: StopDeploying(runner, req.Name); break;", panel);
     }
 
     /// <summary>The files that are too large are the rows of a table (ruling 190), and the window draws it.</summary>

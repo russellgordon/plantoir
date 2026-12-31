@@ -1,6 +1,6 @@
 # Which subject tip, and when (#1194, piece LM), the mac's logic
 
-2026-12-25. Contract: `shared-rules.json` → `tips.subjectTips`, rulings 235.1 to 235.4 and 237. No view: nothing on screen tells `TipsModel` of a subject tip's place yet, so none comes until piece VM.
+2026-12-25. Contract: `shared-rules.json` → `tips.subjectTips`, rulings 235.1 to 235.4 and 237. Where they show: `1194-vm-pm-subject-tips-show.md`.
 
 ## What was built
 

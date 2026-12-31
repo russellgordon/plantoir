@@ -9,7 +9,7 @@
   "released": "November 2026",
   "netlify_site_id": "67a69720-5e21-49ed-a354-adce4a75b279",
   "mirror": {
-    "note": "Files plantoir.app serves at /mirror/ for the website builder to fall back to when their own host does not answer (#578): GeoGebra's bundle, whose host download.geogebra.org timed out on 4 of 8 connections (2026-10-23) and keeps no old versions. List every version a RELEASED app still names - a released Dockerfile names its own mirror address - and remove one only when no supported release names it. Never committed: build.py fills site/mirror/ (git-ignored) from $PLANTOIR_MIRROR_CACHE or ~/Library/Caches/Plantoir-dev/mirror, downloading each from its source the first time; --deploy refuses while one is missing or not its SHA-256, and --verify-deploy fetches each back (website/mirror.py, RELEASING.md).",
+    "note": "Files plantoir.app serves at /mirror/ for the website builder to fall back to when their own host does not answer (#578): GeoGebra's bundle, whose host download.geogebra.org timed out on 4 of 8 connections (2026-10-23) and keeps no old versions. List every version a RELEASED app still names - a released Dockerfile names its own mirror address - and remove one only when no supported release names it. Never committed: build.py fills site/mirror/ (git-ignored) from $PLANTOIR_MIRROR_CACHE or ~/Library/Caches/Plantoir-dev/mirror, downloading each from its source the first time; `beside`, when an entry has one, is a text of this repository served next to the file, at its address with .txt added, saying what was changed in it (ruling 315.1); --deploy refuses while one is missing or not its SHA-256, and --verify-deploy fetches each back (website/mirror.py, RELEASING.md).",
     "files": [
       {
         "file": "geogebra/geogebra-math-apps-bundle-5-4-933-1.zip",
@@ -17,6 +17,14 @@
         "sha256": "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c",
         "source": "https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip",
         "namedBy": "contracts/toolchain.json -> pins -> geogebra 5.4.933.1 (first released in the version that ships #578)"
+      },
+      {
+        "file": "circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz",
+        "bytes": 6859156,
+        "sha256": "88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0",
+        "source": "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz",
+        "beside": "support/circuits/spare-copy.txt",
+        "namedBy": "contracts/toolchain.json -> pins -> circuitjs (first released in the version that ships #487)"
       }
     ]
   },

@@ -201,11 +201,16 @@ final class PlaceholderFieldNamesTests: XCTestCase {
 
     // MARK: - The console
 
-    /// The console's answer box, shown while a task runs.
-    func testTheConsolesAnswerFieldIsNamed() throws {
+    /// The console has Stop while a task runs, and nothing to type in (#1019).
+    func testTheConsoleHasStopAndNoBoxToTypeIn() throws {
         let console: TaskConsoleView = TaskConsoleView(runner: runningRunner(), allLegs: nil)
         let read: AccessibilityTree = try tree(of: console)
-        assertField("consoleInputField", in: read, isNamed: AccessibilityNames.yourAnswer)
+        XCTAssertEqual(read.elements(withRole: "AXTextField").count, 0, "a box to type in:\n\(read.described())")
+        var stops: Int = 0
+        for button in read.elements(withRole: "AXButton") where button.names.contains("Stop") {
+            stops += 1
+        }
+        XCTAssertEqual(stops, 1, "Stop is not in the details:\n\(read.described())")
         XCTAssertEqual(read.elements(withRole: "AXBusyIndicator").count, 1, "the console's spinner is not in the tree:\n\(read.described())")
         assertEveryControlIsNamedOnce(in: read)
     }

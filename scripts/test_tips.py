@@ -27,6 +27,7 @@ from pathlib import Path
 
 os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(Path(__file__).resolve().parent.parent / "contracts"))
 
+import circuits
 import markdown_code
 import models
 import page_features
@@ -153,6 +154,8 @@ def held_by(page):
         held.add("showAStatisticalPlot")
     if models.models_on_page(page) or models.embeds_on_page(page):
         held.add("showA3DModel")
+    if circuits.circuits_on_page(page):
+        held.add("letStudentsChangeACircuit")
     for _ in markdown_code.matches_outside_code(re.compile(r"\\ce\{"), page):
         held.add("writeChemicalFormulas")
     video = re.compile(r"!\[[^\]]*\]\(https?://(?:www\.|player\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/")

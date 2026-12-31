@@ -2123,6 +2123,8 @@ struct NewCourseWizardView: View {
         guard let madeCode = creator.takeWhatWasMade() else {
             return
         }
+        // French chosen here is the use of that tip's feature (#1194).
+        TipsModel.shared.noteTheLanguage(ofANewCourse: locale)
         workspace.showNewCourse(code: madeCode)
     }
 

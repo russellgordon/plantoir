@@ -106,23 +106,8 @@ public class OutputParserTests
     }
 }
 
-public class QuestionParserTests
+public class NewCoursePromptTests
 {
-    [Fact]
-    public void BracketedDefaultMovesIntoTheAnswerField()
-    {
-        var asked = QuestionParser.SeparateDefaultAnswer("Enter Netlify site name [ics3u-s3-2026-gordon]:");
-        Assert.Equal("Enter Netlify site name:", asked.Question);
-        Assert.Equal("ics3u-s3-2026-gordon", asked.SuggestedAnswer);
-    }
-
-    [Fact]
-    public void DefaultPrefixIsUnderstood()
-    {
-        var asked = QuestionParser.SeparateDefaultAnswer("Enter the course code (e.g. ICS3U) [Default: ICS3U]:");
-        Assert.Equal("ICS3U", asked.SuggestedAnswer);
-    }
-
     [Theory]
     // The colour-scheme picker footer, however the pseudo console lays it out —
     // on its own line, or merged onto the tail of the last swatch line.
@@ -136,41 +121,6 @@ public class QuestionParserTests
     [InlineData("Copied per-section file: Private Notes.md", false)]
     public void CreatorPromptShapesAreRecognized(string line, bool expected) =>
         Assert.Equal(expected, Plantoir.Core.Scripting.NewCourseCreator.LooksLikePrompt(line));
-
-    [Fact]
-    public void ChoiceListsStayInTheWording()
-    {
-        var asked = QuestionParser.SeparateDefaultAnswer("Overwrite? [Y/n]:");
-        Assert.Equal("", asked.SuggestedAnswer);
-        Assert.Contains("[Y/n]", asked.Question);
-    }
-
-    [Fact]
-    public void CancelKeystrokeAsideIsHiddenButCaptured()
-    {
-        string prompt = "Choose a different Netlify site name (or 'q' to cancel) [ics3u-s3-2026-gordon-01]:";
-        var asked = QuestionParser.SeparateDefaultAnswer(prompt);
-        Assert.Equal("Choose a different Netlify site name:", asked.Question);
-        Assert.Equal("q", asked.CancelToken);
-        Assert.Equal("ics3u-s3-2026-gordon-01", asked.SuggestedAnswer);
-    }
-
-    [Fact]
-    public void InformativeAsidesAreKept() =>
-        Assert.Equal("Install the Example Course now? (y/n)", QuestionParser.Asked("Install the Example Course now? (y/n)"));
-
-    [Fact]
-    public void UnclosedBracketIsNotAnAside() =>
-        Assert.Equal("weird (unclosed", QuestionParser.Asked("weird (unclosed"));
-
-    [Theory]
-    [InlineData("Enter something:", true)]
-    [InlineData("What is your last name?", true)]
-    [InlineData(">", true)]
-    [InlineData("Install? (y/n) proceeding", true)]
-    [InlineData("Just some progress line", false)]
-    public void PromptShapesAreRecognized(string line, bool expected) =>
-        Assert.Equal(expected, QuestionParser.LooksLikeQuestion(line));
 }
 
 public class FailureExplainerTests

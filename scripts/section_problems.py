@@ -99,6 +99,7 @@ _MAKERS = {
     "phetSimulationsNotReady": site_health.phet_finding,
     "musicTunesNotRight": site_health.music_finding,
     "modelsNotReady": site_health.models_finding,
+    "circuitsNotReady": site_health.circuit_finding,
 }
 
 

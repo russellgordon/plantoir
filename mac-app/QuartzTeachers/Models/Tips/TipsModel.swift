@@ -38,6 +38,7 @@ final class TipsModel {
     static let usedKey: String = "Tips.used"
     static let lastShownKey: String = "Tips.lastShown"
     static let firstReleaseKey: String = "Tips.firstRelease"
+    static let countingBeganKey: String = "Tips.countingBegan"
 
     /// The ids of the tips already shown, in the order they were.
     private(set) var seen: [String]
@@ -64,6 +65,14 @@ final class TipsModel {
 
     /// Whether the teacher is at a window; a test gives its own answer.
     @ObservationIgnored private let windowIsInFront: @MainActor (NSWindow) -> Bool
+
+    /// Reads the pages for a tip about something written on one; a test gives
+    /// its own answer.
+    @ObservationIgnored private let isUsedInPages: @Sendable (PageUses.Reading) async -> Bool
+
+    /// Whether the pages are being read. One reading at a time; what is due
+    /// is asked again when it ends.
+    @ObservationIgnored private var isReadingThePages: Bool = false
 
     /// True from the moment something changes to the ask that follows it.
     @ObservationIgnored private var isAboutToAsk: Bool = false
@@ -101,7 +110,8 @@ final class TipsModel {
             hasStateDirectory: RealHome.stateDirectory != nil,
             arguments: ProcessInfo.processInfo.arguments
         ),
-        isInFront: @escaping @MainActor (NSWindow) -> Bool = TipsModel.isInFront
+        isInFront: @escaping @MainActor (NSWindow) -> Bool = TipsModel.isInFront,
+        isUsedInPages: @escaping @Sendable (PageUses.Reading) async -> Bool = PageUses.isUsedReadOffTheMainThread
     ) {
         let defaults: UserDefaults = PlantoirDefaults.defaults(for: store)
         self.settings = settings
@@ -109,6 +119,7 @@ final class TipsModel {
         self.runningRelease = runningRelease
         self.heldForThisRun = heldForThisRun
         self.windowIsInFront = isInFront
+        self.isUsedInPages = isUsedInPages
         self.seen = defaults.stringArray(forKey: TipsModel.seenKey) ?? []
         self.used = defaults.stringArray(forKey: TipsModel.usedKey) ?? []
         self.lastShown = defaults.object(forKey: TipsModel.lastShownKey) as? Date
@@ -119,9 +130,13 @@ final class TipsModel {
 
     // MARK: - Functions
 
-    /// Records the first version this teacher used, once. Called at launch,
-    /// BEFORE the launch writes the version it runs as.
+    /// Records the first version this teacher used, once, and that counting
+    /// use from the pages begins now (`usedInPages.countingBegan`), once.
+    /// Called at launch, BEFORE the launch writes the version it runs as.
     static func recordTheFirstRelease(running: String, defaults: UserDefaults) {
+        if defaults.object(forKey: countingBeganKey) == nil {
+            defaults.set(Date(), forKey: countingBeganKey)
+        }
         let recorded: String? = defaults.string(forKey: firstReleaseKey)
         if recorded != nil {
             return
@@ -217,15 +232,21 @@ final class TipsModel {
 
     /// The teacher used the feature this tip is about (`usedWhen`), so its
     /// tip does not come (233.5), and goes if it is showing. Kept once.
-    ///
-    /// Nothing calls this for `printAPageAsAHandout` yet: its use is read
-    /// from the pages (`subjectTips.usedInPages`), which is not built.
+    /// What is written on a page is not noticed here but read from the pages.
     func noteUse(ofTheFeatureOf tip: PlantoirTip) {
         if !used.contains(tip.rawValue) {
             used.append(tip.rawValue)
             remember()
         }
         close(tip, .used)
+    }
+
+    /// A course was made with this for its Language and region: French is the
+    /// use of what Show dates in French is about.
+    func noteTheLanguage(ofANewCourse locale: String) {
+        if SubjectTips.isFrench(locale) {
+            noteUse(ofTheFeatureOf: .showDatesInFrench)
+        }
     }
 
     /// Help ▸ Show Tips Again: tips are on, and every tip comes back, seen or
@@ -236,6 +257,9 @@ final class TipsModel {
         lastShown = nil
         takeAway()
         remember()
+        if canRemember {
+            defaults.set(Date(), forKey: TipsModel.countingBeganKey)
+        }
         settings.tipsAreOn = true
         ActivityTrail.note(.tipsShownAgain, TipsTrail.shownAgainLine)
         askSoon()
@@ -332,16 +356,67 @@ final class TipsModel {
         return NSApp.isActive && window.isKeyWindow
     }
 
+    /// This window came to the front again. If the tip showing in it is about
+    /// something written on a page, the pages are read again: the teacher may
+    /// have been in Obsidian doing what it says, and then it goes (237.3).
+    func readThePagesAgain(for workspace: WorkspaceModel) {
+        guard let showing, let placeShowing, places[placeShowing]?.workspace === workspace else {
+            return
+        }
+        if let reading = pagesToRead(for: showing, in: workspace) {
+            read(reading)
+        }
+    }
+
+    /// What is read for this tip, or nil for one not read from the pages, and
+    /// where there is nothing to read.
+    private func pagesToRead(for tip: PlantoirTip, in workspace: WorkspaceModel?) -> PageUses.Reading? {
+        guard PageUses.isReadFromPages(tip), let workspace,
+              let countingBegan = defaults.object(forKey: TipsModel.countingBeganKey) as? Date else {
+            return nil
+        }
+        var folders: [URL] = []
+        for course in workspace.courses {
+            if !course.isKeptForReference {
+                folders.append(course.directoryURL)
+            }
+        }
+        if folders.isEmpty {
+            return nil
+        }
+        return PageUses.Reading(tip: tip, courseFolders: folders, countingBegan: countingBegan)
+    }
+
+    /// Reads the pages off the main thread, then asks what is due again from
+    /// the start, with everything as it is by then.
+    private func read(_ reading: PageUses.Reading) {
+        if isReadingThePages {
+            return
+        }
+        isReadingThePages = true
+        Task { @MainActor in
+            let isUsed: Bool = await isUsedInPages(reading)
+            isReadingThePages = false
+            // Read before a Show Tips Again, it says nothing after it.
+            let countsStill: Bool = defaults.object(forKey: TipsModel.countingBeganKey) as? Date == reading.countingBegan
+            if isUsed && countsStill {
+                noteUse(ofTheFeatureOf: reading.tip)
+            }
+            askNow(notUsed: isUsed ? nil : reading)
+        }
+    }
+
     /// Asks for the window the teacher is at, and for no other: one that
-    /// comes to the front asks then (`WindowRootView`).
-    func askNow(now: Date = Date()) {
+    /// comes to the front asks then (`WindowRootView`). `notUsed` is what was
+    /// just read, and found nowhere.
+    func askNow(now: Date = Date(), notUsed: PageUses.Reading? = nil) {
         // One that is showing keeps its place, whichever window asks.
         if showing != nil || NSApp.modalWindow != nil {
             return
         }
         for window in NSApp.orderedWindows {
             if windowIsInFront(window) {
-                askNow(in: window, now: now)
+                askNow(in: window, now: now, notUsed: notUsed)
                 return
             }
         }
@@ -349,7 +424,7 @@ final class TipsModel {
 
     /// Shows what is due in one window, at its place there. Behind a sheet or
     /// an alert nothing is ready.
-    private func askNow(in window: NSWindow, now: Date) {
+    private func askNow(in window: NSWindow, now: Date, notUsed: PageUses.Reading?) {
         if !window.isVisible || window.attachedSheet != nil {
             return
         }
@@ -367,7 +442,13 @@ final class TipsModel {
             }
             placeOfTip[place.tip] = number
         }
-        if placeOfTip.isEmpty {
+        guard let due = TipRules.tipToShow(facts(placesReady: Set(placeOfTip.keys), now: now)),
+              let placeOfDue = placeOfTip[due] else {
+            return
+        }
+        // A tip about something written on a page is looked for there first.
+        if let reading = pagesToRead(for: due, in: places[placeOfDue]?.workspace), reading != notUsed {
+            read(reading)
             return
         }
         showWhatIsDue(placesReady: Set(placeOfTip.keys), now: now)

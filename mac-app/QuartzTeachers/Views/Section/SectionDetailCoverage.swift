@@ -155,6 +155,7 @@ extension SectionDetailView {
                         // registering appearance block is found by a source scan
                         // (WorkingFolderSelectionTests) as the view's first one.
                         notePagesHandedToTheBrowser()
+                        readyTheCircuitFiles()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("previewWebView")

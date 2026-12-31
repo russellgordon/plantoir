@@ -361,8 +361,7 @@ most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
 measured behaviour and stays).
 
 Kept, with the reason: cadences that ARE the behaviour (the progress
-counter, output coalescing, the question's three seconds of silence,
-Control-C's grace, the daily update clock, the "Saved" fade, the next whole
+counter, output coalescing, Control-C's grace, the daily update clock, the "Saved" fade, the next whole
 second for a backup's name); bounded waits on what nothing announces (another
 program's windows, HTTP, files another program holds, leases held by other
 processes); and the marketing captures, which never run for a teacher.
@@ -702,7 +701,7 @@ the same `TranscriptBuilder`) and logs every read:
   lines with no blank line and no join.
 - **Questions.** A stub printing `"\nGot x.\n"` and then asking
   `input("Continue anyway? [y/N] ")` left `Transcript.CurrentLine` — what the
-  question box and `MayBeWaitingForInput` read — as "Got x.Continue anyway?
+  question box of the day read — as "Got x.Continue anyway?
   [y/N] ". A real first publish to Netlify (`deploy.ps1 ICS3U 1`, no site
   record) left "This name is shared globally with all users across the
   world.Enter Netlify site name [ics3u-s1-2026-…]: ". Through the stage, each
@@ -2986,6 +2985,13 @@ network that was out of reach, since the plans were sent. The Planning tab keeps
 `PutBackAfterStopping` until the next share, and so does a share that something
 else ended.
 
+**The questions of a share that come before the plans are sent (#1019, rulings
+127, 318.2 and 321.3).** The username and the password are one step, opened by
+the launcher's question for the username: the password is held in the runner and
+typed at its own prompt. When no last name is saved and the year has no website
+yet, a step before it asks for the last name, and nothing has started then
+(`PlanShareRunner.Press`, `PlanLastNameStep.IsOwed`).
+
 **A share past taking back, a later try, and Cancel (#992, #1153, rulings
 209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row
 each at every moment: a share past its point of no return says that Plantoir
@@ -4083,20 +4089,25 @@ adds nothing. **The explanation was the exception until 2026-09-07** — the
 sweep checked title, field label, secrecy, link and steps, and skipped the
 longest thing a teacher reads. Writing this paragraph is what found it; it is
 asserted now.
+Since #1019 the address dialogs are no longer those requests: the run knows the
+question by the name its script prints (`ScriptRunner.NamedQuestion`), and
+`WebsiteAddressDialog` shows `shared-rules.json` → `websiteAddress`
+(`windows-app/notes/win-1019-d-address-during-a-deploy.md`).
+Nor does any task guess a question from its words, or show a box to type an
+answer to a script in: a question opens the dialog its name has, and one with
+none ends the task (`windows-app/notes/win-1019-i-no-input-box.md`).
 Check the five things nothing pins:
 
-1. The **surname** dialog comes first, and only once. On a second new section
-   it must not appear again.
-2. "Choose a Website Address" then appears, with the address field
-   **PRE-FILLED** as `<course>-s<section>-<year>-<surname>` — the bracketed
-   default `deploy.py` prints, lifted out of the wording by
-   `QuestionParser.SeparateDefaultAnswer`.
-3. **Cancel cancels**, and does not hang. The run should end as cancelled
-   rather than sit waiting on a question nobody can answer.
-4. "Continue" sends what you typed: the site Netlify creates carries
+1. "Choose a Website Address for Section N" comes at the press, before anything
+   is built, with a **Last name** box only when none is saved. On a second new
+   section that box must not appear again.
+2. The address field is **PRE-FILLED** as `<course>-s<section>-<year>-<surname>`
+   and follows the last name as it is typed (`WebsiteAddress.Suggested`).
+3. **Cancel starts nothing.** No run begins, a preview that is open stays
+   open, and Deploy can be pressed again.
+4. **Deploy** sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
-5. The breadcrumb trail records the ask — `asked for a publishing credential`,
-   with the field named.
+5. Neither the address nor the last name is on the breadcrumb trail.
 
 **How to run it.** Publish a section that has never published, to Netlify,
 with a real token already saved. `--auto-deploy CODE N` presses Publish for
@@ -11380,6 +11391,21 @@ question taken down by the quit question is put back unanswered (above,
 "The question"), and a console question whose run ended is closed with
 nothing sent.
 
+**A first deploy's website address (#1019).** Deploy asks for it before anything
+is stopped, built or changed: after every refusal, and before the question about
+classes dated later, which can hide pages. `WebsiteAddressAtDeploy.For`
+(`Plantoir.Core/Scripting`) decides from the saved settings and the section's
+records: the Netlify address, with the last name when none is saved; the last
+name alone, when Cloudflare Pages or GitHub Pages is about to name a website; or
+nothing. `WebsiteAddressAtDeployDialog` shows `shared-rules.json` →
+`websiteAddress`, sheets `atDeploy` and `lastNameOnly`. The address follows the
+last name until the teacher changes it (`OfferedAddress`). Cancel leaves the
+preview and everything else as it was. The answers go to the run
+(`HeldAnswers`): each place of the deploy has its own copy, and only Netlify's
+has the address. The in-app assistant's deploy asks in the same window, before it
+stops the preview, and is not asked twice (`SectionDeployRun.GivenAtDeploy`). See
+`windows-app/notes/win-1019-e-address-at-deploy.md`.
+
 **"Did you mean ICS2O, with the letter O?" (#1019).** A code typed with 0 for O,
 or 1 for I or L, or the reverse, is offered corrected directly under New
 Course's code box, above why the code is refused (`RefusedEntry.PutUnderTheBox`):
@@ -14399,6 +14425,23 @@ fetched files to the pin's count, bytes and hashes, and loads what a site gets
 of them in the runtime's Node. The Problems tab names the kind "3D model"
 (`modelsNotReady`). Written on the Mac 2026-12-28; not yet run on Windows.
 
+The circuit simulator (#487) is `runtime\vendor\circuitjs`: 409 files that
+`scripts\circuit_engine.py` makes from one commit's source, by the pin's
+SHA-256 (the author's file, or Plantoir's copy without his icon font, each with
+its own), with the esbuild Quartz already carries. The manifest records
+`circuitjs`, and a runtime without it re-fetches `runtime\vendor` alone. It has
+no npm packages, so `audit-runtime.ps1` has no tree of it to audit.
+`NativeCircuitsTests` holds the files to the pin. Section > Draw a Circuit
+opens it from the section's own preview, which answers
+`/plantoir/draw-a-circuit/` without writing anything into the site. The
+simulator saves by downloading a file it made in the page (a `blob:` address
+of the preview's own, or a `data:` one; another website's `blob:` in a frame
+downloads as before), and `SectionDetailView.Circuits.cs` holds such a download by
+its deferral until the teacher answers a Save As dialog that starts in the
+course's Media. WinUI's `FileSavePicker` can start only in one of Windows' own
+places, so `SaveDialog.cs` asks the shell's `IFileDialog`. Written on the Mac
+2026-12-28; not yet run on Windows.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.
@@ -14543,9 +14586,9 @@ says: 0, 1 or 2.
 
 **wrangler's tree is read from the lockfile npm wrote beside the prefix
 install** (`runtime\wrangler\package-lock.json`), after `npm ls --all`
-agrees with it. Rejected: verify.sh's copy-into-an-empty-project. In the
-image wrangler is a global install whose dependencies sit inside its own
-folder, so a copy carries them. Here they are hoisted beside it, so a copy of
+agrees with it. The image has been
+read the same way since 2026-12-31, when its wrangler stopped being a global
+install. Rejected: a copy in an empty project. The dependencies are hoisted beside it, so a copy of
 the package alone would make npm resolve them again from the registry, at
 today's newest versions, and audit a tree nobody installed.
 
@@ -17597,6 +17640,9 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
 - **No label is cut for it.** It takes 44 from the others, and "Remember These
   Dates" already filled its button: in every dialog with Help the buttons'
   labels wrap onto a second line (`ChangeLeftPartWayDialog.WordsWhole`).
+  That line is height the dialog's body no longer has: `DialogScroller` counts
+  the title and the button row as they are laid out, not a fixed 170 epx, or
+  Class Dates at 900 × 600 loses the end of "Replaces" (#1234).
 - **No page of Help is on the web.** `DialogHelpPagesTests` allows the app
   three addresses of plantoir.app: About's link (written twice) and the feed.
 

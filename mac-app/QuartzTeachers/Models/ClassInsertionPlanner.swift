@@ -364,6 +364,11 @@ enum ClassInsertionPlanner {
         // count in the reply is of what was WRITTEN.
         var notFinished: NotFinished = NotFinished()
 
+        // Each page the step renames or whose links it changes, with its
+        // bytes before, by the place it has after (#1194). The dates below
+        // are settings, which the record does not hold.
+        var bytesBefore: [URL: Data] = [:]
+
         // 1. The renames, highest day first.
         var renamed: [String: String] = [:]
         for rename in plan.renames {
@@ -381,6 +386,7 @@ enum ClassInsertionPlanner {
             // The title inside the file follows the file name: a page whose
             // name and title disagree is worse than either being wrong alone.
             let retitled: String = PageFrontmatter.settingTitle(in: text, to: rename.to)
+            bytesBefore[rename.toURL.standardizedFileURL] = step.readData(rename.fromURL)
             step.write(retitled, to: rename.toURL)
             step.remove(rename.fromURL, nowAt: rename.toURL)
             renamed[rename.from] = rename.to
@@ -407,11 +413,24 @@ enum ClassInsertionPlanner {
                 }
                 let updated: String = WikiLinkRewriter.rewriting(text, renamedPages: renamed)
                 if updated != text {
+                    let place: URL = pageURL.standardizedFileURL
+                    if bytesBefore[place] == nil {
+                        bytesBefore[place] = step.readData(pageURL)
+                    }
                     step.write(updated, to: pageURL)
                     linksRewritten += here
                 }
             }
         }
+
+        // A page as it came is still as it came with its links followed.
+        var asTheyCame: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: course.directoryURL)
+        for (place, before) in bytesBefore {
+            if let after = step.readData(place) {
+                asTheyCame.changed(from: before, to: after)
+            }
+        }
+        asTheyCame.plan(into: step)
 
         // 3. The dates.
         let createdKey: String = PageFrontmatter.createdKey(forSection: plan.sectionNumber, isSectionLocal: true)

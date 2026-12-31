@@ -779,10 +779,21 @@ public class PublishAndLauncherContractTests
     private const string GuardedAtItsCallSite = "prompt_for_cf_account";
 
     /// <summary>
+    /// What <c>ask_for_the_plan_credential</c> does before its guard (#1019):
+    /// run by the app, it turns the terminal's echo off. The guard names the
+    /// question, and the app may type the password the moment it is named, so
+    /// after the guard is too late: the password would show.
+    /// </summary>
+    private const string HushesTheAppsTerminal =
+        "if [[ \"${PLANTOIR_RUN_BY_APP:-}\" == \"1\" ]] && stty -echo 2>/dev/null; then hushed=\"true\"; fi";
+
+    /// <summary>
     /// Whether <paramref name="function"/>'s first statement, after blank
     /// lines, comments and <c>local</c> declarations (plan review L1), is
     /// <c>assert_can_ask</c>. Anything before it - an echo, a read - would
-    /// run before the refusal could.
+    /// run before the refusal could. One line may come first, and only as it
+    /// is written in <see cref="HushesTheAppsTerminal"/>: it says nothing and
+    /// asks nothing.
     /// </summary>
     internal static bool IsGuardedAtItsTop(string[] lines, string function)
     {
@@ -793,6 +804,7 @@ public class PublishAndLauncherContractTests
             string trimmed = lines[i].Trim();
             if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal)) continue;
             if (Regex.IsMatch(trimmed, @"^local(\s|$)")) continue;
+            if (trimmed == HushesTheAppsTerminal) continue;
             return Regex.IsMatch(trimmed, @"^assert_can_ask(\s|$)");
         }
         return false;

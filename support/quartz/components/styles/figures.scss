@@ -186,7 +186,9 @@
   .pl-figure.pl-tikz > .pl-sr-only,
   .pl-figure.pl-functionplot > .pl-sr-only,
   .pl-figure.pl-geogebra > .pl-sr-only,
-  .pl-figure.pl-phet > .pl-sr-only {
+  .pl-figure.pl-phet > .pl-sr-only,
+  .pl-figure.pl-circuit > .pl-sr-only,
+  .pl-figure.pl-music > .pl-sr-only {
     display: none;
   }
 

@@ -648,6 +648,21 @@
      "outcome": "ok"
     }
    ]
+  },
+  {
+   "name": "the picture on a circuit's card is not the teacher's",
+   "body": "<img src=\"./dot.png\"><figure class=\"pl-figure pl-circuit\"><img class=\"pl-circuit-picture\" src=\"./gone.png\"></figure>",
+   "files": {},
+   "filesBase64": {
+    "dot.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   },
+   "expect": [
+    {
+     "kind": "picture",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
   }
  ]
 }

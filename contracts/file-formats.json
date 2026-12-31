@@ -2385,7 +2385,7 @@
     ],
     "aSettingAddedLater": "goes at the end of settingsThatCount. Because one that is off adds nothing, the digest of every page without it stays what it was.",
     "onlyAdded": "A digest is never taken out. So a page put back to what it was, by Undo, a backup or by hand, is as it came again, and a section restored from a backup is known by the record the course has now.",
-    "whoWritesIt": "Setup (every page setup_course.py writes: a ready-made course, a skeleton, the curriculum pages, the folders' and sections' own pages, a club's first page, the example course). Each app, when it writes a page of its own for a new section, and when it changes the TEXT of a page that is as it came at that moment: it adds the new digest in the same step on the Undo list, so that undoing the step, or the making of the course after it, finds every file as that step left it. A page that is not as it came when Plantoir changes it is left out. A page's settings are changed freely: only the two that count matter, and turning one on is use. The build never writes this record. What a build changes on a teacher's page (by itself, or handed to the app to write) is its settings, a date or a quoted title, with one exception: the note it puts in the text of a folder's own index.md when the teacher takes that folder out of the course, and takes out again when the folder comes back. While the note is there that page is not as it came, and no digest is added for it: no index.md Plantoir ships holds anything a tip is about.",
+    "whoWritesIt": "Setup (every page setup_course.py writes: a ready-made course, a skeleton, the curriculum pages, the folders' and sections' own pages, a club's first page, the example course). Each app, when it writes a page of its own for a new section, and when it changes the TEXT of a page that is as it came at that moment: it adds the new digest in the same step on the Undo list, so that undoing the step, or the making of the course after it, finds every file as that step left it. A page that is not as it came when Plantoir changes it is left out. That is Add Section, the word for a unit, a folder's rename, Make Room (and so Duplicate Class) and Copy a Page, which asks the record of the course the page comes from and adds to the record of the one it goes to. The form of the curriculum connections (Course Settings) writes nothing here: see eitherForm. A page's settings are changed freely: only the two that count matter, and turning one on is use. The build never writes this record. What a build changes on a teacher's page (by itself, or handed to the app to write) is its settings, a date or a quoted title, with one exception: the note it puts in the text of a folder's own index.md when the teacher takes that folder out of the course, and takes out again when the folder comes back. While the note is there that page is not as it came, and no digest is added for it: no index.md Plantoir ships holds anything a tip is about.",
     "noRecord": "A course made before this version has none, and none is worked out for it, by a build, a second run of setup or an app: Plantoir cannot tell afterwards which pages are as they came. Only a page Plantoir writes in it from now on is added, as in any course. The pages it already had count as any page does, so a tip may stay away; nothing else follows. A record that is there and cannot be opened is left as it is and holds nothing for now; one that is not JSON of this shape holds nothing and is started again by the next digest added.",
     "neverSaid": "A record that cannot be written stops nothing and is not said to the teacher: all it costs is a tip that stays away.",
     "digestCases": [
@@ -2819,7 +2819,154 @@
         "expect": false
       }
     ],
-    "howToRunACase": "digestCases: `page` (or `pageBytes`, hexadecimal) in, `digest` out, null for none; `hashed` is the exact text hashed; `sameAs` and `notTheSameAs` name another case. readingCases: `file` is the record's text (null: no file), `expect` its digests, sorted. addingCases: with `file` there, add the digests of `pages` in one go; `expectFile` is the file afterwards, null for no file. asItCameCases: a record of the digests of `written`, then whether `page` is as it came."
+    "eitherForm": "A page is as it came too when it would be with every curriculum connection on it in another form (shared-rules.json -> curriculumRules.connectionForms.rewrite). Four texts are tried: the page as it is; as `listed` writes it; as `folded` writes it; and folded with the hidden notes left out: take the page as `listed` writes it, then fold it as `folded` does, except that a connection ends just past the last line under its heading that the website shows anything of (rewrite.theMark), not the last that is not empty. The fourth is for a page that came folded, as a new course's do, with a `%%` note under its box: listing in full marks no end there, because the note is hidden, so folding again takes the note into the box, and neither `listed` nor `folded` gives the page that came. So the change of a whole course's form adds no digest. It could not: that change is outside Undo (connectionForms.courseChange.undo), and a record it wrote to would no longer be as an earlier Add Section, rename or Make Room on the Undo list left it, which would grey the Undo of that step for good.",
+    "eitherFormCases": [
+      {
+        "name": "written listed in full, folded since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n",
+        "expect": true
+      },
+      {
+        "name": "written folded, listed in full since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n",
+        "expect": true
+      },
+      {
+        "name": "folded since, and a word changed",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nMy words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n",
+        "expect": false
+      },
+      {
+        "name": "folded since, and an expectation added",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[A1.2]]\n",
+        "expect": false
+      },
+      {
+        "name": "folded since, and no longer printable",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n"
+        ],
+        "page": "Words.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n",
+        "expect": false
+      },
+      {
+        "name": "written with the note inside the box, listed in full since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> %%\n> Collect these on Friday.\n> %%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "expect": true,
+        "why": "The form `folded` alone gives this one back: what Plantoir wrote when it changed a page that had been folded again."
+      },
+      {
+        "name": "written folded with a note to the teacher under the box, listed in full since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "expect": true,
+        "why": "A new course starts folded, and many ready-made pages end with such a note."
+      },
+      {
+        "name": "the same page, listed in full and then folded again: the note is in the box now",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> %%\n> Collect these on Friday.\n> %%\n",
+        "expect": true
+      },
+      {
+        "name": "the same page, listed in full, and a word changed",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nMy words.\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "expect": false
+      },
+      {
+        "name": "the same page, listed in full and folded again, and an expectation added",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n>\n> ![[A1.2]]\n>\n> %%\n> Collect these on Friday.\n> %%\n",
+        "expect": false
+      },
+      {
+        "name": "the same page, listed in full, and a word of the note changed",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "page": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Monday.\n%%\n",
+        "expect": false
+      }
+    ],
+    "changedByPlantoirCases": [
+      {
+        "name": "a page as it came",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n"
+        ],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nSee [[Module 1, Day 1]].\n",
+        "expect": true
+      },
+      {
+        "name": "a page the teacher changed",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n"
+        ],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nRead [[Unit 1, Day 1]].\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nRead [[Module 1, Day 1]].\n",
+        "expect": false
+      },
+      {
+        "name": "in a course with no record",
+        "written": [],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nSee [[Module 1, Day 1]].\n",
+        "expect": false
+      },
+      {
+        "name": "a page as it came whose connections were folded since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n## Curriculum connection\n\n![[A1.1]]\n\n## More\n\nSee [[Unit 1, Day 1]].\n"
+        ],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n## More\n\nSee [[Unit 1, Day 1]].\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n## More\n\nSee [[Module 1, Day 1]].\n",
+        "expect": true
+      },
+      {
+        "name": "a page as it came, folded with a note under the box, whose connections were listed in full since",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nSee [[Module 1, Day 1]].\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "expect": true
+      },
+      {
+        "name": "the same page, listed in full since, that the teacher changed",
+        "written": [
+          "---\ntitle: Loops\nprintable: true\n---\nSee [[Unit 1, Day 1]].\n\n> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        ],
+        "before": "---\ntitle: Loops\nprintable: true\n---\nRead [[Unit 1, Day 1]].\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "after": "---\ntitle: Loops\nprintable: true\n---\nRead [[Module 1, Day 1]].\n\n## Curriculum connection\n\n![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n",
+        "expect": false
+      }
+    ],
+    "howToRunACase": "digestCases: `page` (or `pageBytes`, hexadecimal) in, `digest` out, null for none; `hashed` is the exact text hashed; `sameAs` and `notTheSameAs` name another case. readingCases: `file` is the record's text (null: no file), `expect` its digests, sorted. addingCases: with `file` there, add the digests of `pages` in one go; `expectFile` is the file afterwards, null for no file. asItCameCases: a record of the digests of `written`, then whether `page` is as it came. eitherFormCases: the same, by the apps, which have the rewrite, and by scripts/test_folded_curriculum_connection.py, which writes the rule out and also holds it to every page Plantoir ships; each app also runs connectionForms.rewrite.cases, each form written and the other read. changedByPlantoirCases: a record of the digests of `written`; Plantoir changes a page from `before` to `after`; then whether `after` is as it came by the record as that leaves it, which is the same record, byte for byte, where `expect` is false."
   },
   "folderRenameRecord": {
     "path": "courses/.internal/renames/<CODE>.json, where <CODE> is the course's folder name",

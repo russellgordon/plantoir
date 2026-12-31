@@ -31,7 +31,7 @@
 // Every line is `OK: <row> [<engine>]: …`, `FAIL: …`, `SKIPPED: …` or, on a
 // deployed site only, `EXPECTED: …`: the own-host row there allows no other
 // host at all (the owner, 2026-11-13), so each host the site still asks
-// today (rendered_rows.json -> thirdPartyHostsToday, which #566 empties) is
+// today (rendered_rows.json -> thirdPartyHostsToday, empty since #566) is
 // an expected failure, printed and counted, never a pass; a listed host no
 // page asked any more is a FAILURE that says to shorten the list
 // (lib/expected_failures.mjs, #597's second half). On a deployed site the
@@ -40,7 +40,7 @@
 // EXPECTED line does not change it, nor an ALLOWED one: what the owner let
 // the check leave out, by name, rendered_rows.json -> allowedByRuling); 1 when
 // anything FAILED (a missing engine never hides a failure); 3 when nothing
-// failed but an engine, or the network a row needs, was not there (a SKIP
+// failed but an engine was not there (a SKIP
 // the caller reports by name, never a pass). PLANTOIR_REQUIRE_ENGINES=
 // chromium,webkit makes a missing engine a FAILURE (the release gate).
 //
@@ -82,6 +82,10 @@ const PHET = CONTRACT.phetFences
 const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.folder, "judgements.js"), "utf-8")
 const MUSIC = CONTRACT.musicFences
 const MODELS = CONTRACT.modelFences
+const CIRCUITS = CONTRACT.circuitFences
+// The title of the page about the simulator's licence and source, as Plantoir
+// writes it: what tells that page from a host's "not found" page.
+const CIRCUIT_LICENCE_TITLE = /<title>[^<]+<\/title>/.exec(readFileSync(join(HERE, "..", "support", "circuits", "licence.html"), "utf-8"))[0]
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -110,9 +114,6 @@ function parseArguments(list) {
     else if (name === "--only") { options.only = value.split(","); index += 1 }
     else if (name === "--expect-red") { options.expectRed = value; index += 1 }
     else if (name === "--json") { options.json = value; index += 1 }
-    // For testing the offline behaviour on a Mac that has the network: the
-    // hosts the site still asks answer nothing, as with no network.
-    else if (name === "--pretend-offline") { options.pretendOffline = true }
     else throw new Error(`unknown argument ${name}`)
   }
   if (!options.site === !options.base) throw new Error("give exactly one of --site <folder> or --base <url>")
@@ -206,8 +207,7 @@ function loadEngines() {
       continue
     }
     if (engine === "chromium") {
-      const offlineRules = options.pretendOffline ? [`--host-resolver-rules=${OFFLINE_HOSTS.map((host) => `MAP ${host} ~NOTFOUND`).join(", ")}`] : []
-      if (chrome && existsSync(chrome)) engines.chromium = { type: playwright.chromium, launch: { executablePath: chrome, args: ["--mute-audio", ...offlineRules] } }
+      if (chrome && existsSync(chrome)) engines.chromium = { type: playwright.chromium, launch: { executablePath: chrome, args: ["--mute-audio"] } }
       else missing.chromium = "no Chrome for Testing on this Mac (set PLANTOIR_CHROME; documentation/06-quartz-customizations.md F7)"
     }
     if (engine === "webkit") {
@@ -231,24 +231,6 @@ const results = []
 function say(state, row, engine, detail, page) {
   results.push({ state, row, engine, detail, page })
   console.log(`${state}: ${row}${engine ? ` [${engine}]` : ""}: ${detail}`)
-}
-
-// -------------------- the network some rows need --------------------
-
-async function reachable(url) {
-  try {
-    const answer = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8000) })
-    return answer.status < 500 ? null : `${url} answered ${answer.status}`
-  } catch (error) {
-    return `${url} could not be reached (${error?.cause?.code ?? error?.name ?? error})`
-  }
-}
-
-const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"]
-
-async function networkState() {
-  if (options.pretendOffline) return { google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
-  return { google: await reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono") }
 }
 
 // -------------------- one page, one engine --------------------
@@ -389,13 +371,6 @@ async function openContext(browser, engine, origin, pageName) {
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
       return route.continue()
-    }
-    // --pretend-offline in WebKit (Chromium's resolver is told instead): the
-    // request fails as an unresolved name would, and is NOT counted as the
-    // check's own refusal, so the page reports it as it would offline.
-    if (options.pretendOffline && engine === "webkit" && OFFLINE_HOSTS.includes(url.host)) {
-      record.offSite.push({ host: url.host, path: url.pathname, kind: "request" })
-      return route.abort("namenotresolved")
     }
     const fromEmbed = embedOf(request, url)
     record.offSite.push({ host: url.host, path: url.pathname, fromEmbed, kind: request.isNavigationRequest() ? "frame" : "request" })
@@ -1226,6 +1201,76 @@ async function playTheRhythm(page, fixture) {
   return { ok: `the rhythm on a percussion clef played from ${folders.join(" and ")}` }
 }
 
+// Circuits (#487): the licence under each, nothing fetched before a press, and
+// each opened for real from the site's own simulator: one a student can
+// change, put back by Start over, and one locked.
+ROW_CHECKS.circuit = async ({ page, context, record }) => {
+  const figures = page.locator("figure.pl-circuit")
+  const count = await figures.count()
+  if (count !== 3) return { fail: `did not open: the page has ${count} circuits, not 3` }
+  // Judged by where the link leads, never by how its address is spelled:
+  // Netlify rewrites the page's `licence.html` to `/static/circuitjs/licence`
+  // as it publishes, and answers both. Asked for outside the page, so it is
+  // not counted below as the simulator being fetched before a press.
+  const licenceLinks = await page.evaluate((words) => {
+    const addresses = []
+    for (const figure of document.querySelectorAll("figure.pl-circuit")) {
+      const link = figure.querySelector("a.pl-circuit-licence")
+      if (link !== null && link.getClientRects().length > 0 && link.textContent === words) addresses.push(link.href)
+    }
+    return addresses
+  }, CIRCUITS.words.site.licence)
+  if (licenceLinks.length !== 3) return { fail: `the link to the simulator's licence and source is under ${licenceLinks.length} of 3 circuits` }
+  for (const address of new Set(licenceLinks)) {
+    if (new URL(address).origin !== new URL(page.url()).origin) return { fail: `the link to the simulator's licence and source leaves the site: ${address}` }
+    const answer = await context.request.get(address, { failOnStatusCode: false, timeout: 30000 })
+    if (answer.status() !== 200) return { fail: `the link to the simulator's licence and source answered ${answer.status()}: ${address}` }
+    if (!(await answer.text()).includes(CIRCUIT_LICENCE_TITLE)) return { fail: `the link to the simulator's licence and source answered 200 with another page: ${address}` }
+  }
+  const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
+  if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Circuit page is not cross-origin isolated on ${options.host}` }
+  const early = record.sitePaths.filter((path) => path.startsWith("/static/circuitjs/") || /^\/static\/circuit-files\/.*\.txt$/.test(path))
+  if (early.length > 0) return { fail: `the simulator was fetched before any press: ${early[0]}` }
+  // Answers what the circuit's own simulator says, once it is open.
+  const opened = async (index, button) => {
+    await figures.nth(index).locator(button).click({ timeout: 15000 })
+    return await waitInPage(page, (index) => {
+      const f = document.querySelectorAll("figure.pl-circuit")[index]
+      const said = f.querySelector(".pl-circuit-message")
+      if (said && !said.hidden && said.textContent.trim() !== "") return { open: false, said: said.textContent.trim() }
+      if (!f.classList.contains("pl-circuit-loaded")) return null
+      const inside = f.querySelector(".pl-circuit-stage > iframe").contentWindow
+      const simulator = inside.CircuitJS1
+      return { open: true, parts: simulator.getElements().length, running: simulator.isRunning(), time: simulator.getTime(),
+        // The search of parts stands in the menu bar, and nowhere else.
+        menus: Array.from(inside.document.querySelectorAll("input[placeholder]")).some((one) => one.getClientRects().length > 0),
+        asked: inside.location.search }
+    }, 70000, index)
+  }
+  const first = await opened(0, ".pl-circuit-open")
+  if (!first?.open) return { fail: `did not open on a real press (the page said: ${first?.said ?? "nothing within 70 s"})` }
+  if (first.parts !== 5) return { fail: `the open circuit has ${first.parts} parts, not the file's 5` }
+  if (!first.running || !first.menus) return { fail: `the open circuit is not running with its menus (running ${first.running}, menus ${first.menus})` }
+  const goesOn = await waitInPage(page, (before) => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.getTime() > before, 10000, first.time)
+  if (!goesOn) return { fail: "the open circuit's time does not go on" }
+  await page.evaluate(() => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.importCircuit("$ 1 0.000005 10.2 50 5 43 5e-11\nr 304 128 432 128 0 1000\n", false))
+  const again = await opened(0, ".pl-circuit-again")
+  if (!again?.open || again.parts !== 5) return { fail: `Start over did not bring the teacher's circuit back (${again?.parts ?? "no"} parts)` }
+  const second = await opened(1, ".pl-circuit-open")
+  if (!second?.open) return { fail: `did not open on a real press: the locked circuit (the page said: ${second?.said ?? "nothing within 70 s"})` }
+  if (second.menus || !second.asked.includes("editable=false") || !second.asked.includes("conventionalCurrent=false")) {
+    return { fail: `the second circuit is not locked with its current the electrons' way (menus ${second.menus}, ${second.asked})` }
+  }
+  const printed = await page.evaluate(async () => {
+    window.dispatchEvent(new Event("beforeprint"))
+    const pictures = Array.from(document.querySelectorAll("img.pl-circuit-print"))
+    await Promise.all(pictures.map((picture) => picture.decode().catch(() => {})))
+    return pictures.filter((picture) => picture.naturalWidth > 100).length
+  })
+  if (printed !== 2) return { fail: `on paper ${printed} of the 2 open circuits have a picture of themselves` }
+  return { ok: "both circuits opened from the site's own simulator on a real press; one runs and Start over puts it back, one is locked; both have a picture for paper" }
+}
+
 // PhET (#674): the simulation opens on a real press from the site's own
 // copy, its frame's address is the contract's (phetFences.address), it is
 // never cropped, and PhET's credit line is under it. The own-host row on
@@ -2011,7 +2056,7 @@ const PRINT_PROBE = `(() => {
   }).observe(document, { childList: true, subtree: true })
 })()`
 
-ROW_CHECKS.print = async ({ page, network }) => {
+ROW_CHECKS.print = async ({ page }) => {
   // On screen, before anything is printed, every answer is folded away
   // (fixes review F5: an answer left open passed every row).
   const answers = await page.evaluate(() => {
@@ -2189,8 +2234,7 @@ async function quietPage(page, record, fullQuiet = true) {
 
 const FONTS_LIMIT_MS = 30000
 
-async function judgeFonts(page, network) {
-  if (network.google) return { skip: `no network - ${network.google}; the theme's fonts come from Google until #566` }
+async function judgeFonts(page) {
   const { answer: outcome, ranOut } = await withinLimit(page.evaluate(async (deviceFamilies) => {
     const device = new Set(deviceFamilies)
     const style = getComputedStyle(document.documentElement)
@@ -2230,14 +2274,6 @@ function expectedLine(text) {
     if (entry.hosts.includes(options.host) && new RegExp(entry.pattern).test(text)) return true
   }
   return false
-}
-
-// What a page says because a host it still asks cannot be reached (no
-// network): set aside, by host, so an offline gate is not red for the
-// network's sake (implementation review M4). Mermaid is the site's own file
-// since #566, so a diagram that does not draw offline is a failure.
-const OFFLINE_LINES = {
-  google: /fonts\.googleapis\.com|fonts\.gstatic\.com/,
 }
 
 // The refusals the site's policy makes on purpose, on hosts that have one
@@ -2320,11 +2356,8 @@ function framesSaid(refusals, messages) {
     + `, ${entry.frame} frames now: ${frames.join("; ") || "none"}`
 }
 
-function judgeClean(record, network, refusals = null) {
+function judgeClean(record, refusals = null) {
   const said = []
-  let setAside = 0
-  const offline = Object.keys(OFFLINE_LINES).filter((host) => network[host])
-  const forTheNetwork = (text) => offline.some((host) => OFFLINE_LINES[host].test(text))
   // What the site's policy refuses on purpose: set aside message by
   // message, only what lib/refused_by_design.mjs judged certain to be the
   // host's. Counted as messages, not as records (refusalMessages): WebKit
@@ -2351,18 +2384,13 @@ function judgeClean(record, network, refusals = null) {
   const setAsideNotes = setAsideWords(byRuling)
   const consider = (label, text) => {
     if (!byDesignWording(text) && expectedLine(text)) return
-    if (forTheNetwork(text)) {
-      setAside += 1
-      return
-    }
     if (!said.some((one) => one.includes(text.slice(0, 80)))) said.push(label + text.slice(0, 200))
   }
   for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index) && !byRuling.has(index)) consider("console: ", record.console[index])
   for (const text of record.pageErrors) consider("page error: ", text)
   for (let index = 0; index < record.refused.length; index += 1) if (!asideRefused.has(index)) consider("refused: ", record.refused[index])
   for (const text of record.mixed) said.push("mixed content: " + text.slice(0, 200))
-  const aside = (setAside > 0 ? `; ${setAside} line(s) set aside that only say ${offline.join(" and ")} could not be reached (no network)` : "")
-    + (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
+  const aside = (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
   const seen = framesSaid(refusals, messages)
   if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}`, setAsideNotes }
   if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen, setAsideNotes }
@@ -2537,7 +2565,7 @@ function rowsWanted() {
 
 // Runs every row of `pageName` in one engine, then the rows every page
 // carries; answers [{ row, state, detail }].
-async function runPage(browser, engine, base, pageName, rows, network, fullQuiet = true) {
+async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) {
   const outcomes = []
   const pageRows = rows.filter((row) => row.page === pageName && (!row.engines || row.engines.includes(engine)))
   // With no PhET copy on this Mac, verify.sh takes the Simulation page out of
@@ -2577,7 +2605,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
       const waitsBefore = record.indexWaitsGaveUp
       try {
         outcome = await Promise.race([
-          ROW_CHECKS[row.name]({ page, context, record, base, engine, network }),
+          ROW_CHECKS[row.name]({ page, context, record, base, engine }),
           pause(180000).then(() => ({ fail: "no answer within 3 minutes" })),
         ])
       } catch (error) {
@@ -2604,11 +2632,11 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
       let outcome
       if (row.name === "fonts") {
         try {
-          outcome = await judgeFonts(page, network)
+          outcome = await judgeFonts(page)
         } catch (error) {
           outcome = { fail: String(error.message ?? error).split("\n")[0] }
         }
-      } else if (row.name === "clean page") outcome = judgeClean(record, network, refusals)
+      } else if (row.name === "clean page") outcome = judgeClean(record, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
       outcomes.push({ ...toOutcome(row.name, outcome), setAsideNotes: outcome?.setAsideNotes ?? [] })
     }
@@ -2643,11 +2671,11 @@ function pagesFor(rows) {
   return pages
 }
 
-async function runEngine(engineName, engine, base, pages, rows, network, report) {
+async function runEngine(engineName, engine, base, pages, rows, report) {
   const browser = await engine.type.launch({ headless: true, ...engine.launch })
   try {
     for (const pageName of pages) {
-      const outcomes = await runPage(browser, engineName, base, pageName, rows, network)
+      const outcomes = await runPage(browser, engineName, base, pageName, rows)
       for (const outcome of outcomes) report(engineName, pageName, outcome)
     }
   } finally {
@@ -2657,7 +2685,7 @@ async function runEngine(engineName, engine, base, pages, rows, network, report)
 
 // -------------------- main --------------------
 
-async function plainRun(engines, network) {
+async function plainRun(engines) {
   const rows = rowsWanted()
   const pages = pagesFor(rows)
   let server = null
@@ -2670,7 +2698,7 @@ async function plainRun(engines, network) {
   const collected = []
   try {
     await Promise.all(Object.entries(engines).filter(([, engine]) => engine !== null).map(([name, engine]) =>
-      runEngine(name, engine, base, pages, rows, network, (engineName, pageName, outcome) => collected.push({ engine: engineName, page: pageName, ...outcome }))))
+      runEngine(name, engine, base, pages, rows, (engineName, pageName, outcome) => collected.push({ engine: engineName, page: pageName, ...outcome }))))
   } finally {
     await server?.close()
   }
@@ -2796,7 +2824,7 @@ function takeWebKitKeys() {
 // PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS shortens it, to see it work.
 const sabotageLimit = Number(process.env.PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS) || SABOTAGE_LIMIT_MS
 
-async function redRun(engines, network) {
+async function redRun(engines) {
   const named = options.expectRed === "all" ? ROWS.sabotages.filter((one) => one.gate !== false) : ROWS.sabotages.filter((one) => one.name === options.expectRed)
   if (named.length === 0) throw new Error(`no sabotage called ${options.expectRed}`)
   if (options.expectRed === "all") {
@@ -2857,10 +2885,6 @@ async function redRun(engines, network) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the sounds on this Mac - ${process.env.PLANTOIR_RENDERED_NO_SOUNDS}`)
             return
           }
-          if (aimed.needsNetwork === "google" && network.google) {
-            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.google}`)
-            return
-          }
           // A browser of its own per sabotage and engine: three pages at once in
           // one browser share its keyboard focus, and the keys row's presses
           // then went to another sabotage's page (measured 2026-11-13: its
@@ -2875,7 +2899,7 @@ async function redRun(engines, network) {
           try {
             const browser = await engines[name].type.launch({ headless: true, ...engines[name].launch })
             try {
-              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
+              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
               if (ran.ranOut) {
                 say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ran out of time: no answer in ${Math.round(sabotageLimit / 1000)} s, so it was ended and the others went on`)
                 return
@@ -2957,9 +2981,8 @@ for (const engine of options.engines) {
 }
 let timing = { seconds: 0 }
 if (Object.values(engines).some((engine) => engine !== null)) {
-  const network = await networkState()
   try {
-    timing = options.expectRed ? await redRun(engines, network) : await plainRun(engines, network)
+    timing = options.expectRed ? await redRun(engines) : await plainRun(engines)
   } catch (error) {
     say("FAIL", "the check", null, String(error.message ?? error).split("\n")[0])
   }

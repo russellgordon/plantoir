@@ -153,8 +153,6 @@ final class PreviewAddressHeldReportTests: XCTestCase {
 
     func testAMarkerCutAfterItsColonIsNeitherShownNorAQuestion() {
         let half: String = "Building ICS4U " + PreviewAddressHeldReport.markerPrefix
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(half), "a half-arrived marker ends in a colon")
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(PreviewAddressHeldReport.markerPrefix))
 
         let runner: ScriptRunner = ScriptRunner()
         runner.receiveOutput(half)

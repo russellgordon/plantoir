@@ -153,7 +153,6 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 
 | Page | Waits on | What was looked for |
 |---|---|---|
-| `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
 | `subject-music` | #852 | `support/example_content` has no Music course |
 
 ## Words that wait for the owner
@@ -165,6 +164,7 @@ Not written in Help. Write each when he has ruled its words.
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
 | `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
 | `models-3d` | If it does not work | an STL that opens lying on its side: there is no setting to stand it up (#691) |
+| `circuits` | What students see; If it does not work | what the page says while a circuit opens and when it cannot be opened (`circuitFences.words.site`: `loading`, `couldNotLoad`); the row's own sentences, beyond file not found (`circuitFences.words.problems`); a circuit in a quiz's choice (`quizCallouts`, `circuitInAChoice`); the message when a circuit could not be saved (`circuitFences.drawingPage.notSaved`) (#487) |
 
 ## Named by the reviews, with no paragraph flagged
 

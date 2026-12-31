@@ -173,6 +173,11 @@ enum SpecialNames {
         return "Rename “\(name)”"
     }
 
+    /// Shown in the sheet when an earlier rename of this folder stopped part way.
+    nonisolated static func renameFolderInterrupted(from old: String, to new: String) -> String {
+        return "Plantoir started renaming “\(old)” to “\(new)” and did not finish — the folder has its new name, but this course’s settings still use the old one. Press Rename to finish."
+    }
+
     nonisolated static func renameFolderProblemAlreadyUsed(name: String) -> String {
         return "This course already has a folder called “\(name)”."
     }

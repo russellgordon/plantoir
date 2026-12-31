@@ -190,12 +190,17 @@ public class DeployAccountWordingContractTests
         Assert.True(refused >= 10, $"only {refused} refusals");
     }
 
-    /// <summary>Nothing a teacher reads says a deploy asks for a token.</summary>
+    /// <summary>
+    /// Nothing a teacher reads says a deploy asks for a token. Comments are not
+    /// read by a teacher, and since #1019 some rightly say what else a deploy
+    /// asks for (a website's address).
+    /// </summary>
     [Fact]
     public void NoViewSaysADeployAsksForAToken()
     {
         string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
         foreach (string file in Directory.EnumerateFiles(views, "*.cs"))
-            Assert.DoesNotContain("deploy asks for", File.ReadAllText(file));
+            foreach (string line in File.ReadAllLines(file))
+                Assert.DoesNotContain("deploy asks for", System.Text.RegularExpressions.Regex.Replace(line, @"(^|\s)//.*$", ""));
     }
 }

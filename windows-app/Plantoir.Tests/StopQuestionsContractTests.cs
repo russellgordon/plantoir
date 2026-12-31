@@ -672,6 +672,40 @@ public sealed class StopQuestionsContractTests : IDisposable
     }
 
     /// <summary>
+    /// A question with no dialog stops the whole deploy (#1019,
+    /// <c>app-rules.json</c> → <c>scriptQuestions.deployWithNoSheet</c>): the
+    /// place after it is not deployed to, and the panel stays on the place that
+    /// asked, with that ending's words and not "Some destinations failed".
+    /// </summary>
+    [Fact]
+    public async Task AQuestionWithNoDialogStopsTheWholeDeploy()
+    {
+        var course = StandInCourse("NODIALOG", out string deploysLog);
+        string log = deploysLog.Replace("'", "''");
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName),
+            $"Add-Content -LiteralPath '{log}' -Value reached\r\nif (@(Get-Content -LiteralPath '{log}').Count -ne 2) {{ exit 0 }}\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: favouriteColour {}'\r\n$answer = Read-Host 'Favourite colour'\r\nexit 0\r\n");
+        var destinations = new[]
+        {
+            new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "site-one")),
+            new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "site-two")),
+            new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "site-three")),
+        };
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context);
+        await RunOn(context, () => run.RunAsync(course, 1, destinations, "", _folder, buildReason: null));
+
+        Assert.Equal(2, LinesIn(deploysLog));
+        Assert.Null(run.Legs[2].Runner.StartedAt);
+        Assert.True(run.Legs[0].Succeeded);
+        Assert.False(run.Legs[1].Succeeded);
+        Assert.Same(run.Legs[1].Runner, run.ActiveRunner);
+        Assert.Equal(ScriptQuestion.DeployWithNoDialog, run.ActiveRunner.FailureExplanation);
+
+        Assert.Contains("else if (outcome.AnySucceeded && _runner.QuestionWithNoDialog is null)", AppSource("Views", "TaskProgressView.xaml.cs"));
+    }
+
+    /// <summary>
     /// A stopped task is recorded as stopped whatever the launcher exited with
     /// (#1009's fifth review; <c>activityTrail.mustRecord</c> "task finished":
     /// the outcome tells a stop from a failure and from backing out). Escape
@@ -691,6 +725,8 @@ public sealed class StopQuestionsContractTests : IDisposable
         }
         Assert.Equal("succeeded", ScriptRunner.FinishedOutcome(0, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false));
         Assert.Equal("failed (exit code 2)", ScriptRunner.FinishedOutcome(2, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false));
+        Assert.Equal("stopped at a question nobody was there to answer (exit 3)", ScriptRunner.FinishedOutcome(3, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false));
+        Assert.Equal("stopped at a question nobody was there to answer (exit -1)", ScriptRunner.FinishedOutcome(-1, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false, stoppedAtAQuestion: true));
 
         // The runner's own trail line: a run the teacher cancelled that then ends with exit 0.
         string trail = Path.Combine(_folder, "activity.txt");

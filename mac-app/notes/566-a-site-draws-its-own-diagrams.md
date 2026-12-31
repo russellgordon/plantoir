@@ -21,6 +21,6 @@
   3. `windows-app\audit-runtime.ps1`: the line `outputs["mermaid"] = synthesise(work / "mermaid", "mermaid", pins["mermaid"]["value"])` adds the sixth tree; it must end with six trees audited and no advisory outside `npmAudit.accepted`.
   4. The virtual machines' snapshots renewed after the merge.
 
-**Still to come in #566:** Google Fonts served from the site, and a typed-in font downloaded once at build.
+**The rest of #566**, the fonts served from the site and a typed-in font downloaded once at build, was built on 2026-12-31: `documentation/05-build-pipeline.md`, "A site serves its own fonts (#566)".
 
 **Set aside, not built:** a fence whose language is written with a character code (`merm&#97;id`); a page saved with old Mac line endings (CR alone); a diagram on a page kept inside the Media folder.

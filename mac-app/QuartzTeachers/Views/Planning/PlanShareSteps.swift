@@ -119,8 +119,7 @@ struct PlanShareDetails: View {
     }
 }
 
-/// The step that asks for the token, the Account ID, or the plans' username or
-/// password.
+/// The step that asks for the token or the Account ID.
 struct PlanShareCredentialStep: View {
 
     // MARK: - Stored properties
@@ -152,12 +151,6 @@ struct PlanShareCredentialStep: View {
             .frame(maxWidth: 460, alignment: .leading)
             // A new question, a new box with the keys in it.
             .id(request.name)
-            if let problem = planRunner.whyItAsksAgain {
-                Text(problem)
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("credentialProblem")
-            }
             Spacer(minLength: 0)
             HStack {
                 DialogHelpButton(.sharePlan)
@@ -181,42 +174,6 @@ struct PlanShareCredentialStep: View {
     func goOn() {
         if canContinue {
             planRunner.sendTheAnswer(CredentialRequestSheet.answerToSend(planRunner.typedAnswer, for: request))
-        }
-    }
-}
-
-/// A step for any other question the launcher asks. None is expected of a
-/// share.
-struct PlanSharePlainQuestionStep: View {
-
-    // MARK: - Stored properties
-
-    let planRunner: PlanShareRunner
-
-    // MARK: - Body
-
-    var body: some View {
-        @Bindable var planRunner = planRunner
-        VStack(alignment: .leading, spacing: 16) {
-            PlanShareStepHeading(
-                question: "Input required", explanation: planRunner.runner.pendingQuestion, identifier: "planSharePlainQuestion"
-            )
-            TextField("Your answer", text: $planRunner.typedAnswer)
-                .borderedTextField()
-                .frame(maxWidth: 460)
-                .accessibilityIdentifier("taskAnswerField")
-            Spacer(minLength: 0)
-            HStack {
-                DialogHelpButton(.sharePlan)
-                Button("Cancel", role: .cancel) {
-                    planRunner.cancelAtAQuestion()
-                }
-                .keyboardShortcut(.cancelAction)
-                Spacer()
-                Button("Send") {
-                    planRunner.sendTheAnswer(planRunner.typedAnswer)
-                }
-            }
         }
     }
 }

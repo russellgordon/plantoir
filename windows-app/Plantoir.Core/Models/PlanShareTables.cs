@@ -103,13 +103,6 @@ public sealed class PlanShareLists
         }
         return lists;
     }
-
-    /// <summary>Whether a question is the share's own, which only the two tables answer.</summary>
-    public static bool IsTheListsQuestion(string question)
-    {
-        string asked = question.Trim();
-        return asked.StartsWith(Question, StringComparison.Ordinal) || asked.StartsWith(QuestionProtected, StringComparison.Ordinal);
-    }
 }
 
 /// <summary>

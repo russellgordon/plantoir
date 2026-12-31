@@ -65,7 +65,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         public Leg(CourseConfiguration.DeployDestination destination, SynchronizationContext? uiContext)
         {
             Destination = destination;
-            Runner = new ScriptRunner(uiContext);
+            Runner = new ScriptRunner(uiContext) { IsPartOfADeploy = true };
         }
     }
 
@@ -316,6 +316,26 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         reason is null || !built || cancelled || stopped ? null : ActivityTrail.BuiltBeforeDeployingWords(reason);
 
     /// <summary>
+    /// One leg for each destination, each with its OWN copy of what the teacher
+    /// gave at Deploy (#1019): each is a run of the script of its own, and
+    /// whichever asks for the last name first is answered. The address is
+    /// Netlify's alone.
+    /// </summary>
+    internal List<Leg> MakeLegs(IReadOnlyList<CourseConfiguration.DeployDestination> destinations, HeldAnswers? givenAtDeploy)
+    {
+        var legs = new List<Leg>();
+        foreach (CourseConfiguration.DeployDestination destination in destinations)
+        {
+            var leg = new Leg(destination, _ui);
+            HeldAnswers? itsOwn = givenAtDeploy?.Copy();
+            if (destination.Type is "local_folder" or "cloudflare_pages" or "github_pages") itsOwn?.Take(ScriptQuestion.SiteName);
+            leg.Runner.Answers = itsOwn;
+            legs.Add(leg);
+        }
+        return legs;
+    }
+
+    /// <summary>
     /// Runs the whole sequence: an optional shared build, then each
     /// destination's own deploy, one after another.
     ///
@@ -332,14 +352,15 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         IReadOnlyList<CourseConfiguration.DeployDestination> destinations,
         string cloudflareAccountID,
         string workingDirectory,
-        string? buildReason)
+        string? buildReason,
+        HeldAnswers? givenAtDeploy = null)
     {
         // Before the first destination, whatever door started this (#241):
         // a course kept for reference is never deployed. Asked of the file,
         // not of the copy the caller holds.
         if (ReferenceCourse.KeptOnDisk(course.DirectoryPath) is { } kept) throw new ReferenceCourse.Refused(kept);
 
-        Legs = destinations.Select(d => new Leg(d, _ui)).ToList();
+        Legs = MakeLegs(destinations, givenAtDeploy);
         CurrentLegIndex = 0;
         IsRunning = true;
         StartedAt = DateTime.UtcNow;
@@ -493,6 +514,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     WasStoppedByUser = WasStoppedByUser || runner.WasStoppedByUser;
                     break;
                 }
+                // A question with no dialog stops the whole deploy, not one place
+                // of it: the panel stays on this place and says so
+                // (scriptQuestions.deployWithNoSheet).
+                if (runner.QuestionWithNoDialog is not null) break;
             }
         }
         finally

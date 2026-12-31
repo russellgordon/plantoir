@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -175,6 +176,204 @@ public sealed class PlanShareRunnerTests : IDisposable
         if (Directory.Exists(_leases)) Assert.Empty(Directory.GetFiles(_leases, "*.lease"));
     }
 
+    // MARK: - The username and the password together (#1019)
+
+    /// <summary>Spaces at both ends, which are part of it.</summary>
+    private const string Password = " two spaces ";
+
+    private const string EndsShared = "Write-Host 'PLANTOIR_PLAN_SHARED: SNC2D 2026 https://plans.example'\nexit 0\n";
+
+    /// <summary>A function of the real <c>deploy.ps1</c>, whole.</summary>
+    private static string OfTheRealLauncher(string opening)
+    {
+        string launcher = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "deploy.ps1")).Replace("\r\n", "\n");
+        Match found = Regex.Match(launcher, "^" + Regex.Escape(opening) + @".*?^\}\n", RegexOptions.Multiline | RegexOptions.Singleline);
+        Assert.True(found.Success, "deploy.ps1 has no " + opening);
+        return found.Value;
+    }
+
+    /// <summary>How the real launcher asks: its own four functions, in the real console, with nothing standing in for <c>Read-Host</c>.</summary>
+    private static string TheRealQuestions() =>
+        "$NON_INTERACTIVE = $false\n$COURSE_CODE = '" + Code + "'\n" +
+        OfTheRealLauncher("function Write-QuestionName(") + OfTheRealLauncher("function Assert-CanAsk(") +
+        OfTheRealLauncher("function Read-PlanAnswer(") + OfTheRealLauncher("function Read-PlanCredential {");
+
+    private string Taken() => ReadShared(Path.Combine(_folder, "taken.txt"));
+
+    /// <summary>Every question put to the teacher from now on.</summary>
+    private static List<string> Asked(PlanShareRunner runner)
+    {
+        var asked = new List<string>();
+        runner.Runner.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ScriptRunner.IsAwaitingInput) && runner.Runner.IsAwaitingInput) asked.Add(runner.Runner.NamedQuestion?.Id ?? "");
+        };
+        return asked;
+    }
+
+    /// <summary>
+    /// The one thing only a real console can show: a password held is typed at
+    /// a prompt that reads without echo and has no line end, arrives whole, is
+    /// drawn nowhere, and nothing is asked again in the silence after it. The
+    /// launcher stays silent for six seconds.
+    /// </summary>
+    [Fact]
+    public async Task TheUsernameAndThePasswordAreAskedForOnce()
+    {
+        WriteTheLauncher(TheRealQuestions() + "$both = Read-PlanCredential\nWrite-Shared 'taken.txt' 'Create' $both\nStart-Sleep -Seconds 6\n" + EndsShared);
+        await OnTheWindow(async runner =>
+        {
+            List<string> asked = Asked(runner);
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await Until(() => runner.Runner.IsAwaitingInput, "the question for the username");
+            Assert.False(runner.AsksForThePasswordAlone);
+            Assert.Equal(PlanShareDialogStep.UsernameAndPassword, PlanShareDialogFacts.Of(runner, false, false).Step);
+            runner.AnswerTheUsernameAndPassword("planner", Password);
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 1, "the end of the share");
+            Assert.Single(asked);
+            Assert.Equal(PlanShareEnding.Finished, runner.Ending);
+            Assert.Null(runner.Runner.Answers);
+            Assert.DoesNotContain("two spaces", runner.Runner.Transcript.DisplayText);
+        });
+        Assert.Equal("planner:" + Password + "\r\n", Taken());
+        Assert.DoesNotContain("two spaces", File.Exists(_trail) ? ReadShared(_trail) : "");
+    }
+
+    /// <summary><c>scriptQuestions.alreadyHeld</c>: typed once; asked again, the teacher is asked, and only the password is sent.</summary>
+    [Fact]
+    public async Task APasswordAskedForAgainIsTheTeachersToType()
+    {
+        WriteTheLauncher(TheRealQuestions() + "$both = Read-PlanCredential\n" +
+            "$again = Read-PlanAnswer unitPlanPassword 'Please choose a password of 8 to 64 letters, digits, spaces or symbols'\n" +
+            "Write-Shared 'taken.txt' 'Create' ($both + '|' + $again)\n" + EndsShared);
+        await OnTheWindow(async runner =>
+        {
+            runner.Start(_work, PlanShareChoice.ShareProtected, false);
+            await Until(() => runner.Runner.IsAwaitingInput, "the question for the username");
+            runner.AnswerTheUsernameAndPassword("planner", Password);
+            await Until(() => runner.AsksForThePasswordAlone, "the password asked for again");
+            Assert.Equal(PlanShareDialogStep.UsernameAndPassword, PlanShareDialogFacts.Of(runner, false, false).Step);
+            runner.AnswerTheUsernameAndPassword("planner", "another one");
+            await runner.Settled.WaitAsync(Longest);
+        });
+        Assert.Equal("planner:" + Password + "|another one\r\n", Taken());
+    }
+
+    [Fact]
+    public async Task CancelLeavesNoPasswordHeld()
+    {
+        WriteTheLauncher(TheRealQuestions() + "$username = Read-PlanAnswer unitPlanUsername 'Choose a username for these unit plans'\n" + StaysAtWork);
+        await OnTheWindow(async runner =>
+        {
+            runner.Start(_work, PlanShareChoice.ShareProtected, false);
+            await Until(() => runner.Runner.IsAwaitingInput, "the question for the username");
+            runner.AnswerTheUsernameAndPassword("planner", Password);
+            Assert.True(runner.Runner.Answers!.Holds(ScriptQuestion.UnitPlanPassword));
+            runner.Cancel();
+            Assert.Null(runner.Runner.Answers);
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.NothingChanged, runner.Ending);
+        });
+    }
+
+    // MARK: - The last name, before anything starts (#1019, ruling 318.2)
+
+    private void SaveALastName(string name)
+    {
+        string profile = Path.Combine(Workspace.CoursesDirectory(_folder), ".internal", "profile.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(profile)!);
+        File.WriteAllText(profile, "{\"teacher_last_name\": \"" + name + "\"}");
+    }
+
+    [Fact]
+    public async Task TheLastNameIsAskedForBeforeAnythingStartsAndTypedWhenTheScriptAsks()
+    {
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: teacherSurname {}'\n" +
+            "$name = Read-Host 'First time setup... what is your last name? (letters only)'\nWrite-Shared 'taken.txt' 'Create' $name\n" + EndsShared);
+        await OnTheWindow(async runner =>
+        {
+            List<string> asked = Asked(runner);
+            Assert.True(runner.Press(_work, PlanShareChoice.ShareOpen, includeAnswerKeys: false));
+            Assert.True(runner.AsksForTheLastName);
+            Assert.Equal(PlanShareDialogStep.LastName, PlanShareDialogFacts.Of(runner, false, false).Step);
+            TheCourseIsFree(runner);
+            Assert.Empty(Calls());
+
+            Assert.True(runner.StartWithTheLastName("Quillfeather"));
+            Assert.False(runner.AsksForTheLastName);
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 0, "the end of the share");
+            Assert.Empty(asked);
+            Assert.Equal(PlanShareEnding.Finished, runner.Ending);
+        });
+        Assert.Equal("Quillfeather\r\n", Taken());
+        Assert.False(File.Exists(Path.Combine(Workspace.CoursesDirectory(_folder), ".internal", "profile.json")), "the app saved the name itself");
+        Assert.DoesNotContain("Quillfeather", File.Exists(_trail) ? ReadShared(_trail) : "");
+    }
+
+    [Fact]
+    public async Task TryAgainTypesTheLastNameGivenBeforeAndDoesNotAsk()
+    {
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: teacherSurname {}'\n" +
+            "$name = Read-Host 'First time setup... what is your last name? (letters only)'\nWrite-Shared 'taken.txt' 'Append' $name\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            List<string> asked = Asked(runner);
+            Assert.True(runner.Press(_work, PlanShareChoice.ShareOpen, includeAnswerKeys: false));
+            Assert.True(runner.StartWithTheLastName("Quillfeather"));
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 0, "the end of the first share");
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+
+            Assert.True(runner.PressAgain(_work, PlanShareChoice.ShareOpen, includeAnswerKeys: false));
+            Assert.False(runner.AsksForTheLastName, "the last name is asked for a second time");
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 0, "the end of the second share");
+            Assert.Empty(asked);
+        });
+        Assert.Equal("Quillfeather\r\nQuillfeather\r\n", Taken());
+    }
+
+    [Fact]
+    public async Task CancelOnTheLastNameLeavesNothingStarted()
+    {
+        WriteTheLauncher("exit 0\n");
+        await OnTheWindow(runner =>
+        {
+            runner.Press(_work, PlanShareChoice.ShareOpen, false);
+            runner.ForgetThePress();
+            Assert.False(runner.AsksForTheLastName);
+            Assert.False(runner.StartWithTheLastName("Quillfeather"));
+            TheCourseIsFree(runner);
+            return Task.CompletedTask;
+        });
+        Assert.Empty(Calls());
+    }
+
+    [Theory]
+    [InlineData(PlanShareChoice.ShareOpen, true)]
+    [InlineData(PlanShareChoice.ShareProtected, true)]
+    [InlineData(PlanShareChoice.Stop, false)]
+    [InlineData(PlanShareChoice.ChangePassword, false)]
+    public void TheLastNameIsOwedByAShareAlone(PlanShareChoice choice, bool isOwed) =>
+        Assert.Equal(isOwed, PlanLastNameStep.IsOwed(_work, choice));
+
+    [Theory]
+    [InlineData("quillfeather", false)]
+    [InlineData("", true)]
+    [InlineData("42", true)]
+    public void ASavedLastNameIsNotAskedForAgain(string saved, bool isOwed)
+    {
+        SaveALastName(saved);
+        Assert.Equal(isOwed, PlanLastNameStep.IsOwed(_work, PlanShareChoice.ShareOpen));
+    }
+
+    [Theory]
+    [InlineData("{\"name\": \"snc2d-plans-2026-27-abc\"}", false)]
+    [InlineData("{\"documents\": {}}", true)]
+    public void AYearThatHasItsProjectNeedsNoLastName(string marker, bool isOwed)
+    {
+        File.WriteAllText(PlanSharing.MarkerPath(_course, 2026), marker);
+        Assert.Equal(isOwed, PlanLastNameStep.IsOwed(_work, PlanShareChoice.ShareAgain));
+    }
+
     // MARK: - Cancel
 
     [Fact]
@@ -285,7 +484,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     [Fact]
     public async Task AShareCancelledAtTheQuestionForATokenIsOverWithoutAWord()
     {
-        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork, "exit 3\n");
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: cloudflareToken {}'\n$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork, "exit 3\n");
         await OnTheWindow(async runner =>
         {
             Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
@@ -304,7 +503,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     public async Task AShareCancelledAtItsFirstQuestionStillPutsAnEarlierOneBack()
     {
         WriteTheRecord("sending");
-        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork);
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: cloudflareToken {}'\n$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork);
         await OnTheWindow(async runner =>
         {
             Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
@@ -672,7 +871,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     [Fact]
     public async Task AShareWhoseChoicesWereNotKeptSaysThatItFailed()
     {
-        WriteTheLauncher("$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\n" +
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: unitPlanLists {\"protected\": false}'\n$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\n" +
             "if ($answer -eq 'n') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed' }\nexit 0\n");
         await OnTheWindow(async runner =>
         {
@@ -800,6 +999,10 @@ public sealed class PlanShareRunnerTests : IDisposable
                     Assert.False(runner.Start(_work, PlanShareChoice.ShareProtected, false));
                     Assert.True(runner.CourseWasBusy);
                     Assert.False(runner.IsUnderWay);
+                    // Said before the last name is asked for, not after it.
+                    Assert.False(runner.Press(_work, PlanShareChoice.ShareOpen, false));
+                    Assert.True(runner.CourseWasBusy);
+                    Assert.False(runner.AsksForTheLastName);
                     Assert.False(CourseActivity.IsPublishing(_folder, Code));
                 }
                 finally
@@ -814,6 +1017,9 @@ public sealed class PlanShareRunnerTests : IDisposable
             PlanShareRunner second = Make();
             Assert.False(second.Start(_work, PlanShareChoice.Stop, false));
             Assert.True(second.CourseWasBusy);
+            Assert.False(second.Press(_work, PlanShareChoice.ShareOpen, false));
+            Assert.True(second.CourseWasBusy);
+            Assert.False(second.AsksForTheLastName);
             Assert.True(CourseActivity.IsPublishing(_folder, Code));
             runner.Cancel();
             await runner.Settled;

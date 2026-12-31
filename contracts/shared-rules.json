@@ -1389,6 +1389,12 @@
         "why": "#454 review B1. Plantoir's preview cannot print and opened nothing in a new window, so Print and a page's PDF link now hand the page to the teacher's web browser. That is the app acting on a teacher's press in a window the app does not own: 'I pressed Print and nothing happened' or 'a browser window opened by itself' is answered here."
       },
       {
+        "event": "opened the page for drawing a circuit",
+        "carries": "the course and the section, and nothing about the circuit",
+        "line": "{course}/{section} · opened the page for drawing a circuit",
+        "why": "#487, ruling 305.2. Section > Draw a Circuit puts another page where the preview's page was, so 'my website went away' is answered here."
+      },
+      {
         "event": "asked before adding guidance to a file",
         "carries": "the file's NAME (AGENTS.md or CLAUDE.md) and the answer, added or not now. Never the file's words.",
         "line": "asked before adding Plantoir's section to CLAUDE.md in the working folder — not now",
@@ -10578,7 +10584,7 @@
     "repair": {
       "note": "What Plantoir offers to put right, and what it says afterwards. Only two of the checks are repairable, and the line is the point: a fix must restore the FEATURE, not merely satisfy the check.",
       "neverOffered": {
-        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
+        "checks": ["curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage", "noGradedFolders", "pageSettingsUnreadable", "linksIntoHiddenPages", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady", "circuitsNotReady"],
         "why": "Recreating an empty curriculum folder would silence \"the curriculum map could not be built\" and leave the map missing, because the folder only counts once it holds a page named for an expectation code. A button that makes a warning go away without fixing anything is worse than no button: the teacher then believes it is dealt with. Decide from the check's NAME, not from the `fixable` flag alone — the flag means \"this kind of thing is repairable\", while what has to be true is that THIS app has a repair for it. linksIntoHiddenPages stays in this list because the list is about the ALERT's repair button, and that button is still never offered for it; what #379 reversed is the REASON #333 gave here - see reversed.",
         "reversed": {
           "check": "linksIntoHiddenPages",
@@ -11290,6 +11296,58 @@
             ],
             "sentence": "2 of the 3D models in TDJ3M Section 2 need fixing.",
             "detail": "What is wrong, and what to do about it: “Unit 4/Printing”, model 1, line 8: “phone-stand.stl” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 5/Joints”, model 2: “hinge.glb” can’t be shown. It needs other files that aren’t inside it. It may have been saved in several pieces. Save it again as one GLB file with everything inside."
+          }
+        ]
+      },
+      {
+        "name": "circuitsNotReady",
+        "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
+        "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
+        "detail": "A circuit that can’t be shown stays a block of text until it is fixed. {circuits}",
+        "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
+        "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
+        "andMore": "And {count} more.",
+        "fixable": false,
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, joined with a space, then `andMore`. Every value is filled in ONE pass. ONE finding per section build.",
+        "why": "#487: a circuit that cannot be shown stays the code block it was, and the teacher, who previews in the app and never reads the build's console, is told where.",
+        "cases": [
+          {
+            "name": "one, its file not found",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {
+                "page": "Unit 2/Capacitors",
+                "block": 1,
+                "line": 12,
+                "reason": "fileNotFound",
+                "file": "RC charging.txt"
+              }
+            ],
+            "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
+            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "two, one with no line",
+            "course": "SNC2D",
+            "section": 2,
+            "circuits": [
+              {
+                "page": "Unit 2/Capacitors",
+                "block": 1,
+                "line": 12,
+                "reason": "fileNotFound",
+                "file": "RC charging.txt"
+              },
+              {
+                "page": "Unit 2/Lamps",
+                "block": 2,
+                "line": null,
+                "reason": "fileNotNamed"
+              }
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
+            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
           }
         ]
       }
@@ -16893,7 +16951,7 @@
         "mac": "Mac",
         "windows": "PC",
         "usedIn": [
-          "app-rules.json:credentialRequests.requests[7].explanation",
+          "app-rules.json:credentialRequests.requests[4].explanation",
           "app-rules.json:previewPorts.whenNoBlockIsFree.sentence[1]",
           "app-rules.json:previewPorts.whenThePreviewNeverAppears.cases[1].sentence",
           "assist-wording.json:wording.obsidianIsNotOnThisMachine",
@@ -17719,7 +17777,7 @@
       "doneNothingWasThere": "There was no folder by that name on your Mac, so only this course’s settings changed. Make it in Obsidian when you need it.",
       "interruptedRename": {
         "message": "Plantoir started renaming \u201c{old}\u201d to \u201c{new}\u201d and did not finish \u2014 the folder has its new name, but this course\u2019s settings still use the old one. Press Rename to finish.",
-        "why": "Proposed from Windows 2026-09-07. A rename interrupted after the folders moved is picked up the next time the sheet opens (the record under courses/.internal/renames names the target), and the field is filled in with that name so finishing is one keypress. The mac pre-fills silently; a filled-in field with nothing said leaves the teacher wondering why, and a modal on opening Course Settings would interrupt somebody who came for something else. One line, in the sheet, is the middle. The mac may adopt it or say why not."
+        "why": "Proposed from Windows 2026-09-07. A rename interrupted after the folders moved is picked up the next time the sheet opens (the record under courses/.internal/renames names the target), and the field is filled in with that name so finishing is one keypress. A filled-in field with nothing said leaves the teacher wondering why, and a modal on opening Course Settings would interrupt somebody who came for something else. One line, in the sheet, is the middle. Both computers say it as a warning since #1204; until then the Mac filled the field in and said nothing."
       },
       "carriesAcross": [
         "shared_folders",
@@ -28714,6 +28772,8 @@
         "Keep a Copy for Reference: folder name",
         "A group of reference courses: its name",
         "Pasting a token, and the other answers that sheet asks for",
+        "Deploying: a section's website address",
+        "Sharing unit plans: the password for them",
         "Settings, Deploying: Cloudflare Account ID"
       ],
       "notMarked": "Trouble that no change to the box would put right marks no BOX. In a sheet still being filled in its sentence stays where it is (ruling 221.2), in the same red, and a line that says something FAILED has the filled red circle with an exclamation mark before it, on both computers (ruling 282.2, in place of 221.2's \"without the sign\"): a rename, a copy, a group, a new course or a new section that failed when it was tried, a school year, class dates or a scheduled deploy that could not be saved, a course that is busy, other than in the places in `waitingLine`, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. So colour alone never tells a failure from the grey of `waitingLine`. A screen reader hears the words and not the circle. With no sign, as before: the sentence of a refused entry, said again beside the button or not, because its box wears the one mark (`rule`). That Schedule a Deploy could not read the course's settings is a failure, and has the circle; so has its line that says the time picked has already passed (ruling 286.2), since the time wears no mark of its own. Its other reasons are in `waitingLine`. A line that only says what is being done is not red at all. A caution about something that CAN be used keeps the caution's sign. On the Mac, beside a row of a list and on a status line, a problem that stops is marked with a filled red circle with an exclamation mark (ruling 221.16), and the Mac draws no sign with a cross for one, with one exception. On Windows a status line has the same circle (ruling 222.8). The exception, on both computers: in the list of the places a deploy goes to, a place that failed wears a cross as a place that worked wears a tick (ruling 223.14).",
@@ -32458,6 +32518,265 @@
     "aClaimProvesItsHolder": "A claim counts only when its process id is alive AND that process started when the claim recorded (inside the builder the kernel's boot id and field 22 of /proc/<pid>/stat; where there is no /proc, ps -o lstart=). The id alone proves nothing: the builder's /tmp, where claims are kept, outlives a restart, and after one the builder hands out the same process ids again (pid 19 three times of three, the #835 implementation review), so a claim left by a killed preview could name a live process that was some other program's, and a preview was refused for one that did not exist. A claim with no start time (written before this rule) proves nothing. A claim that proves nothing is taken over. The claim is given back when its build ends normally, on SIGINT (what Cancel's ^C sends), or on SIGTERM (what Stop sends, to bash alone) or SIGHUP (each made an ordinary exit); SIGKILL leaves it, and the next run takes it over.",
     "tests": "scripts/test_two_previews_one_address.py runs the real claim from build_site.py in two processes at once, many times; the mac's PreviewWhileDeployingTests run failureExplanationCases."
   },
+  "websiteAddress": {
+    "note": "AUTHORED (#1019, piece A). The sheets that ask what a section's Netlify website is called, in place of a script's own questions (Russell, 2026-11-26: \"make a dialog that is properly designed for the task at hand\"; 2026-11-27, the buttons, when each is asked, and the last name; ruling 127, drawings 13 to 15 of page four, as drawn). The address is chosen for Netlify only: Plantoir makes the addresses on Cloudflare Pages and GitHub Pages itself, so there it asks at most for the last name (lastNameOnly), and githubPages.nameTaken has its own sheet. The scripts' side is app-rules.json -> scriptQuestions (teacherSurname, siteName, siteNameConflict).",
+    "words": {
+      "chooseTitle": "Choose a Website Address for Section {section}",
+      "chooseExplanation": "Students and families will open {course} Section {section} at this address. Nobody else on Netlify can have the same one.",
+      "chooseNewTitle": "Choose a New Website Address for Section {section}",
+      "takenTitle": "Choose Another Website Address",
+      "takenExplanation": "Someone else on Netlify already uses {address}.netlify.app. Adding your school’s initials usually makes it unique.",
+      "takenSteps": [
+        "Add a number suffix (such as -01, pre-filled below).",
+        "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+        "Use only lowercase letters, numbers, and hyphens."
+      ],
+      "lastNameOnlyTitle": "Enter Your Last Name",
+      "lastNameOnlyExplanation": "Plantoir puts it in the addresses of your class websites, such as ics3u-s2-2026-quillfeather.",
+      "lastNameLabel": "Last name",
+      "lastNameNote": "Asked once, then remembered.",
+      "addressLabel": "Website address",
+      "addressSuffix": ".netlify.app",
+      "addressNote": "Students will open https://{address}.netlify.app",
+      "addressCannotBeUsed": "Use only lowercase letters, numbers and hyphens.",
+      "cancelButton": "Cancel",
+      "deployButton": "Deploy",
+      "stopButton": "Stop Deploying",
+      "useButton": "Use This Address"
+    },
+    "wordsHow": "{address} is the name alone, without .netlify.app, as the script's facts `taken` and `suggested` are. addressSuffix is fixed text after the box, never part of what is typed. What stands under the box is each typedCases row's `under`: addressNote, which follows what the box holds; addressCannotBeUsed in its place, with the box marked, while the state is cannotBeUsed; nothing while the box is empty.",
+    "sheets": [
+      {
+        "moment": "atDeploy",
+        "title": "chooseTitle",
+        "explanation": "chooseExplanation",
+        "fields": [
+          "lastName",
+          "address"
+        ],
+        "cancelButton": "cancelButton",
+        "defaultButton": "deployButton"
+      },
+      {
+        "moment": "lastNameOnly",
+        "title": "lastNameOnlyTitle",
+        "explanation": "lastNameOnlyExplanation",
+        "fields": [
+          "lastName"
+        ],
+        "cancelButton": "cancelButton",
+        "defaultButton": "deployButton"
+      },
+      {
+        "moment": "websiteDeleted",
+        "title": "chooseNewTitle",
+        "explanation": "chooseExplanation",
+        "fields": [
+          "address"
+        ],
+        "cancelButton": "stopButton",
+        "defaultButton": "useButton"
+      },
+      {
+        "moment": "addressTaken",
+        "title": "takenTitle",
+        "explanation": "takenExplanation",
+        "steps": "takenSteps",
+        "fields": [
+          "address"
+        ],
+        "cancelButton": "stopButton",
+        "defaultButton": "useButton"
+      }
+    ],
+    "sheetsHow": "`steps`, where a sheet has them, are the three suggestions, in order, between the explanation and the box. Each value but `moment` and `fields` is a key of `words`. Escape is cancelButton, Return is defaultButton. A sheet shown before anything starts has Cancel; one shown while a deploy waits has Stop Deploying. `lastName` is there only when lastName.askedWhen says so. defaultButton is grey until the address, where the sheet has one, is canBeUsed and, when the last name is asked, until a letter is left of it (lastName.rule).",
+    "whenItIsAsked": {
+      "rule": "At Deploy, when Netlify is among the section's SAVED destinations, first or additional, and the section has no Netlify website on record: a deploy would read none (undo.netlifyRecordCases). Once for a section.",
+      "order": "After every refusal the deploy makes itself, so a deploy that will be refused asks nothing; before the question about classes dated later (classesDatedLater), because that one can hide pages and nothing may be changed before a Cancel; and before a preview is stopped. Cancel deploys nothing and changes nothing.",
+      "askedFrom": "The Deploy button, the menu's Deploy, and the in-app assistant's deploy in the section's window.",
+      "neverAskedFrom": "A scheduled deploy, or any deploy with no window: they refuse as they do today (assist-wording.json -> wording.deployNeedsAnAnswer)."
+    },
+    "lastName": {
+      "askedWhen": "No last name is saved: courses/.internal/profile.json has no teacher_last_name with a letter left in it.",
+      "rule": "Accents are folded, capitals become small letters, and only the letters a to z are kept (deploy.py sanitize_last_name): a hyphen goes, and so does a letter that is not a plain one with an accent, such as Ł or ø (suggestedCases); with none left the default button is grey and nothing is said.",
+      "savedBy": "deploy.py, when it asks teacherSurname and the app types what was in the box. The app never writes that file."
+    },
+    "lastNameOnly": {
+      "rule": "Ruling 318.1 (Russell, 2026-12-30): at Deploy, before anything starts, when the address sheet is not shown, no last name is saved (lastName.askedWhen), and Cloudflare Pages or GitHub Pages among the section's SAVED destinations is about to name a new website: it has no record of one for the section, nor a name Roll Over left (.cloudflare_sites or .github_sites, section<N>.address.json). When the address sheet is shown, its own Last name field asks.",
+      "orderAndPlaces": "As whenItIsAsked.order, askedFrom and neverAskedFrom.",
+      "replaces": "The sheet \"Teacher Surname\" part of the way through a deploy."
+    },
+    "suggested": "The course code, s and the section, this year and the last name, joined by hyphens and made fit for Netlify (deploy.py suggest_site_base). `lastName` is as typed; empty is the box before one is typed. The address follows the last name as it is typed until the teacher changes the address; from then on it is the teacher's.",
+    "suggestedCases": [
+      {
+        "course": "ICS3U",
+        "section": "2",
+        "year": 2026,
+        "lastName": "Quillfeather",
+        "expect": "ics3u-s2-2026-quillfeather"
+      },
+      {
+        "course": "ICS3U",
+        "section": "2",
+        "year": 2026,
+        "lastName": "",
+        "expect": "ics3u-s2-2026"
+      },
+      {
+        "course": "ICS3U",
+        "section": "1",
+        "year": 2027,
+        "lastName": "Côté",
+        "expect": "ics3u-s1-2027-cote"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Van der Berg",
+        "expect": "mpm2d-s3-2026-vanderberg"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "O'Brien",
+        "expect": "mpm2d-s3-2026-obrien"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "O’Brien",
+        "expect": "mpm2d-s3-2026-obrien"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Smith-Jones",
+        "expect": "mpm2d-s3-2026-smithjones"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Łukasz",
+        "expect": "mpm2d-s3-2026-ukasz"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Sørensen",
+        "expect": "mpm2d-s3-2026-srensen"
+      },
+      {
+        "course": "ICS 3U",
+        "section": "2",
+        "year": 2026,
+        "lastName": "Quillfeather",
+        "expect": "ics-3u-s2-2026-quillfeather"
+      }
+    ],
+    "typed": "What is sent is exactly what the box holds. As it is typed or pasted, the box turns capitals into small letters and hyphens in a row into one, and changes nothing else. `state` is cannotBeUsed when it holds a character that is not a to z, 0 to 9 or a hyphen: said at once (words.addressCannotBeUsed). Otherwise it is unfinished when it is empty or starts or ends with a hyphen: nothing is said. Otherwise it is canBeUsed. deploy.py has no limit on the length of a Netlify name, so there is none here.",
+    "typedCases": [
+      {
+        "typed": "ics3u-s2-2026-quillfeather",
+        "holds": "ics3u-s2-2026-quillfeather",
+        "state": "canBeUsed",
+        "under": "addressNote"
+      },
+      {
+        "typed": "ICS3U-Quillfeather",
+        "holds": "ics3u-quillfeather",
+        "state": "canBeUsed",
+        "under": "addressNote"
+      },
+      {
+        "typed": "ics3u--s2",
+        "holds": "ics3u-s2",
+        "state": "canBeUsed",
+        "under": "addressNote"
+      },
+      {
+        "typed": "",
+        "holds": "",
+        "state": "unfinished",
+        "under": "nothing"
+      },
+      {
+        "typed": "-ics3u",
+        "holds": "-ics3u",
+        "state": "unfinished",
+        "under": "addressNote"
+      },
+      {
+        "typed": "ics3u-",
+        "holds": "ics3u-",
+        "state": "unfinished",
+        "under": "addressNote"
+      },
+      {
+        "typed": "ics3u--",
+        "holds": "ics3u-",
+        "state": "unfinished",
+        "under": "addressNote"
+      },
+      {
+        "typed": "ics3u s2",
+        "holds": "ics3u s2",
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
+      },
+      {
+        "typed": "ics3u!",
+        "holds": "ics3u!",
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
+      },
+      {
+        "typed": "ics3u_s2",
+        "holds": "ics3u_s2",
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
+      },
+      {
+        "typed": "théâtre",
+        "holds": "théâtre",
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
+      },
+      {
+        "typed": "ICS3U s2-",
+        "holds": "ics3u s2-",
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
+      }
+    ],
+    "nameAlreadyInUse": {
+      "rule": "Ruling 316 (Russell, 2026-12-30), over ruling 127 for this sheet only: on every service where a deploy finds the website's name already in use, the sheet offers the three suggestions for fixing it, and its buttons are words.stopButton (Escape) and words.useButton (Return).",
+      "services": [
+        {
+          "service": "netlify",
+          "question": "siteNameConflict",
+          "sheet": "websiteAddress.sheets, addressTaken"
+        },
+        {
+          "service": "github_pages",
+          "question": "repositoryNameConflict",
+          "sheet": "githubPages.nameTaken.sheet"
+        }
+      ],
+      "notCloudflarePages": "deploy.py never asks for another name there: a Pages project of that name in the teacher's account is used again (ensure_pages_project)."
+    },
+    "duringADeploy": {
+      "held": "The last name and the address given at Deploy, in either sheet, are typed when the script asks teacherSurname, whichever destination asks it, and siteName. Neither is ever on the activity trail or in a log.",
+      "websiteDeleted": "siteName when no address was chosen at Deploy: the website on record was deleted at Netlify. The box holds the line's `suggested`.",
+      "addressTaken": "siteNameConflict, each time it is asked. {address} in takenExplanation is the line's `taken`; the box holds its `suggested`.",
+      "stopDeploying": "Stop Deploying is the teacher's own stop of the whole run, on websiteDeleted, addressTaken and GitHub's sheet (githubPages.nameTaken.sheet) alike: the run is marked as stopped by the teacher, no later place is deployed to, and it ends as a cancelled deploy (stopQuestions.aStoppedDeploy), never as a failed one. \"Stop the deploy?\" (stopQuestions.questions.deploy) is not asked over it, whatever its setting. To end the script, siteNameConflict and repositoryNameConflict are sent q, their own way out; siteName has none (q would be taken as the address), so nothing is sent there and the task is stopped."
+    }
+  },
   "deployTokens": {
     "note": "GitHub #696 (Russell, 2026-10-27 and two rulings on 2026-11-13). Plantoir > Settings > Deploying shows the teacher's Netlify and Cloudflare Pages tokens: whether one is saved and accepted, when it ends where the service says, a Change Token... that checks the new one BEFORE saving it, and a Remove Token. First ruling: a token's end date shows beside 'Connected' in Settings where the service gives one (Cloudflare; Netlify gives none; GitHub is #669's to measure), and when it is under 30 days away the course's Deploy screen says so too. Second ruling: a pasted token that cannot reach the course's existing sites is checked before saving, the teacher is told, and offered to keep the old token. The plan was amended by its Opus review (the review won where they differed: the deploy's own paste is checked too, the warning is on the section's Deploy screen from a remembered date, deploy.ps1 is Windows' to write). documentation/07-deployment.md -> 'Deploy tokens in Settings, and a token checked before it is saved (#696)' says why, what was measured and what was rejected; documentation/09-mac-app.md -> 'Settings > Deploying: the tokens (#696)' says what the pane does. The mac runs the launcher half in scripts/test_deploy_tokens.py (the real deploy.sh, with the Keychain and the network stubbed) and the app half in DeployTokenTests.",
     "launcherMode": {
@@ -34143,7 +34462,7 @@
     "note": "#475 (Russell, 2026-10-07): a class page published with a date in the future is caught at Deploy, and the teacher is offered a checklist of them, every one ticked to go out, to untick any that should not go yet (#694). WHICH pages are flagged is class-planning.json -> futureDatedClasses (the next class day after today is never flagged, so tomorrow's class published the evening before goes out as intended); this key is WHERE the teacher is asked, in what ORDER, what each answer does, and where nobody can be asked. The sentences are wording.laterClasses*, wording.deployTickedButton, wording.deployHasClassesDatedLater (and ...NamingSeveral, ...AndNoWindow) and wording.deployWaitsForAnOpenQuestion in assist-wording.json. (#694 renamed wording.hideTickedAndDeployButton to wording.deployTickedButton, and retired wording.keepAllAndDeployButton, wording.leaveOutAndContinueButton, wording.publishThemAllButton and wording.laterClassesAtPublish with the second button and the Publish Pages... question.)",
     "askedFrom": "The section window's Deploy - its toolbar button and, on the mac, Section > Deploy... (the menu item IS the button). The in-app assistant's deploy_section, in that section's window, BEFORE it stops the preview (the director's ruling on #457 batch B's plan review).",
     "neverAskedFrom": "A scheduled deploy: it goes out as it is - nobody is awake to answer at half six, and holding it would fail the teacher worse - and the trail records the places (laterClassesWentOut). Section > Publish Pages...: publishing changes only the local preview, where a teacher publishes next week's classes precisely to check them before anyone sees them, and students see nothing until a deploy; a Deploy from the window or the in-app assistant asks, and a scheduled deploy goes out as it is and records the places (laterClassesWentOut), so a class published for a preview check before a scheduled deploy goes online at it unasked (measured 2026-11-01 for #694: the launcher a scheduled run calls reads nothing of this rule). Nothing is recorded as kept (laterClassesKept) either, or a class published for a preview check would silently skip the Deploy question (#694, Russell 2026-10-25). An assistant working from another app (MCP): refused before anything is stopped, wording.deployHasClassesDatedLater, trail laterClassesHeldADeployBack; once the question has been answered in the window (laterClassesKept, or the classes hidden) it deploys. The in-app assistant with NO window showing the section: the same refusal in the teacher's words, wording.deployHasClassesDatedLaterAndNoWindow. A terminal deploy.sh: as it is. The links checklist (#379): a class the teacher publishes from it is one they chose, so it is recorded as kept at its date, as Publish Class for a Date... records one. Section > Publish Class for a Date... and the assistants' publish_class_on: the teacher NAMED the date, so the class they publish is recorded as kept (file-formats.json -> laterClassesKept) and never asked about at that date. Section > Hide Pages...: hiding is the answer, not the question. A course kept for reference: never deployed.",
-    "order": "At Deploy: deployAndWait's own refusals FIRST (a course kept for reference, a deploy already preparing or running, a copy being zipped, a destination that cannot be deployed to, another program building the course) - read without claiming anything, so a deploy that will be refused is refused with no question and nothing hidden, because a refusal never follows a change; THEN the question; THEN the deploy, whose build may offer the links checklist (#379) afterwards - hiding changes which links exist, so the checklist must see the hidden classes as hidden. In the in-app assistant's deploy: its own refusals (reference course, another program building) and then the question, before the preview is stopped, so Cancel leaves the preview exactly as it was.",
+    "order": "At Deploy: deployAndWait's own refusals FIRST (a course kept for reference, a deploy already preparing or running, a copy being zipped, a destination that cannot be deployed to, another program building the course) - read without claiming anything, so a deploy that will be refused is refused with no question and nothing hidden, because a refusal never follows a change; THEN the website's address, or the last name alone, when one has to be asked (websiteAddress.whenItIsAsked and lastNameOnly, #1019); THEN the question; THEN the deploy, whose build may offer the links checklist (#379) afterwards - hiding changes which links exist, so the checklist must see the hidden classes as hidden. In the in-app assistant's deploy: its own refusals (reference course, another program building), then the same address or last-name sheet, and then the question, all before the preview is stopped, so Cancel leaves the preview exactly as it was.",
     "answers": "The rows are the flagged classes by date then title, every one TICKED to go out: a ticked box always means included, in this sheet and in every checklist in the app (Russell's ruling 1 on #694, 2026-10-25). One button beside Cancel: Deploy Ticked (wording.deployTickedButton, the default, Return): the ticked classes are recorded as kept at their dates (laterClassesKept), once the hide has worked and never after a Cancel; the UNTICKED ones are hidden first, with the SAME call Section > Hide Pages... makes (unpublish_pages: a copy of the course first, Edit > Undo takes it back, and pages only those classes link to are hidden with them), with no preview first - the deploy builds the site straight after - so the local preview is left in the same state as the deployed site (Russell's ruling 2); then the deploy. When the hide was stopped with nothing changed, the backup made first could not be made (course-management.json -> backups.stoppedByTheBackup, hidePages) or a page could not be saved, or another change is still being made (undo.savesOfSeveralPages), the deploy WAITS and the teacher reads the message Hide Pages has, with Cancel and Try Again (ruling 225.10): on a Mac the system's alert over the question, which stays as it was behind it, on Windows the dialog. Its title when classes were unticked is undo.savesOfSeveralPages.wording.classesYouUnticked's, never ticked (ruling 226.1). Try Again hides the same classes, those unticked when Deploy Ticked was pressed, never a list worked out afresh, and then goes on with the deploy; a try that is stopped again says so again. Cancel, or Escape, closes the question as well: nothing is hidden, nothing kept, nothing deployed. The activity line is written once, at the last answer, never at each try. A hide left part way is undo.savesOfSeveralPages.whenPuttingBackFails, its words unchanged, and the deploy WAITS for its answer (ruling 228.2, Russell, 2026-12-25): Finish hides the rest, and then the deploy goes on, the ticked classes recorded as kept only then; Put Everything Back publishes again what was hidden and deploys nothing; Not Now, Escape, and the window closing under it deploy nothing. Finish that is stopped again shows the same message again and the deploy still waits. When Finish kept another program's version of a page, that is said first (undo.savesOfSeveralPages.whenAnotherProgramChangedAPage) and the deploy goes on after it. When Finish there finds the pages put back already by another window, Try Again hides the same classes again, still called unticked, and the deploy goes on. When every class was hidden and the section's front page could not follow, the deploy waits for class-planning.json -> sectionIndexPointer.whenItCannotFollow.atDeploy (ruling 227.2). What another program did in the same moment is said first, then a class that can still be seen, then the front page: messagesInOrder. If for any other reason an unticked class is still visible after the hide, nothing is deployed and the sheet says what the hide said; one that can be seen again after Finish or Try Again is seenAgain. Return with every row left ticked keeps every listed class at its date and hides nothing, so a course that publishes its whole term ahead is asked ONCE, and never again until a date changes - every pre-populated course ships every class published, dated across the semester (61 classes flagged in 33 of the 39 payloads on 2026-10-08, measured by #457 batch B's implementation review). Unticking every row hides them all and still deploys. Cancel, Escape, or the window closing under the question: nothing is written, nothing deployed; to the in-app assistant it is wording.deployWasCancelled.",
     "leftPartWay": {
       "note": "Ruling 228.2: what each button of undo.savesOfSeveralPages.whenPuttingBackFails does when the hide was the one made at Deploy. `unticked` is what the classes the teacher unticked are afterwards. To the in-app assistant's deploy, Put Everything Back and Not Now are assist-wording.json wording.deployWasCancelled, as Cancel is.",
@@ -34315,6 +34634,7 @@
       "deploy",
       "openInBrowser",
       "stopShowingDeployedFolder",
+      "drawACircuit",
       "scheduleDeploy",
       "changeDeployTime",
       "cancelScheduledDeploy",
@@ -34350,7 +34670,7 @@
           "title": "Section",
           "titleForAMeeting": "Section",
           "groups": [
-            ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
+            ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder", "drawACircuit"],
             ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
             ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy", "checkWebsite"],
             ["sectionReviseWith"],
@@ -34380,6 +34700,10 @@
       "changeDeployTime": {
         "note": "GitHub #525 (Russell, 2026-11-12; as drawn on prototype page four, 2026-12-23). In the Section menu between Schedule Deploy... and Remove Scheduled Deploy, live only while the selected section has a deploy scheduled and the course is not kept for reference; in a section row's right-click menu above Remove Scheduled Deploy, there only while one is scheduled, never dimmed (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). It opens the Schedule Deploy sheet already holding the time that was set; its Schedule button replaces the schedule. The title is the same in both menus and never carries the time.",
         "title": "Change Deploy Time…"
+      },
+      "drawACircuit": {
+        "note": "GitHub #487, ruling 305.2 (page forty, 2a). Last in the first group of the Section menu, live exactly while the selected section's preview is showing (previewIsShowing), on a section row only; no ellipsis, because it asks for nothing first. It is not in whileTheFolderIsAway.staysLive: a drawing is saved into the course's Media. In no right-click menu. What it opens is circuitFences.drawingPage.",
+        "title": "Draw a Circuit"
       },
       "menuBar": {
         "mac": ["Plantoir", "File", "Edit", "View", "Course", "Section", "Classes", "Window", "Help"],
@@ -34729,6 +35053,7 @@
           "classDates",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "hidePages",
           "importCoursesForReference",
@@ -34987,6 +35312,7 @@
           "classDates",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "hidePages",
           "importCoursesForReference",
@@ -35462,6 +35788,7 @@
           "backUpNow",
           "copyAPage",
           "deploy",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
@@ -35500,6 +35827,7 @@
         "enabled": [
           "backUpNow",
           "copyAPage",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
@@ -35535,6 +35863,7 @@
         },
         "enabled": [
           "copyAPage",
+          "drawACircuit",
           "getReadyForTheStartOfTheYear",
           "importCoursesForReference",
           "newCourse",
@@ -35570,6 +35899,7 @@
         },
         "enabled": [
           "backUpNow",
+          "drawACircuit",
           "importCoursesForReference",
           "newCourse",
           "openInBrowser",
@@ -42514,6 +42844,629 @@
       "A file changed on the website itself after the build is not looked into again."
     ]
   },
+  "circuitFences": {
+    "rule": "#487 (v2.0.0; rulings 289, 305.1, 305.2, 305.3, 305.7 and 306; page forty). A ```circuit fence (or ~~~circuit) on a page students can see becomes a card with the teacher's description, their picture if they name one, and a button; a tap opens a circuit simulator with the teacher's circuit in it, from the class site's OWN copy (static/circuitjs/), and a student's browser asks no other website for anything. Python prepares and Quartz places, as for phetFences: scripts/circuits.py reads every fence on the pages students can see, finds and checks the file it names, copies it into quartz/static/circuit-files/ under a name made from what it holds, and hands the site's transformer (support/quartz/plugins/transformers/plantoirCircuits.ts) a manifest in quartz/plantoir-circuits/; the loader (support/quartz/components/scripts/circuits.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> circuitsNotReady). Nothing is downloaded while a site is made, so nothing here stops a build. documentation/05-build-pipeline.md -> Circuits students can try; documentation/06-quartz-customizations.md.",
+    "fences": {
+      "rule": "The info string's FIRST WORD, exactly `circuit`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks_the_site_shows, as phetFences.fences.",
+      "cases": [
+        {
+          "name": "a circuit fence",
+          "page": "Intro.\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "tildes",
+          "page": "~~~circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n~~~\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note]\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor charges through a resistor.\n> ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "name": "two on a page, after other code",
+          "page": "```python\nprint(1)\n```\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            },
+            {
+              "block": 2,
+              "line": 10
+            }
+          ]
+        },
+        {
+          "name": "a space before the language",
+          "page": "``` circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "name": "a word that only starts with circuit",
+          "page": "```circuits\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "found": []
+        },
+        {
+          "name": "commented out over several lines",
+          "page": "<!--\n```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```circuit\n    file: RC charging.txt\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        }
+      ]
+    },
+    "keys": {
+      "rule": "A circuit's card is looked up in the manifest by geogebraFences.keys' rule, REUSED (figures.key_of in the build, figureRules.keyOf on the site). Each case is the same fence in another place, so every key is the same. Run by scripts/test_circuits.py and, through the site's own Markdown reader, by scripts/check_circuit_rules_against_the_site.py (verify.sh).",
+      "cases": [
+        {
+          "name": "at the top of the page",
+          "page": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a callout",
+          "page": "> [!note] Try it\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor charges through a resistor.\n> ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a list item",
+          "page": "1. Open this:\n\n   ```circuit\n   file: RC charging.txt\n   alt: A capacitor charges through a resistor.\n   ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "with Windows line endings",
+          "page": "```circuit\r\nfile: RC charging.txt\r\nalt: A capacitor charges through a resistor.\r\n```\r\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        },
+        {
+          "name": "in a quiz's explanation",
+          "page": "> [!quiz] What happens to the current?\n> - [x] It falls\n> - [ ] It rises\n>\n> > [!explain]\n> > ```circuit\n> > file: RC charging.txt\n> > alt: A capacitor charges through a resistor.\n> > ```\n",
+          "key": "5a603e3486c5bb73a6ab1156de5c6e43bc6c3e5df062f17844da13e015c762a1"
+        }
+      ]
+    },
+    "settings": {
+      "rule": "As phetFences.settings: every line is a `key: value` setting, a key one of `known`, in small letters; a block may open and close with `---`; blank lines and // lines are skipped; one pair of quotes is taken off. `file` is needed and names the circuit; it and `picture` may be written as Obsidian links ([[name]]). `alt` is the description, which is also the frame's title and what prints (missingAlt is a note). `editable` is one of `switches`, true unless the line says false (ruling 305.1: changeable unless locked by one line). `current` is one of `currents`, conventional unless the line says electron (ruling 305.3: both must be possible). `picture` is the teacher's own picture, shown on the card and on paper (305.7). A line that is not a known setting is left out with a note (unknownSetting).",
+      "known": [
+        "file",
+        "alt",
+        "editable",
+        "current",
+        "picture"
+      ],
+      "switches": [
+        "editable"
+      ],
+      "currents": [
+        "conventional",
+        "electron"
+      ],
+      "cases": [
+        {
+          "name": "a file and its description",
+          "body": "file: RC charging.txt\nalt: A capacitor charges through a resistor.",
+          "settings": {
+            "file": "RC charging.txt",
+            "alt": "A capacitor charges through a resistor."
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "every setting",
+          "body": "file: RC charging.txt\nalt: A capacitor charges through a resistor.\neditable: false\ncurrent: electron\npicture: RC charging.png",
+          "settings": {
+            "file": "RC charging.txt",
+            "alt": "A capacitor charges through a resistor.",
+            "editable": false,
+            "current": "electron",
+            "picture": "RC charging.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "the two said the usual way",
+          "body": "file: RC charging.txt\neditable: true\ncurrent: conventional",
+          "settings": {
+            "file": "RC charging.txt",
+            "editable": true,
+            "current": "conventional"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "written as links, in a --- block",
+          "body": "---\nfile: [[RC charging.txt]]\npicture: \"[[RC charging.png]]\"\n---",
+          "settings": {
+            "file": "RC charging.txt",
+            "picture": "RC charging.png"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "capitals in an answer",
+          "body": "file: RC charging.txt\neditable: No\ncurrent: Electron",
+          "settings": {
+            "file": "RC charging.txt",
+            "editable": false,
+            "current": "electron"
+          },
+          "problems": [],
+          "notes": []
+        },
+        {
+          "name": "no file line",
+          "body": "alt: Something to try.",
+          "settings": {
+            "alt": "Something to try."
+          },
+          "problems": [
+            {
+              "reason": "fileNotNamed",
+              "blockLine": null
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a file line with nothing after it",
+          "body": "file:\nalt: Something to try.",
+          "settings": {
+            "alt": "Something to try."
+          },
+          "problems": [
+            {
+              "reason": "fileNotNamed",
+              "blockLine": 1
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "editable that is neither",
+          "body": "file: RC charging.txt\neditable: sometimes",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [
+            {
+              "reason": "trueOrFalseExpected",
+              "blockLine": 2,
+              "name": "editable",
+              "value": "sometimes"
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a way to show current that is not one",
+          "body": "file: RC charging.txt\ncurrent: backwards",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [
+            {
+              "reason": "currentNotUnderstood",
+              "blockLine": 2,
+              "value": "backwards"
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "a setting that is not one",
+          "body": "file: RC charging.txt\nheight: 400",
+          "settings": {
+            "file": "RC charging.txt"
+          },
+          "problems": [],
+          "notes": [
+            {
+              "reason": "unknownSetting",
+              "blockLine": 2,
+              "name": "height"
+            }
+          ]
+        }
+      ]
+    },
+    "files": {
+      "rule": "`file` and `picture` are looked for beside the page, then from the top of the course folder, then by name in Media (geogebra.find_in_content, one function). The circuit is read as text: what the simulator saves now (it begins `<cir`) or what it saved before 2026 (it begins `$`). A file that is neither, is not whole, or is larger than `largestBytes` is refused; so is one that names a part this copy of the simulator does not know (parts.json, written beside the engine from the simulator's own source), because the simulator leaves such a part out and says nothing. All 1,173 circuits that come with the simulator and its tests pass (2026-12-28). A picture that cannot be used is a folder problem AND the circuit still shows without it.",
+      "largestBytes": 1280000,
+      "pictures": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "avif",
+        "svg"
+      ],
+      "cases": [
+        {
+          "name": "as the simulator saves it now",
+          "text": "<cir f=\"1\" ts=\"0.000005\">\n<r x=\"1 2 3 4\" r=\"100\"/>\n<w x=\"1 2 3 4\"/>\n</cir>\n",
+          "reason": null,
+          "sliders": false
+        },
+        {
+          "name": "with a slider",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"/>\n<adj e=\"0\"/>\n</cir>\n",
+          "reason": null,
+          "sliders": true
+        },
+        {
+          "name": "as it saved before 2026",
+          "text": "$ 1 0.000005 10.2 50 5 50\nr 176 80 384 80 0 10\n209 384 80 448 80 0 0.00001 0\n",
+          "reason": null,
+          "sliders": false
+        },
+        {
+          "name": "an old one with a slider",
+          "text": "$ 1 0.000005 10.2 50 5 50\nr 176 80 384 80 0 10\n38 0 0 1 101 Resistance\n",
+          "reason": null,
+          "sliders": true
+        },
+        {
+          "name": "words",
+          "text": "Notes about capacitors.\n",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "an empty file",
+          "text": "",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "half a file",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "parts to share between circuits, not a circuit",
+          "text": "<cir lib=\"1\">\n<ccm nm=\"adder\"/>\n</cir>\n",
+          "reason": "notACircuit"
+        },
+        {
+          "name": "a part this simulator does not have",
+          "text": "<cir f=\"1\">\n<r x=\"1 2 3 4\"/>\n<FluxCapacitor x=\"1 2 3 4\"/>\n</cir>\n",
+          "reason": "partNotKnown",
+          "value": "FluxCapacitor"
+        },
+        {
+          "name": "an old line this simulator does not know",
+          "text": "$ 1 0.000005 10.2 50 5 50\n999 176 80 384 80 0 10\n",
+          "reason": "partNotKnown",
+          "value": "999"
+        }
+      ]
+    },
+    "address": {
+      "rule": "The frame's address is <root>/static/circuitjs/index.html? and exactly this, so the student's kept options decide neither the current's direction, the white background nor whether it is locked: `fixed`, then conventionalCurrent, then editable, and for a locked circuit hideMenu=true, and hideSidebar=true too when it has no slider (page forty: a locked circuit with no sliders shows only itself). The circuit itself is never in the address: the loader fetches it, checks that it is one, and hands its text to the frame, because the simulator reads a missing file's error page as a circuit.",
+      "fixed": [
+        "whiteBackground=true",
+        "running=true"
+      ],
+      "cases": [
+        {
+          "settings": {},
+          "sliders": false,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=true&editable=true"
+        },
+        {
+          "settings": {
+            "current": "electron"
+          },
+          "sliders": true,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=false&editable=true"
+        },
+        {
+          "settings": {
+            "editable": false
+          },
+          "sliders": true,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=true&editable=false&hideMenu=true"
+        },
+        {
+          "settings": {
+            "editable": false,
+            "current": "electron"
+          },
+          "sliders": false,
+          "query": "whiteBackground=true&running=true&conventionalCurrent=false&editable=false&hideMenu=true&hideSidebar=true"
+        }
+      ]
+    },
+    "siteCarries": {
+      "rule": "`static/circuitjs/` (the simulator, its licence and its whole source: toolchain.json -> pins -> circuitjs) and `static/circuit-files/` ONLY while a page students can see has a circuit that can be shown (page_features.GATED_ASSETS -> circuitjs). A site with no circuit carries neither, and its pages are byte for byte as before. None of the simulator is fetched until a student taps.",
+      "cases": [
+        {
+          "name": "no circuit",
+          "pages": [
+            {
+              "text": "Just words.",
+              "visible": true
+            }
+          ],
+          "circuitjs": 0
+        },
+        {
+          "name": "a circuit students can see",
+          "pages": [
+            {
+              "text": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+              "visible": true
+            }
+          ],
+          "circuitjs": 1
+        },
+        {
+          "name": "only on a page students cannot see",
+          "pages": [
+            {
+              "text": "```circuit\nfile: RC charging.txt\nalt: A capacitor charges through a resistor.\n```\n",
+              "visible": false
+            }
+          ],
+          "circuitjs": 0
+        },
+        {
+          "name": "a circuit that cannot be shown",
+          "pages": [
+            {
+              "text": "```circuit\nfile: Nowhere.txt\n```\n",
+              "visible": true
+            }
+          ],
+          "circuitjs": 0
+        }
+      ]
+    },
+    "licence": {
+      "rule": "The simulator is CircuitJS1, GNU GPL version 2 or later. Every site that carries it carries, in static/circuitjs/: COPYING.txt (the licence), README.txt (who wrote it, what Plantoir changed, on what date, and why), source.zip (the whole changed source with what builds it), and icons-licence.txt. Under every circuit is one link, words.site.licence, to `page`, which links to those four. The link is never left out and never moves behind the button.",
+      "page": "static/circuitjs/licence.html",
+      "carried": [
+        "COPYING.txt",
+        "README.txt",
+        "source.zip",
+        "icons-licence.txt"
+      ]
+    },
+    "menu": {
+      "rule": "The simulator's own File menu, less every command that leaves the class website (page forty: the Dropbox command; ruling 289) and less Export As Link…, whose address opens the simulator outside any page of the course and, from a preview, only on the computer that made it. Taken out of the menu and out of the simulator's search of its commands (scripts/circuit_engine.py CHANGES). Everything else stays, Save As… and Export As Text… among them.",
+      "leftOut": [
+        "Import From Dropbox...",
+        "Export As Link..."
+      ]
+    },
+    "quizzes": "As phetFences.quizzes, for the same reason: a circuit works in a self-check question's QUESTION and in its EXPLANATION, and is REFUSED in a CHOICE (quizCallouts.words.problems.circuitInAChoice, in quizCallouts.recognise.order straight after tuneInAChoice), by quizzes.py and by the site (quizRules.QuizModel.circuitInAChoice) alike, whether or not the circuit itself can be shown.",
+    "print": "Ruling 305.7 and page forty 7a. On paper a circuit never opened is the teacher's description, the teacher's picture above it if one is named, and words.site.printNote. One that IS open prints as it stands, in place of the picture: the simulator draws itself as an SVG on white (getCircuitAsSVG), at once, which beforeprint needs. The button, Start over and the licence link do not print.",
+    "spa": "Quartz's page change takes the frame away with the page, which frees it. The licence link carries data-router-ignore, so the router loads that page whole rather than morphing it into the course page.",
+    "isolation": "static/circuitjs is one of codeRunnerBlocks.isolation.engineFolders: on a page whose own code asks for input, a frame is shown only when its document sends Cross-Origin-Embedder-Policy.",
+    "drawingPage": {
+      "rule": "Ruling 305.2, page forty 2a: a teacher draws a circuit in the very copy students get. While a section's preview is showing, the preview's own server (support/quartz/cli/plantoirDrawing.mjs, asked by Quartz's cli/handlers.js) answers `address` with the simulator, straight from the engine Plantoir carries, by way of `opens`: an empty sheet, on white as every circuit on a page is. It is NEVER WRITTEN into the site: no file of it is in quartz/static or public, so no deploy, to any host or to a folder, can hold it (test_circuits.py DrawingPageTests). The copy of the simulator a site does carry shows a circuit only inside a course page's frame; opened by itself it goes to licence.html.",
+      "address": "/plantoir/draw-a-circuit/",
+      "opens": "?startCircuit=blank.txt&whiteBackground=true",
+      "inTheApps": "Section > Draw a Circuit (subjectMenus.layout.drawACircuit), grey until the section's preview is showing, opens `address` on that preview's own address in the Website tab, and Back returns to the page the teacher was on. Chosen again while the drawing page is there, it only shows the Website tab: the circuit on it is left alone. The page is never the page last viewed (#504), nor the page an assistant is told the teacher is looking at (#518).",
+      "saving": "The simulator's own File > Save As… asks for a name, then downloads the circuit. The app's web view lets that download through to the system's own save dialog, which starts in the course's Media folder (the course folder when there is no Media) with the simulator's name for the file. Its other files (Export As Image…, As SVG…, KiCad, SPICE) go the same way, and so do those of a circuit opened on a page of the preview. File > Export As Text… downloads nothing: it shows the text, to copy. File > Open File… opens the system's own open dialog, in the same folder on a Mac; on a PC, where Windows last was, since WebView2 gives no way to set it. A file saved there is the teacher's own, as one saved from any program is: not a step of Edit > Undo.",
+      "notSaved": {
+        "title": "The circuit could not be saved.",
+        "message": "The disk may be full, or you may not be allowed to save in that folder.\n\nTry saving it somewhere else.",
+        "rule": "Ruling 313.18: when the file cannot be written. The title in bold, then a paragraph for each part of `message` (an empty line between them), and one button, OK. The same on both computers."
+      },
+      "missing": "The circuit simulator is missing from this copy of Plantoir. Choose Report a Problem… from the Help menu.",
+      "cases": [
+        {
+          "address": "/plantoir/draw-a-circuit/",
+          "file": "index.html"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/?editable=true",
+          "file": "index.html"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/circuitjs.js",
+          "file": "circuitjs.js"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/locale/locale_en.txt",
+          "file": "locale/locale_en.txt"
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/../../secret.txt",
+          "file": null
+        },
+        {
+          "address": "/plantoir/draw-a-circuit/%2e%2e/%2e%2e/secret.txt",
+          "file": null
+        },
+        {
+          "address": "/plantoir/draw-a-circuits/",
+          "file": null
+        },
+        {
+          "address": "/",
+          "file": null
+        }
+      ]
+    },
+    "words": {
+      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, siteHealth's circuitsNotReady sentences, and quizCallouts' circuitInAChoice have not been shown to Russell. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
+      "site": {
+        "open": "Open the circuit ({size})",
+        "size": "about {megabytes} MB",
+        "loading": "Opening the circuit…",
+        "couldNotLoad": "This circuit couldn’t be opened. Check the connection, then try again.",
+        "startOver": "Start over",
+        "licence": "Simulator, licence and source",
+        "untitled": "A circuit to try.",
+        "printNote": "On the class website, this circuit can be opened and used."
+      },
+      "problems": {
+        "rule": "Ruling 306: each problem is a `name` of a few words for its row (no page in it, since Page has its own column), then a bold `title`, then paragraphs of their own: `cause` (left out when there is none) and `fix`. `row` is the row's words and `place` the grey line under the title; the NoLine forms are used when the line cannot be found. circuits.problem_parts answers {row, title, place, paragraphs}. TODAY'S one cell (siteHealth.checks -> circuitsNotReady, {reason}) and the `plantoir: error:` line are title, cause and fix joined with one space (`oneCell`). fileNotFound is page forty-two's own drawing, word for word; the other nine are ruling 313.6's.",
+        "oneCell": " ",
+        "row": "{name}, line {line}",
+        "rowNoLine": "{name}",
+        "place": "{page}, circuit {block}, line {line}",
+        "placeNoLine": "{page}, circuit {block}",
+        "reasons": {
+          "fileNotFound": {
+            "name": "File not found",
+            "title": "“{file}” could not be found.",
+            "cause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+            "fix": "Put it in Media, or correct its name on the page."
+          },
+          "fileNotNamed": {
+            "name": "No file named",
+            "title": "This block doesn’t say which circuit to show.",
+            "fix": "Add a line that names the file, such as “file: RC charging.txt”."
+          },
+          "notACircuit": {
+            "name": "Not a circuit",
+            "title": "“{file}” can’t be read as a circuit.",
+            "cause": "It may be another kind of file, or part of it may be missing.",
+            "fix": "Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
+          },
+          "fileTooLarge": {
+            "name": "File too large",
+            "title": "“{file}” is too large to show.",
+            "cause": "It is {megabytes} MB, and a circuit can be at most {limit} MB.",
+            "fix": "Take out the parts it doesn’t need, then save it again."
+          },
+          "partNotKnown": {
+            "name": "Part not known",
+            "title": "“{file}” uses a part the simulator doesn’t have: {value}.",
+            "cause": "It may have been drawn in a newer simulator.",
+            "fix": "Choose Section ▸ Draw a Circuit, and draw the circuit without that part."
+          },
+          "trueOrFalseExpected": {
+            "name": "Setting not understood",
+            "title": "“{name}: {value}” isn’t understood.",
+            "fix": "Write “{name}: false” to lock the circuit. To let students change it, take the line out."
+          },
+          "currentNotUnderstood": {
+            "name": "Setting not understood",
+            "title": "“current: {value}” isn’t understood.",
+            "fix": "Write “current: electron” to show electron flow. For conventional current, take the line out."
+          },
+          "pictureNotFound": {
+            "name": "Picture not found",
+            "title": "The picture “{file}” could not be found.",
+            "cause": "It isn’t beside the page, in the course folder or in Media. The circuit shows without it.",
+            "fix": "Put it in Media, or correct its name on the page."
+          },
+          "notAPicture": {
+            "name": "Not a picture",
+            "title": "“{file}” isn’t a picture a website can show.",
+            "cause": "The circuit shows without it.",
+            "fix": "Save it as a PNG or JPEG file, then name that file on the page."
+          },
+          "engineMissing": {
+            "name": "Simulator missing",
+            "title": "The circuit simulator is missing from this copy of Plantoir.",
+            "fix": "Choose Report a Problem… from the Help menu."
+          }
+        },
+        "cases": [
+          {
+            "name": "page forty-two's drawing",
+            "problem": {
+              "page": "Unit 2/Capacitors",
+              "block": 1,
+              "line": 12,
+              "reason": "fileNotFound",
+              "file": "RC charging.txt"
+            },
+            "row": "File not found, line 12",
+            "title": "“RC charging.txt” could not be found.",
+            "place": "Unit 2/Capacitors, circuit 1, line 12",
+            "paragraphs": [
+              "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+              "Put it in Media, or correct its name on the page."
+            ],
+            "oneCell": "“RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "ruling 313.6: a file that is not a circuit",
+            "problem": {
+              "page": "Unit 2/Capacitors",
+              "block": 1,
+              "line": 12,
+              "reason": "notACircuit",
+              "file": "RC charging.txt"
+            },
+            "row": "Not a circuit, line 12",
+            "title": "“RC charging.txt” can’t be read as a circuit.",
+            "place": "Unit 2/Capacitors, circuit 1, line 12",
+            "paragraphs": [
+              "It may be another kind of file, or part of it may be missing.",
+              "Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
+            ],
+            "oneCell": "“RC charging.txt” can’t be read as a circuit. It may be another kind of file, or part of it may be missing. Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
+          },
+          {
+            "name": "no cause, and no line",
+            "problem": {
+              "page": "Unit 2/Lamps",
+              "block": 2,
+              "line": null,
+              "reason": "fileNotNamed"
+            },
+            "row": "No file named",
+            "title": "This block doesn’t say which circuit to show.",
+            "place": "Unit 2/Lamps, circuit 2",
+            "paragraphs": [
+              "Add a line that names the file, such as “file: RC charging.txt”."
+            ],
+            "oneCell": "This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+          }
+        ]
+      },
+      "notes": {
+        "missingAlt": "it has no alt: line, so a screen reader and a printed page only say “A circuit to try.”",
+        "unknownSetting": "{name} isn’t a circuit setting, so it was left out"
+      }
+    },
+    "knownLimits": [
+      "`file` and `picture` are plain text: renaming the file in Obsidian does not change the block, and copying a page does not carry the file. Both are then said as fileNotFound.",
+      "A student's browser keeps their last change (for the simulator's own File > Recover Auto-Save), a copied part, their own saved parts and the simulator's options, one of each for the whole class website (page forty says so of the last change).",
+      "While the pointer is over an open circuit, the wheel zooms the circuit and does not scroll the page: the simulator's own behaviour.",
+      "The simulator follows the browser's language, one of 17, not the course's."
+    ]
+  },
   "previewStartPage": {
     "note": "GitHub #504 (v1.7.1, mac first; Russell's comment of 2026-10-11 is binding). A teacher who stops a preview to change something and starts it again lands on the front page and has to click back to where they were. An app-wide setting now chooses where a press of Preview opens - the site's front page (the default, what Preview always did) or the page last viewed in that section's preview - and holding Option (Alt on Windows) while pressing does the OPPOSITE. The button and the menu item are TITLED by what a press will do, the setting's choice or, while the modifier is held, the other (decision 504-2). documentation/09-mac-app.md -> 'Opening the preview at the page last viewed (#504)' says what was measured and rejected.",
     "rule": "THE PRESS DECIDES, THE APP OPENS. Where the site opens is opensAt = setting XOR modifierHeld, read at the moment of the press - from the keyboard for the toolbar button, from which of the two items was chosen for the menu. Only the TEACHER's press of Preview (the toolbar button, Section > Preview and its alternate) can ask for the page last viewed; every other way a preview starts - the assistant, Rebuild Preview, Course Settings' Preview Again, Start of the Year, a repair - opens the front page as before. The launcher is never told a page: the preview starts exactly as it always did, and once the site's root answers 200 the app asks the remembered page's address on the same server and opens it if it answers 200; a 404 or 410 means it is gone and the front page opens; anything else - a timeout, an error, another status - is asked again, `attempts` times in all, and then the front page opens. A request made while the server rebuilds WAITS for the build rather than failing (measured, Quartz v4.5.0 handlers.js), which is why silence is retried and not read as 'gone'. Falling back is SILENT on screen - no dialog, no band - and says why on the trail (activityTrail -> 'preview started at the page last viewed'). A Show on Front Page answer to the question about today's class (#397) that wrote the page opens the FRONT page whatever was asked: the teacher has just asked to change it. WHAT IS REMEMBERED is the PATH below the site's root (no query, no fragment, percent-encoded as it arrived; '' for the front page), per working folder, course and section, across quits - and ONLY from the teacher's own navigations in the app's preview pane: a click, Back, Forward. The app's own loads - the first page of a fresh build, Reload, Rebuild Preview, a restart by the assistant - never change it, or the first rebuild would erase the page being read. An address on another site, another port, or no address at all is ignored and leaves what was remembered alone. A page opened in the teacher's web browser is not observable and is not remembered.",
@@ -43257,16 +44210,15 @@
       "engineFolders": [
         "static/pyodide",
         "static/swift",
-        "static/phet"
+        "static/phet",
+        "static/circuitjs"
       ],
       "engineRule": "The engine's own folder carries COEP too, every file in it: Chrome checks the worker script, and Safari also every module the worker imports (#583 gotcha 2, measured: COEP on the two worker files alone failed in Safari, and none on the engine failed in Chrome). It costs nothing on a page that is not isolated (measured in both browsers). Written only for an engine the site carries; static/swift-wasm/ is fetched by the worker from the same site and needs nothing.",
       "notLive": "Read from the BUILT page (public/<page>.html), outside scripts' and styles' text and comments, tag and attribute names in any case: any iframe, frame, embed or object, from any site (reason `frame`); a cross-origin `src` on video, or on a source without srcset (`frame`); a cross-origin img src or srcset, source srcset, video poster, input type=image src or SVG image href (`picture`); a cross-origin audio or track src, script src, link href whose rel holds stylesheet, preload or modulepreload, or url(...) in a style attribute or a <style> (`other`). Several: frame, then picture, then other is named. CROSS-ORIGIN means an absolute http(s) URL, or a protocol-relative //host one, whose host is not exactly one of allowedHosts; relative, data: and blob: URLs are the site's own. Preconnect, dns-prefetch, alternate and icon links fetch nothing that COEP blocks and are not read.",
       "allowedHosts": [
-        "cdnjs.cloudflare.com",
-        "fonts.googleapis.com",
-        "fonts.gstatic.com"
+        "cdnjs.cloudflare.com"
       ],
-      "allowedRule": "They send Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and load under require-corp (measured in both browsers): Quartz's own Google Fonts stylesheet and faces, and cdnjs, for a picture or a script a teacher's page names there (twemoji). No page of Plantoir's own asks cdnjs for anything since #566; the host stays so that such a page keeps running live.",
+      "allowedRule": "It sends Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and loads under require-corp (measured in both browsers). cdnjs stays for a picture or a script a teacher's page names there (twemoji), so that such a page keeps running live: no page of Plantoir's own asks another website for anything since #566, its fonts (siteFonts) and Mermaid being the site's own files, and Google's two font hosts left this list with them.",
       "markers": {
         "begin": "# Plantoir: lets runnable code ask for input while it runs. Rewritten on every publish; edit the lines outside this block, not these.",
         "end": "# Plantoir: end of the runnable-code block."
@@ -43425,28 +44377,34 @@
       ],
       "spa": "Quartz's router (spa.inline.ts, patched with the marker PLANTOIR-ISOLATION-NAV) loads a page WHOLE when the fetched page's Cross-Origin-Embedder-Policy (require-corp or not) disagrees with this document's crossOriginIsolated. A document's isolation is fixed when it is made, so morphing a runner page in from a plain page would leave it not isolated, and morphing a plain page in from a runner page would carry COEP to it and block its frames. Back and forward take the same path (location.assign to the address already shown replaces it and adds no history entry - review). Where no host sends the headers (a folder publish) it never fires. Cost: one load, from cache, only when crossing.",
       "cases": [
-        {"name": "a block that reads input beside a PhET simulation's card (#674)", "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div><figure class=\"pl-figure pl-phet\" data-phet-key=\"k1\" data-phet=\"{&quot;sim&quot;:&quot;gas-properties&quot;}\"><div class=\"pl-phet-card\"><img class=\"pl-phet-picture\" src=\"../static/phet/gas-properties/screenshot.png\" alt=\"\"/><button type=\"button\" class=\"pl-phet-open\">Open the simulation (about 1 MB)</button></div><p class=\"pl-phet-attribution\">Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\" rel=\"license\">CC BY-NC 4.0</a> (<a href=\"https://phet.colorado.edu\">https://phet.colorado.edu</a>).</p></figure>", "verdict": "live", "readsInput": true, "why": "The card is a picture of the site's own and a button; its frame is made only by a tap, from static/phet/ on the same site, which carries COEP too (engineFolders), so the page is still isolated and the simulation still opens (phetFences.isolation)."},
+        {"name": "a block that reads input beside a PhET simulation's card (#674)", "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div><figure class=\"pl-figure pl-phet\" data-phet-key=\"k1\" data-phet=\"{&quot;sim&quot;:&quot;gas-properties&quot;}\"><div class=\"pl-phet-card\"><img class=\"pl-phet-picture\" src=\"../static/phet/gas-properties/screenshot.png\" alt=\"\"/><button type=\"button\" class=\"pl-phet-open\">Open the simulation (about 1 MB)</button></div><p class=\"pl-phet-attribution\">Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\" rel=\"license\">CC BY-NC 4.0</a> (<a href=\"https://phet.colorado.edu\">https://phet.colorado.edu</a>).</p></figure>", "verdict": "live", "readsInput": true, "why": "The card is a picture of the site's own and a button; its frame is made only by a tap, from static/phet/ on the same site, which carries COEP too (engineFolders), so the page is still isolated and the simulation still opens (phetFences.isolation)."},
         {
           "name": "a page with no runnable block",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><p>Loops</p>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><p>Loops</p>",
           "verdict": "none",
           "readsInput": false
         },
         {
           "name": "Quartz's own head and a block a student can edit",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"edit\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"edit\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
           "verdict": "live",
           "readsInput": false
         },
         {
           "name": "a block that reads input",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div>",
           "verdict": "live",
           "readsInput": true
         },
         {
+          "name": "a page's own link to Google's fonts, which a site no longer has (#566)",
+          "html": "<head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Inter\"/></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "verdict": "other",
+          "readsInput": true
+        },
+        {
           "name": "a Swift block that cannot ask",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-swift-1\" data-runner-flags data-runner-language=\"swift\" data-runner-runtime=\"swift-wasm\" data-runner-engine=\"swift\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-swift-1\" data-runner-flags data-runner-language=\"swift\" data-runner-runtime=\"swift-wasm\" data-runner-engine=\"swift\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
           "verdict": "none",
           "readsInput": false
         },
@@ -45236,6 +46194,7 @@
         "simulationInAChoice",
         "tuneInAChoice",
         "modelInAChoice",
+        "circuitInAChoice",
         "oneChoice",
         "noCorrectChoice",
         "noAnswerLine",
@@ -45902,6 +46861,32 @@
         {
           "name": "aModelInTheQuestion",
           "markdown": "> [!quiz] Does this part need supports?\n> ```3d\n> file: bracket.stl\n> alt: A bracket lying flat, in a question.\n> ```\n> - [x] No\n> - [ ] Yes\n",
+          "quizzes": [
+            {
+              "kind": "single",
+              "correct": [
+                0
+              ],
+              "shuffle": false,
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aCircuitInAChoice",
+          "markdown": "> [!quiz] Which of these charges the capacitor?\n> - [x] This one\n>   ```circuit\n>   file: RC charging.txt\n>   alt: A capacitor and a resistor, in a choice.\n>   ```\n> - [ ] Neither\n",
+          "quizzes": [
+            {
+              "problem": "circuitInAChoice",
+              "line": 1
+            }
+          ],
+          "untouched": false
+        },
+        {
+          "name": "aCircuitInTheQuestion",
+          "markdown": "> [!quiz] Close the switch. What happens to the current?\n> ```circuit\n> file: RC charging.txt\n> alt: A capacitor and a resistor, in a question.\n> ```\n> - [x] It falls\n> - [ ] It rises\n",
           "quizzes": [
             {
               "kind": "single",
@@ -46672,6 +47657,7 @@
         "simulationInAChoice": "a PhET simulation sits inside one of its choices, where a tap on the simulation would pick that choice - put the simulation in the question, above the choices, or in its explanation",
         "tuneInAChoice": "a tune sits inside one of its choices, where a press on its Play button would pick that choice - put the tune in the question, above the choices, or in its explanation",
         "modelInAChoice": "a 3D model sits inside one of its choices, where turning the model would pick that choice - put the model in the question, above the choices, or in its explanation",
+        "circuitInAChoice": "a circuit sits inside one of its choices, where a tap on the circuit would pick that choice - put the circuit in the question, above the choices, or in its explanation",
         "choicesInHtml": "a line of HTML sits between the question and its choices, so the choices read as HTML - leave an empty `>` line after the HTML, or take it out",
       "notAtTopLevel": "it is inside a list or another callout - a quiz works only on its own, starting at the left edge of the page",
         "readDifferently": "the site and the folder check read this question differently - preview the site again, and if this line comes back, rewrite it from one of the patterns in the plantoir-quizzes skill"
@@ -50814,7 +51800,8 @@
       {"kind": "questionNotAnsweredOnTheWebsite", "label": "Self-check question", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
       {"kind": "mathematicsNotShownOnTheWebsite", "label": "Mathematics", "scope": "page", "from": "check", "identity": ["page"], "page": "page"},
       {"kind": "pictureMissingOnTheWebsite", "label": "Picture", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
-      {"kind": "videoNotLoadedOnTheWebsite", "label": "Video", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"}
+      {"kind": "videoNotLoadedOnTheWebsite", "label": "Video", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "circuitsNotReady", "label": "Circuit", "scope": "page", "from": "build", "facts": "circuit_problems", "identity": ["page", "key"], "page": "page", "item": "circuits"}
     ],
     "theFrontPage": {
       "rule": "Russell, 2026-12-27, ruling 274.5: in the table, for every kind, the section's own front page is undo.savesOfSeveralPages.wording.frontPage (ruling 221.6), without quotation marks. It is the page whose place is section<N>/index, N being the record's own section; an index inside another folder keeps its place. The apps say it in the Page column (`cases`: what the column shows for a row's `page` in a record of `section`). section_problems.py writes it in `item`, which the Problem column shows (rowCases). Only what is SHOWN changes: a row's `id`, `page` and `prompt` keep the place, which the identity, rowState and an outside assistant need, and its `sentence` and `detail` stay as the kind's own maker words them.",
@@ -50858,14 +51845,15 @@
     },
     "rowState": {
       "rule": "A row is `current`, or `fixedInTheSource` when ALL of these hold (#717 ruling 11): (1) the row's kind is in clearsAcrossSections; (2) the row's reason is not in notAboutThePage for its kind; (3) of the course's OTHER sections, take the records whose pagesShown holds the row's page, and of those the LATEST alone - never any clean one (implementation review L1: Section 2 clean at 10:00 proves nothing once Section 3 has broken it again at 11:00); (4) that record is later than this one; (5) that record has NO row of the same kind on that page - not merely no row with this id, because the id of a renumbered fence is not the id of the fence it was (plan review, MED 5); (6) for a kind whose `from` is site, that record's siteSaidComplete is true. A fixedInTheSource row stays in the table, says words.fixedInTheSource instead of its item, and keeps the section's marker on: that section's deployed site still carries the broken page until its OWN next build.",
-      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady"],
+      "clearsAcrossSections": ["pageSettingsUnreadable", "printPdfNotFound", "figuresCouldNotBeDrawn", "swiftCouldNotBePrepared", "quizzesNotReady", "runnableCodeShownAsPlainCode", "quizzesReadDifferently", "geogebraSketchesNotReady", "phetSimulationsNotReady", "musicTunesNotRight", "modelsNotReady", "circuitsNotReady"],
       "clearsAcrossSectionsWhy": "The kinds that depend on the page alone. NOT linksIntoHiddenPages, which depends on what THIS section hides; not the whole-section or whole-course kinds; not a deploy's refusal.",
       "notAboutThePage": {
         "figuresCouldNotBeDrawn": ["tookTooLong", "engineMissing", "graphEngineMissing", "drawingEnded"],
         "swiftCouldNotBePrepared": ["notCompiled", "notDownloaded", "noRoom"],
         "geogebraSketchesNotReady": ["materialCouldNotBeFetched", "engineMissing"],
         "musicTunesNotRight": ["engineMissing", "drawingStopped"],
-        "modelsNotReady": ["viewerMissing"]
+        "modelsNotReady": ["viewerMissing"],
+        "circuitsNotReady": ["engineMissing"]
       },
       "notAboutThePageWhy": "Reasons that say something about the machine the build ran on - a busy machine, an engine or Swift not there yet, geogebra.org out of reach - rather than about the page (plan review, MED 5). Section 1 timing out and section 2 drawing the same fence proves nothing was edited. figures.py does not cache tookTooLong, engineMissing or (#718) drawingEnded for the same reason.",
       "cases": [
@@ -54777,6 +55765,30 @@
           ]
         }
       },
+      "usernameAndPassword": {
+        "rule": "#1019, ruling 127 (drawing 16 of page four): the username and the password are asked in ONE step of the share's sheet (oneSheet), in place of two one after the other. The script's unitPlanUsername opens it, before anything is sent; the password is held and typed when the script asks unitPlanPassword. Continue is grey until both can be used (credential.usernamePattern, credential.passwordCheck). usernameNote stands under the username from the start (ruling 321.3, Russell, 2026-12-30), and a username that cannot be used adds no second sentence. passwordNote stands under the password; while passwordCheck has a problem, its words take that place. Escape is Cancel, Return is Continue.",
+        "words": {
+          "heading": "Choose a Username and Password for These Plans",
+          "explanation": "Colleagues will be asked for these before the unit plans open. Do not use a password from one of your own accounts.",
+          "usernameLabel": "Username",
+          "usernameNote": "Type a username of 1 to 32 letters, digits, dots, dashes or underscores.",
+          "passwordLabel": "Password",
+          "passwordNote": "Use 8 to 64 letters, digits, spaces or symbols.",
+          "cancelButton": "Cancel",
+          "continueButton": "Continue"
+        }
+      },
+      "lastNameStep": {
+        "rule": "Ruling 318.2 (Russell, 2026-12-30): one step of the share's sheet (oneSheet), before anything starts and so before usernameAndPassword, which the script's first question opens, when no last name is saved (websiteAddress.lastName) and the share will make the year's project: the year's marker names none. The app types the answer when the script asks teacherSurname, and the script saves it. Continue is grey until a letter is left of the name. Escape is Cancel, Return is Continue. It replaces \"Teacher Surname\" here.",
+        "words": {
+          "heading": "Enter Your Last Name",
+          "explanation": "Plantoir puts it in the address of your unit plans.",
+          "lastNameLabel": "Last name",
+          "lastNameNote": "Asked once, then remembered.",
+          "cancelButton": "Cancel",
+          "continueButton": "Continue"
+        }
+      },
       "stillOpenSheet": {
         "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold with no symbol beside it (ruling 221.3, on both platforms; the planning bar's banner keeps its own), its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is oneSheet.failed. When a look clears the notice (lookAgain) while the sheet is open, the sheet closes by itself, never saying what is no longer true; its Try Again is grey while a later try (stopPutsBack.laterTries) has the course."
       },
@@ -56302,9 +57314,135 @@
       "baseGuide": "\\begin{document}\n\\catrow{K}{1}{Knowledge and Understanding}{A}{\\pid{A1}}\n\\catrow{T}{2}{Thinking}{B}{\\pid{B1.1}--\\pid{B1.2}}\n\\totalrow{3}\n\\end{document}\n"
     }
   },
+  "siteFonts": {
+    "note": "#566 (the owner, 2026-11-13 and ruling 313.22, 2026-12-30). A class website serves its own fonts: no page, stylesheet or script of a built site asks fonts.googleapis.com or fonts.gstatic.com for anything. Built by scripts/site_fonts.py on every build of either platform, linked by patches/Head.tsx, tested by scripts/test_site_fonts.py (Windows' PythonToolchainTests runs it too) and, on real pages in two engines, by browser-checks/rendered_features.mjs (own host and fonts rows). documentation/05-build-pipeline.md -> 'A site serves its own fonts (#566)'. No trail event: the words are build lines in the console, like the card's.",
+    "rule": "The section's three fonts are read from its own quartz.config.ts (typography header, body, code), which is what the page's font variables are made from. Each name, with the spaces at either end taken off: a stack (a comma), an empty name or one of `deviceFamilies` (any capitals) needs no file; one of `carried`, exactly as written, comes from support/webfonts/; any other name is downloaded from Google Fonts by the build, once, kept in `cacheFolder` beside the course's built sites and shared by its sections, and put in the site from there. Its licence text (OFL.txt, LICENSE.txt or UFL.txt, from github.com/google/fonts) is downloaded, kept and put in the site with it; a font whose licence cannot be had is not used and counts as not downloaded. A font or licence that arrives cut short is never kept. All of one build's downloads together wait at most `mostSecondsForAllFonts`; a font not there by then counts as not downloaded. Every build writes static/fonts/fonts.css (empty when all three are the device's own) with each font's faces and licence in a folder beside it, addresses relative to the stylesheet, and removes what an earlier choice left.",
+    "faces": "A face is the @font-face block Google's own stylesheet gives for the request Quartz made in that role (header 400 and 700; body 400 and 600, upright and italic; code 400 and 600), with only its address changed: the same family, weight, style, display and unicode-range as before #566. The files are the ones Google serves to Windows, which keep the hinting Windows draws small text with; a Mac, an iPad and a Chromebook ignore it. Each is named by the first 20 digits of its own SHA-256 and checked against its name before a site carries it.",
+    "carriedWhy": "The 18 fonts of socialCardFonts.fonts, which both apps and setup.sh offer, and Quartz's own two defaults, which a course whose settings name no fonts is set in.",
+    "cacheFolder": ".font-cache",
+    "mostSecondsForAllFonts": 20,
+    "stylesheet": "static/fonts/fonts.css",
+    "carried": [
+      "Archivo",
+      "Fira Code",
+      "IBM Plex Mono",
+      "Inconsolata",
+      "Inter",
+      "JetBrains Mono",
+      "Lora",
+      "Merriweather",
+      "Montserrat",
+      "Noto Sans",
+      "Playfair Display",
+      "Poppins",
+      "Raleway",
+      "Roboto",
+      "Schibsted Grotesk",
+      "Source Code Pro",
+      "Source Sans 3",
+      "Source Sans Pro",
+      "Source Serif 4",
+      "Ubuntu Mono"
+    ],
+    "deviceFamilies": [
+      "-apple-system",
+      "arial",
+      "consolas",
+      "courier",
+      "courier new",
+      "georgia",
+      "helvetica",
+      "helvetica neue",
+      "menlo",
+      "monaco",
+      "monospace",
+      "sans-serif",
+      "serif",
+      "sf mono",
+      "system-ui",
+      "times",
+      "times new roman",
+      "ui-monospace",
+      "verdana"
+    ],
+    "words": {
+      "downloaded": "ℹ️ Downloaded the font “{font}” and put it in this website.",
+      "notDownloaded": "⚠️ The font “{font}” could not be downloaded, so this website uses each device's own font until it is next built with an internet connection.",
+      "noSuchFont": "⚠️ Google Fonts has no font called “{font}”, so this website uses each device's own font instead.",
+      "missing": "⚠️ This copy of Plantoir is missing the font “{font}”, so this website uses each device's own font instead."
+    },
+    "cases": [
+      {
+        "name": "the wizard's defaults: only the code font has files",
+        "typography": {
+          "header": "Helvetica, Arial",
+          "body": "Helvetica, Arial",
+          "code": "IBM Plex Mono"
+        },
+        "carries": [
+          "IBM Plex Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "a pairing Plantoir offers",
+        "typography": {
+          "header": "Playfair Display",
+          "body": "Source Sans 3",
+          "code": "JetBrains Mono"
+        },
+        "carries": [
+          "Playfair Display",
+          "Source Sans 3",
+          "JetBrains Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "fonts of the device's own, in any capitals",
+        "typography": {
+          "header": "georgia",
+          "body": "Verdana",
+          "code": "Menlo"
+        },
+        "carries": [],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "Quartz's own defaults",
+        "typography": {
+          "header": "Schibsted Grotesk",
+          "body": "Source Sans Pro",
+          "code": "IBM Plex Mono"
+        },
+        "carries": [
+          "Schibsted Grotesk",
+          "Source Sans Pro",
+          "IBM Plex Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "a font a teacher typed",
+        "typography": {
+          "header": " DM Sans ",
+          "body": "Inter",
+          "code": "Fira Code"
+        },
+        "carries": [
+          "DM Sans",
+          "Inter",
+          "Fira Code"
+        ],
+        "asksGoogleAtBuild": [
+          "DM Sans"
+        ]
+      }
+    ]
+  },
   "socialCardFonts": {
     "note": "#766 (Russell, 2026-11-12). Which font names from a course's settings the social sharing card may open. Read by scripts/social_card.py on every build, and run by scripts/test_social_card_fonts.py, which Windows' PythonToolchainTests runs too, so both platforms test the build's own rule. documentation/05-build-pipeline.md -> 'The social sharing card opens only Plantoir's own fonts (#766)'. No trail event: the sentence is a build line in the console, like the card's other build lines.",
-    "rule": "The card's header and body fonts are read from fonts.sections.<sN>, else fonts.default, in course_config.json. A name is used only when, with the spaces at either end taken off, it is a key of `fonts`, exactly as written there (case and inner spaces included), and then only that entry's file in support/fonts/ is opened. No two keys differ only by case. A name in `silentNames` uses `fallbackFile` and says nothing. Any other value (a font Plantoir does not offer, a misspelling, an absolute path, a name with a separator or .., a value that is not text) is never joined into a path: the card uses `fallbackFile`, and the build prints wording.unknownFontName once per distinct value, header first, with {name} as `shownName` says (of the trimmed value). The card never fails the build over a name. Courses made at the command line can carry any name: setup.sh's font menu offers a custom pair (option 8) whose fonts the website loads from Google Fonts and the card cannot draw, so such a course is told on each build, and setup.sh says so when the pair is chosen.",
+    "rule": "The card's header and body fonts are read from fonts.sections.<sN>, else fonts.default, in course_config.json. A name is used only when, with the spaces at either end taken off, it is a key of `fonts`, exactly as written there (case and inner spaces included), and then only that entry's file in support/fonts/ is opened. No two keys differ only by case. A name in `silentNames` uses `fallbackFile` and says nothing. Any other value (a font Plantoir does not offer, a misspelling, an absolute path, a name with a separator or .., a value that is not text) is never joined into a path: the card uses `fallbackFile`, and the build prints wording.unknownFontName once per distinct value, header first, with {name} as `shownName` says (of the trimmed value). The card never fails the build over a name. Courses made at the command line can carry any name: setup.sh's font menu offers a custom pair (option 8) whose fonts the website carries (siteFonts) and the card cannot draw, so such a course is told on each build, and setup.sh says so when the pair is chosen.",
     "why": "Pillow 12.3.0's FreeType decodes WOFF2 fonts with Brotli 1.2.0, which CVE-2026-111497 affects, and no Pillow release carries a fixed Brotli yet (toolchain.json -> pins -> pillow). FreeType picks a font's format from its bytes, not its file name, and before #766 the card joined the name onto support/fonts/ unchecked: an absolute path or a ../ name could hand the decoder any file on the machine, and a course_config.json is not always the teacher's own (Import Courses for Reference, a restored archive). With the allowlist the decoder reads only the TrueType files listed here. Rejected: checking the joined path stays inside support/fonts/ (it still opens any file a later edit puts there, and says nothing to the teacher); matching case-insensitively or without spaces (neither app writes those forms, and one exact list is the one both apps' catalogs are pinned to).",
     "fallbackFile": "Inter.ttf",
     "silentNames": [
@@ -70091,6 +71229,7 @@
       { "id": "cannotDeployYet", "says": "Cannot Deploy Yet", "couldBeLost": null, "critical": false },
       { "id": "whatARepairDid", "says": "What a repair pressed on the Problems tab did", "couldBeLost": null, "critical": false },
       { "id": "deployedFolderNotOpened", "says": "shared-rules.json deployedFolderInBrowser.wording.couldNotOpenTitle", "couldBeLost": null, "critical": false },
+      { "id": "circuitNotSaved", "says": "shared-rules.json circuitFences.drawingPage.notSaved", "couldBeLost": null, "critical": false },
       { "id": "changeOnlyPartlyMade", "says": "shared-rules.json undo.savesOfSeveralPages.whenPuttingBackFails.wording", "couldBeLost": null, "critical": false },
       { "id": "frontPageStillShows", "says": "class-planning.json sectionIndexPointer.whenItCannotFollow.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeReachedAPage", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished", "couldBeLost": null, "critical": false },
@@ -70110,13 +71249,12 @@
       { "id": "shareCouldNotStart", "says": "Why a share of unit plans could not start: the course is busy", "couldBeLost": null, "critical": false },
       { "id": "courseSettingsNotSaved", "says": "shared-rules.json courseSettingsWording.couldNotBeSavedTitle", "couldBeLost": null, "critical": false },
       { "id": "stopADeployOrShare", "says": "shared-rules.json stopQuestions.questions", "couldBeLost": null, "critical": false },
-      { "id": "taskNeedsAnAnswer", "says": "Input required", "couldBeLost": null, "critical": false },
       { "id": "replaceStoppedByAFullDisk", "says": "shared-rules.json referenceCourses.importing.wording.diskIsFullTitle", "couldBeLost": null, "critical": false }
     ]
   },
   "stopQuestions": {
     "note": "#988 (mac, landed in dev at 2125f5f5e) and #1009 (Windows): the two questions asked before a running task is stopped, their Don't ask again boxes, the two settings that turn them back on, and what each answer remembers. Every sentence is copied from the mac's DeployStopWording, ShareStopWording and StopQuestionSettingsWording (Russell's rulings on #988, 2026-11-19); this block was added from Windows with #1009 so both apps read one copy. Both apps run it: each pins its own words to `questions`, `wording` and `trail` and plays every one of `cases` and of `aStoppedDeploy.cases` (Windows: `Plantoir.Tests/StopQuestionsContractTests.cs`; the mac: `QuartzTeachersTests/StopQuestionsContractTests.swift`).",
-    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
+    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing. Stop Deploying, in a sheet that asks for a website's address during a deploy, asks nothing first (websiteAddress.duringADeploy.stopDeploying).",
     "questions": {
       "deploy": {
         "title": "Stop the deploy?",
@@ -71853,7 +72991,6 @@
           "buttonOpens": {
             "helpPage": "circuits"
           },
-          "waitsFor": "#487",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a circuit on a page"
@@ -72420,6 +73557,14 @@
             "why": "3D models and their Help page are both there (#691)."
           },
           {
+            "name": "a section of a computer technology course",
+            "given": {
+              "course_code": "TEJ3M"
+            },
+            "expect": "letStudentsChangeACircuit",
+            "why": "Circuits and their Help page are both there (#487)."
+          },
+          {
             "name": "Obsidian is not installed",
             "given": {
               "course_code": "MPM2D",
@@ -72890,7 +74035,7 @@
         "rule": "What the ten tips about Obsidian and printAPageAsAHandout are about is written on a page, so its use is read from the pages (235.5). It counts whoever typed it: the teacher or an assistant. A page that Plantoir itself put there (a ready-made course's, the example course's, a new course's starting pages) does not count until the teacher or an assistant changes it. The pages read are those of every course in the working folder of the window, courses kept for reference left out. A page holds a feature when the feature's own reader finds it there, whether or not students can see the page.",
         "whenRead": "Only when such a tip is the next one to come, before it comes: its id then joins `used`, and the next tip in turn is asked about. And while such a tip is showing, each time its window comes to the front again: the teacher may have been in Obsidian doing what it says, and then it goes (237.3). Never on a clock, never on the thread that draws, and with tips off nothing is read.",
         "countingBegan": "The moment this teacher first ran a version that has tips, and from then on the moment Show Tips Again was last chosen, kept with what tips keep. A page counts only if its file was changed since. So Show Tips Again brings these tips back too, as page twenty-one says, although the pages are still there.",
-        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change. When Plantoir itself later changes the text of a page that is still as it came (the unit word, the form of the curriculum connections), the page is still as it came: what is kept about it is renewed.",
+        "asItCame": "A page is as it came when its text below its settings, and its two settings `printable` and `codeRunner`, are what they were when Plantoir wrote it. Publishing it, or a new date, is not a change. When Plantoir itself later changes the text of a page that is still as it came (the unit word, the form of the curriculum connections), the page is still as it came: what is kept about it is renewed, or, for the form, the page is known in either (file-formats.json -> pagesAsTheyCame.eitherForm).",
         "frenchIsNotReadFromPages": "showDatesInFrench is used when the teacher chooses French for Language and region, in the course's settings or when making a course, noticed there as opening Planning is.",
         "holds": {
           "printAPageAsAHandout": "`printable: true` in the page's settings",
@@ -72899,7 +74044,7 @@
           "writeChemicalFormulas": "\\ce{ outside code",
           "addAScienceSimulation": "a phet block",
           "letStudentsRunAProgram": "`codeRunner: true` in the page's settings and a python or swift block with the word run",
-          "letStudentsChangeACircuit": "a circuit block, as #487 settles it",
+          "letStudentsChangeACircuit": "a circuit block",
           "showA3DModel": "a 3d block, or a model’s file named as a picture is (modelFences.embeds)",
           "writeMusicStudentsCanHear": "an abc or music-abc block (#679)",
           "putAVideoOnAPage": "an address that videoEmbeds makes a player of",
@@ -72976,6 +74121,19 @@
             "page": "[[phone-stand.stl]]\n",
             "expect": [],
             "why": "Students cannot turn it on the page."
+          },
+          {
+            "name": "a circuit",
+            "page": "```circuit\nfile: RC charging.txt\n```\n",
+            "expect": [
+              "letStudentsChangeACircuit"
+            ]
+          },
+          {
+            "name": "a circuit's file, linked",
+            "page": "[[RC charging.txt]]\n",
+            "expect": [],
+            "why": "Students cannot change it on the page."
           },
           {
             "name": "a program students can run",
@@ -73512,14 +74670,14 @@
         "explanation": "You already have a repository with that name on GitHub.",
         "steps": [
           "Add a number suffix (such as -2, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
           "Use only lowercase letters, numbers, and hyphens."
         ],
         "fieldLabel": "Website address",
         "fieldHolds": "the `suggested` of the line",
-        "button": "Continue",
-        "cancelButton": "Cancel",
-        "approved": "title, explanation, fieldLabel and both buttons are page forty-one's drawing 7c. The page left the steps out: these are the Netlify sheet's, with -2 for -01, not yet confirmed."
+        "button": "Use This Address",
+        "cancelButton": "Stop Deploying",
+        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying is websiteAddress.duringADeploy.stopDeploying: it sends q and stops the whole run."
       }
     },
     "undoDeploy": {
@@ -73553,7 +74711,7 @@
       "words.caption for New Course is the page's Course Settings line",
       "progress: every line but waiting (page forty-one, 5a)",
       "failures.nameTaken",
-      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled"
+      "nameTaken.question"
     ]
   }
 }

@@ -85,6 +85,8 @@ site name encodes everything a teacher needs to recognize it later:
 - Names are sanitized to Netlify's subdomain rules, and name collisions
   (Netlify site names are global) trigger a retry prompt with an
   auto-suggested `-02`, `-03`, … suffix.
+- In the app both are asked BEFORE the deploy, in one sheet (#1019, below);
+  the script still asks, and the app types what the teacher gave.
 
 **None of those questions may be asked of a publish that runs on its own**, and
 `--non-interactive` is how that is enforced. A scheduled publish runs at half
@@ -873,9 +875,9 @@ student sees `couldNotLoad` after the watchdog, not a broken page. A site
 OPENED AS FILES runs none of its scripts (measured, Safari and Chrome), so
 runnable blocks show as plain code there.
 
-**Still third-party:** Google Fonts (a site's own font choice), which #566's
-next piece moves onto the site. Mermaid and its `preconnect` moved with
-#566's first piece (06 → C2-41), and plausible was removed from every build
+**Nothing is third-party any more.** A site's fonts moved onto the site with
+#566's second piece (05 → "A site serves its own fonts"), Mermaid and its
+`preconnect` with its first (06 → C2-41), and plausible was removed from every build
 by #594, above.
 
 **The block is marked and REPLACED, never appended again (#462).** Lines
@@ -3685,22 +3687,21 @@ of those hosts is an **EXPECTED FAILURE**, an `EXPECTED:` line by host and
 engine with the pages that asked it, counted in the checker's DONE line and
 in the Result block, never a pass and never a failure; any other host is a
 failure, as before. **Each listed host is pinned to the pages that may ask
-it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: the
-two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
+it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: until
+#566 the two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
 deployed site alike, so a listed host asked for another file, or from another
 page, is a stranger (597b review finding 2: matching by host alone let both through;
-proved by the gated sabotage "own host off its pin", red in both engines).
+proved by a sabotage, red in both engines, until the list emptied).
 On a deployed site a pinned page that ran without asking its host is a
 FAILURE too ("an expected failure that moved"; proved with Handout's
 diagram taken out of a copy, both engines), and `verify-deploy.sh`
 compares each host's EXPECTED count with the pinned number
-(`expectedLinesPerEngine`, 2, so 4 a host), failing a total that moved
+(`expectedLinesPerEngine`, 0 since #566), failing a total that moved
 without the pin. The clean-page row's EXPECTED lines (Netlify's badge,
 `refusedByDesign`) are not in that count; they have their own, page by page. A listed host that no page asked for in an engine's
 whole run is a FAILURE ("an expected failure that stopped … take it off
-`thirdPartyHostsToday`"), so when #566 moves the fonts onto
-the site, as it moved Mermaid on 2026-12-25, the list has to shrink with it and the gate tightens without
-anyone remembering to. The two judgements are pure functions in
+`thirdPartyHostsToday`"), so the list had to shrink with #566 (Mermaid on 2026-12-25, the fonts on
+2026-12-31). The two judgements are pure functions in
 `browser-checks/lib/expected_failures.mjs`, with a node test the self-test
 runs. Measured on the fixture site served as a deployed site
 (2026-11-13, both engines): cdnjs asked on 2 of 11 pages (Diagrams,
@@ -3708,13 +3709,10 @@ Handout), both Google hosts on 11 of 11, so 6 expected failures a host, 12
 a run; with the diagrams taken out of a copy, the run failed both engines
 with "no page asked cdnjs.cloudflare.com any more"; with a picture from
 example.com on the Quiz page, both engines failed by name. (Those numbers are
-from before Mermaid moved: a site now makes 4 expected failures a host.) The
-expected failures as they stand today:
-
-| Host | Pages that ask it | Why | Removed by |
-|---|---|---|---|
-| `fonts.googleapis.com` | every page | the theme's fonts stylesheet | #566 (fonts from the site) |
-| `fonts.gstatic.com` | every page | the faces that stylesheet names | #566 |
+from before #566.) **The list is empty since 2026-12-31**: a page that asks
+any other host for anything fails the own-host row, on this Mac and on a
+deployed site, and the sabotage "own host Google font" (the old link put back
+on one page) must turn it red.
 
 **What the first real run showed, and the five corrections (2026-11-13).**
 The first credentialed `--first-publish` run of this section went red on 13
@@ -5203,12 +5201,35 @@ for (a course code ending in a zero with no such course here, a run without a ba
 of Settings asked on a terminal) stops there with exit 3; the others are read
 as before, from the app's sheet or from New Course's saved settings. When the
 app comes to settle one before the run, its row moves to `nobody` and the script
-stops there too. In a launcher the line is `name_the_question`, called by
+stops there too. A row with `alreadyHeld` is one whose answer the teacher may
+have given in a sheet before it is asked: the last name and the website address,
+chosen at Deploy (`contracts/shared-rules.json` → `websiteAddress`), and the unit
+plans' password. The app then types it, and the script does not know the
+difference. In a launcher the line is `name_the_question`, called by
 `assert_can_ask`; in Python it is `machine_line.ask`, the only place a script
 calls `input()`. By hand in Terminal nothing changes. The variable is passed on
 to the website builder by name (`docker exec -e`), or `deploy.py`,
 `share_plan.py` and `setup_course.py` would not see it.
 `scripts/test_script_questions.py` finds any question without a name.
+
+On the mac `ScriptRunner` reads the line (`NamedQuestion`). `siteName` and
+`siteNameConflict` open the website address sheet at once, by name; every other
+question is still recognised by its words after three quiet seconds. An answer
+given beforehand is typed when the question's WORDS arrive, not on its line:
+Python's `getpass` throws away anything typed before its prompt.
+
+**At Deploy on the mac (#1019).** `WebsiteAddressAtDeploy.sheet` says which sheet
+a deploy opens first: `atDeploy` when Netlify is among the saved destinations and
+`netlifyRecordADeployReads` finds no record; `lastNameOnly` when Cloudflare Pages
+or GitHub Pages is about to name a website and `profile.json` holds no last name;
+otherwise none. The order is the deploy's own refusals, this sheet, the question
+about classes dated later, then the preview is stopped. The Deploy button, the
+menu's Deploy and the in-app assistant's deploy ask it; an outside assistant's
+and a scheduled deploy never do. The answers (`AnswersAtDeploy`) are passed to
+`MultiDestinationDeployRunner.run`, which holds them on each place's own runner
+before its first run: the last name everywhere, the address for Netlify. Each
+place is a run of the script, so each types an answer once, and a second ask at
+the same place goes to the teacher. The app never writes `profile.json`.
 
 On Windows the line is `Write-QuestionName`, called by `Assert-CanAsk` in
 `deploy.ps1` and `preview.ps1` and directly in `setup.ps1`. `preview.ps1` has one

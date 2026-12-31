@@ -46,6 +46,7 @@ public static class SectionProblemsRules
         "phetSimulationsNotReady",
         "musicTunesNotRight",
         "modelsNotReady",
+        "circuitsNotReady",
     };
 
     /// <summary><c>rowState.notAboutThePage</c>: reasons that say something about the machine, not the page.</summary>
@@ -57,6 +58,7 @@ public static class SectionProblemsRules
             ["geogebraSketchesNotReady"] = new HashSet<string>(StringComparer.Ordinal) { "materialCouldNotBeFetched", "engineMissing" },
             ["musicTunesNotRight"] = new HashSet<string>(StringComparer.Ordinal) { "engineMissing", "drawingStopped" },
             ["modelsNotReady"] = new HashSet<string>(StringComparer.Ordinal) { "viewerMissing" },
+            ["circuitsNotReady"] = new HashSet<string>(StringComparer.Ordinal) { "engineMissing" },
         };
 
     /// <summary>The kinds only the site says (<c>sectionProblems.kinds</c> → <c>from: site</c>).</summary>

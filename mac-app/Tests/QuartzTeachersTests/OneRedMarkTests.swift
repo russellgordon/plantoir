@@ -449,9 +449,66 @@ final class OneRedMarkTests: XCTestCase {
         XCTAssertNotEqual(empty, withASlash, "a refused name's sentence is not red")
     }
 
+    /// A folder rename that stopped part way is said in the warning's orange,
+    /// after its triangle, above the box it filled in (#1204).
+    func testAnInterruptedFolderRenameIsSaidAsAWarning() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        CourseActivity.reset()
+        defer {
+            CourseActivity.reset()
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let page: CourseSettingsView = CourseSettingsView(course: made.course, session: CourseSettingsSession())
+        let ordinary: AnyView = renameFolderSheet(on: page, newName: "Ideas")
+        XCTAssertEqual(try colouredPixels(in: ordinary), 0, "a warning with nothing interrupted")
+        let interrupted: AnyView = renameFolderSheet(on: page, newName: "Ideas", interruptedTarget: "Ideas")
+        XCTAssertGreaterThan(try colouredPixels(in: interrupted), 200, "the interrupted rename is not said in a colour")
+
+        let source: String = try AccessibilityNamesTests.source("Views/CourseSettings/StringListEditorView.swift")
+        XCTAssertTrue(source.contains(
+            "StatusColour.warning.sentence(SpecialNames.renameFolderInterrupted(from: item, to: interruptedTarget))"
+        ), "it is not the warning's orange and triangle")
+    }
+
+    /// What a scheduled deploy replaces is said in the warning's orange, after
+    /// its triangle; the rest of the plan stays plain, and so does a plan that
+    /// replaces nothing (#1204).
+    func testWhatAScheduledDeployReplacesIsSaidAsAWarning() throws {
+        func plan(replacing: Date?) -> ScheduledDeployPlan {
+            return ScheduledDeployPlan(
+                courseCode: "ICS3U", sectionNumber: 1, when: Date(timeIntervalSince1970: 1_800_000_000),
+                destinations: ["Netlify"], problem: nil, refusedOver: nil, replacing: replacing, noun: .class
+            )
+        }
+        let nothing: ScheduledDeployPlan = plan(replacing: nil)
+        XCTAssertNil(nothing.whatItReplaces)
+        XCTAssertEqual(try colouredPixels(in: AnyView(ScheduleDeploySheet.line(for: nothing))), 0, "a plain plan has a colour")
+
+        let another: ScheduledDeployPlan = plan(replacing: Date(timeIntervalSince1970: 1_799_900_000))
+        let words: String = try XCTUnwrap(another.whatItReplaces)
+        // The assistant and the sheet still say the same words, in one order.
+        XCTAssertEqual(
+            another.forTheTeacher, another.opening + "\n" + words + "\n\n" + another.whatItNeeds(noun: another.noun)
+        )
+        // Every coloured point is the warning's own line: as many in the whole
+        // plan as in that line drawn alone.
+        let orange: Int = try colouredPixels(in: AnyView(
+            MarkedLine(kind: .warning, words: words).frame(maxWidth: .infinity, alignment: .leading)
+        ))
+        XCTAssertGreaterThan(orange, 200)
+        let whole: AnyView = AnyView(ScheduleDeploySheet.line(for: another).frame(maxWidth: .infinity, alignment: .leading))
+        XCTAssertEqual(try colouredPixels(in: whole), orange, "the plan's warning")
+        let red: Int = try colouredPixels(in: AnyView(
+            FailedLine(words: words).frame(maxWidth: .infinity, alignment: .leading)
+        ))
+        XCTAssertNotEqual(orange, red, "the count cannot tell the triangle from the circle")
+    }
+
     /// The Rename Folder sheet, asking `page` what Course Settings has its
     /// own list ask.
-    func renameFolderSheet(on page: CourseSettingsView, newName: String, failure: String? = nil) -> AnyView {
+    func renameFolderSheet(
+        on page: CourseSettingsView, newName: String, failure: String? = nil, interruptedTarget: String? = nil
+    ) -> AnyView {
         let editor: StringListEditorView = StringListEditorView(
             title: "Shared folders (all sections)",
             removalTrail: RemovalTrail(place: .courseSettings, courseCode: page.course.code, list: .sharedFolders),
@@ -465,14 +522,15 @@ final class OneRedMarkTests: XCTestCase {
             proposedName: newName,
             renameFailure: failure
         )
-        return AnyView(editor.renameSheet(for: "Concepts", interruptedTarget: nil))
+        return AnyView(editor.renameSheet(for: "Concepts", interruptedTarget: interruptedTarget))
     }
 
     /// The line that says a task ended badly is bold, in the ordinary colour,
     /// after the red mark (`problemMarks.resultLine`, ruling 278.4).
     func testAnOutcomeThatWentWrongWearsTheMark() throws {
         let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
-        XCTAssertTrue(panel.contains("EndedBadlyLine(words: \"Something went wrong\")"))
+        XCTAssertTrue(panel.contains("EndedBadlyLine(words: DeployWithNoSheetWording.title)"))
+        XCTAssertEqual(DeployWithNoSheetWording.title, "Something went wrong")
         let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
         XCTAssertTrue(console.contains("EndedBadlyLine(words: \"Failed (exit \\(exitCode))\")"))
         let rules: [String: Any] = try SharedRulesContractTests.section("problemMarks")

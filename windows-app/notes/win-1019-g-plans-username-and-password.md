@@ -1,0 +1,9 @@
+# #1019 G on Windows: the unit plans' username and password in one step
+
+- Written, not built. On top of piece E.
+- **One step for both** (`PlanShareDialogStep.UsernameAndPassword`): it opens at the launcher's question for the username. Continue sends the username and holds the password in the runner's `HeldAnswers`; `PlanShareRunner.AnswerTheUsernameAndPassword`. Words and rules: `PlanUsernameAndPassword`, in `Plantoir.Core/Models/PlanSharingSteps.cs`.
+- **When a held password is typed.** The other held answers are typed at the line that names the question. A question read without echo (`ScriptQuestion.IsReadWithoutEcho`) waits until its own prompt is on the line being written, because a program may throw away what was typed before it began to read a password; the prompt has no line end, so each piece of output is looked at (`ScriptRunner.TypeWhatWaitedForThisPrompt`). The prompt is not marked as answered: if it still stands bare after the three seconds of silence that make a question, the password was not taken and the teacher is asked. So a lost password never leaves a share waiting for ever.
+- **Asked for again,** the same step opens. At the password's own question the username is shown greyed, since the launcher has taken it, and only the password is sent.
+- **The password is dropped** from the dialog as it is sent, and from the runner when it is typed, at Cancel, and at the end of the run.
+- **The last name** (`PlanShareDialogStep.LastName`) comes before the run: `PlanShareRunner.Press` starts it, or waits for `StartWithTheLastName`. Nothing is held or run meanwhile, so Cancel only closes the dialog. `PlanLastNameStep.IsOwed` decides, from the saved profile and the year's marker.
+- `UnitPlanUsername` and `UnitPlanPassword` in `CredentialRequests` still find the questions by their words; their own titles and steps are no longer shown.

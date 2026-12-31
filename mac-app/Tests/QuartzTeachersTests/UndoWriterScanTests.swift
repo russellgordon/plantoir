@@ -136,6 +136,7 @@ final class UndoWriterScanTests: XCTestCase {
     /// why. Paths are under `QuartzTeachers/`.
     static let allowed: [String: (calls: Int, reason: String)] = [
         "App/ProblemReportCommands.swift": (4, "notAStep: a problem report, built and saved outside every course"),
+        "Views/Section/CircuitFilePanels.swift": (3, "notAStep: a file the teacher names and places in the system's save panel, from the circuit simulator (#487), and the temporary copy it came in removed; theirs, as the problem report is"),
         "App/QuartzTeachersApp.swift": (2, "notAStep: the app's own state folder for `--state-dir`, and a debug build's test seam writing what Show in Finder was asked to show into a file the test names, only with --state-dir (#899 U3c, Russell's second ruling of 2026-11-20, night)"),
         "Models/ArchivedCourseSections.swift": (1, "notAStep: `unzip -p` reads an archived course's course_config.json to its output and writes nothing (#1002)"),
         "Models/AgentGuidance.swift": (2, "notAStep: guidance for an outside assistant, written outside every course, as ClaudeCodeLauncher's and AssistantSetUpCentre's entries say (Russell, 2026-12-12 morning, Q-G: not an Undo step; #899 U4d-11)"),
