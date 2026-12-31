@@ -197,5 +197,19 @@ class Sabotages(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class ModelRowsLookAgain(unittest.TestCase):
+    """No row judges a 3D model by one look (#1237): on a PC the picture of the
+    canvas is empty until the machine has drawn it, and the rows that looked
+    once failed there while the model was fine."""
+
+    def test_only_the_wait_takes_a_single_look(self):
+        code = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        start = code.index("async function lookUntil(")
+        end = code.index("\n}\n", start)
+        self.assertEqual(code[start:end].count("await lookAt("), 2)
+        elsewhere = (code[:start] + code[end:]).replace("async function lookAt(", "")
+        self.assertNotIn("lookAt(", elsewhere, "a row looks once: use lookUntil, or hand.lookFor and hand.still")
+
+
 if __name__ == "__main__":
     unittest.main()
