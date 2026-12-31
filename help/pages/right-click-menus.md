@@ -92,7 +92,7 @@ The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFo
 {{/windows}}
 
 {{assistant}}
-The menu also holds {{menu:courseReviseWith}}, which lists the assistants set up on this {{machine}}. It ends with {{menu:reviseWithSetUpAnAssistant}}, and holds only that item when none is set up. {{menu:courseRename}} and {{menu:addSection}} cannot be used while Claude, Codex or GitHub Copilot is open on the course from Plantoir. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+The menu also holds {{menu:courseReviseWith}}, which lists the assistants set up on this {{machine}}. It ends with {{menu:reviseWithSetUpAnAssistant}}, and holds only that item when none is set up. {{menu:courseReviseWith}} is not in the menu while Claude, Codex or GitHub Copilot is open on the course from Plantoir. It is also missing while the assistant that runs on this {{machine}} has its window open on the course. It comes back when that session is finished or that window is closed. {{menu:courseRename}} and {{menu:addSection}} cannot be used while Claude, Codex or GitHub Copilot is open on the course from Plantoir. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
 {{/assistant}}
 
 ## A section
