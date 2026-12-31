@@ -620,7 +620,26 @@ public class ContractTests
         Assert.Equal(wording["noPagesToMakeRoomIn"]!.ToString(), AssistWording.NoPagesToMakeRoomIn(place, "Unit N, Day N"));
         Assert.Equal(wording["madeRoomByRenamingAndMoving"]!.ToString(), AssistWording.MadeRoomByRenamingAndMoving(3, 5, 2));
         Assert.Equal(wording["madeRoomByRenamingAndMovingNamingOneLink"]!.ToString(), AssistWording.MadeRoomByRenamingAndMovingNamingOneLink(3, 5));
-        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone("{pages}", 2));
+        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone(["Unit 4, Day 1", "Unit 4, Day 2"]));
+        // Rulings 304.9 and 304.11, and Restore Section's lines: one entry each.
+        Assert.Equal(wording["noSuchSection"]!.ToString(), AssistWording.NoSuchSection("{course}", 4, [1, 2]));
+        Assert.Equal(wording["noSuchSectionNamingOne"]!.ToString(), AssistWording.NoSuchSection("{course}", 4, [1]));
+        Assert.Equal(wording["alreadyPointsAt"]!.ToString(), AssistWording.AlreadyPointsAt("{page}", ["A1.1", "A2.2"]));
+        Assert.Equal(wording["expectationsAlreadyThere"]!.ToString(), AssistWording.ExpectationsAlreadyThere(["A1.1", "A2.2"]));
+        Assert.Equal(wording["addedExpectations"]!.ToString(), AssistWording.AddedExpectations(["A1.1", "A2.2"], "{page}"));
+        Assert.Equal(wording["addedExpectationsNamingOne"]!.ToString(), AssistWording.AddedExpectations(["A1.1"], "{page}"));
+        Assert.Equal(wording["createdClassPages"]!.ToString(), AssistWording.CreatedClassPages(3, "Unit 4 of " + place, "2026-12-15", "2026-12-17"));
+        Assert.Equal(wording["createdClassPagesNamingOne"]!.ToString(), AssistWording.CreatedClassPages(1, "Unit 4 of " + place, "2026-12-15", "2026-12-15"));
+        Assert.Equal(wording["pagesArePublished"]!.ToString(), AssistWording.PagesArePublished(3));
+        Assert.Equal(wording["pagesArePublishedNamingOne"]!.ToString(), AssistWording.PagesArePublished(1));
+        Assert.Equal(wording["publishedThePage"]!.ToString(), AssistWording.PublishedThePage("{page}"));
+        Assert.Equal(wording["thePageIsNowHidden"]!.ToString(), AssistWording.ThePageIsNowHidden("{page}"));
+        Assert.Equal(wording["sectionRestoreNothingToPutBack"]!.ToString(), AssistWording.SectionRestoreNothingToPutBack);
+        Assert.Equal(wording["sectionRestoreNoWorkingFolder"]!.ToString(), AssistWording.SectionRestoreNoWorkingFolder);
+        Assert.Equal(wording["sectionRestoreBannerTitle"]!.ToString(), AssistWording.SectionRestoreBannerTitle("{section}"));
+        Assert.Equal(wording["sectionRestoreBannerDetail"]!.ToString(), AssistWording.SectionRestoreBannerDetail);
+        Assert.Equal(wording["sectionRestoreDone"]!.ToString(), AssistWording.SectionRestoreDone("{course}", "{section}"));
+        Assert.Equal(wording["sectionRestoreEditUndoTakesItBack"]!.ToString(), AssistWording.SectionRestoreEditUndoTakesItBack);
         Assert.Equal(wording["pagesAlreadyThereLeftAloneNamingOne"]!.ToString(), AssistWording.PagesAlreadyThereLeftAloneNamingOne("Unit 4, Day 1"));
         Assert.Equal(wording["nothingToAddToThePage"]!.ToString(), AssistWording.NothingToAddToThePage("{page}"));
         Assert.Equal(wording["wouldAddExpectations"]!.ToString(), AssistWording.WouldAddExpectations(2, "{page}", place));

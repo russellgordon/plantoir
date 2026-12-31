@@ -131,7 +131,9 @@ final class RefusedBuildAnswersTests: XCTestCase {
                 // What was already done is said FIRST, then the refusal.
                 let doneAt: String.Index = try XCTUnwrap(outcome.detail.range(of: "Done: ")?.lowerBound
                     ?? outcome.detail.range(of: " was published.")?.lowerBound
-                    ?? outcome.detail.range(of: " was hidden.")?.lowerBound, "\(name): \(outcome.detail)")
+                    ?? outcome.detail.range(of: " was hidden.")?.lowerBound
+                    ?? outcome.detail.range(of: "Published “")?.lowerBound
+                    ?? outcome.detail.range(of: "” is now hidden.")?.lowerBound, "\(name): \(outcome.detail)")
                 let refusalAt: String.Index = try XCTUnwrap(outcome.detail.range(of: lifted)?.lowerBound)
                 XCTAssertLessThan(doneAt, refusalAt, "\(name): \(outcome.detail)")
             }

@@ -202,6 +202,18 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     public int? PagesMoved { get; init; }
 
     /// <summary>
+    /// The <c>_meta</c> key for the pages a publish or a hide changed, when
+    /// there is more than one: the table under the assistant's answer (#1001,
+    /// ruling 304.11). To every assistant, never the menu, whose table came
+    /// before Go. For pages asked for by name the text names them too, for an
+    /// assistant that draws its own answer.
+    /// </summary>
+    public const string ChangedPagesKey = "plantoir.app/changedPages";
+
+    /// <summary>What <see cref="ChangedPagesKey"/> carried, or none.</summary>
+    public IReadOnlyList<AssistChangedPages.Row> ChangedPages { get; init; } = [];
+
+    /// <summary>
     /// The working folder was away when the call ended, so what it says of the
     /// course is not to be said (#1068, ruling 225.5). Set by <see cref="SectionVerbs"/>
     /// alone, for the menus' functions; never sent by a server.
@@ -259,6 +271,7 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
             LeftPartWay = ChangeLeftPartWay.FromJson(meta?[LeftPartWayKey]),
             FrontPageStillShows = Assist.FrontPageStillShows.FromJson(meta?[FrontPageStillShowsKey]),
             AnotherProgramChangedAPage = Assist.AnotherProgramChangedAPage.FromJson(meta?[AnotherProgramChangedAPageKey]),
+            ChangedPages = AssistChangedPages.RowsFromJson(meta?[ChangedPagesKey]),
             StepMade = meta?[StepMadeKey] is JsonValue made && made.TryGetValue(out long seq) ? seq : null,
             PagesMoved = meta?[PagesMovedKey] is JsonValue moved && moved.TryGetValue(out int pages) ? pages : null,
         };

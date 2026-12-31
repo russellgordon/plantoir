@@ -131,6 +131,11 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// have to take it back (#1068, ruling 227.2). Nil when no page changed.
     var hideMade: HideMade?
 
+    /// The pages an assistant's publish or hide changed, which its window
+    /// lists under the answer when there is more than one (#1001, ruling
+    /// 304.11). Nil from the menu, whose table came before Go.
+    var changedPages: AssistChangedPages?
+
     /// The working folder was away, so nothing was read or changed. Only for
     /// the menu's own functions (`SectionVerbs`), never an assistant's answer
     /// (#1068, ruling 225.5).

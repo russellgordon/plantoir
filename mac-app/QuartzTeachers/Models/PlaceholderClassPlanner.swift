@@ -211,11 +211,10 @@ enum PlaceholderClassPlanner {
         if written.isEmpty {
             message = "Nothing was created — every one of those pages already exists."
         } else {
-            var dated: String = "dated \(written[0].date.text)"
-            if written.count > 1 {
-                dated += " to \(written[written.count - 1].date.text)"
-            }
-            message = "Created \(written.count) class page\(written.count == 1 ? "" : "s") in \(plan.whereTheyGo), \(dated). "
+            message = AssistWording.createdClassPages(
+                count: written.count, in: plan.whereTheyGo,
+                from: written[0].date.text, to: written[written.count - 1].date.text
+            ) + " "
                 + AssistWording.addedClassesNewPagesAreHidden(count: written.count)
         }
         if !appearedInBetween.isEmpty {
@@ -346,9 +345,7 @@ struct PlaceholderClassPlan {
 
         if !alreadyThere.isEmpty {
             lines.append("")
-            lines.append(AssistWording.pagesAlreadyThereLeftAlone(
-                SectionTimetableStore.list(alreadyThere), count: alreadyThere.count
-            ))
+            lines.append(AssistWording.pagesAlreadyThereLeftAlone(alreadyThere))
         }
 
         for problem in PlanProblem.sentences(plannedProblems, noun: noun) {

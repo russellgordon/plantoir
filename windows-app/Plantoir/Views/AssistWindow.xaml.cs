@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
@@ -859,7 +860,7 @@ public sealed partial class AssistWindow : Window
         {
             foreach (var line in await exchange())
             {
-                Say(Speaker(line.Speaker), line.Text);
+                SayALine(line);
                 if (line.NeedsApproval) ShowApproval(line.Text);
                 // In either noun (#1027 round 4), and for Duplicate and a day's class too (#1198).
                 if (ClassDatesDialogWords.OffersTheDates(line.Text, _folder, _course, _section))
@@ -904,6 +905,32 @@ public sealed partial class AssistWindow : Window
         Write(body, text);
         AddCard(speaker, body);
         return body;
+    }
+
+    /// <summary>
+    /// A line of the assistant's, with the pages it published or hid under it
+    /// when there is more than one (#1001, ruling 304.11): the house's one
+    /// table for a list of pages (<see cref="PageListTable"/>).
+    /// </summary>
+    private void SayALine(AssistAgent.Line line)
+    {
+        if (line.ChangedPages.Count == 0)
+        {
+            Say(Speaker(line.Speaker), line.Text);
+            return;
+        }
+        var body = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        Write(body, line.Text);
+        var rows = new List<IReadOnlyList<string>>();
+        foreach (AssistChangedPages.Row page in line.ChangedPages) rows.Add([page.Title, page.Folder]);
+        var table = new PageListTable(
+            "assistChangedPages", [AssistWording.MenuPlanPageColumn, AssistWording.MenuPlanFolderColumn], rows,
+            [new GridLength(3, GridUnitType.Star), new GridLength(2, GridUnitType.Star)]);
+        // The list is known by the answer it belongs to.
+        AutomationProperties.SetName(table.List, line.Text);
+        // As wide as a bubble's words may be: a star column takes no width of its own in a bubble that fits its content.
+        table.Table.Width = PageTableLayout.AssistantsTableWidth;
+        AddCard(Speaker(line.Speaker), body, table.Table);
     }
 
     /// <summary>Say that something failed: in red, after the red circle, as every status line does (#1029).</summary>

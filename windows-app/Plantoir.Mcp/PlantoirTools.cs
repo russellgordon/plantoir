@@ -2403,16 +2403,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // The DAY that was settled on, never the word that was sent. A
             // caller saying "tomorrow" would otherwise be told "Published the
             // class on tomorrow", which is not a date anybody can check
-            // against their timetable a week later.
-            return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
-                // In the course's noun (#1027 review 3, M1), counting the day's
-                // classes this published (ruling 223.13): the mac's
-                // publishedTheClassesOn(count:noun:).
-                ? Answering(workspace.NounForCourse(course) == ClassNoun.Meeting
-                                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
-                                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
-                            text.ToString())
-                : Answering(text.ToString())));
+            // against their timetable a week later. In the course's noun (#1027
+            // review 3, M1), counting the day's classes this published (ruling
+            // 223.13): the mac's publishedTheClassesOn(count:noun:).
+            string ofTheDay = workspace.NounForCourse(course) == ClassNoun.Meeting
+                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
+                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day));
+            // An assistant that published one page names it instead (ruling
+            // 321.1); the menu, where the day was chosen, still gives the day.
+            if (!workspace.SpeaksFromTheMenu && result.PagesChanged is { } written)
+                ofTheDay = written.Sentence(publishing: true, whenSeveral: ofTheDay);
+            return WithThePagesChanged(result.PagesChanged, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+                ? Answering(ofTheDay, text.ToString())
+                : Answering(text.ToString()))));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2638,17 +2641,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 return Answering(plan.Describe(workspace.NounForCourse(plan.CourseCode)), plan.Describe());
             }
 
-            // The count comes from the PLAN, not from what the writes
-            // reported: it is the number the teacher just agreed to, and the
-            // two disagreeing by one is how a reply stops being believed.
-            int changing = plan.Changing.Count();
-            string word = changing == 1 ? "page" : "pages";
-            string done = plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : $"Published {changing} {word}.";
-
             var result = await workspace.Apply(plan, preview, Relay(progress), cancellation);
-            return WithTheStepMade(result.StepMade, result.PagesMoved, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
-                ? Answering(done, result.Message)
-                : Answering(result.Message))));
+            return WithTheStepMade(result.StepMade, result.PagesMoved, WithThePagesChanged(result.PagesChanged, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+                ? Answering(WhatWasDone(plan, result), result.Message)
+                : Answering(result.Message)))));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
         catch (AssistRefusal refusal) { return Refusing(refusal); }
@@ -2662,6 +2658,34 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             return Answering(OnlyPartlyDone(course, section, pages, publishing: !draft, error));
         }
+    }
+
+    /// <summary>
+    /// The teacher's answer to a publish or a hide. The menu, whose table came
+    /// before Go, counts what the plan listed, which is the number just agreed
+    /// to. An assistant names the one page written, or counts them over the
+    /// table (ruling 304.11), and then names the ones left as they were, as
+    /// the Mac does.
+    /// </summary>
+    private string WhatWasDone(PublishPlan plan, AssistResult result)
+    {
+        if (workspace.SpeaksFromTheMenu)
+        {
+            int changing = plan.Changing.Count();
+            return plan.Hiding ? AssistWording.PagesAreNowHidden(changing) : AssistWording.PagesArePublished(changing);
+        }
+        if (result.PagesChanged is not { Rows.Count: > 0 } pages) return result.LeftAsTheyWere ?? result.Message;
+        string done = pages.Sentence(publishing: !plan.Hiding);
+        return result.LeftAsTheyWere is { } leftAsTheyWere ? $"{done} {leftAsTheyWere}" : done;
+    }
+
+    /// <summary>The answer with the pages it changed (<see cref="AssistToolAnswer.ChangedPagesKey"/>), when more than one, for an assistant only.</summary>
+    private CallToolResult WithThePagesChanged(AssistChangedPages? pages, CallToolResult answer)
+    {
+        if (pages is not { RowsToShow.Count: > 0 } || workspace.SpeaksFromTheMenu) return answer;
+        JsonObject meta = answer.Meta ??= new JsonObject();
+        meta[AssistToolAnswer.ChangedPagesKey] = pages.ToJson();
+        return answer;
     }
 
     /// <summary>
@@ -2708,9 +2732,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                                     Relay(progress), cancellation);
         if (result.EverythingWasAsAsked is { } asked)
             return await EverythingIsAsAsked(result.Message, asked, course, section, preview, progress, cancellation);
-        return WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
+        return WithThePagesChanged(result.PagesChanged, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
             ? Answering(result.Message, result.Message)
-            : Answering(result.Message)));
+            : Answering(result.Message))));
     }
 
     /// <summary>The answer with the number of the step made (<see cref="AssistToolAnswer.StepMadeKey"/>) and how many pages it moved, for the menu only.</summary>

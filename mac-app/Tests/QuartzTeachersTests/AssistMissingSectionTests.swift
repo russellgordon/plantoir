@@ -25,7 +25,7 @@ final class AssistMissingSectionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
 
         let wanted: String = AssistToolRefusal.noSectionNamed("MPM2D", [1, 2]).message
-        let wrong: String = AssistToolRefusal.noSuchSection("MPM2D", 0).message
+        let wrong: String = AssistToolRefusal.noSuchSection("MPM2D", 0, [1, 2]).message
 
         var checked: [String] = []
         for tool in AssistToolRunner.mcpTools {
@@ -62,7 +62,7 @@ final class AssistMissingSectionTests: XCTestCase {
             XCTAssertFalse(
                 said.contains(AssistToolRefusal.noSectionNamed("ICS3U", [1]).message), "\(name): \(said)"
             )
-            XCTAssertFalse(said.contains(AssistToolRefusal.noSuchSection("ICS3U", 0).message), "\(name): \(said)")
+            XCTAssertFalse(said.contains(AssistToolRefusal.noSuchSection("ICS3U", 0, [1]).message), "\(name): \(said)")
         }
     }
 
@@ -76,7 +76,7 @@ final class AssistMissingSectionTests: XCTestCase {
             call: call("list_curriculum_expectations", arguments: ["course": "MPM2D", "section": 7])
         )
         let said: String = outcome.summary + "\n" + outcome.detail
-        XCTAssertTrue(said.contains(AssistToolRefusal.noSuchSection("MPM2D", 7).message), said)
+        XCTAssertTrue(said.contains(AssistToolRefusal.noSuchSection("MPM2D", 7, [1, 2]).message), said)
     }
 
     /// The sentence names every section there is, and a course with none.
