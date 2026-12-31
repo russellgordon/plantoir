@@ -107,9 +107,9 @@ final class NamedQuestionTests: XCTestCase {
     func testALineCutInTwoIsRead() {
         let runner: ScriptRunner = ScriptRunner()
         runner.receiveOutput("PLANTOIR_QUESTION: siteName {\"sugg")
-        XCTAssertNil(runner.websiteAddressQuestion)
+        XCTAssertNil(runner.pendingNamedQuestion)
         runner.receiveOutput("ested\": \"ics3u-s2\"}\r\n")
-        XCTAssertEqual(runner.websiteAddressQuestion?.facts["suggested"], "ics3u-s2")
+        XCTAssertEqual(runner.pendingNamedQuestion?.facts["suggested"], "ics3u-s2")
     }
 
     // MARK: - Tests: the sheet a name opens
@@ -119,19 +119,19 @@ final class NamedQuestionTests: XCTestCase {
         let runner: ScriptRunner = ScriptRunner()
         runner.receiveOutput(NamedQuestionTests.takenLine + "\r\nPick something else")
         XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .websiteAddress)
-        XCTAssertEqual(runner.websiteAddressQuestion?.facts["taken"], "ics3u-s2")
+        XCTAssertEqual(runner.pendingNamedQuestion?.facts["taken"], "ics3u-s2")
         XCTAssertTrue(runner.isAwaitingInput)
         runner.receiveOutput(" [ics3u-s2-01]: ")
         XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .websiteAddress, "the words do not put it away")
     }
 
-    /// Any other question keeps the way it is asked today.
-    func testAnotherQuestionDoesNotOpenTheAddressSheet() {
+    /// A name taken on GitHub opens its own sheet, with the next one filled in.
+    func testATakenRepositoryNameOpensItsOwnSheet() {
         let runner: ScriptRunner = ScriptRunner()
-        runner.receiveOutput(NamedQuestionTests.takenOnGitHubLine + "\r\nChoose a different GitHub repository name: ")
-        XCTAssertNil(runner.websiteAddressQuestion)
-        XCTAssertEqual(runner.pendingNamedQuestion?.name, "repositoryNameConflict")
-        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .none)
+        runner.receiveOutput(NamedQuestionTests.takenOnGitHubLine + "\r\n")
+        XCTAssertEqual(runner.pendingCredentialRequest?.name, "repositoryNameConflict")
+        XCTAssertEqual(runner.pendingNamedQuestion?.suggested, "ics3u-s2-2")
+        XCTAssertEqual(TaskProgressView.questionSurface(for: runner), .credential)
     }
 
     /// The address sent is the one shown, and a second that is taken too
@@ -140,12 +140,12 @@ final class NamedQuestionTests: XCTestCase {
         let runner: ScriptRunner = try run(asking: [
             (NamedQuestionTests.takenLine, "Another? "), (NamedQuestionTests.takenAgainLine, "Another? "),
         ])
-        try await waitFor("the first sheet") { runner.websiteAddressQuestion != nil }
-        let first: NamedQuestion = try XCTUnwrap(runner.websiteAddressQuestion)
+        try await waitFor("the first sheet") { runner.pendingNamedQuestion != nil }
+        let first: NamedQuestion = try XCTUnwrap(runner.pendingNamedQuestion)
         runner.send(line: "maple")
-        XCTAssertNil(runner.websiteAddressQuestion, "an answer closes the sheet")
-        try await waitFor("the second sheet") { runner.websiteAddressQuestion != nil }
-        let second: NamedQuestion = try XCTUnwrap(runner.websiteAddressQuestion)
+        XCTAssertNil(runner.pendingNamedQuestion, "an answer closes the sheet")
+        try await waitFor("the second sheet") { runner.pendingNamedQuestion != nil }
+        let second: NamedQuestion = try XCTUnwrap(runner.pendingNamedQuestion)
         XCTAssertNotEqual(first.id, second.id)
         let sheet: WebsiteAddressQuestionSheet = WebsiteAddressQuestionSheet(
             question: second, course: "ICS3U", section: "2", onUse: { (_: String) in }, onStop: {}
@@ -156,7 +156,7 @@ final class NamedQuestionTests: XCTestCase {
         let finished: Bool = await runner.waitUntilFinished()
         XCTAssertTrue(finished)
         XCTAssertEqual(answers(), ["<maple>", "<oak>"])
-        XCTAssertNil(runner.websiteAddressQuestion)
+        XCTAssertNil(runner.pendingNamedQuestion)
     }
 
     // MARK: - Tests: an answer already given
@@ -171,7 +171,7 @@ final class NamedQuestionTests: XCTestCase {
             holding: ["teacherSurname": "Quillfeather", "siteName": "maple-ics3u"]
         )
         // Asked again, the teacher is asked.
-        try await waitFor("the sheet for the second asking") { runner.websiteAddressQuestion != nil }
+        try await waitFor("the sheet for the second asking") { runner.pendingNamedQuestion != nil }
         XCTAssertEqual(answers(), ["<Quillfeather>", "<maple-ics3u>"])
         runner.send(line: "oak")
         await runner.waitUntilFinished()
@@ -208,7 +208,7 @@ final class NamedQuestionTests: XCTestCase {
             XCTAssertEqual(answers(), ["<q>"], name)
             XCTAssertTrue(runner.wasCancelled, name)
             XCTAssertTrue(runner.wasStoppedByUser, name)
-            XCTAssertNil(runner.websiteAddressQuestion, name)
+            XCTAssertNil(runner.pendingNamedQuestion, name)
             try FileManager.default.removeItem(at: folder.appendingPathComponent("answers.txt"))
         }
     }
@@ -216,9 +216,9 @@ final class NamedQuestionTests: XCTestCase {
     /// A q there would become the website's address.
     func testStopDeployingAtADeletedWebsiteSendsNothing() async throws {
         let runner: ScriptRunner = try run(asking: [(NamedQuestionTests.siteNameLine, "Enter Netlify site name: ")])
-        try await waitFor("the sheet") { runner.websiteAddressQuestion != nil }
+        try await waitFor("the sheet") { runner.pendingNamedQuestion != nil }
         panel(runner).stopDeploying(atQuestionNamed: "siteName")
-        XCTAssertNil(runner.websiteAddressQuestion, "the sheet closes")
+        XCTAssertNil(runner.pendingNamedQuestion, "the sheet closes")
         await runner.waitUntilFinished()
         XCTAssertEqual(answers(), [])
         XCTAssertTrue(runner.wasCancelled)

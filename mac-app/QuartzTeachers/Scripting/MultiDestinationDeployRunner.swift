@@ -504,6 +504,11 @@ class MultiDestinationDeployRunner {
                 wasStoppedByUser = wasStoppedByUser || runner.wasStoppedByUser
                 break
             }
+            if runner.stoppedAtAQuestionWithNoSheet {
+                // The deploy stops here, so the panel stays on this place and
+                // says so (`scriptQuestions.deployWithNoSheet`).
+                break
+            }
         }
 
         await recordTheDeploysStep(

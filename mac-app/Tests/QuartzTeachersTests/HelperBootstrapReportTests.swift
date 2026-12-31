@@ -205,8 +205,6 @@ final class HelperBootstrapReportTests: XCTestCase {
         XCTAssertEqual(HelperBootstrapReport.reports(in: glued).count, 1, glued)
         XCTAssertTrue(HelperBootstrapReport.isMarkerLine(glued))
         let half: String = "Building ICS4U " + HelperBootstrapReport.installedMarkerPrefix
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(half), "a half-arrived marker ends in a colon")
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(HelperBootstrapReport.createdMarkerPrefix))
 
         let runner: ScriptRunner = ScriptRunner()
         runner.receiveOutput(half)

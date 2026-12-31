@@ -5538,10 +5538,8 @@ borders do not nest — driven in Light and Dark on a selected row, the bezel
 reads on the blue with or without the card; the assistant's composer wears it
 instead of the Messages-shaped stroke it drew itself (the plan review measured
 24, 40 and 72 points tall for one, two and four lines, stopping at four), with
-the send button just outside the trailing edge; and the alert's
-`taskAnswerField` carries it although AppKit draws a field inside an `.alert`
-and ignores it — written so a field that ever moves out of the alert is
-bordered without anyone remembering. `TextEditor`s are not text fields; the
+the send button just outside the trailing edge; and the field of the task's
+question alert, which went with that alert (#1019). `TextEditor`s are not text fields; the
 footer's already strokes its own border. (The composer was not driven
 visually in this batch: opening it starts the assistant. The model-free
 scan pins the modifier.)
@@ -11614,6 +11612,32 @@ about classes dated later finds the window busy while a sheet is on it
 `onDismiss` and AppKit's `didEndSheet` (`workspace.sheetIsUp`) come in either
 order, so `goOnOnceTheAddressSheetHasGone()` is called at both and answers once
 both are true.
+
+## A question a script asks: its own sheet, or the task ends (#1019)
+
+A script names each question with a `PLANTOIR_QUESTION:` line
+(`contracts/app-rules.json` → `scriptQuestions`), and the app knows it by that
+name alone. There is no "Input required" box, no box to type in under the
+details, and nothing is guessed from a line's words or from a quiet spell: a
+status line that ends in a colon and goes quiet raises nothing.
+`NamedQuestion.answeredIn` says what answers each id, and `ScriptRunner` keeps
+the one that waits (`pendingNamedQuestion`), from which `isAwaitingInput`,
+`pendingCredentialRequest` and `isAskingAboutPlanShareLists` are read.
+
+- **One sheet modifier in `TaskProgressView` for every kind.** With the quiet
+  spell gone, a second question can follow the first within a moment (a GitHub
+  token, then a name that is taken); one `.sheet(item:)`, keyed on the asking,
+  puts the second in the first one's place.
+- **A question with no sheet ends the task** (`stoppedAtAQuestionWithNoSheet`):
+  an id the app does not know, a row `nobody` answers, or the last name with
+  nothing held. Control-C first, then the process, as Cancel does. A deploy's
+  panel says `DeployWithNoSheetWording`, details closed, and no later place is
+  deployed to. A preview or a share ends as any failed one does. The question's
+  id is in the system log only.
+- **A run with `--non-interactive` is left alone**: the script names the
+  question and then refuses by itself, and that refusal is what is read.
+- **New Course answers its own script** (`NewCourseCreator`), so
+  `newCourseSettings` is passed over.
 
 ## "Did you mean ICS2O, with the letter O?": a slip in the code box (#1019)
 
@@ -26322,8 +26346,8 @@ repetitive animations".
   words come from the sentence above it and the route it sits under), the
   sidebar's course-code rename field "Course code", the list editor's
   rename field "New name" and its add field "New folder name" or "New file
-  name" (its prompt's words), the console's answer box "Your answer" and
-  its spinner "Running" (the state "Finished" replaces), the credential
+  name" (its prompt's words), the console's
+  spinner "Running" (the state "Finished" replaces), the credential
   field by the label printed above it ("Netlify token"), and the footer box
   "Footer", its section's heading.
 - **A `Form` row's label is a name.** The tree reader counts the words of
@@ -26339,20 +26363,6 @@ repetitive animations".
   call a unit?"). Course Settings' custom domain fields sit inside the
   collapsed Advanced group, which the hosted view does not open, so they
   were not read.
-- **The question alert's answer field is not drawn (found in #1012, not
-  fixed).** A task's plain question opens `.alert("Input required")` with
-  `TextField("Your answer", …).borderedTextField()`. Measured 2026-11-20 by
-  hosting the alert and listing the alert window's views: with
-  `.borderedTextField()` (or any wrapper of ours) the alert holds no text
-  field at all, only the title, the question and Cancel and Send; a bare
-  `TextField`, or one with only `.accessibilityIdentifier` or
-  `.accessibilityLabel`, is drawn. In the alert AppKit takes neither the
-  label nor the identifier, so the field could only ever be named by its
-  placeholder. #457 put the modifier there so the bordered rule had no
-  exemptions; whether the alert loses it, or the question moves to a sheet
-  whose field can be bordered and named, is Russell's, put to him in #1012's hand-back.
-  Ruled since (#1019): each question gets a sheet of its own and this alert goes.
-  A first deploy's address and last name are asked in such sheets now.
 - **Decorative icons are hidden.** An `info.circle` (or the token notice's
   triangle) beside a sentence that says everything is `accessibilityHidden`,
   so VoiceOver reads the sentence alone.

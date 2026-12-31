@@ -257,11 +257,10 @@ final class GitHubPagesTests: XCTestCase {
     func testATakenRepositoryNameAsksForAnother() throws {
         let taken: [String: Any] = try XCTUnwrap(try rules()["nameTaken"] as? [String: Any])
         let sheet: [String: Any] = try XCTUnwrap(taken["sheet"] as? [String: Any])
-        let asked = ScriptRunner.separateDefaultAnswer(
-            from: try XCTUnwrap(taken["question"] as? String) + " [ics3u-s1-2026-quillfeather-2]:"
-        )
-        XCTAssertEqual(asked.suggestedAnswer, "ics3u-s1-2026-quillfeather-2")
-        let request: CredentialRequest = try XCTUnwrap(CredentialRequest.matching(asked.question))
+        let line: String = #"PLANTOIR_QUESTION: repositoryNameConflict {"suggested": "ics3u-s1-2026-quillfeather-2"}"#
+        let asked: NamedQuestion = try XCTUnwrap(NamedQuestion.reading(line))
+        XCTAssertEqual(asked.suggested, "ics3u-s1-2026-quillfeather-2")
+        let request: CredentialRequest = try XCTUnwrap(CredentialRequest.asked(by: asked))
         XCTAssertEqual(request.name, "repositoryNameConflict")
         XCTAssertEqual(request.title, sheet["title"] as? String)
         XCTAssertEqual(request.explanation, sheet["explanation"] as? String)

@@ -89,7 +89,6 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case shareCouldNotStart
     case courseSettingsNotSaved
     case stopADeployOrShare
-    case taskNeedsAnAnswer
     case replaceStoppedByAFullDisk
 
     // MARK: - Computed properties

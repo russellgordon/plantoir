@@ -472,7 +472,8 @@ final class OneRedMarkTests: XCTestCase {
     /// after the red mark (`problemMarks.resultLine`, ruling 278.4).
     func testAnOutcomeThatWentWrongWearsTheMark() throws {
         let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
-        XCTAssertTrue(panel.contains("EndedBadlyLine(words: \"Something went wrong\")"))
+        XCTAssertTrue(panel.contains("EndedBadlyLine(words: DeployWithNoSheetWording.title)"))
+        XCTAssertEqual(DeployWithNoSheetWording.title, "Something went wrong")
         let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
         XCTAssertTrue(console.contains("EndedBadlyLine(words: \"Failed (exit \\(exitCode))\")"))
         let rules: [String: Any] = try SharedRulesContractTests.section("problemMarks")

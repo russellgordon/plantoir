@@ -6,6 +6,23 @@ import Foundation
 /// question by its id and never by its words.
 nonisolated struct NamedQuestion: Equatable, Identifiable {
 
+    // MARK: - Types
+
+    /// What answers a question.
+    enum AnsweredIn: Equatable {
+        /// The website address sheet.
+        case websiteAddressSheet
+        /// The sheet, or the step of a share's sheet, for a token, an Account
+        /// ID, a taken repository name, or the plans' username and password.
+        case credentialSheet
+        /// The step of a share's sheet with the two tables.
+        case theFilesOfUnitPlans
+        /// The answers a new course was given before its script began.
+        case settings
+        /// No sheet: the run is stopped, because nobody could answer.
+        case nothing
+    }
+
     // MARK: - Stored properties
 
     static let markerPrefix: String = "PLANTOIR_QUESTION:"
@@ -28,6 +45,18 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
     static let unitPlanUsername: String = "unitPlanUsername"
     static let unitPlanPassword: String = "unitPlanPassword"
 
+    /// The tokens, and the Account ID a Cloudflare token cannot say.
+    static let netlifyToken: String = "netlifyToken"
+    static let cloudflareToken: String = "cloudflareToken"
+    static let githubToken: String = "githubToken"
+    static let cloudflareAccountID: String = "cloudflareAccountID"
+
+    /// "Share these files?", asked once the two lists have been printed.
+    static let unitPlanLists: String = "unitPlanLists"
+
+    /// Each question of a new course's settings.
+    static let newCourseSettings: String = "newCourseSettings"
+
     /// The question's id in the contract.
     let name: String
 
@@ -44,9 +73,36 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
         return asking
     }
 
+    /// What the script would take if the teacher simply agreed, which the
+    /// sheet's box starts with; empty when it offered nothing.
+    var suggested: String {
+        return facts["suggested"] ?? ""
+    }
+
+    /// Where the question is answered, by its id and never by its words
+    /// (`scriptQuestions.questions`, `answeredBy`).
+    var answeredIn: AnsweredIn {
+        switch name {
+        case NamedQuestion.siteName, NamedQuestion.siteNameConflict:
+            return .websiteAddressSheet
+        case NamedQuestion.netlifyToken, NamedQuestion.cloudflareToken, NamedQuestion.githubToken,
+             NamedQuestion.cloudflareAccountID, NamedQuestion.repositoryNameConflict,
+             NamedQuestion.unitPlanUsername, NamedQuestion.unitPlanPassword:
+            return .credentialSheet
+        case NamedQuestion.unitPlanLists:
+            return .theFilesOfUnitPlans
+        case NamedQuestion.newCourseSettings:
+            return .settings
+        default:
+            // The last name too: it is asked before a run starts, never
+            // during one (ruling 318.1).
+            return .nothing
+        }
+    }
+
     /// Whether the website address sheet asks it.
     var asksForAWebsiteAddress: Bool {
-        return name == NamedQuestion.siteName || name == NamedQuestion.siteNameConflict
+        return answeredIn == .websiteAddressSheet
     }
 
     // MARK: - Functions
@@ -84,4 +140,21 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
         }
         return nil
     }
+}
+
+/// What a deploy's panel says when the deploy stopped at a question Plantoir
+/// has no sheet for (`scriptQuestions.deployWithNoSheet`, rulings 317 and
+/// 318.4). `NoInputBoxTests` compares each word with the contract.
+nonisolated enum DeployWithNoSheetWording {
+
+    // MARK: - Stored properties
+
+    static let title: String = "Something went wrong"
+
+    /// A paragraph each.
+    static let says: [String] = [
+        "The deploy stopped at a question that Plantoir could not show you.",
+        "This is most likely a fault in Plantoir, not something you did.",
+        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…",
+    ]
 }

@@ -178,42 +178,6 @@ struct PlanShareCredentialStep: View {
     }
 }
 
-/// A step for any other question the launcher asks. None is expected of a
-/// share.
-struct PlanSharePlainQuestionStep: View {
-
-    // MARK: - Stored properties
-
-    let planRunner: PlanShareRunner
-
-    // MARK: - Body
-
-    var body: some View {
-        @Bindable var planRunner = planRunner
-        VStack(alignment: .leading, spacing: 16) {
-            PlanShareStepHeading(
-                question: "Input required", explanation: planRunner.runner.pendingQuestion, identifier: "planSharePlainQuestion"
-            )
-            TextField("Your answer", text: $planRunner.typedAnswer)
-                .borderedTextField()
-                .frame(maxWidth: 460)
-                .accessibilityIdentifier("taskAnswerField")
-            Spacer(minLength: 0)
-            HStack {
-                DialogHelpButton(.sharePlan)
-                Button("Cancel", role: .cancel) {
-                    planRunner.cancelAtAQuestion()
-                }
-                .keyboardShortcut(.cancelAction)
-                Spacer()
-                Button("Send") {
-                    planRunner.sendTheAnswer(planRunner.typedAnswer)
-                }
-            }
-        }
-    }
-}
-
 /// A step that asks with its facts as rows: "Share without a password?", and
 /// "Share the plans again with the new password?" (#833, #834).
 struct PlanShareQuestionStep: View {
