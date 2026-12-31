@@ -51,7 +51,7 @@ On Cloudflare Pages or GitHub Pages, a section can get a second website in the s
 
 ## Your last name
 
-Plantoir asks for your last name before the first deploy that gives a website its name. It makes the address one that students and families recognise, and keeps it apart from other teachers' websites for the same subject. Plantoir asks once for a working folder, and keeps the answer on this computer.
+Plantoir asks for your last name before the first deploy that gives a website its name. It makes the address one that students and families recognise, and keeps it apart from other teachers' websites for the same subject. Plantoir asks this once for each working folder, and keeps the answer on this computer.
 
 - For Netlify, the {{control:websiteAddressSheetLastNameField}} field is in the {{sheet}} that asks for the address.
 - For Cloudflare Pages or GitHub Pages, a {{sheet}} titled {{control:lastNameSheetTitle}} asks for it alone. Type it and press {{control:websiteAddressSheetDeployButton}}.

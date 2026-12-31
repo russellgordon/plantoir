@@ -80,7 +80,7 @@ alt: The Deploying part of a course's settings, with Deploy to set to GitHub Pag
 ## Deploy for the first time
 
 1. Select the section and press {{control:deployButton}}.
-2. If a {{sheet}} titled {{control:lastNameSheetTitle}} opens, type your last name. Then press {{control:websiteAddressSheetDeployButton}}. Plantoir asks once for a working folder, before the deploy starts. It uses the name in the addresses of your class websites.
+2. If a {{sheet}} titled {{control:lastNameSheetTitle}} opens, type your last name. Then press {{control:websiteAddressSheetDeployButton}}. Plantoir asks this once for each working folder, before the deploy starts. It uses the name in the addresses of your class websites.
 3. Wait while Plantoir makes the website and sends it. Plantoir then waits for GitHub to put the new version up, which takes about a minute. When that is done, the window says that your website is live, and shows the address as a link. That address is the one to give your class.
 
 Plantoir names the website and does not ask you about the name, with one exception. If your GitHub account already has a repository of that name, a {{sheet}} titled {{say:shared-rules#githubPages.nameTaken.sheet.title}} opens. The next name is already filled in, such as the same name ending in `-2`. Keep it or type another. Then press {{control:websiteAddressSheetUseButton}}. Plantoir never changes a repository that it did not make.
