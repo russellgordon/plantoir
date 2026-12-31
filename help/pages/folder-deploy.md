@@ -25,7 +25,7 @@ keywords:
 - no account
 description: Deploy a course's sections into a folder on this {{machine}}, then upload that folder to your school's web space yourself.
 ---
-If your school gives you web space, a course can deploy into a folder on this {{machine}}. You then upload the folder to that web space in whatever way you normally do. Plantoir does not upload it, and you need no account with Cloudflare, Netlify or GitHub.
+If your school gives you web space, a course can deploy into a folder on this {{machine}}. You then upload the folder to that web space in whatever way you normally do. Plantoir does not upload it, and you need no account with Cloudflare, Netlify, or GitHub.
 
 ## Choose the folder
 
@@ -66,7 +66,7 @@ Uploading does not remove a page you have hidden. Delete that page's file from t
   The same command is {{menu:sectionOpenInBrowser}}, when no preview is showing. To stop, choose {{menu:stopShowingDeployedFolder}}. [Open a section's site in your browser](page:open-in-browser) says more.
 - **A folder has no domain setting.** The address is whatever your school's web space gives it.
 - **A deploy to a folder can be scheduled without a first deploy by hand.** See [Schedule a deploy for later](page:schedule-deploy).
-- **A folder can be a second place.** A course that deploys to Cloudflare Pages, Netlify or GitHub Pages can also deploy to a folder. See [Choose where a section deploys](page:destinations).
+- **A folder can be a second place.** A course that deploys to Cloudflare Pages, Netlify, or GitHub Pages can also deploy to a folder. See [Choose where a section deploys](page:destinations).
 
 ## If it does not work
 

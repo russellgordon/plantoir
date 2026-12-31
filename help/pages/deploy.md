@@ -51,7 +51,7 @@ To stop deploys without being asked, tick {{control:stopQuestionDontAskAgain}} i
 {{/windows}}
 
 5. Read the result when the window says the deploy is done.
-   - For Netlify, Cloudflare Pages or GitHub Pages, it says that your website is live, and shows the website's address as a link.
+   - For Netlify, Cloudflare Pages, or GitHub Pages, it says that your website is live, and shows the website's address as a link.
    - For GitHub Pages, a line may show under the address. It says that a page opened shortly before the deploy may show its old version for up to 10 minutes. It does not show after a section's first deploy.
    - For a folder on this {{machine}}, it says so, and has two buttons: {{control:deployedFolderOpenInBrowser}} and {{control:showInFinder}}.
    - For a course that deploys to more than one place, it shows a link or those buttons for each.
@@ -61,9 +61,9 @@ alt: A finished deploy in the section's window, with the website's address shown
 
 6. Click the address to open the website and check it. For a folder, press {{control:deployedFolderOpenInBrowser}}. See [Deploy to a folder for your school's web space](page:folder-deploy).
 
-## Before the first deploy to Cloudflare Pages, Netlify or GitHub Pages
+## Before the first deploy to Cloudflare Pages, Netlify, or GitHub Pages
 
-A deploy to Cloudflare Pages, Netlify or GitHub Pages needs your account with that service. You set the account up once, in Plantoir's settings, and every course uses it. A deploy never stops part way to ask for it. If the service refuses the token while a deploy is starting, the deploy stops and the window says what to add.
+A deploy to Cloudflare Pages, Netlify, or GitHub Pages needs your account with that service. You set the account up once, in Plantoir's settings, and every course uses it. A deploy never stops part way to ask for it. If the service refuses the token while a deploy is starting, the deploy stops and the window says what to add.
 
 Until the account is set up, {{control:deployButton}} is greyed. A banner above the section's website says what is missing, and its {{control:openSettings}} button opens the {{control:plantoirSettingsDeployingPane}} pane. These pages take you through it:
 
@@ -95,12 +95,12 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 
 Choose {{menu:editUndo}}, which names the deploy while it is the last thing you did. The website goes back to what it showed before that deploy. Your pages in the course do not change.
 
-- On Cloudflare Pages, Netlify or GitHub Pages, Undo needs the internet and your token, because the website is changed at the service. When either is missing, the command is greyed and a line under it says why.
+- On Cloudflare Pages, Netlify, or GitHub Pages, Undo needs the internet and your token, because the website is changed at the service. When either is missing, the command is greyed and a line under it says why.
 - Netlify keeps an earlier website for a limited time. After that the command is greyed, with this reason:
   {{say:shared-rules#undo.deployStep.words.undoGreyedTooOld}}
 - If the website has been deployed again since, Plantoir changes nothing and says so.
 - On GitHub Pages, Undo also needs the earlier website, which Plantoir keeps on this {{machine}}.
-- On Cloudflare Pages, Netlify or GitHub Pages, a first deploy that is taken back leaves one page at the same address. It says the class website is not available.
+- On Cloudflare Pages, Netlify, or GitHub Pages, a first deploy that is taken back leaves one page at the same address. It says the class website is not available.
 - On Cloudflare Pages, a page that Undo took away may still open at its own address for a while.
 - For a folder, Undo puts the folder back as it was before the deploy, and needs no internet. If you had uploaded the folder to your web space, upload it again.
 

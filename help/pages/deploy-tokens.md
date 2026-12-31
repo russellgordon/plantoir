@@ -30,9 +30,9 @@ keywords:
 - connected
 - not set up
 - check again
-description: Add the token that lets Plantoir deploy to your Netlify, Cloudflare or GitHub account, see whether it still works, change it, or remove it.
+description: Add the token that lets Plantoir deploy to your Netlify, Cloudflare, or GitHub account, see whether it still works, change it, or remove it.
 ---
-A token is what lets Plantoir deploy to your Netlify, Cloudflare or GitHub account. You add it once, in Plantoir's settings, and it is saved on this {{machine}}. This page says how to add a token, how to see whether it still works, and how to change or remove it.
+A token is what lets Plantoir deploy to your Netlify, Cloudflare, or GitHub account. You add it once, in Plantoir's settings, and it is saved on this {{machine}}. This page says how to add a token, how to see whether it still works, and how to change or remove it.
 
 ## See your tokens
 
@@ -42,7 +42,7 @@ A token is what lets Plantoir deploy to your Netlify, Cloudflare or GitHub accou
 {{picture:deploy-tokens-1}}
 alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages part and the Netlify part each have a Token row and a status line.
 
-The pane has three parts: {{control:deployToCloudflarePages}}, {{control:deployTokensNetlifySection}} and {{control:deployToGitHubPages}}. Each has a row named {{control:deployTokensTokenRow}}.
+The pane has three parts: {{control:deployToCloudflarePages}}, {{control:deployTokensNetlifySection}}, and {{control:deployToGitHubPages}}. Each has a row named {{control:deployTokensTokenRow}}.
 
 - **With no token saved**, the row says none is there yet, and the part has one button, {{control:deployTokensAddToken}}.
 - **With a token saved**, the row shows dots in place of the token. The part has two buttons, {{control:deployTokensRemoveToken}} and {{control:deployTokensChangeToken}}. A status line under them says whether the token works.

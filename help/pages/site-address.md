@@ -55,7 +55,7 @@ The first time a new website is being named, a {{sheet}} titled {{control:teache
 1. Type your surname in the {{control:teacherSurnameSheetSurnameField}} field, using letters only.
 2. Press {{control:credentialSheetContinueButton}}. The deploy carries on.
 
-Plantoir asks once for a working folder, and keeps the answer on this computer. The question comes up for Netlify, Cloudflare Pages and GitHub Pages alike. The surname makes the address one that students and families recognise, and keeps it apart from other teachers' websites for the same subject.
+Plantoir asks once for a working folder, and keeps the answer on this computer. The question comes up for Netlify, Cloudflare Pages, and GitHub Pages alike. The surname makes the address one that students and families recognise, and keeps it apart from other teachers' websites for the same subject.
 
 ## Netlify asks you to confirm the name
 

@@ -27,7 +27,7 @@ keywords:
 - school domain
 - account
 - not set up
-description: Choose whether a course deploys to Cloudflare Pages, Netlify, GitHub Pages or a folder on this {{machine}}. Add a second place, or use a domain of your own.
+description: Choose whether a course deploys to Cloudflare Pages, Netlify, GitHub Pages, or a folder on this {{machine}}. Add a second place, or use a domain of your own.
 ---
 A course's sections can deploy to Cloudflare Pages, to Netlify, to GitHub Pages, or to a folder on this {{machine}}. You choose once for the course, in its settings, and every section of the course deploys there.
 
@@ -46,7 +46,7 @@ A course's sections can deploy to Cloudflare Pages, to Netlify, to GitHub Pages,
 
 1. In the sidebar, select the course. Its settings show.
 2. Find the {{control:deployingPart}} part, and open {{control:deployingPartDeployTo}}.
-3. Choose {{control:deployToCloudflarePages}}, {{control:deployToNetlify}}, {{control:deployToGitHubPages}} or {{control:deployToAFolderOnThisMac}}. What the choice needs appears under it:
+3. Choose {{control:deployToCloudflarePages}}, {{control:deployToNetlify}}, {{control:deployToGitHubPages}}, or {{control:deployToAFolderOnThisMac}}. What the choice needs appears under it:
    - For Cloudflare Pages, a row named {{control:deployingPartAccountRow}}.
    - For Netlify, the same row, and a note about its free plan.
    - For GitHub Pages, a grey line about who can see the website's files, and the same row.
@@ -59,7 +59,7 @@ The next deploy of each section goes to the place you chose.
 
 ## The Account row
 
-Plantoir uses one Cloudflare account, one Netlify account and one GitHub account for all your courses. You set each up once, in Plantoir's settings, and never in a course. The **Account** row says whether that is done:
+Plantoir uses one Cloudflare account, one Netlify account, and one GitHub account for all your courses. You set each up once, in Plantoir's settings, and never in a course. The **Account** row says whether that is done:
 
 - **Connected.** The row names the service and says it is connected. Sections of this course can deploy there.
 - **{{control:deployingPartAccountIDNotSetYet}}.** Something a deploy needs is missing, or the service refused your token. {{control:deployButton}} is greyed for the course's sections until it is put right.
@@ -68,7 +68,7 @@ For a moment the row may say neither, until Plantoir knows.
 
 Press {{control:openSettings}} at the end of the row to open the {{control:plantoirSettingsDeployingPane}} pane of Plantoir's settings. The button beside the row's name, drawn as an i in a circle, explains the row.
 
-[Put your site online with Cloudflare Pages](page:cloudflare), [Set up Netlify](page:netlify) and [Deploy to GitHub Pages](page:github-pages) say how to set an account up. A folder has no account, and no such row.
+[Put your site online with Cloudflare Pages](page:cloudflare), [Set up Netlify](page:netlify), and [Deploy to GitHub Pages](page:github-pages) say how to set an account up. A folder has no account, and no such row.
 
 The {{control:newCourseOrClub}} {{sheet}} has the same choices of place, without the Account row.
 
@@ -76,7 +76,7 @@ The {{control:newCourseOrClub}} {{sheet}} has the same choices of place, without
 
 Under {{control:deployingPartAlsoDeployTo}} there is one switch for each place other than the one you chose above. Most teachers leave them off.
 
-1. Turn on a switch. What that place needs appears under it: the {{control:deployingPartAccountRow}} row for Cloudflare Pages, Netlify or GitHub Pages, or the folder.
+1. Turn on a switch. What that place needs appears under it: the {{control:deployingPartAccountRow}} row for Cloudflare Pages, Netlify, or GitHub Pages, or the folder.
 2. For a folder, choose it.
 
 A deploy then sends the website to each place, one after another. If one of them cannot be reached, the others still receive it. The finished deploy lists each place that received the website.
