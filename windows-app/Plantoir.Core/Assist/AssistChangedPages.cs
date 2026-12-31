@@ -60,6 +60,12 @@ public sealed class AssistChangedPages
         (false, _) => AssistWording.PagesAreNowHidden(Rows.Count),
     };
 
+    /// <summary>
+    /// The answer when a whole unit or a day's class was asked for: the one page
+    /// by name, else that request's own sentence (ruling 321.1).
+    /// </summary>
+    public string Sentence(bool publishing, string whenSeveral) => Rows.Count == 1 ? Sentence(publishing) : whenSeveral;
+
     /// <summary>The rows to draw as they travel in <c>_meta</c> (<see cref="AssistToolAnswer.ChangedPagesKey"/>).</summary>
     public JsonArray ToJson()
     {

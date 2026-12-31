@@ -2403,15 +2403,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // The DAY that was settled on, never the word that was sent. A
             // caller saying "tomorrow" would otherwise be told "Published the
             // class on tomorrow", which is not a date anybody can check
-            // against their timetable a week later.
+            // against their timetable a week later. In the course's noun (#1027
+            // review 3, M1), counting the day's classes this published (ruling
+            // 223.13): the mac's publishedTheClassesOn(count:noun:).
+            string ofTheDay = workspace.NounForCourse(course) == ClassNoun.Meeting
+                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
+                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day));
+            // An assistant that published one page names it instead (ruling
+            // 321.1); the menu, where the day was chosen, still gives the day.
+            if (!workspace.SpeaksFromTheMenu && result.PagesChanged is { } written)
+                ofTheDay = written.Sentence(publishing: true, whenSeveral: ofTheDay);
             return WithThePagesChanged(result.PagesChanged, WithTheFrontPage(result.FrontPageStillShows, Saying(result.AnotherProgramChangedAPage, result.Succeeded
-                // In the course's noun (#1027 review 3, M1), counting the day's
-                // classes this published (ruling 223.13): the mac's
-                // publishedTheClassesOn(count:noun:).
-                ? Answering(workspace.NounForCourse(course) == ClassNoun.Meeting
-                                ? AssistWording.PublishedTheClassesOnForAMeeting(result.NamedPagesChanged, DateText.Iso(day))
-                                : AssistWording.PublishedTheClassesOn(result.NamedPagesChanged, DateText.Iso(day)),
-                            text.ToString())
+                ? Answering(ofTheDay, text.ToString())
                 : Answering(text.ToString()))));
         }
         // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.

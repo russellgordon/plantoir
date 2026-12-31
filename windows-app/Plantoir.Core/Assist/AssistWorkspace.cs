@@ -2707,7 +2707,9 @@ public sealed partial class AssistWorkspace
         raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
 
         string unitName = $"{course.Configuration.UnitWord} {unit}";
-        string summary = (publishing ? AssistWording.AWholeUnitWasPublished(unitName) : AssistWording.AWholeUnitWasHidden(unitName)) +
+        string ofTheUnit = publishing ? AssistWording.AWholeUnitWasPublished(unitName) : AssistWording.AWholeUnitWasHidden(unitName);
+        // An assistant names the one page (ruling 321.1); the menu keeps the unit's own sentence.
+        string summary = (SpeaksFromTheMenu ? ofTheUnit : ThePagesChanged(course, pagesWritten).Sentence(publishing, whenSeveral: ofTheUnit)) +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)

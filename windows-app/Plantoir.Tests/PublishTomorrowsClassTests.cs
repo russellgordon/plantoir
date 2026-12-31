@@ -158,20 +158,17 @@ public class PublishTomorrowsClassTests : IDisposable
     }
 
     /// <summary>
-    /// The teacher is told the DAY, not the word that was sent.
-    /// </summary>
-    /// <remarks>
+    /// The teacher is told the PAGE (ruling 321.1), not the word that was sent:
     /// "Published the class on tomorrow" is not a sentence anybody can check
-    /// against their timetable a week later, which is exactly when a report
-    /// about the wrong class going up gets read.
-    /// </remarks>
+    /// a week later.
+    /// </summary>
     [Fact]
-    public async Task WhatItSaysAfterwardsNamesTheDay()
+    public async Task WhatItSaysAfterwardsNamesThePage()
     {
         var answer = await Tools().PublishClassOn(
             "ICS3U", 1, "tomorrow", new Progress<ProgressNotificationValue>(_ => { }), default);
 
-        Assert.Contains("Published the class on 2026-09-09.", answer.Summary());
+        Assert.Equal("Published “Unit 1, Day 2”.", answer.Summary());
     }
 
     /// <summary>

@@ -77,13 +77,22 @@ public sealed class AssistChangedPagesTests : IDisposable
     public void EveryCaseIsTheContracts()
     {
         JsonArray cases = Rule["cases"]!.AsArray();
-        Assert.Equal(5, cases.Count);
+        Assert.Equal(10, cases.Count);
         foreach (JsonNode? item in cases)
         {
             string name = item!["name"]!.ToString();
             var pages = new AssistChangedPages(item["pages"]!.AsArray().Select(page => new AssistChangedPages.Page(
                 page!["title"]!.ToString(), page["folder"]!.ToString(), page["becauseLinked"]!.GetValue<bool>())));
-            Assert.True(item["expectSentence"]!.ToString() == pages.Sentence(publishing: item["change"]!.ToString() == "published"), name);
+            bool publishing = item["change"]!.ToString() == "published";
+            string said = item["asked"]?.ToString() switch
+            {
+                null => pages.Sentence(publishing),
+                "unit" => pages.Sentence(publishing, whenSeveral: publishing
+                    ? AssistWording.AWholeUnitWasPublished("Unit 4") : AssistWording.AWholeUnitWasHidden("Unit 4")),
+                "day" => pages.Sentence(publishing, whenSeveral: AssistWording.PublishedTheClassesOn(1, "2026-09-14")),
+                string other => throw new Xunit.Sdk.XunitException($"{name}: asked \"{other}\" is not known here"),
+            };
+            Assert.True(item["expectSentence"]!.ToString() == said, $"{name}: {said}");
             Assert.True(item["expectRows"]!.AsArray().Select(row => $"{row![0]}|{row[1]}").SequenceEqual(Cells(pages.RowsToShow)),
                 $"{name}: {string.Join("; ", Cells(pages.RowsToShow))}");
         }
@@ -121,6 +130,31 @@ public sealed class AssistChangedPagesTests : IDisposable
             "---\npublish: false\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
         AssistToolAnswer answer = Read(await Tools().PublishPages(Code, 1, NoProgress, default, ["Unit 1"], preview: false));
         Assert.Equal(DaysOneToThree, Cells(answer.ChangedPages));
+    }
+
+    /// <summary>
+    /// A whole unit or a day's class that wrote one page names it (ruling
+    /// 321.1), by the pages written and never the classes. The Section menu
+    /// keeps its own sentence. MUST FAIL with the unit named, or the date given,
+    /// for one page.
+    /// </summary>
+    [Fact]
+    public async Task AUnitOrADayWithOnePageNamesThePage()
+    {
+        PlantoirTools tools = Tools();
+        AssistToolAnswer day = Read(await tools.PublishClassOn(Code, 1, "2026-09-10", NoProgress, default, preview: false));
+        Assert.Equal("Published “Unit 1, Day 2”.", day.Summary);
+        AssistToolAnswer hidden = Read(await tools.UnpublishPages(Code, 1, NoProgress, default, ["Unit 1"]));
+        Assert.Equal("“Unit 1, Day 2” is now hidden.", hidden.Summary);
+        AssistToolAnswer withALink = Read(await tools.PublishClassOn(Code, 1, "2026-09-08", NoProgress, default, preview: false));
+        Assert.Equal("Published the class on 2026-09-08.", withALink.Summary);
+        await tools.PublishPages(Code, 1, NoProgress, default, ["Unit 1, Day 3"], preview: false);
+        AssistToolAnswer unit = Read(await tools.PublishPages(Code, 1, NoProgress, default, ["Unit 1"], preview: false));
+        Assert.Equal("Published “Unit 1, Day 2”.", unit.Summary);
+        Assert.Empty(unit.ChangedPages);
+        await tools.UnpublishPages(Code, 1, NoProgress, default, ["Unit 1, Day 3"]);
+        AssistToolAnswer menu = Read(await Tools(AssistSurface.Menu).PublishClassOn(Code, 1, "2026-09-14", NoProgress, default, preview: false));
+        Assert.Equal("Published the class on 2026-09-14.", menu.Summary);
     }
 
     /// <summary>The Section menu showed its table before Go, so its answer counts and carries none.</summary>
