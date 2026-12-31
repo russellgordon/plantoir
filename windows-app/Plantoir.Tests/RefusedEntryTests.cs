@@ -31,6 +31,7 @@ public sealed class RefusedEntryTests
             ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
             ["Pasting a token, and the other answers that sheet asks for"] = ("DeployTokenRows.cs", "new RefusedEntry(box, null)"),
             ["Deploying: a section's website address"] = ("WebsiteAddressField.cs", "new RefusedEntry(_box, sentenceId: null)"),
+            ["Sharing unit plans: the password for them"] = ("PlanShareDialog.cs", "new RefusedEntry(password, \"planSharePasswordProblem\")"),
         };
 
     private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
@@ -69,6 +70,7 @@ public sealed class RefusedEntryTests
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));
         Assert.Contains("_entry.Show(problem);", Source("WebsiteAddressField.cs"));
+        Assert.Contains("passwordEntry.Show(found is { } wrong ? string.Join(\"\\n\", PlanPasswordCheck.Words(wrong)) : null);", Source("PlanShareDialog.cs"));
         Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
         Assert.Contains("entry.Show(WhyItWaits() is null ? SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
     }

@@ -4305,7 +4305,8 @@
    },
    "windows": {
     "label": "Enter Your Last Name",
-    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading"
+    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingSteps.cs"
    }
   },
   "sharePlanUsernameAndPasswordTitle": {
@@ -4315,7 +4316,8 @@
    },
    "windows": {
     "label": "Choose a Username and Password for These Plans",
-    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading"
+    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingSteps.cs"
    }
   },
   "sharePlanNotNow": {
