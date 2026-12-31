@@ -22,15 +22,13 @@ public class HelpMenuWordsTests
 
     /// <summary>
     /// The names a page shows a PC's teacher although Windows has no such menu
-    /// item, so that the page has a hole there. <c>quitting.md</c> names Quit
-    /// Plantoir outside a <c>{{mac}}</c> run; Windows' own sentence for it is
-    /// ruled ("To quit Plantoir, close its last window.", #886) and
-    /// <c>build_help.py --release-windows</c> refuses the page until it is
-    /// written. Whoever writes it takes the name out of here. A name only Mac
-    /// readers see never belongs here (#1209): which those are is read from the pages.
+    /// item, so that the page has a hole there. None now: <c>quitting.md</c>
+    /// names Quit Plantoir only in a <c>{{mac}}</c> run, and says Windows' own
+    /// ruled sentence ("To quit Plantoir, close its last window.", #886,
+    /// ruling 220.15) in a <c>{{windows}}</c> run. A name only Mac readers
+    /// see never belongs here (#1209): which those are is read from the pages.
     /// </summary>
-    private static readonly string[] OwedByHelp =
-        ["plantoirQuitPlantoir"];
+    private static readonly string[] OwedByHelp = [];
 
     private static readonly string HelpFolder = Path.Combine(ContractLoader.RepositoryRoot, "help");
 

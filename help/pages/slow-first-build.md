@@ -25,7 +25,10 @@ The first preview on a {{machine}} takes a couple of minutes, because Plantoir s
 
 ## How to tell it is working
 
-While Plantoir works, the section's window shows a line that says what is happening now. The line changes with each step. For a preview, the lines are, in order:
+While Plantoir works, the section's window shows a line that says what is happening now. The line changes with each step.
+
+{{mac}}
+For a preview, the lines are, in order:
 
 - {{say:app-rules#milestones.preview[0].label ~ Getting this Mac ready…}}
 - {{say:app-rules#milestones.preview[1].label ~ Building your website builder…}}
@@ -37,11 +40,24 @@ While Plantoir works, the section's window shows a line that says what is happen
 - {{say:app-rules#milestones.preview[7].label ~ Opening the preview…}}
 
 The first two appear only when that part is needed.
+{{/mac}}
+
+{{windows}}
+For a preview, the first line says that Plantoir is getting things ready. The lines after it are, in order:
+
+- {{say:app-rules#milestones.preview[3].label ~ Gathering your content…}}
+- {{say:app-rules#milestones.preview[4].label ~ Applying your settings…}}
+- {{say:app-rules#milestones.preview[5].label ~ Preparing components…}}
+- {{say:app-rules#milestones.preview[6].label ~ Building your site…}}
+- {{say:app-rules#milestones.preview[7].label ~ Opening the preview…}}
+
+A step that is not needed is passed over.
+{{/windows}}
 
 {{picture:slow-first-build-1}}
 alt: The section's window while a first preview is made, with the line that says what is happening now.
 
-The window also counts the seconds while it is still working, so you can see that it has not stopped. When the work can be cancelled, there is a {{control:progressViewCancelButton}} button.
+When a step has been quiet for a few seconds, the line counts the seconds, so you can see that Plantoir has not stopped. When the work can be cancelled, there is a {{control:progressViewCancelButton}} button.
 
 ## Why might this take a while?
 
@@ -54,10 +70,18 @@ The link {{control:progressViewWhyMightThisTakeAWhileLink}} is in the window whe
 
 ## When the wait comes
 
+{{mac}}
 - **The first time on a {{machine}}.** When you first open Plantoir, it starts getting the {{machine}} ready while you choose a folder and make a course. One line at the foot of the sidebar says so:
   {{say:app-rules#builderWarmUp.wording.statusLine}}
   You can carry on working. If you preview before that has finished, the preview waits for it. If the {{machine}} was offline, the work is done at the first preview instead.
 - **After an update.** The first preview after Plantoir updates can be slow again, once.
+{{/mac}}
+
+{{windows}}
+- **The first preview on a {{machine}}.** Nothing is got ready beforehand, so the wait comes when you first press Preview.
+- **After an update.** The first time Plantoir opens after an update, it copies what it needs into your working folder. A notice says so, and Preview and Deploy are greyed until the copy is done. That can take a minute or two.
+{{/windows}}
+
 - **A course with Swift programs students can run.** The first time, Plantoir downloads what it needs to make them. The download is large. It takes a few minutes and needs the internet. See [Code students can run](page:code).
 - **A working folder that was only now opened.** A notice says Plantoir is getting the folder ready, and that Preview and Deploy will work in a moment.
 
