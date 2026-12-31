@@ -8846,12 +8846,12 @@
     ]
   },
   "pagesAnAssistantChanged": {
-    "note": "GitHub #1001, ruling 304.11: \"use a table for listing pages\". After Plantoir's own assistant publishes or hides pages, every page is named. One page is named in the sentence. More than one is counted in the sentence, with a table of the pages under it, in the assistant's window. An outside assistant (Claude, Codex, GitHub Copilot) reads text and draws its own answer; the Section menu showed its table before Go and only counts. Run by AssistChangedPagesTests on each computer.",
+    "note": "GitHub #1001, rulings 304.11 and 321.1: \"use a table for listing pages\". After Plantoir's own assistant publishes or hides pages, every page is named. One page is named in the sentence. More than one is counted in the sentence, with a table of the pages under it, in the assistant's window. An outside assistant (Claude, Codex, GitHub Copilot) reads text and draws its own answer; the Section menu showed its table before Go and only counts. Run by AssistChangedPagesTests on each computer.",
     "rule": [
       "The columns are assist-wording.json -> wording.menuPlanPageColumn and menuPlanFolderColumn. Folder is written as the menu's plan table writes it: from the course folder, the course's code for a page at its root.",
       "Only the pages that were written are listed. A page whose settings had no room for the change is named in the sentence that says so.",
       "The pages asked for come first, then the pages that links led to. Each part is in the order the Finder sorts names, and two pages of one name are in the order of their folders.",
-      "The sentence is publishedThePage or thePageIsNowHidden for one page, and pagesArePublished or pagesAreNowHidden for more. A whole unit keeps aWholeUnitWasPublished or aWholeUnitWasHidden, and a day's class publishedTheClassesOn; the table goes under those too.",
+      "The sentence is publishedThePage or thePageIsNowHidden for one page, and pagesArePublished or pagesAreNowHidden for more. A whole unit or a day's class that wrote one page says the same as that page asked for alone, in place of its own sentence, so no date is given (ruling 321.1). Pages written are counted, never classes. With more, a whole unit says aWholeUnitWasPublished or aWholeUnitWasHidden, and a day's class publishedTheClassesOn, with the table under it. A case's `asked` says which was asked for: \"unit\" is Unit 4, \"day\" is 2026-09-14, and none is the pages by name.",
       "No table for one page."
     ],
     "mostRowsShown": {
@@ -8973,6 +8973,104 @@
           [
             "Notes",
             "Tutorials"
+          ]
+        ]
+      },
+      {
+        "name": "a whole unit published, one page: the page is named",
+        "change": "published",
+        "asked": "unit",
+        "pages": [
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Published “Unit 4, Day 1”.",
+        "expectRows": []
+      },
+      {
+        "name": "a whole unit hidden, one page: the page is named",
+        "change": "hidden",
+        "asked": "unit",
+        "pages": [
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "“Unit 4, Day 1” is now hidden.",
+        "expectRows": []
+      },
+      {
+        "name": "a whole unit published, two pages: the unit is named",
+        "change": "published",
+        "asked": "unit",
+        "pages": [
+          {
+            "title": "Unit 4, Day 1",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          },
+          {
+            "title": "Unit 4, Day 2",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Unit 4 was published.",
+        "expectRows": [
+          [
+            "Unit 4, Day 1",
+            "section1/All Classes"
+          ],
+          [
+            "Unit 4, Day 2",
+            "section1/All Classes"
+          ]
+        ]
+      },
+      {
+        "name": "a day's class published, one page: the page is named, with no date",
+        "change": "published",
+        "asked": "day",
+        "pages": [
+          {
+            "title": "Unit 1, Day 3",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          }
+        ],
+        "expectSentence": "Published “Unit 1, Day 3”.",
+        "expectRows": []
+      },
+      {
+        "name": "a day's one class and a page it links to: two pages, so the date is given",
+        "change": "published",
+        "asked": "day",
+        "pages": [
+          {
+            "title": "Unit 1, Day 3",
+            "folder": "section1/All Classes",
+            "becauseLinked": false
+          },
+          {
+            "title": "Parabolas",
+            "folder": "Concepts",
+            "becauseLinked": true
+          }
+        ],
+        "expectSentence": "Published the class on 2026-09-14.",
+        "expectRows": [
+          [
+            "Unit 1, Day 3",
+            "section1/All Classes"
+          ],
+          [
+            "Parabolas",
+            "Concepts"
           ]
         ]
       }
