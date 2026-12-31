@@ -5192,7 +5192,11 @@ for (a course code ending in a zero with no such course here, a run without a ba
 of Settings asked on a terminal) stops there with exit 3; the others are read
 as before, from the app's sheet or from New Course's saved settings. When the
 app comes to settle one before the run, its row moves to `nobody` and the script
-stops there too. In a launcher the line is `name_the_question`, called by
+stops there too. A row with `alreadyHeld` is one whose answer the teacher may
+have given in a sheet before it is asked: the last name and the website address,
+chosen at Deploy (`contracts/shared-rules.json` → `websiteAddress`), and the unit
+plans' password. The app then types it, and the script does not know the
+difference. In a launcher the line is `name_the_question`, called by
 `assert_can_ask`; in Python it is `machine_line.ask`, the only place a script
 calls `input()`. By hand in Terminal nothing changes. The variable is passed on
 to the website builder by name (`docker exec -e`), or `deploy.py`,

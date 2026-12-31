@@ -262,6 +262,7 @@ public sealed partial class SectionDetailView : UserControl
         _window = window;
         _course = course;
         _sectionNumber = sectionNumber;
+        Progress.Website = (course.Code, sectionNumber.ToString());   // whose address a deploy asks for (#1019)
         _leasesRedraw = new RedrawOnce(draw => DispatcherQueue?.TryEnqueue(() => draw()) ?? false, DrawWhatTheLeasesHold);
         // #828: the pointer reaching Deploy has the leases looked at again. The
         // frame's, since a greyed button hears no pointer.

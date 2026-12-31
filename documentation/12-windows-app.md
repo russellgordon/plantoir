@@ -4083,6 +4083,10 @@ adds nothing. **The explanation was the exception until 2026-09-07** — the
 sweep checked title, field label, secrecy, link and steps, and skipped the
 longest thing a teacher reads. Writing this paragraph is what found it; it is
 asserted now.
+Since #1019 the address dialogs are no longer those requests: the run knows the
+question by the name its script prints (`ScriptRunner.NamedQuestion`), and
+`WebsiteAddressDialog` shows `shared-rules.json` → `websiteAddress`
+(`windows-app/notes/win-1019-d-address-during-a-deploy.md`).
 Check the five things nothing pins:
 
 1. The **surname** dialog comes first, and only once. On a second new section

@@ -1373,7 +1373,7 @@
         "name" : "repositoryNameConflict",
         "steps" : [
           "Add a number suffix (such as -2, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
           "Use only lowercase letters, numbers, and hyphens."
         ],
         "title" : "Website Address Already Taken"
@@ -10348,6 +10348,16 @@
       "settings" : "The app types the answers the teacher already chose: the script prints the line and reads the answer.",
       "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
     },
+    "alreadyHeld" : "A row with `alreadyHeld` may be asked when the app holds its answer from a sheet the teacher has already filled in. The app then types it, once, and shows nothing. Asked again in the same run, or with nothing held, the teacher is asked in the sheet its row names; a row that names none for that moment is a question with no sheet (deployWithNoSheet). The script does not know the difference.",
+    "deployWithNoSheet" : {
+      "rule" : "Rulings 317 and 318.4 (Russell, 2026-12-30): a DEPLOY that reaches a question the app has no sheet for is stopped, and never waits: an id with no row here, a row nobody answers, or teacherSurname with nothing held, because the last name is asked only before a deploy starts (ruling 318.1). Under the task's title and `title`, the teacher reads `says`, a paragraph each, and the details stay closed (shared-rules.json -> taskDetails.show). A share of unit plans, or a preview, that reaches such a question is stopped too, and has no words of its own for it: not worded. A scheduled deploy, or any deploy with no window, keeps assist-wording.json -> wording.deployNeedsAnAnswer.",
+      "title" : "Something went wrong",
+      "says" : [
+        "The deploy stopped at a question that Plantoir could not show you.",
+        "This is most likely a fault in Plantoir, not something you did.",
+        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"
+      ]
+    },
     "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
     "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
     "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
@@ -10453,7 +10463,8 @@
           "course"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Choose a password for these unit plans (8 to 64 characters)"
+        "asks" : "Choose a password for these unit plans (8 to 64 characters)",
+        "alreadyHeld" : "Typed in the same step as the username (shared-rules.json -> unitPlanning.share.usernameAndPassword). Asked again, that step opens again."
       },
       {
         "id" : "unitPlanLists",
@@ -10473,7 +10484,8 @@
         ],
         "facts" : [],
         "answeredBy" : "sheet",
-        "asks" : "First time setup... what is your last name? (letters only)"
+        "asks" : "First time setup... what is your last name? (letters only)",
+        "alreadyHeld" : "Typed at Deploy, when none is saved, in the website address sheet or in one of its own (shared-rules.json -> websiteAddress.lastName, lastNameOnly), or in a step of the sheet for sharing unit plans (unitPlanning.share.lastNameStep). No sheet asks it once a run has started: with nothing held it is deployWithNoSheet."
       },
       {
         "id" : "siteName",
@@ -10484,7 +10496,8 @@
           "suggested"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Enter Netlify site name [<suggested>]"
+        "asks" : "Enter Netlify site name [<suggested>]",
+        "alreadyHeld" : "Chosen in the website address sheet at Deploy. With nothing held, the website on record was deleted at Netlify, and the sheet is websiteDeleted (shared-rules.json -> websiteAddress.duringADeploy)."
       },
       {
         "id" : "siteNameConflict",
