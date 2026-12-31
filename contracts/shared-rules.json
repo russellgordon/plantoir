@@ -40852,7 +40852,7 @@
       ]
     },
     "sounds": {
-      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. Drums are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays in piano.",
+      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. A percussion clef has a sound of its own (percussion); drum patterns are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays in piano.",
       "names": [
         "acoustic_grand_piano",
         "bright_acoustic_piano",
@@ -40993,6 +40993,10 @@
         "strings": "string_ensemble_1",
         "choir": "choir_aahs"
       },
+      "percussion": {
+        "sound": "woodblock",
+        "rule": "Ruling 305.8 (2026-12-28): a rhythm on a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) PLAYS, on a wood block, unless the teacher names another of the 128 sounds: the voice's own `% sound V:2:`, else the tune's `% sound:`, else `sound`. abcjs plays such a clef on a drum kit that is none of the 128 (program 128), so once the tune is drawn each voice on that clef with no sound named is given a program line of its own, in the tune abcjs holds and never in its text: by the helper when the build asks which sounds a tune needs, and by the site's loader before it plays, with the SAME lines of code (percussionPlaysOn, compared by scripts/test_music.py). needed.cases holds abcjs's answers. Chord symbols over such a rhythm play in piano when no sound is named, as over any other tune."
+      },
       "directive": {
         "program": "%%MIDI program {program}",
         "chordprog": "%%MIDI chordprog {program}",
@@ -41120,6 +41124,73 @@
             "programs": [
               40,
               42
+            ]
+          },
+          {
+            "name": "a rhythm on a percussion clef plays on a wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nB B B B | B2 B2 |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "K:perc is the same clef",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:perc\nB B B B |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "the clef written on the voice's line",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1 clef=perc\nB B B B |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "the tune's sound is named: taiko drum",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\n%%MIDI program 116\n%%MIDI chordprog 116\n%%MIDI bassprog 116\nB B B B |]\n",
+            "programs": [
+              116
+            ]
+          },
+          {
+            "name": "a melody in piano over a rhythm",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+            "programs": [
+              0,
+              115
+            ]
+          },
+          {
+            "name": "only the melody's sound is named: the rhythm keeps its wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\n%%MIDI program 73\nc d e f |\nV:2 clef=perc\nB B B B |\nV:1\n%%MIDI program 73\nc d e f |]\nV:2\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "only the rhythm's sound is named",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+            "programs": [
+              0,
+              116
+            ]
+          },
+          {
+            "name": "voices named inside the line of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nV:1\nV:2 clef=perc\nK:C\n[V:1] c d e f |]\n[V:2] B B B B |]\n",
+            "programs": [
+              0,
+              115
+            ]
+          },
+          {
+            "name": "a clef that changes part of the way through is left on the drum kit",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nc d e f |\n[K:C clef=perc] B B B B |]\n",
+            "programs": [
+              128
             ]
           }
         ]
@@ -41288,9 +41359,13 @@
     },
     "download": {
       "hosts": [
-        "raw.githubusercontent.com"
+        "raw.githubusercontent.com",
+        "plantoir.app",
+        "github.com",
+        "release-assets.githubusercontent.com"
       ],
-      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its address, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its addresses, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "sources": "Ruling 305.9 (2026-12-28): the sounds have the same two more places to come from as GeoGebra (pins -> geogebra -> urls). `bases` is asked in order: the sound set's own page on GitHub, then plantoir.app's mirror, then a release of Plantoir's own repository on GitHub (its download redirects to release-assets.githubusercontent.com, so that host is one of `hosts`). The first file whose SHA-256 is the pin's is used; a place that does not answer, does not have the file, or answers with any other file is passed over, and nothing is said. The build stops only when no place gave the file: `damaged` when any of them answered with something else, else `offline`. A place that did not answer is asked last for the sounds after it, and once no place has answered for a sound the rest are not asked for: a computer with no internet is told so once, not after a wait for each sound.",
       "decoded": "Measured 2026-11-14: all 129 files (319,286,148 bytes) decode in 0.85 s into 11,352 notes, 239,159,247 bytes; every note of acoustic_grand_piano (88) and flute (88) is byte for byte the sound set's own per-note file at the same commit.",
       "names": "abcjs asks for `lead_8_bass_lead`, which the sound set spells `lead_8_bass__lead` (two underscores; measured 2026-11-14: the single-underscore address answers 404). The pin's `file` carries the sound set's spelling and the site carries abcjs's, so that sound plays, as it does not from the sound set's own site.",
       "sizes": "A sound adds 0.62 to 2.25 MB to a site that uses it (decoded notes, median 1.97 MB); piano is 1,971,564 bytes in 88 notes. The kept copy is 0.82 to 3.0 MB (base64)."
@@ -41354,7 +41429,10 @@
               "hidden": false
             }
           ],
-          "carries": false
+          "carries": true,
+          "sounds": [
+            "woodblock"
+          ]
         },
         {
           "name": "a flute tune and a piano tune",
@@ -41429,7 +41507,7 @@
       ]
     },
     "knownLimits": [
-      "Drums are not offered. abcjs reaches its drum kit two ways: through %%MIDI drum lines, which Quartz removes from a page (plan review item 8), and through a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`), whose notes it plays on a drum kit that is none of the 128 pinned sounds. A tune with a percussion clef in any voice is therefore drawn with NO Play button, as `% play: no` draws it.",
+      "Drum patterns are not offered: abcjs reads them from %%MIDI drum lines, which Quartz removes from a page (plan review item 8). A rhythm on a percussion clef plays (sounds.percussion), one sound for every line of the staff: a part for bass drum, snare and cymbal is heard as one instrument. A voice that changes to a percussion clef part of the way through a tune is drawn with NO Play button, as `% play: no` draws it, because abcjs then puts the whole voice on a drum kit no site carries.",
       "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
       "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
       "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",
