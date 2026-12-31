@@ -41,8 +41,9 @@ public sealed class WebsiteCheckPageTests : IDisposable
             .Select(line => JsonNode.Parse(line["PAGE ".Length..])!.AsObject()).ToDictionary(page => page["name"]!.ToString());
 
     /// <summary>Every line the hidden browser's run over <paramref name="pages"/> printed.</summary>
-    /// <param name="opensOnly">The browser is only started and closed, as Plantoir's next preview starts it.</param>
-    private IReadOnlyList<string> Printed(IEnumerable<object> pages, bool opensOnly = false)
+    /// <param name="beingDeleted">A profile's name that WebView2 is still deleting when the check begins.</param>
+    /// <param name="askedForAgain">A profile's name asked for once the check has ended, in the same browser.</param>
+    private IReadOnlyList<string> Printed(IEnumerable<object> pages, string? beingDeleted = null, string? askedForAgain = null)
     {
         Directory.CreateDirectory(_root);
         string list = Path.Combine(_root, "list.json");
@@ -51,7 +52,8 @@ public sealed class WebsiteCheckPageTests : IDisposable
             udf = Path.Combine(_root, "browser"),
             scripts = Path.Combine(ContractLoader.RepositoryRoot, "website-check"),
             pages,
-            opensOnly,
+            beingDeleted,
+            askedForAgain,
         }));
         return GuardProbe.RunWith(new[] { "--website-check", list });
     }
@@ -145,56 +147,53 @@ public sealed class WebsiteCheckPageTests : IDisposable
     }
 
     /// <summary>
-    /// A check deletes the browser profile it made. WebView2 removes the folder as
-    /// its own process ends; what is still open then (on a real PC, a database or
-    /// two of the browser's own) it removes "at all future browser process starts
-    /// until successful"
+    /// A check deletes the browser profile it made: WebView2 refuses the name
+    /// from then on, for as long as its browser runs
     /// (https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2profile.delete).
-    /// So the browser is started again, three times at the most. One that no
-    /// check deleted stays through every start.
-    /// It puts a word of its own before the profile's name (WV2Profile_).
+    /// Its folder is the one Plantoir looks for, and once the browser has ended,
+    /// what is left of it goes with <see cref="WebsiteCheckProfiles.RemoveLeftovers"/>,
+    /// as on the first use of the next session; and a check then opens its page again.
     /// </summary>
     [Fact]
     public void ACheckLeavesNoProfileOnTheDisk()
     {
-        const string name = "a diagram drawn";
-        var printed = Printed(new[] { Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0) });
+        const string name = "a diagram drawn", profile = WebsiteCheckProfiles.Beginning + "1";
+        var page = Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0);
+        var printed = Printed(new[] { page }, askedForAgain: profile);
         Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
+        Assert.Contains("FOLDER " + WebsiteCheckProfiles.FolderBeginning + "1", printed);
+        Assert.Contains("REFUSED " + profile, printed);
         WaitForItsBrowserToEnd(printed);
+
         string browser = Path.Combine(_root, "browser");
-        Assert.NotEmpty(Directory.GetDirectories(browser));
         var left = new List<string>();
-        bool AreGone() => SpinWait.SpinUntil(() =>
+        bool isGone = SpinWait.SpinUntil(() =>
         {
+            // A file another program still holds is left for the next time, so there is a next time here too.
+            WebsiteCheckProfiles.RemoveLeftovers(browser);
             try { left = Directory.GetDirectories(browser, "*" + WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
             catch (IOException) { return false; }   // a folder went while the list was read
             catch (UnauthorizedAccessException) { return false; }   // one is being removed now
             return left.Count == 0;
-        }, TimeSpan.FromSeconds(5));
-        bool isGone = AreGone();
-        for (int start = 0; start < 3 && !isGone; start++)
-        {
-            WaitForItsBrowserToEnd(Printed(Array.Empty<object>(), opensOnly: true));
-            isGone = AreGone();
-        }
+        }, TimeSpan.FromSeconds(30));
         Assert.True(isGone, "left on the disk: " + string.Join(", ", left));
+
+        Assert.Single(Printed(new[] { page }), line => line.StartsWith("PAGE ", StringComparison.Ordinal));
     }
 
     /// <summary>
     /// The first check after Plantoir is opened again begins its names again, and
-    /// the profile of that name may not have gone yet: its pages are opened all the same.
+    /// WebView2 may still be deleting the profile of that name. Here it is, for
+    /// certain: the browser that deletes it is kept open. The check opens its page
+    /// all the same.
     /// </summary>
     [Fact]
     public void TheNextOpeningsFirstCheckOpensItsPages()
     {
-        const string name = "a diagram drawn";
-        var page = Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0);
-        for (int opening = 0; opening < 3; opening++)
-        {
-            var printed = Printed(new[] { page });
-            Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
-            WaitForItsBrowserToEnd(printed);
-        }
+        const string name = "a diagram drawn", first = WebsiteCheckProfiles.Beginning + "1";
+        var printed = Printed(new[] { Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0) }, beingDeleted: first);
+        Assert.Contains("REFUSED " + first, printed);
+        Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
     }
 
     /// <summary>A page the website answers with an error is unknown, never broken; an address nothing answers was not reached.</summary>

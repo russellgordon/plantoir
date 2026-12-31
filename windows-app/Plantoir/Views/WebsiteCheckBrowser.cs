@@ -179,8 +179,10 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
 
     /// <summary>
     /// The end of a try: its profile is deleted, which closes every view of it.
-    /// WebView2 removes the folder itself when the browser's process ends, or,
-    /// if a file of it is still open then, as the browser next starts.
+    /// Microsoft says that WebView2 then deletes the folder as the browser's
+    /// process ends, or tries again as the browser next starts. On a real PC part
+    /// of some was left, so Plantoir removes what is left itself
+    /// (<see cref="WebsiteCheckProfiles.RemoveLeftovers"/>).
     /// </summary>
     private static void DeleteTheProfile(CoreWebView2Controller? keeper)
     {
