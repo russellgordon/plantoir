@@ -2887,8 +2887,10 @@ line when it has none. `print.inline.ts`, in `buildHandout`:
 - One folded box with question labels as headings inside it holds several
   answers (`answersInOneBox`, 340's 6a): each prints under the number typed in
   the box's own heading. Those headings are not questions of the page's. Until
-  this they were made numbered items INSIDE the key's item, the inner number ran
-  off the page, and the completeness check refused the page.
+  this the box was one answer that started with a heading, and its number, set
+  in that heading's larger type, ran 7 px off the page, so the completeness
+  check refused the whole page. `print.scss` now sets a number in a heading at
+  the text's size, for any answer that starts with one.
 - The quiz's item is lifted with the page's other answers, in page order. An
   explanation's title is never printed, its own ("Why") or the site's default
   (Explain): the answer, then the explanation alone (ruling 325). A folded

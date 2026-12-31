@@ -528,6 +528,13 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
     font-family: $plantoir-roman;
   }
 
+  // An answer that starts with a heading has its number in that heading. In
+  // the heading's larger type the margin above is wider than the item's, so
+  // the number ran off the page and the whole handout was refused.
+  :is(h1, h2, h3, h4, h5, h6) > .plantoir-number {
+    font-size: 10.95pt;
+  }
+
   .plantoir-stem > :last-child {
     margin-bottom: 0;
   }
