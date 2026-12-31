@@ -3986,13 +3986,13 @@
       "why": "Timed to the SECOND, not just dated. Somebody chasing a problem sends two or three reports in one afternoon - before a change and after it - and a date alone leaves a pile of files that must be opened to be told apart, or that silently overwrite one another. Dots rather than colons in the time because a colon is not legal in a file name on either platform. The folder INSIDE the archive carries the SAME stamp, or two reports unzipped side by side both land in a folder of the same name and collide on the machine of whoever is trying to help."
     },
     "wording": {
-      "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
+      "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The three services in usualParagraphs are ruling 312's (2026-12-30); the list inside the report says them the same way. The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
       "helpTitle": "Send a report about a problem",
       "quitUnexpectedlyTitle": "Plantoir quit unexpectedly.",
       "forcedToQuitTitle": "Plantoir was forced to quit.",
       "happenedParagraph": "This happened on {date} at {time}. A report about it can help get the problem fixed.",
       "happenedExample": "This happened on December 16 at 9:40 PM. A report about it can help get the problem fixed.",
-      "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.\n\nSave the report first. Plantoir will then help you send it.",
+      "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify, Cloudflare, or GitHub, and your name.\n\nSave the report first. Plantoir will then help you send it.",
       "saveReportButton": "Save Report…",
       "cancelButton": "Cancel",
       "notNowButton": "Not Now",
@@ -68829,22 +68829,23 @@
         "why": "Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), approved word for word: the Mac says \"because this Mac's disk is full\", Windows \"your PC's disk\", as the contract's other Windows sentences do. The determiner differs, so the placeholder carries determiner and noun together (not the machine placeholder of specialNames.platformWording, which is the bare noun; this note does not quote it, because every string carrying it must be a sentence listed in its usedIn)."
       },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
-      "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
+      "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can’t bring it back.",
       "undoRollOverNewWebsiteAlsoDeleted": {
-        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it.",
-        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a): a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
+        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it. Its pages may stay visible for up to 10 minutes.",
+        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a), its last sentence ruling 313.15 of 2026-12-30: a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
       },
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
-      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
-      "undoRollOverNewWebsiteNotDeletedMessage": "{host} didn't answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.",
+      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn’t deleted.",
+      "undoRollOverNewWebsiteNotDeletedMessage": "{host} didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.",
+      "undoRollOverNewWebsiteNotDeletedMessageOnGitHub": "GitHub didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection.\n\nTo delete it yourself, open GitHub and delete the repository “{repository}”.",
       "undoRollOverNewWebsiteTryAgainButton": "Try Again",
       "undoRollOverNewWebsiteNotDeletedHost": {
         "placeholder": "{host}",
         "netlify": "Netlify",
         "cloudflare_pages": "Cloudflare",
         "github_pages": "GitHub",
-        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
+        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). GitHub's text is its own, undoRollOverNewWebsiteNotDeletedMessageOnGitHub (ruling 313.14 of 2026-12-30): it names the section's own repository, {repository}, without the account in front. One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
       }
     },
     "deployStep": {
@@ -72446,7 +72447,7 @@
       "sheetExplanationShown": "Three paragraphs, in this order, above the steps.",
       "sheetSteps": [
         "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
-        "Under “Repository access”, choose “All repositories”.",
+        "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, and GitHub lets a token make repositories only with this choice.",
         "Choose “Generate token”.",
         "Copy the long code GitHub shows you before you leave that page.",
         "Paste it below."
@@ -72680,7 +72681,7 @@
       "done": "✅ Deploy complete."
     },
     "failures": {
-      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5; the ten rarer ones, 313.12; tokenCannotDoThis, 313.13). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
       "tokenMissing": {
         "lines": [
           "❌ No GitHub token was given to this deploy, so nothing was deployed.",
@@ -72698,13 +72699,13 @@
       "tokenCannotDoThis": {
         "lines": [
           "❌ Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
-          "   “All repositories” was probably not chosen when the token was made.",
-          "   In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again."
+          "   “All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.",
+          "   In Settings ▸ Deploying, choose Change Token… and open GitHub’s form with the link there. Choose “All repositories”. Then choose Deploy again."
         ]
       },
       "anotherAccount": {
         "lines": [
-          "❌ This section's website belongs to the GitHub account {owner}, so nothing was deployed.",
+          "❌ This section’s website belongs to the GitHub account {owner}, so nothing was deployed.",
           "   Your token is for another GitHub account, {account}.",
           "   Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
         ]
@@ -72755,7 +72756,7 @@
       },
       "changedMeanwhile": {
         "lines": [
-          "❌ This section's website was changed while this deploy was running, so nothing was deployed.",
+          "❌ This section’s website was changed while this deploy was running, so nothing was deployed.",
           "   Another deploy of this section, perhaps from another computer, probably finished first.",
           "   Choose Deploy again to put this version up instead."
         ]
@@ -72769,7 +72770,7 @@
       },
       "sentButNotUp": {
         "lines": [
-          "❌ This section's files are on GitHub, but the website could not be put up.",
+          "❌ This section’s files are on GitHub, but the website could not be put up.",
           "   GitHub may not have answered, or your token may not be allowed to do this.",
           "   Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."
         ]
@@ -72785,22 +72786,10 @@
         "lines": [
           "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
           "   Some of its files were probably deleted or changed outside Plantoir.",
-          "   Change the section's pages to what you want students to see, then choose Deploy."
+          "   Change the section’s pages to what you want students to see, then choose Deploy."
         ]
       }
     },
-    "failuresNotYetConfirmed": [
-      "tokenMissing",
-      "anotherAccount",
-      "fileTooLarge",
-      "websiteTooLarge",
-      "tooManyRequests",
-      "didNotTakeIt",
-      "changedMeanwhile",
-      "couldNotPutItUp",
-      "sentButNotUp",
-      "keptCopyGone"
-    ],
     "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
     "nameTaken": {
       "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
