@@ -51,7 +51,7 @@ public sealed class HeadlessTaskLinesTests : IDisposable
         Assert.Equal(2, lines.Length);
         foreach (string line in lines) Assert.DoesNotContain(MadeUpAccountID, line);
         Assert.StartsWith(ActivityTrail.Place("ICS3U", 2) + "started deploy.ps1 ICS3U 2 --non-interactive --account ", AfterStamp(lines[0]));
-        Assert.StartsWith(ActivityTrail.Place("ICS3U", 2) + "finished deploy.ps1 — " + ActivityTrail.StoppedAtAQuestionNobodyCouldAnswer + " after ",
+        Assert.StartsWith(ActivityTrail.Place("ICS3U", 2) + "finished deploy.ps1 — " + ActivityTrail.StoppedAtAQuestionNobodyCouldAnswer(3) + " after ",
                           AfterStamp(lines[1]));
     }
 

@@ -1635,21 +1635,20 @@ public static class ActivityTrail
             : $" after {(int)elapsed.TotalMinutes}m {elapsed.Seconds}s";
 
     /// <summary>
-    /// Exit 3: a launcher run with <c>--non-interactive</c> reached a question
-    /// and refused rather than wait for an answer nobody could give
-    /// (<c>activityTrail.mustRecord</c> → "task finished" → <c>why</c>, #378).
-    /// The headless path always runs its launchers that way.
+    /// A run that ended at a question there was no answer for: a launcher that
+    /// refused at it (exit 3, <c>activityTrail.mustRecord</c> → "task finished"
+    /// → <c>why</c>, #378), or one the app ended there (#1019). The headless
+    /// path always runs its launchers with <c>--non-interactive</c>.
     /// </summary>
-    public const string StoppedAtAQuestionNobodyCouldAnswer = "stopped at a question nobody was there to answer (exit 3)";
+    public static string StoppedAtAQuestionNobodyCouldAnswer(int exitCode) =>
+        $"stopped at a question nobody was there to answer (exit {exitCode})";
 
     /// <summary>A headless run whose caller stopped waiting for it (the assistant's call was cancelled): the launcher was ended part way.</summary>
     public const string StoppedBeforeItFinished = "stopped before it finished";
 
-    /// <summary>The outcome of a headless run that exited: exit 3 in its own words, any other exit in the window's.</summary>
+    /// <summary>The outcome of a headless run that exited, in the window's words.</summary>
     public static string HeadlessOutcome(int exitCode) =>
-        exitCode == 3
-            ? StoppedAtAQuestionNobodyCouldAnswer
-            : ScriptRunner.FinishedOutcome(exitCode, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false);
+        ScriptRunner.FinishedOutcome(exitCode, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false);
 
     /// <summary>
     /// The course and section a launcher's arguments name: every launcher

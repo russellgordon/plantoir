@@ -759,6 +759,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // A run that was told to stop asks nothing more, and one with nobody
         // to answer refuses the question itself, in its own words.
         if (WasCancelled || WasStoppedByUser || _runArguments.Contains("--non-interactive")) return;
+        if (question.IsAnsweredByNewCourse) return;
         bool isOver = Volatile.Read(ref _unfinishedRun) == 0;
         bool isHeld = Answers?.Holds(question.Id) == true;
         if (!isHeld && !HasADialogFor(question))
@@ -1103,18 +1104,22 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// its serve and exits 0, and checking the exit code first recorded a stop
     /// as "succeeded" (#1009's fifth review). The mac's order
     /// (<c>ScriptRunner.outcomeDescription</c>): stopped, closed for a deploy,
-    /// backed out, then the exit code.
+    /// backed out, then the exit code. Exit 3 is a script that refused at a
+    /// question nobody could answer; a run this app ended at one ends with
+    /// whatever code being ended gave it. The question's own name is a
+    /// script's, and is on no line a teacher could read.
     /// </summary>
-    public static string FinishedOutcome(int exitCode, bool wasStoppedByUser, bool wasCancelled, bool wasClosedForADeploy) =>
+    public static string FinishedOutcome(int exitCode, bool wasStoppedByUser, bool wasCancelled, bool wasClosedForADeploy, bool stoppedAtAQuestion = false) =>
         wasStoppedByUser ? "stopped by the teacher"
         : wasClosedForADeploy ? "closed for a deploy"
         : wasCancelled ? "backed out at a question"
         : exitCode == 0 ? "succeeded"
+        : exitCode == 3 || stoppedAtAQuestion ? ActivityTrail.StoppedAtAQuestionNobodyCouldAnswer(exitCode)
         : $"failed (exit code {exitCode})";
 
     private void NoteTaskFinished(int exitCode)
     {
-        string outcome = FinishedOutcome(exitCode, WasStoppedByUser, WasCancelled, WasClosedForADeploy);
+        string outcome = FinishedOutcome(exitCode, WasStoppedByUser, WasCancelled, WasClosedForADeploy, stoppedAtAQuestion: QuestionWithNoDialog is not null);
         string duration = "";
         if (StartedAt is { } startedAt)
         {
@@ -1125,11 +1130,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         }
         string heldOpen = _outputWasHeldOpen ? " (another program still held its output open)" : "";
         _outputWasHeldOpen = false;
-        // Its name alone, for a problem report: the line that names it is not in the transcript.
-        string noDialog = QuestionWithNoDialog is { } question ? $" (it asked {question}, which has no dialog)" : "";
         if (IsRecordedOnlyIfItSucceeds && exitCode != 0) return;
         ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
-            $"finished {_launchedScriptName} — {outcome}{duration}{heldOpen}{noDialog}");
+            $"finished {_launchedScriptName} — {outcome}{duration}{heldOpen}");
         SaveRunTranscript(outcome + duration);
     }
 

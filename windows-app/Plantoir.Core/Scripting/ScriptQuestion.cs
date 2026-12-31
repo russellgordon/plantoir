@@ -40,6 +40,9 @@ public sealed class ScriptQuestion
     /// <summary>Whether to share the files in the two tables of a share of unit plans.</summary>
     public const string UnitPlanLists = "unitPlanLists";
 
+    /// <summary>Any of the settings of a new course. New Course reads its script's prompts and answers them itself (<see cref="NewCourseCreator"/>).</summary>
+    public const string NewCourseSettings = "newCourseSettings";
+
     /// <summary>What a deploy says that ended at a question with no dialog (<c>scriptQuestions.deployWithNoSheet.says</c>), under "Something went wrong".</summary>
     public const string DeployWithNoDialog =
         "The deploy stopped at a question that Plantoir could not show you.\n\n" +
@@ -57,6 +60,9 @@ public sealed class ScriptQuestion
 
     /// <summary>Whether the one dialog of a share of unit plans has a step for it.</summary>
     public bool HasADialogInAShare => Id is UnitPlanUsername or UnitPlanPassword or UnitPlanLists || IsOfAnAccount;
+
+    /// <summary>Answered by New Course, and by nobody the runner could ask: naming it neither opens a dialog nor ends the run.</summary>
+    public bool IsAnsweredByNewCourse => Id is NewCourseSettings;
 
     private bool IsOfAnAccount => Id is NetlifyToken or CloudflareToken or GitHubToken or CloudflareAccountID;
 

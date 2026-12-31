@@ -92,6 +92,7 @@ public sealed class NoInputBoxTests : IDisposable
         {
             string id = (string)row!["id"]!;
             var question = new ScriptQuestion(id, new Dictionary<string, string>());
+            Assert.True(((string)row["answeredBy"]! == "settings") == question.IsAnsweredByNewCourse, id);
             bool expected = (string)row["answeredBy"]! == "sheet" && id != ScriptQuestion.TeacherSurname;
             Assert.True(expected == (question.HasADialogInATask || question.HasADialogInAShare), id);
             if (expected) withADialog++;
@@ -100,6 +101,44 @@ public sealed class NoInputBoxTests : IDisposable
             Assert.True(opens, $"the task panel says it has a dialog for {id}, and opens none");
         }
         Assert.Equal(10, withADialog);
+    }
+
+    /// <summary>New Course answers its own script: naming those questions asks nothing and stops nothing.</summary>
+    [Fact]
+    public void AQuestionOfNewCourseIsLeftToIt()
+    {
+        var runner = new ScriptRunner();
+        runner.StageAsRunningForCapture([], "Reading the settings\n");
+        runner.ReceiveOutput("PLANTOIR_QUESTION: newCourseSettings {\"asks\": \"Course name\"}\r\nCourse name: ");
+        Assert.Null(runner.QuestionWithNoDialog);
+        Assert.False(runner.IsAwaitingInput);
+        Assert.True(runner.IsRunning);
+    }
+
+    /// <summary>A setup.ps1 that names each question, as the real one does, is answered to its end.</summary>
+    [Fact]
+    public async Task NewCourseAnswersAScriptThatNamesItsQuestions()
+    {
+        File.WriteAllText(Path.Combine(_folder, "setup.ps1"),
+            "Write-Host 'PLANTOIR_QUESTION: newCourseSettings {\"asks\": \"Course name\"}'\r\n$name = Read-Host 'Course name'\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: newCourseSettings {\"asks\": \"Header font\"}'\r\n$font = Read-Host 'Header font'\r\n" +
+            "Write-Host 'the course is made'\r\nexit 0\r\n");
+        var runner = new ScriptRunner();
+        var creator = new NewCourseCreator(runner);
+        runner.Run("setup.ps1", Array.Empty<string>(), _folder);
+        Assert.Null(runner.LaunchProblem);
+        Task pump = creator.PumpAnswers();
+        if (await Task.WhenAny(pump, Task.Delay(TimeSpan.FromSeconds(60))) != pump)
+        {
+            runner.Terminate();
+            await runner.WaitUntilFinishedOrKill(10_000);
+            Assert.Fail("New Course was left waiting at its script's question");
+        }
+        await runner.WaitUntilFinished();
+        Assert.Null(runner.QuestionWithNoDialog);
+        Assert.Equal(0, runner.LastExitCode);
+        Assert.True(creator.ResponsesSent >= 2, $"answered {creator.ResponsesSent}");
+        Assert.Contains("the course is made", runner.Transcript.DisplayText);
     }
 
     /// <summary>A share of unit plans has its own set: no website's address, and the tables.</summary>
@@ -125,7 +164,10 @@ public sealed class NoInputBoxTests : IDisposable
         foreach (JsonNode? paragraph in words["says"]!.AsArray()) says.Add((string)paragraph!);
         Assert.Equal(string.Join("\n\n", says), runner.FailureExplanation);
         Assert.Contains($"OutcomeWentWrong(\"{(string)words["title"]!}\", _runner.FailureExplanation)", AppSource("TaskProgressView.xaml.cs"));
-        Assert.Contains("which has no dialog", File.ReadAllText(_trailPath));
+        // The Mac's words, and not the question's name, which is a script's own.
+        string trail = File.ReadAllText(_trailPath);
+        Assert.Contains($"finished deploy.ps1 — stopped at a question nobody was there to answer (exit {runner.LastExitCode})", trail);
+        Assert.DoesNotContain("favouriteColour", trail);
     }
 
     /// <summary>The details open by themselves only under a failure with no words of its own.</summary>

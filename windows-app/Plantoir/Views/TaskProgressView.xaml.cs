@@ -424,7 +424,9 @@ public sealed partial class TaskProgressView : UserControl
                 if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
                 else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success, null);
-                else if (outcome.AnySucceeded)
+                // Stopped at a question with no dialog, the deploy says so (the
+                // last line here) whatever the places before it did.
+                else if (outcome.AnySucceeded && _runner.QuestionWithNoDialog is null)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
                     OutcomeWentWrong("Some destinations failed",
