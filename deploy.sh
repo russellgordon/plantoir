@@ -4086,7 +4086,15 @@ the_plans_were_protected() {
 # END the_plans_were_protected
 
 ask_for_the_plan_credential() {
-  local username password
+  local username password hushed="false"
+  # Run by the app, the password may be typed the moment its question shows:
+  # the teacher gave it with the username (#1019). `read -s` hushes the
+  # terminal only after it has shown the question, which is too late
+  # (measured: most such passwords appeared in the console), so the terminal
+  # is hushed here, before either question is named. That terminal is the
+  # app's own and goes with this run, however it ends, a Cancel included. One
+  # a person types in is left as it always was.
+  if [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]] && stty -echo 2>/dev/null; then hushed="true"; fi
   assert_can_ask unitPlanUsername "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards." course "$COURSE_CODE"
   echo ""
   echo "Colleagues will be asked for this username and password before the plans open."
@@ -4105,6 +4113,7 @@ ask_for_the_plan_credential() {
     name_the_question unitPlanPassword course "$COURSE_CODE"
     IFS= read -rsp "Please choose a password of 8 to 64 letters, digits, spaces or symbols: " password; echo
   done
+  if [[ "$hushed" == "true" ]]; then stty echo 2>/dev/null || true; fi
   PLAN_CRED="${username}:${password}"
   # Never saved here. A share saves it once the plans' address uses it (#833,
   # review L3), so a first share that fails leaves no Keychain item behind;
