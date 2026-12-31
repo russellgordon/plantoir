@@ -421,6 +421,7 @@ nonisolated enum UnitWordRenamer {
 
         // 2. Plan from what was read.
         var linksRewritten: Int = 0
+        var asTheyCame: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: facts.directoryURL)
         for index in 0..<plan.renames.count {
             let rename: UnitWordPageRename = plan.renames[index]
             let read: Data = movedReads[index]
@@ -444,6 +445,7 @@ nonisolated enum UnitWordRenamer {
             }
             if updated != text {
                 step.write(Data(updated.utf8), to: rename.toURL, plannedFrom: read)
+                asTheyCame.changed(from: read, to: Data(updated.utf8))
             }
         }
         for page in linkPages {
@@ -453,7 +455,9 @@ nonisolated enum UnitWordRenamer {
             }
             linksRewritten += WikiLinkRewriter.countLinks(to: oldNames, in: page.text)
             step.write(Data(updated.utf8), to: page.url, plannedFrom: page.read)
+            asTheyCame.changed(from: page.read, to: Data(updated.utf8))
         }
+        asTheyCame.plan(into: step)
         return UnitWordPlannedPages(pagesRenamed: plan.renames.count, linksRewritten: linksRewritten)
     }
 

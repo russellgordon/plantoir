@@ -156,7 +156,7 @@ nonisolated enum PageUses {
 
     /// A file's bytes when it is on this Mac and can be read, else nil: one
     /// in the cloud is never opened, which would bring it down.
-    private static func readIfHere(_ file: URL) -> Data? {
+    static func readIfHere(_ file: URL) -> Data? {
         if ObsidianFigureAddOns.pageIsEvicted(file) {
             return nil
         }

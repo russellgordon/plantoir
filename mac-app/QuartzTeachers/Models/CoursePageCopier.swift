@@ -1088,6 +1088,10 @@ nonisolated enum CoursePageCopier {
         // page is ever written and then taken away again.
         var plannedPages: [(name: String, folder: URL, fileName: ExactName)] = []
         var sourceSettingsUnreadable: [String] = []
+        // A page as it came where it was is as it came here too: the teacher
+        // has not changed it (#1194).
+        let whereItWas: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: request.source.directoryURL)
+        var asTheyCame: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: request.destination.directoryURL)
         for placement in plan.pages {
             let sourceFolder: URL = request.source.directoryURL
                 .appendingPathComponent(placement.sourceFolderName)
@@ -1144,6 +1148,9 @@ nonisolated enum CoursePageCopier {
                 named: placement.fileName, inFolderAt: destinationFolder
             ))
             plannedPages.append((name: placement.pageName, folder: destinationFolder, fileName: placement.fileName))
+            if whereItWas.isAsItCame(Data(sourceText.utf8)) {
+                asTheyCame.made(pageBytes)
+            }
             if PageVisibilityReader.frontmatterBlock(in: sourceText) == .unreadable {
                 sourceSettingsUnreadable.append(placement.pageName)
             }
@@ -1201,6 +1208,7 @@ nonisolated enum CoursePageCopier {
             )
         }
 
+        asTheyCame.plan(into: step)
         CoursePageCopier.beforeTheStepIsMade?()
         do {
             try step.make()

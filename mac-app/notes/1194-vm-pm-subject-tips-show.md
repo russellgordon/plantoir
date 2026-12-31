@@ -16,6 +16,11 @@
 - `TipsModel.askNow`: when the tip due is read from pages, the pages are read off the main thread, one reading at a time, and everything is asked again. `readThePagesAgain` runs when a window comes to the front.
 - `Tips.countingBegan`: set at the first launch of a version with tips, and by Show Tips Again. A reading begun before Show Tips Again says nothing after it.
 
-## Owed
+## The record, when Plantoir changes a page
 
-The record is READ here, and the mac does not yet RENEW it when Plantoir itself changes the text of a page that is as it came (Add Section, the unit word, a folder's rename, Make Room, Copy a Page, the form of the curriculum connections). Windows does (`PagesAsTheyCameInAStep`). Until then such a page counts as the teacher's, and its tip may stay away.
+- `PagesAsTheyCameInAStep`: the new digest goes into the same step as the page. Used by `SectionAdder`, `UnitWordRenamer`, `SpecialFolderRenamer.apply`, `ClassInsertionPlanner` (Make Room, Duplicate Class) and `CoursePageCopier`.
+- Not by `CurriculumConnectionChange`: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.isAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`).
+- A record that is read only, or in iCloud only, is left as it is, and the change to the pages is made all the same.
+- `TipsModel.noteTheLanguage(ofANewCourse:)`: French chosen in New Course.
+
+Tests: `PagesAsTheyCameRenewalTests`, `TipPlacesTests`.

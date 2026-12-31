@@ -1416,7 +1416,7 @@ struct CourseSettingsView: View {
             let step: JournaledStep = JournaledStep(
                 course: course, section: nil, maker: UndoStepMaker.sheet("renameFolder"), holds: "course"
             )
-            SpecialFolderRenamer.apply(planned, to: step)
+            SpecialFolderRenamer.apply(planned, to: step, courseDirectory: course.directoryURL)
             let plannedSettings: CourseConfiguration.PlannedWrite
             do {
                 plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: step)

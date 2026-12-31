@@ -59,6 +59,11 @@ nonisolated enum PagesAsTheyCame {
         guard let text = text(of: page) else {
             return nil
         }
+        return digest(ofText: text)
+    }
+
+    /// The digest of a page, from its text as `text(of:)` reads it.
+    private static func digest(ofText text: String) -> String {
         var hashed: String = ""
         for name in settingsThatCount {
             if isOn(name, in: text) {
@@ -73,15 +78,25 @@ nonisolated enum PagesAsTheyCame {
         return written
     }
 
-    /// Whether a page is as it came, by a record's digests.
+    /// Whether a page is as it came, by a record's digests: as it is, or
+    /// with its curriculum connections in the other form (`eitherForm`), since
+    /// the change of a whole course's form writes no digest.
     static func isAsItCame(_ page: Data, digests: Set<String>) -> Bool {
         if digests.isEmpty {
             return false
         }
-        guard let digest = digest(of: page) else {
+        guard let text = text(of: page) else {
             return false
         }
-        return digests.contains(digest)
+        if digests.contains(digest(ofText: text)) {
+            return true
+        }
+        for form in CurriculumConnectionForm.allCases {
+            if digests.contains(digest(ofText: form.rewriting(text))) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Whether the page's settings turn `name` on, as `pageOptIns` reads it:

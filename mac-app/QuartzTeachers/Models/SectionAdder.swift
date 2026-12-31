@@ -197,7 +197,11 @@ enum SectionAdder {
         // Ensure the landing page and any configured per-section folders and
         // files exist, falling back to templates if there was no sibling or
         // if the sibling was missing them.
-        addTemplates(to: &folders, files: &files, course: course, sectionNumber: sectionNumber, created: created)
+        var asTheyCame: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: course.directoryURL)
+        addTemplates(
+            to: &folders, files: &files, course: course, sectionNumber: sectionNumber, created: created,
+            asTheyCame: &asTheyCame
+        )
 
         // Course-level pages are shared by every section, but each section
         // decides for itself when a page appeared and whether it is
@@ -245,6 +249,7 @@ enum SectionAdder {
                 )
             }
         }
+        asTheyCame.plan(into: step)
         // The plan is read; until the step is made, the course's copy keeps
         // the sections it has, so a sheet or a sidebar drawn while the step
         // waits for the Undo list never shows the new section as there
@@ -355,13 +360,16 @@ enum SectionAdder {
     /// The landing page and every configured per-section folder and file,
     /// added to the tree from their templates only where the tree has no
     /// file at that path (where the sibling lacked them, or there was no
-    /// sibling).
+    /// sibling). `asTheyCame` is told of each page made here: one copied from
+    /// the section beside it has that page's text, so it is known already if
+    /// that one was (#1194).
     static func addTemplates(
         to folders: inout [String],
         files: inout [String: Data],
         course: Course,
         sectionNumber: Int,
-        created: String
+        created: String,
+        asTheyCame: inout PagesAsTheyCameInAStep
     ) {
         if files["index.md"] == nil {
             let indexFrontmatter: String = scaffoldFrontmatter(
@@ -375,6 +383,7 @@ enum SectionAdder {
             ---
             """
             files["index.md"] = Data(indexBody.utf8)
+            asTheyCame.made(Data(indexBody.utf8))
         }
 
         for folderName in course.configuration.perSectionFolders {
@@ -394,6 +403,7 @@ enum SectionAdder {
                 This is the **\(folderName)** folder. Add Markdown files to this folder to build out your site.
                 """
                 files[folderIndexPath] = Data(folderIndex.utf8)
+                asTheyCame.made(Data(folderIndex.utf8))
             }
         }
 
@@ -418,6 +428,9 @@ enum SectionAdder {
                 \(bodyText)
                 """
                 files[fileName] = Data(fileBody.utf8)
+                if fileName.lowercased().hasSuffix(".md") {
+                    asTheyCame.made(Data(fileBody.utf8))
+                }
             }
         }
     }
