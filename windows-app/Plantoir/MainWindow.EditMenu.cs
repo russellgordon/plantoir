@@ -27,7 +27,10 @@ namespace Plantoir;
 /// given back in this process (<see cref="EditMenuUndo.ListGivenBack"/>), by
 /// events and never a timer. The last answer is drawn when a menu opens
 /// (<see cref="MenuIsOpening"/>, WinUI's MenuBarItem having no Opening event),
-/// " (CODE)" decided then from this window.
+/// " (CODE)" decided then from this window; and as the Edit menu opens the
+/// list is judged again and the open menu drawn with the answer (#1240), so
+/// no answer outlives the look that gave it. A key pressed while its item is
+/// greyed has the list judged first (<see cref="JudgeThenChoose"/>).
 ///
 /// <para>A text box in focus keeps its own undo: with a <c>TextBox</c> or
 /// <c>RichEditBox</c> the menus took the keyboard from, or focused when the key
@@ -45,6 +48,12 @@ public sealed partial class MainWindow
     private MenuFlyoutItem _editUndoItem = null!;
 
     private MenuFlyoutItem _editRedoItem = null!;
+
+    /// <summary>#1240: Ctrl+Z on the Edit title, on only while Undo is greyed: WinUI turns a greyed item's own key off.</summary>
+    private KeyboardAccelerator _undoKeyWhileGreyed = null!;
+
+    /// <summary>#1240: Ctrl+Y on the Edit title, on only while Redo is greyed.</summary>
+    private KeyboardAccelerator _redoKeyWhileGreyed = null!;
 
     /// <summary>#1071 D5a2: the greyed line under Undo saying why it is greyed, as the sidebar's note under Add Section; collapsed when there is none.</summary>
     private readonly MenuFlyoutItem _editUndoLine = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
@@ -80,6 +89,10 @@ public sealed partial class MainWindow
         edit.Add(_editRedoLine);
         _editUndoItem.IsEnabled = false;
         _editRedoItem.IsEnabled = false;
+        // #1240: the title says nothing of these keys (no tooltip): each is shown beside its item.
+        EditMenu.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        _undoKeyWhileGreyed = KeyWhileGreyed(VirtualKey.Z, "Ctrl+Z", backward: true);
+        _redoKeyWhileGreyed = KeyWhileGreyed(VirtualKey.Y, "Ctrl+Y", backward: false);
 
         // #949 E3b (Round 34 number 4): Cut, Copy and Paste for the text box
         // that has the keyboard. Their keys are shown, never registered: the
@@ -131,7 +144,23 @@ public sealed partial class MainWindow
             _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
+        // #1240: the first item is Loaded each time this menu opens, whatever
+        // opened it (measured, BuildMenus): the list is judged again then.
+        _editUndoItem.Loaded += (_, _) => JudgeTheEditMenuAgain();
         JudgeTheEditMenuAgain();
+    }
+
+    /// <summary>
+    /// #1240: an item's key on the Edit title, for while the item is greyed
+    /// (Microsoft, Keyboard accelerators: "If a control is disabled, the
+    /// associated accelerator is also disabled"). Through <c>Invoke</c>
+    /// as every key is, so an open dialog holds it.
+    /// </summary>
+    private KeyboardAccelerator KeyWhileGreyed(VirtualKey key, string name, bool backward)
+    {
+        KeyboardAccelerator made = new MenuKey(key, VirtualKeyModifiers.Control, name).Make(this, null, () => JudgeThenChoose(backward));
+        EditMenu.KeyboardAccelerators.Add(made);
+        return made;
     }
 
     /// <summary>The working folder this window shows, or null (the no-folder list) when it has none Ready.</summary>
@@ -183,6 +212,9 @@ public sealed partial class MainWindow
         _editUndoItem.IsEnabled = undo.IsEnabled;
         _editRedoItem.Text = redo.Title;
         _editRedoItem.IsEnabled = redo.IsEnabled;
+        // One of the two has the key at a time, so a press is never taken twice.
+        _undoKeyWhileGreyed.IsEnabled = !undo.IsEnabled;
+        _redoKeyWhileGreyed.IsEnabled = !redo.IsEnabled;
         ShowTheLineUnder(_editUndoItem, _editUndoLine, undo.LineUnder);
         ShowTheLineUnder(_editRedoItem, _editRedoLine, redo.LineUnder);
     }
@@ -324,6 +356,32 @@ public sealed partial class MainWindow
             else rich.TextDocument.Selection.Paste(0);
         }
         box.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// #1240: the key pressed while its item is greyed: the list judged at the
+    /// press, then the step moved if there is one after all; still greyed, the
+    /// press does nothing. A text box with the keyboard is asked, never the list.
+    /// </summary>
+    private async void JudgeThenChoose(bool backward)
+    {
+        if (DialogGate.IsOpen(Content?.XamlRoot)) return;
+        if (TheBoxToActOn() is null)
+        {
+            try
+            {
+                await _editUndo.RefreshForAPress();
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"Edit menu could not be judged at a key: {ex.Message}");
+                return;
+            }
+            if (IsClosed) return;
+            ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+            if (!(backward ? _editUndoItem : _editRedoItem).IsEnabled) return;
+        }
+        ChooseEditItem(backward);
     }
 
     /// <summary>

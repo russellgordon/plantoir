@@ -113,6 +113,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     private long _refreshes;
 
+    /// <summary>#1240: why Undo was last said to be greyed, so the support log has it once and not on every look (null: it was enabled).</summary>
+    private string? _saidWhyGreyed;
+
     /// <summary>#1071 D5b: the Redo Deploy the last kept answer offered, as it would be asked about (null: none).</summary>
     private UndoRedoAsked? _judgedRedo;
 
@@ -121,6 +124,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The answers the items were last drawn from: an overtaken choice's trail line names the step's course, section and bare title from it.</summary>
     private UndoMenuJudgedAnswers _drawn = UndoMenuJudgedAnswers.BothGreyed;
+
+    /// <summary>#1240: where the support-log line saying why Undo is greyed goes; null: said nowhere.</summary>
+    internal Action<string>? Diagnostic { get; init; }
 
     // ---- Computed properties ---------------------------------------------------------
 
@@ -144,7 +150,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp(),
-            deployFacts: UndoDeployFacts.Live, asksTheHostForRedo: !UndoDeployFacts.IsTheTestHost);
+            deployFacts: UndoDeployFacts.Live, asksTheHostForRedo: !UndoDeployFacts.IsTheTestHost)
+        {
+            Diagnostic = line => UndoReach.Diagnostic?.Invoke(line),   // the app's support log
+        };
 
     /// <summary>
     /// A new host for one move to read and roll websites back through (#1071 D3a2):
@@ -156,7 +165,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal IUndoWebsiteHost WebsiteHost => website?.Invoke() ?? new UndoNoWebsiteHost();
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website, deployFacts, asksTheHostForRedo, _redoAsking);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website, deployFacts, asksTheHostForRedo, _redoAsking)
+    {
+        Diagnostic = Diagnostic,
+    };
 
     /// <summary>#1071 D5b: whether a Redo Deploy's website is asked about: never under the test host with the app's own host, never with no host given.</summary>
     internal bool AsksTheHostForRedo => asksTheHostForRedo && website is not null;
@@ -184,44 +196,73 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
-    /// closed): the front folder's list judged on the thread pool. A refresh
-    /// overtaken by a newer one is not kept.
+    /// closed, the Edit menu opening): the front folder's list judged on the
+    /// thread pool. A refresh overtaken by a newer one is not kept (false).
+    ///
+    /// <para>#1240: a look that may have failed (a file another program had
+    /// for a moment) is not "nothing to undo", so the list is looked at once
+    /// more, at once, and that answer stands: never a loop, never a wait. The
+    /// next opening of the menu looks again.</para>
     /// </summary>
-    internal async Task Refresh()
+    internal async Task<bool> Refresh()
     {
         long number;
         lock (_guard) number = ++_refreshes;
         string? folder = frontWorkingFolder();
-        UndoMenuJudgedAnswers answers;
-        try
-        {
-            // The list opened off this thread too: opening it reads the
-            // folder's identity file, which a cloud folder may have to fetch
-            // (E1a's review, MEDIUM 1).
-            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door(), DeployFacts);
-            if (obsidian is { } hold)
-                answers = answers with { Redo = await Task.Run(() => EditUndoObsidian.WithTheGroupsCoursesOpen(answers.Redo, hold.OpenVaultPaths)) };
-        }
-        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
-        {
-            answers = UndoMenuJudgedAnswers.BothGreyed;
-        }
+        UndoMenuJudgedAnswers answers = await LookAtTheList(folder);
+        bool lookedTwice = answers.MayBeAFailedLook;
+        if (lookedTwice) answers = await LookAtTheList(folder);
         // #1071 D5b: a Redo Deploy offered: which one, read off this thread,
         // so the host's answer is used only for it. The host is not asked here.
         (UndoRedoAsked Asked, UndoJournal Journal)? redoNow = null;
         if (AsksTheHostForRedo && answers.Redo.IsEnabled && answers.Redo.Seq is { } redoSeq)
             redoNow = await RedoDeployOffered(folder, redoSeq);
+        string? toSay = null;
         lock (_guard)
         {
-            if (number != _refreshes) return;
+            if (number != _refreshes) return false;
             _lastByTheListAlone = answers;
             _last = _redoAsking.WithTheAnswer(answers, redoNow?.Asked);
             _judgedFolder = folder;
             _judgedRedo = redoNow?.Asked;
             // Inside the lock, so an older refresh never forgets what a newer one keeps.
             _redoAsking.RefreshKept(redoNow?.Asked);
+            string? why = answers.Undo.WhyGreyed;
+            if (why is not null && why != _saidWhyGreyed) toSay = $"Edit > Undo is greyed: {why}{(lookedTwice ? " (looked at twice)" : "")}";
+            _saidWhyGreyed = why;
         }
+        if (toSay is not null) Diagnostic?.Invoke(toSay);
         if (redoNow is { } offered) _redoAsking.AskIfNotAsked(offered.Asked, offered.Journal, WebsiteHost, Landed);
+        return true;
+    }
+
+    /// <summary>
+    /// #1240: the list judged for a key pressed while its item is greyed: an
+    /// answer overtaken by another refresh still under way is asked for again,
+    /// so the press is never decided by the look before it.
+    /// </summary>
+    internal async Task RefreshForAPress()
+    {
+        while (!await Refresh()) { }
+    }
+
+    /// <summary>One look at a folder's list, both answers, off the calling thread; a look that fails says so and names nothing.</summary>
+    private async Task<UndoMenuJudgedAnswers> LookAtTheList(string? folder)
+    {
+        try
+        {
+            // The list opened off this thread too: opening it reads the
+            // folder's identity file, which a cloud folder may have to fetch
+            // (E1a's review, MEDIUM 1).
+            UndoMenuJudgedAnswers answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door(), DeployFacts);
+            if (obsidian is { } hold)
+                answers = answers with { Redo = await Task.Run(() => EditUndoObsidian.WithTheGroupsCoursesOpen(answers.Redo, hold.OpenVaultPaths)) };
+            return answers;
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return UndoMenuJudgedAnswers.TheLookFailed(error);
+        }
     }
 
     /// <summary>The Redo Deploy with a web-host leg the list offers now, when it is step <paramref name="seq"/>; read on the thread pool, without the list's lock.</summary>

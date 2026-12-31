@@ -104,6 +104,114 @@ public sealed class EditUndoLooksAgainTests : IDisposable
         Assert.True(menu.Shown(Front(folder)).Undo.IsEnabled);
     }
 
+    /// <summary>A press overtaken by a refresh still under way asks again: it never goes by the answer from before it.</summary>
+    [Fact]
+    public async Task APressOvertakenByAnotherRefreshIsStillJudged()
+    {
+        TimeSpan aBackstop = TimeSpan.FromSeconds(30);
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        using var firstMayGoOn = new ManualResetEventSlim();
+        using var secondMayGoOn = new ManualResetEventSlim();
+        var firstIsLooking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondIsLooking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int looks = 0;
+        var menu = new EditUndoMenu(() => folder.Folder, _ =>
+        {
+            int look = Interlocked.Increment(ref looks);
+            if (look == 1)
+            {
+                firstIsLooking.TrySetResult();
+                firstMayGoOn.Wait(aBackstop);
+            }
+            if (look == 2)
+            {
+                secondIsLooking.TrySetResult();
+                secondMayGoOn.Wait(aBackstop);
+            }
+            return folder.List;
+        });
+
+        Task press = menu.RefreshForAPress();
+        await firstIsLooking.Task.WaitAsync(aBackstop);
+        Task other = menu.Refresh();
+        await secondIsLooking.Task.WaitAsync(aBackstop);
+        firstMayGoOn.Set();
+        await press.WaitAsync(aBackstop);
+        bool litAtThePress = menu.Last.Undo.IsEnabled;
+        secondMayGoOn.Set();
+        await other;
+
+        Assert.True(litAtThePress, "the press went by the look before it");
+    }
+
+    // ---- The support log ---------------------------------------------------------------
+
+    /// <summary>Why Undo is greyed is said once for each reason, by the error's kind, and never where the folder is.</summary>
+    [Fact]
+    public async Task TheSupportLogSaysWhyUndoIsGreyedOnce()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        var list = new ListThatFailsForAMoment(folder);
+        var said = new List<string>();
+        var menu = new EditUndoMenu(() => folder.Folder, list.Open) { Diagnostic = said.Add };
+        list.FailTheNext(4);
+
+        await menu.Refresh();
+        await menu.Refresh();
+
+        string line = Assert.Single(said);
+        Assert.StartsWith("Edit > Undo is greyed: the list could not be read: UndoJournalException", line);
+        Assert.EndsWith(" CouldNotWrite (looked at twice)", line);
+        Assert.DoesNotContain(_root, line);
+
+        await menu.Refresh();   // lit: nothing to say
+        Assert.Single(said);
+        File.WriteAllText(page, "# changed outside Plantoir\n");
+        await menu.Refresh();
+        Assert.Equal(2, said.Count);
+        Assert.EndsWith("something it changed was changed since", said[1]);
+    }
+
+    [Fact]
+    public async Task AListWithNothingLeftToUndoSaysSoAndIsLookedAtOnce()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        var list = new ListThatFailsForAMoment(folder);
+        var said = new List<string>();
+        var menu = new EditUndoMenu(() => folder.Folder, list.Open) { Diagnostic = said.Add };
+        Assert.Equal(UndoOutcomeKind.Undone, folder.List.Door().Undo().Kind);
+
+        await menu.Refresh();
+
+        Assert.Equal(1, list.Looks);
+        Assert.Equal("Edit > Undo is greyed: the list was read and has no step to move", Assert.Single(said));
+    }
+
+    /// <summary>A folder with no list yet is greyed with nothing said.</summary>
+    [Fact]
+    public async Task AFolderWithNoListYetSaysNothing()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        var said = new List<string>();
+        var menu = new EditUndoMenu(() => folder.Folder, _ => folder.List) { Diagnostic = said.Add };
+
+        await menu.Refresh();
+
+        Assert.False(menu.Last.Undo.IsEnabled);
+        Assert.Empty(said);
+    }
+
+    [Fact]
+    public void TheAppGivesTheLineToItsSupportLog()
+    {
+        string Source(params string[] file) => File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", Path.Combine(file)));
+        Assert.Contains("Diagnostic = line => UndoReach.Diagnostic?.Invoke(line),", Source("Plantoir.Core", "Undo", "EditUndoMenu.cs"));
+        Assert.Contains("Plantoir.Core.Undo.UndoReach.Diagnostic = LogDiagnostic;", Source("Plantoir", "App.xaml.cs"));
+    }
+
     // ---- The window --------------------------------------------------------------------
 
     /// <summary>The Edit menu's first item is Loaded each time the menu opens, however it is opened: the list is judged again then.</summary>
