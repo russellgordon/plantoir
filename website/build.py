@@ -496,6 +496,17 @@ MACHINERY_ALLOWED: list[str] = [
 ]
 
 
+# A phrase that holds a word from Help's banned list and is not a marketing
+# tell. It is blanked before the tone patterns run; add a phrase here, with
+# the reason, rather than loosening a pattern.
+TONE_ALLOWED: list[str] = [
+    # The name mathematics teachers use for the line a scatter plot takes
+    # (ruling 318.10; help/tone.json exempts the same phrase for Help). It
+    # praises nothing.
+    "line of best fit",
+]
+
+
 def blank_out(text: str, pattern: str, flags: int = 0) -> str:
     """Replace every match with spaces (newlines kept), so offsets and line
     numbers in what is left still point at the source."""
@@ -575,6 +586,8 @@ def tone_problems(name: str, body: str, first_line: int = 1, patterns=None) -> l
     code are not read: they are what a teacher types, not the site's voice."""
     patterns = tone_patterns() if patterns is None else patterns
     text = readable_text(blank_out(body, r"<pre\b.*?</pre>", re.DOTALL))
+    for phrase in TONE_ALLOWED:
+        text = text.replace(phrase, " " * len(phrase))
     problems: list[str] = []
     for pattern, why in patterns:
         for match in pattern.finditer(text):
