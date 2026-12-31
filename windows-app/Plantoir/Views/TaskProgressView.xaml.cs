@@ -474,6 +474,7 @@ public sealed partial class TaskProgressView : UserControl
         }
 
         ShowTheFilesTooLarge(_runner);
+        ShowWhatWasNotDownloaded(_runner);
         ShowTheWebsiteCheck();
         ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
@@ -635,6 +636,35 @@ public sealed partial class TaskProgressView : UserControl
         {
             if (words.Length > 0) FilesTooLarge.Children.Add(new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
         }
+    }
+
+    /// <summary>The stop <c>NotDownloaded</c> is drawn for: drawn once, as the files too large are.</summary>
+    private string? _notDownloadedDrawnFor;
+
+    /// <summary>
+    /// A build stopped for a sound or a science simulation that could not be
+    /// downloaded: its paragraphs stay where every failure's words are, with
+    /// what is missing in a table under them (#679, #936, rulings 190 and 325).
+    /// Nothing when the failure is not what this view is showing.
+    /// </summary>
+    private void ShowWhatWasNotDownloaded(ScriptRunner runner)
+    {
+        KeptDownloadsStop? stop = OutcomeDetail.Visibility == Visibility.Visible ? runner.NotDownloaded : null;
+        if (stop is null || stop.Rows.Count == 0 || OutcomeDetail.Text != stop.Text)
+        {
+            NotDownloaded.Visibility = Visibility.Collapsed;
+            return;
+        }
+        OutcomeDetail.Text = string.Join("\n\n", stop.Paragraphs);
+        NotDownloaded.Visibility = Visibility.Visible;
+        if (_notDownloadedDrawnFor == stop.Text) return;
+        _notDownloadedDrawnFor = stop.Text;
+        NotDownloaded.Children.Clear();
+        // A page's place in the course is longer than a sound's name.
+        NotDownloaded.Children.Add(new PageListTable("notDownloaded", stop.Headings, stop.Rows,
+            widths: [new GridLength(1, GridUnitType.Star), new GridLength(2, GridUnitType.Star)]).Table);
+        if (stop.RowsNotListed.Length > 0)
+            NotDownloaded.Children.Add(new TextBlock { Text = stop.RowsNotListed, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
     }
 
     private const double BottomThreshold = 24;

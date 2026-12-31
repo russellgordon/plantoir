@@ -410,21 +410,20 @@ class KindTests(unittest.TestCase):
 
     def test_the_app_explains_the_sounds_stop_from_what_this_prints(self):
         # Plan review MUST 4: app-rules.json -> failureExplanations holds a
-        # case for the sounds stop, and its output is exactly what
-        # music.stop_lines prints for it, so the apps' explainers are tested
-        # against the real lines.
+        # case for every form of the sounds stop (ruling 325, 12a), and its
+        # output is exactly what music.stop_lines prints for it, so the apps'
+        # explainers are tested against the real lines.
         cases = contracts.load("app-rules")["failureExplanations"]["cases"]
-        ours = [case for case in cases if '"kind":"sounds"' in case["output"]]
-        self.assertEqual(len(ours), 1)
-        missing = []
-        for line in ours[0]["output"].split("\n")[1:]:
-            if line.startswith("   "):
-                item, page = line.strip()[1:-1].split("” on “")
-                missing.append({"item": item, "page": page})
-        course, section = "AMU1O", 1
-        printed = music.stop_lines({"stop": {"reason": "offline", "missing": missing}}, course, section)
-        self.assertEqual(ours[0]["output"], "\n".join(printed))
-        self.assertTrue(ours[0]["expect"].startswith(printed[0][len("❌ "):]))
+        outputs = [case["output"] for case in cases if '"kind":"sounds"' in case["output"]]
+        forms = [case for case in contracts.section("shared-rules", "keptDownloads", "stop", "cases")
+                 if case["kind"] == music.KIND]
+        self.assertEqual({form["reason"] for form in forms}, {"offline", "damaged", "notReady"})
+        self.assertEqual(len(outputs), len(forms))
+        for form in forms:
+            with self.subTest(form["name"]):
+                printed = music.stop_lines({"stop": {"reason": form["reason"], "missing": form["missing"]}},
+                                           form["course"], form["section"])
+                self.assertIn("\n".join(printed), outputs)
 
     def test_the_credit_links_the_licence_the_sound_set_names(self):
         # The sound set's README at the pinned commit names "Creative Commons
@@ -434,13 +433,14 @@ class KindTests(unittest.TestCase):
         self.assertIn(credit["licenceName"], credit["sentence"])
         self.assertEqual(credit["licenceName"], "CC BY 3.0 US")
 
-    def test_the_stop_line_is_the_kept_downloads_one(self):
+    def test_the_stop_names_where_the_sounds_come_from(self):
+        kind = contracts.section("shared-rules", "keptDownloads", "kinds", music.KIND)
         lines = kept_downloads.stop_lines(music.KIND, "AMU1O", 1, [{"item": "flute", "page": "Unit 1/Scales"}],
                                           "offline")
-        self.assertTrue(lines[0].startswith("❌ AMU1O Section 1 was not built: "))
-        self.assertIn("GitHub", lines[0])
-        self.assertIn("a sound", lines[0])
-        self.assertEqual(lines[1], "   “flute” on “Unit 1/Scales”")
+        self.assertIn(kind["one"], lines[0])
+        self.assertIn(kind["source"], lines[1])
+        self.assertEqual([line.strip().split(" | ") for line in lines[-2:]],
+                         [[kind["column"], "Page"], ["flute", "Unit 1/Scales"]])
 
 
 # ---- The whole pass ---------------------------------------------------------------------

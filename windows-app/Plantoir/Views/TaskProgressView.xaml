@@ -45,6 +45,9 @@
             <!-- #669: the files too large for GitHub Pages, in the house's
                  table (ruling 190), and what to do about them. -->
             <StackPanel x:Name="FilesTooLarge" Visibility="Collapsed" Spacing="10" />
+            <!-- #679, #936: the sounds or science simulations that could not be
+                 downloaded, and the pages that use them, in the same table. -->
+            <StackPanel x:Name="NotDownloaded" Visibility="Collapsed" Spacing="10" />
             <StackPanel x:Name="LiveLink" Visibility="Collapsed" Spacing="4"
                         AutomationProperties.AutomationId="publishedSiteLink">
                 <TextBlock Text="Your website is live." />

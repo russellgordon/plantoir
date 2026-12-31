@@ -4342,13 +4342,25 @@ and `scripts/test_phet.py` runs every case.
 6. **The stop** (`keptDownloads.stop`). A build whose pages students can see
    use something of a kind that is not kept and cannot be downloaded now
    stops before Quartz runs, exit 1, with nothing written to the site, so the
-   site built last stays as it was. It prints `❌` and the first line for the
-   reason (it begins with the course code, so both apps' failure
-   explanations lift it), then one indented line per place it is used
-   (`“gas-properties” on “Unit 3/Gas Laws”`; the section's own front page is
-   `“Front page”`, as in every other message, never `section1/index`, #1213),
-   at most ten and then `and N more`, then the marker. The apps turn the lines into one sentence
-   (`app-rules.json` → `failureExplanations`, five cases). A preview stops,
+   site built last stays as it was. It prints `❌` and what went wrong (it
+   begins with the course code, so both apps' failure explanations lift it),
+   then the likely cause, when there is one, and what to do, each on a line
+   set in by three spaces; then a table set in by six: its headings
+   (`Simulation | Page`, or `Sound | Page`), one row for each thing on
+   each page that uses it, however many times the page does
+   (`gas-properties | Unit 3/Gas Laws`; the section's own front page is
+   `Front page`, as in every other message, never `section1/index`, #1213),
+   at most ten and then `and N more`, which counts the rows left out; then
+   the marker. The words are Russell's (rulings 318.7 and 325, page
+   forty-six), one set for every kind and for both platforms. The apps read
+   the lines into short paragraphs and a table (`KeptDownloadsStop` in each
+   app), which the failed task's panel draws; a place that shows only text
+   gets the same lines (`app-rules.json` → `failureExplanations`). The
+   ` | ` between two cells cannot be in a file's name on Windows or in a
+   page's name in Obsidian, and the build prints the headings, so neither app
+   holds a kind's words for them. Rejected: one sentence with the places
+   joined by semicolons, which is what it was until 2026-12-31 (ruling 190:
+   a list of data is a table). A preview stops,
    a deploy stops, and a scheduled deploy stops at its hour with nobody
    there (`scheduledPublishStopped`'s line records it), which is why Help
    says to preview once after adding a simulation, before scheduling.
@@ -4362,8 +4374,8 @@ and `scripts/test_phet.py` runs every case.
    in the form the app's other sentences already give it), naming each
    simulation and page it can still find. When the visibility rule itself is
    what failed, every Markdown file of the course is read as text for its
-   fences; when even that cannot be told, it stops naming nothing (`{what}`
-   is then the kind's several with no number). With no simulation on any
+   fences; when even that cannot be told, it stops naming nothing, with no
+   table. With no simulation on any
    such page the build carries on, since nothing is missing. The console
    line before it gives the plain reason only (a full disk's own words),
    never a path and never Python's name for the fault: any other fault
