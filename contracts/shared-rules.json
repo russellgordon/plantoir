@@ -57368,9 +57368,44 @@
     "words": {
       "downloaded": "ℹ️ Downloaded the font “{font}” and put it in this website.",
       "notDownloaded": "⚠️ The font “{font}” could not be downloaded, so this website uses each device's own font until it is next built with an internet connection.",
-      "noSuchFont": "⚠️ Google Fonts has no font called “{font}”, so this website uses each device's own font instead.",
-      "missing": "⚠️ This copy of Plantoir is missing the font “{font}”, so this website uses each device's own font instead."
+      "noSuchFont": "⚠️ Google Fonts has no font called “{font}”, so this website uses each device's own font instead. Check how its name is spelled.",
+      "missing": "⚠️ This copy of Plantoir is missing the font “{font}”, so this website uses each device's own font instead. Choose Report a Problem… from the Help menu.",
+      "notSetUp": "⚠️ Could not set up this website's fonts: {reason} Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
+      "typedPair": "ℹ️ Your website carries its own copy of these fonts. The social sharing card can draw only the fonts numbered above, so it uses Inter for any other."
     },
+    "wordsRule": "Ruling 325, 9a (the owner, 2026-12-31): the six sentences as approved. The first five are build lines. {font} is the font's name on one line, cut at 60 characters; {reason} is what the computer said, ended with a full stop when it has none. `typedPair` is said by scripts/setup_course.py after a teacher types a pair of fonts, wrapped with three spaces in front of each later line. `wordCases` holds each sentence as a teacher reads it.",
+    "wordCases": [
+      {
+        "word": "downloaded",
+        "given": {"font": "Pacifico"},
+        "says": "ℹ️ Downloaded the font “Pacifico” and put it in this website."
+      },
+      {
+        "word": "notDownloaded",
+        "given": {"font": "Pacifico"},
+        "says": "⚠️ The font “Pacifico” could not be downloaded, so this website uses each device's own font until it is next built with an internet connection."
+      },
+      {
+        "word": "noSuchFont",
+        "given": {"font": "Pacifco"},
+        "says": "⚠️ Google Fonts has no font called “Pacifco”, so this website uses each device's own font instead. Check how its name is spelled."
+      },
+      {
+        "word": "missing",
+        "given": {"font": "Lora"},
+        "says": "⚠️ This copy of Plantoir is missing the font “Lora”, so this website uses each device's own font instead. Choose Report a Problem… from the Help menu."
+      },
+      {
+        "word": "notSetUp",
+        "given": {"reason": "No space left on device"},
+        "says": "⚠️ Could not set up this website's fonts: No space left on device. Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
+      },
+      {
+        "word": "typedPair",
+        "given": {},
+        "says": "ℹ️ Your website carries its own copy of these fonts. The social sharing card can draw only the fonts numbered above, so it uses Inter for any other."
+      }
+    ],
     "cases": [
       {
         "name": "the wizard's defaults: only the code font has files",

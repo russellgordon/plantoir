@@ -5229,7 +5229,14 @@ kept, the next does not ask for again.
 Offline before it was ever downloaded, or a name Google does not have: the
 site uses each device's own font, one build line says so
 (`siteFonts.words`), and the next build tries again. No build ever stops over
-a font.
+a font: when the fonts cannot be set up at all, a line gives the computer's
+reason and what to do.
+
+**The six sentences** are the owner's (ruling 325, 2026-12-31): five build
+lines, and `typedPair`, which `setup_course.py` prints after a typed pair.
+Where a teacher can put it right, the sentence says how. `wordCases` holds
+each one as it is read, and `test_site_fonts.py` compares it with what the
+code prints.
 
 **Rejected.** *Quartz's `cdnCaching: false`*: it asks Google on every build
 and writes absolute addresses on one host. *The TrueType files in

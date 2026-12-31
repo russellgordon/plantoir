@@ -120,6 +120,14 @@ def shown_name(name: str) -> str:
     return printable
 
 
+def could_not_set_up(error: Exception) -> str:
+    """The build's line when the fonts could not be set up at all."""
+    reason = str(error)
+    if not reason.endswith("."):
+        reason += "."
+    return rules("words", "notSetUp").replace("{reason}", reason)
+
+
 # ---- Reading and asking for faces -------------------------------------------
 
 def file_name_of(data: bytes) -> str:
