@@ -24,6 +24,8 @@ namespace Plantoir.Tests;
 /// </summary>
 public class LauncherRulesContractTests
 {
+    private const int LongestMilliseconds = 900_000;
+
     [Fact]
     public void TheContractCasesPassAgainstTheLaunchers()
     {
@@ -53,13 +55,17 @@ public class LauncherRulesContractTests
         // ReclaimedProcessesTests for why a sequential read can hang).
         var standardOutput = process!.StandardOutput.ReadToEndAsync();
         var standardError = process.StandardError.ReadToEndAsync();
-        // 300 s since #799, which added eighteen scratch deploys to §10: the
-        // whole runner took 121 s alone on the Lenovo 20QES70500 (2026-11-13),
-        // and 150 s inside a full suite BEFORE them (the af2da6473 baseline).
-        if (!process.WaitForExit(300_000))
+        // The limit is only for a runner that has stopped; it says nothing
+        // about how fast one should be. The runner took 121 s alone on the
+        // Lenovo 20QES70500 (2026-11-13), and sections 10 and 11, each row a
+        // real launcher, have grown since: 300 s was passed many times in the
+        // virtual machines, and inside the Lenovo's whole suite on 2026-12-31.
+        if (!process.WaitForExit(LongestMilliseconds))
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            Assert.Fail("the launcher rules runner did not finish within 300 s");
+            string soFar = standardOutput.Wait(TimeSpan.FromSeconds(30)) ? standardOutput.Result : "";
+            Assert.Fail($"the launcher rules runner did not finish within {LongestMilliseconds / 1000} s; the last it said was:\n" +
+                        string.Join("\n", soFar.Split('\n').TakeLast(5)));
         }
         string output = string.Concat(standardOutput.GetAwaiter().GetResult(), standardError.GetAwaiter().GetResult());
 
