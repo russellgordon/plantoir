@@ -248,7 +248,7 @@ internal static class EndToEnd
             if (item.IsEnabled && item.Name.StartsWith(title, StringComparison.Ordinal)) return item;
             last = string.Join(", ", new[] { "editUndo", "editRedo" }.Where(items.ContainsKey)
                 .Select(id => $"\"{items[id].Name}\" {(items[id].IsEnabled ? "lit" : "greyed")}"));
-            MenuBar.Close();
+            MenuBar.Close(app);
             var focused = app.Desktop.Automation.FocusedElement();
             last += $"; the keyboard is in \"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})";
             return null;

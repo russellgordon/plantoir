@@ -303,7 +303,7 @@ public sealed class DeployedFolderServerTests : IDisposable
         Assert.Equal(404, Exchange(server.Port, Get("/", server.Port), false, TimeSpan.Zero).Status);
         Assert.Equal(404, Exchange(server.Port, Get("/", server.Port), false, TimeSpan.Zero).Status);
         WaitFor(() => Volatile.Read(ref gone) == 1, TimeSpan.FromSeconds(60));
-        Thread.Sleep(200);
+        Thread.Sleep(200);   // a look that it is NOT said again: nothing announces that
         Assert.Equal(1, gone);
         Assert.Equal(3, server.Requests);
         Assert.Equal(2, server.NotFound);

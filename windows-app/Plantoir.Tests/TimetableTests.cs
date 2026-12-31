@@ -876,8 +876,16 @@ public class ReDateTests : IDisposable
     /// page moved, the next read-only, and the first cannot be put back) is
     /// said as part way, never "That couldn’t be read".
     /// </summary>
-    [Fact]
-    public void SyncingLeftPartWayIsSaidAsPartWay()
+    /// <remarks>
+    /// An outside assistant's change is put back once BEFORE the error is
+    /// worded, which removes the kept copy, so its sentence never had a name to
+    /// lose. In the window the error names the copy, Plantoir's tries then
+    /// remove it, and only the window's own case sees whether the name went too.
+    /// </remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SyncingLeftPartWayIsSaidAsPartWay(bool inTheWindow)
     {
         Class("Unit 1, Day 1", "2026-10-13", "Concept: [[Variables]] and [[Loops]]");
         Material("Concepts/Variables.md", "2026-02-01");
@@ -886,6 +894,7 @@ public class ReDateTests : IDisposable
         using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
+            Surface = inTheWindow ? AssistSurface.LocalWindow : AssistSurface.Outside,
             UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
             UndoSeams = inUse.Seams,
             Patience = EverythingStaysInUse.Brief,
@@ -904,6 +913,7 @@ public class ReDateTests : IDisposable
             Assert.Contains("createdSection1: 2026-10-13", File.ReadAllText(first));
             Assert.Contains("createdSection1: 2026-02-01", File.ReadAllText(second));
             // The kept copy went with Plantoir's own tries, so it is not named.
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(first)!, ".*.plantoir-undo-*-orig"));
             Assert.DoesNotContain(".plantoir-undo-", refused.Message);
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }

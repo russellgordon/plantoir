@@ -233,7 +233,7 @@ public class LaterClassesAtDeployUiTests
         // As a deploy ends Plantoir reads every file it put in the folder, to judge whether Edit > Undo
         // can take it back, and a file being read cannot be deleted (#1201). Undo Deploy lit says it has.
         EndToEnd.EditItemOnceLit(app, "editUndo", "Undo Deploy");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         // The second Deploy asks nothing: every listed class is kept at its date.
         Directory.Delete(site, recursive: true);

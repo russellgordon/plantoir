@@ -62,11 +62,42 @@ internal static class MenuBar
                                           or FlaUI.Core.Exceptions.PropertyNotSupportedException) { return null; }
     }
 
-    /// <summary>Close whatever menu is open.</summary>
-    public static void Close()
+    /// <summary>
+    /// Close whatever menu is open: one Escape, the innermost menu's. Waited for
+    /// by the menus on screen or by the keyboard, which leaves a menu that closes:
+    /// a search of the window may end at a web view (#1203). With no menu open
+    /// there is nothing to wait for.
+    /// </summary>
+    public static void Close(DrivenApp app)
     {
+        int? answered = null;
+        Retry.WhileFalse(() => (answered = MenusOpen(app)) is not null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100));
+        int open = answered ?? 0;
+        bool isInAMenu = TheKeyboardIsInAMenu(app);
+        int[] at = app.WhatHasTheKeyboard();
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Thread.Sleep(300);
+        if (open == 0 && !isInAMenu) return;
+        bool closed = Retry.WhileFalse(() => (MenusOpen(app) is { } now && now < open)
+                                             || (isInAMenu && app.WhatHasTheKeyboard() is { Length: > 0 } has && !has.SequenceEqual(at)),
+                                       DrivenApp.LongEnough, TimeSpan.FromMilliseconds(50)).Result;
+        if (!closed) Console.WriteLine($"Escape closed no menu that could be seen: {open} open before it, {MenusOpen(app)} after");
+    }
+
+    /// <summary>How many menus are on screen; null when the tree did not answer, which is not "none".</summary>
+    private static int? MenusOpen(DrivenApp app)
+    {
+        try { return app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Menu)).Count(menu => !menu.IsOffscreen); }
+        catch (Exception) { return null; }
+    }
+
+    private static bool TheKeyboardIsInAMenu(DrivenApp app)
+    {
+        try
+        {
+            AutomationElement? focused = app.Window.Automation.FocusedElement();
+            return focused?.ControlType == ControlType.Menu || focused?.Parent?.ControlType == ControlType.Menu;
+        }
+        catch (Exception) { return false; }
     }
 
     /// <summary>The trail this run's app writes (its state folder's Logs\activity.txt).</summary>
@@ -82,6 +113,23 @@ internal static class MenuBar
         catch (IOException) { return ""; }
     }
 
+    /// <summary>For a failure only: the last lines of the activity trail and of the app's own log, without their dates.</summary>
+    internal static string WhatWasLogged(DrivenApp app, int lines = 6)
+    {
+        string log = "";
+        try
+        {
+            using var stream = new FileStream(Path.Combine(app.StateDirectory, "startup.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            log = reader.ReadToEnd();
+        }
+        catch (IOException) { }
+        return $" The trail ends: {LastLines(Trail(app), lines)}. The log ends: {LastLines(log, lines)}.";
+    }
+
+    private static string LastLines(string text, int count) =>
+        string.Join(" / ", text.TrimEnd().Split('\n').TakeLast(count).Select(line => line.Trim()));
+
     /// <summary>Wait for the one open ContentDialog, or fail saying what was expected.</summary>
     public static AutomationElement Dialog(DrivenApp app, string what) =>
         Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result
@@ -90,7 +138,9 @@ internal static class MenuBar
     /// <summary>Close the open dialog by its Close button and wait for it to go.</summary>
     public static void CloseDialog(DrivenApp app)
     {
-        var dialog = app.OpenDialog() ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
+        // One look at a dialog that is still opening may find none of its buttons.
+        var dialog = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result
+                     ?? throw new Xunit.Sdk.XunitException("there was no dialog to close");
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough).Result, "the dialog would not close");
     }
@@ -110,7 +160,7 @@ public class MenuBarReachUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 
         // Course ▸ Add Section… on a selected course.
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");
         EndToEnd.PressMenuBarItem(app, "Course", "courseAddSection");
         var addSection = MenuBar.Dialog(app, "Course > Add Section…");
         Assert.Equal("Add a Section to ICS3U", addSection.Name);
@@ -203,7 +253,7 @@ public class MenuGreysUnderADialogUiTests
         // With no dialog: Section ▸ Deploy… is live (the control for the greying).
         var live = MenuBar.Open(app, "Section", "sectionDeploy");
         Assert.True(live["sectionDeploy"].IsEnabled, "Section > Deploy… was greyed with nothing in the way");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         // The key's control: Ctrl+Shift+D with no dialog arrives, and the
         // deploy asks its question in a dialog, which is cancelled at the end.
@@ -230,7 +280,7 @@ public class MenuGreysUnderADialogUiTests
             var items = MenuBar.Open(app, menu, anyId);
             var live2 = items.Where(pair => pair.Value.IsEnabled).Select(pair => pair.Key)
                              .Where(id => id is not ("courseReviseWith" or "sectionReviseWith")).ToList();
-            MenuBar.Close();
+            MenuBar.Close(app);
             Assert.True(live2.Count == 0, $"{menu} items live under a dialog: {string.Join(", ", live2)}");
         }
         MenuBar.CloseDialog(app);
@@ -258,7 +308,7 @@ public class OpenRecentUiTests
         // Open the second folder the ordinary way.
         EndToEnd.PressMenuBarItem(app, "File", "fileOpenWorkingFolder");
         EndToEnd.ChooseInFolderPicker(app, second);
-        Assert.NotNull(app.FindOrNull("sidebar-RECENTB", TimeSpan.FromSeconds(20)));
+        Assert.NotNull(app.FindOrNull("sidebar-RECENTB", DrivenApp.LongEnough));
 
         // Open Recent lists it first, then the folder the window started on.
         var file = MenuBar.Open(app, "File", "fileOpenWorkingFolder");
@@ -272,7 +322,7 @@ public class OpenRecentUiTests
 
         // Choosing the older one switches the window back to it.
         DrivenApp.PressMenuItem(then);
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(20)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", DrivenApp.LongEnough));
         Assert.Contains("from File ▸ Open Recent", MenuBar.Trail(app));
 
         // A folder that has gone: it says why, and the window keeps its folder.
@@ -287,7 +337,7 @@ public class OpenRecentUiTests
         Assert.Equal(wording["title"]!.ToString().Replace("{folder}", "RecentB"), dialog.Name);
         Assert.Contains(wording["gone"]!.ToString(), DrivenApp.TextsUnder(dialog));
         MenuBar.CloseDialog(app);
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(5)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U", DrivenApp.LongEnough));
         Assert.Contains("working folder not reopened (gone) — a folder chosen from Open Recent", MenuBar.Trail(app));
 
         // Clear Menu.
@@ -302,8 +352,8 @@ public class OpenRecentUiTests
         file["fileOpenRecent"].Patterns.ExpandCollapse.Pattern.Expand();
         Thread.Sleep(500);
         Assert.Null(app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("openRecentFolder0")));
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 }
 
@@ -448,7 +498,7 @@ public class SectionAndClassesUiTests
         Directory.CreateDirectory(folder);
         MenuBar.Open(app, menu, anyItemId);
         FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
-        MenuBar.Close();
+        MenuBar.Close(app);
     }
 
     /// <summary>The app's own menu bar's titles, in order (not the title bar's System menu).</summary>
@@ -476,10 +526,10 @@ public class SectionAndClassesUiTests
         const string ForACourse = "File, Edit, Course, Section, Classes, View, Help";
         const string ForAClub = "File, Edit, Course, Section, Meetings, View, Help";
 
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");
         Assert.True(MenuBarComesToRead(app, ForACourse), $"a course's menu bar reads {MenuBarTitles(app)}");
 
-        app.ClickMiddleOf(app.Find("sidebar-" + CourseFixtures.Club, "the club's row"));
+        app.ClickOnceShown("sidebar-" + CourseFixtures.Club, "the club's row");
         Assert.True(MenuBarComesToRead(app, ForAClub), $"a club's menu bar reads {MenuBarTitles(app)}");
         var meetings = MenuBar.Open(app, "Meetings", "classesClassDates");
         Assert.Equal(Expected(Plantoir.Core.Models.SubjectMenuLayout.Menu.Classes).Where(line => line != Separator).OrderBy(id => id),
@@ -494,11 +544,11 @@ public class SectionAndClassesUiTests
             Assert.Equal(Plantoir.Core.Models.SubjectMenuLayout.TitleHere(item, Plantoir.Core.Models.ClassNoun.Meeting), element.Name);
             Assert.DoesNotMatch(@"\b[Cc]lass(es)?\b", element.Name);
         }
-        MenuBar.Close();
+        MenuBar.Close(app);
         var section = MenuBar.Open(app, "Section", "sectionPublishPages");
         Assert.Equal(Plantoir.Core.Models.SubjectMenuLayout.TitleHere(Plantoir.Core.Models.SubjectMenuRules.Item.PublishClassForADate, Plantoir.Core.Models.ClassNoun.Meeting),
                      section["sectionPublishClassForADate"].Name);
-        MenuBar.Close();
+        MenuBar.Close(app);
         CaptureIfAsked(app, "Meetings", "classesClassDates", "windows-meetings-menu.png");
 
         // Meeting Dates… opens the Class Dates dialog on the club, with its
@@ -521,7 +571,7 @@ public class SectionAndClassesUiTests
         MenuBar.CloseDialog(app);
         Assert.Contains("Meetings ▸ Meeting Dates…", MenuBar.Trail(app));
 
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");
         Assert.True(MenuBarComesToRead(app, ForACourse), $"back on a course the menu bar reads {MenuBarTitles(app)}");
     }
 
@@ -539,7 +589,7 @@ public class SectionAndClassesUiTests
 
         // A COURSE row selected: the rule greys every Section and Classes item,
         // and every one is still drawn, in the layout's order and groups.
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");
         foreach (var (menu, title, anyId) in new[]
                  {
                      (Plantoir.Core.Models.SubjectMenuLayout.Menu.Section, "Section", "sectionPublishPages"),
@@ -561,7 +611,7 @@ public class SectionAndClassesUiTests
                                  && Plantoir.Core.Models.SubjectMenuLayout.AutomationIdHere(menu, i) == line);
                 Assert.Equal(Plantoir.Core.Models.SubjectMenuLayout.TitleHere(item, Plantoir.Core.Models.ClassNoun.Class), element.Name);
             }
-            MenuBar.Close();
+            MenuBar.Close(app);
         }
 
         // A SECTION row selected: the Classes items come live, and Remove
@@ -572,13 +622,13 @@ public class SectionAndClassesUiTests
         var classes = MenuBar.Open(app, "Classes", "classesClassDates");
         Assert.True(classes["classesClassDates"].IsEnabled, "Classes > Class Dates… was greyed on a live section");
         Assert.True(classes["classesReDateClasses"].IsEnabled, "Classes > Re-date Classes… was greyed on a live section");
-        MenuBar.Close();
+        MenuBar.Close(app);
         var section = MenuBar.Open(app, "Section", "sectionRemoveSection");
         Assert.Equal("Remove Section", section["sectionRemoveSection"].Name);
         Assert.Equal("Remove Scheduled Deploy", section["sectionCancelScheduledDeploy"].Name);
         Assert.Equal("Change Deploy Time…", section["sectionChangeDeployTime"].Name);
         Assert.False(section["sectionChangeDeployTime"].IsEnabled, "Section > Change Deploy Time… was live with no deploy scheduled");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         // Classes > Class Dates… opens the section's class dates, as the row's menu does.
         EndToEnd.PressMenuBarItem(app, "Classes", "classesClassDates");
@@ -592,7 +642,7 @@ public class SectionAndClassesUiTests
     public void CopyAPageAnswersCtrlShiftK()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the ICS3U row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the ICS3U row");
         app.Window.Focus();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_K);
         Assert.NotNull(MenuBar.Dialog(app, "Ctrl+Shift+K"));

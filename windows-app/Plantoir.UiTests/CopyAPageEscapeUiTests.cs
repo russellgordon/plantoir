@@ -68,11 +68,11 @@ public class CopyAPageEscapeUiTests
         catch { return false; }
     }
 
+    /// <summary>Escape, and nothing waited for: the caller waits for what it should do, or watches that it does nothing.</summary>
     internal static void PressEscape(DrivenApp app)
     {
         Front(app);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Thread.Sleep(600);
     }
 
     [UiFact]
@@ -83,13 +83,14 @@ public class CopyAPageEscapeUiTests
 
         var picker = app.Find("copyPagePicker", "the page picker");
         app.ClickMiddleOf(picker);
+        PickerHasTheKeyboard(app);
         Keyboard.Type("Big");
         Assert.True(Retry.WhileFalse(() => ListIsDrawn(app), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                     "typing in the page picker drew no list");
 
         PressEscape(app);
         DrivenApp.Until(() => !ListIsDrawn(app), "the first Escape left the list drawn");
-        Assert.True(app.OpenDialog() is not null, "the first Escape closed Copy a Page — it should only have closed the list");
+        DrivenApp.StaysSo(() => app.IsThere(CopyAPageDialogIds.Close), "the first Escape closed Copy a Page — it should only have closed the list");
 
         PressEscape(app);
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,

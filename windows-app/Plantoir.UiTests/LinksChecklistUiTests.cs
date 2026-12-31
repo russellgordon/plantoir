@@ -87,7 +87,7 @@ public class LinksChecklistUiTests
         app.SelectSection(Code, 1);
         Assert.Null(app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(3)));   // nothing opens by itself (#991)
         app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
-        var classRow = app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(10));
+        var classRow = app.FindOrNull(RowId(ClassPlace), DrivenApp.LongEnough);
         Assert.True(classRow is not null, "Review… did not open the links checklist");
 
         var worksheet = app.Find(RowId(WorksheetPlace), "the worksheet's row").AsCheckBox();
@@ -265,7 +265,7 @@ public class LinksChecklistUiTests
         using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();
-            var message = app.FindOrNull("linksChecklistBackupStoppedMessage", TimeSpan.FromSeconds(20));
+            var message = app.FindOrNull("linksChecklistBackupStoppedMessage", DrivenApp.LongEnough);
             Assert.True(message is not null, "the list never said that the backup stopped");
             Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, message!.Name);
             Assert.Contains($"{Code} could not be backed up, so nothing was changed.", DrivenApp.TextsUnder(app.Window));
