@@ -10349,6 +10349,15 @@
       "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
     },
     "alreadyHeld" : "A row with `alreadyHeld` may be asked when the app holds its answer from a sheet the teacher has already filled in. The app then types it, once, and shows nothing. Asked again in the same run, or with nothing held, the teacher is asked. The script does not know the difference.",
+    "deployWithNoSheet" : {
+      "rule" : "Rulings 317 and 318.4 (Russell, 2026-12-30): a DEPLOY that reaches a question the app has no sheet for is stopped, and never waits: an id with no row here, or a row nobody answers. Under the task's title and `title`, the teacher reads `says`, a paragraph each, and the details stay closed (shared-rules.json -> taskDetails.show). No other task has words for this.",
+      "title" : "Something went wrong",
+      "says" : [
+        "The deploy stopped at a question that Plantoir could not show you.",
+        "This is most likely a fault in Plantoir, not something you did.",
+        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"
+      ]
+    },
     "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
     "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
     "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
@@ -10476,7 +10485,7 @@
         "facts" : [],
         "answeredBy" : "sheet",
         "asks" : "First time setup... what is your last name? (letters only)",
-        "alreadyHeld" : "Typed in the website address sheet at Deploy, when none is saved (shared-rules.json -> websiteAddress.lastName)."
+        "alreadyHeld" : "Typed at Deploy, when none is saved, in the website address sheet or in one of its own (shared-rules.json -> websiteAddress.lastName, lastNameOnly), or in a step of the sheet for sharing unit plans (unitPlanning.share.lastNameStep)."
       },
       {
         "id" : "siteName",

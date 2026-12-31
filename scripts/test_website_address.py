@@ -108,6 +108,33 @@ class TheSheets(unittest.TestCase):
         self.assertEqual({name for name in QUESTIONS if name.endswith("NameConflict")},
                          {row["question"] for row in RULES["nameAlreadyInUse"]["services"]})
 
+    def test_the_last_name_alone_is_asked_in_the_words_ruled(self):
+        """Ruling 318.1, the sheet at Deploy; 318.2, the step while sharing."""
+        words = RULES["words"]
+        sheet = [sheet for sheet in RULES["sheets"] if sheet["moment"] == "lastNameOnly"][0]
+        self.assertEqual(["lastName"], sheet["fields"])
+        self.assertEqual(
+            ["Enter Your Last Name",
+             "Plantoir puts it in the addresses of your class websites, such as ics3u-s2-2026-quillfeather.",
+             "Last name", "Asked once, then remembered.", "Cancel", "Deploy"],
+            [words[sheet["title"]], words[sheet["explanation"]], words["lastNameLabel"], words["lastNameNote"],
+             words[sheet["cancelButton"]], words[sheet["defaultButton"]]])
+        step = contracts.section("shared-rules", "unitPlanning", "share", "lastNameStep")["words"]
+        self.assertEqual(
+            {"heading": "Enter Your Last Name",
+             "explanation": "Plantoir puts it in the address of your unit plans.",
+             "lastNameLabel": words["lastNameLabel"], "lastNameNote": words["lastNameNote"],
+             "cancelButton": "Cancel", "continueButton": "Continue"}, step)
+
+    def test_a_deploy_stopped_at_a_question_with_no_sheet_says_why(self):
+        """Rulings 317 and 318.4: what went wrong, the likely cause, what to do."""
+        stopped = contracts.section("app-rules", "scriptQuestions", "deployWithNoSheet")
+        self.assertEqual("Something went wrong", stopped["title"])
+        self.assertEqual(
+            ["The deploy stopped at a question that Plantoir could not show you.",
+             "This is most likely a fault in Plantoir, not something you did.",
+             "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"], stopped["says"])
+
     def test_the_rows_whose_answer_may_be_held(self):
         held = {name for name, row in QUESTIONS.items() if "alreadyHeld" in row}
         self.assertEqual({"teacherSurname", "siteName", "unitPlanPassword"}, held)

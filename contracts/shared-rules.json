@@ -32451,7 +32451,7 @@
     "tests": "scripts/test_two_previews_one_address.py runs the real claim from build_site.py in two processes at once, many times; the mac's PreviewWhileDeployingTests run failureExplanationCases."
   },
   "websiteAddress": {
-    "note": "AUTHORED (#1019, piece A). The sheets that ask what a section's Netlify website is called, in place of a script's own questions (Russell, 2026-11-26: \"make a dialog that is properly designed for the task at hand\"; 2026-11-27, the buttons, when each is asked, and the last name; ruling 127, drawings 13 to 15 of page four, as drawn). Netlify only: Plantoir makes the addresses on Cloudflare Pages and GitHub Pages itself, and githubPages.nameTaken has its own sheet. The scripts' side is app-rules.json -> scriptQuestions (teacherSurname, siteName, siteNameConflict).",
+    "note": "AUTHORED (#1019, piece A). The sheets that ask what a section's Netlify website is called, in place of a script's own questions (Russell, 2026-11-26: \"make a dialog that is properly designed for the task at hand\"; 2026-11-27, the buttons, when each is asked, and the last name; ruling 127, drawings 13 to 15 of page four, as drawn). The address is chosen for Netlify only: Plantoir makes the addresses on Cloudflare Pages and GitHub Pages itself, so there it asks at most for the last name (lastNameOnly), and githubPages.nameTaken has its own sheet. The scripts' side is app-rules.json -> scriptQuestions (teacherSurname, siteName, siteNameConflict).",
     "words": {
       "chooseTitle": "Choose a Website Address for Section {section}",
       "chooseExplanation": "Students and families will open {course} Section {section} at this address. Nobody else on Netlify can have the same one.",
@@ -32463,6 +32463,8 @@
         "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
         "Use only lowercase letters, numbers, and hyphens."
       ],
+      "lastNameOnlyTitle": "Enter Your Last Name",
+      "lastNameOnlyExplanation": "Plantoir puts it in the addresses of your class websites, such as ics3u-s2-2026-quillfeather.",
       "lastNameLabel": "Last name",
       "lastNameNote": "Asked once, then remembered.",
       "addressLabel": "Website address",
@@ -32483,6 +32485,16 @@
         "fields": [
           "lastName",
           "address"
+        ],
+        "cancelButton": "cancelButton",
+        "defaultButton": "deployButton"
+      },
+      {
+        "moment": "lastNameOnly",
+        "title": "lastNameOnlyTitle",
+        "explanation": "lastNameOnlyExplanation",
+        "fields": [
+          "lastName"
         ],
         "cancelButton": "cancelButton",
         "defaultButton": "deployButton"
@@ -32509,7 +32521,7 @@
         "defaultButton": "useButton"
       }
     ],
-    "sheetsHow": "`steps`, where a sheet has them, are the three suggestions, in order, between the explanation and the box. Each value but `moment` and `fields` is a key of `words`. Escape is cancelButton, Return is defaultButton. A sheet shown before anything starts has Cancel; one shown while a deploy waits has Stop Deploying. `lastName` is there only when lastName.askedWhen says so. defaultButton is grey until the address is canBeUsed and, when the last name is asked, until a letter is left of it (lastName.rule).",
+    "sheetsHow": "`steps`, where a sheet has them, are the three suggestions, in order, between the explanation and the box. Each value but `moment` and `fields` is a key of `words`. Escape is cancelButton, Return is defaultButton. A sheet shown before anything starts has Cancel; one shown while a deploy waits has Stop Deploying. `lastName` is there only when lastName.askedWhen says so. defaultButton is grey until the address, where the sheet has one, is canBeUsed and, when the last name is asked, until a letter is left of it (lastName.rule).",
     "whenItIsAsked": {
       "rule": "At Deploy, when Netlify is among the section's SAVED destinations, first or additional, and the section has no Netlify website on record: a deploy would read none (undo.netlifyRecordCases). Once for a section.",
       "order": "After every refusal the deploy makes itself, so a deploy that will be refused asks nothing; before the question about classes dated later (classesDatedLater), because that one can hide pages and nothing may be changed before a Cancel; and before a preview is stopped. Cancel deploys nothing and changes nothing.",
@@ -32520,6 +32532,11 @@
       "askedWhen": "No last name is saved: courses/.internal/profile.json has no teacher_last_name with a letter left in it.",
       "rule": "Accents are folded, capitals become small letters, and only letters are kept (deploy.py sanitize_last_name); with none left the default button is grey and nothing is said.",
       "savedBy": "deploy.py, when it asks teacherSurname and the app types what was in the box. The app never writes that file."
+    },
+    "lastNameOnly": {
+      "rule": "Ruling 318.1 (Russell, 2026-12-30): at Deploy, before anything starts, when the address sheet is not shown, no last name is saved (lastName.askedWhen), and Cloudflare Pages or GitHub Pages among the section's SAVED destinations is about to name a new website: it has no record of one for the section, nor a name Roll Over left (.cloudflare_sites or .github_sites, section<N>.address.json). When the address sheet is shown, its own Last name field asks.",
+      "orderAndPlaces": "As whenItIsAsked.order, askedFrom and neverAskedFrom.",
+      "replaces": "The sheet \"Teacher Surname\" part of the way through a deploy."
     },
     "suggested": "The course code, s and the section, this year and the last name, joined by hyphens and made fit for Netlify (deploy.py suggest_site_base). `lastName` is as typed; empty is the box before one is typed. The address follows the last name as it is typed until the teacher changes the address; from then on it is the teacher's.",
     "suggestedCases": [
@@ -32653,7 +32670,7 @@
       "notCloudflarePages": "deploy.py never asks for another name there: a Pages project of that name in the teacher's account is used again (ensure_pages_project)."
     },
     "duringADeploy": {
-      "held": "The last name and the address chosen at Deploy are typed when the script asks teacherSurname, whichever destination asks it, and siteName. Neither is ever on the activity trail or in a log.",
+      "held": "The last name and the address given at Deploy, in either sheet, are typed when the script asks teacherSurname, whichever destination asks it, and siteName. Neither is ever on the activity trail or in a log.",
       "websiteDeleted": "siteName when no address was chosen at Deploy: the website on record was deleted at Netlify. The box holds the line's `suggested`.",
       "addressTaken": "siteNameConflict, each time it is asked. {address} in takenExplanation is the line's `taken`; the box holds its `suggested`.",
       "stopDeploying": "addressTaken sends q, the script's own way out. siteName has none (q would be taken as the address), so websiteDeleted stops the task, as Stop does."
@@ -54324,6 +54341,17 @@
           "usernameLabel": "Username",
           "passwordLabel": "Password",
           "passwordNote": "Use 8 to 64 letters, digits, spaces or symbols.",
+          "cancelButton": "Cancel",
+          "continueButton": "Continue"
+        }
+      },
+      "lastNameStep": {
+        "rule": "Ruling 318.2 (Russell, 2026-12-30): one step of the share's sheet (oneSheet), before anything starts, when no last name is saved (websiteAddress.lastName) and the share will make the year's project: the year's marker names none. The app types the answer when the script asks teacherSurname, and the script saves it. Continue is grey until a letter is left of the name. Escape is Cancel, Return is Continue. It replaces \"Teacher Surname\" here.",
+        "words": {
+          "heading": "Enter Your Last Name",
+          "explanation": "Plantoir puts it in the address of your unit plans.",
+          "lastNameLabel": "Last name",
+          "lastNameNote": "Asked once, then remembered.",
           "cancelButton": "Cancel",
           "continueButton": "Continue"
         }
