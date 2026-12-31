@@ -217,6 +217,9 @@ internal static class EndToEnd
                 () => DrivenApp.Once(itemAutomationId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId))),
                 TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
             if (item is null) continue;
+            // Just after something began (a preview, say) an item is still greyed;
+            // the open menu lights it as soon as the window has judged it again.
+            DrivenApp.Until(() => item.IsEnabled, $"{menu} > {itemAutomationId} stayed greyed");
             DrivenApp.PressMenuItem(item);
             return;
         }

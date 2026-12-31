@@ -150,7 +150,9 @@ public class LaterClassesAtDeployUiTests
         Assert.Contains("Unit 1, Day 3", rows[0].Name);
         Assert.Contains("Unit 1, Day 4", rows[1].Name);
         CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
-        Assert.NotNull(EndToEnd.ServedFrontPage(fixture.Front));
+        // Asked until it answers: on a busy computer one request may go unanswered, and that is not "stopped".
+        // A preview that Cancel did stop never answers again.
+        DrivenApp.Until(() => EndToEnd.ServedFrontPage(fixture.Front) is not null, "Cancel took the preview away");
         Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, cancelled",
                         MenuBar.Trail(app));
         Assert.Contains("publish: true", File.ReadAllText(Page(app, "Unit 1, Day 3")));

@@ -147,7 +147,7 @@ public class GettingReadyUiTests
         Assert.True(Retry.WhileFalse(() => app.HasExited || app.Readiness() is not ("copying" or ""), DrivenApp.ReadyPatience, TimeSpan.FromMilliseconds(100)).Result,
             $"the copy had not finished {launched.Elapsed.TotalSeconds:0} s after the launch, and Plantoir was still open");
         Assert.True(Retry.WhileFalse(() => app.HasExited, CopyPatience, TimeSpan.FromMilliseconds(100)).Result,
-            $"Plantoir never quit after the copy finished: it reads \"{app.Readiness()}\".{MenuBar.WhatWasLogged(app, 4)}");
+            $"Plantoir never quit after the copy finished (still copying after the close: {stillCopying}).{MenuBar.WhatWasLogged(app, 4)}");
         TimeSpan exitedAt = launched.Elapsed;
         Console.WriteLine($"#484 fixture: window after {windowAfter.TotalSeconds:0.0} s, closed at {closedAt.TotalSeconds:0.0} s, " +
                           $"still copying 0.7 s later: {stillCopying}, quit at {exitedAt.TotalSeconds:0.0} s.");

@@ -50,6 +50,9 @@ public class MenuAccessKeyUiTests
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         app.SelectCourse(CourseFixtures.Renamed);
+        // Another course's settings, open already, look the same to SelectCourse: the menu acts on the selected row.
+        DrivenApp.Until(() => app.Find("sidebar-" + CourseFixtures.Renamed, "the course's row").Patterns.SelectionItem.Pattern.IsSelected.Value,
+                        "the course's row was never selected");
         app.BringToFront();
         AltAnd('c');
         TheMenuShows(app, "courseAddSection", "Alt+C");

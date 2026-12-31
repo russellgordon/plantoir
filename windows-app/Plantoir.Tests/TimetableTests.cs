@@ -876,16 +876,8 @@ public class ReDateTests : IDisposable
     /// page moved, the next read-only, and the first cannot be put back) is
     /// said as part way, never "That couldn’t be read".
     /// </summary>
-    /// <remarks>
-    /// An outside assistant's change is put back once BEFORE the error is
-    /// worded, which removes the kept copy, so its sentence never had a name to
-    /// lose. In the window the error names the copy, Plantoir's tries then
-    /// remove it, and only the window's own case sees whether the name went too.
-    /// </remarks>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SyncingLeftPartWayIsSaidAsPartWay(bool inTheWindow)
+    [Fact]
+    public void SyncingLeftPartWayIsSaidAsPartWay()
     {
         Class("Unit 1, Day 1", "2026-10-13", "Concept: [[Variables]] and [[Loops]]");
         Material("Concepts/Variables.md", "2026-02-01");
@@ -894,7 +886,6 @@ public class ReDateTests : IDisposable
         using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
-            Surface = inTheWindow ? AssistSurface.LocalWindow : AssistSurface.Outside,
             UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
             UndoSeams = inUse.Seams,
             Patience = EverythingStaysInUse.Brief,
@@ -913,8 +904,48 @@ public class ReDateTests : IDisposable
             Assert.Contains("createdSection1: 2026-10-13", File.ReadAllText(first));
             Assert.Contains("createdSection1: 2026-02-01", File.ReadAllText(second));
             // The kept copy went with Plantoir's own tries, so it is not named.
-            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(first)!, ".*.plantoir-undo-*-orig"));
             Assert.DoesNotContain(".plantoir-undo-", refused.Message);
+        }
+        finally { File.SetAttributes(second, FileAttributes.Normal); }
+    }
+
+    /// <summary>
+    /// #1068: a change made again for a few seconds (as Re-date Classes is) and
+    /// still left part way, in Plantoir's own window: the tries removed the copy
+    /// kept beside the first page, so the error no longer names it.
+    /// </summary>
+    /// <remarks>
+    /// Asked of the error itself. Bring Pages into Date makes no such tries, and
+    /// the sentences of the changes that do never repeat the error's own words.
+    /// </remarks>
+    [Fact]
+    public void AStepLeftPartWayAfterItsTriesNamesNoCopyTheyRemoved()
+    {
+        Class("Unit 1, Day 1", "2026-10-13");
+        Class("Unit 1, Day 2", "2026-10-14");
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.LocalWindow,
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
+            UndoSeams = inUse.Seams,
+            Patience = EverythingStaysInUse.Brief,
+        };
+        string classes = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes");
+        string first = Path.Combine(classes, "Unit 1, Day 1.md"), second = Path.Combine(classes, "Unit 1, Day 2.md");
+        var step = workspace.NewUndoStep("reDateClasses", "ICS3U", 1);
+        step.Write(first, step.ReadText(first).Replace("2026-10-13", "2026-10-20"));
+        step.Write(second, step.ReadText(second).Replace("2026-10-14", "2026-10-21"));
+        File.SetAttributes(second, FileAttributes.ReadOnly);
+        try
+        {
+            var partWay = Assert.Throws<Plantoir.Core.Undo.UndoStepLeftPartWayException>(
+                () => workspace.MakeTheUndoStep(step, tryingAgain: true));
+            Assert.Contains("2026-10-20", File.ReadAllText(first));
+            Assert.Contains("2026-10-14", File.ReadAllText(second));
+            Assert.Empty(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
+            Assert.Empty(partWay.KeptOriginals);
+            Assert.DoesNotContain(".plantoir-undo-", partWay.Message);
         }
         finally { File.SetAttributes(second, FileAttributes.Normal); }
     }

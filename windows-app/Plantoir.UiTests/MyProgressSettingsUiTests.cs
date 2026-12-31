@@ -157,15 +157,15 @@ public class MyProgressSettingsUiTests
         FileHolds(app, """["A","B","C"]""", "with three");
         DoubleClick(app, "A");
         Type(app, "Z");
-        // Held: the box loses the keyboard while the button is down, and the
-        // rows must not move until it is let go. A click at once hides that.
+        // Held: a row takes the keyboard only as the button is let go, so
+        // nothing may move before that. A press that takes it at once is
+        // APressInAnotherOpenRowWaitsForTheButton's.
         AutomationElement other = RowInSight(app, "B");
         app.BringToFront();
         Mouse.MoveTo(DrivenApp.MiddleOf(other, app.Window.BoundingRectangle));
         Mouse.Down(MouseButton.Left);
         try
         {
-            DrivenApp.Until(() => !TheBoxHasTheKeyboard(app), "the box kept the keyboard while another row was held down");
             DrivenApp.StaysSo(() => app.IsThere(Field) && InTheFile(app) == """["A","B","C"]""", "the edit ended before the button was let go");
             Assert.Equal("Z", app.Find(Field, Field).AsTextBox().Text);
         }
@@ -176,6 +176,48 @@ public class MyProgressSettingsUiTests
         Click(app, "removeSuccessCriteriaHeading");
         FileHolds(app, """["C","Z"]""", "after -");
     }
+
+    /// <summary>
+    /// #595: a press in another row's open box takes the keyboard at once. The
+    /// row left keeps what was typed until the button is let go, and is saved then.
+    /// </summary>
+    [UiFact]
+    public void APressInAnotherOpenRowWaitsForTheButton()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(Code);
+        foreach (string heading in new[] { "A", "B" }) Add(app, heading);
+        Add(app, "a");   // repeats A, so its box stays open, marked
+        SentenceIs(app, "A", "after Enter on a repeat");
+        FileHolds(app, """["A","B"]""", "with a marked row");
+        DoubleClick(app, "B");
+        DrivenApp.Until(() => BoxReading(app, "B") is { } opened && HasTheKeyboard(opened), "B never opened for typing");
+        app.BringToFront();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type("Z");
+        DrivenApp.Until(() => BoxReading(app, "Z") is not null, "Z was not typed in B's row");
+        Mouse.MoveTo(DrivenApp.MiddleOf(BoxReading(app, "a")!, app.Window.BoundingRectangle));
+        Mouse.Down(MouseButton.Left);
+        try
+        {
+            DrivenApp.Until(() => HasTheKeyboard(BoxReading(app, "a")!), "the box pressed did not take the keyboard");
+            DrivenApp.StaysSo(() => BoxReading(app, "Z") is not null && InTheFile(app) == """["A","B"]""", "the edit ended before the button was let go");
+        }
+        finally { Mouse.Up(MouseButton.Left); }
+        FileHolds(app, """["A","Z"]""", "once the button was let go");
+    }
+
+    /// <summary>The open box that reads <paramref name="text"/>: two rows can be open at once, and their boxes share an id.</summary>
+    private static AutomationElement? BoxReading(DrivenApp app, string text)
+    {
+        foreach (AutomationElement box in app.Window.FindAllDescendants(found => found.ByAutomationId(Field)))
+        {
+            if (box.AsTextBox().Text == text) return box;
+        }
+        return null;
+    }
+
+    private static bool HasTheKeyboard(AutomationElement box) => box.Properties.HasKeyboardFocus.Value;
 
     /// <summary>Rename from a row's menu leaves the keyboard in the row's box once the menu has closed; Remove takes the row away.</summary>
     [UiFact]
