@@ -1,7 +1,7 @@
 ---
 id: netlify
 checked: 2.0.0
-factsChecked: 2026-11-01
+factsChecked: 2026-12-30
 covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift
 - mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift

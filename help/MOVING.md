@@ -26,12 +26,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `deploy` | Take a deploy back | On Cloudflare Pages, a page | open: Cloudflare may still show a page that Undo Deploy took away; contract undo.deployStep.afterEffect | 7 |
 | `undo` | Take back a deploy | Cloudflare Pages or Netlify. Plantoir |  | 5 |
 
-## #836
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `schedule-deploy` | What happens at the time | The deploy runs whether Plantoir | a scheduled deploy's longer first run is being built; flagged, not described | 7 |
-
 ## #859
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -140,8 +134,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `netlify` | Choose Netlify for the course | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
 | `netlify` | Deploy for the first time | The questions always come in | batch/win-3d-5: no token question at a deploy | 7 |
 | `netlify` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5 | 7 |
-| `schedule-deploy` | If it does not work | A sentence takes the place | batch/win-3d-5: a missing account or token refuses the schedule | 7 |
-| `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
 
 ## #1154
 
@@ -171,7 +163,7 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
-| `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); the row's own sentences, beyond file not found and a kind that is not STL or GLB (`modelFences.words.reasons`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
+| `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
 | `models-3d` | If it does not work | an STL that opens lying on its side: there is no setting to stand it up (#691) |
 
 ## Named by the reviews, with no paragraph flagged
