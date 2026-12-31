@@ -41,7 +41,7 @@ picture cannot show.
    runs (both the `--first-publish` and the plain run, `RELEASING.md` step 2)
    end with "Rendered in Chrome and in Safari's engine, per host": both lines
    must say `checked`, never `FAILED` or `NOT REACHED`. Paste those lines,
-   the expected-failure count (what #566 removes), the "A second deploy
+   the expected-failure count (0 since #566), the "A second deploy
    with nothing changed, per host" lines (#892) and any "answered on
    retry" lines into the release's record, beside the gate's totals.
 2d. **A Mac cut: `StateDirectoryUITests`, run alone (#985)**, at the commit
