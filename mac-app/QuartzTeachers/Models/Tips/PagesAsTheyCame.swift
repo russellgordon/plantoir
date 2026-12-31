@@ -79,7 +79,7 @@ nonisolated enum PagesAsTheyCame {
     }
 
     /// Whether a page is as it came, by a record's digests: as it is, or
-    /// with its curriculum connections in the other form (`eitherForm`), since
+    /// with its curriculum connections in another form (`eitherForm`), since
     /// the change of a whole course's form writes no digest.
     static func isAsItCame(_ page: Data, digests: Set<String>) -> Bool {
         if digests.isEmpty {
@@ -96,7 +96,11 @@ nonisolated enum PagesAsTheyCame {
                 return true
             }
         }
-        return false
+        // A page that came folded with a `%%` note under its box: listing it
+        // in full marks no end there, and folding again takes the note in.
+        let listed: String = CurriculumConnectionForm.listed.rewriting(text)
+        let foldedAsItCame: String = CurriculumConnectionPage(listed).foldedIntoABox(hiddenNotesStayOut: true)
+        return digests.contains(digest(ofText: foldedAsItCame))
     }
 
     /// Whether the page's settings turn `name` on, as `pageOptIns` reads it:

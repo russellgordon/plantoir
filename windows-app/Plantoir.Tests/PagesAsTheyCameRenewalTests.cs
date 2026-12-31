@@ -76,11 +76,11 @@ public sealed class PagesAsTheyCameRenewalTests : IDisposable
 
     private UndoForThisProcess List() => new(ListFolder, null);
 
-    private Course MakeCourse(string loops = Ready, string dayOne = DayOne)
+    private Course MakeCourse(string loops = Ready, string dayOne = DayOne, string settings = Settings)
     {
         Directory.CreateDirectory(Path.Combine(Folder, "Plantoir"));
         Write(Path.Combine(Folder, Workspace.MarkerLauncher), "");
-        Course course = SectionAdderTests.MakeCourse(Folder, "ICS3U", Settings);
+        Course course = SectionAdderTests.MakeCourse(Folder, "ICS3U", settings);
         Write(Loops, loops);
         Write(Path.Combine(CourseFolder, "section1", "All Classes", "Unit 1, Day 1.md"), dayOne);
         Write(Path.Combine(CourseFolder, "section1", "Tasks", "Quiz 1.md"), "Quiz.\n");
@@ -301,12 +301,46 @@ public sealed class PagesAsTheyCameRenewalTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(CourseFolder, "section3")));
     }
 
+    /// <summary>
+    /// A new course starts folded. A ready-made page with a <c>%%</c> note
+    /// under its box is as it came once the course is listed in full, and once
+    /// it is folded again, which takes the note into the box. One the teacher
+    /// changed is not, in either form. MUST FAIL with the hidden note not left out.
+    /// </summary>
+    [Fact]
+    public async Task ACourseThatStartsFoldedHasItsPagesAsTheyCameOnceListedInFull()
+    {
+        const string came = "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n"
+            + "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n";
+        Course course = MakeCourse(loops: came, settings: Settings.Replace("{\"course_code\"", "{\"curriculum_connections\":\"folded\",\"course_code\""));
+        Assert.Equal(CurriculumConnectionForm.Folded, course.Configuration.CurriculumConnections);
+        string mine = Path.Combine(CourseFolder, "Concepts", "Mine.md");
+        Write(mine, came.Replace("Words.", "My words."));
+        WriteRecord(CourseFolder, came);
+        byte[] before = File.ReadAllBytes(Record);
+        var lists = new UndoLists(ListFolder, _ => { });
+        lists.IdentityMadeFor(Folder);
+        Assert.True(IsAsItCame(CourseFolder, Loops));
+        Assert.False(IsAsItCame(CourseFolder, mine));
+
+        Assert.Null(await CurriculumConnectionChange.MakeAsync(course, CurriculumConnectionForm.Listed, lists: lists));
+        Assert.Contains("## Curriculum connection\n\n![[A1.1]]\n\n%%\n", File.ReadAllText(Loops));
+        Assert.True(IsAsItCame(CourseFolder, Loops), "listed in full");
+        Assert.False(IsAsItCame(CourseFolder, mine), "the teacher's, listed in full");
+
+        Assert.Null(await CurriculumConnectionChange.MakeAsync(course, CurriculumConnectionForm.Folded, lists: lists));
+        Assert.Contains("> ![[A1.1]]\n>\n> %%\n", File.ReadAllText(Loops));
+        Assert.True(IsAsItCame(CourseFolder, Loops), "folded again");
+        Assert.False(IsAsItCame(CourseFolder, mine), "the teacher's, folded again");
+        Assert.Equal(before, File.ReadAllBytes(Record));
+    }
+
     /// <summary><c>changedByPlantoirCases</c>. MUST FAIL with every page added whether it was as it came or not.</summary>
     [Fact]
     public void EveryPagePlantoirChangesIsAsTheContractSays()
     {
         JsonArray cases = ContractLoader.LoadJson("file-formats.json")["pagesAsTheyCame"]!["changedByPlantoirCases"]!.AsArray();
-        Assert.True(cases.Count >= 4, $"{cases.Count} cases");
+        Assert.True(cases.Count >= 6, $"{cases.Count} cases");
         for (int index = 0; index < cases.Count; index++)
         {
             JsonNode one = cases[index]!;

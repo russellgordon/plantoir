@@ -20,7 +20,7 @@ Contract: `shared-rules.json` → `tips.subjectTips.usedInPages`, and `file-form
 
 ## The form of the curriculum connections
 
-`CurriculumConnectionChange` (#1070) adds no digest: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.IsAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`).
+`CurriculumConnectionChange` (#1070) adds no digest: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.IsAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`), and folded with a `%%` note left under the box, as a page of a course that starts folded came (`CurriculumConnectionForms.FoldedWithHiddenNotesLeftOut`).
 
 ## Tests
 

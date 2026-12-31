@@ -63,15 +63,20 @@ public static class PagesAsTheyCame
 
     /// <summary>
     /// Whether a page is as it came, by a record's <paramref name="digests"/>:
-    /// as it is, or with its curriculum connections in the other form
-    /// (<c>eitherForm</c>), since the change of a whole course's form writes no digest.
+    /// as it is, or with its curriculum connections in another form
+    /// (<c>eitherForm</c>), since the change of a whole course's form writes no
+    /// digest. The last is a page that came folded with a <c>%%</c> note under
+    /// its box: listing it in full marks no end there, and folding again takes
+    /// the note in.
     /// </summary>
     public static bool IsAsItCame(byte[] page, IReadOnlySet<string> digests)
     {
         if (digests.Count == 0 || TextOf(page) is not { } text) return false;
         return digests.Contains(DigestOfText(text))
                || digests.Contains(DigestOfText(CurriculumConnectionForm.Listed.AppliedToATeachersPage(text)))
-               || digests.Contains(DigestOfText(CurriculumConnectionForm.Folded.AppliedToATeachersPage(text)));
+               || digests.Contains(DigestOfText(CurriculumConnectionForm.Folded.AppliedToATeachersPage(text)))
+               || digests.Contains(DigestOfText(CurriculumConnectionForms.FoldedWithHiddenNotesLeftOut(
+                   CurriculumConnectionForm.Listed.AppliedToATeachersPage(text))));
     }
 
     /// <summary>

@@ -19,7 +19,7 @@
 ## The record, when Plantoir changes a page
 
 - `PagesAsTheyCameInAStep`: the new digest goes into the same step as the page. Used by `SectionAdder`, `UnitWordRenamer`, `SpecialFolderRenamer.apply`, `ClassInsertionPlanner` (Make Room, Duplicate Class) and `CoursePageCopier`.
-- Not by `CurriculumConnectionChange`: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.isAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`).
+- Not by `CurriculumConnectionChange`: it is outside Undo, and a record changed there would grey Undo of an earlier Add Section or rename for good. `PagesAsTheyCame.isAsItCame` reads a page in either form instead (`pagesAsTheyCame.eitherForm`), and folded with a `%%` note left under the box, as a page of a course that starts folded came (`CurriculumConnectionPage.foldedIntoABox(hiddenNotesStayOut:)`).
 - A record that is read only, or in iCloud only, is left as it is, and the change to the pages is made all the same.
 - `TipsModel.noteTheLanguage(ofANewCourse:)`: French chosen in New Course.
 

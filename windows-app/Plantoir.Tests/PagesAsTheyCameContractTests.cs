@@ -99,7 +99,7 @@ public sealed class PagesAsTheyCameContractTests
     public void APageIsAsItCameInEitherForm()
     {
         var cases = Contract["eitherFormCases"]!.AsArray();
-        Assert.True(cases.Count >= 5, $"{cases.Count} cases");
+        Assert.True(cases.Count >= 11, $"{cases.Count} cases");
         foreach (JsonNode? one in cases)
         {
             IReadOnlySet<string> record = PagesAsTheyCame.DigestsIn(PagesAsTheyCame.Adding(DigestsOf(one!["written"]), null));

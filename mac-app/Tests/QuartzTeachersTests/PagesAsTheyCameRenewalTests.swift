@@ -89,11 +89,13 @@ final class PagesAsTheyCameRenewalTests: XCTestCase {
 
     /// A course that came with `Loops` and `Unit 1, Day 1`, which are now as
     /// given.
-    private func makeCourse(loops: String = loops, dayOne: String = dayOne) throws -> Course {
+    private func makeCourse(
+        loops: String = loops, dayOne: String = dayOne, form: CurriculumConnectionForm = .listed
+    ) throws -> Course {
         let settings: [String: Any] = [
             "course_code": "ICS3U", "course_name": "Computer Science", "section_numbers": [1], "num_sections": 1,
             "per_section_folders": ["All Classes", "Tasks"], "per_section_files": ["Notes.md"],
-            "shared_folders": ["Concepts"],
+            "shared_folders": ["Concepts"], CurriculumConnectionForm.settingKey: form.rawValue,
         ]
         let data: Data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
         try put(String(decoding: data, as: UTF8.self), at: "course_config.json")
@@ -294,6 +296,32 @@ final class PagesAsTheyCameRenewalTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
     }
 
+    /// A new course starts folded. A ready-made page with a `%%` note under
+    /// its box is as it came once the course is listed in full, and once it is
+    /// folded again, which takes the note into the box. One the teacher
+    /// changed is not, in either form.
+    func testACourseThatStartsFoldedHasItsPagesAsTheyCameOnceListedInFull() async throws {
+        let came: String = "---\ntitle: Loops\nprintable: true\n---\nWords.\n\n"
+            + "> [!INFO]- Curriculum connection\n>\n> ![[A1.1]]\n\n%%\nCollect these on Friday.\n%%\n"
+        let course: Course = try makeCourse(loops: came, form: .folded)
+        try put(came.replacingOccurrences(of: "Words.", with: "My words."), at: "Concepts/Mine.md")
+        try record([came])
+        let before: Data = try Data(contentsOf: recordURL)
+        XCTAssertTrue(try isAsItCame("Concepts/Loops.md"))
+        XCTAssertFalse(try isAsItCame("Concepts/Mine.md"))
+
+        _ = try await CurriculumConnectionChange.make(.listed, in: course)
+        XCTAssertTrue(try words(at: loopsURL).contains("## Curriculum connection\n\n![[A1.1]]\n\n%%\n"))
+        XCTAssertTrue(try isAsItCame("Concepts/Loops.md"), "listed in full")
+        XCTAssertFalse(try isAsItCame("Concepts/Mine.md"), "the teacher's, listed in full")
+
+        _ = try await CurriculumConnectionChange.make(.folded, in: course)
+        XCTAssertTrue(try words(at: loopsURL).contains("> ![[A1.1]]\n>\n> %%\n"))
+        XCTAssertTrue(try isAsItCame("Concepts/Loops.md"), "folded again")
+        XCTAssertFalse(try isAsItCame("Concepts/Mine.md"), "the teacher's, folded again")
+        XCTAssertEqual(try Data(contentsOf: recordURL), before)
+    }
+
     // MARK: - Tests: the contract
 
     /// `eitherFormCases`, and every page of the rewrite's own cases, each form
@@ -302,7 +330,7 @@ final class PagesAsTheyCameRenewalTests: XCTestCase {
         let formats: [String: Any] = try UndoContractReplay.contract("file-formats.json")
         let rules: [String: Any] = try XCTUnwrap(formats["pagesAsTheyCame"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rules["eitherFormCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        XCTAssertGreaterThanOrEqual(cases.count, 11)
         for testCase in cases {
             let known: Set<String> = try digests(of: try XCTUnwrap(testCase["written"] as? [String]))
             let page: String = try XCTUnwrap(testCase["page"] as? String)
@@ -326,7 +354,7 @@ final class PagesAsTheyCameRenewalTests: XCTestCase {
         let formats: [String: Any] = try UndoContractReplay.contract("file-formats.json")
         let rules: [String: Any] = try XCTUnwrap(formats["pagesAsTheyCame"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rules["changedByPlantoirCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        XCTAssertGreaterThanOrEqual(cases.count, 6)
         for (index, testCase) in cases.enumerated() {
             let name: String = "\(testCase["name"] ?? "")"
             let course: URL = root.appendingPathComponent("case \(index)", isDirectory: true)

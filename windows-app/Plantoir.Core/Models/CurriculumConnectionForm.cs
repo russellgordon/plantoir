@@ -124,6 +124,14 @@ public static class CurriculumConnectionForms
     }
 
     /// <summary>
+    /// A page listed in full, folded with a <c>%%</c> note at the end of a
+    /// connection left below the box, where a page that came folded may have
+    /// had it. Only for knowing such a page again
+    /// (<c>pagesAsTheyCame.eitherForm</c>), never for writing one.
+    /// </summary>
+    internal static string FoldedWithHiddenNotesLeftOut(string text) => InABox(new PageLines(text), hiddenNotesStayOut: true);
+
+    /// <summary>
     /// The handout's own test of a heading's words, or a box's (the site's
     /// <c>isCurriculumHeading</c>): any capitals, an s, hyphens or underscores
     /// for spaces, a closing colon or full stop.
@@ -192,7 +200,7 @@ public static class CurriculumConnectionForms
 
     private static string Embedded(string code) => $"![[{code}]]";
 
-    private static string InABox(PageLines page)
+    private static string InABox(PageLines page, bool hiddenNotesStayOut = false)
     {
         var result = new List<string>();
         int index = 0;
@@ -209,7 +217,7 @@ public static class CurriculumConnectionForms
             // Without a line between them, the box would join the quote above it.
             if (StandsUnderAQuote(result, result.Count)) result.Add(" " + carriageReturn);
             result.Add(BoxOpening + line[HeadingOpening.Length..]);
-            int end = page.EndOfSection(index);
+            int end = hiddenNotesStayOut ? page.EndOfWhatIsShown(index) : page.EndOfSection(index);
             int after = page.HoldsTheMark(index, end) ? end + 1 : end;
             index++;
             // Without a line under it, the site reads the first expectation as part of the title.
@@ -403,6 +411,14 @@ public static class CurriculumConnectionForms
             int end = index + 1;
             while (end < Lines.Length && !EndsAConnection(end)) end++;
             while (end > index + 1 && IsEmpty(Lines[end - 1])) end--;
+            return end;
+        }
+
+        /// <summary>Just past the last line under the heading at <paramref name="index"/> that the website shows anything of.</summary>
+        internal int EndOfWhatIsShown(int index)
+        {
+            int end = EndOfSection(index);
+            while (end > index + 1 && !IsShown(end - 1)) end--;
             return end;
         }
 

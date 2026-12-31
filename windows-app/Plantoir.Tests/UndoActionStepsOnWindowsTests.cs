@@ -1898,7 +1898,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             // section's dates the re-date used, under Windows' own source.
             byte[] bytes = File.ReadAllBytes(UndoDoor.FullPath(Folder, ownFile.Path));
             WindowsActionsOnTheMacFixture.TheOwnFileHoldsWhatTheActionWroteDown(bytes);
-            if (name != "addSection") Assert.Equal(1, (int)JsonNode.Parse(bytes)!["section"]!);
+            Assert.Equal(1, (int)JsonNode.Parse(bytes)!["section"]!);
         }
     }
 }
