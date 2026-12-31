@@ -117,7 +117,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>Goes up with every question put, so a dialog can tell its own from the next one.</summary>
     public int QuestionNumber { get; private set; }
 
-    /// <summary>The answers the teacher gave before this run (#1019); null when none was asked for. Set before the run, and kept from a build to its deploy.</summary>
+    /// <summary>The answers the teacher gave before this run (#1019); null when none was asked for. This runner's own, never shared with another place of the same deploy (<see cref="HeldAnswers.Copy"/>). Set before the run, and kept from a build to its deploy.</summary>
     public HeldAnswers? Answers { get; set; }
 
     /// <summary>A named question was just answered and its prompt's line is not finished: the prompt on it is no question any more.</summary>

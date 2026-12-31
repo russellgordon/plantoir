@@ -156,6 +156,30 @@ public sealed class NamedQuestionTests : IDisposable
         Assert.Same(CredentialRequests.TeacherSurname, CredentialRequests.MatchPrompt(runner.PendingQuestion));
     }
 
+    /// <summary>Each place a deploy goes to is a run of its own (BD-M1): each types the answer once, and a second asking there is the teacher's.</summary>
+    [Fact]
+    public void EachPlaceOfADeployTypesTheAnswerOnce()
+    {
+        const string asks = "PLANTOIR_QUESTION: teacherSurname {}\r\nFirst time setup... what is your last name? (letters only): ";
+        var given = new HeldAnswers();
+        given.Hold("teacherSurname", "Quillfeather");
+        ScriptRunner first = Running(given.Copy());
+        ScriptRunner second = Running(given.Copy());
+
+        first.ReceiveOutput(asks);
+        Assert.Equal(new[] { "Quillfeather\r" }, _typed);
+        second.ReceiveOutput(asks);
+        Assert.Equal(new[] { "Quillfeather\r", "Quillfeather\r" }, _typed);
+
+        foreach (ScriptRunner place in new[] { first, second })
+        {
+            place.ReceiveOutput("Quillfeather\r\n" + asks);
+            place.LookForAQuestion();
+            Assert.True(place.IsAwaitingInput);
+        }
+        Assert.Equal(2, _typed.Count);
+    }
+
     [Fact]
     public void WhatIsHeldIsNeverOnTheTrail()
     {
