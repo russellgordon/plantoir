@@ -7249,7 +7249,7 @@ for variable in ("--headerFont", "--bodyFont"):
         problems.append(f"index.css lacks {variable}: system-ui, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif")
 if not re.search(r'--codeFont:\s*"IBM Plex Mono",\s*ui-monospace', css):
     problems.append('index.css lacks --codeFont: "IBM Plex Mono", ui-monospace')
-# #566: every page links the site's own fonts, and none asks Google for one.
+# #566: the site's own fonts, whole.
 fonts_folder = public / "static" / "fonts"
 sheet = (fonts_folder / "fonts.css").read_text(encoding="utf-8") if (fonts_folder / "fonts.css").is_file() else ""
 if "font-family: 'IBM Plex Mono'" not in sheet:
@@ -7257,21 +7257,23 @@ if "font-family: 'IBM Plex Mono'" not in sheet:
 for address in re.findall(r"url\(([^)]+)\)", sheet):
     if not (fonts_folder / address).is_file():
         problems.append(f"static/fonts/fonts.css names {address}, which the site does not carry")
-for page in sorted(public.rglob("*.html")):
-    html = page.read_text(encoding="utf-8")
-    head = html.split("</head>")[0]
-    if re.search(r"fonts\.(googleapis|gstatic)\.com", head):
-        problems.append(f"{page.relative_to(public)} asks Google for a font")
-    if "<head>" in head and 'static/fonts/fonts.css"' not in head and 'http-equiv="refresh"' not in head:
-        problems.append(f"{page.relative_to(public)} does not link the site's own fonts")
+# Every page, by which of the two kinds it is: one the site's builder wrote links
+# these fonts; one carried whole with somebody else's program (a simulation, the
+# circuit simulator) brings its own look. Neither asks another website for a font.
+sys.dont_write_bytecode = True
+sys.path.insert(0, "scripts")
+import check_fonts_on_the_site
+page_problems, written, carried = check_fonts_on_the_site.problems_with(public)
+problems.extend(page_problems)
+print(f"   {written} pages of the course; {len(carried)} carried whole: {', '.join(carried) or 'none'}")
 for problem in problems:
     print("   " + problem)
 sys.exit(1 if problems else 0)
 FONTVARPY
 then
-  pass "the system-font choice is written as the system stack, system-ui first, and the code font as Quartz wrote it, in the built index.css (#629)"
+  pass "the system-font choice is written as the system stack, system-ui first, and the code font as Quartz wrote it, in the built index.css (#629); every page of the course links the site's own fonts, and no page, a simulation's or the circuit simulator's included, asks another website for one (#566)"
 else
-  fail "the built index.css quotes a font stack as one family, or the system-font choice is not on the system stack (#629)"
+  fail "the built index.css quotes a font stack as one family, or the system-font choice is not on the system stack (#629), or a page does not link the site's own fonts or asks another website for one (#566): see the lines above"
 fi
 
 # ---- #612: pictures carry their real width and height, by the built text ----
