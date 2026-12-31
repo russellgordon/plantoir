@@ -49,7 +49,7 @@ A scheduled deploy sends a section's website at a date and time you choose, with
 
 ## Before you schedule
 
-A section that deploys to Netlify or Cloudflare Pages must have been deployed there once by hand. The first deploy asks questions, and nobody is there to answer them at the scheduled time. See [Deploy a section](page:deploy). A section that deploys to a folder does not need this.
+A section that deploys to Netlify, Cloudflare Pages, or GitHub Pages must have been deployed there once by hand. The first deploy asks questions, and nobody is there to answer them at the scheduled time. See [Deploy a section](page:deploy). A section that deploys to a folder does not need this.
 
 ## Schedule the deploy
 

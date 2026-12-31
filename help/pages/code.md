@@ -94,9 +94,10 @@ A program reads input with `input()` in Python or `readLine()` in Swift. In Plan
 A program reads input with `input()` in Python or `readLine()` in Swift. In Plantoir's preview, and on a website deployed to Netlify or Cloudflare Pages, the program stops and asks as it runs. Its question appears in the output. The student types the answer there and presses Enter, and the program carries on. There is no separate box for input.
 {{/windows}}
 
-In two cases the page cannot stop to ask. A box then appears between the program and the buttons, and the student types every answer into it before pressing {{control:codeRun}}, one line for each answer. The two cases are:
+In three cases the page cannot stop to ask. A box then appears between the program and the buttons, and the student types every answer into it before pressing {{control:codeRun}}, one line for each answer. The three cases are:
 
 - a website deployed to a folder;
+- a website deployed to GitHub Pages;
 - a page that also shows a video, a PDF or another web page in a frame, or a picture from another website. Put the program on a page of its own, and students can answer as it asks.
 
 You write the page the same way in every case.

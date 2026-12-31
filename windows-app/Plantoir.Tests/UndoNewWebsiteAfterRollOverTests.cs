@@ -179,7 +179,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         var host = new DeletingHost { FailuresFirst = int.MaxValue, Why = "did not answer" };
         var window = new AnsweringWindow(deletes: true);
         Assert.Equal(UndoNewWebsiteAfterRollOver.Answer.NotDeleted, await Ask(QuestionAfter(RollOverStep(), [Record], host), window));
-        Assert.Equal([(UndoNewWebsiteAfterRollOver.NotDeletedTitle, UndoNewWebsiteAfterRollOver.NotDeletedMessage("netlify", 2))], window.Told);
+        Assert.Equal([(UndoNewWebsiteAfterRollOver.NotDeletedTitle, UndoNewWebsiteAfterRollOver.NotDeletedMessage("netlify", NewSite, 2))], window.Told);
         Assert.Contains(NewSite, ReadRecord(Record));
         Assert.Contains(LastYearsSite, ReadRecord(Kept));
         Assert.Equal(["Undo Roll Over: the new website offered, not deleted (did not answer)"], TrailWords());
@@ -267,6 +267,7 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal(Said("undoRollOverNewWebsiteDeleteButton"), UndoNewWebsiteAfterRollOver.DeleteButton);
         Assert.Equal(Said("undoRollOverNewWebsiteNotDeletedTitle"), UndoNewWebsiteAfterRollOver.NotDeletedTitle);
         Assert.Equal(Said("undoRollOverNewWebsiteNotDeletedMessage"), UndoNewWebsiteAfterRollOver.NotDeletedMessageWords);
+        Assert.Equal(Said("undoRollOverNewWebsiteNotDeletedMessageOnGitHub"), UndoNewWebsiteAfterRollOver.NotDeletedMessageOnGitHubWords);
         Assert.Equal(Said("undoRollOverNewWebsiteTryAgainButton"), UndoNewWebsiteAfterRollOver.TryAgainButton);
     }
 
@@ -277,23 +278,36 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal(host["netlify"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("netlify"));
         Assert.Equal(host["cloudflare_pages"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("cloudflare_pages"));
         Assert.Equal(host["github_pages"]!.GetValue<string>(), UndoNewWebsiteAfterRollOver.HostName("github_pages"));
-        Assert.Equal("Cloudflare didn't answer, so the website you deployed for Section 2 is still online. Check your internet connection. "
+        Assert.Equal("Cloudflare didn’t answer, so the website you deployed for Section 2 is still online. Check your internet connection. "
                      + "To delete it yourself, open Cloudflare and delete the website there.",
-                     UndoNewWebsiteAfterRollOver.NotDeletedMessage("cloudflare_pages", 2));
+                     UndoNewWebsiteAfterRollOver.NotDeletedMessage("cloudflare_pages", "ics3u-s2", 2));
         Assert.StartsWith("Section 2 of ICS3U is back as it was before Roll Over.", UndoNewWebsiteAfterRollOver.Message("cloudflare_pages", "ICS3U", 2));
     }
 
-    /// <summary>On GitHub Pages the question says the repository goes too (ruling 304.8), and nowhere else.</summary>
+    /// <summary>
+    /// Ruling 313.14: on GitHub the alert names the section's own repository, without the
+    /// account in front, in a paragraph of its own. MUST FAIL with the other hosts' sentence.
+    /// </summary>
+    [Fact]
+    public void GitHubsNotDeletedWordsNameTheRepository()
+    {
+        Assert.Equal("GitHub didn’t answer, so the website you deployed for Section 1 is still online. Check your internet connection.\n\n"
+                     + "To delete it yourself, open GitHub and delete the repository “ics3u-s1-2026-quillfeather”.",
+                     UndoNewWebsiteAfterRollOver.NotDeletedMessage("github_pages", "quillfeather/ics3u-s1-2026-quillfeather", 1));
+    }
+
+    /// <summary>On GitHub Pages the question says the repository goes too (ruling 304.8), and its pages may stay ten minutes (313.15); nowhere else.</summary>
     [Fact]
     public void OnlyGitHubsQuestionSaysTheRepositoryGoesToo()
     {
         string words = ContractLoader.LoadJson("shared-rules.json")!["undo"]!["wording"]!["undoRollOverNewWebsiteAlsoDeleted"]!["github_pages"]!.GetValue<string>();
         Assert.Equal(words, UndoNewWebsiteAfterRollOver.MessageThirdOnGitHub);
+        Assert.EndsWith("Its pages may stay visible for up to 10 minutes.", words);
         string said = "\n\n" + words;
         string onNetlify = UndoNewWebsiteAfterRollOver.Message("netlify", "ICS3U", 1);
         Assert.Equal(onNetlify, UndoNewWebsiteAfterRollOver.Message("cloudflare_pages", "ICS3U", 1));
         Assert.Equal(onNetlify + said, UndoNewWebsiteAfterRollOver.Message("github_pages", "ICS3U", 1));
-        Assert.EndsWith("Undo can't bring it back.", onNetlify);
+        Assert.EndsWith("Undo can’t bring it back.", onNetlify);
     }
 
     // ---- Fakes -----------------------------------------------------------------------

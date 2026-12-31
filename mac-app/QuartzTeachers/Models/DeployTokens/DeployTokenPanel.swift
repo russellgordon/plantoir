@@ -83,6 +83,33 @@ enum DeployTokenLauncher {
     }
 }
 
+/// The GitHub account a class website was made with, for the question about a
+/// token of another one (`deployTokens.questionRows`, ruling 321.2).
+nonisolated enum DeployTokenRecordedAccount {
+
+    // MARK: - Functions
+
+    /// The owner in the record of a place the launcher named ("ICS3U/2"), or
+    /// nil when there is none to read.
+    static func name(of place: String, in workingFolder: URL) -> String? {
+        let parts: [Substring] = place.split(separator: "/")
+        if parts.count != 2 {
+            return nil
+        }
+        let record: URL = workingFolder
+            .appendingPathComponent("courses")
+            .appendingPathComponent(String(parts[0]))
+            .appendingPathComponent(DeployCommand.markerFolderName(destinationType: "github_pages"))
+            .appendingPathComponent("section\(parts[1]).json")
+        guard let data = try? Data(contentsOf: record),
+              let read = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let owner = read["owner"] as? String, !owner.isEmpty else {
+            return nil
+        }
+        return owner
+    }
+}
+
 /// One destination's part of Plantoir ▸ Settings ▸ Deploying: what the last
 /// check said, and the change and removal (#696).
 @MainActor
@@ -165,6 +192,10 @@ final class DeployTokenPanel {
     /// them is open; empty otherwise.
     var unreachablePlaces: [String] = []
 
+    /// The GitHub account the first of those websites was made with, for the
+    /// question; nil for the other services.
+    private(set) var recordedAccount: String? = nil
+
     /// The websites that gave no usable answer, while the question about them
     /// is open (#925); nil otherwise.
     var uncheckedPlaces: [String]? = nil
@@ -230,7 +261,9 @@ final class DeployTokenPanel {
             return DeployTokenWording.sitesNotCheckedQuestion(places: uncheckedPlaces, destination: destination)
         }
         if !unreachablePlaces.isEmpty {
-            return DeployTokenWording.unreachableQuestion(places: unreachablePlaces, destination: destination)
+            return DeployTokenWording.unreachableQuestion(
+                places: unreachablePlaces, destination: destination, recordedAccount: recordedAccount
+            )
         }
         return nil
     }
@@ -373,6 +406,10 @@ final class DeployTokenPanel {
             heldPaste = pasted
             pendingUnreachableCount = answer.unreachable.count
             pendingWereUnchecked = false
+            recordedAccount = nil
+            if destination == .github, let firstPlace = answer.unreachable.first {
+                recordedAccount = DeployTokenRecordedAccount.name(of: firstPlace, in: folder)
+            }
             unreachablePlaces = answer.unreachable
             return
         }

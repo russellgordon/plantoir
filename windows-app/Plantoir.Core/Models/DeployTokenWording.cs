@@ -60,6 +60,14 @@ public static class DeployTokenWording
     public const string ProblemNotAnswered = "Plantoir could not check that token just now, so nothing was changed. Try again.";
     public const string UnreachableTitle = "That token cannot reach {count} of your class websites.";
     public const string UnreachableTitleOne = "That token cannot reach one of your class websites.";
+    /// <summary>
+    /// GitHub Pages' own (ruling 321.2): a deploy with a token of another account stops there, where the other two
+    /// services make a new website.
+    /// </summary>
+    public const string UnreachableMessageOnGitHub = "A deploy with it would stop, and nothing would be deployed.";
+    public const string LinksValueOnGitHub = "Will keep working";
+    public const string UnreachableWhatToDoOnGitHub = "Choose Cancel, sign in to GitHub as {account}, and make a new token there";
+    public const string SitesNotCheckedMessageOnGitHub = "GitHub accepted the token. If it belongs to a different GitHub account, a deploy with it would stop, and nothing would be deployed.";
     public const string UnreachableMessage = "A deploy with it would make a new website at a new address.";
     public const string WebsiteLabel = "Website";
     public const string WebsitesLabel = "Websites";
@@ -143,6 +151,10 @@ public static class DeployTokenWording
         ["sitesNotCheckedCause"] = SitesNotCheckedCause,
         ["whatToDoLabel"] = WhatToDoLabel,
         ["sitesNotCheckedWhatToDo"] = SitesNotCheckedWhatToDo,
+        ["unreachableMessageOnGitHub"] = UnreachableMessageOnGitHub,
+        ["linksValueOnGitHub"] = LinksValueOnGitHub,
+        ["unreachableWhatToDoOnGitHub"] = UnreachableWhatToDoOnGitHub,
+        ["sitesNotCheckedMessageOnGitHub"] = SitesNotCheckedMessageOnGitHub,
         ["tryAgainButton"] = TryAgainButton,
         ["cancelButton"] = CancelButton,
         ["useNewToken"] = UseNewToken,
@@ -253,11 +265,14 @@ public static class DeployTokenWording
         };
     }
 
-    /// <summary>The question a save's answer opens, or null when it opens none.</summary>
-    public static FactsQuestion? QuestionFor(DeployTokenAnswer answer, DeployTokenDestination destination) =>
+    /// <summary>
+    /// The question a save's answer opens, or null when it opens none. <paramref name="recordedAccount"/> is the GitHub
+    /// account the first website out of reach was made with (<see cref="DeployTokenRecordedAccount"/>).
+    /// </summary>
+    public static FactsQuestion? QuestionFor(DeployTokenAnswer answer, DeployTokenDestination destination, string? recordedAccount = null) =>
         answer.Saved ? null : answer.Problem switch
         {
-            "tokenCannotReachSites" => UnreachableQuestion(answer.Unreachable, destination),
+            "tokenCannotReachSites" => UnreachableQuestion(answer.Unreachable, destination, recordedAccount),
             "sitesNotChecked" => SitesNotCheckedQuestion(answer.Unchecked, destination),
             _ => null,
         };
@@ -283,16 +298,20 @@ public static class DeployTokenWording
         RemoveConfirm, CancelButton);
 
     /// <summary>The question when a new token cannot reach some class websites.</summary>
-    public static FactsQuestion UnreachableQuestion(IReadOnlyList<string> places, DeployTokenDestination destination) => new(
-        places.Count == 1 ? UnreachableTitleOne : Filled(UnreachableTitle, ("count", places.Count.ToString(CultureInfo.InvariantCulture))),
-        UnreachableMessage,
-        new[]
+    public static FactsQuestion UnreachableQuestion(IReadOnlyList<string> places, DeployTokenDestination destination, string? recordedAccount = null)
+    {
+        bool isGitHub = destination == DeployTokenDestination.GitHub;
+        var rows = new List<FactsQuestionRow>
         {
             WebsitesRow(places),
-            new FactsQuestionRow(LinksLabel, LinksValue),
+            new FactsQuestionRow(LinksLabel, isGitHub ? LinksValueOnGitHub : LinksValue),
             new FactsQuestionRow(CauseLabel, For(UnreachableCause, destination)),
-        },
-        UseNewToken, CancelButton);
+        };
+        if (isGitHub && recordedAccount is not null)
+            rows.Add(new FactsQuestionRow(WhatToDoLabel, Filled(UnreachableWhatToDoOnGitHub, ("account", recordedAccount))));
+        string title = places.Count == 1 ? UnreachableTitleOne : Filled(UnreachableTitle, ("count", places.Count.ToString(CultureInfo.InvariantCulture)));
+        return new FactsQuestion(title, isGitHub ? UnreachableMessageOnGitHub : UnreachableMessage, rows, UseNewToken, CancelButton);
+    }
 
     /// <summary>
     /// The question when some class websites gave no usable answer (#925): Try
@@ -305,7 +324,8 @@ public static class DeployTokenWording
         rows.Add(new FactsQuestionRow(CauseLabel, For(SitesNotCheckedCause, destination)));
         rows.Add(new FactsQuestionRow(WhatToDoLabel, For(SitesNotCheckedWhatToDo, destination)));
         string title = places.Count > 1 ? Filled(SitesNotCheckedTitle, ("count", places.Count.ToString(CultureInfo.InvariantCulture))) : SitesNotCheckedTitleOne;
-        return new FactsQuestion(title, For(SitesNotCheckedMessage, destination), rows, TryAgainButton, CancelButton, UseNewToken);
+        string message = destination == DeployTokenDestination.GitHub ? SitesNotCheckedMessageOnGitHub : For(SitesNotCheckedMessage, destination);
+        return new FactsQuestion(title, message, rows, TryAgainButton, CancelButton, UseNewToken);
     }
 
     private static FactsQuestionRow WebsitesRow(IReadOnlyList<string> places) =>

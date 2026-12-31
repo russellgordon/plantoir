@@ -249,6 +249,88 @@ final class DeployTokenTests: XCTestCase {
         }
     }
 
+    /// Ruling 321.2: every row of the two questions about the class websites,
+    /// for each service, from the contract's own table (`questionRows`).
+    func testTheQuestionsSayTheContractsWordsForEachService() throws {
+        let section: [String: Any] = try DeployTokenTests.section()
+        let words: [String: String] = try XCTUnwrap(section["words"] as? [String: String])
+        let questionRows: [String: Any] = try XCTUnwrap(section["questionRows"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(questionRows["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let destination: DeployTokenDestination = try XCTUnwrap(
+                DeployTokenDestination(rawValue: try XCTUnwrap(testCase["destination"] as? String)), name
+            )
+            let places: [String] = try XCTUnwrap(testCase["places"] as? [String], name)
+            let account: String? = testCase["recordedAccount"] as? String
+            let question: FactsQuestion = testCase["problem"] as? String == "sitesNotChecked"
+                ? DeployTokenWording.sitesNotCheckedQuestion(places: places, destination: destination)
+                : DeployTokenWording.unreachableQuestion(
+                    places: places, destination: destination, recordedAccount: account
+                )
+            let values: [String: String] = [
+                "service": destination.serviceName, "count": String(places.count), "account": account ?? "",
+            ]
+            var namedPlaces: [String] = []
+            for place in places {
+                namedPlaces.append(DeployTokenWording.place(place))
+            }
+            let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any], name)
+            let title: String = try XCTUnwrap(words[try XCTUnwrap(expect["title"] as? String)], name)
+            let message: String = try XCTUnwrap(words[try XCTUnwrap(expect["message"] as? String)], name)
+            var rows: [FactsQuestionRow] = []
+            for row in try XCTUnwrap(expect["rows"] as? [[String]], name) {
+                let label: String = try XCTUnwrap(words[row[0]], name)
+                if row[1] == "{places}" {
+                    rows.append(FactsQuestionRow(label: label, value: namedPlaces.joined(separator: "\n")))
+                } else {
+                    let value: String = try XCTUnwrap(words[row[1]], name)
+                    rows.append(FactsQuestionRow(label: label, value: DeployTokenWording.filled(value, values)))
+                }
+            }
+            XCTAssertEqual(question.title, DeployTokenWording.filled(title, values), name)
+            XCTAssertEqual(question.message, DeployTokenWording.filled(message, values), name)
+            XCTAssertEqual(question.rows, rows, name)
+        }
+    }
+
+    /// Ruling 321.2: the account named is the one in the website's own
+    /// record, and the question is asked with it from a save.
+    func testTheGitHubQuestionNamesTheAccountTheWebsiteWasMadeWith() async throws {
+        _ = try useATrailOfItsOwn()
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deploy-token-account-\(UUID().uuidString)")
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let records: URL = folder.appendingPathComponent("courses/ICS3U/.github_sites")
+        try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+        try Data("{\n  \"name\": \"ics3u-s2-2026\",\n  \"owner\": \"quillfeather\",\n  \"id\": 9\n}\n".utf8)
+            .write(to: records.appendingPathComponent("section2.json"))
+
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .github)
+        panel.states = DeployTokenStates()
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
+        panel.findWorkingFolder = {
+            return folder
+        }
+        panel.runLauncher = { _, _, _ in
+            return DeployTokenAnswer(
+                saved: false, answer: "accepted", endsOn: nil, problem: "tokenCannotReachSites", unreachable: ["ICS3U/2"]
+            )
+        }
+        await panel.save(pasted: "invented-token")
+        XCTAssertEqual(
+            panel.websitesQuestion,
+            DeployTokenWording.unreachableQuestion(
+                places: ["ICS3U/2"], destination: .github, recordedAccount: "quillfeather"
+            )
+        )
+        let whatToDo: FactsQuestionRow = try XCTUnwrap(panel.websitesQuestion?.rows.last)
+        XCTAssertTrue(whatToDo.value.contains("sign in to GitHub as quillfeather,"), whatToDo.value)
+    }
+
     func testTheDeployScreenWarnsOnlyUnderThirtyDays() throws {
         let toronto: TimeZone = TimeZone(identifier: "America/Toronto")!
         let ends: String = "2027-07-01T00:00:00Z"

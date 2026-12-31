@@ -96,6 +96,8 @@ A screen reader names the picture by its description, so use the form that carri
 
 Cloudflare Pages refuses any single file larger than 25 MB. A deploy to Cloudflare Pages that holds such a file is refused, and the section's {{control:problemsTab}} tab names the file.
 
+GitHub Pages has a limit too, of 100 MB for any single file.
+
 Make the file smaller, or take it off the pages that use it, and deploy again. A video can go on YouTube instead of in Media: see [Put a video on a page](page:videos).
 
 ## If it does not work

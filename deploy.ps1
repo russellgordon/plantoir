@@ -2733,7 +2733,9 @@ private ones too. Keep it private, as you would a password.
      Most of the form is already filled in, with an end date
      $tokenEnds. After that date, deploys stop until you make a new
      token.
-  2. Under ${open}Repository access${close}, choose ${open}All repositories${close}.
+  2. Under ${open}Repository access${close}, choose ${open}All repositories${close}. Plantoir makes a
+     new repository for each section, and GitHub lets a token make
+     repositories only with this choice.
   3. Choose ${open}Generate token${close}.
   4. Copy the long code GitHub shows you before you leave that page.
   5. Paste it below. Nothing appears as you paste; that is normal.

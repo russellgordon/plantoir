@@ -219,7 +219,6 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 | Page | Waits on | What was looked for |
 |---|---|---|
 | `tips` | #851 | no tips switch in Settings, and no Show Tips Again in the Help menu |
-| `github-pages` | #669 | the places a course deploys to are Cloudflare Pages, Netlify and a folder |
 | `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
 | `subject-music` | #852 | `support/example_content` has no Music course |
 
