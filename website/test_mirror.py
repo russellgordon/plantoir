@@ -40,6 +40,10 @@ def real_pins() -> list:
     return json.loads((REPO / "contracts" / "toolchain.json").read_text(encoding="utf-8"))["pins"]
 
 
+def the_sounds() -> dict:
+    return json.loads((REPO / "contracts" / "toolchain.json").read_text(encoding="utf-8"))["fluidR3Sounds"]
+
+
 def a_site(file: str = "geogebra/bundle.zip", sha: str = PAYLOAD_SHA) -> dict:
     return {"base_url": "https://plantoir.app",
             "mirror": {"files": [{"file": file, "sha256": sha, "source": "https://example.org/bundle.zip"}]}}
@@ -58,6 +62,30 @@ class Fetcher:
         if self.error is not None:
             raise self.error
         Path(destination).write_bytes(self.body)
+
+
+class SoundsTests(unittest.TestCase):
+    """The sounds a tune plays (#679, ruling 305.9): 129 files listed in
+    site.json by ONE line, taken from the contract."""
+
+    def test_one_line_lists_every_sound_where_the_contract_asks_for_it(self):
+        site = {"base_url": "https://plantoir.app", "mirror": {"files": [], "sounds": True}}
+        sounds = the_sounds()
+        entries = mirror.entries(site)
+        self.assertEqual(len(entries), sounds["fileCount"])
+        own, copy_here = sounds["bases"][0], sounds["bases"][1]
+        by_source = {}
+        for entry in entries:
+            by_source[entry["source"]] = entry
+        for name, wanted in sounds["files"].items():
+            entry = by_source[f"{own}/{wanted['file']}"]
+            self.assertEqual(f"https://plantoir.app/mirror/{entry['file']}", f"{copy_here}/{wanted['file']}", name)
+            self.assertEqual((entry["sha256"], entry["bytes"]), (wanted["sha256"], wanted["bytes"]))
+        self.assertEqual(mirror.entry_problems(site, []), [])
+
+    def test_without_the_line_no_sound_is_listed(self):
+        self.assertEqual(mirror.entries({"mirror": {"files": []}}), [])
+        self.assertEqual(mirror.entries({"mirror": {"files": [], "sounds": False}}), [])
 
 
 class MirrorTestCase(unittest.TestCase):
