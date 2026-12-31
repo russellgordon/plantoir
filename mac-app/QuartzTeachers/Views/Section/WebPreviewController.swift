@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import WebKit
@@ -26,6 +27,9 @@ class WebPreviewController {
 
     /// Print and new-window links, handed to the web browser (#454).
     let browserHandoff: PreviewBrowserHandoff
+
+    /// The files the circuit simulator saves and opens (#487).
+    let circuitFiles: CircuitFilePanels
 
     /// The last address the TEACHER navigated to in the pane (#504) — a
     /// click, Back, Forward, a swipe — and how many such navigations there
@@ -67,12 +71,16 @@ class WebPreviewController {
         let webView: WKWebView = WKWebView(frame: .zero, configuration: configuration)
         webView.uiDelegate = handoff
         let watcher: PreviewNavigationWatcher = PreviewNavigationWatcher()
+        let circuitFiles: CircuitFilePanels = CircuitFilePanels()
+        watcher.circuitFiles = circuitFiles
+        handoff.circuitFiles = circuitFiles
         webView.navigationDelegate = watcher
         webView.allowsBackForwardNavigationGestures = true
         webView.setAccessibilityIdentifier("previewWebViewNative")
         self.webView = webView
         self.browserHandoff = handoff
         self.navigationWatcher = watcher
+        self.circuitFiles = circuitFiles
 
         let backObservation = webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
@@ -235,6 +243,21 @@ class WebPreviewController {
         loadIgnoringEverythingCached(url)
     }
 
+    /// Section ▸ Draw a Circuit (#487): the drawing page of the preview
+    /// whose root this is, an ordinary step from the page showing, so Back
+    /// returns to it. False, and nothing loaded, when the drawing page is
+    /// already here: loading it again would throw away the circuit on it.
+    func showTheDrawingPage(previewRoot: URL) -> Bool {
+        if CircuitDrawing.isTheDrawingPage(webView.url) {
+            return false
+        }
+        guard let page = CircuitDrawing.page(previewRoot: previewRoot) else {
+            return false
+        }
+        webView.load(URLRequest(url: page))
+        return true
+    }
+
     func goBack() {
         webView.goBack()
     }
@@ -297,11 +320,15 @@ class WebPreviewController {
 }
 
 /// Tells the preview's controller when WebKit ends a navigation — COMMITTED,
-/// finished, failed, or failed before it began (#504). Implements nothing
-/// else, so
-/// every other navigation decision stays WebKit's default, as it was before
-/// this delegate existed (no policy method is implemented: everything is
-/// allowed, exactly as with no delegate at all).
+/// finished, failed, or failed before it began (#504).
+///
+/// It decides about a navigation for the circuit simulator's files (#487): a
+/// file the simulator saves becomes a download, which `CircuitFilePanels`
+/// takes, and a download any other page asks for is cancelled, as WebKit
+/// does by itself when nothing takes one. Deciding at all has a cost: WebKit
+/// hands an address it cannot load (`mailto:`, `obsidian:`, a Teams link) to
+/// the Mac only while its delegate has no such method, so that is done here.
+/// Everything else is allowed, as with no delegate at all.
 ///
 /// **Commit ends an app load, not only the load event** (implementation
 /// review, 1, measured). didFinish waits for the window's `load` event, and
@@ -321,7 +348,45 @@ final class PreviewNavigationWatcher: NSObject, WKNavigationDelegate {
     /// Told which navigation ended.
     var whenEnded: ((WKNavigation?) -> Void)?
 
+    /// Takes the simulator's files. Owned by the controller.
+    weak var circuitFiles: CircuitFilePanels?
+
+    /// Opens an address the web view cannot load, such as an email address;
+    /// replaceable so a test can watch instead of opening one.
+    var openOutside: (URL) -> Void = { url in
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Functions
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        if !navigationAction.shouldPerformDownload {
+            if navigationAction.targetFrame != nil,
+               let url = navigationAction.request.url,
+               let scheme = url.scheme?.lowercased(),
+               scheme != "file", scheme != "blob",
+               !WKWebView.handlesURLScheme(scheme) {
+                openOutside(url)
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+            return
+        }
+        if CircuitDrawing.isTheSimulator(navigationAction.sourceFrame.request.url) {
+            decisionHandler(.download)
+        } else {
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        circuitFiles?.take(download)
+    }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         whenEnded?(navigation)

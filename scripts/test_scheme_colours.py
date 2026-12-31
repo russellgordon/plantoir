@@ -295,7 +295,7 @@ class TheSmallGreyWords(unittest.TestCase):
             count = len(re.findall(r"(?m)^\s*color: var\(--pl-grey-words\);", text))
             if count:
                 worn[path.name] = count
-        self.assertEqual(worn, {"figures.scss": 1, "geogebra.scss": 3, "music.scss": 1, "phet.scss": 2,
+        self.assertEqual(worn, {"circuits.scss": 2, "figures.scss": 1, "geogebra.scss": 3, "music.scss": 1, "phet.scss": 2,
                                 "print.scss": 2})
 
     def test_on_paper_a_figures_words_read_on_white(self):

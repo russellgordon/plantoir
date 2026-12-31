@@ -1,0 +1,178 @@
+// Circuits students can try (#487). EVERY rule here is under .pl-circuit
+// (the #454 B2 lesson): a page with no circuit is not touched by a single
+// declaration, on screen or on paper. The simulator is on white in a light
+// theme and a dark one; the card around it follows the theme.
+
+.pl-figure.pl-circuit {
+  text-align: left;
+
+  .pl-circuit-picture {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+    border-radius: 6px;
+  }
+
+  // Tall enough for a circuit, its sliders and its graphs, and never taller
+  // than the window, so the page can still be scrolled past it.
+  .pl-circuit-stage {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: clamp(20rem, 75vh, 34rem);
+    margin: 0;
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    background: #fff;
+    overflow: hidden;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .pl-circuit-simulator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+  }
+
+  // Until the circuit is there the frame is laid out, so it opens at its real
+  // size, but not seen; the teacher's picture stays until then.
+  &:not(.pl-circuit-loaded) .pl-circuit-simulator {
+    visibility: hidden;
+  }
+
+  &.pl-circuit-loaded .pl-circuit-picture {
+    display: none;
+  }
+
+  .pl-circuit-loading {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    width: max-content;
+    max-width: calc(100% - 1rem);
+    margin: 0 auto;
+    padding: 0.5rem 0.9rem;
+    transform: translateY(-50%);
+    text-align: center;
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    background: var(--light);
+    color: var(--dark);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .pl-circuit-description {
+    margin: 0.5rem 0 0;
+    color: var(--darkgray);
+  }
+
+  .pl-circuit-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.9rem;
+    margin: 0.5rem 0 0;
+  }
+
+  .pl-circuit-open,
+  .pl-circuit-again {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border-radius: 6px;
+    border: 1px solid var(--secondary);
+    background: var(--light);
+    color: var(--secondary);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--secondary);
+      color: var(--light);
+    }
+
+    &:disabled {
+      cursor: progress;
+      opacity: 0.8;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .pl-circuit-licence {
+    font-size: 0.8em;
+    font-weight: normal;
+    color: var(--pl-grey-words);
+    text-decoration: underline;
+  }
+
+  .pl-circuit-message {
+    margin: 0.5rem 0 0;
+    color: var(--pl-grey-words);
+    font-style: italic;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .pl-circuit-print-note,
+  .pl-circuit-print {
+    display: none;
+  }
+}
+
+@media print {
+  .pl-figure.pl-circuit {
+    // A frame prints blank or cropped. An open circuit prints as it stands
+    // (the picture circuits.inline.ts makes); one never opened prints the
+    // teacher's picture, when there is one, and the description.
+    .pl-circuit-stage,
+    .pl-circuit-controls,
+    .pl-circuit-message {
+      display: none !important;
+    }
+
+    .pl-circuit-print {
+      display: block;
+      max-width: 100%;
+      max-height: 6in;
+      margin: 0;
+    }
+
+    // An open circuit that could not draw itself keeps the teacher's picture.
+    &.pl-circuit-loaded:not(:has(.pl-circuit-print)) .pl-circuit-picture {
+      display: block;
+    }
+
+    // Closed again by nothing but a page change, so a picture made for an
+    // earlier print goes with the circuit it shows.
+    &:not(.pl-circuit-loaded) .pl-circuit-print {
+      display: none;
+    }
+
+    .pl-circuit-description {
+      margin: 0.25rem 0 0;
+      color: #000;
+    }
+
+    .pl-circuit-print-note {
+      display: block;
+      margin: 0.25rem 0 0;
+      font-size: 8pt;
+      color: #000;
+    }
+  }
+}

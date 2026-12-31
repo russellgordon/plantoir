@@ -959,6 +959,27 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    keep the old one while any supported release still names it: a released
    app's Dockerfile names its own mirror address.
 
+   **The circuit simulator's source is held in the same two places (#487)**:
+   `mirror/circuitjs/…` in `site.json`, and a release tagged
+   `mirror-circuitjs-<commit>`, made the same way. Both hold **Plantoir's own
+   copy, never the author's file** (ruling 315.1): his has an icon font with
+   four Flaticon icons in it. Make the copy from his file, put it in the mirror
+   cache, and make the release from it, with the text that says so as its notes;
+   the website puts the same text beside its copy:
+
+   ```
+   python3 scripts/circuit_engine.py spare-copy <his file> \
+     circuitjs1-<commit>-no-icon-font.tar.gz support/circuits   # refuses unless it is the pin's copy
+   gh release create mirror-circuitjs-<commit> circuitjs1-<commit>-no-icon-font.tar.gz \
+     -R russellgordon/plantoir --prerelease --latest=false \
+     --target "$(git rev-list -n 1 v1.0.0)" \
+     --title "CircuitJS1's source, without its icon font (a file for the website builder, not a version of Plantoir)" \
+     --notes-file support/circuits/spare-copy.txt
+   ```
+
+   The website's copy is downloaded from that release the first time, so make
+   the release first.
+
    **The third source is a file on GitHub (#1231), and a moved pin needs its
    own.** The same zip is attached to a release of this repository whose tag is
    `mirror-geogebra-<version>`, the third address in `urls`. It is NOT a version

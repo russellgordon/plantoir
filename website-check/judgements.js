@@ -297,10 +297,10 @@
     ? { state: "ok", reason: "shown" }
     : { state: "broken", reason: "KaTeX shows an error" })
 
-  // Not the small picture on a sketch's or a simulation's card: the number
+  // Not the small picture on a sketch's, a simulation's or a circuit's card: the number
   // must count the teacher's own.
   const ownPictures = () => all("article img[src]").filter((picture) => {
-    if (picture.closest("figure.pl-geogebra, figure.pl-phet") !== null) return false
+    if (picture.closest("figure.pl-geogebra, figure.pl-phet, figure.pl-circuit") !== null) return false
     const address = new URL(picture.getAttribute("src"), location.href)
     return address.origin === location.origin
   })

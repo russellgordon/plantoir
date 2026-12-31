@@ -53,6 +53,7 @@ class PlantAndRemove(unittest.TestCase):
         self.assertIn(plant_rendered.FOLDER, json.loads((course / "course_config.json").read_text())["shared_folders"])
         with zipfile.ZipFile(folder / plant_rendered.SKETCH_NAME) as sketch:
             self.assertIn('label="A"', sketch.read("geogebra.xml").decode("utf-8"))
+        self.assertTrue((folder / plant_rendered.CIRCUIT_NAME).read_text(encoding="utf-8").startswith("$ "))
         self.assertTrue((folder / plant_rendered.PDF_NAME).read_bytes().startswith(b"%PDF-"))
         self.assertTrue((folder / plant_rendered.PICTURE_NAME).read_bytes().startswith(b"\x89PNG"))
         self.assertEqual(plant_rendered.remove(course), 0)

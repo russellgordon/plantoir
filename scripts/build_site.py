@@ -43,6 +43,7 @@ import models
 import kept_downloads
 import pasted_frames
 import phet
+import circuits
 import music
 import swift_blocks
 import section_problems
@@ -1825,7 +1826,7 @@ def _wire_transformers_index(index_ts: Path) -> None:
     """Export the figures transformer (#485 E1), the runnable code's (#455),
     the self-check quizzes' (#563), the task boxes' (#519), the picture
     sizes' (#612), the GeoGebra sketches' (#578), the PhET simulations'
-    (#674) and the videos' (#692) beside Quartz's own."""
+    (#674), the circuits' (#487) and the videos' (#692) beside Quartz's own."""
     text = index_ts.read_text(encoding="utf-8")
     changed = False
     for name, module in (("PlantoirFigures", "./plantoirFigures"), ("CodeRunnerFences", "./codeRunner"),
@@ -1835,6 +1836,7 @@ def _wire_transformers_index(index_ts: Path) -> None:
                          ("PlantoirPhet", "./plantoirPhet"),
                          ("PlantoirMusic", "./plantoirMusic"),
                          ("PlantoirModels", "./plantoirModels"),
+                         ("PlantoirCircuits", "./plantoirCircuits"),
                          ("PlantoirVideo", "./plantoirVideo")):
         if f"export {{ {name} }}" in text:
             continue
@@ -2029,6 +2031,29 @@ def _wire_music_transformer(config_ts: Path) -> None:
     config_ts.write_text(text, encoding="utf-8")
 
 
+def _wire_circuits_transformer(config_ts: Path) -> None:
+    """Put the circuits' transformer (#487) straight AFTER the tunes' and so
+    before the self-check quizzes', for GeoGebra's reason: a circuit in a
+    question is a finished figure when the quiz transformer packages the
+    question. Anchored on PlantoirMusic, wired before it in
+    wire_quartz_additions. Idempotent."""
+    text = config_ts.read_text(encoding="utf-8")
+    if "Plugin.PlantoirCircuits(" in text:
+        return
+    anchor = "Plugin.PlantoirMusic(),"
+    if text.count(anchor) != 1:
+        print("⚠️ Could not add the circuits: the site's settings have changed shape.")
+        return
+    at = text.index(anchor) + len(anchor)
+    line_start = text.rfind("\n", 0, text.index(anchor)) + 1
+    indent = text[line_start:text.index(anchor)]
+    if indent.strip():
+        print("⚠️ Could not add the circuits: the site's settings have changed shape.")
+        return
+    text = text[:at] + "\n" + indent + "Plugin.PlantoirCircuits()," + text[at:]
+    config_ts.write_text(text, encoding="utf-8")
+
+
 def _wire_tasks_transformer(config_ts: Path) -> None:
     """Put the task boxes' transformer (#519) straight AFTER the self-check
     quizzes': it works at the html stage, and must find every quiz already
@@ -2132,6 +2157,34 @@ def _wire_isolation_serve(handlers_js: Path) -> None:
         return
     at = text.index(_ISOLATION_SERVE_ANCHOR) + len(_ISOLATION_SERVE_ANCHOR)
     handlers_js.write_text(text[:at] + _ISOLATION_SERVE_LINE + text[at:], encoding="utf-8")
+
+
+# Where a teacher draws a circuit (#487, circuitFences.drawingPage): the
+# preview's own server answers it, before it looks for a file of the site.
+DRAWING_SERVE_MARKER = "PLANTOIR-DRAWING-SERVE"
+
+_DRAWING_SERVE_ANCHOR = "      // strip baseDir prefix\n      req.url = req.url?.slice(argv.baseDir.length)\n"
+_DRAWING_SERVE_LINE = (
+    "      /* " + DRAWING_SERVE_MARKER + " (#487): the page a teacher draws a circuit on, in the preview and never in "
+    "the site (quartz/cli/plantoirDrawing.mjs) */ try { const drawing = await import(\"./plantoirDrawing.mjs\"); "
+    "if (drawing.answerDrawing(req.url ?? \"/\", res)) return } catch (_plantoirDrawingError) {}\n"
+)
+
+
+def _wire_drawing_serve(handlers_js: Path) -> None:
+    """The preview's server answers the page a teacher draws a circuit on
+    (#487): one line in Quartz's server, after it takes its own prefix off
+    the address, asks quartz/cli/plantoirDrawing.mjs whether the address is
+    that page's. `--build-only` starts no server, and nothing of the page is
+    written to the site, so a deploy cannot hold it. Fails open."""
+    text = handlers_js.read_text(encoding="utf-8")
+    if DRAWING_SERVE_MARKER in text:
+        return
+    if text.count(_DRAWING_SERVE_ANCHOR) != 1:
+        print("⚠️ Could not add the page for drawing a circuit: the preview's server has changed shape.")
+        return
+    at = text.index(_DRAWING_SERVE_ANCHOR) + len(_DRAWING_SERVE_ANCHOR)
+    handlers_js.write_text(text[:at] + _DRAWING_SERVE_LINE + text[at:], encoding="utf-8")
 
 
 _ISOLATION_NAV_ANCHOR = "  const contents = await fetchCanonical(url)\n    .then((res) => {\n"
@@ -2546,6 +2599,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz.config.ts", _wire_phet_transformer),
         (output_dir / "quartz.config.ts", _wire_music_transformer),
         (output_dir / "quartz.config.ts", _wire_models_transformer),
+        (output_dir / "quartz.config.ts", _wire_circuits_transformer),
         (output_dir / "quartz.config.ts", _wire_tasks_transformer),
         (output_dir / "quartz.config.ts", _wire_picture_sizes_transformer),
         (output_dir / "quartz.config.ts", _wire_video_transformer),
@@ -2557,6 +2611,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz.layout.ts", _wire_code_runner_component),
         (output_dir / "quartz.layout.ts", _wire_list_page_toc),
         (output_dir / "quartz" / "cli" / "handlers.js", _wire_isolation_serve),
+        (output_dir / "quartz" / "cli" / "handlers.js", _wire_drawing_serve),
         (output_dir / "quartz" / "components" / "scripts" / "spa.inline.ts", _wire_isolation_nav),
         (output_dir / "quartz" / "components" / "scripts" / "spa.inline.ts", _wire_served_case),
         (output_dir / "quartz" / "components" / "scripts" / "popover.inline.ts", _wire_served_case),
@@ -2839,6 +2894,33 @@ def _prepare_music(content_root: Path, output_dir: Path, course_dir: Path,
         return {"counts": {music.ENGINE: 0}, "problems": [], "notes": [], "tunes": 0, "shown": 0,
                 "playable": 0, "sounds": [], "downloaded": [], "fromBefore": [], "bytes": 0,
                 "seconds": 0.0, "stop": stop}
+
+
+def _prepare_circuits(content_root: Path, output_dir: Path) -> dict:
+    """
+    Circuits students can try (#487; scripts/circuits.py), ALWAYS: every
+    circuit fence on the pages students can see, by the gate's own visibility
+    rule, read, the file it names found and checked, and handed to the site's
+    transformer. Never stops a build: nothing is downloaded, and if this
+    cannot run, every fence stays a plain code block and the build says so in
+    one line.
+    """
+    try:
+        pages = circuits.pages_students_see(
+            content_root, _is_draft,
+            lambda page: _place_in_the_course(page, content_root),
+            _vault_source_of, skip=_is_media_name)
+        return circuits.prepare(pages, output_dir, content_root)
+    except Exception as error:
+        # The plain reason only, never a path and never Python's name for
+        # the fault (_prepare_phet's rule).
+        if isinstance(error, OSError) and error.strerror:
+            print(f"⚠️ Could not prepare the circuits ({error.strerror}).")
+        else:
+            print("⚠️ Could not prepare the circuits.")
+        shutil.rmtree(output_dir / "quartz" / circuits.WORKSPACE, ignore_errors=True)
+        shutil.rmtree(output_dir / "quartz" / "static" / circuits.SITE_FOLDER, ignore_errors=True)
+        return {"counts": {circuits.ENGINE: 0}, "problems": [], "notes": [], "circuits": 0, "shown": 0}
 
 
 def _stop_for_music(outcome: dict, course_code: str, section_number) -> None:
@@ -13045,6 +13127,8 @@ def build_section_site(
         print(downloaded_marker)
     # 3D models (#691), ALWAYS. Never stops a build: nothing is downloaded.
     models_here = _prepare_models(content_root, output_dir)
+    # Circuits (#487), ALWAYS.
+    circuits_here = _prepare_circuits(content_root, output_dir)
     # Runnable code (#455), ALWAYS: which language engines this site carries.
     runner_pages_here = _count_runner_pages(content_root)
     # Runnable Swift (#493), ALWAYS: the programs the launcher compiled, into
@@ -13102,6 +13186,8 @@ def build_section_site(
         "music_problems": music.health_finding_facts(music_here),
         # Problems with 3D models (#691).
         "model_problems": models.health_finding_facts(models_here),
+        # Circuits that cannot be shown (#487).
+        "circuit_problems": circuits.health_finding_facts(circuits_here),
     }
     if health_facts["front_page_unreadable"]:
         front_line = _front_page_line(content_root)
@@ -13326,6 +13412,7 @@ def build_section_site(
     gated_counts.update(figures_here["counts"])
     gated_counts.update(geogebra_here["counts"])
     gated_counts.update(models_here["counts"])
+    gated_counts.update(circuits_here["counts"])
     gated_counts.update(runner_pages_here)
     # Mermaid (#566): only a site with a diagram students can see carries it.
     def say_diagrams(what, reason):

@@ -82,6 +82,7 @@ const PHET = CONTRACT.phetFences
 const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.folder, "judgements.js"), "utf-8")
 const MUSIC = CONTRACT.musicFences
 const MODELS = CONTRACT.modelFences
+const CIRCUITS = CONTRACT.circuitFences
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -1195,6 +1196,62 @@ async function playTheRhythm(page, fixture) {
   if (bad) return { fail: `the rhythm on a percussion clef could not play: ${bad.path} answered ${bad.status}` }
   await figure.locator(".pl-music-play").click({ timeout: 15000 })
   return { ok: `the rhythm on a percussion clef played from ${folders.join(" and ")}` }
+}
+
+// Circuits (#487): the licence under each, nothing fetched before a press, and
+// each opened for real from the site's own simulator: one a student can
+// change, put back by Start over, and one locked.
+ROW_CHECKS.circuit = async ({ page, record }) => {
+  const figures = page.locator("figure.pl-circuit")
+  const count = await figures.count()
+  if (count !== 3) return { fail: `did not open: the page has ${count} circuits, not 3` }
+  const licensed = await page.evaluate((wanted) => Array.from(document.querySelectorAll("figure.pl-circuit")).filter((figure) => {
+    const link = figure.querySelector("a.pl-circuit-licence")
+    return link !== null && link.getClientRects().length > 0 && new URL(link.href).pathname.endsWith("/" + wanted.page) && link.textContent === wanted.words
+  }).length, { page: CIRCUITS.licence.page, words: CIRCUITS.words.site.licence })
+  if (licensed !== 3) return { fail: `the link to the simulator's licence and source is under ${licensed} of 3 circuits` }
+  const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
+  if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Circuit page is not cross-origin isolated on ${options.host}` }
+  const early = record.sitePaths.filter((path) => path.startsWith("/static/circuitjs/") || /^\/static\/circuit-files\/.*\.txt$/.test(path))
+  if (early.length > 0) return { fail: `the simulator was fetched before any press: ${early[0]}` }
+  // Answers what the circuit's own simulator says, once it is open.
+  const opened = async (index, button) => {
+    await figures.nth(index).locator(button).click({ timeout: 15000 })
+    return await waitInPage(page, (index) => {
+      const f = document.querySelectorAll("figure.pl-circuit")[index]
+      const said = f.querySelector(".pl-circuit-message")
+      if (said && !said.hidden && said.textContent.trim() !== "") return { open: false, said: said.textContent.trim() }
+      if (!f.classList.contains("pl-circuit-loaded")) return null
+      const inside = f.querySelector(".pl-circuit-stage > iframe").contentWindow
+      const simulator = inside.CircuitJS1
+      return { open: true, parts: simulator.getElements().length, running: simulator.isRunning(), time: simulator.getTime(),
+        // The search of parts stands in the menu bar, and nowhere else.
+        menus: Array.from(inside.document.querySelectorAll("input[placeholder]")).some((one) => one.getClientRects().length > 0),
+        asked: inside.location.search }
+    }, 70000, index)
+  }
+  const first = await opened(0, ".pl-circuit-open")
+  if (!first?.open) return { fail: `did not open on a real press (the page said: ${first?.said ?? "nothing within 70 s"})` }
+  if (first.parts !== 5) return { fail: `the open circuit has ${first.parts} parts, not the file's 5` }
+  if (!first.running || !first.menus) return { fail: `the open circuit is not running with its menus (running ${first.running}, menus ${first.menus})` }
+  const goesOn = await waitInPage(page, (before) => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.getTime() > before, 10000, first.time)
+  if (!goesOn) return { fail: "the open circuit's time does not go on" }
+  await page.evaluate(() => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.importCircuit("$ 1 0.000005 10.2 50 5 43 5e-11\nr 304 128 432 128 0 1000\n", false))
+  const again = await opened(0, ".pl-circuit-again")
+  if (!again?.open || again.parts !== 5) return { fail: `Start over did not bring the teacher's circuit back (${again?.parts ?? "no"} parts)` }
+  const second = await opened(1, ".pl-circuit-open")
+  if (!second?.open) return { fail: `did not open on a real press: the locked circuit (the page said: ${second?.said ?? "nothing within 70 s"})` }
+  if (second.menus || !second.asked.includes("editable=false") || !second.asked.includes("conventionalCurrent=false")) {
+    return { fail: `the second circuit is not locked with its current the electrons' way (menus ${second.menus}, ${second.asked})` }
+  }
+  const printed = await page.evaluate(async () => {
+    window.dispatchEvent(new Event("beforeprint"))
+    const pictures = Array.from(document.querySelectorAll("img.pl-circuit-print"))
+    await Promise.all(pictures.map((picture) => picture.decode().catch(() => {})))
+    return pictures.filter((picture) => picture.naturalWidth > 100).length
+  })
+  if (printed !== 2) return { fail: `on paper ${printed} of the 2 open circuits have a picture of themselves` }
+  return { ok: "both circuits opened from the site's own simulator on a real press; one runs and Start over puts it back, one is locked; both have a picture for paper" }
 }
 
 // PhET (#674): the simulation opens on a real press from the site's own

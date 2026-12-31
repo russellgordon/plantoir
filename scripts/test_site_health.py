@@ -86,6 +86,8 @@ class SiteHealthTests(unittest.TestCase):
                                  "reason": "unknownSound", "value": "flut", "near": "flute"}]},
             {"model_problems": [{"page": "Unit 4/Printing", "block": 1, "line": 8,
                                  "reason": "notAKind", "file": "phone-stand.3mf"}]},
+            {"circuit_problems": [{"page": "Unit 2/Capacitors", "block": 1, "line": 12,
+                                   "reason": "fileNotFound", "file": "RC charging.txt"}]},
         ):
             broken = dict(HEALTHY)
             broken.update(facts)

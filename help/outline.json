@@ -3219,9 +3219,9 @@
      "question": "How do I put a working circuit on a page?",
      "about": "Circuits students can change (#487).",
      "steps": [
-      "Write or export the circuit",
-      "What students see",
-      "The editor in the preview"
+      "Draw the circuit in the preview",
+      "Name it on the page",
+      "What students see"
      ],
      "scenes": 2,
      "readMinutes": 2,
@@ -3244,7 +3244,24 @@
       "circuits-1",
       "circuits-2"
      ],
-     "indexed": true
+     "indexed": true,
+     "pictures": [
+      {
+       "shows": "A circuit block as typed in Obsidian",
+       "labels": [
+        "file:",
+        "alt:"
+       ],
+       "scene": "circuits-1"
+      },
+      {
+       "shows": "A circuit opened on the class website",
+       "labels": [
+        "Start over"
+       ],
+       "scene": "circuits-2"
+      }
+     ]
     },
     {
      "anchor": "models-3d",

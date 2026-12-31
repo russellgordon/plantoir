@@ -60,7 +60,7 @@ public static class SubjectTips
         new("letStudentsChangeACircuit", TipAudience.Subject,
             "Let students change a circuit",
             "Put a circuit in a block in Obsidian, and students can change it on the class website.",
-            Button: ShowHow, ButtonOpensHelpPage: "circuits", WaitsFor: "#487"),
+            Button: ShowHow, ButtonOpensHelpPage: "circuits"),
         new("showA3DModel", TipAudience.Subject,
             "Show a 3D model",
             "Add the model’s file to the course and name it on a page. On the class website, students can turn it around.",

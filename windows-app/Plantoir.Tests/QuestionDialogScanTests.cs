@@ -334,6 +334,7 @@ public class QuestionDialogScanTests
         ["cannotDeployYet"] = ("Views/SectionDetailView.xaml.cs", "private async Task<string?> DeployAsync("),
         ["whatARepairDid"] = ("Views/FolderProblemsDialog.cs", "public static ContentDialog RepairOutcome("),
         ["deployedFolderNotOpened"] = ("Services/DeployedFolderOpening.cs", "private static async Task CouldNotOpen("),
+        ["circuitNotSaved"] = ("Views/SectionDetailView.Circuits.cs", "private async Task SayTheCircuitWasNotSavedAsync("),
         ["fixWithDidNotOpen"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
         ["fixWithCannotStart"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
         ["planAssistantDidNotOpen"] = ("Views/PlanningTabView.cs", "private async Task Say("),

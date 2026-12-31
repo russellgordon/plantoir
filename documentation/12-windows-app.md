@@ -14399,6 +14399,23 @@ fetched files to the pin's count, bytes and hashes, and loads what a site gets
 of them in the runtime's Node. The Problems tab names the kind "3D model"
 (`modelsNotReady`). Written on the Mac 2026-12-28; not yet run on Windows.
 
+The circuit simulator (#487) is `runtime\vendor\circuitjs`: 409 files that
+`scripts\circuit_engine.py` makes from one commit's source, by the pin's
+SHA-256 (the author's file, or Plantoir's copy without his icon font, each with
+its own), with the esbuild Quartz already carries. The manifest records
+`circuitjs`, and a runtime without it re-fetches `runtime\vendor` alone. It has
+no npm packages, so `audit-runtime.ps1` has no tree of it to audit.
+`NativeCircuitsTests` holds the files to the pin. Section > Draw a Circuit
+opens it from the section's own preview, which answers
+`/plantoir/draw-a-circuit/` without writing anything into the site. The
+simulator saves by downloading a file it made in the page (a `blob:` address
+of the preview's own, or a `data:` one; another website's `blob:` in a frame
+downloads as before), and `SectionDetailView.Circuits.cs` holds such a download by
+its deferral until the teacher answers a Save As dialog that starts in the
+course's Media. WinUI's `FileSavePicker` can start only in one of Windows' own
+places, so `SaveDialog.cs` asks the shell's `IFileDialog`. Written on the Mac
+2026-12-28; not yet run on Windows.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.

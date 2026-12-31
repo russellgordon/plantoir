@@ -1125,6 +1125,20 @@ if (cd scripts && python3 "$(ran_by_name test_geogebra_engine.py)") >/tmp/verify
 else
   fail "GeoGebra's engine: the pinned zip, the six replacements and the Dockerfile layer (scripts/test_geogebra_engine.py, #578)"
 fi
+# Circuits (#487): the recipe that builds the simulator, and the pass over
+# the pages. Stdlib only; the real simulator is checked in the image below.
+if (cd scripts && python3 "$(ran_by_name test_circuit_engine.py)") >/tmp/verify_circuit_engine_test.log 2>&1; then
+  pass "The circuit simulator's recipe: the pinned source, each change made exactly once or nothing written, the licence, what was changed and the source beside it, and the Dockerfile's three addresses, tried in order against one hash (scripts/test_circuit_engine.py, #487)"
+else
+  fail "The circuit simulator's recipe or its Dockerfile layer (scripts/test_circuit_engine.py, #487)"
+  cat /tmp/verify_circuit_engine_test.log
+fi
+if (cd scripts && python3 "$(ran_by_name test_circuits.py)") >/tmp/verify_circuits_test.log 2>&1; then
+  pass "Circuits: the blocks, settings, files, addresses, keys, what a site carries, the manifest, the folder problem and its parts, and the page a teacher draws on, answered by the preview and never written to the site - $(grep '^Ran ' /tmp/verify_circuits_test.log) (scripts/test_circuits.py, #487)"
+else
+  fail "Circuits (scripts/test_circuits.py, #487)"
+  cat /tmp/verify_circuits_test.log
+fi
 if (cd scripts && python3 "$(ran_by_name test_figures.py)") >/tmp/verify_figures_test.log 2>&1; then
   pass "diagrams and graphs: fences, tidying, the cache and its clock, what a site carries, and the words (scripts/test_figures.py, #485)"
 else
@@ -2266,6 +2280,17 @@ else
   fail "a modelFences key or fence case reads differently through the site's own Markdown reader (scripts/check_geogebra_rules_against_the_site.py modelFences 3d, #691)"
   cat /tmp/verify_model_rules_site.log
 fi
+# #487: the key every circuit's card is found by, through the SITE's own
+# Markdown reader in Node, as GeoGebra's above.
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/check_circuit_rules_against_the_site.py" /opt/scripts/check_circuit_rules_against_the_site.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 /opt/scripts/check_circuit_rules_against_the_site.py \
+  >/tmp/verify_circuit_rules_site.log 2>&1; then
+  pass "every circuitFences key and fence case holds through the site's own Markdown reader: the site and the build find each circuit by the same key (scripts/check_circuit_rules_against_the_site.py, #487)"
+else
+  fail "a circuitFences key or fence case reads differently through the site's own Markdown reader (scripts/check_circuit_rules_against_the_site.py, #487)"
+  cat /tmp/verify_circuit_rules_site.log
+fi
 # #679: every musicFences fence case through the SITE's own Markdown reader
 # (count, line and key, as the build reads them), the sounds the image's own
 # abcjs says each musicFences.sounds.needed tune uses, and the engine file a
@@ -2732,6 +2757,8 @@ check_baked scripts/music.py              /opt/scripts/music.py
 # 3D models (#691): the pass; the viewer and the site's transformer, script and
 # styles are in the loop below (support/gated/three, support/quartz).
 check_baked scripts/models.py             /opt/scripts/models.py
+# Circuits (#487): the pass; the simulator itself is checked by its pin below.
+check_baked scripts/circuits.py           /opt/scripts/circuits.py
 # Runnable Swift (#493): plan and prepare; and (in the loop) the Swift image's
 # recipe, which the build hashes for its toolchain id, and the page's thread.
 check_baked scripts/swift_blocks.py       /opt/scripts/swift_blocks.py
@@ -2746,7 +2773,7 @@ check_baked scripts/my_progress.py        /opt/scripts/my_progress.py
 check_baked scripts/isolation_headers.py  /opt/scripts/isolation_headers.py
 while IFS= read -r addition; do
   check_baked "$addition" "/opt/$addition"
-done < <(find support/quartz support/agent_guidance support/figures support/music support/gated support/swift -type f ! -name '.*' | sort)
+done < <(find support/quartz support/agent_guidance support/figures support/music support/circuits support/gated support/swift -type f ! -name '.*' | sort)
 # The print engine itself, by the hash the pin carries (contracts/toolchain.json).
 PAGEDJS_PIN="$(python3 -c 'import json; print([p["fileSha256"] for p in json.load(open("contracts/toolchain.json"))["pins"] if p["pin"] == "pagedjs"][0])')"
 PAGEDJS_BAKED="$(docker run --rm "$DEV_TEST_IMAGE" sha256sum /opt/vendor/pagedjs/paged.min.js 2>/dev/null | cut -d' ' -f1)"
@@ -3008,6 +3035,66 @@ if [[ -z "$THREE_PROBLEMS" ]]; then
   pass "The image carries three.js at /opt/vendor/three, matching its pin: the file count, the bytes and every module's hash (#691)"
 else
   fail "The image's three.js does not match contracts/toolchain.json -> three: $THREE_PROBLEMS"
+fi
+# The circuit simulator (#487), by its pin: the file count and the hashes of
+# the built program and its styles, the four files its licence asks for with
+# the source among them, parts.json for the check of each circuit, and nothing
+# the recipe took out in any file a browser runs.
+CIRCUITJS_PROBLEMS="$(python3 - "$DEV_TEST_IMAGE" <<'CJPY'
+import json, subprocess, sys
+sys.path.insert(0, "scripts")
+import circuit_engine
+pin = [p for p in json.load(open("contracts/toolchain.json"))["pins"] if p["pin"] == "circuitjs"][0]
+carried = json.load(open("contracts/shared-rules.json"))["circuitFences"]["licence"]["carried"]
+inside = r"""
+import hashlib, json, os, sys, zipfile
+root = "/opt/vendor/circuitjs"
+wanted, never = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+files, says = [], []
+for folder, _dirs, names in os.walk(root):
+    for name in names:
+        path = os.path.join(folder, name)
+        files.append(os.path.relpath(path, root).replace(os.sep, "/"))
+        if name.endswith((".js", ".html", ".css")):
+            text = open(path, encoding="utf-8").read()
+            says += [f"{files[-1]} names {word}" for word in never if word in text]
+hashes = {}
+for relative in wanted:
+    path = os.path.join(root, relative)
+    hashes[relative] = hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.isfile(path) else "missing"
+source = zipfile.ZipFile(os.path.join(root, "source.zip")).namelist() if "source.zip" in files else []
+parts = json.load(open(os.path.join(root, "parts.json"))) if "parts.json" in files else {}
+print(json.dumps({"files": files, "hashes": hashes, "says": says, "source": len(source),
+                  "builds": "circuitjs1/plantoir/build-engine.mjs" in source, "parts": len(parts.get("tags", []))}))
+"""
+run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "python3", "-c", inside,
+                      json.dumps(sorted(pin["files"])), json.dumps(list(circuit_engine.NEVER_SERVED))],
+                     capture_output=True, text=True)
+try:
+    seen = json.loads(run.stdout)
+except ValueError:
+    print(f"/opt/vendor/circuitjs could not be read: {run.stderr.strip()[-300:]}")
+    sys.exit(0)
+problems = list(seen["says"])
+if len(seen["files"]) != pin["fileCount"]:
+    problems.append(f"it holds {len(seen['files'])} files, not the pinned {pin['fileCount']}")
+for relative, digest in sorted(pin["files"].items()):
+    if seen["hashes"].get(relative) != digest:
+        problems.append(f"{relative} is {seen['hashes'].get(relative)}, not the pinned {digest}")
+for needed in list(carried) + ["licence.html"]:
+    if needed not in seen["files"]:
+        problems.append(f"it carries no {needed}")
+if seen["source"] < 100 or not seen["builds"]:
+    problems.append("source.zip does not hold the source and what builds it")
+if seen["parts"] < 100:
+    problems.append(f"parts.json names {seen['parts']} parts")
+print("; ".join(problems))
+CJPY
+)"
+if [[ -z "$CIRCUITJS_PROBLEMS" ]]; then
+  pass "The image carries the circuit simulator at /opt/vendor/circuitjs, matching its pin, with its licence, what was changed and its whole source (#487)"
+else
+  fail "The image's circuit simulator does not match contracts/toolchain.json -> circuitjs: $CIRCUITJS_PROBLEMS"
 fi
 # The certificate store (#639), by its pin: Debian's ca-certificates at
 # least the floor, neither root it distrusts left anywhere a TLS client here
@@ -5196,6 +5283,11 @@ if not (course / "Media" / "Unit 2 Review.pdf").exists():
     plant("Media/Unit 2 Review.pdf",
           b"%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
           b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+# #487: the skill's circuit example names "RC charging.txt".
+if not (course / "Media" / "RC charging.txt").exists():
+    sys.path.insert(0, "browser-checks/lib")
+    import plant_rendered
+    plant("Media/RC charging.txt", plant_rendered.CIRCUIT_TEXT)
 # #578: the skill's GeoGebra example names "Slope Angle Conjecture.ggb",
 # found in Media by its name. A copy of the planted fixture sketch with its
 # own id, so the fixture's file is still in the site once (6i-g).
@@ -6935,6 +7027,11 @@ claims = [
      lambda a, p: a.count('class="pl-figure pl-music"') == 1 and 'class="abcjs-note ' in a and 'class="pl-music-play"' in a
      and 'class="pl-music-credit"' in a and has_file("static/abcjs/abcjs-basic-min.js")
      and has_file("static/abcjs/LICENSE.md") and has_file("static/abcjs/sounds/flute-mp3/G4.mp3")),
+    ("file: RC charging.txt", "a circuit from the site's own simulator, its button, its licence link, and the licence and source beside the simulator (#487)",
+     lambda a, p: a.count('class="pl-figure pl-circuit"') == 1 and 'class="pl-circuit-open"' in a
+     and "static/circuitjs/licence.html" in a and has_file("static/circuitjs/circuitjs.js")
+     and has_file("static/circuitjs/COPYING.txt") and has_file("static/circuitjs/source.zip")
+     and not (public / "plantoir").exists()),
     ("file: Slope Angle Conjecture.ggb", "two GeoGebra sketches: a file found in Media and one from commands (#578)",
      lambda a, p: [spec.get("sketch") for spec in geogebra_specs(a)] == ["Media/Slope-Angle-Conjecture.ggb", None]
      and [line["text"] for line in geogebra_specs(a)[1].get("commands", [])] == ["f(x) = 2x + 1", "A = Point(f)"]

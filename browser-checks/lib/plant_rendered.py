@@ -6,9 +6,9 @@ out again.
     python3 browser-checks/lib/plant_rendered.py remove <course folder>
 
 `plant` copies every page in browser-checks/fixtures/rendered/ into
-`<course>/Rendered Check/`, makes the five files the pages show (a GeoGebra
-sketch, a one-page PDF, a small picture and two cubes: the repository ships
-recipes, not binaries), and adds `Rendered Check` to the course's shared folders, so
+`<course>/Rendered Check/`, makes the six files the pages show (a GeoGebra
+sketch, a circuit, a one-page PDF, a small picture and two cubes: the
+repository ships recipes, not binaries), and adds `Rendered Check` to the course's shared folders, so
 the pages and the files beside them reach every section's site. `remove`
 takes all of it out again: the folder only when it carries this script's
 marker, and the course's settings put back as they were when nothing else
@@ -44,6 +44,17 @@ PDF_NAME = "Rendered Check Handout.pdf"
 PICTURE_NAME = "Rendered Check Picture.png"
 STL_NAME = "Rendered Check Cube.stl"
 GLB_NAME = "Rendered Check Cube.glb"
+CIRCUIT_NAME = "Rendered Check Circuit.txt"
+
+# The circuit (#487), as the simulator saved its files before 2025 and still
+# reads them: a battery, a switch, a resistor and a capacitor in one loop.
+CIRCUIT_TEXT = """$ 1 0.000005 10.20027730826997 50 5 43 5e-11
+v 176 320 176 128 0 0 40 5 0 0 0.5
+s 176 128 304 128 0 0 false
+r 304 128 432 128 0 1000
+c 432 128 432 320 0 0.00001 0 0.001
+w 432 320 176 320 0
+"""
 
 # The sketch: two points and the segment between them, the shape
 # verify.sh's GeoGebra fixture has used since #578 (GeoGebra opens it, and
@@ -100,6 +111,7 @@ def plant(course: Path) -> int:
     with zipfile.ZipFile(target / SKETCH_NAME, "w", zipfile.ZIP_DEFLATED) as sketch:
         sketch.writestr("geogebra.xml", SKETCH_XML)
         sketch.writestr("geogebra_thumbnail.png", png(64, 36, b"\xff\xff\xff"))
+    (target / CIRCUIT_NAME).write_text(CIRCUIT_TEXT, encoding="utf-8", newline="\n")
     (target / PDF_NAME).write_bytes(PDF_BYTES)
     (target / PICTURE_NAME).write_bytes(png(120, 60))
     # Binary, though it begins with the text kind's first word, and with bytes
@@ -120,7 +132,7 @@ def plant(course: Path) -> int:
         "configBefore": base64.b64encode(before).decode("ascii"),
         "configAfter": base64.b64encode(after).decode("ascii"),
     }), encoding="utf-8")
-    print(f"plant_rendered: planted {len(pages)} pages and 5 files in {FOLDER}/"
+    print(f"plant_rendered: planted {len(pages)} pages and 6 files in {FOLDER}/"
           + (", and shared the folder" if added else ", the folder already shared"))
     return 0
 
