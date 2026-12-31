@@ -65,7 +65,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
-import { modelIn } from "./lib/model_picture.mjs"
+import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
@@ -1338,6 +1338,37 @@ async function openModelNumber(page, index) {
   }, 30000, index)
 }
 
+// A picture of a model's canvas, taken once what has been drawn has had a
+// frame to be shown in, and where the model stands in it.
+async function lookAt(canvas) {
+  await canvas.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(() => shown(true)))))
+  const bytes = await canvas.screenshot()
+  return { bytes, picture: bytes.toString("base64"), model: modelIn(bytes) }
+}
+
+// Looks until a picture is what `wanted` asks, at most 10 s, and answers the
+// last one: what was drawn is on the screen when the machine gets to it.
+async function lookUntil(canvas, wanted) {
+  const until = Date.now() + 10000
+  let seen = await lookAt(canvas)
+  while (!wanted(seen) && Date.now() < until) seen = await lookAt(canvas)
+  return seen
+}
+
+// The same view of the model, whichever machine drew the two pictures: never
+// asked pixel by pixel (a PC's graphics card failed that, 2026-12-30).
+const sameView = (one, other) => one.picture === other.picture || (sameStanding(one, other) && shareApart(one.bytes, other.bytes) <= SAME_VIEW_AT_MOST)
+
+// The model as it opened: in the picture, and the same in two looks running.
+async function lookOnceStill(canvas) {
+  let last = null
+  return lookUntil(canvas, (seen) => {
+    const still = last !== null && seen.model !== null && sameView(seen, last)
+    last = seen
+    return still
+  })
+}
+
 // 3D models (#691): opened by a real press, from the site's own files, turned
 // by the buttons under it, and what paper gets.
 ROW_CHECKS.model = async ({ page, record }) => {
@@ -1353,22 +1384,22 @@ ROW_CHECKS.model = async ({ page, record }) => {
   }
   const first = figures.first()
   const canvas = first.locator(".pl-model-view canvas")
-  const look = async () => (await canvas.screenshot()).toString("base64")
-  const opened = await look()
+  const opened = await lookOnceStill(canvas)
+  if (opened.model === null) return { fail: "did not open: nothing of the model is in its picture" }
+  // Zoom out undoes Zoom in, so each is judged against the press before it;
+  // one more turn, seen, keeps Reset from having nothing to do.
+  const turns = MODELS.page.controls.filter((name) => name !== "reset")
   let before = opened
-  for (const name of MODELS.page.controls) {
+  for (const name of [...turns, "turnLeft"]) {
     await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-    const after = await look()
-    if (name === "reset") {
-      if (after !== opened) return { fail: "Reset did not put back what the model opened with" }
-    } else if (after === before) {
-      return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
-    }
-    // Zoom out undoes Zoom in, so each is judged against the press before it;
-    // one more turn keeps Reset from having nothing to do.
+    const after = await lookUntil(canvas, (seen) => !sameView(seen, before))
+    if (sameView(after, before)) return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
     before = after
-    if (name === "zoomOut") await first.getByRole("button", { name: MODELS.words.site.turnLeft, exact: true }).click({ timeout: 15000 })
   }
+  if (sameView(before, opened)) return { fail: "the model stood as it opened before Reset was pressed, so there was nothing to put back" }
+  await first.getByRole("button", { name: MODELS.words.site.reset, exact: true }).click({ timeout: 15000 })
+  const back = await lookUntil(canvas, (seen) => sameView(seen, opened))
+  if (!sameView(back, opened)) return { fail: `Reset did not put back what the model opened with: ${(100 * shareApart(back.bytes, opened.bytes)).toFixed(1)} % of the picture differs, the model ${standing(back.model)}, not ${standing(opened.model)}` }
   const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
   if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
   // Pressed, not only read: a link the site's own router takes goes to the
@@ -1385,6 +1416,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
     // files: its next font never answers (measured 2026-12-29, the hang of
     // the sabotage `model download`).
     await download?.cancel()
+    await untilTheIndexHasArrived(page, record)
     await page.goto(where, { waitUntil: "load", timeout: 30000 })
     return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${now}` }
   }
@@ -1444,12 +1476,9 @@ async function modelInHand(page) {
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
   }
   const press = (name) => figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-  const look = async () => {
-    const bytes = await canvas.screenshot()
-    return { picture: bytes.toString("base64"), model: modelIn(bytes) }
-  }
+  const look = () => lookAt(canvas)
   return {
-    middle, press, look, heard, untilHeard,
+    canvas, middle, press, look, heard, untilHeard,
     // As it opened, then two presses farther off, so there is room to move it
     // in; the reason it cannot start from there, or its picture.
     async start() {
@@ -1597,7 +1626,7 @@ ROW_CHECKS["model move"] = async ({ page }) => {
 ROW_CHECKS["model moved reset"] = async ({ page }) => {
   const hand = await modelInHand(page)
   await hand.press("reset")
-  const opened = await hand.look()
+  const opened = await lookOnceStill(hand.canvas)
   const before = await hand.start()
   if (before.fail) return before
   await hand.drag(90, 40, { key: "Shift" })
@@ -1605,7 +1634,7 @@ ROW_CHECKS["model moved reset"] = async ({ page }) => {
   const why = notMoved(before, await hand.look(), 90, 40)
   if (why !== null) return { fail: `the model was not moved, so there was nothing to put back: ${why}` }
   await hand.press("reset")
-  const back = await hand.look()
+  const back = await lookUntil(hand.canvas, (seen) => sameStanding(seen, opened))
   if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
   return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
 }

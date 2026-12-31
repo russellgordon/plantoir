@@ -721,6 +721,10 @@ document.addEventListener("click", (event) => {
     return "every press of the buttons under a model stopped"
 
 
+def model_reset(site: Path) -> str:
+    return change_three(site, VIEWER, "    reset() {\n      standAt(spec.view)\n", "    reset() {\n", "Reset does nothing")
+
+
 def model_paper(site: Path) -> str:
     add_style(site, "Models", "@media print { .pl-figure.pl-model .pl-model-print { display: none !important; } }")
     return "the picture of an open model hidden on paper"
@@ -836,6 +840,7 @@ DOERS = {
     "geogebra file": geogebra_file,
     "model viewer": model_viewer,
     "model stuck": model_stuck,
+    "model reset": model_reset,
     "model paper": model_paper,
     "model download": model_download,
     "model turn": model_turn,
