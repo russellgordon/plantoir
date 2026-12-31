@@ -15,8 +15,6 @@ public enum PlanShareDialogStep
     UsernameAndPassword,
     /// <summary>A token.</summary>
     Credential,
-    /// <summary>A question of the launcher's that has no form of its own.</summary>
-    PlainQuestion,
     /// <summary>The two tables of files.</summary>
     Files,
     /// <summary>"Share without a password?"</summary>
@@ -37,7 +35,7 @@ public enum PlanShareDialogStep
 /// The rule of which step shows, worked out afresh each time from how the run
 /// stands, so no step can outlive what it is about.
 /// </summary>
-/// <param name="Question">What the launcher asks now; null while it asks nothing.</param>
+/// <param name="Question">The name of the question the launcher asks now; null while it asks nothing.</param>
 /// <param name="AsksToStop">Cancel was pressed, and "Stop this share?" is not answered yet.</param>
 /// <param name="AsksWithoutPassword">Continue was pressed over the tables, in a share that owes the question.</param>
 public sealed record PlanShareDialogFacts(
@@ -46,7 +44,7 @@ public sealed record PlanShareDialogFacts(
     bool AsksForTheLastName = false)
 {
     public static PlanShareDialogFacts Of(PlanShareRunner share, bool asksToStop, bool asksWithoutPassword) => new(
-        share.IsUnderWay, share.CancelIsGrey, share.Runner.IsAwaitingInput ? share.Runner.PendingQuestion : null, asksToStop, asksWithoutPassword,
+        share.IsUnderWay, share.CancelIsGrey, share.Runner.NamedQuestion?.Id, asksToStop, asksWithoutPassword,
         share.Ending, share.HasNothingToTell, share.StillOpen is not null, share.OwesTheNewPasswordQuestion,
         share.AsksForTheLastName);
 
@@ -60,12 +58,10 @@ public sealed record PlanShareDialogFacts(
                 // with it (stopPutsBack.steps.tooLateToCancel).
                 if (CancelIsGrey) return PlanShareDialogStep.Working;
                 if (AsksToStop) return PlanShareDialogStep.StopQuestion;
-                if (Question is not { } question) return PlanShareDialogStep.Working;
-                if (PlanShareLists.IsTheListsQuestion(question))
-                    return AsksWithoutPassword ? PlanShareDialogStep.WithoutPassword : PlanShareDialogStep.Files;
-                return CredentialRequests.MatchPrompt(question)?.Name switch
+                return Question switch
                 {
-                    null => PlanShareDialogStep.PlainQuestion,
+                    null => PlanShareDialogStep.Working,
+                    ScriptQuestion.UnitPlanLists => AsksWithoutPassword ? PlanShareDialogStep.WithoutPassword : PlanShareDialogStep.Files,
                     ScriptQuestion.UnitPlanUsername or ScriptQuestion.UnitPlanPassword => PlanShareDialogStep.UsernameAndPassword,
                     _ => PlanShareDialogStep.Credential,
                 };

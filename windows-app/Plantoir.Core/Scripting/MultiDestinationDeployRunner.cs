@@ -65,7 +65,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         public Leg(CourseConfiguration.DeployDestination destination, SynchronizationContext? uiContext)
         {
             Destination = destination;
-            Runner = new ScriptRunner(uiContext);
+            Runner = new ScriptRunner(uiContext) { IsPartOfADeploy = true };
         }
     }
 

@@ -231,8 +231,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     public bool AsksForTheLastName => _pressed is not null;
 
     /// <summary>The launcher asks for the password by itself, its username taken already.</summary>
-    public bool AsksForThePasswordAlone => Runner.IsAwaitingInput
-        && ReferenceEquals(CredentialRequests.MatchPrompt(Runner.PendingQuestion), CredentialRequests.UnitPlanPassword);
+    public bool AsksForThePasswordAlone => Runner.NamedQuestion?.Id == ScriptQuestion.UnitPlanPassword;
 
     /// <summary>How far the run has got (<c>stopPutsBack.steps</c>).</summary>
     public IReadOnlyList<PlanShareStep> Steps => _progress.Steps;
@@ -302,7 +301,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     public PlanShareRunner(SynchronizationContext? uiContext = null)
     {
-        Runner = new ScriptRunner(uiContext) { HoldsItsTree = true };
+        Runner = new ScriptRunner(uiContext) { HoldsItsTree = true, HasADialogFor = question => question.HasADialogInAShare };
         Runner.EachLine = NoteALine;
     }
 

@@ -206,7 +206,7 @@ public sealed class PlanShareRunnerTests : IDisposable
         var asked = new List<string>();
         runner.Runner.PropertyChanged += (_, change) =>
         {
-            if (change.PropertyName == nameof(ScriptRunner.IsAwaitingInput) && runner.Runner.IsAwaitingInput) asked.Add(runner.Runner.PendingQuestion);
+            if (change.PropertyName == nameof(ScriptRunner.IsAwaitingInput) && runner.Runner.IsAwaitingInput) asked.Add(runner.Runner.NamedQuestion?.Id ?? "");
         };
         return asked;
     }
@@ -214,8 +214,8 @@ public sealed class PlanShareRunnerTests : IDisposable
     /// <summary>
     /// The one thing only a real console can show: a password held is typed at
     /// a prompt that reads without echo and has no line end, arrives whole, is
-    /// drawn nowhere, and the prompt is not then taken for a question. The
-    /// launcher stays silent for longer than the silence that makes one.
+    /// drawn nowhere, and nothing is asked again in the silence after it. The
+    /// launcher stays silent for six seconds.
     /// </summary>
     [Fact]
     public async Task TheUsernameAndThePasswordAreAskedForOnce()
@@ -484,7 +484,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     [Fact]
     public async Task AShareCancelledAtTheQuestionForATokenIsOverWithoutAWord()
     {
-        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork, "exit 3\n");
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: cloudflareToken {}'\n$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork, "exit 3\n");
         await OnTheWindow(async runner =>
         {
             Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
@@ -503,7 +503,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     public async Task AShareCancelledAtItsFirstQuestionStillPutsAnEarlierOneBack()
     {
         WriteTheRecord("sending");
-        WriteTheLauncher("$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork);
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: cloudflareToken {}'\n$typed = Read-Host -AsSecureString 'Paste Cloudflare token'\n" + StaysAtWork);
         await OnTheWindow(async runner =>
         {
             Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
@@ -871,7 +871,7 @@ public sealed class PlanShareRunnerTests : IDisposable
     [Fact]
     public async Task AShareWhoseChoicesWereNotKeptSaysThatItFailed()
     {
-        WriteTheLauncher("$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\n" +
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: unitPlanLists {\"protected\": false}'\n$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\n" +
             "if ($answer -eq 'n') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed' }\nexit 0\n");
         await OnTheWindow(async runner =>
         {

@@ -9,7 +9,7 @@ public sealed class PlanShareDialogStepTests
 {
     // MARK: - Stored properties
 
-    private const string ListsQuestion = "Share these files with anyone who has the address? [y/N]: ";
+    private const string ListsQuestion = ScriptQuestion.UnitPlanLists;
     private static readonly PlanShareDialogFacts Running = new(IsUnderWay: true, CancelIsGrey: false, Question: null, AsksToStop: false, AsksWithoutPassword: false);
     private static readonly PlanShareDialogFacts Over = Running with { IsUnderWay = false };
 
@@ -24,17 +24,15 @@ public sealed class PlanShareDialogStepTests
         Assert.Equal(PlanShareDialogStep.Working, Running.Step);
         Assert.Equal(PlanShareDialogStep.Files, (Running with { Question = ListsQuestion }).Step);
         Assert.Equal(PlanShareDialogStep.WithoutPassword, (Running with { Question = ListsQuestion, AsksWithoutPassword = true }).Step);
-        Assert.Equal(PlanShareDialogStep.PlainQuestion, (Running with { Question = "Which one? " }).Step);
         Assert.Equal(PlanShareDialogStep.StopQuestion, (Running with { AsksToStop = true }).Step);
     }
 
     /// <summary>#1019: one step for both, at whichever of the two the launcher is; a token keeps its own.</summary>
     [Theory]
-    [InlineData("Choose a username for these unit plans", PlanShareDialogStep.UsernameAndPassword)]
-    [InlineData("Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores", PlanShareDialogStep.UsernameAndPassword)]
-    [InlineData("Choose a password for these unit plans (8 to 64 characters)", PlanShareDialogStep.UsernameAndPassword)]
-    [InlineData("Please choose a password of 8 to 64 letters, digits, spaces or symbols", PlanShareDialogStep.UsernameAndPassword)]
-    [InlineData("Paste Cloudflare token", PlanShareDialogStep.Credential)]
+    [InlineData(ScriptQuestion.UnitPlanUsername, PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData(ScriptQuestion.UnitPlanPassword, PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData(ScriptQuestion.CloudflareToken, PlanShareDialogStep.Credential)]
+    [InlineData(ScriptQuestion.CloudflareAccountID, PlanShareDialogStep.Credential)]
     public void TheUsernameAndThePasswordHaveOneStep(string question, PlanShareDialogStep step) =>
         Assert.Equal(step, (Running with { Question = question }).Step);
 

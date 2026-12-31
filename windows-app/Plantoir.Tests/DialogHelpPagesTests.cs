@@ -173,7 +173,6 @@ public class DialogHelpPagesTests
     {
         foreach (CredentialRequest request in new[] { CredentialRequests.CloudflareToken, CredentialRequests.CloudflareAccountID, CredentialRequests.NetlifyToken,
                                                       CredentialRequests.GitHubToken,
-                                                      CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict,
                                                       CredentialRequests.RepositoryNameConflict })
         {
             DialogHelpPage? page = DialogHelpPages.ForCredential(request.Name);

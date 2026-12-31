@@ -189,18 +189,9 @@
                 <TextBlock x:Name="ConsoleText" FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True"
                            AutomationProperties.AutomationId="consoleText" />
             </ScrollViewer>
-            <Grid Grid.Row="1" x:Name="ConsoleInputRow" Padding="8" ColumnSpacing="8" Visibility="Collapsed"
+            <Grid Grid.Row="1" x:Name="ConsoleStopRow" Padding="8" Visibility="Collapsed"
                   BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="ConsoleInput" PlaceholderText="If you're asked a question, type your answer here…"
-                         KeyDown="ConsoleInput_KeyDown" AutomationProperties.AutomationId="consoleInputField"
-                         AutomationProperties.Name="Your answer" />
-                <Button Grid.Column="1" Content="Send" Click="ConsoleSend_Click" />
-                <Button Grid.Column="2" Content="Stop" Click="ConsoleStop_Click"
+                <Button Content="Stop" HorizontalAlignment="Right" Click="ConsoleStop_Click"
                         AutomationProperties.AutomationId="consoleStopButton" />
             </Grid>
         </Grid>

@@ -214,9 +214,8 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(lists["markers"]!["begin"]!.ToString(), PlanShareLists.BeginMarker);
         Assert.Equal(lists["markers"]!["document"]!.ToString(), PlanShareLists.DocumentMarker);
         Assert.Equal(lists["markers"]!["end"]!.ToString(), PlanShareLists.EndMarker);
-        Assert.True(PlanShareLists.IsTheListsQuestion(lists["question"]!.ToString()));
-        Assert.True(PlanShareLists.IsTheListsQuestion(lists["questionProtected"]!.ToString()));
-        Assert.False(PlanShareLists.IsTheListsQuestion("Username for the unit plans: "));
+        Assert.Equal(lists["question"]!.ToString(), PlanShareLists.Question);
+        Assert.Equal(lists["questionProtected"]!.ToString(), PlanShareLists.QuestionProtected);
         PlanShareTables tables = Tables(new[] { Document("u/pdfs/A.pdf") }, isProtected: true);
         Assert.Equal((2026, true, 7), (tables.Lists.Year, tables.Lists.IsProtected, tables.Lists.OwnFiles));
     }
