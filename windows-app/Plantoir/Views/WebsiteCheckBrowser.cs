@@ -89,7 +89,15 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             var environment = await InTime(_environment(), stop);
             // Held open for as long as the pages are, so that they share what
             // they fetch; InPrivate, so nothing of them is kept on the disk.
-            keeper = await NewControllerAsync(environment, profile, DeleteTheProfile, stop);
+            while (keeper is null)
+            {
+                try { keeper = await NewControllerAsync(environment, profile, DeleteTheProfile, stop); }
+                catch (Exception refusal) when (WebsiteCheckProfiles.IsStillBeingDeleted(refusal))
+                {
+                    // Left by a check before Plantoir was last closed: the next name, which ends at one never used.
+                    profile = WebsiteCheckProfiles.Take();
+                }
+            }
             await InTime(Cleared(keeper.CoreWebView2.Profile), stop);
             return new Pages(this, _scripts, environment, profile, keeper);
         }
@@ -171,7 +179,8 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
 
     /// <summary>
     /// The end of a try: its profile is deleted, which closes every view of it.
-    /// WebView2 removes the folder itself, when the browser's process ends.
+    /// WebView2 removes the folder itself when the browser's process ends, or,
+    /// if a file of it is still open then, as the browser next starts.
     /// </summary>
     private static void DeleteTheProfile(CoreWebView2Controller? keeper)
     {

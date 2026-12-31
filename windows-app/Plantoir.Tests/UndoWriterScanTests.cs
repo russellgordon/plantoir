@@ -199,6 +199,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir/Views/FolderActions.cs"] = (5, "notAStep: Obsidian's own settings: a vault's .obsidian defaults and saved layout when it is opened in Obsidian; no course page; and, in a Debug build only, the UI tests' record of File Explorer reveals and opens (#873 R3w), in a file the test names"),
         ["Plantoir/Views/SectionDetailView.xaml.cs"] = (2, W8 + " (starts preview.ps1, as PreviewCommand)"),
         ["Plantoir/Views/SidebarPane.Reference.cs"] = (2, "notAStep: the app's own record of reference notes shown, in its state folder"),
+        ["Plantoir/Views/WebsiteCheckBrowser.cs"] = (1, "notAStep: WebView2 told to delete the browser profile a website check made for itself, in the app's own state folder; nothing of a course (#1233)"),
         ["PtyDriver/Program.cs"] = (3, "notAStep: the console host's own logs, outside every course"),
     };
 

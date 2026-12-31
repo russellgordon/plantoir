@@ -21,9 +21,11 @@ namespace Plantoir.GuardProbe;
 /// <c>videoHostAnswers</c> is a number, or null for no answer, or <c>"real"</c>
 /// to ask YouTube or Vimeo themselves. One with <c>stopped</c> true is asked
 /// for by a check that was cancelled already, and prints <c>STOPPED name</c>
-/// when no browser is opened for it.</para>
+/// when no browser is opened for it. With <c>opensOnly</c> true the browser is
+/// started and closed again, and no page is checked.</para>
 /// <para>Printed for each page: <c>PAGE {name, reached, couldNotBeChecked,
-/// leftOut, seconds, items}</c>, as JSON on one line.</para>
+/// leftOut, seconds, items}</c>, as JSON on one line; and once
+/// <c>BROWSER-PROCESS id</c>, for whoever must wait until the browser has ended.</para>
 /// </remarks>
 internal static class WebsiteCheckProbe
 {
@@ -45,8 +47,10 @@ internal static class WebsiteCheckProbe
         }
         var environment = await CoreWebView2Environment.CreateAsync(null, list["udf"]!.GetValue<string>(),
             new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true });
+        if (list["opensOnly"]?.GetValue<bool>() == true) return await OpenAndCloseAsync(environment, form, list["udf"]!.GetValue<string>(), say);
         nint parent = list["parent"]?.GetValue<string>() == "form" ? form : WebsiteCheckBrowser.Arrangement.MessageOnly;
         bool visible = list["visible"]?.GetValue<bool>() ?? true;
+        bool browserSaid = false;
         var waiting = new Queue<JsonObject>(list["pages"]!.AsArray().Select(page => page!.AsObject()));
 
         async Task CheckTheNextPages()
@@ -70,6 +74,11 @@ internal static class WebsiteCheckProbe
                     continue;
                 }
                 var result = await pages.CheckAsync(new WebsiteCheckPlan.Page(name, new Uri(page["address"]!.GetValue<string>())), CancellationToken.None);
+                if (!browserSaid && environment.GetProcessInfos().FirstOrDefault(process => process.Kind == CoreWebView2ProcessKind.Browser) is { } started)
+                {
+                    browserSaid = true;
+                    say("BROWSER-PROCESS " + started.ProcessId);
+                }
                 say("PAGE " + JsonSerializer.Serialize(new
                 {
                     name,
@@ -84,6 +93,24 @@ internal static class WebsiteCheckProbe
 
         int atOnce = list["atOnce"]?.GetValue<int>() ?? WebsiteCheckRules.PagesAtOnce;
         await Task.WhenAll(Enumerable.Range(0, atOnce).Select(_ => CheckTheNextPages()));
+        return 0;
+    }
+
+    /// <summary>
+    /// The browser started and closed again with no check, as Plantoir's next
+    /// preview starts it. It is kept open while a check's profile is still
+    /// there, for eight seconds at the most: WebView2 removes one as it starts.
+    /// </summary>
+    private static async Task<int> OpenAndCloseAsync(CoreWebView2Environment environment, nint form, string userData, Action<string> say)
+    {
+        var controller = await environment.CreateCoreWebView2ControllerAsync(form);
+        say("BROWSER-PROCESS " + controller.CoreWebView2.BrowserProcessId);
+        string profiles = Path.Combine(userData, "EBWebView");
+        var open = Stopwatch.StartNew();
+        while (open.Elapsed < TimeSpan.FromSeconds(8) && Directory.Exists(profiles)
+               && Directory.GetDirectories(profiles, "*" + WebsiteCheckProfiles.Beginning + "*").Length > 0)
+            await Task.Delay(100);   // timed: how often the folder is looked at
+        controller.Close();
         return 0;
     }
 }

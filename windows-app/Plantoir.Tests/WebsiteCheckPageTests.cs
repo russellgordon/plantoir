@@ -41,7 +41,8 @@ public sealed class WebsiteCheckPageTests : IDisposable
             .Select(line => JsonNode.Parse(line["PAGE ".Length..])!.AsObject()).ToDictionary(page => page["name"]!.ToString());
 
     /// <summary>Every line the hidden browser's run over <paramref name="pages"/> printed.</summary>
-    private IReadOnlyList<string> Printed(IEnumerable<object> pages)
+    /// <param name="opensOnly">The browser is only started and closed, as Plantoir's next preview starts it.</param>
+    private IReadOnlyList<string> Printed(IEnumerable<object> pages, bool opensOnly = false)
     {
         Directory.CreateDirectory(_root);
         string list = Path.Combine(_root, "list.json");
@@ -50,8 +51,22 @@ public sealed class WebsiteCheckPageTests : IDisposable
             udf = Path.Combine(_root, "browser"),
             scripts = Path.Combine(ContractLoader.RepositoryRoot, "website-check"),
             pages,
+            opensOnly,
         }));
         return GuardProbe.RunWith(new[] { "--website-check", list });
+    }
+
+    /// <summary>Waits until the browser that a run started has ended, a little after the run itself: what starts next then starts a browser of its own.</summary>
+    private static void WaitForItsBrowserToEnd(IReadOnlyList<string> printed)
+    {
+        const string said = "BROWSER-PROCESS ";
+        string saying = Assert.Single(printed, line => line.StartsWith(said, StringComparison.Ordinal));
+        try
+        {
+            using var browser = System.Diagnostics.Process.GetProcessById(int.Parse(saying[said.Length..], System.Globalization.CultureInfo.InvariantCulture));
+            Assert.True(browser.WaitForExit(30_000), "the browser did not end");
+        }
+        catch (ArgumentException) { }   // it has ended already
     }
 
     private static string Described(JsonNode item, string outcome) =>
@@ -131,25 +146,55 @@ public sealed class WebsiteCheckPageTests : IDisposable
 
     /// <summary>
     /// A check deletes the browser profile it made. WebView2 removes the folder as
-    /// its own process ends, a little after the probe that started it.
+    /// its own process ends; what is still open then (on a real PC, a database or
+    /// two of the browser's own) it removes "at all future browser process starts
+    /// until successful"
+    /// (https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2profile.delete).
+    /// So the browser is started again, three times at the most. One that no
+    /// check deleted stays through every start.
     /// It puts a word of its own before the profile's name (WV2Profile_).
     /// </summary>
     [Fact]
     public void ACheckLeavesNoProfileOnTheDisk()
     {
         const string name = "a diagram drawn";
-        Assert.Contains(name, Checked(new[] { Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0) }).Keys);
+        var printed = Printed(new[] { Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0) });
+        Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
+        WaitForItsBrowserToEnd(printed);
         string browser = Path.Combine(_root, "browser");
         Assert.NotEmpty(Directory.GetDirectories(browser));
         var left = new List<string>();
-        bool isGone = SpinWait.SpinUntil(() =>
+        bool AreGone() => SpinWait.SpinUntil(() =>
         {
             try { left = Directory.GetDirectories(browser, "*" + WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
             catch (IOException) { return false; }   // a folder went while the list was read
             catch (UnauthorizedAccessException) { return false; }   // one is being removed now
             return left.Count == 0;
-        }, TimeSpan.FromSeconds(30));
+        }, TimeSpan.FromSeconds(5));
+        bool isGone = AreGone();
+        for (int start = 0; start < 3 && !isGone; start++)
+        {
+            WaitForItsBrowserToEnd(Printed(Array.Empty<object>(), opensOnly: true));
+            isGone = AreGone();
+        }
         Assert.True(isGone, "left on the disk: " + string.Join(", ", left));
+    }
+
+    /// <summary>
+    /// The first check after Plantoir is opened again begins its names again, and
+    /// the profile of that name may not have gone yet: its pages are opened all the same.
+    /// </summary>
+    [Fact]
+    public void TheNextOpeningsFirstCheckOpensItsPages()
+    {
+        const string name = "a diagram drawn";
+        var page = Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0);
+        for (int opening = 0; opening < 3; opening++)
+        {
+            var printed = Printed(new[] { page });
+            Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
+            WaitForItsBrowserToEnd(printed);
+        }
     }
 
     /// <summary>A page the website answers with an error is unknown, never broken; an address nothing answers was not reached.</summary>

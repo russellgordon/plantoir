@@ -317,6 +317,10 @@ public sealed class RefusedBuildAnswersTests : IDisposable
         string[]? pages = c["arguments"]?["pages"] is { } given
             ? PlantoirTools.ClassTitles(given.ToString())
             : null;
+        // A unit of one page is answered with that page's name (ruling 321.1),
+        // so a unit asked for has two: only then is the answer the unit's own.
+        if (pages is [var asked] && PublishPlan.UnitNamed(asked) is not null)
+            ClassPage("Unit 2, Day 4", published: tool == "unpublish_pages");
         string[] answers = tool switch
         {
             "rebuild_preview" => new[] { await server.RebuildPreview(Course, Section, null!, CancellationToken.None) },

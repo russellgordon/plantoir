@@ -126,6 +126,7 @@ public sealed class WebsiteCheckSourceTests
         string browser = Source("Views", "WebsiteCheckBrowser.cs");
         Assert.Contains("string profile = WebsiteCheckProfiles.Take();", Body(browser, "public async Task<IWebsiteCheckPages?> OpenAsync("));
         Assert.Contains("options.ProfileName = profile;", Body(browser, "private async Task<CoreWebView2Controller> NewControllerAsync("));
+        Assert.Contains("when (WebsiteCheckProfiles.IsStillBeingDeleted(refusal))", Body(browser, "public async Task<IWebsiteCheckPages?> OpenAsync("));
         Assert.Equal(1, browser.Split("ProfileName").Length - 1);
         Assert.Equal(1, browser.Split("string profile = ").Length - 1);
     }
