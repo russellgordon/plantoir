@@ -146,7 +146,7 @@ public sealed class KeptPagesNotListedTests : IDisposable
         var workspace = Open();
 
         var one = Assert.Throws<AssistRefusal>(() => workspace.Page(workspace.Course("ICS3U"), 1, name));
-        Assert.Equal($"There’s no page called “{name}” in ICS3U Section 1.", one.Message);
+        Assert.Equal(AssistWording.NoPageCalled("ICS3U", "1", name), one.Message);
         foreach (bool draft in new[] { false, true })
         {
             var refusal = Assert.Throws<AssistRefusal>(() => workspace.PlanPublish("ICS3U", 1, new[] { name }, draft: draft));

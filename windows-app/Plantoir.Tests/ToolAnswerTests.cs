@@ -151,12 +151,12 @@ public class ToolAnswerTests : IDisposable
     // ---- Writing ----------------------------------------------------------
 
     [Fact]
-    public async Task PublishingTellsTheTeacherACount_NotEveryPageAndThePreview()
+    public async Task PublishingNamesTheOnePage_AndNotThePreview()
     {
         var answer = await Tools().PublishPages("ICS3U", 1, progress: new Progress<ProgressNotificationValue>(), cancellation: default,
             pages: new[] { "Unit 1, Day 2" });
 
-        Assert.Equal("Published 1 page.", answer.Summary());
+        Assert.Equal("Published “Unit 1, Day 2”.", answer.Summary());
         Assert.DoesNotContain("preview", answer.Summary(), StringComparison.OrdinalIgnoreCase);
     }
 
