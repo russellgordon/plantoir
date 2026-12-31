@@ -56,7 +56,7 @@ internal sealed class PretendSetUps : ISetUpWorld
         Task.FromResult(SetUpFetched.Of("exit 0"u8.ToArray()));
 
     /// <summary>
-    /// Never reached: the window test sets up Claude Code only, and a set-up of
+    /// Never reached: the window tests set up Claude Code and Codex, and a set-up of
     /// Copilot here ends before its archive, <see cref="FetchAsync"/>'s answer
     /// holding no published checksum.
     /// </summary>
@@ -77,8 +77,9 @@ internal sealed class PretendSetUps : ISetUpWorld
         using CancellationTokenRegistration stopped = stop.Register(() => released.TrySetCanceled());
         try { await released.Task; }
         catch (OperationCanceledException) { return new SetUpExit(SetUpRunEnding.Exited, -1); }
-        // The window test sets up Claude Code only.
+        // The window tests set up Claude Code, and then Codex.
         string program = ProgramOf(AssistantSetUp.Claude);
+        if (File.Exists(program)) program = ProgramOf(AssistantSetUp.Codex);
         Directory.CreateDirectory(Path.GetDirectoryName(program)!);
         File.WriteAllText(program, "");
         return new SetUpExit(SetUpRunEnding.Exited);

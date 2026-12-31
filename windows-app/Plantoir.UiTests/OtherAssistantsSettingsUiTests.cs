@@ -18,6 +18,8 @@ public class OtherAssistantsSettingsUiTests : IDisposable
     private const string Code = "OAS3U";
     private static readonly TimeSpan Patience = DrivenApp.LongEnough;
     private static readonly AssistantSetUpAgent Claude = AssistantSetUp.Claude;
+    /// <summary><c>SettingsWindow.HelpButtonId</c>, under every pane.</summary>
+    private const string SettingsHelpButton = "settingsHelpButton";
 
     private readonly string _folder = Directory.CreateTempSubdirectory("plantoir-pretend-set-ups-").FullName;
 
@@ -38,10 +40,12 @@ public class OtherAssistantsSettingsUiTests : IDisposable
         return found!;
     }
 
-    private static void WaitForLine(AutomationElement settings, string template)
+    private static void WaitForLine(AutomationElement settings, string template) => WaitForLine(settings, template, Claude);
+
+    private static void WaitForLine(AutomationElement settings, string template, AssistantSetUpAgent agent)
     {
-        string wanted = AssistantSetUpWording.Filled(template, Claude), last = "";
-        Assert.True(Retry.WhileFalse(() => (last = Wait(settings, "otherAssistantLine-claude").Name) == wanted, Patience).Result,
+        string wanted = AssistantSetUpWording.Filled(template, agent), last = "";
+        Assert.True(Retry.WhileFalse(() => (last = Wait(settings, $"otherAssistantLine-{agent.Key}").Name) == wanted, Patience).Result,
                     $"the row says \"{last}\", not \"{wanted}\"");
     }
 
@@ -159,6 +163,40 @@ public class OtherAssistantsSettingsUiTests : IDisposable
     {
         using var app = Launch();
         Wait(OpenFromReviseWith(app, withARealClick: true), "otherAssistantsIntro");
+    }
+
+    /// <summary>
+    /// Ruling 340, 8a: with Claude Code and Codex both waiting for a sign-in,
+    /// every button of Codex's shows at the size the window opens at, with
+    /// nothing to scroll. Needs a display about 820 effective pixels tall.
+    /// </summary>
+    [UiFact]
+    public void EveryButtonShowsWhileTwoAssistantsWaitForASignIn()
+    {
+        using var app = Launch();
+        AutomationElement settings = OpenFromReviseWith(app);
+        File.WriteAllText(Path.Combine(_folder, "release"), "");
+        AssistantSetUpAgent[] both = [Claude, AssistantSetUp.Codex];
+        foreach (AssistantSetUpAgent agent in both)
+        {
+            PressToAsk(app, settings, $"otherAssistantSetUp-{agent.Key}", "assistantSetUpMessage");
+            Press(app, settings, "PrimaryButton");
+            WaitForLine(settings, AssistantSetUpWording.InstalledSignedOut, agent);
+        }
+        foreach (AssistantSetUpAgent agent in both)
+        {
+            Press(app, settings, $"otherAssistantSignIn-{agent.Key}");
+            WaitForLine(settings, AssistantSetUpWording.SigningIn, agent);
+        }
+        WaitForLine(settings, AssistantSetUpWording.SigningIn, Claude);
+        WindowPicture.IfAsked(settings, "set-up-two-sign-ins");
+        int bottom = Wait(settings, SettingsHelpButton).BoundingRectangle.Top;
+        foreach (string button in new[] { "CheckAgain", "SignInAgain", "Remove" })
+        {
+            System.Drawing.Rectangle at = Wait(settings, $"otherAssistant{button}-codex").BoundingRectangle;
+            Assert.True(at.Height > 0 && at.Bottom <= bottom, $"{button} is cut off: {at}, and the pane ends above {bottom}");
+        }
+        Assert.False(Wait(settings, "otherAssistantsSettings").Patterns.Scroll.Pattern.VerticallyScrollable.Value, "the pane has to be scrolled");
     }
 
     /// <summary>A set-up goes on when Settings is closed, and the pane opened again shows it under way.</summary>

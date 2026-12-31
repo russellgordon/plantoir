@@ -367,7 +367,7 @@ public sealed class SettingsWindow : Window
     private static extern uint GetDpiForWindow(IntPtr window);
 
     /// <summary>
-    /// About 760 × 600 effective pixels, centred on the display's work area, with
+    /// <see cref="SettingsWindowSize"/>, centred on the display's work area, with
     /// a minimum that keeps both sections readable. AppWindow speaks raw pixels,
     /// so the sizes are scaled by this window's DPI.
     /// </summary>
@@ -377,8 +377,7 @@ public sealed class SettingsWindow : Window
         try { scale = Math.Max(1.0, GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0); }
         catch { }
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        int width = Math.Min((int)(760 * scale), workArea.Width);
-        int height = Math.Min((int)(600 * scale), workArea.Height);
+        (int width, int height) = SettingsWindowSize.Opening(scale, workArea.Width, workArea.Height);
         AppWindow.Resize(new SizeInt32(width, height));
         AppWindow.Move(new PointInt32(workArea.X + (workArea.Width - width) / 2,
                                       workArea.Y + (workArea.Height - height) / 2));

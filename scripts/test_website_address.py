@@ -45,7 +45,7 @@ WORDS = {
     "addressLabel": "Website address",
     "addressSuffix": ".netlify.app",
     "addressNote": "Students will open https://{address}.netlify.app",
-    "addressCannotBeUsed": "Use only lowercase letters, numbers and hyphens.",
+    "addressCannotBeUsed": "Use only lowercase letters, numbers, and hyphens.",
     "cancelButton": "Cancel",
     "deployButton": "Deploy",
     "stopButton": "Stop Deploying",
@@ -199,9 +199,41 @@ class TheSheets(unittest.TestCase):
         self.assertEqual(
             ["The deploy stopped at a question that Plantoir could not show you.",
              "This is most likely a fault in Plantoir, not something you did.",
-             "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"], stopped["says"])
+             "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."], stopped["says"])
         self.assertIn("teacherSurname with nothing held", stopped["rule"])
         self.assertIn("deployWithNoSheet", QUESTIONS["teacherSurname"]["alreadyHeld"])
+
+    def test_the_records_four_lines_are_the_ones_he_chose(self):
+        """Ruling 340, 1a: one line for each sheet and button, with nothing typed in it."""
+        trail = RULES["trail"]
+        self.assertEqual(
+            [("atDeploy", "deployButton", "asked for the website address before deploying — Deploy"),
+             ("atDeploy", "cancelButton", "asked for the website address before deploying — Cancel"),
+             ("lastNameOnly", "deployButton", "asked for a last name before deploying — Deploy"),
+             ("lastNameOnly", "cancelButton", "asked for a last name before deploying — Cancel")],
+            [(row["sheet"], row["pressed"], row["line"]) for row in trail["cases"]])
+        for row in trail["cases"]:
+            self.assertTrue(row["line"].endswith(" — " + RULES["words"][row["pressed"]]), row)
+        lines = [row["line"] for row in contracts.section("shared-rules", "activityTrail", "mustRecord")
+                 if row["event"] == trail["event"]]
+        self.assertEqual(["{course}/{section} · " + trail["cases"][0]["line"]], lines)
+
+    def test_the_same_rule_is_said_in_the_same_words(self):
+        """Ruling 340, 2a: the third suggestion and the sentence under the box."""
+        self.assertEqual(RULES["words"]["takenSteps"][2], RULES["words"]["addressCannotBeUsed"])
+
+    def test_try_again_then_report_has_one_form(self):
+        """Ruling 340, 9a: the two other forms are said nowhere."""
+        one = "If it happens again, choose Report a Problem… from the Help menu."
+        self.assertIn(one, contracts.section("shared-rules", "keptDownloads", "stop", "whatToDo", "notReady"))
+        self.assertIn(one, contracts.section("shared-rules", "siteFonts", "words", "notSetUp"))
+        root = Path(__file__).resolve().parent.parent
+        read = [root / "contracts" / "shared-rules.json", root / "contracts" / "app-rules.json"]
+        read += sorted((root / "help" / "pages").glob("*.md"))
+        for path in read:
+            text = path.read_text(encoding="utf-8")
+            for older in ("If it stops the same way, choose", "If it stops again, choose"):
+                self.assertNotIn(older, text, path.name)
 
     def test_the_rows_whose_answer_may_be_held(self):
         held = {name for name, row in QUESTIONS.items() if "alreadyHeld" in row}

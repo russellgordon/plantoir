@@ -135,6 +135,7 @@ public sealed class KeptDownloadsReportTests : IDisposable
         JsonNode kinds = Rule["kinds"]!;
         int most = stop["listedAtMost"]!.GetValue<int>();
         var formsSeen = new HashSet<string>();
+        int textsSeen = 0;
         foreach (JsonNode? row in stop["cases"]!.AsArray())
         {
             string name = row!["name"]!.GetValue<string>();
@@ -178,7 +179,12 @@ public sealed class KeptDownloadsReportTests : IDisposable
                 ? stop["andMore"]!.GetValue<string>().Replace("{count}", (missing.Count - most).ToString())
                 : "";
             Assert.Equal(leftOut, read.RowsNotListed);
+            // Ruling 340, 7a: what a place that shows only text says, whole.
+            if (row["text"] is not { } text) continue;
+            Assert.Equal(text.GetValue<string>(), read.Text);
+            textsSeen++;
         }
+        Assert.Equal(1, textsSeen);
         Assert.Equal(kinds.AsObject().Count * stop["first"]!.AsObject().Count, formsSeen.Count);
     }
 

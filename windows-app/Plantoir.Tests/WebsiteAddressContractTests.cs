@@ -121,6 +121,14 @@ public sealed class WebsiteAddressContractTests
     public void ALastNameNeedsALetterLeftOfIt(string typed, bool canBeUsed) =>
         Assert.Equal(canBeUsed, WebsiteAddress.LastNameCanBeUsed(typed));
 
+    /// <summary>Ruling 340, 2a: the comma, in both sentences of the dialog.</summary>
+    [Fact]
+    public void TheSentenceUnderTheBoxIsTheThirdSuggestion()
+    {
+        Assert.Equal("Use only lowercase letters, numbers, and hyphens.", WebsiteAddress.AddressCannotBeUsed);
+        Assert.Equal(WebsiteAddress.AddressCannotBeUsed, Rules["words"]!["takenSteps"]![2]!.ToString());
+    }
+
     [Fact]
     public void TheDeletedWebsitesDialogIsTheContracts()
     {

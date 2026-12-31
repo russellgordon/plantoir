@@ -499,8 +499,8 @@ def circuit_finding(facts: dict, course: str, section, table: dict, most: int = 
     """
     ONE finding for every circuit this build cannot show (#487), never one
     per circuit: phet_finding's shape. Each problem has ruling 306's parts
-    (circuits.problem_parts); this one line joins them, and each is whole
-    sentences, so they follow one another with a space.
+    (circuits.problem_parts), joined here; each problem is a paragraph of its
+    own (ruling 340, page forty-seven, 4a).
     """
     import circuits  # here, not at the top: circuits imports this module
     entry = table["circuitsNotReady"]
@@ -521,7 +521,7 @@ def circuit_finding(facts: dict, course: str, section, table: dict, most: int = 
     extra = {
         "page": problems[0].get("page", "") if problems else "",
         "count": len(problems),
-        "circuits": " ".join(named),
+        "circuits": "\n\n".join(named),
     }
     return finding(
         "circuitsNotReady", course, section, table,
