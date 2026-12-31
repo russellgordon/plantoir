@@ -4953,7 +4953,8 @@ printf -- '---\ntitle: Z1.1\n---\nA specific expectation planted by verify.sh un
 # it and one with it inside, two headings typed Question 7 with a question box
 # straight under each, and a heading that says only Question; Quiz Solutions: a
 # printable page whose answers are all in one folded Solutions box, which was
-# refused as cut off; Quiz Key (#511): a printable page whose only
+# refused as cut off, worked steps 1., 2. for a question with no parts and a
+# list for one with parts; Quiz Key (#511): a printable page whose only
 # answers are its quizzes, one of each kind, for what the handout numbers,
 # letters and puts in its key (browser-checks/lib/quiz_on_paper.mjs); Quiz Hidden: a broken quiz students cannot
 # see (reported nowhere); Quiz Source and Quiz Host: a quiz transcluded onto
@@ -4992,7 +4993,7 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "> [!quiz] Which is a factor of $x^2 - 9$?\n> - [x] $x - 3$\n> - [ ] $x + 9$\n>\n"
     "> > [!explain]- Why\n> > printable-explain-7f3a: a difference of squares.\n\n"
     "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n\n"
-    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> It is 1.\n\n"
+    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> ### Method\n> It is 1.\n\n"
     "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n   > [!answer]-\n   >\n   > $2x + 2$\n"
     "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n\n"
     "> [!question] Is zero even?\n\n> [!answer]-\n> Zero is even.\n\n"
@@ -5005,7 +5006,7 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "---\ntitle: Quiz Solutions\nprintable: true\n---\nA printable page with one box of answers (plantoir-quiz-solutions-342).\n\n"
     "## Question 1\n\nFind the slope of $y = 2x$.\n\n## Question 2\n\nFind the $y$-intercept.\n\n"
     "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n2. $3(x + 1)$\n\n"
-    "> [!solution]- Solutions\n> ## Question 1\n> The slope is 2.\n>\n> ## Question 2\n> It is 1.\n>\n"
+    "> [!solution]- Solutions\n> ## Question 1\n>\n> 1. Read the number in front of $x$.\n> 2. The slope is 2.\n>\n> ## Question 2\n> It is 1.\n>\n"
     "> ## Question 3\n>\n> 1. $2x + 2$\n> 2. $3x + 3$\n", encoding="utf-8")
 (course / "Quiz Key.md").write_text(
     "---\ntitle: Quiz Key\nprintable: true\n---\nA printable page whose only answers are its quizzes (plantoir-quiz-key-511).\n\n"

@@ -78,7 +78,8 @@ export const HANDOUTS = [
       /^Answer 1 x2\+x−6$/,
       /^Which is a factor of .*\? a\) x−3 printable-explain-7f3a: a difference of squares\.$/,
       "Name the capital of Canada. Answer: printable-answer-7f3a (also accepted: Ottawa)",
-      "2. It is 1.",
+      // An answer that starts with a heading: its number once ran off the page.
+      "2. Method It is 1.",
       "3. a) 2x+2 b) 3x+3",
       "Is zero even? Zero is even.",
       "Is one prime? One is not prime.",
@@ -92,7 +93,8 @@ export const HANDOUTS = [
     mode: "withAnswersAtTheEnd",
     noBlanks: true,
     questions: ["1. Find the slope of y=2x.", "2. Find the y-intercept.", "3. Expand each. a) 2(x+1) b) 3(x+1)"],
-    key: ["1. The slope is 2.", "2. It is 1.", "3. a) 2x+2 b) 3x+3"],
+    // Question 1 has no parts, so its worked steps are not lettered.
+    key: ["1. Read the number in front of x. The slope is 2.", "2. It is 1.", "3. a) 2x+2 b) 3x+3"],
   },
 ]
 

@@ -5,7 +5,7 @@ import { HANDOUTS, handoutProblems } from "./quiz_on_paper.mjs"
 const both = HANDOUTS[3]
 const right = {
   questions: ["1. Simplify (x + 3)(x − 2).", "Which is a factor of x2−9? ○ a) x − 3 ○ b) x + 9", "Name the capital of Canada.", "2. Find the y-intercept.", "3. Expand each. a) 2(x + 1) b) 3(x + 1)", "Is zero even?", "Is one prime? Say why.", "7. Is four square?", "7. Double each. a) 5 b) 6"],
-  key: ["Answer 1 x2 + x − 6", "Which is a factor of x2−9? a) x−3 printable-explain-7f3a: a difference of squares.", "Name the capital of Canada. Answer: printable-answer-7f3a (also accepted: Ottawa)", "2. It is 1.", "3. a) 2x+2 b) 3x+3", "Is zero even? Zero is even.", "Is one prime? One is not prime.", "7. Four is square.", "7. a) Ten. b) Twelve.", "Is nine odd, and how do you know? Nine is odd."],
+  key: ["Answer 1 x2 + x − 6", "Which is a factor of x2−9? a) x−3 printable-explain-7f3a: a difference of squares.", "Name the capital of Canada. Answer: printable-answer-7f3a (also accepted: Ottawa)", "2. Method It is 1.", "3. a) 2x+2 b) 3x+3", "Is zero even? Zero is even.", "Is one prime? One is not prime.", "7. Four is square.", "7. a) Ten. b) Twelve.", "Is nine odd, and how do you know? Nine is odd."],
   questionPages: "Name the capital of Canada. Question Is nine odd, and how do you know? One sentence will do.",
   keyPages: "Answers",
   diagramWords: [],
@@ -22,7 +22,7 @@ const cases = [
   ["no explanation in the key", { key: withItem(right.key, 1, "Which is a factor of x2−9? a) x−3") }, 1],
   ["an explanation's title in the key", { key: withItem(right.key, 1, right.key[1].replace("printable-explain", "Why printable-explain")) }, 1],
   ["a number counted, not typed", { questions: withItem(right.questions, 3, "4. Find the y-intercept.") }, 1],
-  ["a counted number in the key", { key: withItem(right.key, 3, "4. It is 1.") }, 1],
+  ["a counted number in the key", { key: withItem(right.key, 3, "4. Method It is 1.") }, 1],
   ["an empty number before a box under its heading", { questions: [...right.questions.slice(0, 7), "7.", ...right.questions.slice(7)] }, 1],
   ["a question box's answer with the heading's number", { key: withItem(right.key, 5, "3. Zero is even.") }, 1],
   ["an answer under the word Question", { key: withItem(right.key, 9, "Question Nine is odd.") }, 1],
