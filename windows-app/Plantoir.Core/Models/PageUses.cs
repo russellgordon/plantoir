@@ -30,6 +30,7 @@ public static class PageUses
         ["letStudentsRunAProgram"] = page => PagesAsTheyCame.IsOn("codeRunner", page) && CodeRunnerBlocks.AreOn(page),
         ["showA3DModel"] = page => HoldsABlock(page, "3d") || ModelEmbeds.AreOn(page),
         ["letStudentsChangeACircuit"] = page => HoldsABlock(page, "circuit"),
+        ["writeMusicStudentsCanHear"] = page => HoldsABlock(page, "abc") || HoldsABlock(page, "music-abc"),
         ["putAVideoOnAPage"] = VideoAddresses.AreOn,
         ["drawATimeline"] = HoldsATimeline,
     };
