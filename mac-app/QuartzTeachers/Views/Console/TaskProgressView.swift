@@ -84,6 +84,10 @@ struct TaskProgressView: View {
     /// Its ending is not drawn until this whole deploy has ended (#1148).
     let deployRun: SectionDeployRun?
 
+    /// The website check that follows a deploy (#1233), under the website's
+    /// address; nil for every other task.
+    let websiteCheck: WebsiteCheckRun?
+
     @State var isShowingDetails: Bool = false
 
     // MARK: - Initializer
@@ -103,7 +107,8 @@ struct TaskProgressView: View {
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other,
         fullCloudflareAccount: FullCloudflareAccountPanel? = nil,
-        deployRun: SectionDeployRun? = nil
+        deployRun: SectionDeployRun? = nil,
+        websiteCheck: WebsiteCheckRun? = nil
     ) {
         self.runner = runner
         self.title = title
@@ -120,6 +125,7 @@ struct TaskProgressView: View {
         self.taskForBuilderTrouble = taskForBuilderTrouble
         self.fullCloudflareAccount = fullCloudflareAccount
         self.deployRun = deployRun
+        self.websiteCheck = websiteCheck
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
 
@@ -552,6 +558,11 @@ struct TaskProgressView: View {
                                     .accessibilityIdentifier("publishedFolderButton")
                                 }
                             }
+                        }
+                        // Only the check this deploy began: one asked for from
+                        // the menu has a place of its own (`WebsiteCheckBand`).
+                        if let websiteCheck, websiteCheck.why == .deploy {
+                            WebsiteCheckLines(run: websiteCheck)
                         }
                     }
 

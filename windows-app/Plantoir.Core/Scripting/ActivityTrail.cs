@@ -1047,6 +1047,12 @@ public static class ActivityTrail
         /// </summary>
         ProblemsChanged,
         /// <summary>
+        /// A check of a deployed class website ended (#1233): why it began, how
+        /// it ended, counts and kinds, never a page or an address
+        /// (<see cref="Plantoir.Core.Models.WebsiteCheckRules.TrailLine"/>).
+        /// </summary>
+        WebsiteChecked,
+        /// <summary>
         /// Fix with Claude… or Fix with Codex… on a section's Problems tab
         /// opened its door (#736, the mac's #717 part two): which assistant,
         /// how many problems went and their KINDS, how many the message
@@ -1408,6 +1414,7 @@ public static class ActivityTrail
         Event.SwiftGotReady => "Swift got ready on this computer",
         Event.SwiftCouldNotBeGotReady => "Swift could not be got ready",
         Event.ProblemsChanged => "problems changed",
+        Event.WebsiteChecked => "website checked",
         Event.AskedAnAssistantToFixProblems => "asked an assistant to fix problems",
         Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",

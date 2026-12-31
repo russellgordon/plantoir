@@ -3542,6 +3542,61 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
+  "problemsTabKindMathematics": {
+   "label": "Mathematics",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[26].label"
+   },
+   "windows": {
+    "label": "Mathematics",
+    "say": "shared-rules#sectionProblems.kinds[26].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindPicture": {
+   "label": "Picture",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[27].label"
+   },
+   "windows": {
+    "label": "Picture",
+    "say": "shared-rules#sectionProblems.kinds[27].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindVideo": {
+   "label": "Video",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[28].label"
+   },
+   "windows": {
+    "label": "Video",
+    "say": "shared-rules#sectionProblems.kinds[28].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "websiteCheckCancelButton": {
+   "label": "Cancel",
+   "mac": {
+    "say": "shared-rules#websiteCheck.words.cancel"
+   },
+   "windows": {
+    "label": "Cancel",
+    "say": "shared-rules#websiteCheck.words.cancel",
+    "file": "windows-app/Plantoir.Core/Models/WebsiteCheck/WebsiteCheckWording.cs"
+   }
+  },
+  "websiteCheckDoneButton": {
+   "label": "Done",
+   "mac": {
+    "say": "shared-rules#websiteCheck.words.done"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "shared-rules#websiteCheck.words.done",
+    "file": "windows-app/Plantoir.Core/Models/WebsiteCheck/WebsiteCheckWording.cs"
+   }
+  },
   "progressViewWhyMightThisTakeAWhileLink": {
    "label": "Why might this take a while?",
    "mac": {

@@ -35,6 +35,10 @@
    "windows": "Section \u25b8 Deploy\u2026",
    "windowsKey": "Ctrl+Shift+D"
   },
+  "checkWebsite": {
+   "mac": "Section \u25b8 Check Website",
+   "windows": "Section \u25b8 Check Website"
+  },
   "publishPages": {
    "mac": "Section \u25b8 Publish Pages\u2026",
    "windows": "Section \u25b8 Publish Pages\u2026"

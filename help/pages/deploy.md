@@ -8,6 +8,8 @@ covers:
 - mac-app/QuartzTeachers/Models/StopQuestion.swift
 - mac-app/QuartzTeachers/Views/Settings/StopQuestionSettingsSection.swift
 - mac-app/QuartzTeachers/Views/Section/DeployDestinationLinks.swift
+- mac-app/QuartzTeachers/Views/Section/WebsiteCheckViews.swift
+- mac-app/QuartzTeachers/Models/WebsiteCheck/WebsiteCheckWording.swift
 - mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift
 - contracts/app-rules.json
 - contracts/shared-rules.json
@@ -24,6 +26,10 @@ keywords:
 - cannot deploy yet
 - undo deploy
 - take back a deploy
+- check website
+- check the website
+- website could not be checked
+- does the website work
 description: Deploy sends a section's whole website, with every page published for that section, to the place the course deploys to.
 ---
 To deploy a section is to send its website to where students read it. A deploy carries every page that is published for that section at that moment.
@@ -91,6 +97,25 @@ A line may appear at the top of the section's page, counting hidden pages. It ap
 
 To have a section deploy at a later time without you, see [Schedule a deploy for later](page:schedule-deploy).
 
+## Plantoir checks the website
+
+When a deploy to Cloudflare Pages or Netlify has finished, Plantoir checks that the things on the website work. It opens pages out of sight, and only the ones that hold something that runs:
+
+- a diagram Plantoir draws from text ([Flowcharts and other diagrams from text](page:diagrams-from-text)), or a graph students can move ([Diagrams and graphs](page:figures));
+- a GeoGebra sketch or a science simulation;
+- a self-check question or runnable code;
+- a YouTube or Vimeo video.
+
+On those pages it also looks for mathematics that did not show properly and for pictures that are missing. A drawn diagram and a statistical plot are pictures made with the website, so they do not cause a page to be opened. For runnable code, it makes sure that the language starts. It does not press Run.
+
+The check shows under the website's address, with the page it has reached. The deploy is already finished, so {{control:websiteCheckCancelButton}} there stops only the check. At the end a line says how many pages were checked and how many problems were found. Each problem has a row in the section's {{control:problemsTab}} tab. See [The Problems tab](page:problems).
+
+To check the website at any other time, choose {{menu:checkWebsite}}. The check then shows at the top of the section's window, above the tabs. Press {{control:websiteCheckDoneButton}} to close the result.
+
+A scheduled deploy may finish while Plantoir is closed. Plantoir then checks the website the next time it is open. That check shows nothing while it runs. Any problem it finds is in the {{control:problemsTab}} tab.
+
+A folder on this {{machine}} is not checked.
+
 ## Take a deploy back
 
 Choose {{menu:editUndo}}, which names the deploy while it is the last thing you did. The website goes back to what it showed before that deploy. Your pages in the course do not change.
@@ -123,4 +148,8 @@ A banner is a line above the website in the section's window, with a button that
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
 - **A {{sheet}} says the section was not deployed, and names a folder.** Plantoir could not open that folder of the course, so the website was left as it was. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then deploy again.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
+- **A line counts pages that could not be checked.** That does not mean something is wrong with those pages. Often the website was slow to answer. Choose {{menu:checkWebsite}} to try again.
+- **Plantoir could not reach the website to check it.** It says:
+  {{say:shared-rules#websiteCheck.words.websiteNotReached}}
+- **{{menu:checkWebsite}} is greyed.** The section has no website on Cloudflare Pages or Netlify yet, it is being deployed, or its website is being checked now. It is also greyed for a course kept for reference.
 - **A change to the course's settings did not go out.** A deploy uses the settings as they are when it starts. Deploy again.

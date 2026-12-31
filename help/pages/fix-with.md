@@ -40,21 +40,26 @@ alt: The Problems tab with rows ticked, and the Fix with buttons under the table
 4. Wait for the window. A terminal window opens in your working folder with the assistant started, as it does for Revise With. The opening message lists the problems.
 5. Read what the assistant says it will change, and agree or say what to change. It has been told to show you this in plain words and wait.
 6. Answer when the assistant asks before each change. Plantoir gives it no permissions, so it asks in its own window.
-7. Let it check its work. The assistant has been told to preview the section again when it is done, so that the tab clears.
-8. Look at the {{control:problemsTab}} tab. A problem leaves the list when a preview or deploy no longer finds it.
+7. Let it check its work. The assistant has been told how to clear the tab when it is done. For most problems that is a preview of the section. For some it is a deploy.
+8. Look at the {{control:problemsTab}} tab. A problem leaves the list when Plantoir no longer finds it.
 
 ## What the assistant has been told
 
 The opening message reads as your own words. It names:
 
 - the course and the section;
-- whether a preview or a deploy found the problems;
+- whether a preview, a deploy or a check of the website found the problems;
 - each ticked problem, numbered, in the tab's own words, with the page it is on;
 - which of Plantoir's guides to use for each kind of problem.
 
 At most ten problems are named. When more are ticked, the message says how many more are on the tab. A problem that is already fixed in the page is left out.
 
-One kind of problem can be cleared only by a deploy. For that kind the assistant is told to deploy the section to Cloudflare Pages again. It asks you in its window before it deploys.
+For most problems the assistant is told to preview the section again. Two sorts can be cleared only by a deploy:
+
+- **{{control:problemsTabKindFileTooLarge}}.** The assistant is told to deploy the section to Cloudflare Pages again.
+- **A problem that the check of the website found.** The assistant is told to deploy the section again. Plantoir checks the website after that deploy, and the row goes if the problem has gone. See [The Problems tab](page:problems).
+
+The assistant asks you in its window before it deploys.
 
 ## While the session is open
 
@@ -67,4 +72,4 @@ Plantoir holds the course, as it does for any session opened from Plantoir. [Rev
 - **The buttons cannot be pressed.** They need at least one ticked row for a problem the section still has. A row that says the problem is fixed in the source does not count.
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
 - **An alert says the assistant did not open.** Plantoir could not start the session. If the assistant was updated or moved recently, quitting Plantoir and opening it again may be enough.
-- **A row is still there afterwards.** Preview the section again. Most rows are checked only then.
+- **A row is still there afterwards.** Preview the section again. Most rows are checked only then. A row about the website needs a deploy, or {{menu:checkWebsite}} if you have deployed since.

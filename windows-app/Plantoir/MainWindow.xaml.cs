@@ -1761,6 +1761,9 @@ public sealed partial class MainWindow : Window
         if (throttled && now - _problemsReadAt < TimeSpan.FromSeconds(3)) return;
         _problemsReadAt = now;
         _ = SectionProblems.ReloadAllAsync(folder, Workspace.Courses.ToList());
+        // A deploy that ran with Plantoir closed is checked now, and every
+        // section's website found for Section ▸ Check Website (#1233).
+        if (!WorkingFolderDrive.IsAway(folder)) _ = WebsiteChecks.Shared.StartTheOwedAsync(folder, Workspace.Courses.ToList());
     }
 
     /// <summary>

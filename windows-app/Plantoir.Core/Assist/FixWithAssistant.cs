@@ -127,6 +127,25 @@ public static class FixWithAssistant
         "filesTooLargeForCloudflare",
     };
 
+    /// <summary>
+    /// The website check's kinds (<c>sectionProblems.kinds</c> whose
+    /// <c>from</c> is check, #1233): cleared by a deploy, to whichever host,
+    /// and the check after it.
+    /// </summary>
+    public static readonly IReadOnlySet<string> WebsiteCheckKinds = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "sketchNotOpenOnTheWebsite",
+        "sketchLineNotUnderstood",
+        "simulationNotStartedOnTheWebsite",
+        "codeNotStartedOnTheWebsite",
+        "diagramNotDrawnOnTheWebsite",
+        "graphNotDrawnOnTheWebsite",
+        "questionNotAnsweredOnTheWebsite",
+        "mathematicsNotShownOnTheWebsite",
+        "pictureMissingOnTheWebsite",
+        "videoNotLoadedOnTheWebsite",
+    };
+
     public static readonly IReadOnlyDictionary<string, string> SkillForKind = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["figuresCouldNotBeDrawn"] = "plantoir-math-graphs",
@@ -136,6 +155,13 @@ public static class FixWithAssistant
         ["quizzesNotReady"] = "plantoir-quizzes",
         ["quizzesReadDifferently"] = "plantoir-quizzes",
         ["printPdfNotFound"] = "plantoir-printing",
+        ["sketchNotOpenOnTheWebsite"] = "plantoir-math-graphs",
+        ["sketchLineNotUnderstood"] = "plantoir-math-graphs",
+        ["codeNotStartedOnTheWebsite"] = "plantoir-runnable-code",
+        ["diagramNotDrawnOnTheWebsite"] = "plantoir-math-graphs",
+        ["graphNotDrawnOnTheWebsite"] = "plantoir-math-graphs",
+        ["questionNotAnsweredOnTheWebsite"] = "plantoir-quizzes",
+        ["mathematicsNotShownOnTheWebsite"] = "plantoir-math-graphs",
     };
 
     public const string OtherwiseSkill = "plantoir-page-authoring";
@@ -159,6 +185,7 @@ public static class FixWithAssistant
     public const string ClosingDeploy = "When you are done, deploy Section {section} to Cloudflare again so its Problems tab clears.";
     public const string ClosingBoth =
         "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears.";
+    public const string ClosingDeployAgain = "When you are done, deploy Section {section} again so its Problems tab clears.";
 
     // ---- Which rows, which buttons --------------------------------------------
 
@@ -243,15 +270,27 @@ public static class FixWithAssistant
     public static string FileOf(string page, string courseCode) =>
         $"courses/{courseCode}/{Cut(page, PagePlaceMaxCharacters)}.md";
 
-    /// <summary>The closing: a preview clears most problems, only a deploy clears Cloudflare's refusal, and a mix says both.</summary>
+    /// <summary>What found <paramref name="rows"/>: the website check when every one is its own, otherwise the build that wrote the record.</summary>
+    public static string OccasionNamed(IReadOnlyList<SectionProblemRow> rows, string buildOccasion) =>
+        rows.Count > 0 && rows.All(row => WebsiteCheckKinds.Contains(row.Kind)) ? "check"
+        : buildOccasion == "deploy" ? "deploy" : "preview";
+
+    /// <summary>
+    /// The closing: a preview clears most problems, only a deploy clears
+    /// Cloudflare's refusal, and a mix says both. With a row of the website
+    /// check (#1233) it is a deploy whatever else there is: a deploy builds
+    /// the section first, so it clears a preview's rows too.
+    /// </summary>
     public static string ClosingFor(IEnumerable<SectionProblemRow> rows)
     {
-        bool preview = false, deploy = false;
+        bool preview = false, deploy = false, check = false;
         foreach (var row in rows)
         {
-            if (DeployOnlyKinds.Contains(row.Kind)) deploy = true;
+            if (WebsiteCheckKinds.Contains(row.Kind)) check = true;
+            else if (DeployOnlyKinds.Contains(row.Kind)) deploy = true;
             else preview = true;
         }
+        if (check) return deploy ? ClosingDeploy : ClosingDeployAgain;
         return deploy && preview ? ClosingBoth : deploy ? ClosingDeploy : ClosingPreview;
     }
 
@@ -305,7 +344,7 @@ public static class FixWithAssistant
         string opening = Fill(rows.Count == 1 ? OpeningOne : OpeningSeveral, new()
         {
             ["{course}"] = courseNamed,
-            ["{occasion}"] = occasion == "deploy" ? "deploy" : "preview",
+            ["{occasion}"] = OccasionNamed(rows, occasion),
             ["{section}"] = section,
         });
         // greetingHandoutsSentence straight after planFirst, before the closing
