@@ -694,11 +694,19 @@ def circuit_simulator(site: Path) -> str:
 def circuit_licence(site: Path) -> str:
     path = page_file(site, "Circuit")
     text = path.read_text(encoding="utf-8")
-    changed, count = re.subn(r'<a[^>]*class="[^"]*pl-circuit-licence[^"]*"[^>]*>.*?</a>', "", text, flags=re.DOTALL)
+    changed, count = re.subn(r"""<a[^>]*class=(["'])[^"']*pl-circuit-licence[^"']*\1[^>]*>.*?</a>""", "", text, flags=re.DOTALL)
     if count == 0:
         raise SystemExit("sabotage: the Circuit page has no link to the simulator's licence")
     path.write_text(changed, encoding="utf-8")
     return f"{count} licence link(s) taken out"
+
+
+def circuit_licence_page(site: Path) -> str:
+    page = site / "static" / "circuitjs" / "licence.html"
+    if not page.is_file():
+        raise SystemExit("sabotage: the site carries no static/circuitjs/licence.html")
+    page.write_text("<!DOCTYPE html><title>Page not found</title><p>Page not found</p>\n", encoding="utf-8")
+    return "static/circuitjs/licence.html made a not-found page answered 200"
 
 
 def circuit_isolation(site: Path) -> str:
@@ -957,6 +965,7 @@ DOERS = {
     "music percussion missing": music_percussion_missing,
     "circuit simulator": circuit_simulator,
     "circuit licence": circuit_licence,
+    "circuit licence page": circuit_licence_page,
     "circuit isolation": circuit_isolation,
     "circuit file": circuit_file,
     "cold visit": cold_visit,

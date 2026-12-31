@@ -83,6 +83,9 @@ const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.fold
 const MUSIC = CONTRACT.musicFences
 const MODELS = CONTRACT.modelFences
 const CIRCUITS = CONTRACT.circuitFences
+// The title of the page about the simulator's licence and source, as Plantoir
+// writes it: what tells that page from a host's "not found" page.
+const CIRCUIT_LICENCE_TITLE = /<title>[^<]+<\/title>/.exec(readFileSync(join(HERE, "..", "support", "circuits", "licence.html"), "utf-8"))[0]
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -1201,15 +1204,29 @@ async function playTheRhythm(page, fixture) {
 // Circuits (#487): the licence under each, nothing fetched before a press, and
 // each opened for real from the site's own simulator: one a student can
 // change, put back by Start over, and one locked.
-ROW_CHECKS.circuit = async ({ page, record }) => {
+ROW_CHECKS.circuit = async ({ page, context, record }) => {
   const figures = page.locator("figure.pl-circuit")
   const count = await figures.count()
   if (count !== 3) return { fail: `did not open: the page has ${count} circuits, not 3` }
-  const licensed = await page.evaluate((wanted) => Array.from(document.querySelectorAll("figure.pl-circuit")).filter((figure) => {
-    const link = figure.querySelector("a.pl-circuit-licence")
-    return link !== null && link.getClientRects().length > 0 && new URL(link.href).pathname.endsWith("/" + wanted.page) && link.textContent === wanted.words
-  }).length, { page: CIRCUITS.licence.page, words: CIRCUITS.words.site.licence })
-  if (licensed !== 3) return { fail: `the link to the simulator's licence and source is under ${licensed} of 3 circuits` }
+  // Judged by where the link leads, never by how its address is spelled:
+  // Netlify rewrites the page's `licence.html` to `/static/circuitjs/licence`
+  // as it publishes, and answers both. Asked for outside the page, so it is
+  // not counted below as the simulator being fetched before a press.
+  const licenceLinks = await page.evaluate((words) => {
+    const addresses = []
+    for (const figure of document.querySelectorAll("figure.pl-circuit")) {
+      const link = figure.querySelector("a.pl-circuit-licence")
+      if (link !== null && link.getClientRects().length > 0 && link.textContent === words) addresses.push(link.href)
+    }
+    return addresses
+  }, CIRCUITS.words.site.licence)
+  if (licenceLinks.length !== 3) return { fail: `the link to the simulator's licence and source is under ${licenceLinks.length} of 3 circuits` }
+  for (const address of new Set(licenceLinks)) {
+    if (new URL(address).origin !== new URL(page.url()).origin) return { fail: `the link to the simulator's licence and source leaves the site: ${address}` }
+    const answer = await context.request.get(address, { failOnStatusCode: false, timeout: 30000 })
+    if (answer.status() !== 200) return { fail: `the link to the simulator's licence and source answered ${answer.status()}: ${address}` }
+    if (!(await answer.text()).includes(CIRCUIT_LICENCE_TITLE)) return { fail: `the link to the simulator's licence and source answered 200 with another page: ${address}` }
+  }
   const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
   if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Circuit page is not cross-origin isolated on ${options.host}` }
   const early = record.sitePaths.filter((path) => path.startsWith("/static/circuitjs/") || /^\/static\/circuit-files\/.*\.txt$/.test(path))
