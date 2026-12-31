@@ -135,7 +135,6 @@ final class SwiftGotReadyReportTests: XCTestCase {
             SwiftGotReadyReport.noteOnTheTrail(from: example)
             let expected: String = try expectedLine(for: example)
             XCTAssertEqual(count(of: expected, in: trail), 1, "\(expected)\n\(trail)")
-            XCTAssertFalse(ScriptRunner.looksLikeQuestion(example))
         }
         let examples: [String] = try examples()
         XCTAssertEqual(SwiftGotReadyReport.reports(in: examples[0]).first?.event, .swiftGotReady)

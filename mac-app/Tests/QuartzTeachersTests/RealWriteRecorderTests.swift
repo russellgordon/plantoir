@@ -249,6 +249,25 @@ final class RealWriteRecorderTests: XCTestCase {
         XCTAssertTrue(holds("held", "late.txt", in: try lines(of: made.recorder)))
     }
 
+    /// A file open as the recorder begins to wait, and closed while it waits,
+    /// is in the first look at the open files: at the second it is closed, and
+    /// its event may come after the last one heard.
+    func testAFileClosedDuringTheLastWaitIsRecorded() throws {
+        let made = try makeRecorder()
+        let path: String = made.home.appendingPathComponent("closing.txt").path
+        made.recorder.start()
+        let descriptor: Int32 = open(path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+        XCTAssertNotEqual(descriptor, -1)
+        var closed: Int32 = -1
+        // Runs only in the mode `finish()` waits in, so after its first look.
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), RealWriteRecorder.finishingMode.rawValue) {
+            closed = close(descriptor)
+        }
+        made.recorder.finish()
+        XCTAssertEqual(closed, 0, "The file was never closed, so nothing was checked.")
+        XCTAssertTrue(holds("held", "closing.txt", in: try lines(of: made.recorder)))
+    }
+
     func testAChangedSettingIsRecordedByNameAndNeverItsValue() throws {
         let domain: String = try makeDomain()
         let store: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: domain))

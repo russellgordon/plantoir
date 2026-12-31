@@ -32,15 +32,18 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         build time and plays them in a student's browser, and
                         linkedom 0.18.15, build time only, #679), three\
                         (three.js 0.188.0, adapted by
-                        scripts\models_engine.py, for 3D models, #691) and
+                        scripts\models_engine.py, for 3D models, #691),
                         geogebra\ (GeoGebra Math Apps 5.4.933.1, adapted by
                         scripts\geogebra_engine.py, for sketches, #578/#687)
+                        and circuitjs\ (CircuitJS1 at one commit, built by
+                        scripts\circuit_engine.py, for circuits, #487)
     runtime\manifest.json
 
 Pins mirror the Dockerfile deliberately: Node 22.23.4 because that is the
 image's exact pin and Quartz v4.5.0 was revalidated on it (#640, #675);
 wrangler 4.171.1 since #1066 (published 2026-12-07; its miniflare pins ws
-8.23.1, past the high advisory in 4.156.0's ws 8.21.0). Before that it was
+8.23.1, past the high advisory in 4.156.0's ws 8.21.0; that ws is overridden
+to 8.23.4 here, as in the image, #667). Before that it was
 4.156.0, the newest 4.x on 2026-10-31, the image's exact pin since #699 and
 this runtime's since #719 (it was held at 4.80.0, below 4.87, the first
 wrangler whose engines need Node 22, until both platforms ran Node 22.23.4;
@@ -105,12 +108,13 @@ $PythonPackages = "truststore 0.10.5"
 $WranglerVersion = "4.171.1"
 $QuartzTag       = "v4.5.0"
 $EmojiFontTag    = "v2.047"
-# The packages moved past Quartz's own lockfile (#1066, #1119), as the npm pkg
+# The packages moved past Quartz's own lockfile (#1066, #1119, #667; js-yaml is
+# in the tree twice, Quartz's own 4 and gray-matter's 3), as the npm pkg
 # set line below moves them. In the manifest because $QuartzTag does not change
 # when only these do, so a runtime fetched before a move read as current.
 # scripts/test_npm_audit.py holds this line, the npm line, the Dockerfile and
 # Plantoir.csproj to one another.
-$QuartzPackages = "ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2.2"
+$QuartzPackages = "ws 8.23.4, js-yaml 4.3.3, cross-spawn 7.1.2, js-yaml 3.15.3, parse5 8.1.1, hast-util-raw 9.2.2"
 
 # The vendor pins (#496, #503). Each URL below is written OUT IN FULL, never
 # built from these variables: ToolchainContractTests reads this file as text
@@ -128,7 +132,7 @@ $NodeTikzjaxVersion  = "1.0.5"
 # (Git may check it out with CR LF): the engine's version stays 1.0.5 when only
 # a package under it moves (#1119), so the manifest records the lockfile too.
 # scripts/test_npm_audit.py holds this line and Plantoir.csproj to the file.
-$TikzLockfileSha256 = "8edc8d8c11739c34bd44b61a6778c6626d6a7b60b0840796c62744c5010303ce"
+$TikzLockfileSha256 = "2fe7c650d6f323e440d5551933ff94373050151057d2975d507b0cd2dcbb91ea"
 $AbcjsVersion        = "6.7.2"
 $LinkedomVersion     = "0.18.15"
 # The SHA-256 of support\music\package-lock.json, for the same reason (#679).
@@ -140,6 +144,8 @@ $PyodideVersion      = "314.0.7"
 # the next line exactly, with one space, and the test is an ordinal Contains
 # (#687).
 $GeogebraVersion = "5.4.933.1"
+# One space, for the same reason (pins -> circuitjs, #487): the simulator's commit.
+$CircuitjsVersion = "602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
 # The literal addresses, beside the versions they must carry. A bump that
 # edits a version and not its address would compare the manifest against
 # the new version while fetching the old bytes (or never fetch at all), so
@@ -164,7 +170,16 @@ $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7
 $GeogebraUrl       = "https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip"
 $GeogebraMirrorUrl = "https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip"
 $GeogebraGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip"
+# The circuit simulator's source (#487): GitHub, then plantoir.app's mirror,
+# then a release of Plantoir's repository (pins -> circuitjs -> urls, in that order).
+# The last two hold Plantoir's own copy, without the author's icon font (ruling 315.1).
+$CircuitjsUrl       = "https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
+$CircuitjsMirrorUrl = "https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
+$CircuitjsGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
 foreach ($pair in @(
+        @($CircuitjsUrl, "/$CircuitjsVersion"),
+        @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
+        @($CircuitjsGitHubUrl, "mirror-circuitjs-$CircuitjsVersion/circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
         @($PagedjsUrl, "pagedjs-$PagedjsVersion.tgz"),
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
@@ -321,6 +336,12 @@ $PyodideTarLength = 6757104
 # scripts\geogebra_engine.py checks the same hash again before it adapts.
 $GeogebraZipSha256 = "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c"
 $GeogebraZipLength = 33461640
+# The circuit simulator's source (#487; pins -> circuitjs -> sha256, the
+# author's own file, and -> copy, Plantoir's copy without his icon font).
+$CircuitjsSha256 = "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400"
+$CircuitjsLength = 6990270
+$CircuitjsCopySha256 = "88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0"
+$CircuitjsCopyLength = 6859156
 $PyodideFiles = [ordered]@{
     "pyodide.mjs"       = "6f1d60f7bf529beb300f0f47983c921d3982363640ba20af0e38efdddbc66109"
     "pyodide.asm.mjs"   = "f7cdc8ece80678ceb712f8e65ebe6d3a83203a180c399865f49612a051693635"
@@ -368,6 +389,7 @@ $VendorPins = [ordered]@{
     three        = $ThreeVersion
     pyodide      = $PyodideVersion
     geogebra     = $GeogebraVersion
+    circuitjs    = $CircuitjsVersion
 }
 $BasePins   = [ordered]@{
     node     = $NodeVersion
@@ -804,22 +826,27 @@ try {
 
     Write-Host "Installing Quartz dependencies (a few minutes)..." -ForegroundColor Cyan
     Push-Location $quartzDir
-    # #1066, the Dockerfile's own move: ws to exactly 8.23.1 and cross-spawn
+    # #1066, the Dockerfile's own move: ws to exactly 8.23.4 and cross-spawn
     # to exactly 7.1.2 (an override), past the versions v4.5.0's lockfile
     # names, which carry high and critical npm advisories. #1119 adds parse5,
     # to exactly 8.1.1 (an override), for the same reason, and with it
     # hast-util-raw, to exactly 9.2.2 (an override): the version Quartz's
     # lockfile names stops the build, or drops words, on a page with HTML in
-    # it once parse5 is 8. The two move together. $QuartzPackages, above, says
-    # the same four and goes in the manifest.
-    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2
+    # it once parse5 is 8. The two move together. #667 adds js-yaml, twice:
+    # Quartz's own to exactly 4.3.3, and gray-matter's to exactly 3.15.3 (an
+    # override). $QuartzPackages, above, says the same and goes in the manifest.
+    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.4 dependencies.js-yaml=4.3.3 overrides.cross-spawn=7.1.2 overrides.gray-matter.js-yaml=3.15.3 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pkg set for Quartz failed" }
     & "$nodeDir\npm.cmd" install --no-audit --no-fund --silent
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install for Quartz failed" }
     # The Dockerfile's own guard (#1066 review): one npm ls per package, since
     # one npm ls naming both succeeds when EITHER matches.
-    & "$nodeDir\npm.cmd" ls ws@8.23.1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls ws@8.23.1 failed: Quartz's install did not resolve the pinned ws" }
+    & "$nodeDir\npm.cmd" ls ws@8.23.4 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls ws@8.23.4 failed: Quartz's install did not resolve the pinned ws" }
+    & "$nodeDir\npm.cmd" ls js-yaml@4.3.3 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls js-yaml@4.3.3 failed: Quartz's install did not resolve the pinned js-yaml" }
+    & "$nodeDir\npm.cmd" ls js-yaml@3.15.3 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls js-yaml@3.15.3 failed: Quartz's install did not resolve gray-matter's overridden js-yaml" }
     & "$nodeDir\npm.cmd" ls cross-spawn@7.1.2 | Out-Null
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls cross-spawn@7.1.2 failed: Quartz's install did not resolve the overridden cross-spawn" }
     & "$nodeDir\npm.cmd" ls parse5@8.1.1 | Out-Null
@@ -875,8 +902,14 @@ try {
     # ---- wrangler (Cloudflare's deploy CLI, $WranglerVersion, #699/#719/#1066) --
     $wranglerDir = Join-Path $Runtime "wrangler"
     New-Item -ItemType Directory -Force $wranglerDir | Out-Null
-    & "$nodeDir\npm.cmd" install --prefix $wranglerDir --no-audit --no-fund --silent "wrangler@$WranglerVersion"
+    # The Dockerfile's own override (#667): this wrangler's miniflare pins ws
+    # 8.23.1, which has high advisories. $QuartzPackages moved in the same
+    # change, so the manifest already refuses a runtime fetched before it.
+    [IO.File]::WriteAllText((Join-Path $wranglerDir "package.json"), '{"name":"plantoir-wrangler","private":true,"overrides":{"ws":"8.23.4"}}')
+    & "$nodeDir\npm.cmd" install --prefix $wranglerDir --no-audit --no-fund --silent --save-exact "wrangler@$WranglerVersion"
     if ($LASTEXITCODE -ne 0) { throw "npm install of wrangler failed" }
+    & "$nodeDir\npm.cmd" ls --prefix $wranglerDir ws@8.23.4 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "npm ls ws@8.23.4 failed: wrangler's install did not resolve the overridden ws" }
     if (-not (Test-Path "$wranglerDir\node_modules\.bin\wrangler.cmd")) { throw "wrangler.cmd not found after install" }
     Write-Host "wrangler $WranglerVersion in place." -ForegroundColor Green
 
@@ -1188,6 +1221,45 @@ if missing:
     Write-Host ("GeoGebra downloaded in {0:N0} s." -f $ggbClock.Elapsed.TotalSeconds)
     & "$pyDir\python.exe" -I $ggbRecipe adapt $ggbZip (Join-Path $VendorOut "geogebra")
     if ($LASTEXITCODE -ne 0) { throw "Preparing GeoGebra's engine failed (scripts\geogebra_engine.py adapt)" }
+
+    # CircuitJS1 (#487): the simulator a page's ```circuit blocks run on, copied
+    # into a site's static\circuitjs only while a page students can see has a
+    # circuit. scripts\circuit_engine.py `adapt` is the ONE recipe, the same
+    # file the Dockerfile runs: it checks the source's hash, makes its changes,
+    # and builds with the esbuild in Quartz's own node_modules.
+    $circuitRecipe = Join-Path $RepoRoot "scripts\circuit_engine.py"
+    $circuitSays = (& "$pyDir\python.exe" -I $circuitRecipe version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $circuitSays -ne $CircuitjsVersion) {
+        throw "scripts\circuit_engine.py prepares the circuit simulator '$circuitSays', and the pin here is ${CircuitjsVersion}: change them together."
+    }
+    $circuitTar = Join-Path $Temp "circuitjs1.tar.gz"
+    $circuitFetched = $false
+    foreach ($circuitSource in @(
+            @($CircuitjsUrl, $CircuitjsSha256, $CircuitjsLength),
+            @($CircuitjsMirrorUrl, $CircuitjsCopySha256, $CircuitjsCopyLength),
+            @($CircuitjsGitHubUrl, $CircuitjsCopySha256, $CircuitjsCopyLength))) {
+        $circuitAddress, $circuitSha256, $circuitLength = $circuitSource
+        try {
+            Fetch $circuitAddress $circuitTar $circuitSha256 $ggbCurl
+            Assert-Sha256 $circuitTar $circuitSha256 $circuitLength
+            $circuitFetched = $true
+            break
+        }
+        catch {
+            Write-Host "$circuitAddress did not give the circuit simulator's pinned source ($($_.Exception.Message))" -ForegroundColor Yellow
+            Remove-Item -LiteralPath $circuitTar -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not $circuitFetched) { throw "None of the circuit simulator's three addresses gave its pinned source." }
+    # The recipe runs `node`: this runtime's own, for this one command.
+    $pathBefore = $env:PATH
+    try {
+        $env:PATH = "$nodeDir;$pathBefore"
+        & "$pyDir\python.exe" -I $circuitRecipe adapt $circuitTar (Join-Path $VendorOut "circuitjs") `
+            (Join-Path $RepoRoot "support\circuits") (Join-Path $Runtime "quartz\node_modules")
+        if ($LASTEXITCODE -ne 0) { throw "Preparing the circuit simulator failed (scripts\circuit_engine.py adapt)" }
+    }
+    finally { $env:PATH = $pathBefore }
     Write-Host ("Vendor phase took {0:N0} s." -f $vendorClock.Elapsed.TotalSeconds)
 
     # ---- Manifest ------------------------------------------------------------

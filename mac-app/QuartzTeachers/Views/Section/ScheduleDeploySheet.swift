@@ -155,11 +155,25 @@ struct ScheduleDeploySheet: View {
     /// `savingSettings.refusedEntry`). A reason the deploy cannot be scheduled
     /// yet is a waiting line: grey, with no mark, because nothing has failed.
     /// A time that has already passed is red after the mark (ruling 286.2),
-    /// which stands beside the words, so that they can be copied.
+    /// which stands beside the words, so that they can be copied. A plan that
+    /// can go ahead is plain, but for the deploy it replaces: that is a
+    /// warning, in orange after the triangle, as on Windows (#1204).
     @ViewBuilder
     static func line(for plan: ScheduledDeployPlan) -> some View {
         if plan.isSchedulable {
-            Text(plan.forTheTeacher)
+            if let whatItReplaces = plan.whatItReplaces {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(plan.opening)
+                        MarkedLine(kind: .warning, words: whatItReplaces)
+                    }
+                    Text(plan.whatItNeeds(noun: plan.noun))
+                }
+                // One group, so the plan's identifier stays on the whole.
+                .accessibilityElement(children: .contain)
+            } else {
+                Text(plan.forTheTeacher)
+            }
         } else if plan.timeHasPassed {
             FailedLine(words: plan.forTheTeacher)
         } else {

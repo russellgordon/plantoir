@@ -281,8 +281,8 @@ async function connect(chunk) {
       const rows = await evaluate("Array.from(document.querySelectorAll('.plantoir-quiz')).map((quiz) => quiz.querySelectorAll('.plantoir-quiz-actions').length)")
       expect("each interactive quiz has one row of buttons", JSON.stringify(rows) === JSON.stringify([1, 1, 1, 1, 1, 1, 1, 1, 1]), rows)
       const loadedRequests = siteServer.requests.length
-      // The fixture's own site settings ask Google Fonts and an analytics
-      // script for themselves on load; answering must ask nobody anything.
+      // The fixture's own site settings may ask for an analytics script
+      // on load; answering must ask nobody anything.
       const loadedOffSite = offSite.length
 
       // Short answer with a formula: empty, wrong, right.

@@ -1157,6 +1157,25 @@ section "Edited".
 restoring a section, or putting a line back by hand makes a page what Plantoir
 wrote again, and it is known again with nothing more to do.
 
+**When Plantoir changes a page's text later** (Add Section, the word for a
+unit, a folder's rename, Make Room and Duplicate Class, Copy a Page), the app
+adds the new digest in the same step on the Undo list, if the page was as it
+came. A page the teacher changed is left out.
+
+**The form of the curriculum connections adds none.** Course Settings changes
+it outside Undo, so a record it wrote to would no longer be as an earlier Add
+Section or rename had left it, and Undo of that step would be greyed for good.
+So the reader tries a page in both forms instead (`eitherForm`). Listing a page
+in full and then folding it gives the same page back, with one exception: a
+page that came folded, as a new course's do, with a `%%` note to the teacher
+under its box. Listing it in full marks no end there, because the website
+shows nothing of the note, so folding again takes the note into the box. The
+reader therefore also tries the page folded with such notes left below the
+box. Of the shipped pages with a connection, 325 need that;
+`scripts/test_folded_curriculum_connection.py` holds the rule to every one.
+Rejected: recording each page's listed form as well. Setup would need a listing
+in full of its own, and every page would have two digests.
+
 **A course made before this has no record, and gets none.** There is nothing
 in `build_site.py`'s ALWAYS section for it: a build cannot tell which pages
 have been changed since, and taking them all as they are would call a

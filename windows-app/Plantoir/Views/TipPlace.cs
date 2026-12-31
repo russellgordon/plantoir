@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Views;
 
@@ -22,6 +23,16 @@ internal sealed record TipPlace(string Id, Control Control, bool Stands, bool Is
     {
         bool standsNow = stands && IsOnScreen(control);
         return new TipPlace(id, control, standsNow, standsNow && control.IsEnabled && canBeUsed, placement);
+    }
+
+    /// <summary>
+    /// The place at <paramref name="control"/> of the tip that suits the course
+    /// selected (#1194, <c>tips.subjectTips.place</c>); none where no tip suits it.
+    /// </summary>
+    public static IEnumerable<TipPlace> OfTheSubject(SubjectTipPlace course, Control control)
+    {
+        if (SubjectTips.WithItsControlHere(course) is { } id)
+            yield return At(id, control, canBeUsed: SubjectTips.PlaceReady(course) == id);
     }
 
     /// <summary>In its window, drawn, and under nothing that is collapsed.</summary>

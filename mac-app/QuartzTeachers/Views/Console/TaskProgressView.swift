@@ -84,6 +84,10 @@ struct TaskProgressView: View {
     /// Its ending is not drawn until this whole deploy has ended (#1148).
     let deployRun: SectionDeployRun?
 
+    /// The website check that follows a deploy (#1233), under the website's
+    /// address; nil for every other task.
+    let websiteCheck: WebsiteCheckRun?
+
     @State var isShowingDetails: Bool = false
 
     // MARK: - Initializer
@@ -103,7 +107,8 @@ struct TaskProgressView: View {
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other,
         fullCloudflareAccount: FullCloudflareAccountPanel? = nil,
-        deployRun: SectionDeployRun? = nil
+        deployRun: SectionDeployRun? = nil,
+        websiteCheck: WebsiteCheckRun? = nil
     ) {
         self.runner = runner
         self.title = title
@@ -120,11 +125,9 @@ struct TaskProgressView: View {
         self.taskForBuilderTrouble = taskForBuilderTrouble
         self.fullCloudflareAccount = fullCloudflareAccount
         self.deployRun = deployRun
+        self.websiteCheck = websiteCheck
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
-
-    /// The answer being typed into the question alert.
-    @State var answer: String = ""
 
     /// When the header last refreshed, so a stalled main thread shows up
     /// in the log as a gap rather than only as a blank window.
@@ -232,33 +235,39 @@ struct TaskProgressView: View {
         )
     }
 
-    /// Drives the question alert without writing state during a body.
-    ///
-    /// A request for a publishing credential is deliberately excluded: it
-    /// gets a sheet of its own, because "Paste Netlify token:" is not a
-    /// question anybody can answer without being told where tokens come
-    /// from.
-    var awaitingInputBinding: Binding<Bool> {
+    /// Drives the one sheet that asks what the script is waiting on: one for
+    /// every kind of question, so that a question asked straight after another
+    /// takes its place. Only the sheet's own two buttons close it, by answering
+    /// or by stopping, so nothing is set here.
+    var questionBinding: Binding<NamedQuestion?> {
         return Binding(
-            get: { TaskProgressView.questionSurface(for: runner) == .plainQuestion },
-            set: { isPresented in
-                if !isPresented {
-                    runner.isAwaitingInput = false
+            get: {
+                if TaskProgressView.questionSurface(for: runner) == .none {
+                    return nil
                 }
-            }
+                return runner.pendingNamedQuestion
+            },
+            set: { (_: NamedQuestion?) in }
         )
     }
 
-    /// Drives the credential sheet, on the same terms.
-    var awaitingCredentialBinding: Binding<Bool> {
-        return Binding(
-            get: { TaskProgressView.questionSurface(for: runner) == .credential },
-            set: { isPresented in
-                if !isPresented {
-                    runner.isAwaitingInput = false
-                }
-            }
-        )
+    /// Whether this is a section's deploy that stopped at a question no sheet
+    /// asks. Only a deploy has words of its own for it; a preview ends as any
+    /// failed preview does.
+    var deployStoppedAtAQuestion: Bool {
+        if case .deploy = taskForBuilderTrouble {
+            return runner.stoppedAtAQuestionWithNoSheet
+        }
+        return false
+    }
+
+    /// The section a deploy's sheets name, as the window that owns the
+    /// deploy names it. Only a deploy asks for an address.
+    var sectionBeingDeployed: (course: String, section: String) {
+        if case .deploy(let course, let section) = taskForBuilderTrouble {
+            return (course, String(section))
+        }
+        return ("", "")
     }
 
     /// Where a waiting question is answered: one answer per question. A share
@@ -266,18 +275,20 @@ struct TaskProgressView: View {
     /// own (`PlanShareSheetStep`).
     enum QuestionSurface: Equatable {
         case none
-        case plainQuestion
         case credential
+        /// The website address sheet, opened by the question's name (#1019).
+        case websiteAddress
     }
 
     static func questionSurface(for runner: ScriptRunner) -> QuestionSurface {
-        if !runner.isAwaitingInput {
+        switch runner.pendingNamedQuestion?.answeredIn {
+        case .websiteAddressSheet:
+            return .websiteAddress
+        case .credentialSheet:
+            return .credential
+        case .theFilesOfUnitPlans, .settings, .nothing, nil:
             return .none
         }
-        if runner.pendingCredentialRequest != nil {
-            return .credential
-        }
-        return .plainQuestion
     }
 
     // MARK: - Functions
@@ -347,6 +358,17 @@ struct TaskProgressView: View {
         } else {
             runner.cancelByUser()
         }
+    }
+
+    /// Stop Deploying, in a sheet a deploy is waiting on: the teacher's own
+    /// stop of the whole run, with nothing asked first
+    /// (`websiteAddress.duringADeploy.stopDeploying`).
+    func stopDeploying(atQuestionNamed name: String) {
+        if let wayOut = NamedQuestion.wayOut(ofQuestionNamed: name) {
+            runner.cancelByUser(answering: wayOut)
+            return
+        }
+        stopTheTask()
     }
 
     /// Records each refresh; a long gap means the interface was stalled.
@@ -464,7 +486,7 @@ struct TaskProgressView: View {
                                 Label("Done", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(StatusColour.finished.style)
                             } else {
-                                EndedBadlyLine(words: "Something went wrong")
+                                EndedBadlyLine(words: DeployWithNoSheetWording.title)
                             }
                         }
 
@@ -475,7 +497,19 @@ struct TaskProgressView: View {
 
                         // Say what went wrong in words, so the output
                         // underneath is there to consult, not to decode.
-                        if !runner.wasCancelled, !runner.wasStoppedByUser, !runner.wasClosedForADeploy,
+                        if deployStoppedAtAQuestion {
+                            if !runner.wasCancelled {
+                                // No `fixedSize`: a split-view column measures
+                                // this panel (`ProgressViewSizeTests`).
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(DeployWithNoSheetWording.says, id: \.self) { (paragraph: String) in
+                                        Text(paragraph)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .accessibilityIdentifier("deployStoppedAtAQuestion")
+                            }
+                        } else if !runner.wasCancelled, !runner.wasStoppedByUser, !runner.wasClosedForADeploy,
                            exitCode != 0, let explanation = runner.failureExplanation {
                             if let tooLarge = runner.gitHubFilesTooLarge {
                                 GitHubPagesFailureView(failure: tooLarge)
@@ -553,6 +587,11 @@ struct TaskProgressView: View {
                                 }
                             }
                         }
+                        // Only the check this deploy began: one asked for from
+                        // the menu has a place of its own (`WebsiteCheckBand`).
+                        if let websiteCheck, websiteCheck.why == .deploy {
+                            WebsiteCheckLines(run: websiteCheck)
+                        }
                     }
 
                     if runner.isAwaitingInput {
@@ -594,45 +633,36 @@ struct TaskProgressView: View {
                     .clipped()
             }
         }
-        // Ask the question outright rather than making a teacher open
-        // the details and type into a console.
-        // Neutral wording: a task may ask several questions in a row, so
-        // the title must not promise how many are coming.
-        .alert("Input required", isPresented: awaitingInputBinding) {
-            TextField("Your answer", text: $answer)
-                // Inside an .alert AppKit draws the field and ignores
-                // SwiftUI's styles, so this changes nothing on screen. It is
-                // here so the rule has no exemptions (#457): a field that
-                // ever moves out of the alert is bordered without anybody
-                // having to remember.
-                .borderedTextField()
-                .accessibilityIdentifier("taskAnswerField")
-            Button("Send") {
-                runner.send(line: answer)
-                answer = ""
-            }
-            Button("Cancel", role: .cancel) {
-                // Let the task stop the way it stops itself, so its own
-                // clean-up runs.
-                runner.cancelPendingQuestion()
-            }
-        } message: {
-            Text(runner.pendingQuestion)
-        }
-        .alertLook(.taskNeedsAnAnswer)
-        // A launcher asking for a Netlify or Cloudflare credential gets a
-        // dialog that explains where one comes from, with the page to make
-        // it on offered as a link rather than opened for them.
-        .sheet(isPresented: awaitingCredentialBinding) {
-            if let request = runner.pendingCredentialRequest {
+        .sheet(item: questionBinding) { (question: NamedQuestion) in
+            if question.asksForAWebsiteAddress {
+                WebsiteAddressQuestionSheet(
+                    question: question,
+                    course: sectionBeingDeployed.course,
+                    section: sectionBeingDeployed.section,
+                    onUse: { address in
+                        runner.send(line: address)
+                    },
+                    onStop: {
+                        stopDeploying(atQuestionNamed: question.name)
+                    }
+                )
+            } else if let request = CredentialRequest.asked(by: question) {
+                // It explains where a token comes from, with the page to make
+                // it on offered as a link rather than opened for them.
                 CredentialRequestSheet(
                     request: request,
-                    initialAnswer: runner.suggestedAnswer,
+                    initialAnswer: question.suggested,
+                    confirmTitle: request.sendTitleDuringADeploy,
+                    cancelTitle: request.cancelTitleDuringADeploy,
                     onSend: { typed in
                         runner.send(line: typed)
                     },
                     onCancel: {
-                        runner.cancelPendingQuestion()
+                        if request.name == NamedQuestion.repositoryNameConflict {
+                            stopDeploying(atQuestionNamed: request.name)
+                        } else {
+                            runner.cancelPendingQuestion()
+                        }
                     }
                 )
             }
@@ -644,18 +674,14 @@ struct TaskProgressView: View {
                 asking.taskEnded()
             }
         }
-        .onChange(of: runner.isAwaitingInput) {
-            // Start from the answer the task would have used anyway, so
-            // agreeing is one keystroke and changing it is still easy.
-            if runner.isAwaitingInput {
-                answer = runner.suggestedAnswer
-            }
-        }
         .onChange(of: runner.lastExitCode) {
             // A failure is worth reading about: open the details.
             if let exitCode = runner.lastExitCode {
                 // Only fall back to the raw output when the app has
                 // nothing better to say.
+                if deployStoppedAtAQuestion {
+                    return
+                }
                 if exitCode != 0 && !runner.wasCancelled && !runner.wasStoppedByUser && !runner.wasClosedForADeploy
                     && runner.failureExplanation == nil {
                     isShowingDetails = true

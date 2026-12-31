@@ -334,6 +334,7 @@ public class QuestionDialogScanTests
         ["cannotDeployYet"] = ("Views/SectionDetailView.xaml.cs", "private async Task<string?> DeployAsync("),
         ["whatARepairDid"] = ("Views/FolderProblemsDialog.cs", "public static ContentDialog RepairOutcome("),
         ["deployedFolderNotOpened"] = ("Services/DeployedFolderOpening.cs", "private static async Task CouldNotOpen("),
+        ["circuitNotSaved"] = ("Views/SectionDetailView.Circuits.cs", "private async Task SayTheCircuitWasNotSavedAsync("),
         ["fixWithDidNotOpen"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
         ["fixWithCannotStart"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
         ["planAssistantDidNotOpen"] = ("Views/PlanningTabView.cs", "private async Task Say("),
@@ -342,7 +343,6 @@ public class QuestionDialogScanTests
         ["shareCouldNotStart"] = ("Views/PlanShareBarView.cs", "private async Task SayTheCourseIsBusy("),
         ["courseSettingsNotSaved"] = ("Views/CourseSettingsView.xaml.cs", "private void SayTheSettingsCouldNotBeSaved("),
         ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
-        ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
         ["backupStoppedAChange"] = ("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped("),   // Get Ready and the links checklist say it in their own dialogs (AStepThatReportsAProblemHasNoSymbol)
         ["frontPageStillShows"] = ("Views/FrontPageStillShowsDialog.cs", "internal static ContentDialog Make("),   // at Deploy, which waits; the Section menu's dialog says it itself (AStepThatReportsAProblemHasNoSymbol)
         ["commandNeedsTheFolder"] = ("Views/FolderAwayDialog.cs", "internal static ContentDialog Make("),   // the Section menu's open dialog says it as a step (AStepThatReportsAProblemHasNoSymbol)

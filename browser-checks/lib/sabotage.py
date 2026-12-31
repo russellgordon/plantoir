@@ -300,13 +300,16 @@ def heading_anchor(site: Path) -> str:
 
 
 def fonts(site: Path) -> str:
-    path = page_file(site, "Diagrams")
-    text = path.read_text(encoding="utf-8")
-    changed = re.sub(r"(fonts\.googleapis\.com/css2\?family=)[^:&\"]+", r"\1Plantoir No Such Family", text, count=1)
-    if changed == text:
-        raise SystemExit("sabotage: the Diagrams page asks Google Fonts for nothing")
-    path.write_text(changed, encoding="utf-8")
-    return "the code font's stylesheet asked for a family that does not exist"
+    # The Diagrams page's code font, by the folder the site's own stylesheet
+    # names it in (#566).
+    sheet = (site / "static" / "fonts" / "fonts.css").read_text(encoding="utf-8")
+    folders = set(re.findall(r"font-family: 'IBM Plex Mono';[^}]*url\(([a-z0-9-]+)/", sheet))
+    if len(folders) != 1:
+        raise SystemExit("sabotage: the site carries no IBM Plex Mono")
+    faces = sorted((site / "static" / "fonts" / folders.pop()).glob("*.woff2"))
+    if remove_files(faces) == 0:
+        raise SystemExit("sabotage: no IBM Plex Mono faces to remove")
+    return f"{len(faces)} IBM Plex Mono files removed"
 
 
 def clean_page(site: Path) -> str:
@@ -445,14 +448,16 @@ def embeds_refused(site: Path) -> str:
     return "the YouTube frame pointed at the video's watch page, which refuses to be framed"
 
 
-def own_host_off_its_pin(site: Path) -> str:
-    # A host the list names, asked for a path it is not pinned to (597b review
-    # finding 2): Google's stylesheets' host for its older address, /css and
-    # not /css2. An address that ANSWERS: one that is not there (404) is a
-    # console error too, and turns the clean-page row red.
-    add_script(site, "Quiz", "off-pin.js",
-               "fetch('https://fonts.googleapis.com/css?family=IBM+Plex+Mono', { mode: 'no-cors' }).catch(() => {})\n")
-    return "fonts.googleapis.com asked for its older address from the Quiz page"
+def own_host_google_font(site: Path) -> str:
+    # What every page's head held until #566.
+    path = page_file(site, "Quiz")
+    text = path.read_text(encoding="utf-8")
+    link = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap"/>'
+    changed = text.replace("</head>", link + "</head>", 1)
+    if changed == text:
+        raise SystemExit("sabotage: the Quiz page has no head to put the link in")
+    path.write_text(changed, encoding="utf-8")
+    return "Google's font stylesheet linked from the Quiz page again"
 
 
 def embeds_unknown_video(site: Path) -> str:
@@ -678,6 +683,53 @@ def music_long_line(site: Path) -> str:
     return "the long tune's drawing made one line, ten times as wide for its height"
 
 
+def circuit_simulator(site: Path) -> str:
+    program = site / "static" / "circuitjs" / "circuitjs.js"
+    if not program.is_file():
+        raise SystemExit("sabotage: the site carries no static/circuitjs/circuitjs.js")
+    program.unlink()
+    return "static/circuitjs/circuitjs.js taken out"
+
+
+def circuit_licence(site: Path) -> str:
+    path = page_file(site, "Circuit")
+    text = path.read_text(encoding="utf-8")
+    changed, count = re.subn(r'<a[^>]*class="[^"]*pl-circuit-licence[^"]*"[^>]*>.*?</a>', "", text, flags=re.DOTALL)
+    if count == 0:
+        raise SystemExit("sabotage: the Circuit page has no link to the simulator's licence")
+    path.write_text(changed, encoding="utf-8")
+    return f"{count} licence link(s) taken out"
+
+
+def circuit_isolation(site: Path) -> str:
+    """The simulator's rule taken out of _headers, so a page isolated for
+    live input refuses its frame."""
+    headers = site / "_headers"
+    kept, taken = [], 0
+    skipping = False
+    for line in headers.read_text(encoding="utf-8").splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            skipping = line.strip().startswith("/static/circuitjs/")
+            taken += skipping
+        if not skipping:
+            kept.append(line)
+    if taken == 0:
+        raise SystemExit("sabotage: _headers has no /static/circuitjs/ rule")
+    headers.write_text("".join(kept), encoding="utf-8")
+    return "the /static/circuitjs/ rule taken out of _headers"
+
+
+def circuit_file(site: Path) -> str:
+    """Every circuit answered with a web page, as a host with a friendly
+    "not found" page does."""
+    files = sorted((site / "static" / "circuit-files").glob("*.txt"))
+    if not files:
+        raise SystemExit("sabotage: the site carries no circuit")
+    for path in files:
+        path.write_text("<!DOCTYPE html><title>Not found</title>\n", encoding="utf-8")
+    return f"{len(files)} circuit file(s) replaced by a web page"
+
+
 def music_engine(site: Path) -> str:
     engine = site / "static" / "abcjs" / "abcjs-basic-min.js"
     if not engine.is_file():
@@ -719,6 +771,10 @@ document.addEventListener("click", (event) => {
 }, true)
 """)
     return "every press of the buttons under a model stopped"
+
+
+def model_reset(site: Path) -> str:
+    return change_three(site, VIEWER, "    reset() {\n      standAt(spec.view)\n", "    reset() {\n", "Reset does nothing")
 
 
 def model_paper(site: Path) -> str:
@@ -836,6 +892,7 @@ DOERS = {
     "geogebra file": geogebra_file,
     "model viewer": model_viewer,
     "model stuck": model_stuck,
+    "model reset": model_reset,
     "model paper": model_paper,
     "model download": model_download,
     "model turn": model_turn,
@@ -898,9 +955,13 @@ DOERS = {
     "music engine": music_engine,
     "music sound missing": music_sound_missing,
     "music percussion missing": music_percussion_missing,
+    "circuit simulator": circuit_simulator,
+    "circuit licence": circuit_licence,
+    "circuit isolation": circuit_isolation,
+    "circuit file": circuit_file,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
-    "own host off its pin": own_host_off_its_pin,
+    "own host Google font": own_host_google_font,
 }
 
 

@@ -591,6 +591,8 @@ public sealed partial class MainWindow
                     DeployedFolderOpening.Stop(stopCourse, stopNumber, stopFolder);
                 ApplyMenuEnablement();
                 return;
+            case Item.CheckWebsite: detail?.CheckTheWebsite(); return;
+            case Item.DrawACircuit: detail?.PressDrawACircuit(); return;
             case Item.Back: detail?.PreviewGoBack(); return;
             case Item.Forward: detail?.PreviewGoForward(); return;
             case Item.ReloadPage: detail?.PreviewReload(); return;
@@ -689,6 +691,9 @@ public sealed partial class MainWindow
         bool theSectionIsUndone = folder is not null && course is not null && sectionNumber is int undoneIn
                                   && CourseActivity.SectionIsBeingUndone(folder, course.Code, undoneIn);
 
+        var websiteCheck = folder is not null && course is not null && sectionNumber is int checkedIn
+            ? WebsiteChecks.Shared.RunOf(folder, course.Code, checkedIn) : null;
+
         var situation = new SubjectMenuRules.Situation
         {
             HasFolder = hasFolder,
@@ -744,6 +749,9 @@ public sealed partial class MainWindow
             DeployedFolderReady = detail?.DeployedFolderReadyAsLastRead == true,
             DeployedFolderShown = folder is not null && course is not null && sectionNumber is int shownIn
                                   && DeployedFolderOpening.IsShown(course, shownIn, folder),
+            // #1233: the website as last looked for (WebsiteChecks), never read while a menu is drawn.
+            HasWebsiteToCheck = websiteCheck?.Website is not null,
+            WebsiteCheckIsRunning = websiteCheck?.IsRunning == true,
             CanGoBack = detail?.CanGoBack == true,
             CanGoForward = detail?.CanGoForward == true,
             // Asked only with a group selected: GroupHeld reads Obsidian's own list from the disk.

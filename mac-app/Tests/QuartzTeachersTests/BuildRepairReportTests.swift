@@ -98,7 +98,6 @@ final class BuildRepairReportTests: XCTestCase {
             course: "SPH4U", section: 1, repair: "frontPageTitleQuoted", page: "section1/index"
         )])
         XCTAssertEqual(reports.first?.trailSentence, try expectedTrailLine(page: "section1/index"))
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion(try example()))
     }
 
     func testTheConsoleRuleHidesTheLine() throws {

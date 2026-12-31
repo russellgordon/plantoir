@@ -42,7 +42,7 @@ public sealed class CurriculumMentionsPlan
         if (Adding.Count == 0)
         {
             lines.Add(AlreadyThere.Count > 0
-                ? $"Nothing to add — “{PageTitle}” already points at {Listed(AlreadyThere)}."
+                ? AssistWording.AlreadyPointsAt(PageTitle, AlreadyThere)
                 : AssistWording.NothingToAddToThePage(PageTitle));
             AppendUnknown(lines);
             return string.Join("\n", lines);
@@ -63,7 +63,7 @@ public sealed class CurriculumMentionsPlan
         if (AlreadyThere.Count > 0)
         {
             lines.Add("");
-            lines.Add($"Already there, left alone: {Listed(AlreadyThere)}.");
+            lines.Add(AssistWording.ExpectationsAlreadyThere(AlreadyThere));
         }
 
         AppendUnknown(lines);
@@ -92,14 +92,5 @@ public sealed class CurriculumMentionsPlan
     {
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words.Length <= MostWords ? text : string.Join(' ', words.Take(MostWords)) + "…";
-    }
-
-    private static string Listed(IReadOnlyList<string> codes)
-    {
-        var quoted = codes.Select(c => $"“{c}”").ToList();
-        if (quoted.Count <= 1) return quoted.FirstOrDefault() ?? "";
-        string last = quoted[^1];
-        quoted.RemoveAt(quoted.Count - 1);
-        return string.Join(", ", quoted) + " and " + last;
     }
 }

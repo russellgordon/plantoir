@@ -214,9 +214,8 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(lists["markers"]!["begin"]!.ToString(), PlanShareLists.BeginMarker);
         Assert.Equal(lists["markers"]!["document"]!.ToString(), PlanShareLists.DocumentMarker);
         Assert.Equal(lists["markers"]!["end"]!.ToString(), PlanShareLists.EndMarker);
-        Assert.True(PlanShareLists.IsTheListsQuestion(lists["question"]!.ToString()));
-        Assert.True(PlanShareLists.IsTheListsQuestion(lists["questionProtected"]!.ToString()));
-        Assert.False(PlanShareLists.IsTheListsQuestion("Username for the unit plans: "));
+        Assert.Equal(lists["question"]!.ToString(), PlanShareLists.Question);
+        Assert.Equal(lists["questionProtected"]!.ToString(), PlanShareLists.QuestionProtected);
         PlanShareTables tables = Tables(new[] { Document("u/pdfs/A.pdf") }, isProtected: true);
         Assert.Equal((2026, true, 7), (tables.Lists.Year, tables.Lists.IsProtected, tables.Lists.OwnFiles));
     }
@@ -366,6 +365,38 @@ public sealed class PlanShareWindowContractTests : IDisposable
         }
         foreach (var (name, paragraphs) in rules["words"]!.AsObject())
             Assert.Equal(paragraphs!.AsArray().Select(words => words!.ToString()), PlanPasswordCheck.Words(Named<PlanPasswordCheck.Problem>(name)));
+    }
+
+    /// <summary>#1019: every word of the two steps that ask before the plans are sent is the contract's, and none is left out.</summary>
+    [Theory]
+    [InlineData("usernameAndPassword", typeof(PlanUsernameAndPassword))]
+    [InlineData("lastNameStep", typeof(PlanLastNameStep))]
+    public void AStepThatAsksSaysTheContractsWords(string step, Type said)
+    {
+        var words = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, sentence) in Share[step]!["words"]!.AsObject()) words[name] = sentence!.ToString();
+        var ours = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (FieldInfo field in said.GetFields(BindingFlags.Public | BindingFlags.Static))
+            ours[char.ToLowerInvariant(field.Name[0]) + field.Name[1..]] = (string)field.GetRawConstantValue()!;
+        Assert.Equal(words, ours);
+    }
+
+    [Theory]
+    [InlineData("planner", true)]
+    [InlineData("A.b_c-9", true)]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
+    [InlineData("", false)]
+    [InlineData("two words", false)]
+    [InlineData("planner\n", true)]     // the ends are dropped before it is judged and sent
+    [InlineData(" planner ", true)]
+    [InlineData("élan", false)]
+    public void AUsernameFitsTheContractsPattern(string typed, bool canBeUsed)
+    {
+        Assert.Equal("^[A-Za-z0-9._-]{1,32}$", Share["credential"]!["usernamePattern"]!.ToString());
+        Assert.Equal(canBeUsed, PlanUsernameAndPassword.UsernameCanBeUsed(typed));
+        Assert.Equal(canBeUsed, PlanUsernameAndPassword.CanContinue(typed, "exactly8"));
+        Assert.False(PlanUsernameAndPassword.CanContinue(typed, "short12"));
     }
 
     // MARK: - The notices

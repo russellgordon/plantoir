@@ -1,0 +1,23 @@
+CircuitJS1: Plantoir's copy of the source, without its icon font
+================================================================
+
+This is the source of CircuitJS1, the circuit simulator by Paul Falstad and
+Iain Sharp, at commit 602b43ac2c3b17ca7afcd6a2649ead84bec6054f:
+https://github.com/pfalstad/circuitjs1
+
+CHANGED FOR PLANTOIR on 2026-12-30 (https://plantoir.app). One folder is left
+out: ts/public/circuitjs/font/, the simulator's icon font. Four of its icons
+came from Flaticon, and Plantoir may not have the right to pass those on.
+Nothing else is taken out or changed, and this note, ICON-FONT-LEFT-OUT.txt, is
+the only file added. So this is not the author's own file. The author's whole
+source, with the font, is here:
+https://github.com/pfalstad/circuitjs1/tree/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+
+Free software under the GNU General Public License, version 2 or, at your
+option, any later version. It comes with NO WARRANTY. COPYING.txt, in the
+source, is the licence.
+
+Plantoir's website builder takes this file only when GitHub does not give the
+author's own. The web program Plantoir makes from either one has Plantoir's own
+changes, and shows Plantoir's own set of icons, which are free to share, in
+place of the font's. Those icons are not in this file.

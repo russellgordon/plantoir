@@ -620,7 +620,26 @@ public class ContractTests
         Assert.Equal(wording["noPagesToMakeRoomIn"]!.ToString(), AssistWording.NoPagesToMakeRoomIn(place, "Unit N, Day N"));
         Assert.Equal(wording["madeRoomByRenamingAndMoving"]!.ToString(), AssistWording.MadeRoomByRenamingAndMoving(3, 5, 2));
         Assert.Equal(wording["madeRoomByRenamingAndMovingNamingOneLink"]!.ToString(), AssistWording.MadeRoomByRenamingAndMovingNamingOneLink(3, 5));
-        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone("{pages}", 2));
+        Assert.Equal(wording["pagesAlreadyThereLeftAlone"]!.ToString(), AssistWording.PagesAlreadyThereLeftAlone(["Unit 4, Day 1", "Unit 4, Day 2"]));
+        // Rulings 304.9 and 304.11, and Restore Section's lines: one entry each.
+        Assert.Equal(wording["noSuchSection"]!.ToString(), AssistWording.NoSuchSection("{course}", 4, [1, 2]));
+        Assert.Equal(wording["noSuchSectionNamingOne"]!.ToString(), AssistWording.NoSuchSectionNamingOne("{course}", 4, 1));
+        Assert.Equal(wording["alreadyPointsAt"]!.ToString(), AssistWording.AlreadyPointsAt("{page}", ["A1.1", "A2.2"]));
+        Assert.Equal(wording["expectationsAlreadyThere"]!.ToString(), AssistWording.ExpectationsAlreadyThere(["A1.1", "A2.2"]));
+        Assert.Equal(wording["addedExpectations"]!.ToString(), AssistWording.AddedExpectations(["A1.1", "A2.2"], "{page}"));
+        Assert.Equal(wording["addedExpectationsNamingOne"]!.ToString(), AssistWording.AddedExpectationsNamingOne("A1.1", "{page}"));
+        Assert.Equal(wording["createdClassPages"]!.ToString(), AssistWording.CreatedClassPages(3, "Unit 4 of " + place, "2026-12-15", "2026-12-17"));
+        Assert.Equal(wording["createdClassPagesNamingOne"]!.ToString(), AssistWording.CreatedClassPagesNamingOne("Unit 4 of " + place, "2026-12-15"));
+        Assert.Equal(wording["pagesArePublished"]!.ToString(), AssistWording.PagesArePublished(3));
+        Assert.Equal(wording["pagesArePublishedNamingOne"]!.ToString(), AssistWording.PagesArePublishedNamingOne());
+        Assert.Equal(wording["publishedThePage"]!.ToString(), AssistWording.PublishedThePage("{page}"));
+        Assert.Equal(wording["thePageIsNowHidden"]!.ToString(), AssistWording.ThePageIsNowHidden("{page}"));
+        Assert.Equal(wording["sectionRestoreNothingToPutBack"]!.ToString(), AssistWording.SectionRestoreNothingToPutBack);
+        Assert.Equal(wording["sectionRestoreNoWorkingFolder"]!.ToString(), AssistWording.SectionRestoreNoWorkingFolder);
+        Assert.Equal(wording["sectionRestoreBannerTitle"]!.ToString(), AssistWording.SectionRestoreBannerTitle("{section}"));
+        Assert.Equal(wording["sectionRestoreBannerDetail"]!.ToString(), AssistWording.SectionRestoreBannerDetail);
+        Assert.Equal(wording["sectionRestoreDone"]!.ToString(), AssistWording.SectionRestoreDone("{course}", "{section}"));
+        Assert.Equal(wording["sectionRestoreEditUndoTakesItBack"]!.ToString(), AssistWording.SectionRestoreEditUndoTakesItBack);
         Assert.Equal(wording["pagesAlreadyThereLeftAloneNamingOne"]!.ToString(), AssistWording.PagesAlreadyThereLeftAloneNamingOne("Unit 4, Day 1"));
         Assert.Equal(wording["nothingToAddToThePage"]!.ToString(), AssistWording.NothingToAddToThePage("{page}"));
         Assert.Equal(wording["wouldAddExpectations"]!.ToString(), AssistWording.WouldAddExpectations(2, "{page}", place));
@@ -1145,34 +1164,19 @@ public class ContractTests
     [Fact]
     public void AppRules_CredentialPrompts_MatchesContract()
     {
+        // The words are for questions typed by hand; this app goes by the
+        // name (#1019). Every request the contract names for a prompt with a
+        // dialog here is the one that name opens.
         var doc = ContractLoader.LoadJson("app-rules.json");
-        var cases = doc["credentialPrompts"]!["cases"]!.AsArray();
-
-        // A prompt this app has no request for yet (#709's unit-plan prompts,
-        // owed by #824) is held open by the prompt's own text. A held prompt
-        // must match NOTHING here (plan review M2): the gap is "no request
-        // yet", and matching the wrong request is a second fault the entry
-        // must not hide. Every other prompt is compared exactly as before.
-        var failing = new List<string>();
-        var named = new List<string>();
-        foreach (var c in cases)
+        int opened = 0;
+        foreach (var c in doc["credentialPrompts"]!["cases"]!.AsArray())
         {
-            if (c is null) continue;
-            string prompt = c["prompt"]!.ToString();
-            string expectRequest = c["expectRequest"]!.ToString();
-            named.Add(prompt);
-
-            var match = CredentialRequests.MatchPrompt(prompt);
-            string actualName = match?.Name ?? "";
-            if (actualName != expectRequest) failing.Add(prompt);
-            if (actualName != expectRequest && NamedGapLedger.Holding(NamedGapLedger.CredentialPromptCases, prompt) is { } owed)
-                Assert.True(match is null,
-                    $"\"{prompt}\" is ledgered as having no request here yet (issue #{owed.Issue}), and it " +
-                    $"matches \"{actualName}\" instead of \"{expectRequest}\": a wrong request, not a missing one.");
+            string expectRequest = c!["expectRequest"]!.ToString();
+            if (CredentialRequests.For(expectRequest) is not { } request) continue;
+            opened++;
+            Assert.Equal(expectRequest, request.Name);
         }
-        var deferred = NamedGapLedger.GapsIn(NamedGapLedger.CredentialPromptCases, named, named.Except(failing));
-        var unexplained = failing.Where(prompt => !deferred.Contains(prompt)).ToList();
-        Assert.True(unexplained.Count == 0, "prompts matched wrongly: " + string.Join(" | ", unexplained));
+        Assert.True(opened >= 4, $"only {opened} of the contract's prompts are for a dialog here");
     }
 
     [Fact]
@@ -1188,9 +1192,6 @@ public class ContractTests
             ["githubToken"] = CredentialRequests.GitHubToken,
             ["cloudflareAccountID"] = CredentialRequests.CloudflareAccountID,
             ["cloudflareAccountIDHelp"] = CredentialRequests.CloudflareAccountIDHelp,
-            ["teacherSurname"] = CredentialRequests.TeacherSurname,
-            ["siteName"] = CredentialRequests.SiteName,
-            ["siteNameConflict"] = CredentialRequests.SiteNameConflict,
             ["repositoryNameConflict"] = CredentialRequests.RepositoryNameConflict,
             ["unitPlanUsername"] = CredentialRequests.UnitPlanUsername,
             ["unitPlanPassword"] = CredentialRequests.UnitPlanPassword,

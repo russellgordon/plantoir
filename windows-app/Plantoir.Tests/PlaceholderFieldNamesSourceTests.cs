@@ -32,20 +32,6 @@ public class PlaceholderFieldNamesSourceTests
         Assert.Contains("AutomationProperties.Name=\"Ask about this section\"", box);
     }
 
-    [Fact]
-    public void TheConsolesAnswerBoxIsYourAnswer()
-    {
-        string box = Paragraph(View("TaskProgressView.xaml"), "<TextBox x:Name=\"ConsoleInput\"");
-        Assert.Contains("AutomationProperties.Name=\"Your answer\"", box);
-    }
-
-    [Fact]
-    public void ThePlainQuestionsAnswerBoxIsYourAnswer()
-    {
-        string source = View("TaskProgressView.xaml.cs");
-        Assert.Contains("AutomationProperties.SetName(answerBox, \"Your answer\");", source);
-    }
-
     /// <summary>The mac names the credential field by the label printed above it ("Netlify token").</summary>
     [Fact]
     public void TheCredentialFieldIsNamedByItsPrintedLabel()

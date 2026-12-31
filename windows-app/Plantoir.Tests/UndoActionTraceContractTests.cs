@@ -722,7 +722,7 @@ internal sealed class MeasuredStates
         {
             _ownAfter = _scribe.Page("A", own.Path);
             Assert.True(_ownAfter is not null, $"{where}: the action wrote no {own.Path}");
-            WindowsActionsOnTheMacFixture.TheOwnFileHoldsWhatTheActionWroteDown(where, own.Path, _ownAfter!);
+            WindowsActionsOnTheMacFixture.TheOwnFileHoldsWhatTheActionWroteDown(_ownAfter!);
         }
     }
 

@@ -1599,11 +1599,8 @@ links with ~190-character page names (4,382 whole) name 9.
   (`visibleCurrentLine`) — which is Windows' own rule, adopted
   (`CarriesTheHealthMarker`, `VisibleCurrentLine`, `IndexOf`). The same
   applies to `PLANTOIR_DATED:`, whose trail read is unaffected because it
-  reads the raw text, never the transcript. The prompt check also refuses a
-  marker line: half a payload cut after `"sentence":` ends in a colon, which
-  it would otherwise have offered as a question — `looksLikeQuestion`
-  answers false for any marker line, pinned by
-  `SiteHealthFindingTests.testHalfAMarkerIsNeverAQuestion`. The cases are
+  reads the raw text, never the transcript. (On the Mac nothing is taken for
+  a question by how it ends, #1019.) The cases are
   `contracts/shared-rules.json` → `siteHealth.marker.consoleCases`.
 
   How a glue could arise: `site_health.py` prints each line whole, so it takes
@@ -4610,12 +4607,12 @@ download one stops, by #674's pattern. The contract is
 3. **Sounds.** abcjs takes a sound only from a `%%MIDI` line (measured:
    `%%MIDI program 73` sets it, `I:MIDI program 73` sets nothing), and Quartz
    removes the text between any two `%%` on a page. So the BUILD writes the
-   directive: `%%MIDI program N` after the K: line and after each body V:
-   line, `chordprog` and `bassprog` after K: in the chords' sound
+   directive: `%%MIDI program N` after the K: line (the tune's sound) and
+   after each body V: line whose voice has a sound of its own, `chordprog` and `bassprog` after K: in the chords' sound
    (`musicFences.sounds.directiveRule`). The emitted text reaches the site in
    the manifest, after Quartz has read the page, so the directive survives.
 3a. **A rhythm on a percussion clef** (`musicFences.sounds.percussion`, ruling
-   305.8) plays on a wood block unless the teacher names a sound. abcjs puts
+   305.8) plays on a wood block unless the teacher names a sound for it. abcjs puts
    such a clef on a drum kit of its own (program 128), where a note on the
    middle line is a short whistle and which no site carries. So once a tune is
    drawn, each voice on that clef with no program of its own is given one, IN
@@ -4623,8 +4620,14 @@ download one stops, by #674's pattern. The contract is
    which sounds are needed and by the loader before it plays. The two copies
    of that function are compared by `scripts/test_music.py`: were they to
    differ, a press would ask for a sound the site does not carry. Every line
-   of the staff plays the one sound. A tune whose `% sound:` is named plays
-   its rhythm in that sound too; `% sound V:2:` gives the rhythm its own.
+   of the staff plays the one sound. A drum part beside a melody keeps the
+   wood block when only the tune's `% sound:` is named; `% sound V:2:` gives
+   it a sound of its own, and a tune that is only a drum part plays in the
+   tune's (ruling 318.8). `percussionPlaysOn` tells the two apart by where
+   abcjs put the program: the tune's in the tune's own settings, a voice's in
+   the voice. That is why the build no longer writes the tune's sound after a
+   voice's line, which abcjs never needed. A drum part is a voice that BEGINS
+   on the clef: a melody that changes to it keeps the tune's named sound.
    A voice with no sound named that changes to the clef part of the way through
    stays on the drum kit and is drawn with no Play button (`music.can_play`).
    Rejected: writing `%%MIDI program 115` into the text, as `% sound:` does,
@@ -4853,6 +4856,50 @@ model that opens by itself when it is small (ruling 305.5 withdrew it);
 allowing `blob:` workers in the site's policy for packed files.
 
 **Known limits** are `modelFences.knownLimits`.
+
+## Circuits students can try (#487, v2.0.0)
+
+A teacher writes a ` ```circuit ` fence naming a circuit file, and students
+get a card whose button opens that circuit in a simulator the class website
+carries itself. `scripts/circuits.py` does everything that can fail; the
+contract is `contracts/shared-rules.json` → `circuitFences`.
+
+1. **Which pages, which fences**: GeoGebra's and PhET's rule, unchanged
+   (`figures.pages_students_see`, `markdown_code.fenced_blocks_the_site_shows`).
+2. **The file** is looked for beside the page, then from the top of the course
+   folder, then in Media (`geogebra.find_in_content`), and is put on the site
+   under a name made from what it holds, never the teacher's.
+3. **It is checked before it is published** (`circuit_problem`). The simulator
+   leaves out a part it does not know and says nothing, so each part is held
+   against `parts.json`, the list `scripts/circuit_engine.py` reads from the
+   simulator's own source. All of the simulator's own 1,173 example circuits
+   pass.
+4. **A block that cannot be shown** stays a code block and is a Circuit row on
+   the Problems tab, with ruling 306's parts apart (`problem_parts`): a short
+   name, a title, a place, a cause when there is one, and what to do. A
+   picture that cannot be used is a problem too, and the circuit still shows.
+5. **Nothing here stops a build** and nothing is downloaded.
+
+**The simulator** is made by `scripts/circuit_engine.py` from CircuitJS1's
+source at one commit, on both platforms: each change is made exactly once or
+the recipe refuses and writes nothing. It takes out the commands that sent a
+circuit off the class website, so those cannot come back unseen when the pin
+moves: a file still naming one of `NEVER_SERVED` is refused too. **To move the
+pin**: change `VERSION`, `TARBALL_SHA256`, `COPY_SHA256` and `CHANGED_ON`, the
+pin in `contracts/toolchain.json`, the Dockerfile, `fetch-runtime.ps1`,
+`website/site.json` and `support/circuits/spare-copy.txt` (the copy Plantoir
+hands on is made again: RELEASING.md), then run `test_circuit_engine.py` with
+`PLANTOIR_CIRCUITJS_SOURCE` and `PLANTOIR_CIRCUITJS_MODULES` set.
+
+**A circuit file is somebody else's text.** A circuit can bring parts of its
+own, and the simulator wrote their names into a menu as HTML: a file named so
+ran a script in the course's page at one right click (tried in Chromium and
+WebKit, 2026-12-28). The recipe makes the name text. When the pin moves, look
+again at every `innerHTML` in the source that takes a name from a file. The
+build cannot be the guard, since a student opens files of their own too.
+
+**Why TypeScript's version and not the older one:** the older is a 4.6 MB
+program that writes inline scripts, which a published site's policy refuses.
 
 ## Self-check quizzes: what the build does (#563, v1.8.0)
 
@@ -5118,6 +5165,82 @@ like the one at the output root, is the build's ONE reading of the settings
 (`BuildSettings`), not a fresh copy of the file: [08 → "One build reads the
 settings once (#999)"](08-course-config-reference.md#one-build-reads-the-settings-once-999).
 
+### A site serves its own fonts (#566)
+
+No page of a built site asks Google for a font. Until 2026-12-31 every page
+linked `fonts.googleapis.com/css2`, whose stylesheet named faces on
+`fonts.gstatic.com`. The rule, the words and the cases are
+`contracts/shared-rules.json` → `siteFonts`; the owner's rulings are on #566
+(2026-11-13: a font not on Plantoir's list is downloaded once at build and
+put in the site) and 313.22 (2026-12-30: do it in v2.0.0).
+
+**What the build does.** `build_site.install_site_fonts`, in the ALWAYS
+section, reads the three names out of the section's own `quartz.config.ts`
+and hands them to `scripts/site_fonts.py`, which writes
+`quartz/static/fonts/fonts.css` with each font's faces and licence in a
+folder beside it, and removes what an earlier choice left. `patches/Head.tsx`
+links that stylesheet on every page, relative to the page and
+`spa-preserve`, as KaTeX's is (#494), so it is found under a sub-path, on a
+second host, in a folder publish and by the print frame. `Head.tsx` is copied
+into the section on every build, so an existing folder stops asking Google at
+its next build with no full rebuild. When all three fonts are the device's
+own the stylesheet is empty but there: every page links it.
+
+**Where the faces come from.** `support/webfonts/` holds the 18 fonts the
+apps and `setup.sh` offer and Quartz's own two defaults (Schibsted Grotesk
+and Source Sans Pro, which a course whose settings name no fonts is set in):
+270 WOFF2 files, 6,261,320 bytes, each named by its own SHA-256 and pinned,
+with the stylesheets and licences, in `webfonts.json`. `support/` is copied
+into the image by the Dockerfile and beside the Windows app by
+`Plantoir.csproj`, so neither platform downloads anything for them. They are
+made on purpose by `support/webfonts/make_webfonts.py`, never by a build. A
+site carries only its own fonts' files.
+
+**Why the pages look the same.** Each role's stylesheet is the `@font-face`
+blocks Google gives for the exact request Quartz made for that role, with
+only the address changed: same family, weights, styles, `display=swap` and
+`unicode-range`. Google serves different files to different browsers. The ones
+carried are those it serves to Windows, the only set that keeps the hinting
+Windows draws small text with; a Mac ignores hinting (measured 2026-12-31:
+238 files and 5,541,344 bytes for Safari, 5,900,824 for Windows, over the 18
+fonts in all three roles; the stylesheets are the same but for the
+addresses). Google also answers some requests, and not others a minute later,
+with files cut for that one request (`/l/font?kit=…`); the maker asks again
+until it is given the plain ones, and two runs then agree byte for byte.
+
+**A font a teacher typed** is asked of Google by the build, once, and kept in
+`.font-cache` beside the course's built sites (as `.figure-cache` is), shared
+by its sections. A kept file is checked against its name before it is used,
+and a face whose length is not the one in its own header (cut short in
+transit) is never kept. **Its licence text comes with it**, from
+`raw.githubusercontent.com/google/fonts` (`ofl/<font>/OFL.txt`, then
+`apache/…/LICENSE.txt`, then `ufl/…/UFL.txt`), is kept beside the faces and
+goes into the site with them: the Open Font License allows a copy only with
+the licence, and Google takes the licence out of the font files themselves.
+A font whose licence cannot be had counts as not downloaded.
+
+**One limit for all of a build's downloads: 20 seconds**
+(`mostSecondsForAllFonts`). Where a network drops the requests without an
+answer, each would otherwise run to its own 15 seconds, for every font and
+every address of a host, on every build. Three typed fonts came in about 1
+second (2026-12-31), so 20 leaves room for a slow connection; what one build
+kept, the next does not ask for again.
+
+Offline before it was ever downloaded, or a name Google does not have: the
+site uses each device's own font, one build line says so
+(`siteFonts.words`), and the next build tries again. No build ever stops over
+a font.
+
+**Rejected.** *Quartz's `cdnCaching: false`*: it asks Google on every build
+and writes absolute addresses on one host. *The TrueType files in
+`support/fonts/`*: Merriweather alone is 4.6 MB there. *Converting at build
+with fontTools*: a new package in both runtimes, and files no browser gets
+today. *A fallback to Google's address*: it would bring the other website
+back on exactly the copies that lack a font.
+
+**Outside this rule:** Quartz's own `CustomOgImages`, when a build asks for
+it, still fetches a font while BUILDING. No page asks for anything.
+
 ### The social sharing card opens only Plantoir's own fonts (#766)
 
 **Why.** Pillow 12.3.0's FreeType decodes WOFF2 fonts with Brotli 1.2.0,
@@ -5166,7 +5289,7 @@ forms, and one exact list is what the three catalogs are pinned to.
 
 **Where else a name comes from.** Neither app writes a name off the list,
 but `setup.sh` does: its font menu's option 8 takes any custom pair, which
-the website loads from Google Fonts and the card has never been able to
+the website carries (#566) and the card has never been able to
 draw (before #766 it fell back to Inter silently). Such a course is told on
 each build, which is correct: the card does not match its website. The
 option stays, because the website does use the font, and since #766 it says

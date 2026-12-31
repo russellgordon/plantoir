@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Scripting;
@@ -22,16 +23,7 @@ internal static class CredentialRequestPanel
         // Under a dialog's title, the one explanation shape (#491 item 3).
         panel.Children.Add(FormBuilders.DialogExplanation(request.Explanation));
 
-        var stepsList = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 4) };
-        for (int i = 0; i < request.Steps.Count; i++)
-        {
-            stepsList.Children.Add(new TextBlock
-            {
-                Text = $"{i + 1}. {request.Steps[i]}",
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
-        panel.Children.Add(stepsList);
+        panel.Children.Add(Steps(request.Steps));
 
         // The link is a link, never an automatic browser tab — and only
         // when there is one (mac parity: `if let linkAddress, !linkTitle
@@ -46,5 +38,20 @@ internal static class CredentialRequestPanel
             });
         }
         return panel;
+    }
+
+    /// <summary>The numbered steps, as every dialog that has them shows them.</summary>
+    public static StackPanel Steps(IReadOnlyList<string> steps)
+    {
+        var stepsList = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 4) };
+        for (int i = 0; i < steps.Count; i++)
+        {
+            stepsList.Children.Add(new TextBlock
+            {
+                Text = $"{i + 1}. {steps[i]}",
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+        return stepsList;
     }
 }

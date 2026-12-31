@@ -1177,21 +1177,6 @@
       {
         "expectLink" : "",
         "expectSecret" : false,
-        "name" : "teacherSurname"
-      },
-      {
-        "expectLink" : "",
-        "expectSecret" : false,
-        "name" : "siteName"
-      },
-      {
-        "expectLink" : "",
-        "expectSecret" : false,
-        "name" : "siteNameConflict"
-      },
-      {
-        "expectLink" : "",
-        "expectSecret" : false,
         "name" : "repositoryNameConflict"
       },
       {
@@ -1207,9 +1192,9 @@
     ],
     "everyRequestNote" : "An account ID is not a secret and is shown as it is typed; a token is, and is not. Getting that backwards either puts a live credential on a screen a class can see, or hides a code the teacher needs to check they pasted correctly.",
     "expiryAdviceIsLoadBearing" : "Both token steps tell the teacher to set an expiry past the end of the school year. Netlify's box starts at 7 DAYS, and an expired token does not announce itself - publishing simply stops working weeks later, which is diagnosed as the app breaking. Cloudflare's TTL is the same trap. The Cloudflare steps also require choosing 'Include' and the teacher's own account under 'Account Resources': a token that names no account cannot publish, and what comes back does not mention accounts at all.",
-    "matchedOnWordsNotWholeLine" : "The two launchers word these prompts slightly differently and are free to keep doing so, so the match is on the words that NAME the credential — 'netlify token', 'cloudflare token', 'cloudflare account id' — not on the whole line.",
-    "note" : "Which launcher prompt is a request for a publishing credential, and which one it is. Authored rather than read out of the code, because this is the half that must fail when the matching changes: a prompt that stops being recognised does not crash anything — the teacher simply gets the old one-line question back and no way to answer it.",
-    "theHelpVariantIsNeverMatched" : "cloudflareAccountIDHelp carries the SAME steps and link as cloudflareAccountID and differs only in why it is asking, so it must never be returned by the prompt matching: it is opened by a teacher pressing a button beside the Account ID field in Course Settings or the new-course wizard, possibly before any token exists, so it must not talk about 'the token you just made'. Both apps should share one list of steps between the two rather than copying it, because the steps are the half that must not drift.",
+    "matchedOnWordsNotWholeLine" : "For questions typed by hand only: the two launchers word these prompts slightly differently and are free to keep doing so, so a script that answers one looks for the words that NAME it, not the whole line.",
+    "note" : "Each question the launchers and deploy.py ask for a credential, a name or an address, as its words begin, and which request it is. For the scripts that answer questions typed by hand in Terminal: verify-deploy.sh, verify-deploy.ps1 and the tests of both. An app does NOT match on these words (#1019): a script run by an app names its question (scriptQuestions), and the app opens the sheet of that name. expectRequest is the question's id there; empty for a question none of them answers.",
+    "theHelpVariantIsNeverMatched" : "cloudflareAccountIDHelp carries the SAME steps and link as cloudflareAccountID and differs only in why it is asking, so no script's question ever opens it: it is opened by a teacher pressing a button beside the Account ID field in Course Settings or the new-course wizard, possibly before any token exists, so it must not talk about 'the token you just made'. Both apps should share one list of steps between the two rather than copying it, because the steps are the half that must not drift.",
     "whyNoBrowserOpens" : "The launchers used to run `open` (macOS) or `Start-Process` (Windows) on the token page the moment they asked, so a browser tab appeared unasked while the teacher was looking at the app. Reported as disconcerting: an application that takes over the screen reads as something going wrong, not as help. The address is now offered as a link in the dialog and printed in the launcher's own output, and the teacher decides when to follow it. Neither app may open a page on the teacher's behalf here."
   },
   "credentialRequests" : {
@@ -1282,47 +1267,6 @@
         "title" : "Where to find your Account ID"
       },
       {
-        "explanation" : "Your surname is used to create a clear, recognizable web address for your students and families (such as mcv4u-s1-2026-quillfeather), and to prevent naming conflicts with other classes. It is saved on this computer and only asked once.",
-        "fieldLabel" : "Surname",
-        "isSecret" : false,
-        "linkAddress" : "",
-        "linkTitle" : "",
-        "name" : "teacherSurname",
-        "steps" : [
-          "Type your surname below using letters only (for example, “Quillfeather”).",
-          "It will be combined with course codes and the school year to name your class websites."
-        ],
-        "title" : "Teacher Surname"
-      },
-      {
-        "explanation" : "Every website deployed to Netlify (*.netlify.app) or Cloudflare Pages (*.pages.dev) needs a unique web address. On Netlify, this name is shared globally with all users across the world.",
-        "fieldLabel" : "Website address",
-        "isSecret" : false,
-        "linkAddress" : "",
-        "linkTitle" : "",
-        "name" : "siteName",
-        "steps" : [
-          "Standard address (recommended): <course>-s<section>-<year>-<surname> (e.g. mcv4u-s1-2026-quillfeather)",
-          "With school abbreviation: <school>-<course>-s<section>-<year>-<surname> (e.g. jhc-mcv4u-s1-2026-quillfeather)",
-          "Use only lowercase letters, numbers, and hyphens."
-        ],
-        "title" : "Choose a Website Address"
-      },
-      {
-        "explanation" : "That website address is already in use by another site on Netlify. You can add a number suffix or include your school's initials to make it unique.",
-        "fieldLabel" : "Website address",
-        "isSecret" : false,
-        "linkAddress" : "",
-        "linkTitle" : "",
-        "name" : "siteNameConflict",
-        "steps" : [
-          "Add a number suffix (such as -01, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
-          "Use only lowercase letters, numbers, and hyphens."
-        ],
-        "title" : "Website Address Already Taken"
-      },
-      {
         "explanation" : "Colleagues will be asked for this username and a password before the unit plans open. Choose ones made for them, not the password to your own accounts. Plantoir keeps them securely on this {machine}, so you are asked once.",
         "fieldLabel" : "Username",
         "isSecret" : false,
@@ -1357,7 +1301,7 @@
         "name" : "githubToken",
         "steps" : [
           "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
-          "Under “Repository access”, choose “All repositories”.",
+          "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, and GitHub lets a token make repositories only with this choice.",
           "Choose “Generate token”.",
           "Copy the long code GitHub shows you before you leave that page.",
           "Paste it below."
@@ -1373,7 +1317,7 @@
         "name" : "repositoryNameConflict",
         "steps" : [
           "Add a number suffix (such as -2, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
           "Use only lowercase letters, numbers, and hyphens."
         ],
         "title" : "Website Address Already Taken"
@@ -4128,7 +4072,8 @@
         "planFirst" : " Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. ",
         "closingPreview" : "When you are done, preview Section {section} so its Problems tab clears.",
         "closingDeploy" : "When you are done, deploy Section {section} to Cloudflare again so its Problems tab clears.",
-        "closingBoth" : "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears."
+        "closingBoth" : "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears.",
+        "closingDeployAgain" : "When you are done, deploy Section {section} again so its Problems tab clears."
       },
       "fixGreetingIsOneLine" : "A command line cannot carry a newline (Windows starts an npm shim through cmd /k, and the mac's script is one line per command), so rows are numbered on one line (1) … · 2) …) rather than set one per line (plan review, MED 9), and with no semicolon anywhere (replaceInTheMessageWhy).",
       "fixGreetingMustSay" : [
@@ -4145,7 +4090,15 @@
       "deployOnlyKinds" : [
         "filesTooLargeForCloudflare"
       ],
-      "closingWhy" : "A preview clears every problem but Cloudflare's refusal: a preview never runs that check and carries the row unchanged (shared-rules.json -> sectionProblems.deployRefusals.filesTooLargeForCloudflare.carryOver), so only a deploy clears it. closingPreview when every handed row is cleared by a preview, closingDeploy when every one is a deployOnlyKinds row, closingBoth otherwise (717b review M1).",
+      "closingWhy" : "A preview clears every problem but Cloudflare's refusal: a preview never runs that check and carries the row unchanged (shared-rules.json -> sectionProblems.deployRefusals.filesTooLargeForCloudflare.carryOver), so only a deploy clears it. closingPreview when every handed row is cleared by a preview, closingDeploy when every one is a deployOnlyKinds row, closingBoth otherwise (717b review M1). A row of the website check (sectionProblems.kinds whose `from` is check, #1233) is cleared only by a deploy and the check after it, whichever host the section deploys to: with one or more of them closingDeployAgain is used, a deploy building the section and so clearing a preview's rows too; with a deployOnlyKinds row beside them, closingDeploy. The opening's {occasion} is check when every handed row is the website check's.",
+      "closingCases" : [
+        { "kinds" : ["figuresCouldNotBeDrawn"], "closing" : "closingPreview" },
+        { "kinds" : ["filesTooLargeForCloudflare"], "closing" : "closingDeploy" },
+        { "kinds" : ["figuresCouldNotBeDrawn", "filesTooLargeForCloudflare"], "closing" : "closingBoth" },
+        { "kinds" : ["sketchLineNotUnderstood"], "closing" : "closingDeployAgain" },
+        { "kinds" : ["figuresCouldNotBeDrawn", "sketchLineNotUnderstood"], "closing" : "closingDeployAgain" },
+        { "kinds" : ["filesTooLargeForCloudflare", "sketchLineNotUnderstood"], "closing" : "closingDeploy" }
+      ],
       "replaceInTheMessage" : [
         [
           "\"",
@@ -4164,7 +4117,14 @@
         "runnableCodeShownAsPlainCode" : "plantoir-runnable-code",
         "quizzesNotReady" : "plantoir-quizzes",
         "quizzesReadDifferently" : "plantoir-quizzes",
-        "printPdfNotFound" : "plantoir-printing"
+        "printPdfNotFound" : "plantoir-printing",
+        "sketchNotOpenOnTheWebsite" : "plantoir-math-graphs",
+        "sketchLineNotUnderstood" : "plantoir-math-graphs",
+        "diagramNotDrawnOnTheWebsite" : "plantoir-math-graphs",
+        "graphNotDrawnOnTheWebsite" : "plantoir-math-graphs",
+        "mathematicsNotShownOnTheWebsite" : "plantoir-math-graphs",
+        "codeNotStartedOnTheWebsite" : "plantoir-runnable-code",
+        "questionNotAnsweredOnTheWebsite" : "plantoir-quizzes"
       },
       "otherwiseSkill" : "plantoir-page-authoring",
       "skillForKindWhy" : "Each skill is one of the guidance skills the app writes into the working folder (support/agent_guidance/skills). Figures and GeoGebra sketches are plantoir-math-graphs, which knows what this site can draw; Swift and runnable code plantoir-runnable-code; self-check questions plantoir-quizzes; a handout plantoir-printing; everything else - links, page settings, a front page, the curriculum map, a file too large - plantoir-page-authoring, which the others defer to.",
@@ -10348,6 +10308,16 @@
       "settings" : "The app types the answers the teacher already chose: the script prints the line and reads the answer.",
       "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
     },
+    "alreadyHeld" : "A row with `alreadyHeld` may be asked when the app holds its answer from a sheet the teacher has already filled in. The app then types it, once, and shows nothing. Each place a deploy goes to is a run of its own, so an answer is typed once at each place that asks. Asked again in the same run, or with nothing held, the teacher is asked in the sheet its row names; a row that names none for that moment is a question with no sheet (deployWithNoSheet). The script does not know the difference.",
+    "deployWithNoSheet" : {
+      "rule" : "Rulings 317 and 318.4 (Russell, 2026-12-30): a DEPLOY that reaches a question the app has no sheet for is stopped, and never waits: an id with no row here, a row nobody answers, or teacherSurname with nothing held, because the last name is asked only before a deploy starts (ruling 318.1). Under the task's title and `title`, the teacher reads `says`, a paragraph each, and the details stay closed (shared-rules.json -> taskDetails.show). A share of unit plans that reaches such a question is stopped too, and ends as a share that failed with no known cause, in the words that has already (shared-rules.json -> unitPlanning.share.oneSheet.failed). A preview is stopped too, and ends as any failed preview does: it has no words of its own for this. A scheduled deploy, or any deploy with no window, keeps assist-wording.json -> wording.deployNeedsAnAnswer.",
+      "title" : "Something went wrong",
+      "says" : [
+        "The deploy stopped at a question that Plantoir could not show you.",
+        "This is most likely a fault in Plantoir, not something you did.",
+        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"
+      ]
+    },
     "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
     "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
     "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
@@ -10453,7 +10423,8 @@
           "course"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Choose a password for these unit plans (8 to 64 characters)"
+        "asks" : "Choose a password for these unit plans (8 to 64 characters)",
+        "alreadyHeld" : "Typed in the same step as the username (shared-rules.json -> unitPlanning.share.usernameAndPassword). Asked again, that step opens again."
       },
       {
         "id" : "unitPlanLists",
@@ -10473,7 +10444,8 @@
         ],
         "facts" : [],
         "answeredBy" : "sheet",
-        "asks" : "First time setup... what is your last name? (letters only)"
+        "asks" : "First time setup... what is your last name? (letters only)",
+        "alreadyHeld" : "Typed at Deploy, when none is saved, in the website address sheet or in one of its own (shared-rules.json -> websiteAddress.lastName, lastNameOnly), or in a step of the sheet for sharing unit plans (unitPlanning.share.lastNameStep). No sheet asks it once a run has started: with nothing held it is deployWithNoSheet."
       },
       {
         "id" : "siteName",
@@ -10484,7 +10456,8 @@
           "suggested"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Enter Netlify site name [<suggested>]"
+        "asks" : "Enter Netlify site name [<suggested>]",
+        "alreadyHeld" : "Chosen in the website address sheet at Deploy. With nothing held, the website on record was deleted at Netlify, and the sheet is websiteDeleted (shared-rules.json -> websiteAddress.duringADeploy)."
       },
       {
         "id" : "siteNameConflict",

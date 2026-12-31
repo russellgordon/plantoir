@@ -923,6 +923,11 @@ public static class ActivityTrail
         /// </summary>
         PreviewPageOpenedInBrowser,
         /// <summary>
+        /// Section ▸ Draw a Circuit (#487) put the drawing page where the
+        /// preview's page was: the course and section, nothing of the circuit.
+        /// </summary>
+        OpenedThePageForDrawingACircuit,
+        /// <summary>
         /// Plantoir asked before adding its section to a teacher's own
         /// AGENTS.md or CLAUDE.md at the working folder's root (#496): the
         /// file's NAME and the answer, added or not now.
@@ -1046,6 +1051,12 @@ public static class ActivityTrail
         /// the teacher gave the alert (Show, the repair, or Not Now).
         /// </summary>
         ProblemsChanged,
+        /// <summary>
+        /// A check of a deployed class website ended (#1233): why it began, how
+        /// it ended, counts and kinds, never a page or an address
+        /// (<see cref="Plantoir.Core.Models.WebsiteCheckRules.TrailLine"/>).
+        /// </summary>
+        WebsiteChecked,
         /// <summary>
         /// Fix with Claude… or Fix with Codex… on a section's Problems tab
         /// opened its door (#736, the mac's #717 part two): which assistant,
@@ -1391,6 +1402,7 @@ public static class ActivityTrail
         Event.DeployRefusedForTheCloudflareAccountId => "deploy refused for the Cloudflare Account ID",
         Event.PlantoirHelpOpened => "opened Plantoir Help",
         Event.PreviewPageOpenedInBrowser => "preview page opened in the web browser",
+        Event.OpenedThePageForDrawingACircuit => CircuitDrawing.TrailWords,
         Event.GuidanceFileAskedAbout => "asked before adding guidance to a file",
         Event.GuidanceCouldNotBeWritten => "guidance for assistants could not be written",
         Event.PreviewStartedAtThePageLastViewed => "preview started at the page last viewed",
@@ -1408,6 +1420,7 @@ public static class ActivityTrail
         Event.SwiftGotReady => "Swift got ready on this computer",
         Event.SwiftCouldNotBeGotReady => "Swift could not be got ready",
         Event.ProblemsChanged => "problems changed",
+        Event.WebsiteChecked => "website checked",
         Event.AskedAnAssistantToFixProblems => "asked an assistant to fix problems",
         Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",
@@ -1622,21 +1635,20 @@ public static class ActivityTrail
             : $" after {(int)elapsed.TotalMinutes}m {elapsed.Seconds}s";
 
     /// <summary>
-    /// Exit 3: a launcher run with <c>--non-interactive</c> reached a question
-    /// and refused rather than wait for an answer nobody could give
-    /// (<c>activityTrail.mustRecord</c> → "task finished" → <c>why</c>, #378).
-    /// The headless path always runs its launchers that way.
+    /// A run that ended at a question there was no answer for: a launcher that
+    /// refused at it (exit 3, <c>activityTrail.mustRecord</c> → "task finished"
+    /// → <c>why</c>, #378), or one the app ended there (#1019). The headless
+    /// path always runs its launchers with <c>--non-interactive</c>.
     /// </summary>
-    public const string StoppedAtAQuestionNobodyCouldAnswer = "stopped at a question nobody was there to answer (exit 3)";
+    public static string StoppedAtAQuestionNobodyCouldAnswer(int exitCode) =>
+        $"stopped at a question nobody was there to answer (exit {exitCode})";
 
     /// <summary>A headless run whose caller stopped waiting for it (the assistant's call was cancelled): the launcher was ended part way.</summary>
     public const string StoppedBeforeItFinished = "stopped before it finished";
 
-    /// <summary>The outcome of a headless run that exited: exit 3 in its own words, any other exit in the window's.</summary>
+    /// <summary>The outcome of a headless run that exited, in the window's words.</summary>
     public static string HeadlessOutcome(int exitCode) =>
-        exitCode == 3
-            ? StoppedAtAQuestionNobodyCouldAnswer
-            : ScriptRunner.FinishedOutcome(exitCode, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false);
+        ScriptRunner.FinishedOutcome(exitCode, wasStoppedByUser: false, wasCancelled: false, wasClosedForADeploy: false);
 
     /// <summary>
     /// The course and section a launcher's arguments name: every launcher

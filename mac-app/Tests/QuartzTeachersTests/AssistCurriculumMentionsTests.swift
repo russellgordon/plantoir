@@ -298,7 +298,7 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             arguments: ["course": "ICS3U", "section": 1, "page": "Debugging", "codes": "A2.2"]
         ))
         XCTAssertFalse(outcome.shouldContinue)
-        XCTAssertTrue(outcome.summary.contains("Added 1 curriculum expectation to “Debugging”."))
+        XCTAssertTrue(outcome.summary.contains("Added 1 curriculum expectation to “Debugging”: "))
 
         let text: String = self.text(ofPage: "Debugging", in: made.course)
         let start: String.Index = try XCTUnwrap(text.range(of: "%%curriculum-start%%")?.lowerBound)

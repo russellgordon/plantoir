@@ -136,6 +136,7 @@ final class UndoWriterScanTests: XCTestCase {
     /// why. Paths are under `QuartzTeachers/`.
     static let allowed: [String: (calls: Int, reason: String)] = [
         "App/ProblemReportCommands.swift": (4, "notAStep: a problem report, built and saved outside every course"),
+        "Views/Section/CircuitFilePanels.swift": (3, "notAStep: a file the teacher names and places in the system's save panel, from the circuit simulator (#487), and the temporary copy it came in removed; theirs, as the problem report is"),
         "App/QuartzTeachersApp.swift": (2, "notAStep: the app's own state folder for `--state-dir`, and a debug build's test seam writing what Show in Finder was asked to show into a file the test names, only with --state-dir (#899 U3c, Russell's second ruling of 2026-11-20, night)"),
         "Models/ArchivedCourseSections.swift": (1, "notAStep: `unzip -p` reads an archived course's course_config.json to its output and writes nothing (#1002)"),
         "Models/AgentGuidance.swift": (2, "notAStep: guidance for an outside assistant, written outside every course, as ClaudeCodeLauncher's and AssistantSetUpCentre's entries say (Russell, 2026-12-12 morning, Q-G: not an Undo step; #899 U4d-11)"),
@@ -224,6 +225,9 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/Undo/UndoUITestSeam.swift":(1, "notAStep: a debug build's test seam, only with --state-dir, which edits a page in place as another program racing a swap would (#899 U3c, the real-window test of Russell's ruling of 2026-11-20, night)"),
         "Models/RealWriteRecorder.swift": (4, "notAStep: a debug build's record of what a redirected copy writes itself, only with --state-dir and its own flag, in a file the test names; and the empty start and end markers in the state folder (#985)"),
         "Models/UnitWordRenamer.swift": (3, "notAStep: the unit-word rename record an older version left, outside every course (courses/.internal/renames): cleared once a rename of the word is whole or the record is stale; this version writes none (#899 u7-19, M0), and `recordRenameStarting` writes one only as an older version left it, for the tests"),
+        "Models/WebsiteCheck/WebsiteCheckRecord.swift": (1, "notAStep: what the last website check found (#1233), .website-check.json beside the build's .problems.json in the builds folder, never a page or a setting of the teacher's"),
+        "Models/WebsiteCheck/WebsiteCheckRun.swift": (1, "notAStep: a finished website check hands its record to WebsiteCheckRecord (#1233), as that entry says"),
+        "Models/WebsiteCheck/WebsiteChecks.swift": (1, "notAStep: notes a section's last deploy the first time Plantoir looks at it, through WebsiteCheckRecord (#1233), as that entry says"),
         "Models/WholeCourseRestore.swift": (1, "notAStep: `unzip -Zt` reads a zip's directory and writes nothing; the restore it starts is RestoreSwap's, ONE step in place over the course since u7-5b and for an arrival from Backups since u7-5c"),
         "Models/WorkLeaseFiles.swift": (3, "notAStep: work leases"),
         "Models/WorkLeaseRegistry.swift": (3, "notAStep: work leases"),

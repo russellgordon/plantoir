@@ -139,8 +139,13 @@ public static class PlanTableLayout
     /// rest of it (<paramref name="taken"/>, spacing included) must stay on
     /// screen: Schedule a deploy's facts, and the class dates' form.
     /// </summary>
-    public static double LeftToScroll(double windowHeight, double taken) =>
-        Math.Max(FewestToScroll, MostTall(Math.Min(windowHeight, DialogMaxHeight)) - taken);
+    /// <param name="titleAndButtons">
+    /// The dialog's title, padding, lines and buttons as they are laid out:
+    /// taller than <see cref="TitleAndButtons"/> when a button's label takes a
+    /// second line (#886). Never counted as less than that.
+    /// </param>
+    public static double LeftToScroll(double windowHeight, double taken, double titleAndButtons = TitleAndButtons) =>
+        Math.Max(FewestToScroll, MostTall(Math.Min(windowHeight, DialogMaxHeight) - Math.Max(0, titleAndButtons - TitleAndButtons)) - taken);
 
     /// <summary>The rows a window taller than <see cref="DialogMaxHeight"/> adds to the table.</summary>
     public static int ExtraRows(double windowHeight) =>

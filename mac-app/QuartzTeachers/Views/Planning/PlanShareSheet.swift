@@ -24,11 +24,18 @@ struct PlanShareSheet: View {
     /// from the start of a run to its end. Sheets: "Present a sheet in a
     /// reasonable default size."
     var smallestSize: CGSize {
-        return planRunner.isTheSizeOfTheFiles ? CGSize(width: 900, height: 500) : CGSize(width: 520, height: 320)
+        return planRunner.isTheSizeOfTheFiles ? CGSize(width: 900, height: 500) : sizeWithoutTheFiles
     }
 
     var idealSize: CGSize {
-        return planRunner.isTheSizeOfTheFiles ? CGSize(width: 1040, height: 580) : CGSize(width: 520, height: 320)
+        return planRunner.isTheSizeOfTheFiles ? CGSize(width: 1040, height: 580) : sizeWithoutTheFiles
+    }
+
+    /// A Change Password has the two boxes, and room for what is wrong with a
+    /// password.
+    var sizeWithoutTheFiles: CGSize {
+        let asksForAPassword: Bool = CourseActivity.PlanWork.of(planRunner.choice) == .changingPassword
+        return CGSize(width: 520, height: asksForAPassword ? 400 : 320)
     }
 
     /// Only the last step may be closed by the system. Its Done takes Return
@@ -42,6 +49,10 @@ struct PlanShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             switch planRunner.step {
+            case .lastName:
+                PlanShareLastNameStep(planRunner: planRunner)
+            case .usernameAndPassword:
+                PlanShareUsernameAndPasswordStep(planRunner: planRunner)
             case .working:
                 PlanShareWorkingStep(planRunner: planRunner, isShowingDetails: $isShowingDetails)
             case .credential:
@@ -82,8 +93,6 @@ struct PlanShareSheet: View {
                         }
                     )
                 }
-            case .plainQuestion:
-                PlanSharePlainQuestionStep(planRunner: planRunner)
             case .newPasswordQuestion:
                 PlanShareQuestionStep(
                     question: PlanSharing.newPasswordQuestion(earlierYearShared: planRunner.earlierYearShared),
@@ -108,7 +117,7 @@ struct PlanShareSheet: View {
             minHeight: smallestSize.height, idealHeight: idealSize.height, maxHeight: .infinity
         )
         .interactiveDismissDisabled(hasItsOwnCancel)
-        .onChange(of: planRunner.runner.pendingQuestion, initial: true) {
+        .onChange(of: planRunner.runner.pendingNamedQuestion, initial: true) {
             planRunner.beginTheAnswer()
         }
         .onChange(of: planRunner.step, initial: true) {
@@ -125,6 +134,10 @@ struct PlanShareSheet: View {
             return
         }
         switch planRunner.step {
+        case .lastName:
+            PlanShareAnnouncer.say(PlanShareAnswersWording.lastNameHeading)
+        case .usernameAndPassword:
+            PlanShareAnnouncer.say(PlanShareAnswersWording.heading)
         case .working:
             break
         case .credential:
@@ -133,8 +146,6 @@ struct PlanShareSheet: View {
             PlanShareAnnouncer.say(PlanSharingWording.listsSheetTitle)
         case .passwordQuestion:
             PlanShareAnnouncer.say(PlanSharingWording.crawlerWarningTitle)
-        case .plainQuestion:
-            PlanShareAnnouncer.say(planRunner.runner.pendingQuestion)
         case .newPasswordQuestion:
             PlanShareAnnouncer.say(PlanSharingWording.newPasswordSavedTitle)
         case .result:

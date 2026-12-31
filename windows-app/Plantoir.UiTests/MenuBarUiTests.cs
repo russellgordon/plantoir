@@ -576,6 +576,8 @@ public class SectionAndClassesUiTests
         var section = MenuBar.Open(app, "Section", "sectionRemoveSection");
         Assert.Equal("Remove Section", section["sectionRemoveSection"].Name);
         Assert.Equal("Remove Scheduled Deploy", section["sectionCancelScheduledDeploy"].Name);
+        Assert.Equal("Check Website", section["sectionCheckWebsite"].Name);
+        Assert.False(section["sectionCheckWebsite"].IsEnabled, "Section > Check Website was live with no website");
         Assert.Equal("Change Deploy Time…", section["sectionChangeDeployTime"].Name);
         Assert.False(section["sectionChangeDeployTime"].IsEnabled, "Section > Change Deploy Time… was live with no deploy scheduled");
         MenuBar.Close();

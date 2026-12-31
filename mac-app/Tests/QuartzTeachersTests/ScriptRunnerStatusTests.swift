@@ -92,43 +92,10 @@ final class ScriptRunnerStatusTests: XCTestCase {
     }
 
     @MainActor
-    func testDefaultAnswerMovesOutOfTheQuestion() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Enter Netlify site name [ics3u-s3-2026-gordon]:")
-        XCTAssertEqual(asked.question, "Enter Netlify site name:")
-        XCTAssertEqual(asked.suggestedAnswer, "ics3u-s3-2026-gordon")
-    }
-
-    @MainActor
-    func testLabelledDefaultAnswerMovesOutOfTheQuestion() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Your name [Default: Russell Gordon]:")
-        XCTAssertEqual(asked.question, "Your name:")
-        XCTAssertEqual(asked.suggestedAnswer, "Russell Gordon")
-    }
-
-    @MainActor
-    func testRetryPromptDropsTheTypistsEscapeHatch() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Choose a different Netlify site name (or 'q' to cancel) [ics3u-s3-2026-gordon-01]:")
-        XCTAssertEqual(asked.question, "Choose a different Netlify site name:")
-        XCTAssertEqual(asked.suggestedAnswer, "ics3u-s3-2026-gordon-01")
-    }
-
-    @MainActor
-    func testTheScriptsOwnCancelKeyIsRemembered() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Choose a different Netlify site name (or 'q' to cancel) [ics3u-s3-2026-gordon-01]:")
-        XCTAssertEqual(asked.cancelToken, "q", "The key the script accepts must survive being hidden from the wording")
-    }
-
-    @MainActor
-    func testNoCancelKeyWhenTheScriptOffersNone() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Enter your Netlify access token:")
-        XCTAssertEqual(asked.cancelToken, "")
-    }
-
-    @MainActor
     func testCancellingWithoutAWayOutStopsTheTask() {
         let runner: ScriptRunner = ScriptRunner()
-        runner.isAwaitingInput = true
-        runner.pendingCancelToken = ""
+        runner.receiveOutput("PLANTOIR_QUESTION: netlifyToken {}\r\n")
+        XCTAssertTrue(runner.isAwaitingInput)
         runner.cancelPendingQuestion()
         XCTAssertFalse(runner.isAwaitingInput)
         XCTAssertTrue(runner.wasCancelled, "Cancel must always mean the task stops")
@@ -146,91 +113,18 @@ final class ScriptRunnerStatusTests: XCTestCase {
     @MainActor
     func testCancellingMarksTheTaskAsCancelled() {
         let runner: ScriptRunner = ScriptRunner()
-        runner.isAwaitingInput = true
-        runner.pendingCancelToken = "q"
+        runner.receiveOutput("PLANTOIR_QUESTION: siteNameConflict {}\r\n")
         runner.cancelPendingQuestion()
         XCTAssertTrue(runner.wasCancelled)
         XCTAssertFalse(runner.isAwaitingInput)
     }
 
     @MainActor
-    func testInformativeParentheticalsSurvive() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Overwrite the existing folder (y/n)?")
-        XCTAssertEqual(asked.question, "Overwrite the existing folder (y/n)?")
-    }
-
-    @MainActor
-    func testChoicesStayInTheQuestion() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Continue? [Y/n]")
-        XCTAssertEqual(asked.question, "Continue? [Y/n]")
-        XCTAssertEqual(asked.suggestedAnswer, "")
-    }
-
-    @MainActor
-    func testQuestionWithoutADefaultIsUnchanged() {
-        let asked = ScriptRunner.separateDefaultAnswer(from: "Enter your Netlify access token:")
-        XCTAssertEqual(asked.question, "Enter your Netlify access token:")
-        XCTAssertEqual(asked.suggestedAnswer, "")
-    }
-
-    @MainActor
-    func testQuestionShapesAreRecognised() {
-        XCTAssertTrue(ScriptRunner.looksLikeQuestion("Enter Netlify site name [ics3u-s1-2026-gordon]:"))
-        XCTAssertTrue(ScriptRunner.looksLikeQuestion("Install the Example Course now? (y/n) [Default: n]"))
-        XCTAssertTrue(ScriptRunner.looksLikeQuestion(">"))
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion("Emitting files"))
-        XCTAssertFalse(ScriptRunner.looksLikeQuestion("Uploaded 42 files"))
-    }
-
-    @MainActor
     func testSendingAnAnswerClearsTheQuestion() {
         let runner: ScriptRunner = ScriptRunner()
-        runner.isAwaitingInput = true
-        runner.pendingQuestion = "Enter Netlify site name:"
+        runner.receiveOutput("PLANTOIR_QUESTION: siteName {}\r\n")
         runner.send(line: "my-site")
         XCTAssertFalse(runner.isAwaitingInput, "Answering should dismiss the question")
-    }
-
-    @MainActor
-    func testNewOutputMeansTheScriptIsNoLongerWaiting() {
-        let runner: ScriptRunner = ScriptRunner()
-        runner.isRunning = true
-        runner.isAwaitingInput = true
-        runner.receiveOutput("Uploading your pages\n")
-        XCTAssertFalse(runner.isAwaitingInput, "Fresh output means it is working again")
-    }
-
-    @MainActor
-    func testStalledPromptIsDetectedOnlyWhenQuietAndPromptShaped() {
-        let runner: ScriptRunner = ScriptRunner()
-        runner.isRunning = true
-        runner.receiveOutput( "Paste Netlify token: ")
-
-        // Fresh output: not yet a stall.
-        runner.lastOutputAt = Date()
-        XCTAssertFalse(runner.mayBeWaitingForInput(asOf: Date()))
-
-        // Quiet for five seconds at a prompt-shaped line: stall.
-        runner.lastOutputAt = Date(timeIntervalSinceNow: -5)
-        XCTAssertTrue(runner.mayBeWaitingForInput(asOf: Date()))
-
-        // Quiet but mid-build (no prompt shape): not a stall.
-        runner.receiveOutput( "\nEmitting files")
-        runner.lastOutputAt = Date(timeIntervalSinceNow: -5)
-        XCTAssertFalse(runner.mayBeWaitingForInput(asOf: Date()))
-
-        // Not running: never a stall.
-        runner.isRunning = false
-        XCTAssertFalse(runner.mayBeWaitingForInput(asOf: Date()))
-    }
-
-    @MainActor
-    func testDefaultAnswerPromptCountsAsPromptShape() {
-        let runner: ScriptRunner = ScriptRunner()
-        runner.isRunning = true
-        runner.receiveOutput( "Install the Example Course now? (y/n) [Default: n]")
-        runner.lastOutputAt = Date(timeIntervalSinceNow: -5)
-        XCTAssertTrue(runner.mayBeWaitingForInput(asOf: Date()))
     }
 }
 

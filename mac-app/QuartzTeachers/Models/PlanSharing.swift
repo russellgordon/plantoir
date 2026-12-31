@@ -671,12 +671,6 @@ nonisolated struct PlanShareLists: Equatable {
     static let documentMarker: String = "PLANTOIR_PLAN_LISTS_DOCUMENT:"
     static let endMarker: String = "PLANTOIR_PLAN_LISTS_END:"
 
-    /// The questions the lists come before, without their [y/N] (the
-    /// console's question reader takes that off): an open share's, and a
-    /// protected share's.
-    static let question: String = "Share these files with anyone who has the address?"
-    static let questionProtected: String = "Share these files with anyone who has the address and the password?"
-
     /// The school year whose marker holds the teacher's choices.
     var year: Int = 0
     var isProtected: Bool = false
@@ -731,13 +725,6 @@ nonisolated struct PlanShareLists: Equatable {
             }
         }
         return lists
-    }
-
-    /// Whether a question the console asks is the share's question, which
-    /// is answered only in the two tables' sheet (fix review H1).
-    static func isTheListsQuestion(_ question: String) -> Bool {
-        let trimmed: String = question.trimmingCharacters(in: .whitespaces)
-        return trimmed.hasPrefix(PlanShareLists.question) || trimmed.hasPrefix(PlanShareLists.questionProtected)
     }
 }
 

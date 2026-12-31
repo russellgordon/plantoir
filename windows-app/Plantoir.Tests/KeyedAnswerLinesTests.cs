@@ -107,6 +107,21 @@ public class KeyedAnswerLinesTests
         ("ReDatingPublishedNothing", "Nothing was published or hidden, so students see no change until you deploy."),
         ("AskBeforeGoingAhead", "Nothing has been changed. Show this to the teacher and ask before going ahead."),
         ("MovesToADayWithItsClass", null),
+        ("NoSuchSection", " has no Section "),
+        ("NoPageCalled", " is called “"),
+        ("AlreadyPointsAt", "” already points at "),
+        ("ExpectationsAlreadyThere", "Already there, left alone: "),
+        ("AddedExpectations", null),
+        ("CreatedClassPages", null),
+        ("PagesArePublished", null),
+        ("PublishedThePage", null),
+        ("ThePageIsNowHidden", "” is now hidden."),
+        ("SectionRestoreNothingToPutBack", "This conversation hasn't changed anything yet, so there is nothing to put back."),
+        ("SectionRestoreNoWorkingFolder", "Plantoir cannot find the working folder these courses live in."),
+        ("SectionRestoreBannerTitle", "This conversation has changed Section "),
+        ("SectionRestoreBannerDetail", "A copy from before it started is saved."),
+        ("SectionRestoreDone", " back to how it was when this conversation started."),
+        ("SectionRestoreEditUndoTakesItBack", "To take this back, choose Edit > Undo."),
     };
 
     /// <summary>A line of the slice is read from its member, and its words are typed in none of these files.</summary>
@@ -161,6 +176,8 @@ public class KeyedAnswerLinesTests
         string assist = Path.Combine(WindowsApp, "Plantoir.Core", "Assist");
         return Directory.EnumerateFiles(assist, "*Plan.cs")
             .Concat(Directory.EnumerateFiles(assist, "AssistWorkspace*.cs"))
+            .Append(Path.Combine(assist, "AssistSectionRestore.cs"))
+            .Append(Path.Combine(assist, "AssistChangedPages.cs"))
             .Select(file => Path.GetRelativePath(WindowsApp, file).Replace('\\', '/'))
             .Append(Tools).ToList();
     }

@@ -2550,69 +2550,81 @@
     "none": "The steps fold down in the Deploying pane; no dialog opens."
    }
   },
-  "teacherSurnameSheetTitle": {
-   "label": "Teacher Surname",
+  "lastNameSheetTitle": {
+   "label": "Enter Your Last Name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[4].title"
+    "say": "shared-rules#websiteAddress.words.lastNameOnlyTitle"
    },
    "windows": {
-    "label": "Teacher Surname",
-    "say": "app-rules#credentialRequests.requests[4].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Enter Your Last Name",
+    "say": "shared-rules#websiteAddress.words.lastNameOnlyTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
-  "teacherSurnameSheetSurnameField": {
-   "label": "Surname",
+  "websiteAddressSheetLastNameField": {
+   "label": "Last name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[4].fieldLabel"
+    "say": "shared-rules#websiteAddress.words.lastNameLabel"
    },
    "windows": {
-    "label": "Surname",
-    "say": "app-rules#credentialRequests.requests[4].fieldLabel",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
-   }
-  },
-  "websiteAddressSheetTitle": {
-   "label": "Choose a Website Address",
-   "mac": {
-    "say": "app-rules#credentialRequests.requests[5].title"
-   },
-   "windows": {
-    "label": "Choose a Website Address",
-    "say": "app-rules#credentialRequests.requests[5].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Last name",
+    "say": "shared-rules#websiteAddress.words.lastNameLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "websiteAddressSheetAddressField": {
    "label": "Website address",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[5].fieldLabel"
+    "say": "shared-rules#websiteAddress.words.addressLabel"
    },
    "windows": {
     "label": "Website address",
-    "say": "app-rules#credentialRequests.requests[5].fieldLabel",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "say": "shared-rules#websiteAddress.words.addressLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
+   }
+  },
+  "websiteAddressSheetDeployButton": {
+   "label": "Deploy",
+   "mac": {
+    "say": "shared-rules#websiteAddress.words.deployButton"
+   },
+   "windows": {
+    "label": "Deploy",
+    "say": "shared-rules#websiteAddress.words.deployButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "websiteAddressTakenSheetTitle": {
-   "label": "Website Address Already Taken",
+   "label": "Choose Another Website Address",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[6].title"
+    "say": "shared-rules#websiteAddress.words.takenTitle"
    },
    "windows": {
-    "label": "Website Address Already Taken",
-    "say": "app-rules#credentialRequests.requests[6].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Choose Another Website Address",
+    "say": "shared-rules#websiteAddress.words.takenTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
-  "credentialSheetContinueButton": {
-   "label": "Continue",
+  "websiteAddressSheetUseButton": {
+   "label": "Use This Address",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift"
+    "say": "shared-rules#websiteAddress.words.useButton"
    },
    "windows": {
-    "label": "Continue",
-    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml.cs"
+    "label": "Use This Address",
+    "say": "shared-rules#websiteAddress.words.useButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
+   }
+  },
+  "websiteAddressSheetStopButton": {
+   "label": "Stop Deploying",
+   "mac": {
+    "say": "shared-rules#websiteAddress.words.stopButton"
+   },
+   "windows": {
+    "label": "Stop Deploying",
+    "say": "shared-rules#websiteAddress.words.stopButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "keepACopySheetSchoolYearPopUp": {
@@ -3520,6 +3532,17 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
+  "problemsTabKindCircuit": {
+   "label": "Circuit",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[29].label"
+   },
+   "windows": {
+    "label": "Circuit",
+    "say": "shared-rules#sectionProblems.kinds[29].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
   "problemsTabKindFileTooLarge": {
    "label": "File too large",
    "mac": {
@@ -3540,6 +3563,61 @@
     "label": "3D model",
     "say": "shared-rules#sectionProblems.kinds[18].label",
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindMathematics": {
+   "label": "Mathematics",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[26].label"
+   },
+   "windows": {
+    "label": "Mathematics",
+    "say": "shared-rules#sectionProblems.kinds[26].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindPicture": {
+   "label": "Picture",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[27].label"
+   },
+   "windows": {
+    "label": "Picture",
+    "say": "shared-rules#sectionProblems.kinds[27].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "problemsTabKindVideo": {
+   "label": "Video",
+   "mac": {
+    "say": "shared-rules#sectionProblems.kinds[28].label"
+   },
+   "windows": {
+    "label": "Video",
+    "say": "shared-rules#sectionProblems.kinds[28].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
+  },
+  "websiteCheckCancelButton": {
+   "label": "Cancel",
+   "mac": {
+    "say": "shared-rules#websiteCheck.words.cancel"
+   },
+   "windows": {
+    "label": "Cancel",
+    "say": "shared-rules#websiteCheck.words.cancel",
+    "file": "windows-app/Plantoir.Core/Models/WebsiteCheck/WebsiteCheckWording.cs"
+   }
+  },
+  "websiteCheckDoneButton": {
+   "label": "Done",
+   "mac": {
+    "say": "shared-rules#websiteCheck.words.done"
+   },
+   "windows": {
+    "label": "Done",
+    "say": "shared-rules#websiteCheck.words.done",
+    "file": "windows-app/Plantoir.Core/Models/WebsiteCheck/WebsiteCheckWording.cs"
    }
   },
   "progressViewWhyMightThisTakeAWhileLink": {
@@ -4231,26 +4309,26 @@
     "say": "shared-rules#unitPlanning.share.answerKeysFolder.name"
    }
   },
-  "sharePlanUsernameTitle": {
-   "label": "Choose a Username for These Plans",
+  "sharePlanLastNameTitle": {
+   "label": "Enter Your Last Name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[7].title"
+    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading"
    },
    "windows": {
-    "label": "Choose a Username for These Plans",
-    "say": "app-rules#credentialRequests.requests[7].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Enter Your Last Name",
+    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingSteps.cs"
    }
   },
-  "sharePlanPasswordTitle": {
-   "label": "Choose a Password for These Plans",
+  "sharePlanUsernameAndPasswordTitle": {
+   "label": "Choose a Username and Password for These Plans",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[8].title"
+    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading"
    },
    "windows": {
-    "label": "Choose a Password for These Plans",
-    "say": "app-rules#credentialRequests.requests[8].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Choose a Username and Password for These Plans",
+    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingSteps.cs"
    }
   },
   "sharePlanNotNow": {
@@ -5143,6 +5221,38 @@
     "label": "New date",
     "say": "assist-wording#wording.menuNewDateColumn",
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
+  },
+  "deployToGitHubPages": {
+   "label": "GitHub Pages",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+   },
+   "windows": {
+    "label": "GitHub Pages",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
+  },
+  "addGitHubTokenSheetLink": {
+   "label": "Open GitHub’s token page, filled in",
+   "mac": {
+    "say": "app-rules#credentialRequests.requests[6].linkTitle"
+   },
+   "windows": {
+    "label": "Open GitHub’s token page, filled in",
+    "say": "app-rules#credentialRequests.requests[6].linkTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
+  },
+  "addGitHubTokenSheetTokenField": {
+   "label": "GitHub token",
+   "mac": {
+    "say": "app-rules#credentialRequests.requests[6].fieldLabel"
+   },
+   "windows": {
+    "label": "GitHub token",
+    "say": "app-rules#credentialRequests.requests[6].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   }
  },

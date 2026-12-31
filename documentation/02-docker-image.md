@@ -168,7 +168,9 @@ The image is layered as follows (in order):
    `/tmp`, never baked), so editing any other script never downloads the
    33.5 MB again. What it keeps, the six replacements and the mirror:
    [`/opt/vendor/geogebra`](#optvendorgeogebra-578).
-7. **`npm install -g wrangler@4.171.1`** (#699, v1.9.1; 4.171.1 since #1066) — Cloudflare's own
+7. **wrangler 4.171.1 → `/opt/wrangler`** (#699, v1.9.1; 4.171.1 since #1066; a
+   project of its own rather than `npm install -g` since 2026-12-31, so that its
+   `package.json` can override ws, with `/usr/bin/wrangler` a link to it) — Cloudflare's own
    deploy CLI, used by `deploy.py` when a course publishes to Cloudflare
    Pages (see [deployment](07-deployment.md)). Pinned exactly, at the newest
    4.x on the day it moved, which keeps the image reproducible and stops an
@@ -684,6 +686,20 @@ run in GWT's frame before any of our code); loading GeoGebra from geogebra.org
 (a third party on every page, blocked by the same policy) or `material_id` in
 deployggb (it calls geogebra.org); committing the zip; one download with no
 fallback (4 of 8 timed out).
+
+### `/opt/vendor/circuitjs` (#487, v2.0.0)
+
+The circuit simulator, 409 files and 4.9 MB, built in its own layer from
+CircuitJS1's source at one commit by `scripts/circuit_engine.py`, with the
+esbuild Quartz already carries, so the image gains no new tool. The source
+comes from GitHub, then plantoir.app's mirror, then a release of this
+repository. GitHub makes its file when asked and has never promised the same
+bytes for ever, which is what the other two are for. Those two hold Plantoir's
+own copy of the source, the author's less his icon font (ruling 315.1: four of
+its icons are Flaticon's), so the pin has two fingerprints, `sha256` for the
+first address and `copy.sha256` for the others; the simulator made from either
+is the same, byte for byte. The why of each change, and what is carried for its licence, are the
+pin's (`contracts/toolchain.json` → `circuitjs`).
 
 ### The Swift image (#493, v1.8.0)
 
@@ -1225,7 +1241,7 @@ lockfile, so each tree needs one:
 |---|---|---|---|
 | `quartz` | `/opt/quartz` | Quartz v4.5.0's own `package-lock.json`, dev dependencies included | 614 |
 | `tikz-engine` | `/opt/vendor/tikz-engine` | `support/figures/package-lock.json` (`npm ci --omit=dev`) | 136 (133 before #1119) |
-| `wrangler` | `/usr/lib/node_modules/wrangler` | **none**: a global install keeps no lockfile (`npm audit` there says `ENOLOCK`). One is built from the INSTALLED tree: the folder is copied into an empty project, then `npm install --package-lock-only --ignore-scripts` runs. With no lockfile present, npm starts its ideal tree from the actual one, so the lockfile records the installed versions: miniflare, undici, ws, sharp and esbuild were checked against `npm ls`. This needs no network. | 35 |
+| `wrangler` | `/opt/wrangler` | the one npm wrote at the install, in the project of its own that overrides ws (since 2026-12-31; a global install before that, whose lockfile was built from the pin) | 35 |
 | `pagedjs` | `/opt/vendor/pagedjs/paged.min.js` | built from the pin's version in an empty project | 18 |
 | `function-plot` | `/opt/vendor/function-plot/function-plot.js` | built from the pin's version | 28 |
 | `mermaid` (#566) | `/opt/vendor/mermaid/mermaid.min.js` | built from the pin's version | |
@@ -1407,6 +1423,31 @@ drawn once more after the update. The five trees then read 58 advisories, 53
 accepted, 0 blocking, with the moderates reported and the same 3 stale.
 `scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the two recipes and
 the lockfile to these versions.
+
+**Re-run 2026-12-31 (#667).** Five high advisories published 2026-12-30 turned
+every gate red: js-yaml GHSA-2xrw-5p2q-h55j in quartz, and ws
+GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr (both fixed in 8.23.2),
+GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 (both fixed in 8.23.4) in quartz,
+tikz-engine and wrangler. Each was UPGRADED, none accepted. In Quartz's tree ws
+goes to exactly 8.23.4, Quartz's own js-yaml 4.1.0 to 4.3.3 and gray-matter's
+3.14.1 to 3.15.3 (an override), all inside the ranges that ask for them, and
+nothing else in the tree moves; `support/figures/package-lock.json` takes ws
+8.23.4 (so each diagram is drawn once more after the update).
+**wrangler had no version to move to**: every release up to 4.177.0 has a
+miniflare that pins ws 8.23.1 exactly. It stays at 4.171.1, installed in
+`/opt/wrangler`, a project whose `package.json` overrides ws, because
+`npm install -g` reads no overrides; `fetch-runtime.ps1` writes the same
+override. The audit now reads the lockfile npm wrote there, so on this platform
+too it sees the installed tree rather than the pin's.
+REJECTED: accepting ws for wrangler (a deploy never starts miniflare, but a
+fixed version works), and a newer wrangler, which has the same ws.
+Measured outside the image, on Node 22.23.4 and npm 10.9.9: the three trees'
+audits have 0 blocking; every Markdown and YAML file in the repository (13,648)
+reads the same through gray-matter and both js-yamls, old and new; of 60-odd
+made-up lines only `a: 1_000` differs, now the words `1_000` and not the number
+1000, which Quartz never meets because build_site.py has rewritten the front
+matter with PyYAML first; ten TikZ bodies answer identically; and
+`wrangler pages deploy --help` is unchanged.
 
 **Revisited at every cut** (RELEASING.md step 2). Read verify.sh's npm-audit
 line; a SKIP means it was not checked, so run it again online. Then run

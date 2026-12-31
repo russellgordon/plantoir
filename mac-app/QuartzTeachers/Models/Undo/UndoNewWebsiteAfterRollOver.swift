@@ -73,9 +73,10 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     static let stillOnline: String = "The new website you deployed is still online, and this section still uses it. "
         + "The old website was not changed."
 
-    /// Said of a website on GitHub Pages alone.
+    /// Said of a website on GitHub Pages alone (rulings 304.8 and 313.15).
     static let repositoryGoesToo: String =
-        "Its repository on GitHub will be deleted too, with anything you added to it."
+        "Its repository on GitHub will be deleted too, with anything you added to it. "
+        + "Its pages may stay visible for up to 10 minutes."
 
     static let keepButton: String = "Keep Website"
 
@@ -83,7 +84,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
 
     /// The alert when the deletion failed (Round 35 number 1), letter for
     /// letter, with its full stop (Round 38 number 4).
-    static let notDeletedTitle: String = "The new website wasn't deleted."
+    static let notDeletedTitle: String = "The new website wasn’t deleted."
 
     static let tryAgainButton: String = "Try Again"
 
@@ -96,7 +97,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         let first: String = "Section \(section) of \(course) is back as it was before Roll Over. "
             + stillOnline
         let second: String = "If you delete the new website, links students have saved to it will stop working, "
-            + "and Undo can't bring it back."
+            + "and Undo can’t bring it back."
         if destination == "github_pages" {
             return first + "\n\n" + second + "\n\n" + repositoryGoesToo
         }
@@ -115,15 +116,28 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         return "Netlify"
     }
 
-    /// The alert's text for the website's host and section.
-    static func notDeletedMessage(destination: String, section: Int) -> String {
+    /// The alert's text for the website's host and section. On GitHub it names
+    /// the section's own repository (ruling 313.14), without the account that
+    /// `site` has in front of it.
+    static func notDeletedMessage(destination: String, site: String, section: Int) -> String {
+        if destination == "github_pages" {
+            let repository: String = site.components(separatedBy: "/").last ?? site
+            return notDeletedMessageOnGitHub(repository: repository, section: section)
+        }
         return notDeletedMessage(hostName: hostName(destination: destination), section: section)
     }
 
     /// The alert's text, Round 35 number 1, with the host named.
     static func notDeletedMessage(hostName: String, section: Int) -> String {
-        return hostName + " didn't answer, so the website you deployed for Section \(section) is still online. "
+        return hostName + " didn’t answer, so the website you deployed for Section \(section) is still online. "
             + "Check your internet connection. To delete it yourself, open " + hostName + " and delete the website there."
+    }
+
+    /// The alert's text for a website on GitHub Pages, ruling 313.14.
+    static func notDeletedMessageOnGitHub(repository: String, section: Int) -> String {
+        return "GitHub didn’t answer, so the website you deployed for Section \(section) is still online. "
+            + "Check your internet connection.\n\n"
+            + "To delete it yourself, open GitHub and delete the repository “" + repository + "”."
     }
 
     /// The new website the step's records name now, after an Undo that left
@@ -268,7 +282,8 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             }
             // Try Again goes round once more; Keep Website ends it here.
             tryingToDelete = await tellNotDeleted(
-                notDeletedTitle, notDeletedMessage(destination: website.destination, section: section)
+                notDeletedTitle,
+                notDeletedMessage(destination: website.destination, site: website.site, section: section)
             )
         }
         note(answer, why: why, course: course, section: section)

@@ -520,6 +520,24 @@ function holdsModel(node: AnyNode): boolean {
   return false
 }
 
+// A circuit anywhere inside a node (#487, circuitFences.quizzes): the
+// "plantoirCircuit" node the circuits' transformer leaves, or a ```circuit
+// code block the build could not show, found the same way.
+const CIRCUIT_NODE = "plantoirCircuit"
+const CIRCUIT_LANGUAGE = "circuit"
+
+function holdsCircuit(node: AnyNode): boolean {
+  if (node.type === CIRCUIT_NODE || (node.type === "code" && node.lang === CIRCUIT_LANGUAGE)) {
+    return true
+  }
+  for (const child of node.children ?? []) {
+    if (holdsCircuit(child)) {
+      return true
+    }
+  }
+  return false
+}
+
 function holdsSketch(node: AnyNode): boolean {
   if (node.type === SKETCH_NODE || (node.type === "code" && node.lang === SKETCH_LANGUAGE)) {
     return true
@@ -545,6 +563,7 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
   let simulationInAChoice = false
   let tuneInAChoice = false
   let modelInAChoice = false
+  let circuitInAChoice = false
   for (const child of content?.children ?? []) {
     const kind = calloutKind(child)
     if (child.type === "list") {
@@ -565,6 +584,9 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
             }
             if (holdsModel(item)) {
               modelInAChoice = true
+            }
+            if (holdsCircuit(item)) {
+              circuitInAChoice = true
             }
           }
         }
@@ -592,6 +614,7 @@ function modelOf(quiz: AnyNode, source: string[]): QuizModel {
     simulationInAChoice,
     tuneInAChoice,
     modelInAChoice,
+    circuitInAChoice,
   }
 }
 
@@ -959,6 +982,8 @@ function withoutAnswers(node: any): any {
       // this, one quiz anywhere on the page put both in its search text.
       // A 3D model (#691) reads as its title and description: never its
       // buttons. Its figure carries `pl-figure` too, so the one test holds it.
+      // A circuit (#487) reads as its title and description too, by the same
+      // test.
       const captions: any[] = []
       for (const child of node.children ?? []) {
         if (child?.type === "element" && child.tagName === "figcaption") {

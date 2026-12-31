@@ -28,8 +28,6 @@ public class SameWordsAsTheMacTests
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
     [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
     [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
-    [InlineData("credentialSheetContinueButton", "Views/TaskProgressView.xaml.cs", @"Content = panel,\s+PrimaryButtonText = ""WORDS"",")]
-    [InlineData("credentialSheetContinueButton", "Views/PlanShareDialog.cs", @"Put\(request\.Title, content, ""WORDS"",")]
     [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"Header = ""WORDS"",")]
     [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"SetName\(_field, ""WORDS""\);")]
     [InlineData("newCourseSheetClubShortLabel", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", _shortBox\);")]
@@ -87,6 +85,28 @@ public class SameWordsAsTheMacTests
                 before = at;
             }
         }
+    }
+
+    /// <summary>
+    /// The button that sends a token or Cloudflare's account ID,
+    /// in a deploy and in a share of unit plans (#1019). Its word is in
+    /// neither shared table: held to the Mac's own source.
+    /// </summary>
+    [Theory]
+    [InlineData("Scripting/CredentialRequest.swift",
+                @"var sendTitleDuringADeploy: String \{\s+return name == NamedQuestion\.repositoryNameConflict \? WebsiteAddressWording\.useButton : ""([^""]+)""",
+                "Views/TaskProgressView.xaml.cs", @"Content = panel,\s+PrimaryButtonText = ""WORDS"",")]
+    [InlineData("Views/Planning/PlanShareSteps.swift",
+                @"Button\(""([^""]+)""\) \{\s+goOn\(\)\s+\}\s+\.defaultButton\(isEnabled: canContinue\)\s+\.accessibilityIdentifier\(""credentialSendButton""\)",
+                "Views/PlanShareDialog.cs", @"Put\(request\.Title, content, ""WORDS"",")]
+    public void TheButtonThatSendsACredentialSaysTheMacsWord(string macFile, string saidBy, string file, string drawnBy)
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", Path.Combine(macFile.Split('/'))));
+        Match said = Regex.Match(mac, saidBy);
+        Assert.True(said.Success, $"the Mac's button is not where it was in {macFile}");
+        string word = said.Groups[1].Value;
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", Path.Combine(file.Split('/'))));
+        Assert.True(Regex.IsMatch(windows, drawnBy.Replace("WORDS", Regex.Escape(word))), $"{file} does not draw the button as \"{word}\"");
     }
 
     /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>

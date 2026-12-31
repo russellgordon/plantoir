@@ -13,7 +13,7 @@ enum SubjectTips {
     // MARK: - Types
 
     /// What is selected in a window.
-    enum Selection: Equatable {
+    nonisolated enum Selection: Equatable {
         case section
         /// The course itself, its settings shown.
         case courseSettings
@@ -22,7 +22,7 @@ enum SubjectTips {
     }
 
     /// `place.given`: one window, as far as a subject tip's place goes.
-    struct Window: Equatable {
+    nonisolated struct Window: Equatable {
 
         // MARK: - Stored properties
 
@@ -112,6 +112,11 @@ enum SubjectTips {
         return nil
     }
 
+    /// Whether this Language and region is French.
+    static func isFrench(_ locale: String) -> Bool {
+        return locale.hasPrefix("fr")
+    }
+
     /// `place.rule`: the subject tip whose place is ready in this window, or
     /// nil. A club never has one, whatever its code, nor a course kept for
     /// reference, nor a tip that still waits for its feature.
@@ -129,11 +134,22 @@ enum SubjectTips {
         }
         let placeIsReady: Bool
         if tip == .showDatesInFrench {
-            placeIsReady = window.selected == .courseSettings && !window.locale.hasPrefix("fr")
+            placeIsReady = window.selected == .courseSettings && !isFrench(window.locale)
         } else {
             placeIsReady = window.selected == .section && window.obsidianIsInstalled
         }
         return placeIsReady ? tip : nil
+    }
+
+    /// The subject tip whose control is in this window, ready or not, or nil.
+    /// It is not asked whether Obsidian is installed, nor for a course that is
+    /// in French already: choosing French is using that tip's feature, and
+    /// does not take its place away.
+    static func tipWithItsControlHere(in window: Window) -> PlantoirTip? {
+        var ifNothingWereInTheWay: Window = window
+        ifNothingWereInTheWay.obsidianIsInstalled = true
+        ifNothingWereInTheWay.locale = "en-US"
+        return tipWithItsPlaceReady(in: ifNothingWereInTheWay)
     }
 
     /// One letter or number after a complete Ontario code, as in MPM2DE
@@ -161,5 +177,23 @@ enum SubjectTips {
             found.insert(entry.code)
         }
         return found
+    }
+}
+
+extension SubjectTips.Window {
+
+    // MARK: - Initializer
+
+    /// A window with this course selected, as it is now.
+    @MainActor
+    init(course: Course, selected: SubjectTips.Selection) {
+        self.init(
+            courseCode: course.configuration.courseCode,
+            classPageScheme: course.configuration.classPageScheme,
+            isKeptForReference: course.isKeptForReference,
+            locale: course.configuration.locale,
+            selected: selected,
+            obsidianIsInstalled: FolderActions.obsidianIsInstalled
+        )
     }
 }

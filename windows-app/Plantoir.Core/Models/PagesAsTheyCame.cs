@@ -49,9 +49,11 @@ public static class PagesAsTheyCame
     }
 
     /// <summary>The digest of a page's bytes, in lower-case hexadecimal; null for a page that is not UTF-8.</summary>
-    public static string? DigestOf(byte[] page)
+    public static string? DigestOf(byte[] page) => TextOf(page) is { } text ? DigestOfText(text) : null;
+
+    /// <summary>The digest of a page, from its text as <see cref="TextOf"/> reads it.</summary>
+    private static string DigestOfText(string text)
     {
-        if (TextOf(page) is not { } text) return null;
         var hashed = new StringBuilder();
         foreach (string name in SettingsThatCount)
             if (IsOn(name, text)) hashed.Append(name).Append(": true\n");
@@ -59,9 +61,23 @@ public static class PagesAsTheyCame
         return Convert.ToHexString(SHA256.HashData(Strict.GetBytes(hashed.ToString()))).ToLowerInvariant();
     }
 
-    /// <summary>Whether a page is as it came, by a record's <paramref name="digests"/>.</summary>
-    public static bool IsAsItCame(byte[] page, IReadOnlySet<string> digests) =>
-        digests.Count > 0 && DigestOf(page) is { } digest && digests.Contains(digest);
+    /// <summary>
+    /// Whether a page is as it came, by a record's <paramref name="digests"/>:
+    /// as it is, or with its curriculum connections in another form
+    /// (<c>eitherForm</c>), since the change of a whole course's form writes no
+    /// digest. The last is a page that came folded with a <c>%%</c> note under
+    /// its box: listing it in full marks no end there, and folding again takes
+    /// the note in.
+    /// </summary>
+    public static bool IsAsItCame(byte[] page, IReadOnlySet<string> digests)
+    {
+        if (digests.Count == 0 || TextOf(page) is not { } text) return false;
+        return digests.Contains(DigestOfText(text))
+               || digests.Contains(DigestOfText(CurriculumConnectionForm.Listed.AppliedToATeachersPage(text)))
+               || digests.Contains(DigestOfText(CurriculumConnectionForm.Folded.AppliedToATeachersPage(text)))
+               || digests.Contains(DigestOfText(CurriculumConnectionForms.FoldedWithHiddenNotesLeftOut(
+                   CurriculumConnectionForm.Listed.AppliedToATeachersPage(text))));
+    }
 
     /// <summary>
     /// Whether the page's settings turn <paramref name="name"/> on, as

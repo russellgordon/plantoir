@@ -882,6 +882,26 @@ class RealEngineTests(unittest.TestCase):
                 self.assertTrue(answers[str(index)]["ok"], answers[str(index)])
                 self.assertEqual(answers[str(index)]["programs"], case["programs"])
 
+    def test_a_drum_part_beside_a_melody_from_the_teachers_own_lines(self):
+        # Ruling 318.8, whole: the setting lines, the directives Python
+        # writes for them, and the sounds abcjs then asks for.
+        melody_and_drums = "X:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n"
+        asked = [
+            ("% sound: flute\n" + melody_and_drums, ["flute", "woodblock"]),
+            ("% sound: flute\n% sound V:2: taiko drum\n" + melody_and_drums, ["flute", "taiko drum"]),
+            ("% sound V:2: taiko drum\n" + melody_and_drums, ["piano", "taiko drum"]),
+            ("% sound: flute\n% sound V:2: flute\n" + melody_and_drums, ["flute"]),
+            ("% sound: taiko drum\n" + RHYTHM, ["taiko drum"]),
+        ]
+        jobs = []
+        for index, (body, _) in enumerate(asked):
+            jobs.append({"id": str(index), "abc": music.tune_as_played(body, music.read_settings(body))["abc"]})
+        answers = music.draw_all(jobs, self.command)
+        for index, (body, sounds) in enumerate(asked):
+            with self.subTest(body):
+                programs = sorted(music.program_of(sound) for sound in sounds)
+                self.assertEqual(answers[str(index)]["programs"], programs)
+
     def test_without_the_line_of_its_own_a_percussion_clef_is_the_drum_kit(self):
         # What the rule is for: abcjs's own answer, from a helper told to put
         # the clef on the drum kit's own program.

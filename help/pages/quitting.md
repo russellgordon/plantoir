@@ -23,7 +23,13 @@ When you quit while Plantoir is in the middle of certain work, it asks first. Th
 
 ## What Plantoir asks about
 
+{{mac}}
 When you choose {{menu:plantoirQuitPlantoir}} ({{key:plantoirQuitPlantoir}}), Plantoir asks only if this copy of Plantoir is in the middle of one of these:
+{{/mac}}
+
+{{windows}}
+To quit Plantoir, close its last window. Plantoir asks only if this copy of Plantoir is in the middle of one of these:
+{{/windows}}
 
 - deploying a section;
 - making a preview, until its first page appears;

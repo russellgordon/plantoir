@@ -14,6 +14,7 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
     case courseFolders = "course-folders"
     case deployFailed = "deploy-failed"
     case deployTokens = "deploy-tokens"
+    case githubPages = "github-pages"
     case importForReference = "import-for-reference"
     case keepForReference = "keep-for-reference"
     case laterClasses = "later-classes"
@@ -54,7 +55,9 @@ nonisolated enum DialogHelpPage: String, CaseIterable {
             return .cloudflare
         case "netlifyToken":
             return .netlify
-        case "teacherSurname", "siteName", "siteNameConflict", "repositoryNameConflict":
+        case "githubToken":
+            return .githubPages
+        case "repositoryNameConflict":
             return .siteAddress
         default:
             return nil

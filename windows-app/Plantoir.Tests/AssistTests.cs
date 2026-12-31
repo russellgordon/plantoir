@@ -61,7 +61,7 @@ public class AssistWorkspaceTests : IDisposable
     {
         var workspace = Open();
         var refusal = Assert.Throws<AssistRefusal>(() => workspace.Section(workspace.Course("ICS3U"), 9));
-        Assert.Equal("There’s no section 9 in ICS3U. ICS3U has sections 1 and 2.", refusal.Message);
+        Assert.Equal("ICS3U has no Section 9. It has Sections 1 and 2.", refusal.Message);
     }
 
     [Fact]

@@ -25,7 +25,6 @@ public class DialogHelpPagesTests
         ["sheet: DeployingSettingsView's account help (CredentialRequestSheet)"] = "the same steps",
         ["sheet: SectionVerbSheet (.result after Undo Last Change)"] = "Edit > Undo took its place: no dialog",
         ["sheet: SectionScheduleCourseMissingView"] = "Class Dates opens only on a course that was read",
-        ["sheet: its credential sheet (#669)"] = "GitHub Pages is not built yet",
     };
 
     /// <summary>Each dialog, by words of its own beside the call, and the page it is given there.</summary>
@@ -80,6 +79,8 @@ public class DialogHelpPagesTests
         ("Views/SidebarPane.xaml.cs", "RestoreWholeCourseWording.Question(item.CourseCode, item.Maker,", "Backups"),
         ("Views/StartOfYearDialog.cs", "\"startOfYearDialog\"", "StartOfYear"),
         ("Views/TaskProgressView.xaml.cs", "Title = req.Title,", "ForCredential(req.Name)"),
+        ("Views/WebsiteAddressAtDeployDialog.cs", "\"websiteAddressAtDeployDialog\"", "ForCredential(asks.Address ? ScriptQuestion.SiteName : ScriptQuestion.TeacherSurname)"),
+        ("Views/WebsiteAddressDialog.cs", "\"websiteAddressDialog\"", "ForCredential(question.QuestionId)"),
     ];
 
     private static readonly Regex AGiving = new(@"DialogHelp\.(?:Give|With)\(");
@@ -171,7 +172,7 @@ public class DialogHelpPagesTests
     public void EveryRequestOfADeployOpensItsOwnPage()
     {
         foreach (CredentialRequest request in new[] { CredentialRequests.CloudflareToken, CredentialRequests.CloudflareAccountID, CredentialRequests.NetlifyToken,
-                                                      CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict,
+                                                      CredentialRequests.GitHubToken,
                                                       CredentialRequests.RepositoryNameConflict })
         {
             DialogHelpPage? page = DialogHelpPages.ForCredential(request.Name);

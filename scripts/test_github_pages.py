@@ -907,11 +907,10 @@ class TheRules(WithAFakeGitHub):
                 self.assertEqual(len(lines), 3)
                 self.assertTrue(lines[0].startswith("❌ "))
                 self.assertTrue(all(re.match(r"   \S", line) for line in lines[1:]))
-        self.assertEqual(set(failures) - set(RULES["failuresNotYetConfirmed"]),
-                         {"tokenRefused", "tokenCannotDoThis", "didNotAnswer", "neverCameUp", "nameTaken"})
+                self.assertNotIn("'", "".join(lines), "the ruled words have the curly apostrophe")
 
     def test_the_words_the_owner_approved(self):
-        """Page forty-one, 5a and 8a, letter for letter."""
+        """Page forty-one, 5a and 8a, and page forty-three, 12a, 13a and 15a, letter for letter."""
         def said(key):
             return "\n".join(line.replace("❌ ", "").strip() for line in RULES["failures"][key]["lines"])
         self.assertEqual(RULES["progress"]["waiting"].strip(),
@@ -920,8 +919,8 @@ class TheRules(WithAFakeGitHub):
 The token has probably reached its end date, or it was deleted on GitHub.
 In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again.""")
         self.assertEqual(said("tokenCannotDoThis"), """Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.
-“All repositories” was probably not chosen when the token was made.
-In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again.""")
+“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.
+In Settings ▸ Deploying, choose Change Token… and open GitHub’s form with the link there. Choose “All repositories”. Then choose Deploy again.""")
         self.assertEqual(said("didNotAnswer"), """GitHub did not answer, so nothing was deployed.
 This computer may be offline, or GitHub may be having trouble.
 Check your internet connection, then choose Deploy again.""")
@@ -930,7 +929,75 @@ GitHub may be having trouble. The new version may still appear by itself.
 Look at the website later. If the new version is not there, choose Deploy again.""")
         shared = json.loads((REPO / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))
         self.assertEqual(shared["undo"]["wording"]["undoRollOverNewWebsiteAlsoDeleted"]["github_pages"],
-                         "Its repository on GitHub will be deleted too, with anything you added to it.")
+                         "Its repository on GitHub will be deleted too, with anything you added to it. "
+                         "Its pages may stay visible for up to 10 minutes.")
+
+    def test_the_ten_rarer_messages(self):
+        """Ruling 313.12, letter for letter."""
+        ruled = {
+            "tokenMissing": (
+                "No GitHub token was given to this deploy, so nothing was deployed.",
+                "The token has probably not been added on this computer yet, or it was removed.",
+                "In Settings ▸ Deploying, choose Add Token… and follow the steps. Then choose Deploy again."),
+            "anotherAccount": (
+                "This section’s website belongs to the GitHub account {owner}, so nothing was deployed.",
+                "Your token is for another GitHub account, {account}.",
+                "Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."),
+            "fileTooLarge": (
+                "Some files are too large for GitHub Pages, so nothing was deployed.",
+                "GitHub refuses any single file bigger than 100 MB. These are bigger:",
+                "Make each one smaller, or take it out of the course. Then choose Deploy again."),
+            "websiteTooLarge": (
+                "This website is too large for GitHub Pages, so nothing was deployed.",
+                "It is {size}, probably because of large files such as videos. GitHub allows 1 GB for each website.",
+                "Make the largest files smaller, or take them out of the course. Then choose Deploy again."),
+            "tooManyRequests": (
+                "GitHub is refusing more requests for now, so nothing was deployed.",
+                "This usually means that many deploys were made close together.",
+                "Wait an hour, then choose Deploy again."),
+            "didNotTakeIt": (
+                "GitHub did not take the website, so nothing was deployed.",
+                "GitHub may be having trouble. The reason it gave is in the details.",
+                "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."),
+            "changedMeanwhile": (
+                "This section’s website was changed while this deploy was running, so nothing was deployed.",
+                "Another deploy of this section, perhaps from another computer, probably finished first.",
+                "Choose Deploy again to put this version up instead."),
+            "couldNotPutItUp": (
+                "GitHub has the new website but could not put it up.",
+                "GitHub may be having trouble. The website still shows what it showed before.",
+                "Wait a few minutes, then choose Deploy again."),
+            "sentButNotUp": (
+                "This section’s files are on GitHub, but the website could not be put up.",
+                "GitHub may not have answered, or your token may not be allowed to do this.",
+                "Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."),
+            "keptCopyGone": (
+                "The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
+                "Some of its files were probably deleted or changed outside Plantoir.",
+                "Change the section’s pages to what you want students to see, then choose Deploy."),
+        }
+        self.assertEqual(len(ruled), 10)
+        for key, words in ruled.items():
+            with self.subTest(key=key):
+                failure = RULES["failures"][key]
+                lines = failure["lines"] + failure.get("after", [])
+                self.assertEqual(tuple(line.replace("❌ ", "").strip() for line in lines), words)
+
+    def test_the_token_sheet_says_why_all_repositories(self):
+        """Ruling 314, in both contract files and in both launchers' steps."""
+        step = ("Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, "
+                "and GitHub lets a token make repositories only with this choice.")
+        self.assertEqual(RULES["words"]["sheetSteps"][1], step)
+        asked = json.loads((REPO / "contracts" / "app-rules.json").read_text(encoding="utf-8"))["credentialRequests"]["requests"]
+        sheets = [request for request in asked if request["name"] == "githubToken"]
+        self.assertEqual([request["steps"] for request in sheets], [RULES["words"]["sheetSteps"]])
+        on_windows = (REPO / "deploy.ps1").read_text(encoding="utf-8-sig")
+        for name, mark in (("open", "“"), ("close", "”"), ("apostrophe", "’")):
+            on_windows = on_windows.replace("${" + name + "}", mark)
+        launchers = {"deploy.sh": (REPO / "deploy.sh").read_text(encoding="utf-8"), "deploy.ps1": on_windows}
+        for name, launcher in launchers.items():
+            with self.subTest(launcher=name):
+                self.assertTrue("2. " + step in " ".join(launcher.split()), "its second step is not the sheet's")
 
     def test_every_case_of_the_name_filled_in(self):
         for case in RULES["nameTaken"]["cases"]:
@@ -985,7 +1052,8 @@ Look at the website later. If the new version is not there, choose Deploy again.
         self.assertEqual(app["pickerOrder"], ["cloudflare_pages", "netlify", "github_pages", "local_folder"])
 
     def test_every_problem_raised_has_its_words(self):
-        source = (REPO / "scripts" / "github_pages.py").read_text() + (REPO / "scripts" / "deploy.py").read_text()
+        source = ((REPO / "scripts" / "github_pages.py").read_text(encoding="utf-8")
+                  + (REPO / "scripts" / "deploy.py").read_text(encoding="utf-8"))
         raised = set(re.findall(r'GitHubProblem\(\s*"(\w+)"', source))
         self.assertEqual(raised, set(RULES["failures"]) - {"note", "fileTooLarge"})
 
@@ -1013,8 +1081,9 @@ Look at the website later. If the new version is not there, choose Deploy again.
                        check=True, capture_output=True)
         subprocess.run(git + ["update-ref", "refs/heads/site", version.identity], check=True)
         subprocess.run(git + ["fsck", "--strict", "--full"], check=True, capture_output=True)
+        # git writes names in UTF-8 on every computer; Windows would read them as something else.
         listed = subprocess.run(git + ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "site"],
-                                check=True, capture_output=True, text=True).stdout.split("\n")
+                                check=True, capture_output=True, encoding="utf-8").stdout.split("\n")
         self.assertEqual(set(listed) - {""}, set(contents))
 
 

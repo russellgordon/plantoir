@@ -210,6 +210,8 @@ public class SubjectMenusContractTests
             VerbIsRunning = Flag("verbIsRunning"),
             DeployedFolderReady = Flag("deployedFolderReady"),
             DeployedFolderShown = Flag("deployedFolderShown"),
+            HasWebsiteToCheck = Flag("hasWebsiteToCheck"),
+            WebsiteCheckIsRunning = Flag("websiteCheckIsRunning"),
             CanGoBack = Flag("canGoBack"),
             CanGoForward = Flag("canGoForward"),
         };

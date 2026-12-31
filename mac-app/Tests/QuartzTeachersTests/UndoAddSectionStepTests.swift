@@ -285,7 +285,10 @@ final class UndoAddSectionStepTests: XCTestCase {
         XCTAssertEqual(record.step.course, "ICS3U")
         XCTAssertEqual(record.step.holds, "course")
         XCTAssertEqual(paths(of: .createTree, in: record), ["courses/ICS3U/section2"])
-        XCTAssertEqual(pagesChanged(in: record), ["courses/ICS3U/Concepts/Loops.md"])
+        // The record of pages as they came too: a page was made from a template (#1194).
+        XCTAssertEqual(
+            pagesChanged(in: record), ["courses/ICS3U/.internal/pages-as-they-came.json", "courses/ICS3U/Concepts/Loops.md"]
+        )
         XCTAssertTrue(
             editedKeys(in: record).contains("courses/ICS3U/course_config.json section_numbers"),
             "\(editedKeys(in: record))"
@@ -436,6 +439,8 @@ final class UndoAddSectionStepTests: XCTestCase {
     /// pages and settings as they were); Redo makes it again byte for byte.
     func testUndoTakesTheSectionAwayAndRedoMakesItAgain() throws {
         let course: Course = try buildCourse()
+        // A course has its record of pages as they came from when it is made (#1194).
+        try put("{\n  \"digests\": [\n    \"\(String(repeating: "0", count: 64))\"\n  ]\n}\n", at: ".internal/pages-as-they-came.json")
         let before: (folders: [String], files: [String: Data]) = tree(at: courseURL)
         try SectionAdder.addSection(2, to: course, created: created)
         let added: (folders: [String], files: [String: Data]) = tree(at: courseURL)
@@ -475,7 +480,10 @@ final class UndoAddSectionStepTests: XCTestCase {
 
         let record: UndoStepRecord = try theOneStep()
         XCTAssertEqual(
-            pagesChanged(in: record), ["courses/ICS3U/Concepts/Held.md", "courses/ICS3U/Concepts/Loops.md"]
+            pagesChanged(in: record), [
+                "courses/ICS3U/.internal/pages-as-they-came.json", "courses/ICS3U/Concepts/Held.md",
+                "courses/ICS3U/Concepts/Loops.md",
+            ]
         )
         XCTAssertEqual(
             try String(contentsOf: courseURL.appendingPathComponent("Concepts/Plain.md"), encoding: .utf8),

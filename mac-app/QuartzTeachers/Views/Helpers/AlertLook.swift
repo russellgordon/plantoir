@@ -70,6 +70,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case cannotDeployYet
     case whatARepairDid
     case deployedFolderNotOpened
+    case circuitNotSaved
     case anotherChangeReachedAPage
     case anotherProgramsVersionWasKept
     case changeNotSaved
@@ -89,7 +90,6 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case shareCouldNotStart
     case courseSettingsNotSaved
     case stopADeployOrShare
-    case taskNeedsAnAnswer
     case replaceStoppedByAFullDisk
 
     // MARK: - Computed properties

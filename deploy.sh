@@ -3871,7 +3871,9 @@ private ones too. Keep it private, as you would a password.
      Most of the form is already filled in, with an end date
      $(github_token_ends "$(date +%Y-%m-%d)"). After that date, deploys stop
      until you make a new token.
-  2. Under “Repository access”, choose “All repositories”.
+  2. Under “Repository access”, choose “All repositories”. Plantoir makes a
+     new repository for each section, and GitHub lets a token make
+     repositories only with this choice.
   3. Choose “Generate token”.
   4. Copy the long code GitHub shows you before you leave that page.
   5. Paste it below. Nothing appears as you paste; that is normal.
@@ -4086,7 +4088,15 @@ the_plans_were_protected() {
 # END the_plans_were_protected
 
 ask_for_the_plan_credential() {
-  local username password
+  local username password hushed="false"
+  # Run by the app, the password may be typed the moment its question shows:
+  # the teacher gave it with the username (#1019). `read -s` hushes the
+  # terminal only after it has shown the question, which is too late
+  # (measured: most such passwords appeared in the console), so the terminal
+  # is hushed here, before either question is named. That terminal is the
+  # app's own and goes with this run, however it ends, a Cancel included. One
+  # a person types in is left as it always was.
+  if [[ "${PLANTOIR_RUN_BY_APP:-}" == "1" ]] && stty -echo 2>/dev/null; then hushed="true"; fi
   assert_can_ask unitPlanUsername "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards." course "$COURSE_CODE"
   echo ""
   echo "Colleagues will be asked for this username and password before the plans open."
@@ -4105,6 +4115,7 @@ ask_for_the_plan_credential() {
     name_the_question unitPlanPassword course "$COURSE_CODE"
     IFS= read -rsp "Please choose a password of 8 to 64 letters, digits, spaces or symbols: " password; echo
   done
+  if [[ "$hushed" == "true" ]]; then stty echo 2>/dev/null || true; fi
   PLAN_CRED="${username}:${password}"
   # Never saved here. A share saves it once the plans' address uses it (#833,
   # review L3), so a first share that fails leaves no Keychain item behind;

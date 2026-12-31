@@ -4,18 +4,18 @@
  "facts": {
   "netlifyCreditsAMonth": {
    "value": "300",
-   "read": "2026-11-01",
-   "source": "documentation/07-deployment.md, read there from Netlify's 'How credits work' page"
+   "read": "2026-12-30",
+   "source": "https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/: the Free plan's monthly allotment, \"300 credits/month\", a hard limit"
   },
   "netlifyCreditsADeploy": {
    "value": "15",
-   "read": "2026-11-01",
-   "source": "documentation/07-deployment.md, read there from Netlify's 'How credits work' page"
+   "read": "2026-12-30",
+   "source": "https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/: \"each successful production deploy consumes 15 credits during that month's billing cycle\""
   },
   "netlifyCreditsToDeployThreeSections": {
    "value": "45",
-   "read": "2026-11-01",
-   "source": "documentation/07-deployment.md: each section is its own site, so one deploy of a three-section course is 45 credits"
+   "read": "2026-12-30",
+   "source": "three times netlifyCreditsADeploy, read the same day from https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/; each section is its own site (documentation/07-deployment.md), so one deploy of a three-section course is 45 credits"
   },
   "claudeCodeAccounts": {
    "value": "Pro, Max, Ultra, Team, Enterprise or Console",

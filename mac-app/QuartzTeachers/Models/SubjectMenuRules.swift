@@ -102,11 +102,15 @@ nonisolated enum SubjectMenuRules {
         case openInBrowser
         /// Stop Showing Deployed Folder (#850).
         case stopShowingDeployedFolder
+        case drawACircuit
         case scheduleDeploy
         /// Change Deploy Time… (#525): the Schedule Deploy sheet, already
         /// holding the time that was set.
         case changeDeployTime
         case cancelScheduledDeploy
+        /// Check Website (#1233): whether what runs on the deployed website's
+        /// pages works.
+        case checkWebsite
         case getReadyForTheStartOfTheYear
         case publishPagesLinksLeadTo
         case sectionReviseWithClaude
@@ -229,6 +233,11 @@ nonisolated enum SubjectMenuRules {
         var deployedFolderReady: Bool = false
         /// This app is showing the selected section's deployed folder.
         var deployedFolderShown: Bool = false
+        /// The selected section has a website on Netlify or Cloudflare Pages
+        /// whose address is known (`websiteCheck.website`, #1233).
+        var hasWebsiteToCheck: Bool = false
+        /// That website is being checked now.
+        var websiteCheckIsRunning: Bool = false
         /// Which kind of group is selected; `.none` for every other row, a
         /// course inside a group included.
         var groupKind: GroupKind = .none
@@ -442,6 +451,10 @@ nonisolated enum SubjectMenuRules {
             if situation.deployedFolderShown {
                 enabled.insert(.stopShowingDeployedFolder)
             }
+            // #487: the drawing page is the preview's own server's.
+            if situation.previewIsShowing {
+                enabled.insert(.drawACircuit)
+            }
             // Neither on a course kept for reference: nothing deploys from
             // one, and its section row's context menu offers neither — the
             // menu bar and the context menu may not disagree (the director's
@@ -454,6 +467,9 @@ nonisolated enum SubjectMenuRules {
             if isLive && situation.hasSchedule {
                 enabled.insert(.changeDeployTime)
                 enabled.insert(.cancelScheduledDeploy)
+            }
+            if isLive && situation.hasWebsiteToCheck && !situation.websiteCheckIsRunning && !situation.sectionDeploying {
+                enabled.insert(.checkWebsite)
             }
             // The start-of-the-year group waits for a deploy and for a
             // Rename Folder of the course (#1067); each item's refusal at

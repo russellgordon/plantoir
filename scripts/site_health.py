@@ -495,6 +495,41 @@ def models_finding(facts: dict, course: str, section, table: dict, most: int = M
     )
 
 
+def circuit_finding(facts: dict, course: str, section, table: dict, most: int = MOST_PAGES_NAMED) -> Finding:
+    """
+    ONE finding for every circuit this build cannot show (#487), never one
+    per circuit: phet_finding's shape. Each problem has ruling 306's parts
+    (circuits.problem_parts); this one line joins them, and each is whole
+    sentences, so they follow one another with a space.
+    """
+    import circuits  # here, not at the top: circuits imports this module
+    entry = table["circuitsNotReady"]
+    problems = facts.get("circuit_problems") or []
+    said = contracts.section(CONTRACT_FILE, "circuitFences", "words")
+    named = []
+    for problem in problems[:most]:
+        fill = {"page": problem.get("page", ""), "block": problem.get("block", 1),
+                "reason": circuits.reason_sentence(problem, said)}
+        if problem.get("line") is not None:
+            fill["line"] = problem["line"]
+            piece = entry["circuitLine"]
+        else:
+            piece = entry["circuitLineNoLine"]
+        named.append(filled(piece, fill))
+    if len(problems) > most:
+        named.append(filled(entry["andMore"], {"count": len(problems) - most}))
+    extra = {
+        "page": problems[0].get("page", "") if problems else "",
+        "count": len(problems),
+        "circuits": " ".join(named),
+    }
+    return finding(
+        "circuitsNotReady", course, section, table,
+        extra_fill=extra,
+        sentence_key="sentence" if len(problems) == 1 else "sentenceForSeveral",
+    )
+
+
 def swift_finding(facts: dict, course: str, section, table: dict, windows=None, most: int = MOST_PAGES_NAMED) -> Finding:
     """
     ONE finding for every runnable Swift block this build has no program
@@ -801,6 +836,11 @@ def findings(facts: dict, course: str, section) -> list:
                                "reason": modelFences.words.reasons key,
                                "file", "name", "value" where they apply}],
                                each a problem with a 3D model (#691)
+    * `circuit_problems`     — [{"page": place, "block": n, "line": n or None,
+                               "reason": circuitFences.words.problems.reasons
+                               key, "file", "name", "value", "megabytes",
+                               "limit" where they apply}], each a problem
+                               with a circuit (#487)
     """
     table = _checks_by_name()
     found = []
@@ -898,6 +938,8 @@ def findings(facts: dict, course: str, section) -> list:
     # After everything above, for the same reason (#691).
     if facts.get("model_problems"):
         found.append(shortenable(models_finding, facts, course, section, table))
+    if facts.get("circuit_problems"):
+        found.append(shortenable(circuit_finding, facts, course, section, table))
 
     return found
 

@@ -37,6 +37,11 @@ nonisolated struct ProblemReportBuilder {
     /// The breadcrumb trail — the file to read first.
     static let trailFileName: String = "what you were doing.txt"
 
+    /// What is left out about the deploy services (ruling 312): one phrase for
+    /// the dialog (`problemReportDialog.wording.usualParagraphs`) and for the
+    /// list inside the report.
+    static let signInDetailsLeftOut: String = "your sign-in details for Netlify, Cloudflare, or GitHub"
+
     /// Where a teacher sends the report.
     ///
     /// One place, so the dialog and the note inside the report cannot come to
@@ -184,7 +189,7 @@ nonisolated struct ProblemReportBuilder {
         lines.append("")
         lines.append("NOT IN THIS REPORT")
         lines.append("  · what you have WRITTEN on your pages — only their names appear")
-        lines.append("  · your sign-in details for Netlify or Cloudflare")
+        lines.append("  · " + ProblemReportBuilder.signInDetailsLeftOut)
         lines.append("  · your name, your email address, or your account name on this Mac")
         if assistantPrompts == .excluded {
             lines.append("  · what you typed to the local AI assistant")

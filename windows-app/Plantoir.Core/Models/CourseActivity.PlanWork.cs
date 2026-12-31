@@ -39,6 +39,15 @@ public static partial class CourseActivity
         });
     }
 
+    /// <summary>Whether a run of the unit plans' launcher is under way for this course: <see cref="BeginPlanWork"/> would give null.</summary>
+    public static bool HasPlanWork(string folderPath, string courseCode)
+    {
+        lock (_gate)
+        {
+            return _planWork.Any(other => other.CourseCode == courseCode && WorkingFolder.IsTheSame(other.FolderPath, folderPath));
+        }
+    }
+
     /// <summary>What somebody started: a later try is in <see cref="LaterTries"/> alone.</summary>
     private static List<string> CoursesWith(List<PlanWorkRecord> records, PlanWork work) =>
         records.Where(record => record.Work == work && !record.IsALaterTry).Select(record => record.CourseCode).ToList();

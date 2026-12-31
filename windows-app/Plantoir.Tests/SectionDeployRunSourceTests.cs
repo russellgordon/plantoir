@@ -166,7 +166,7 @@ public sealed class SectionDeployRunSourceTests
         Assert.DoesNotContain("QuestionAskers.Release(runner, this)", panel);
         // A dialog whose question went away (cancelled elsewhere, ended) is closed.
         Assert.Contains("_openQuestion is { } stale", panel);
-        Assert.Contains("QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, runner.IsAwaitingInput)", panel);
+        Assert.Contains("QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked))", panel);
         Assert.DoesNotContain("ContentDialogResult.Primary) runner.SendLine", panel);
     }
 

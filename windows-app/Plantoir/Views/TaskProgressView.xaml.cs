@@ -50,6 +50,8 @@ public sealed partial class TaskProgressView : UserControl
     private string _title = "";
     private bool _detailsOpen;
     private bool _questionDialogShowing;
+    /// <summary>The number of the question this view last put (<see cref="ScriptRunner.QuestionNumber"/>), so an answer never goes to the one after it.</summary>
+    private int _questionPut;
     private long _renderedTranscriptVersion = -1;
     private readonly DispatcherTimer _tick;
     /// <summary>
@@ -188,6 +190,9 @@ public sealed partial class TaskProgressView : UserControl
 
     public Action? OnCancel { get; set; }
 
+    /// <summary>The course and the section whose website a deploy shown here asks an address for (#1019).</summary>
+    public (string CourseCode, string Section) Website { get; set; } = ("", "");
+
     /// <summary>
     /// The question asked before the shown task stops (#1009, the mac's #988):
     /// "Stop the deploy?" for a deploy, none for a preview, which stops at once.
@@ -221,9 +226,10 @@ public sealed partial class TaskProgressView : UserControl
     /// single-destination deploy behave byte-for-byte as before.
     /// </summary>
     public void Show(ScriptRunner runner, string title, Action? onCancel = null, MultiDestinationDeployRunner? multiRunner = null,
-                     StopQuestion? stopQuestion = null)
+                     StopQuestion? stopQuestion = null, WebsiteCheckRun? websiteCheck = null)
     {
         _stopQuestion = stopQuestion;
+        _websiteCheck = websiteCheck;
         Register(runner);
         if (!ReferenceEquals(_runner, runner)) _renderedTranscriptVersion = -1;
         _runner = runner;
@@ -261,6 +267,8 @@ public sealed partial class TaskProgressView : UserControl
         _runner = null;
         _multiRunner = null;
         _deployRun = null;
+        _websiteCheck = null;
+        ShowTheWebsiteCheck();
         OnCancel = null;
         _stopQuestion = null;
         EnsureTicking(_questionRefused is not null);
@@ -284,8 +292,31 @@ public sealed partial class TaskProgressView : UserControl
         RunningActionsRow.Visibility = Visibility.Collapsed;
         AwaitingNotice.Visibility = Visibility.Collapsed;
         LaunchProblemText.Visibility = Visibility.Collapsed;
-        ConsoleInputRow.Visibility = Visibility.Collapsed;
+        ConsoleStopRow.Visibility = Visibility.Collapsed;
         ShowTheFullAccount(null);
+    }
+
+    // ---- The website check after a deploy (#1233) --------------------------
+
+    /// <summary>The section's website check; null for every other task.</summary>
+    private WebsiteCheckRun? _websiteCheck;
+    private WebsiteCheckLines? _websiteCheckLines;
+
+    /// <summary>
+    /// Under the ended deploy's address, only the check that deploy began: one
+    /// asked for from the menu has a place of its own (<see cref="WebsiteCheckBand"/>).
+    /// </summary>
+    internal void ShowTheWebsiteCheck()
+    {
+        bool isUnderAnEndedDeploy = _runner is { LastExitCode: not null } runner && _websiteCheck is { Why: WebsiteCheckReason.Deploy }
+                                    && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(runner, _deployRun);
+        if (isUnderAnEndedDeploy && _websiteCheckLines is null)
+        {
+            _websiteCheckLines = new WebsiteCheckLines(() => DisclosureButton.Focus(FocusState.Programmatic));
+            WebsiteCheckPlace.Children.Add(_websiteCheckLines);
+        }
+        _websiteCheckLines?.Show(isUnderAnEndedDeploy ? _websiteCheck : null);
+        WebsiteCheckPlace.Visibility = _websiteCheckLines?.Visibility ?? Visibility.Collapsed;
     }
 
     private void RunnerChanged(ScriptRunner runner, System.ComponentModel.PropertyChangedEventArgs e)
@@ -393,7 +424,9 @@ public sealed partial class TaskProgressView : UserControl
                 if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
                 else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success, null);
-                else if (outcome.AnySucceeded)
+                // Stopped at a question with no dialog, the deploy says so (the
+                // last line here) whatever the places before it did.
+                else if (outcome.AnySucceeded && _runner.QuestionWithNoDialog is null)
                 {
                     var failedNames = outcome.FailedDestinations.Select(DeployCommand.DestinationDescription).ToList();
                     OutcomeWentWrong("Some destinations failed",
@@ -441,6 +474,7 @@ public sealed partial class TaskProgressView : UserControl
         }
 
         ShowTheFilesTooLarge(_runner);
+        ShowTheWebsiteCheck();
         ShowTheFullAccount(FullCloudflareAccountMessage.Paragraphs(_runner, _deployRun));
 
         if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun)) EnsureTicking(false);
@@ -451,7 +485,7 @@ public sealed partial class TaskProgressView : UserControl
         AwaitingNotice.Visibility = _runner.IsAwaitingInput ? Visibility.Visible : Visibility.Collapsed;
         LaunchProblemText.Text = _runner.LaunchProblem ?? "";
         LaunchProblemText.Visibility = _runner.LaunchProblem is null ? Visibility.Collapsed : Visibility.Visible;
-        ConsoleInputRow.Visibility = _runner.IsUnderWay ? Visibility.Visible : Visibility.Collapsed;
+        ConsoleStopRow.Visibility = _runner.IsUnderWay ? Visibility.Visible : Visibility.Collapsed;
 
         long combinedVersion = _multiRunner is { } forVersion
             ? forVersion.Legs.Sum(leg => leg.Runner.Transcript.Version)
@@ -684,6 +718,7 @@ public sealed partial class TaskProgressView : UserControl
         if (_questionDialogShowing || XamlRoot is null || _leaving) return;
         if (!QuestionAskers.TryClaim(runner, this)) return;   // another view is asking it
         _questionDialogShowing = true;
+        _questionPut = runner.QuestionNumber;
         _askingFor = runner;
         var leaves = _leaves.Token;
         try
@@ -718,6 +753,8 @@ public sealed partial class TaskProgressView : UserControl
         // This view left and came back before the asking above had ended, so
         // its Loaded could not ask: it is asked now.
         if (leaves.IsCancellationRequested && !_leaving && runner.IsAwaitingInput) _ = AskQuestion(runner);
+        // A question named while the last one's dialog was still closing (#1019).
+        else if (!_leaving && runner.IsAwaitingInput && runner.QuestionNumber != _questionPut) _ = AskQuestion(runner);
     }
 
     /// <summary>
@@ -727,128 +764,16 @@ public sealed partial class TaskProgressView : UserControl
     /// </summary>
     private async System.Threading.Tasks.Task<bool> PutTheQuestionAsync(ScriptRunner runner)
     {
+        int asked = _questionPut = runner.QuestionNumber;
         try
         {
-            var req = Plantoir.Core.Scripting.CredentialRequests.MatchPrompt(runner.PendingQuestion);
-            bool richDialogShown = false;
-            if (req is not null)
+            if (runner.NamedQuestion is { } named
+                && WebsiteAddressQuestion.For(named, Website.CourseCode, Website.Section) is { } address)
             {
-                try
-                {
-                    Plantoir.Core.Scripting.ActivityTrail.Note(
-                        Plantoir.Core.Scripting.ActivityTrail.Event.AskedForACredential,
-                        $"asked for the {req.FieldLabel}");
-                    var panel = CredentialRequestPanel.Build(req);
-
-                    // The label above the field says what it is; the field's
-                    // own placeholder says what to do, rather than repeating
-                    // the label back (mac parity: CredentialRequestSheet).
-                    var fieldColumn = new StackPanel { Spacing = 4 };
-                    fieldColumn.Children.Add(new TextBlock { Text = req.FieldLabel });
-                    string placeholder = req.FieldPlaceholder.Length > 0 ? req.FieldPlaceholder : req.FieldLabel;
-                    Control inputControl;
-                    Func<string> getAnswer;
-                    if (req.IsSecret)
-                    {
-                        var pw = new PasswordBox
-                        {
-                            PlaceholderText = placeholder,
-                            Password = runner.SuggestedAnswer
-                        };
-                        inputControl = pw;
-                        getAnswer = () => pw.Password;
-                    }
-                    else
-                    {
-                        var tb = new TextBox
-                        {
-                            PlaceholderText = placeholder,
-                            Text = runner.SuggestedAnswer
-                        };
-                        inputControl = tb;
-                        getAnswer = () => tb.Text;
-                    }
-                    // Named by the label printed above it, as the mac's
-                    // credential field is (#1012, #1020): the placeholder is
-                    // a hint and goes when the teacher types.
-                    AutomationProperties.SetName(inputControl, req.FieldLabel);
-                    AutomationProperties.SetAutomationId(inputControl, "credentialField");
-                    fieldColumn.Children.Add(inputControl);
-                    panel.Children.Add(fieldColumn);
-
-                    var dialog = new ContentDialog
-                    {
-                        Title = req.Title,
-                        Content = panel,
-                        PrimaryButtonText = "Continue",
-                        CloseButtonText = "Cancel",
-                        DefaultButton = ContentDialogButton.Primary,
-                        XamlRoot = XamlRoot,
-                    };
-                    DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
-                    // An empty box saves nothing and stops the deploy, so
-                    // Continue waits for a token (the mac's sheet does too).
-                    if (inputControl is PasswordBox token)
-                    {
-                        void GreyContinue() => DialogButtons.EnablePrimary(dialog, token.Password.Trim().Length > 0);
-                        token.PasswordChanged += (_, _) => GreyContinue();
-                        GreyContinue();
-                    }
-                    inputControl.Loaded += (_, _) => inputControl.Focus(FocusState.Programmatic);
-                    richDialogShown = true;
-                    _openQuestion = dialog;
-                    var result = await dialog.ShowAsync();
-                    switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, runner.IsAwaitingInput))
-                    {
-                        case QuestionAskers.Answer.Send: runner.SendLine(getAnswer()); break;
-                        case QuestionAskers.Answer.Cancel: runner.CancelPendingQuestion(); break;
-                    }
-                }
-                catch (Exception ex) when (!richDialogShown)
-                {
-                    // A presentation bug must degrade to the plain dialog,
-                    // never to NO dialog: the script is sitting on its
-                    // question either way, and a teacher who sees nothing
-                    // can only cancel the whole task. (This is exactly what
-                    // an unguarded new Uri("") did to the surname dialog.)
-                    App.LogDiagnostic($"Credential dialog failed to build, falling back: {ex}");
-                    req = null;
-                }
+                await AskForAnAddressAsync(runner, address, asked);
+                return true;
             }
-            if (req is null)
-            {
-                var answerBox = new TextBox
-                {
-                    Text = runner.SuggestedAnswer,   // agreeing is one keystroke
-                    PlaceholderText = "Your answer",
-                };
-                // A name of its own (#1020): a placeholder is not one.
-                AutomationProperties.SetName(answerBox, "Your answer");
-                var panel = new StackPanel { Spacing = 12 };
-                panel.Children.Add(new TextBlock { Text = runner.PendingQuestion, TextWrapping = TextWrapping.Wrap });
-                panel.Children.Add(answerBox);
-                var dialog = new ContentDialog
-                {
-                    // Neutral title: a task may ask several questions in a row.
-                    Title = "Input required",
-                    Content = panel,
-                    PrimaryButtonText = "Send",
-                    CloseButtonText = "Cancel",
-                    DefaultButton = ContentDialogButton.Primary,
-                    XamlRoot = XamlRoot,
-                };
-                answerBox.Loaded += (_, _) => { answerBox.Focus(FocusState.Programmatic); answerBox.SelectAll(); };
-                _openQuestion = dialog;
-                var result = await dialog.ShowAsync();
-                // Cancel lets the script's own clean-up run; a dialog closed
-                // because this view left sends nothing — the question was
-                // handed on.
-                switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, runner.IsAwaitingInput))
-                {
-                    case QuestionAskers.Answer.Send: runner.SendLine(answerBox.Text); break;
-                    case QuestionAskers.Answer.Cancel: runner.CancelPendingQuestion(); break;
-                }
-            }
+            if (CredentialRequests.For(runner.NamedQuestion?.Id) is { } req) await AskForACredentialAsync(runner, req, asked);
         }
         catch
         {
@@ -856,6 +781,127 @@ public sealed partial class TaskProgressView : UserControl
             throw;
         }
         return true;
+    }
+
+    /// <summary>
+    /// The dialog for a token, Cloudflare's account ID or another name for a
+    /// GitHub repository. One that cannot be made ends the task: the script is
+    /// sitting on its question, and nobody could answer it.
+    /// </summary>
+    private async System.Threading.Tasks.Task AskForACredentialAsync(ScriptRunner runner, CredentialRequest req, int asked)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {req.FieldLabel}");
+        ContentDialog dialog;
+        Func<string> getAnswer;
+        try
+        {
+            (dialog, getAnswer) = MakeTheCredentialDialog(req, runner.SuggestedAnswer);
+        }
+        catch (Exception problem)
+        {
+            App.LogDiagnostic($"The dialog for {req.Name} could not be made: {problem}");
+            runner.EndAtAQuestionWithNoDialog(req.Name);
+            return;
+        }
+        _openQuestion = dialog;
+        ContentDialogResult result = await dialog.ShowAsync();
+        // Cancel lets the script's own clean-up run; a dialog closed because
+        // this view left sends nothing: the question was handed on.
+        switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked)))
+        {
+            case QuestionAskers.Answer.Send: runner.SendLine(getAnswer()); break;
+            case QuestionAskers.Answer.Cancel when req.StopButton is not null: StopDeploying(runner, req.Name); break;
+            case QuestionAskers.Answer.Cancel: runner.CancelPendingQuestion(); break;
+        }
+    }
+
+    /// <summary>The dialog a credential is asked for in, and what reads its box.</summary>
+    private (ContentDialog Dialog, Func<string> Answer) MakeTheCredentialDialog(CredentialRequest req, string suggested)
+    {
+        var panel = CredentialRequestPanel.Build(req);
+
+        // The label above the field says what it is; the field's own
+        // placeholder says what to do, rather than repeating the label back
+        // (mac parity: CredentialRequestSheet).
+        var fieldColumn = new StackPanel { Spacing = 4 };
+        fieldColumn.Children.Add(new TextBlock { Text = req.FieldLabel });
+        string placeholder = req.FieldPlaceholder.Length > 0 ? req.FieldPlaceholder : req.FieldLabel;
+        Control inputControl;
+        Func<string> getAnswer;
+        if (req.IsSecret)
+        {
+            var pw = new PasswordBox { PlaceholderText = placeholder, Password = suggested };
+            inputControl = pw;
+            getAnswer = () => pw.Password;
+        }
+        else
+        {
+            var tb = new TextBox { PlaceholderText = placeholder, Text = suggested };
+            inputControl = tb;
+            getAnswer = () => tb.Text;
+        }
+        // Named by the label printed above it, as the mac's credential field
+        // is (#1012, #1020): the placeholder is a hint and goes when the
+        // teacher types.
+        AutomationProperties.SetName(inputControl, req.FieldLabel);
+        AutomationProperties.SetAutomationId(inputControl, "credentialField");
+        fieldColumn.Children.Add(inputControl);
+        panel.Children.Add(fieldColumn);
+
+        var dialog = new ContentDialog
+        {
+            Title = req.Title,
+            Content = panel,
+            PrimaryButtonText = "Continue",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot,
+        };
+        DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
+        if (req.GoOnButton is { } goOn) dialog.PrimaryButtonText = goOn;
+        if (req.StopButton is { } stop) dialog.CloseButtonText = stop;
+        // An empty box saves nothing and stops the deploy, so Continue waits
+        // for a token (the mac's sheet does too).
+        if (inputControl is PasswordBox token)
+        {
+            void GreyContinue() => DialogButtons.EnablePrimary(dialog, token.Password.Trim().Length > 0);
+            token.PasswordChanged += (_, _) => GreyContinue();
+            GreyContinue();
+        }
+        inputControl.Loaded += (_, _) => inputControl.Focus(FocusState.Programmatic);
+        return (dialog, getAnswer);
+    }
+
+    /// <summary>
+    /// The dialog for a Netlify address a deploy stopped to ask for (#1019),
+    /// opened by the question's name.
+    /// </summary>
+    private async System.Threading.Tasks.Task AskForAnAddressAsync(ScriptRunner runner, WebsiteAddressQuestion question, int asked)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {WebsiteAddress.AddressLabel}");
+        var (dialog, field) = WebsiteAddressDialog.Make(question, XamlRoot);
+        _openQuestion = dialog;
+        ContentDialogResult pressed = await dialog.ShowAsync();
+        switch (QuestionAskers.WhatToDo(pressed == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked)))
+        {
+            case QuestionAskers.Answer.Send: runner.SendLine(field.Address); break;
+            case QuestionAskers.Answer.Cancel: StopDeploying(runner, question.QuestionId); break;
+        }
+    }
+
+    /// <summary>Whether the run still waits at the question a dialog was opened for, and not at the next one.</summary>
+    private static bool StillAsks(ScriptRunner runner, int asked) => runner.IsAwaitingInput && runner.QuestionNumber == asked;
+
+    /// <summary>
+    /// Stop Deploying (#1019, <c>websiteAddress.duringADeploy.stopDeploying</c>):
+    /// the whole run stops, and "Stop the deploy?" is not asked over it. A
+    /// question with no way out of its own is sent nothing.
+    /// </summary>
+    private void StopDeploying(ScriptRunner runner, string questionId)
+    {
+        if (runner.StopDeployingAtTheQuestion(questionId)) return;
+        if (ReferenceEquals(runner, _runner)) StopTheTask();
+        else runner.CancelByUser();
     }
 
     // ---- Details disclosure ----------------------------------------------
@@ -875,21 +921,8 @@ public sealed partial class TaskProgressView : UserControl
         Render();
     }
 
-    private void ConsoleSend_Click(object sender, RoutedEventArgs e) => SendConsoleInput();
-
-    private void ConsoleInput_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Enter) { SendConsoleInput(); e.Handled = true; }
-    }
-
-    private void SendConsoleInput()
-    {
-        _runner?.SendLine(ConsoleInput.Text);
-        ConsoleInput.Text = "";
-    }
-
     /// <summary>
-    /// The console's own Stop, beside its answer box: the same path as Cancel
+    /// The console's own Stop, under its text: the same path as Cancel
     /// (#1009's review, ruled: stopping a deploy asks first by every route), so
     /// a deploy asks "Stop the deploy?", is swept by the section's
     /// <c>CancelDeploy</c> and ends "Cancelled"; a preview still stops at once.

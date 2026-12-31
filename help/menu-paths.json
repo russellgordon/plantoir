@@ -35,6 +35,10 @@
    "windows": "Section \u25b8 Deploy\u2026",
    "windowsKey": "Ctrl+Shift+D"
   },
+  "checkWebsite": {
+   "mac": "Section \u25b8 Check Website",
+   "windows": "Section \u25b8 Check Website"
+  },
   "publishPages": {
    "mac": "Section \u25b8 Publish Pages\u2026",
    "windows": "Section \u25b8 Publish Pages\u2026"
@@ -264,6 +268,10 @@
   "stopShowingDeployedFolder": {
    "mac": "Section \u25b8 Stop Showing Deployed Folder",
    "windows": "Section \u25b8 Stop Showing Deployed Folder"
+  },
+  "drawACircuit": {
+   "mac": "Section \u25b8 Draw a Circuit",
+   "windows": "Section \u25b8 Draw a Circuit"
   },
   "courseReviseWith": {
    "mac": "Course \u25b8 Revise With",

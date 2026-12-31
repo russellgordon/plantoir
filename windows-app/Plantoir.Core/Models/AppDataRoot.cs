@@ -113,6 +113,13 @@ public static class AppDataRoot
     /// <summary>This run's <see cref="HandOnArguments"/>.</summary>
     public static IReadOnlyList<string> ArgumentsToHandOn => HandOnArguments(_redirected);
 
+    /// <summary>
+    /// Where the section preview's browser, which website checks share, keeps its
+    /// data: <c>Program.Main</c> gives it to WebView2, and
+    /// <c>PreviewBrowserEnvironment</c> clears old checks out of it.
+    /// </summary>
+    public static string PreviewBrowserData => Combine("WebView2");
+
     public static string Combine(params string[] parts)
     {
         string path = Current;

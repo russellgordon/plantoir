@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Shows a running script's streamed output, with an input field so any
-/// interactive prompt (for example, pasting a Netlify token on first
-/// deploy) can be answered right in the app.
+/// Shows a running script's streamed output, with Stop while it runs. Nothing
+/// is typed here: a question a script asks has a sheet of its own (#1019).
 struct TaskConsoleView: View {
 
     // MARK: - Stored properties
@@ -16,7 +15,7 @@ struct TaskConsoleView: View {
     /// started, the first destination's own console output vanished from
     /// view entirely — exactly the moment a teacher most wants to check
     /// that BOTH went out cleanly, not just the one currently running.
-    /// `runner` still drives the status header, the input field, and
+    /// `runner` still drives the status header, Stop, and
     /// auto-scroll — exactly one leg is ever actually running at a time.
     let allLegs: [MultiDestinationDeployRunner.Leg]?
 
@@ -24,8 +23,6 @@ struct TaskConsoleView: View {
         self.runner = runner
         self.allLegs = allLegs
     }
-
-    @State var pendingInput: String = ""
 
     // MARK: - Body
 
@@ -93,17 +90,7 @@ struct TaskConsoleView: View {
             if runner.isRunning {
                 Divider()
                 HStack {
-                    TextField("If you’re asked a question, type your answer here…", text: $pendingInput)
-                        .borderedTextField()
-                        .onSubmit {
-                            sendPendingInput()
-                        }
-                        // Named, not left to the placeholder (#1012).
-                        .accessibilityLabel(Text(AccessibilityNames.yourAnswer))
-                        .accessibilityIdentifier("consoleInputField")
-                    Button("Send") {
-                        sendPendingInput()
-                    }
+                    Spacer()
                     Button("Stop", role: .destructive) {
                         runner.terminate()
                     }
@@ -140,12 +127,5 @@ struct TaskConsoleView: View {
             return "Starting…"
         }
         return sections.joined(separator: "\n\n")
-    }
-
-    // MARK: - Functions
-
-    func sendPendingInput() {
-        runner.send(line: pendingInput)
-        pendingInput = ""
     }
 }

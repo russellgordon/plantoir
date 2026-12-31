@@ -44,12 +44,12 @@ public static class SubjectMenuLayout
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<Entry>> SectionGroups { get; } = new List<IReadOnlyList<Entry>>
     {
-        new[] { I(Item.Preview), I(Item.RebuildPreview), I(Item.OpenInBrowser), I(Item.StopShowingDeployedFolder) },
+        new[] { I(Item.Preview), I(Item.RebuildPreview), I(Item.OpenInBrowser), I(Item.StopShowingDeployedFolder), I(Item.DrawACircuit) },
         new[]
         {
             I(Item.PublishClassForADate), I(Item.PublishPages), I(Item.HidePages), I(Item.PublishPagesLinksLeadTo),
         },
-        new[] { I(Item.Deploy), I(Item.ScheduleDeploy), I(Item.ChangeDeployTime), I(Item.CancelScheduledDeploy) },
+        new[] { I(Item.Deploy), I(Item.ScheduleDeploy), I(Item.ChangeDeployTime), I(Item.CancelScheduledDeploy), I(Item.CheckWebsite) },
         new Entry[] { new Entry.OfSubmenu(Submenu.SectionReviseWith) },
         new[] { I(Item.SectionOpenInObsidian), I(Item.SectionShowInFinder), I(Item.SectionNewTerminalAtFolder) },
         new[] { I(Item.RemoveSection) },
@@ -147,6 +147,7 @@ public static class SubjectMenuLayout
         Item.RebuildPreview => "Rebuild Preview",
         Item.OpenInBrowser => DeployedFolderWording.MenuItem,
         Item.StopShowingDeployedFolder => DeployedFolderWording.StopMenuItem,
+        Item.DrawACircuit => CircuitDrawing.MenuItem,
         Item.PublishPages => "Publish Pages…",
         Item.HidePages => "Hide Pages…",
         Item.PublishPagesLinksLeadTo => LinksChecklistWording.MenuItem,
@@ -154,6 +155,7 @@ public static class SubjectMenuLayout
         Item.ScheduleDeploy => "Schedule Deploy…",
         Item.ChangeDeployTime => "Change Deploy Time…",
         Item.CancelScheduledDeploy => ScheduledDeployRemovalWording.MenuItem,
+        Item.CheckWebsite => WebsiteCheckWording.MenuItem,
         Item.SectionOpenInObsidian => "Open in Obsidian",
         Item.SectionShowInFinder => "Show in File Explorer",
         Item.SectionNewTerminalAtFolder => "Open in Terminal",
@@ -201,6 +203,7 @@ public static class SubjectMenuLayout
             Item.RebuildPreview => "RebuildPreview",
             Item.OpenInBrowser => "OpenInBrowser",
             Item.StopShowingDeployedFolder => "StopShowingDeployedFolder",
+            Item.DrawACircuit => "DrawACircuit",
             Item.PublishClassForADate => "PublishClassForADate",
             Item.PublishPages => "PublishPages",
             Item.HidePages => "HidePages",
@@ -209,6 +212,7 @@ public static class SubjectMenuLayout
             Item.ScheduleDeploy => "ScheduleDeploy",
             Item.ChangeDeployTime => "ChangeDeployTime",
             Item.CancelScheduledDeploy => "CancelScheduledDeploy",
+            Item.CheckWebsite => "CheckWebsite",
             Item.SectionOpenInObsidian => "OpenInObsidian",
             Item.SectionShowInFinder => "ShowInFileExplorer",
             Item.SectionNewTerminalAtFolder => "OpenInTerminal",

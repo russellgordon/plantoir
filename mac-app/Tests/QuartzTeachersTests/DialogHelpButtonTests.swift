@@ -52,6 +52,8 @@ final class DialogHelpButtonTests: XCTestCase {
         Place(file: "AgentGuidanceSheet.swift", view: "AgentGuidanceSheet", page: ".reviseWith"),
         Place(file: "AllBackupsView.swift", view: "AllBackupsView", page: ".backups"),
         Place(file: credentials, view: "CredentialRequestSheet", page: "pageOfHelp"),
+        Place(file: "Console/WebsiteAddressQuestionSheet.swift", view: "WebsiteAddressQuestionSheet", page: ".siteAddress"),
+        Place(file: "Section/WebsiteAddressAtDeploySheet.swift", view: "WebsiteAddressAtDeploySheet", page: ".siteAddress"),
         Place(file: "Backups/PicturesMissingSheet.swift", view: "PicturesMissingSheet", page: ".backups"),
         Place(file: "CopyPage/CopyPageSheet.swift", view: "CopyPageSheet", page: ".copyAPage"),
         Place(file: "CourseSettings/SpecialFoldersHelpView.swift", view: "SpecialFoldersHelpView", page: ".specialFolders"),
@@ -60,9 +62,10 @@ final class DialogHelpButtonTests: XCTestCase {
         Place(file: "Helpers/FactsQuestionSheet.swift", view: "FactsQuestionSheet", page: "helpPage"),
         Place(file: "ObsidianWaitingSheet.swift", view: "ObsidianWaitingSheet", page: ".writeInObsidian"),
         Place(file: "Planning/PlanShareFilesStep.swift", view: "PlanShareFilesStep", page: ".sharePlan"),
+        Place(file: "Planning/PlanShareAnswerSteps.swift", view: "PlanShareLastNameStep", page: ".sharePlan"),
+        Place(file: "Planning/PlanShareAnswerSteps.swift", view: "PlanShareUsernameAndPasswordStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareWorkingStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareCredentialStep", page: ".sharePlan"),
-        Place(file: steps, view: "PlanSharePlainQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareQuestionStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareResultStep", page: ".sharePlan"),
         Place(file: "Section/CourseFolderNotOpenedSheet.swift", view: "CourseFolderNotOpenedSheet", page: ".deployFailed"),
@@ -97,9 +100,9 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: CredentialRequestSheet (cloudflareAccountIDHelp)": ("CredentialRequestSheet", .cloudflare),
         "sheet: DeployingSettingsView's account help (CredentialRequestSheet)": ("CredentialRequestSheet", .cloudflare),
         "sheet: CredentialRequestSheet (netlifyToken)": ("CredentialRequestSheet", .netlify),
-        "sheet: CredentialRequestSheet (teacherSurname)": ("CredentialRequestSheet", .siteAddress),
-        "sheet: CredentialRequestSheet (siteName)": ("CredentialRequestSheet", .siteAddress),
-        "sheet: CredentialRequestSheet (siteNameConflict)": ("CredentialRequestSheet", .siteAddress),
+        "sheet: CredentialRequestSheet (githubToken)": ("CredentialRequestSheet", .githubPages),
+        "sheet: WebsiteAddressAtDeploySheet": ("WebsiteAddressAtDeploySheet", .siteAddress),
+        "sheet: WebsiteAddressQuestionSheet": ("WebsiteAddressQuestionSheet", .siteAddress),
         "sheet: CredentialRequestSheet (repositoryNameConflict)": ("CredentialRequestSheet", .siteAddress),
         "sheet: the Change Token sheet's Help button (DeployTokenWording.helpAnchor)": ("CredentialRequestSheet", .deployTokens),
         "sheet: SectionVerbSheet (.addClass: the ways, then the answer or the copy's plan)": ("SectionVerbSheet", .addNextClass),
@@ -186,9 +189,10 @@ final class DialogHelpButtonTests: XCTestCase {
     /// The views that draw one step of a sheet, and the sheet.
     static let sheetOfStep: [String: String] = [
         "PlanShareFilesStep": "PlanShareSheet",
+        "PlanShareLastNameStep": "PlanShareSheet",
+        "PlanShareUsernameAndPasswordStep": "PlanShareSheet",
         "PlanShareWorkingStep": "PlanShareSheet",
         "PlanShareCredentialStep": "PlanShareSheet",
-        "PlanSharePlainQuestionStep": "PlanShareSheet",
         "PlanShareQuestionStep": "PlanShareSheet",
         "PlanShareResultStep": "PlanShareSheet",
     ]
@@ -200,7 +204,6 @@ final class DialogHelpButtonTests: XCTestCase {
     /// The outline's sheets the Mac does not have, and why.
     static let noSheetHere: [String: String] = [
         "sheet: SectionVerbSheet (.result after Undo Last Change)": "Edit > Undo took its place",
-        "sheet: its credential sheet (#669)": "the sheet is there, and its page is not written yet",
     ]
 
     // MARK: - Functions
@@ -364,10 +367,6 @@ final class DialogHelpButtonTests: XCTestCase {
         for line in DialogHelpButtonTests.noSheetHere.keys {
             XCTAssertNotNil(outline[line], "the outline no longer has \(line)")
         }
-        XCTAssertEqual(
-            DialogHelpPage.forCredential(named: "githubToken") != nil, SettingsHelpButtonTests.isWritten("github-pages"),
-            "the GitHub token's sheet gets its Help button with its page"
-        )
     }
 
     /// Every page a button can open is in the outline, and is written.
@@ -657,12 +656,10 @@ final class DialogHelpButtonTests: XCTestCase {
     func testEachDeployQuestionOpensItsOwnPage() {
         let expected: [String: DialogHelpPage] = [
             "netlifyToken": .netlify,
+            "githubToken": .githubPages,
             "cloudflareToken": .cloudflare,
             "cloudflareAccountID": .cloudflare,
             "cloudflareAccountIDHelp": .cloudflare,
-            "teacherSurname": .siteAddress,
-            "siteName": .siteAddress,
-            "siteNameConflict": .siteAddress,
             "repositoryNameConflict": .siteAddress,
         ]
         for request in CredentialRequest.all {

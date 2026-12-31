@@ -1122,9 +1122,10 @@
   },
   "netlify-1": {
    "page": "netlify",
-   "shows": "The Teacher Surname question at a first Netlify deploy",
+   "shows": "The sheet that asks for the website address at a first Netlify deploy, with no last name saved",
    "labels": [
-    "Surname"
+    "Last name",
+    "Website address"
    ],
    "expectText": [],
    "awaiting_capture": true,
@@ -1159,7 +1160,7 @@
   },
   "site-address-1": {
    "page": "site-address",
-   "shows": "The Choose a Website Address sheet at a first Netlify deploy, filled with the suggested address",
+   "shows": "The sheet that asks for the website address at a first Netlify deploy, filled with the suggested address",
    "labels": [
     "Website address"
    ],
@@ -1961,7 +1962,7 @@
   },
   "deploy-tokens-1": {
    "page": "deploy-tokens",
-   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages part and its Netlify part, each with a Token row and a status line",
+   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages, Netlify, and GitHub Pages parts, each with a Token row and a status line",
    "labels": [
     "Status line",
     "Change Token\u2026",
@@ -1970,7 +1971,7 @@
    ],
    "expectText": [],
    "awaiting_capture": true,
-   "setup": "Test tokens saved for both services; the Cloudflare token made with an end date more than 30 days away",
+   "setup": "Test tokens saved for all three services; the Cloudflare token made with an end date more than 30 days away",
    "windows": null,
    "raw": false
   },
@@ -2010,6 +2011,31 @@
    "expectText": [],
    "awaiting_capture": true,
    "setup": "The preview of that page; no video is played while the picture is taken",
+   "windows": null,
+   "raw": false
+  },
+  "circuits-1": {
+   "page": "circuits",
+   "shows": "A circuit block as typed in Obsidian",
+   "labels": [
+    "file:",
+    "alt:"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A computer technology page of a ready-made course with one circuit block naming a circuit of our own making",
+   "windows": null,
+   "raw": false
+  },
+  "circuits-2": {
+   "page": "circuits",
+   "shows": "A circuit opened on the class website",
+   "labels": [
+    "Start over"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after the button is pressed",
    "windows": null,
    "raw": false
   },
@@ -2485,6 +2511,47 @@
    "expectText": [],
    "awaiting_capture": true,
    "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-1": {
+   "page": "github-pages",
+   "shows": "The sheet for adding a GitHub token, opened from the Deploying pane of Plantoir's settings",
+   "labels": [
+    "The link",
+    "GitHub token",
+    "Save"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "No GitHub token saved",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-2": {
+   "page": "github-pages",
+   "shows": "Course Settings ▸ Deploying with GitHub Pages chosen, its grey line and the Account row",
+   "labels": [
+    "Deploy to",
+    "Who can see the files",
+    "Account"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A test GitHub token saved",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-3": {
+   "page": "github-pages",
+   "shows": "A finished deploy to GitHub Pages in the section's window, with the address as a link and the line about 10 minutes",
+   "labels": [
+    "The address",
+    "The line about 10 minutes"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A section deployed to GitHub Pages once before, on the test account",
    "windows": null,
    "raw": false
   }

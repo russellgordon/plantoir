@@ -283,6 +283,8 @@ class MultiDestinationDeployRunner {
     /// workspace and blocked every preview after it. The window's Deploy
     /// never passes it: there the question becomes a dialog the teacher
     /// answers, and that is the feature (`DeployCommand.arguments`).
+    ///
+    /// `answers` is what the teacher gave before the deploy began (#1019).
     func run(
         course: Course,
         sectionNumber: Int,
@@ -291,7 +293,8 @@ class MultiDestinationDeployRunner {
         workingDirectory: URL,
         buildReason: BuildFreshness.RebuildReason?,
         unattended: Bool = false,
-        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
+        maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey),
+        answers: AnswersAtDeploy = AnswersAtDeploy.nothingAsked
     ) async {
         // The backstop on the function that actually starts `deploy.sh`. Its
         // two callers — the Deploy button and the headless assistant path —
@@ -307,7 +310,9 @@ class MultiDestinationDeployRunner {
         }
         legs = []
         for destination in destinations {
-            legs.append(Leg(destination: destination))
+            let leg: Leg = Leg(destination: destination)
+            answers.hold(on: leg.runner, destinationType: destination.type)
+            legs.append(leg)
         }
         currentLegIndex = 0
         heldPreflightReport = nil
@@ -497,6 +502,11 @@ class MultiDestinationDeployRunner {
             if runner.wasCancelled || runner.wasStoppedByUser {
                 wasCancelled = wasCancelled || runner.wasCancelled
                 wasStoppedByUser = wasStoppedByUser || runner.wasStoppedByUser
+                break
+            }
+            if runner.stoppedAtAQuestionWithNoSheet {
+                // The deploy stops here, so the panel stays on this place and
+                // says so (`scriptQuestions.deployWithNoSheet`).
                 break
             }
         }

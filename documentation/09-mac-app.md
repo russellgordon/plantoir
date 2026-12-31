@@ -1453,6 +1453,53 @@ apostrophe in it, the trail line against the contract's, a source scan of
 the view, and the disabled buttons' hint in both states with both buttons
 carrying it (#776).
 
+
+## Plantoir checks that a deployed website works (#1233)
+
+The rules, the words and their cases are `contracts/shared-rules.json` →
+`websiteCheck`; the decisions are ruling 296. This says only where each part is
+on the Mac.
+
+- `website-check/` (a folder at the top of the repository, bundled by
+  `project.yml`) holds what runs ON a page. `judgements.js` is the one place
+  that says what counts as working, for both apps and for
+  `browser-checks/rendered_features.mjs`; `drawing-clock.js` turns a page's
+  drawing clock; `video-player.js` is the second opinion about a video.
+- `WebsiteCheckPlan` finds the website and the pages to open, from what the
+  last deploy left on this Mac. `WebsiteCheckRules` and `WebsiteCheckWording`
+  are the contract as Swift. `WebsiteCheckRecord` is `.website-check.json`.
+- `WebsiteCheckBrowser` opens one page in a web view that is in no window. It
+  is not an invisible control: there is nothing in it to press, nothing is
+  drawn, and VoiceOver has nothing to reach. WebKit stops the drawing clock of
+  a view in no window, and a PhET simulation then never finishes loading, so
+  the app calls the page's clock itself.
+- `WebsiteCheckRun` is one section's check, held for the life of the app;
+  `WebsiteChecks` holds them all and starts them: `aDeployBegins` and
+  `aDeployEnded` around `deployAndWait()`, `startTheOwed` when the sidebar
+  reads the Problems records, and Section ▸ Check Website.
+- `SectionProblems.reload` joins the check's rows to the build's.
+
+**Running out of time is never a problem.** A page that has not answered in 120
+seconds "could not be checked". Measured on a line of about 3 megabits a
+second, a healthy Python page needs 58 seconds, and a limit of 60 called it
+broken every time. A page with something broken is opened a second time with
+nothing kept from the first, and only what is broken both times is a row.
+
+**The version just deployed.** A host may serve the version before for a while.
+After a deploy a page is judged only once its `<article>`, asked for as plain
+text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
+because Plantoir lower-cases them for Netlify). No marker inside the website
+says which build it is: the build's id stays outside `public/`.
+
+**Left to the build.** A Swift program or a self-check question the build could
+not make ready is in the Problems tab already, so the check leaves it out.
+
+**Tests.** `WebsiteCheckRulesTests` runs every contract case.
+`WebsiteCheckPageTests` runs the judgements on the small saved pages of
+`browser-checks/fixtures/website-check-pages.json`, served from this Mac, with
+a stand-in for YouTube and Vimeo. `WebsiteChecksTests` runs the three ways a
+check begins. None of them uses the internet.
+
 ## Return and Escape in this release's questions (#832)
 
 **In a SwiftUI alert each button carries ONE key**, measured in an offscreen
@@ -2063,6 +2110,10 @@ that has already passed is the exception, `ScheduledDeployPlan.timeHasPassed`:
 nothing done elsewhere puts it right and the picker wears no mark of its own, so
 its line is red after the red circle. A press that finds what the sheet's own
 line says by then is not said a second time under it.
+Two cautions in sheets have the triangle on both computers (#1204): the deploy a
+new schedule replaces, drawn apart from the plain plan around it
+(`ScheduledDeployPlan.whatItReplaces`), and a folder rename that stopped part
+way, above the box it filled in (`specialNames.renameFolder.interruptedRename`).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
@@ -2073,7 +2124,7 @@ in red with no symbol. It is drawn in one place, `RefusedEntry`
 leading edge, or the mark would cover it in a form. Trouble that no change to
 the box would put right marks no box; its sentence is
 `StatusColour.blocking.sentence`, or `FailedLine` where the words can be
-selected and copied.
+selected and copied (`MarkedLine` for a caution).
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
@@ -5491,10 +5542,8 @@ borders do not nest — driven in Light and Dark on a selected row, the bezel
 reads on the blue with or without the card; the assistant's composer wears it
 instead of the Messages-shaped stroke it drew itself (the plan review measured
 24, 40 and 72 points tall for one, two and four lines, stopping at four), with
-the send button just outside the trailing edge; and the alert's
-`taskAnswerField` carries it although AppKit draws a field inside an `.alert`
-and ignores it — written so a field that ever moves out of the alert is
-bordered without anyone remembering. `TextEditor`s are not text fields; the
+the send button just outside the trailing edge; and the field of the task's
+question alert, which went with that alert (#1019). `TextEditor`s are not text fields; the
 footer's already strokes its own border. (The composer was not driven
 visually in this batch: opening it starts the assistant. The model-free
 scan pins the modifier.)
@@ -10839,6 +10888,41 @@ through the route.
 close); a limit on the wait (Obsidian may be asking the teacher something, and
 "however Obsidian comes to close" is the ruling).
 
+## Drawing a circuit in the preview (#487)
+
+**Section ▸ Draw a Circuit** (ruling 305.2, page forty 2a) loads
+`/plantoir/draw-a-circuit/` from the preview's own server into the preview's
+web view (`WebPreviewController.showTheDrawingPage`), on the Website tab. It
+is the simulator students get, and no file of it is in the site
+([documentation/06](06-quartz-customizations.md)). Live exactly while the
+section's preview is showing; no ellipsis, since it asks for nothing first.
+
+- **An ordinary step from the page showing**, so Back returns to it. Chosen
+  again while the drawing page is there, it loads nothing: a second load
+  would throw the circuit away.
+- **Never remembered.** `PreviewStartPage.rememberedPath` answers nil for it,
+  so Preview at Last Viewed (#504) never opens it and Open in Obsidian (#518)
+  is not told of it.
+- **Saving.** The simulator's File > Save As… clicks a link to a blob with a
+  `download` name. WebKit drops that unless a delegate takes it:
+  `PreviewNavigationWatcher` answers `.download` for the simulator's pages
+  only (`CircuitDrawing.isTheSimulator`), and `CircuitFilePanels` shows the
+  system's save panel, starting in the course's Media. The file goes to a
+  temporary place first, because WebKit refuses to write over a file.
+  Export As Text… downloads nothing: it shows the text, to copy.
+- **Opening.** File > Open File… does nothing in a web view until the app
+  shows a panel (`PreviewBrowserHandoff`, `runOpenPanelWith`), so it does.
+- **Not a step of Edit ▸ Undo.** A file named and placed in a save panel is
+  the teacher's own, as the problem report is.
+
+Tried on 2026-12-28 with the pinned simulator, the real drawing server and
+these four source files in a web view with no window: opened, drew, saved a
+file `circuits.py` accepts, opened another, went back. The panels themselves
+were stood in for.
+
+REJECTED: letting every download of the preview through. What a page's own
+download link does in the preview is another question than this one.
+
 ## Open in Obsidian opens the page the preview shows (#518)
 
 A section's Open in Obsidian — the section window's toolbar button, Section ▸
@@ -11553,6 +11637,46 @@ which told a teacher neither the cause nor the cure.
 Plantoir never unlocks the folder. Windows has "in use" where the Mac has "locked"
 ([12](12-windows-app.md), under the same heading). Tests:
 `CourseRenameStoppedTests`.
+
+## The website address, asked at Deploy (#1019)
+
+`WebsiteAddressAtDeploySheet` shows one of two sheets before a deploy starts;
+[07](07-deployment.md) says when. `WebsiteAddressEntry` is what it holds: the
+address follows the last name until the teacher CHANGES the address (the box
+saying the same address again as it takes the keyboard is no change).
+
+**The deploy goes on only when the sheet has left the window.** The question
+about classes dated later finds the window busy while a sheet is on it
+(`somethingIsUpOnThisWindow`) and would end the deploy in silence. SwiftUI's
+`onDismiss` and AppKit's `didEndSheet` (`workspace.sheetIsUp`) come in either
+order, so `goOnOnceTheAddressSheetHasGone()` is called at both and answers once
+both are true.
+
+## A question a script asks: its own sheet, or the task ends (#1019)
+
+A script names each question with a `PLANTOIR_QUESTION:` line
+(`contracts/app-rules.json` → `scriptQuestions`), and the app knows it by that
+name alone. There is no "Input required" box, no box to type in under the
+details, and nothing is guessed from a line's words or from a quiet spell: a
+status line that ends in a colon and goes quiet raises nothing.
+`NamedQuestion.answeredIn` says what answers each id, and `ScriptRunner` keeps
+the one that waits (`pendingNamedQuestion`), from which `isAwaitingInput`,
+`pendingCredentialRequest` and `isAskingAboutPlanShareLists` are read.
+
+- **One sheet modifier in `TaskProgressView` for every kind.** With the quiet
+  spell gone, a second question can follow the first within a moment (a GitHub
+  token, then a name that is taken); one `.sheet(item:)`, keyed on the asking,
+  puts the second in the first one's place.
+- **A question with no sheet ends the task** (`stoppedAtAQuestionWithNoSheet`):
+  an id the app does not know, a row `nobody` answers, or the last name with
+  nothing held. Control-C first, then the process, as Cancel does. A deploy's
+  panel says `DeployWithNoSheetWording`, details closed, and no later place is
+  deployed to. A preview or a share ends as any failed one does. The question's
+  id is in the system log only.
+- **A run with `--non-interactive` is left alone**: the script names the
+  question and then refuses by itself, and that refusal is what is read.
+- **New Course answers its own script** (`NewCourseCreator`), so
+  `newCourseSettings` is passed over.
 
 ## "Did you mean ICS2O, with the letter O?": a slip in the code box (#1019)
 
@@ -26261,8 +26385,8 @@ repetitive animations".
   words come from the sentence above it and the route it sits under), the
   sidebar's course-code rename field "Course code", the list editor's
   rename field "New name" and its add field "New folder name" or "New file
-  name" (its prompt's words), the console's answer box "Your answer" and
-  its spinner "Running" (the state "Finished" replaces), the credential
+  name" (its prompt's words), the console's
+  spinner "Running" (the state "Finished" replaces), the credential
   field by the label printed above it ("Netlify token"), and the footer box
   "Footer", its section's heading.
 - **A `Form` row's label is a name.** The tree reader counts the words of
@@ -26278,18 +26402,6 @@ repetitive animations".
   call a unit?"). Course Settings' custom domain fields sit inside the
   collapsed Advanced group, which the hosted view does not open, so they
   were not read.
-- **The question alert's answer field is not drawn (found in #1012, not
-  fixed).** A task's plain question opens `.alert("Input required")` with
-  `TextField("Your answer", …).borderedTextField()`. Measured 2026-11-20 by
-  hosting the alert and listing the alert window's views: with
-  `.borderedTextField()` (or any wrapper of ours) the alert holds no text
-  field at all, only the title, the question and Cancel and Send; a bare
-  `TextField`, or one with only `.accessibilityIdentifier` or
-  `.accessibilityLabel`, is drawn. In the alert AppKit takes neither the
-  label nor the identifier, so the field could only ever be named by its
-  placeholder. #457 put the modifier there so the bordered rule had no
-  exemptions; whether the alert loses it, or the question moves to a sheet
-  whose field can be bordered and named, is Russell's, put to him in #1012's hand-back.
 - **Decorative icons are hidden.** An `info.circle` (or the token notice's
   triangle) beside a sentence that says everything is `accessibilityHidden`,
   so VoiceOver reads the sentence alone.

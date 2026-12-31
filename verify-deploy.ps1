@@ -705,7 +705,7 @@ $script:RenderHosts = @('netlify', 'cloudflare')
 $script:RenderTargets = @{}    # host -> Base (ending in /) and LegFails (failures in its leg)
 $script:RenderWhy = @{}        # host -> why it has no address
 $script:RenderResults = @()
-$script:RenderExpected = @()   # thirdPartyHostsToday, which #566 empties
+$script:RenderExpected = @()   # thirdPartyHostsToday, empty since #566
 $script:RenderByDesign = @()   # refusedByDesign, counted apart
 $script:RenderAllowed = @()    # allowedByRuling: what the owner let the check leave out
 $script:SecondDeployResults = @()
@@ -946,7 +946,7 @@ function Invoke-RenderedSection {
 function Write-RenderedResult {
     Write-Host "  Rendered in Edge and in Playwright's WebKit, per host (#597):"
     foreach ($line in $script:RenderResults) { Write-Host "    $line" }
-    Write-Host "  Expected failures, which #566 removes (browser-checks/rendered_rows.json -> thirdPartyHostsToday): $($script:RenderExpected.Count)"
+    Write-Host "  Expected failures (browser-checks/rendered_rows.json -> thirdPartyHostsToday): $($script:RenderExpected.Count)"
     foreach ($line in $script:RenderExpected) { Write-Host "    $line" }
     if ($script:RenderByDesign.Count -gt 0) {
         Write-Host "  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): $($script:RenderByDesign.Count)"
@@ -2251,7 +2251,7 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         function Get-GoodLines([string[]]$Engines) {
             foreach ($engine in $Engines) {
                 "OK: mermaid [$engine]: 1 diagram(s) drawn"
-                for ($n = 1; $n -le $perEngine; $n++) { "EXPECTED: own host [$engine]: asked host $n on some pages: an expected failure until #566 removes it" }
+                for ($n = 1; $n -le $perEngine; $n++) { "EXPECTED: own host [$engine]: asked host $n on some pages: an expected failure" }
             }
             # What a PC's WebKit leaves out, while Edge runs beside it (ruling 288).
             if ($Engines -ccontains 'webkit' -and $Engines -ccontains 'chromium') { $allowedRows }

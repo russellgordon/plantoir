@@ -331,11 +331,7 @@ public sealed partial class AssistWorkspace
     {
         var numbers = course.SectionNumbers;
         if (numbers.Contains(sectionNumber)) return sectionNumber;
-        string known = numbers.Count == 0
-            ? $"{course.Code} has no sections."
-            : $"{course.Code} has section{(numbers.Count == 1 ? "" : "s")} " +
-              Humanize(numbers.Select(n => n.ToString())) + ".";
-        throw new AssistRefusal($"There’s no section {sectionNumber} in {course.Code}. {known}");
+        throw new AssistRefusal(AssistWording.NoSuchSection(course.Code, sectionNumber, numbers.OrderBy(number => number).ToList()));
     }
 
     /// <summary>Every page of a section, as paths relative to the working folder.</summary>
@@ -592,8 +588,8 @@ public sealed partial class AssistWorkspace
 
         if (matches.Count == 1) return matches[0];
         if (matches.Count == 0)
-            throw new AssistRefusal(
-                $"There’s no page called “{wanted}” in {course.Code} Section {sectionNumber}.");
+            throw new AssistRefusal(AssistWording.NoPageCalled(
+                course.Code, sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), wanted));
         throw new AssistRefusal(
             $"{course.Code} Section {sectionNumber} has {matches.Count} pages called “{wanted}” — " +
             Humanize(matches.Select(Relative)) + ". Say which one you mean.");
@@ -2249,8 +2245,14 @@ public sealed partial class AssistWorkspace
         AnotherProgramChangedAPage? raced = null;
         string? frontPageShows = null;
         long? stepMade = null;
-        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade, PagesMoved = changed.Count };
+        var pagesWritten = new List<PlannedPage>();
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
+        AssistResult Said(AssistResult result) => result with
+        {
+            FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade, PagesMoved = changed.Count,
+            PagesChanged = ThePagesChanged(course, pagesWritten),
+            LeftAsTheyWere = declined.Count > 0 ? SettingsCannotBeAddedTo(declined) : null,
+        };
         // ONE step for the whole action, made once through the door (#899
         // W7a): every page planned first, nothing written until the step is
         // made, all of it or none (undo.rule.stagedThenSwapped).
@@ -2277,11 +2279,13 @@ public sealed partial class AssistWorkspace
                     if (!edit.Changed) continue;
                     step.Write(full, updated);
                     changed.Add(page.Title);
+                    pagesWritten.Add(page);
                     if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
                 foreach (var page in WrittenAfterAll(plan, step, course, section))
                 {
                     if (!changed.Contains(page.Title)) changed.Add(page.Title);
+                    pagesWritten.Add(page);
                     if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
 
@@ -2582,7 +2586,9 @@ public sealed partial class AssistWorkspace
         FrontPageStillShows? behind = null;
         // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
         AnotherProgramChangedAPage? raced = null;
-        AssistResult Said(AssistResult result) => result with { FrontPageStillShows = behind, AnotherProgramChangedAPage = raced };
+        var pagesWritten = new List<PlannedPage>();
+        AssistResult Said(AssistResult result) => result with
+            { FrontPageStillShows = behind, AnotherProgramChangedAPage = raced, PagesChanged = ThePagesChanged(course, pagesWritten) };
         bool changedAnything;
         var changed = new List<string>();
         var declined = new List<string>();
@@ -2614,6 +2620,7 @@ public sealed partial class AssistWorkspace
                     foreach (var right in WrittenAfterAll(pagePlan, step, course, section))
                     {
                         if (!changed.Contains(right.Title)) changed.Add(right.Title);
+                        pagesWritten.Add(right);
                     }
 
                     if (pagePlan.ChangesNothing) continue;
@@ -2628,6 +2635,7 @@ public sealed partial class AssistWorkspace
                         if (!edit.Changed) continue;
                         step.Write(full, updated);
                         if (!changed.Contains(change.Title)) changed.Add(change.Title);
+                        pagesWritten.Add(change);
                     }
 
                     string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
@@ -2699,7 +2707,9 @@ public sealed partial class AssistWorkspace
         raced = step.RaceOnItsOnePage is { } race ? AnotherProgramChangedAPage.AsItWasMade(race, publishing) : null;
 
         string unitName = $"{course.Configuration.UnitWord} {unit}";
-        string summary = (publishing ? AssistWording.AWholeUnitWasPublished(unitName) : AssistWording.AWholeUnitWasHidden(unitName)) +
+        string ofTheUnit = publishing ? AssistWording.AWholeUnitWasPublished(unitName) : AssistWording.AWholeUnitWasHidden(unitName);
+        // An assistant names the one page (ruling 321.1); the menu keeps the unit's own sentence.
+        string summary = (SpeaksFromTheMenu ? ofTheUnit : ThePagesChanged(course, pagesWritten).Sentence(publishing, whenSeveral: ofTheUnit)) +
                          (declinedSentence is null ? "" : " " + declinedSentence);
 
         if (!preview)
@@ -2832,6 +2842,11 @@ public sealed partial class AssistWorkspace
             ? "No page needed changing, and the course was backed up"
             : $"{changed.Count} page{(changed.Count == 1 ? " was" : "s were")} changed and the course was backed up";
 
+    /// <summary>The pages a publish or a hide wrote, each once by its place, for the teacher's answer and its table (ruling 304.11).</summary>
+    private AssistChangedPages ThePagesChanged(Course course, IReadOnlyList<PlannedPage> pagesWritten) =>
+        new(pagesWritten.DistinctBy(page => page.RelativePath, StringComparer.OrdinalIgnoreCase)
+                 .Select(page => new AssistChangedPages.Page(page.DisplayTitle, FolderOf(course, page), page.ViaLink)));
+
     private string Summary(IReadOnlyList<string> changed, bool previewed, string code, int section, bool hiding = false,
                                   IReadOnlyList<string>? declined = null)
     {
@@ -2841,11 +2856,13 @@ public sealed partial class AssistWorkspace
             ? SettingsCannotBeAddedTo(declined)
             : null;
         if (changed.Count == 0) return declinedSentence ?? AssistWording.NothingNeededChanging;
+        // Read by the model, so several are named here in a line: the teacher
+        // reads AssistChangedPages' sentence, over its table (ruling 304.11).
         string what = (hiding, changed.Count) switch
         {
-            (true, 1) => $"“{changed[0]}” is now hidden.",
+            (true, 1) => AssistWording.ThePageIsNowHidden(changed[0]),
             (true, _) => $"{changed.Count} pages are now hidden ({string.Join(", ", changed)}).",
-            (false, 1) => $"Published “{changed[0]}”.",
+            (false, 1) => AssistWording.PublishedThePage(changed[0]),
             (false, _) => $"Published {changed.Count} pages ({string.Join(", ", changed)}).",
         };
         string said = !previewed ? what
@@ -3535,7 +3552,7 @@ public sealed partial class AssistWorkspace
     };
 
     /// <summary>The legacy Netlify record's place in each of <see cref="LegacyMarkerHomes"/>, in their order.</summary>
-    private static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
+    internal static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
     {
         var records = new List<string>();
         foreach (string home in LegacyMarkerHomes(workingFolder, course, sectionNumber))
@@ -5058,8 +5075,7 @@ public sealed partial class AssistWorkspace
         recording.Done();
 
         return new AssistResult(true,
-            $"Added {plan.Adding.Count} curriculum expectation{(plan.Adding.Count == 1 ? "" : "s")} to " +
-            $"“{plan.PageTitle}” — {string.Join(", ", plan.Adding.Select(e => e.Code))}. " +
+            AssistWording.AddedExpectations(plan.Adding.Select(e => e.Code).ToList(), plan.PageTitle) + " " +
             // Said only of a connection made now: one that was there may have no markers.
             (joinsAConnection ? "" : AssistWording.ExpectationsAreWrappedInTheMarkers + " ") +
             AssistWording.LookThePageOverInPlantoir,
@@ -6244,10 +6260,10 @@ public sealed partial class AssistWorkspace
         recording.Done();
 
         return new AssistResult(true,
-            $"Created {plan.Classes.Count} class page{(plan.Classes.Count == 1 ? "" : "s")} in " +
-            (plan.Naming.UnitName(plan.Unit) is { } unitIn ? unitIn + " of " : "") +
-            $"{course.Code} Section {section}, dated " +
-            $"{DateText.Iso(plan.Classes[0].Date)} to {DateText.Iso(plan.Classes[^1].Date)}. " +
+            AssistWording.CreatedClassPages(
+                plan.Classes.Count,
+                (plan.Naming.UnitName(plan.Unit) is { } unitIn ? unitIn + " of " : "") + $"{course.Code} Section {section}",
+                DateText.Iso(plan.Classes[0].Date), DateText.Iso(plan.Classes[^1].Date)) + " " +
             (plan.Classes.Count == 1 ? AssistWording.AddedClassesNewPageIsHidden : AssistWording.AddedClassesNewPagesAreHidden),
             backup);
     }
@@ -6847,6 +6863,12 @@ public sealed record AssistResult(bool Succeeded, string Message, string? Backup
 
     /// <summary>How many pages it published or hid, pages that links led to counted.</summary>
     public int PagesMoved { get; init; }
+
+    /// <summary>The same pages, for the teacher's answer and the table under it (#1001, ruling 304.11); null for any other change.</summary>
+    public AssistChangedPages? PagesChanged { get; init; }
+
+    /// <summary>The sentence naming the pages a publish or hide left as they were (#308); null when there is none.</summary>
+    public string? LeftAsTheyWere { get; init; }
 }
 
 /// <summary>

@@ -93,3 +93,35 @@ export function modelIn(bytes) {
   if (right < 0) return null
   return { wide: right - left + 1, tall: bottom - top + 1, right: (left + right + 1 - width) / 2, down: (top + bottom + 1 - height) / 2 }
 }
+
+// The most of a picture that may differ from another of the same view. The
+// canvas may stand between two pixels, so a page scrolled between the two
+// pictures redraws the model's edges: 0.5 % of the picture (measured
+// 2026-12-31, scaled one and a half times). The smallest press of a button,
+// a tilt of 15 degrees, changes 4.8 %.
+export const SAME_VIEW_AT_MOST = 0.015
+
+// How far a pixel's channels must be, in all, from the other picture's to
+// count: a graphics card may draw the same view a shade apart.
+const DIFFERS = 30
+
+// The share of two screenshots that differs, from 0 to 1. The same canvas may
+// be a pixel wider or taller in one of them, by where it stands; any more and
+// they are not pictures of one view.
+export function shareApart(oneBytes, otherBytes) {
+  const one = readPng(oneBytes)
+  const other = readPng(otherBytes)
+  if (Math.abs(one.width - other.width) > 2 || Math.abs(one.height - other.height) > 2) return 1
+  const width = Math.min(one.width, other.width)
+  const height = Math.min(one.height, other.height)
+  let differing = 0
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const here = (y * one.width + x) * one.channels
+      const there = (y * other.width + x) * other.channels
+      const apart = Math.abs(one.pixels[here] - other.pixels[there]) + Math.abs(one.pixels[here + 1] - other.pixels[there + 1]) + Math.abs(one.pixels[here + 2] - other.pixels[there + 2])
+      if (apart >= DIFFERS) differing += 1
+    }
+  }
+  return differing / (width * height)
+}

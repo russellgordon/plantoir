@@ -2128,19 +2128,20 @@
      "anchor": "netlify",
      "title": "Set up Netlify",
      "question": "How do I deploy to Netlify, and what should I know first?",
-     "about": "Deploying to Netlify: connect the account (token), give your surname once, confirm the site's name.",
+     "about": "Deploying to Netlify: connect the account (token), then choose the website's address before the first deploy starts.",
      "steps": [
       "Choose Netlify in Course Settings > Deploying",
       "Deploy; connect your Netlify account by pasting its token when asked",
-      "Give your surname once, when a new site is being named (link site-address)",
-      "Confirm the site's name, or choose another if it is taken",
+      "Before the first deploy starts, give your last name if none is saved, and keep or change the address (link site-address)",
+      "Choose another address if it is taken",
       "Know the monthly credit allowance on new accounts (dated fact, from FS-6)"
      ],
      "pictures": [
       {
-       "shows": "The Teacher Surname question at a first Netlify deploy",
+       "shows": "The sheet that asks for the website address at a first Netlify deploy, with no last name saved",
        "labels": [
-        "Surname"
+        "Last name",
+        "Website address"
        ],
        "scene": "netlify-1"
       }
@@ -2225,10 +2226,10 @@
      "anchor": "site-address",
      "title": "Your site's address",
      "question": "What will my site's address be, and what if the name is taken?",
-     "about": "What a site's address is made from: the surname question (Netlify and Cloudflare), the site name and its conflict (Netlify only).",
+     "about": "What a site's address is made from: the last name (Netlify and Cloudflare), the address and what to do when it is taken (Netlify only).",
      "steps": [
-      "A first deploy that names a NEW site asks your surname once (Netlify and Cloudflare Pages)",
-      "Netlify then asks the site's name, and what to do when it is taken; Cloudflare Pages asks no site name",
+      "A first deploy that names a NEW site asks your last name once, before it starts (Netlify and Cloudflare Pages)",
+      "For Netlify the same sheet asks the address, and a sheet during the deploy asks again when it is taken; Cloudflare Pages asks no address",
       "What the address is made from"
      ],
      "scenes": 1,
@@ -2245,9 +2246,8 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: CredentialRequestSheet (teacherSurname)",
-      "sheet: CredentialRequestSheet (siteName)",
-      "sheet: CredentialRequestSheet (siteNameConflict)",
+      "sheet: WebsiteAddressAtDeploySheet",
+      "sheet: WebsiteAddressQuestionSheet",
       "sheet: CredentialRequestSheet (repositoryNameConflict)"
      ],
      "assistant": false,
@@ -2258,7 +2258,7 @@
      "indexed": true,
      "pictures": [
       {
-       "shows": "The Choose a Website Address sheet at a first Netlify deploy, filled with the suggested address",
+       "shows": "The sheet that asks for the website address at a first Netlify deploy, filled with the suggested address",
        "labels": [
         "Website address"
        ],
@@ -2269,10 +2269,10 @@
     {
      "anchor": "deploy-tokens",
      "title": "See, change or remove a deploy token",
-     "question": "How do I change the token Plantoir uses for Netlify or Cloudflare?",
-     "about": "Seeing, changing or removing a saved Netlify or Cloudflare token in Settings > Deploying (#696).",
+     "question": "How do I change the token Plantoir uses for Netlify, Cloudflare, or GitHub?",
+     "about": "Seeing, changing or removing a saved Netlify, Cloudflare, or GitHub token in Settings > Deploying (#696).",
      "steps": [
-      "Plantoir > Settings > Deploying: a Netlify part and a Cloudflare Pages part",
+      "Plantoir > Settings > Deploying: a Cloudflare Pages part, a Netlify part and a GitHub Pages part",
       "The status line: Connected, the end date where Cloudflare gives one, or what is wrong; Check Again",
       "Change Token...: the same steps a first deploy shows, then Check and Save; Cancel waits while the token is checked",
       "A new token that cannot reach your class websites: Cancel, or Use the New Token",
@@ -2354,7 +2354,7 @@
      ],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: its credential sheet (#669)"
+      "sheet: CredentialRequestSheet (githubToken)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -3219,9 +3219,9 @@
      "question": "How do I put a working circuit on a page?",
      "about": "Circuits students can change (#487).",
      "steps": [
-      "Write or export the circuit",
-      "What students see",
-      "The editor in the preview"
+      "Draw the circuit in the preview",
+      "Name it on the page",
+      "What students see"
      ],
      "scenes": 2,
      "readMinutes": 2,
@@ -3244,7 +3244,24 @@
       "circuits-1",
       "circuits-2"
      ],
-     "indexed": true
+     "indexed": true,
+     "pictures": [
+      {
+       "shows": "A circuit block as typed in Obsidian",
+       "labels": [
+        "file:",
+        "alt:"
+       ],
+       "scene": "circuits-1"
+      },
+      {
+       "shows": "A circuit opened on the class website",
+       "labels": [
+        "Start over"
+       ],
+       "scene": "circuits-2"
+      }
+     ]
     },
     {
      "anchor": "models-3d",

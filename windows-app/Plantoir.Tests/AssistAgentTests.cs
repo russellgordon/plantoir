@@ -214,7 +214,7 @@ public class AssistAgentTests
     [Fact]
     public void APlanThatRefusedGetsNoButtons()
     {
-        const string refusal = "There’s no page called “Unit 9, Day 9” in VVH2O Section 1.";
+        string refusal = AssistWording.NoPageCalled("VVH2O", "1", "Unit 9, Day 9");
         var rig = new Rig();
         rig.Tools.PlanResult = null;                 // the twin refuses
         rig.Tools.Result = refusal;

@@ -39,7 +39,7 @@ public class SharedStateScanTests
         ["Plantoir/Views/LinksChecklistDialog.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/LocalPagesEnvironment.cs"] = (3, "the interface thread's own"),
         ["Plantoir/Views/PlanShareDialog.cs"] = (2, "the interface thread's own"),
-        ["Plantoir/Views/PreviewBrowserEnvironment.cs"] = (2, "the interface thread's own"),
+        ["Plantoir/Views/PreviewBrowserEnvironment.cs"] = (1, "the interface thread's own"),
         ["Plantoir/Views/SectionDetailView.xaml.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/SectionScheduleDialog.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir/Views/SectionVerbDialog.cs"] = (1, "a UI test's hook, null in the app; a Debug build only"),

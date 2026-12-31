@@ -112,15 +112,30 @@ public class GitHubPagesContractTests
     public void ANameInUseOnGitHubIsAskedAboutInTheWebsiteAddressSheet()
     {
         JsonNode taken = Rules["nameTaken"]!, sheet = taken["sheet"]!;
-        CredentialRequest? asked = CredentialRequests.MatchPrompt((string)taken["question"]! + " [ics3u-s1-2026-quillfeather-2]:");
+        CredentialRequest? asked = CredentialRequests.For(ScriptQuestion.RepositoryNameConflict);
         Assert.Same(CredentialRequests.RepositoryNameConflict, asked);
         Assert.Equal((string)sheet["title"]!, asked!.Title);
         Assert.Equal((string)sheet["explanation"]!, asked.Explanation);
         Assert.Equal((string)sheet["fieldLabel"]!, asked.FieldLabel);
         Assert.Equal(sheet["steps"]!.AsArray().Select(step => (string)step!).ToList(), asked.Steps);
-        Assert.Equal(CredentialRequests.SiteNameConflict.Title, asked.Title);
-        Assert.Equal(CredentialRequests.SiteNameConflict.FieldLabel, asked.FieldLabel);
         Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
+    }
+
+    /// <summary>Its two buttons are the contract's (ruling 316), and Stop Deploying sends the question's own way out.</summary>
+    [Fact]
+    public void ANameInUseOnGitHubHasTheContractsTwoButtons()
+    {
+        JsonNode sheet = Rules["nameTaken"]!["sheet"]!;
+        Assert.Equal((string)sheet["button"]!, CredentialRequests.RepositoryNameConflict.GoOnButton);
+        Assert.Equal((string)sheet["cancelButton"]!, CredentialRequests.RepositoryNameConflict.StopButton);
+        Assert.Equal("q", ScriptQuestion.WayOutOf(CredentialRequests.RepositoryNameConflict.Name));
+        // Every other request keeps Continue and Cancel.
+        Assert.Null(CredentialRequests.NetlifyToken.GoOnButton);
+        Assert.Null(CredentialRequests.CloudflareToken.StopButton);
+        string panel = View("TaskProgressView.xaml.cs");
+        Assert.Contains("if (req.GoOnButton is { } goOn) dialog.PrimaryButtonText = goOn;", panel);
+        Assert.Contains("if (req.StopButton is { } stop) dialog.CloseButtonText = stop;", panel);
+        Assert.Contains("case QuestionAskers.Answer.Cancel when req.StopButton is not null: StopDeploying(runner, req.Name); break;", panel);
     }
 
     /// <summary>The files that are too large are the rows of a table (ruling 190), and the window draws it.</summary>
@@ -146,8 +161,8 @@ public class GitHubPagesContractTests
     [InlineData("GitHub did not accept your token, so nothing was deployed.", "The token has probably reached its end date, or it was deleted on GitHub.",
                 "In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again.")]
     [InlineData("Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
-                "“All repositories” was probably not chosen when the token was made.",
-                "In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again.")]
+                "“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.",
+                "In Settings ▸ Deploying, choose Change Token… and open GitHub’s form with the link there. Choose “All repositories”. Then choose Deploy again.")]
     [InlineData("GitHub did not answer, so nothing was deployed.", "This PC may be offline, or GitHub may be having trouble.",
                 "Check your internet connection, then choose Deploy again.")]
     [InlineData("GitHub has the new website, but had not put it up after 12 minutes.", "GitHub may be having trouble. The new version may still appear by itself.",

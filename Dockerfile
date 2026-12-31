@@ -70,11 +70,12 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 
 # Pre-install dependencies inside the image so npm install does not run over slow 9P mounts
 #
-# Four packages are moved past the versions v4.5.0's lockfile names (#1066,
-# #1119), three
+# Five packages are moved past the versions v4.5.0's lockfile names (#1066,
+# #1119, #667), four
 # because npm audit found high and critical advisories in those versions:
-# ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.1
-# (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0), and cross-spawn, under
+# ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.4
+# (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0, and four more of 2026-12-30, the
+# last two fixed in 8.23.4), and cross-spawn, under
 # foreground-child (^7.0.0, locked 7.0.6), to exactly 7.1.2 by an override
 # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, fixed in
 # 7.1.1). Those two are in range of what asks for them, so nothing else in the
@@ -89,14 +90,20 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 # pages in this image. Not 9.2.1, the oldest that asks for parse5 8.1: it
 # drops a "<" that ends a piece of HTML. What changes in a built site:
 # documentation/02-docker-image.md, "Re-run 2026-12-23 for #1119".
-# Each package has its own `npm ls`, which fails the image build if
+# The fifth is js-yaml (GHSA-2xrw-5p2q-h55j, #667), in the tree twice, each
+# moved inside the range that asks for it: Quartz's own (^4.1.0, locked 4.1.0),
+# to exactly 4.3.3, and gray-matter's (^3.13.1, locked 3.14.1), to exactly
+# 3.15.3 by an override.
+# Each version has its own `npm ls`, which fails the image build if
 # that package resolves another version: one `npm ls` naming both exits 0
 # when EITHER matches (npm's ls fails only when no argument matches), so it
 # would let one of them drift unnoticed (#1066 review).
 RUN cd /opt/quartz \
- && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2 \
+ && npm pkg set dependencies.ws=8.23.4 dependencies.js-yaml=4.3.3 overrides.cross-spawn=7.1.2 overrides.gray-matter.js-yaml=3.15.3 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2 \
  && npm install --no-audit \
- && npm ls ws@8.23.1 \
+ && npm ls ws@8.23.4 \
+ && npm ls js-yaml@4.3.3 \
+ && npm ls js-yaml@3.15.3 \
  && npm ls cross-spawn@7.1.2 \
  && npm ls parse5@8.1.1 \
  && npm ls hast-util-raw@9.2.2 \
@@ -288,6 +295,40 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
  && python3 /tmp/geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra \
  && rm -f /tmp/ggb.zip /tmp/geogebra_engine.py
 
+# CircuitJS1 (#487): the circuit simulator a class site's ```circuit blocks
+# run on, built from its source at one commit into /opt/vendor/circuitjs, and
+# carried by a section's site (static/circuitjs, 4.9 MB; about 0.4 MB to open
+# a circuit) only while a page students can see has a circuit.
+# scripts/circuit_engine.py is the ONE recipe (Windows runs it too): it checks
+# the source's SHA-256 again, makes each of its changes exactly once or stops
+# here, builds with the esbuild Quartz already carries, and puts the licence,
+# what was changed and the whole changed source beside the program (GNU GPL 2
+# or later). GitHub makes the source's file when it is asked for one, and has
+# never promised the same bytes for ever, so plantoir.app's mirror and a file
+# attached to a release of this repository are the second and third addresses.
+# Those two hold Plantoir's own copy of the source, without the author's icon
+# font (ruling 315.1), so each address has its own SHA-256; the simulator made
+# from either file is the same.
+ARG CIRCUITJS_COMMIT=602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+ARG CIRCUITJS_SHA256=95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400
+ARG CIRCUITJS_COPY_SHA256=88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0
+ARG CIRCUITJS_URL=https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
+ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
+COPY scripts/circuit_engine.py /tmp/circuit_engine.py
+COPY support/circuits /tmp/circuits
+RUN test "$(python3 /tmp/circuit_engine.py version)" = "$CIRCUITJS_COMMIT" \
+ && for source in "$CIRCUITJS_SHA256 $CIRCUITJS_URL" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_MIRROR" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_GITHUB"; do \
+      address="${source#* }"; \
+      if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/circuitjs.tar.gz "$address" \
+         && echo "${source%% *}  /tmp/circuitjs.tar.gz" | sha256sum -c -; then break; fi; \
+      echo "$address did not give the circuit simulator's pinned source"; \
+      rm -f /tmp/circuitjs.tar.gz; \
+    done \
+ && test -f /tmp/circuitjs.tar.gz \
+ && python3 /tmp/circuit_engine.py adapt /tmp/circuitjs.tar.gz /opt/vendor/circuitjs /tmp/circuits /opt/quartz/node_modules \
+ && rm -rf /tmp/circuitjs.tar.gz /tmp/circuit_engine.py /tmp/circuits
+
 # Mermaid 11.4.0 (#566): what draws a page's ```mermaid diagrams in the
 # student's browser, the version Quartz v4.5.0 used to import from
 # cdnjs.cloudflare.com on every page with one. Into /opt/vendor beside the
@@ -361,7 +402,18 @@ COPY support/figures/NOTICES-vega.txt /opt/vendor/vega/NOTICES-vega.txt
 # pins -> wrangler carries why. Moved to 4.171.1 (#1066, published
 # 2026-12-07): 4.156.0's miniflare pins ws 8.21.0 exactly, which has a high
 # advisory (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); 4.171.1's pins ws 8.23.1.
-RUN npm install -g wrangler@4.171.1 && npm cache clean --force
+# That one has four high advisories of its own (2026-12-30, #667), and every
+# wrangler up to 4.177.0, the newest that day, still pins it. So wrangler is
+# installed in a project of its own, /opt/wrangler, whose package.json overrides
+# ws to exactly 8.23.4: `npm install -g` reads no overrides. It is the shape
+# Windows' runtime has always had, and it leaves a lockfile for the npm audit.
+# When a wrangler pins ws 8.23.4 or later itself, the override can go.
+RUN mkdir -p /opt/wrangler && cd /opt/wrangler \
+ && echo '{"name":"plantoir-wrangler","private":true,"overrides":{"ws":"8.23.4"}}' > package.json \
+ && npm install --no-audit --save-exact wrangler@4.171.1 \
+ && npm ls ws@8.23.4 \
+ && ln -s /opt/wrangler/node_modules/.bin/wrangler /usr/bin/wrangler \
+ && npm cache clean --force
 
 # Tunes drawn from a page's ```abc fence at BUILD time, and played in the
 # student's browser (#679): abcjs 6.7.2 and linkedom 0.18.15 (the document
@@ -435,6 +487,8 @@ COPY scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 # that puts the print engine only into sites that use it, and the corners of a
 # printed page. Both imported by build_site.py by bare name.
 COPY scripts/page_features.py /opt/scripts/page_features.py
+# A site's own fonts (#566): build_site.py imports it; the faces are in support/webfonts.
+COPY scripts/site_fonts.py /opt/scripts/site_fonts.py
 COPY scripts/print_settings.py /opt/scripts/print_settings.py
 # A colour scheme's links and folder names can be read (#1195) — imported by
 # build_site.py and social_card.py by bare name.
@@ -472,6 +526,10 @@ COPY scripts/models.py /opt/scripts/models.py
 # sounds beside the simulations (kept_downloads) and stops a build that cannot
 # download one, as phet does.
 COPY scripts/music.py /opt/scripts/music.py
+# Circuits (#487): reads the ```circuit blocks, finds and checks each circuit's
+# file, and gates the simulator the site carries. Imports geogebra.py and
+# figures.py by bare name.
+COPY scripts/circuits.py /opt/scripts/circuits.py
 # Runnable Swift (#493): which blocks the launcher must compile (`plan`, run by
 # preview.sh through docker exec before the build) and what the build gives
 # the site (`prepare`). Imported by build_site.py by bare name.

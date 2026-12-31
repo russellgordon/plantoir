@@ -1948,6 +1948,7 @@ public sealed class NewCourseDialog : ContentDialog
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
             CreatedCourseCode = _creator.MadeReferenceFolderName;
+            NoteFrenchWasChosen();
             return;
         }
 
@@ -1965,7 +1966,15 @@ public sealed class NewCourseDialog : ContentDialog
         // making ICS3U (#899 night-5), never the field typed; null after a
         // failed or stopped run, so no course is selected (#899 Win-6).
         CreatedCourseCode = _creator.LandedCourseCode;
+        NoteFrenchWasChosen();
         FinishProgress();
+    }
+
+    /// <summary>A course made with French for Language and region: the use of what that tip is about (#1194).</summary>
+    private void NoteFrenchWasChosen()
+    {
+        if (CreatedCourseCode is null || _localeBox.SelectedIndex < 0) return;
+        if (SubjectTips.IsFrench(LocaleCatalog.Codes[_localeBox.SelectedIndex])) App.Tips.Used("showDatesInFrench");
     }
 
     private async System.Threading.Tasks.Task StartExampleInstall()

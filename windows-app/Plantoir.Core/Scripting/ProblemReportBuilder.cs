@@ -26,6 +26,12 @@ public class ProblemReportBuilder
     public static readonly Uri SupportMailUri = new("mailto:support@plantoir.app?subject=Plantoir%20problem%20report");
     public const string IncludePromptsLabel = "Include what I typed to the local AI assistant";
 
+    /// <summary>
+    /// What is left out of a report about the deploy services (ruling 312), as the dialog says it
+    /// (<c>problemReportDialog.wording.usualParagraphs</c>) and as the report's own list does.
+    /// </summary>
+    public const string SignInDetailsLeftOut = "your sign-in details for Netlify, Cloudflare, or GitHub";
+
     public ProblemReportBuilder(ProblemReportStore? store = null)
     {
         Store = store ?? ProblemReportStore.Standard;
@@ -89,7 +95,7 @@ public class ProblemReportBuilder
         lines.Add("");
         lines.Add("NOT IN THIS REPORT");
         lines.Add("  · what you have WRITTEN on your pages — only their names appear");
-        lines.Add("  · your sign-in details for Netlify or Cloudflare");
+        lines.Add("  · " + SignInDetailsLeftOut);
         lines.Add("  · your name, your email address, or your account name on this Windows PC");
 
         if (assistantPrompts == AssistantPrompts.Excluded)

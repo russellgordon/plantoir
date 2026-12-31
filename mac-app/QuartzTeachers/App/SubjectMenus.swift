@@ -300,6 +300,8 @@ struct SectionMenu: Commands {
             return DeployedFolderWording.menuItem
         case .stopShowingDeployedFolder:
             return DeployedFolderWording.stopMenuItem
+        case .drawACircuit:
+            return CircuitDrawing.menuItem
         case .publishClassForADate:
             return SubjectMenuLayout.titleSayingTheNoun(of: item, noun: noun)
         case .publishPages:
@@ -320,6 +322,9 @@ struct SectionMenu: Commands {
             // #987: Remove, not Cancel, and the same title whether or not it
             // can be used; the time is in the question it opens.
             return ScheduledDeployRemovalWording.menuItem
+        case .checkWebsite:
+            // #1233: no ellipsis, since it asks for nothing more.
+            return WebsiteCheckWording.menuItem
         case .sectionOpenInObsidian:
             return "Open in Obsidian"
         case .sectionShowInFinder:
@@ -464,7 +469,7 @@ struct SectionMenu: Commands {
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
             switch item {
-            case .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder,
+            case .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .checkWebsite, .drawACircuit,
                  .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
                  .addClass,
                  .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:

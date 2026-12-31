@@ -10,7 +10,8 @@ struct TipPlace: ViewModifier {
     /// How wide a tip that points is.
     static let width: CGFloat = 300
 
-    let tip: PlantoirTip
+    /// Nil where the course selected has none: a subject tip's place (#1194).
+    let tip: PlantoirTip?
 
     /// Whether what the tip points at is on screen: a tab that is in the bar.
     let isHere: Bool
@@ -78,6 +79,12 @@ struct TipPlace: ViewModifier {
             .onChange(of: isReady) {
                 tellTheModel()
             }
+            // Another course's tip: the old place goes and a new one comes,
+            // or a mathematics tip would stand at a drama section.
+            .onChange(of: tip) {
+                model.placeHasGone(place)
+                tellTheModel()
+            }
             .onDisappear {
                 model.placeHasGone(place)
             }
@@ -87,7 +94,7 @@ struct TipPlace: ViewModifier {
 
     /// The control tells whether the tip's place is here, and usable.
     private func tellTheModel() {
-        if isHere {
+        if isHere, let tip {
             model.placeIsHere(place, for: tip, in: workspace, isReady: isReady)
         } else {
             model.placeHasGone(place)
@@ -135,10 +142,19 @@ extension View {
 
     /// Makes this control the place of a tip (`tips.tips`, `pointsAt`).
     func tipPlace(
-        _ tip: PlantoirTip, isHere: Bool = true, isReady: Bool = true,
+        _ tip: PlantoirTip?, isHere: Bool = true, isReady: Bool = true,
         anchor: PopoverAttachmentAnchor = .rect(.bounds), edge: Edge = .bottom
     ) -> some View {
         return modifier(TipPlace(tip: tip, isHere: isHere, isReady: isReady, anchor: anchor, edge: edge))
+    }
+
+    /// Makes this control the place of the tip that suits the course this
+    /// window shows, if one does (`tips.subjectTips.place`, #1194).
+    func subjectTipPlace(in window: SubjectTips.Window) -> some View {
+        return tipPlace(
+            SubjectTips.tipWithItsControlHere(in: window),
+            isReady: SubjectTips.tipWithItsPlaceReady(in: window) != nil
+        )
     }
 }
 

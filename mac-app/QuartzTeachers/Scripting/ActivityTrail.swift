@@ -387,6 +387,9 @@ nonisolated enum ActivityTrail {
         /// reads it; and, as a second line of the same event, the answer the
         /// teacher gave the alert about it (#717, `SectionProblems`).
         case problemsChanged = "problems changed"
+        /// A check of a deployed class website ended (#1233): why it began,
+        /// how it ended, counts and kinds, never a page or an address.
+        case websiteChecked = "website checked"
         /// Fix with Claude… or Fix with Codex… on a section's Problems tab
         /// opened its door with the ticked problems in the opening message
         /// (#717, part two, `FixWithAssistant`): which assistant, how many
@@ -1873,6 +1876,9 @@ nonisolated enum ActivityTrail {
         case tipsTurnedOffOrOn = "tips turned off or on"
         /// The teacher chose Help ▸ Show Tips Again.
         case tipsShownAgain = "tips shown again"
+        /// Section ▸ Draw a Circuit put the simulator where the preview's
+        /// page was (#487). Nothing about the circuit.
+        case openedThePageForDrawingACircuit = "opened the page for drawing a circuit"
     }
 
     // MARK: - Stored properties

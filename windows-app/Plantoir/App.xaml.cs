@@ -271,6 +271,12 @@ public partial class App : Application
         }));
         AppSettings.CloudflareAccountIdStored += DeployTokenStates.Shared.AccountIdChanged;
 
+        // #1233: what the website check opens pages with, and asks the internet with.
+        var reaching = new WebsiteCheckReachingOverHttps();
+        WebsiteChecks.Shared.Tools = new WebsiteCheckRun.Tools(new Views.WebsiteCheckBrowser(
+            Views.PreviewBrowserEnvironment.GetAsync, Views.PreviewBrowserEnvironment.ApplyViewSettings,
+            WebsiteCheckScripts.ReadFrom(System.IO.Path.Combine(AppContext.BaseDirectory, WebsiteCheckScripts.FolderName)), reaching), reaching);
+
         Settings.FrontmostWorkingFolder = FrontmostWorkingFolder;
         BackupSpaceNews.Listen(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 

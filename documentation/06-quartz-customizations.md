@@ -331,7 +331,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-16 | **Pie chart viewBox re-fit** | `mermaid.inline.ts` | Mermaid centres a pie title on the pie, which the legend pushes leftward, and never widens the chart — the overflow fell outside the viewBox and was clipped. Every pie's viewBox is re-fitted from `getBBox()` after render, so a long title widens the chart instead of losing its first words. |
 | C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. |
 | C2-18 | **Right sidebar column sharing** | `base.scss` (appended) | On a much-linked page the backlinks crowded out the table of contents. The contents are capped at 50% of the column (only when they have a sibling), the backlinks take the rest, and both lists scroll. |
-| C2-19 | **Google Fonts request filtered** | `quartz/util/theme.ts`, `quartz/components/Head.tsx` | Quartz builds ONE stylesheet request from all three font choices, and this app offers system stacks. Google rejects the whole request if any family is unknown to it — HTTP 400, so NO fonts downloaded, including the code font mermaid measures in. System stacks and families are now filtered out, and an empty request is dropped entirely. The font VARIABLES in the same file are C2-31's. |
+| C2-19 | **The site's own fonts** (#566) | `quartz/components/Head.tsx`, `quartz/static/fonts/` | Quartz links Google's font stylesheet on every page. `patches/Head.tsx` links the site's own `static/fonts/fonts.css` instead, written on every build by `scripts/site_fonts.py` (05 → "A site serves its own fonts"). This replaced the patch that filtered system stacks out of Google's request (Google refused the whole request over one unknown family, HTTP 400, so NO fonts came, including the code font mermaid measures in); a section whose `theme.ts` still carries that filter is unharmed, since nothing calls it. The font VARIABLES in `theme.ts` are C2-31's. |
 | C2-20 | **mhchem enabled** | `quartz/plugins/transformers/latex.ts` | Adds `import "katex/contrib/mhchem"`, so `$\ce{CaCO3(s) <=> CaO(s) + CO2(g)}$` renders. KaTeX runs at build time here, and the `katex` package Quartz already installs ships the extension, so this downloads nothing. |
 | C2-21 | **Curriculum coverage map styles** | `quartz/styles/base.scss` (appended) | The grid, chips, and the five-step red → orange → yellow → green → blue scale for the generated `Curriculum Coverage` page. The colours are deliberately NOT taken from the course's colour scheme — the map's whole meaning is that ordered reading, and a scheme that recoloured it would destroy that. The scale was SEARCHED rather than picked by eye: `scripts/choose_coverage_scale.py` scores candidates on CIEDE2000 separation and through deuteranopia and protanopia simulation, which is why the top step is blue rather than a darker green — the closest pair an ordinary-sighted reader now sees is ΔE 31, against ΔE 10 before. Cells carry the expectation's code and nothing else: a digit in every cell turned the map into a table of numbers, so the count now reaches a screen reader through the cell's label and a teacher through the hover preview. The legend is a vertical list below a rule, worded "addressed once", "addressed twice", and so on. The ring marking assessed work is two rings — white inside dark — so that it stays legible on all five cell colours; a single tone disappeared on either the yellow or the darkest step depending on which was chosen. The style block is REPLACED rather than skipped when it is already present, so a stylesheet surviving from an earlier build still picks up changes. |
 | C2-22 | **Backlinks "structural pages" set** | `quartz/components/Backlinks.tsx` | Rewrites the `const structural = new Set<string>([…])` block behind the `// CQ4T-STRUCTURAL-ANCHOR` comment in `support/Backlinks.tsx`, inserting every mapped curriculum folder's name and every coverage map's title (#128 — `Curriculum Coverage` always among them) in both title and slug form — the slug being Quartz's own (`_quartz_segment_slug`: `Q&A Curriculum` is `Q-and-A-Curriculum`; until #569 only spaces were replaced, so a folder named with `&` stayed in every panel). Those pages link to everything by nature, so without this every content page's backlinks panel is dominated by the curriculum index and the generated coverage map — noise that buries the pages a teacher actually wants to see listed. |
@@ -2323,8 +2323,9 @@ page gets COOP `same-origin` + COEP `require-corp` only when a block can ask
 nothing COEP would break: any `iframe`/`frame`/`embed`/`object` (YouTube,
 GeoGebra, PhET and Media PDF frames - Safari blocks a same-origin PDF frame
 unless the PDF has COEP itself), or a cross-origin picture, `srcset`, poster,
-script, stylesheet/preload or CSS `url()` outside cdnjs and Google Fonts
-(which send CORP `cross-origin`). (This said Quartz's own page-view script
+script, stylesheet/preload or CSS `url()` outside cdnjs (which sends CORP
+`cross-origin`; Google's font hosts were allowed too until #566 put the fonts
+on the site). (This said Quartz's own page-view script
 from plausible.io is added at run time and loads; since #594, 2026-10-19,
 `build_site.py` sets Quartz's `analytics: null`, so no site carries it at
 all - nobody had set that counter up, and it sent students' page views
@@ -5467,7 +5468,7 @@ with no engine, 9 s. Cold visits to the isolated Python page: first contentful p
 283 ms. A census of every fixture page in both engines found no console line
 at all and only `fonts.googleapis.com`, `fonts.gstatic.com` and (on a page
 with a diagram) `cdnjs.cloudflare.com` asked of other hosts, which is
-`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25). Neither engine found a fault in the site the other
+`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25 and Google's two on 2026-12-31, so it is empty). Neither engine found a fault in the site the other
 did not; what differed was in the check itself (the drag's pacing, WebKit's
 keeping of a fragment, the keys sabotage).
 
@@ -5495,7 +5496,7 @@ build that fails is a FAIL, never a skip.
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
 - **What the owner let the check leave out** (ruling 288, 2026-12-28; #893,
-  #917) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
+  #917; and 313.17) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
   `ALLOWED:` line naming its ruling, and the `DONE:` line counts them; the exit
   code does not change. A `SKIPPED:` line is still something that was not there,
   and still fails a release run. A skip holds in one browser on one platform,
@@ -5508,8 +5509,8 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
-  - *288.1 as the director reads it for music, awaiting the owner's word, on a
-    PC, in WebKit only:* the `music play` row stops before the press, for the
+  - *313.17 (2026-12-30), which extends 288.1 to music, on a PC, in WebKit
+    only:* the `music play` row stops before the press, for the
     same missing Web Audio: with no `AudioContext` the page says the tune could
     not be played before it asks for the player or a sound (seen 2026-12-29 on
     both hosts, while Edge played it). The page's isolation, the `music` row and
@@ -5524,8 +5525,8 @@ build that fails is a FAIL, never a skip.
     policy violation: unload is not allowed in this document.", only when said
     by a document under the site's own `/static/phet/`. Edge 159 says it of
     PhET's bundled libraries; Chrome for Testing 155 does not yet.
-- **Without the network.** The fonts row says SKIPPED by name; diagrams are
-  checked offline too since #566. (Until then the mermaid row and the diagram
+- **Without the network.** Nothing on the site needs it since #566, so no row
+  is skipped and `--pretend-offline` is gone; what follows is how it was. (Until then the mermaid row and the diagram
   part of the print row were skipped as well, and the numbers below are from
   then.) The clean-page row sets aside only
   what the absent hosts make a page say, and says how many lines it set
@@ -6265,9 +6266,17 @@ what the build does". On the site's side:
   picture made as the page prints. `words.site.printNote` stands under both.
 
 **The rendered check** (section R) has the row `model` on the Models page
-(`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
-viewer, buttons that do nothing, no picture on paper, and a download link the
-site's router takes. Five more rows turn, zoom and move the first model by
+(`browser-checks/fixtures/rendered/Models.md`), with five sabotages: no
+viewer, buttons that do nothing, a Reset that does nothing, no picture on
+paper, and a download link the site's router takes. It judges a view by how
+much of the canvas's picture differs (`shareApart`: at most 1.5 % for the same
+view, while a press changes 4.8 % or more) and waits, at most 10 s, for the
+picture to show it. Asked for the same picture to the pixel, it failed on a
+PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
+a scale of 1.5. No row judges one look: a drawing reaches the screen when the
+machine gets to it, and on a PC on 2026-12-31 the rows below, which then
+looked once, saw an empty picture in WebKit while `model`, which looks again,
+saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
 real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
 `model move`, `model moved reset`, `model fingers`, with eleven sabotages).
 `browser-checks/lib/model_picture.mjs` reads where the model stands from the
@@ -6276,6 +6285,49 @@ asking the viewer. Fingers are proven in Chromium only: Playwright gives
 Safari's engine no finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
+
+## X. Circuits students can try (#487, v2.0.0)
+
+What the build does is in `documentation/05-build-pipeline.md` → "Circuits
+students can try". The site's half, all in `support/quartz/`:
+
+- **`plugins/transformers/plantoirCircuits.ts`**, straight after the tunes'
+  and before the quizzes' (`_wire_circuits_transformer`). A `circuit` fence
+  the build's manifest knows by `keyOf(code.value)` becomes `<figure
+  class="pl-figure pl-circuit">`: the teacher's picture, the description, the
+  button, and the link to the simulator's licence and source. Any other stays
+  a code block.
+- **`components/scripts/circuits.inline.ts`** does nothing until a tap. The
+  PAGE fetches the circuit and checks that it is one, then hands its text to
+  the frame it makes. Reason: the simulator reads whatever it is given, so a
+  host's "not found" page, answered 200, opened as an empty circuit. The
+  simulator's `start.js` calls back when it is ready; a script that did not
+  arrive, a page that is not the simulator, or a minute with neither, says
+  `couldNotLoad`, and the button works again. Start over makes a new frame:
+  the simulator's own import would keep the student's speed and options.
+- **`components/styles/circuits.scss`**, every rule under `.pl-circuit`. The
+  simulator is white in a light theme and a dark one.
+- **`cli/plantoirDrawing.mjs`**, the page a teacher draws on
+  (`/plantoir/draw-a-circuit/`). Quartz's preview server asks it before it
+  looks for a file of the site (`_wire_drawing_serve`), and it answers from
+  the simulator Plantoir carries. NOTHING of the page is written into the
+  site, so no deploy can hold it. The copy a site does carry goes to its
+  licence page when it is opened by itself.
+
+**On paper** a frame prints blank or cropped, so each open circuit draws
+itself as an SVG on white (`getCircuitAsSVG`), at once, because `beforeprint`
+gives no time to wait.
+
+**Measured 2026-12-28** (this Mac, headless Chrome for Testing and WebKit,
+pages served with the isolation headers): opens in about 0.1 s, nothing asked
+of any other host, no console error. The rendered check's `circuit` row and
+its four sabotages (`circuit simulator`, `circuit file`, `circuit isolation`,
+`circuit licence`) each failed for its own reason in both engines.
+
+**Rejected:** the author's own site in a frame (ruling 289); handing the
+simulator an address to fetch (a missing file opened as an empty circuit);
+writing the drawing page into the preview's site and leaving it out of a
+deploy (a rule somebody can forget, where not writing it is not one).
 
 ## E. Summary: what is *not* customized
 

@@ -7,10 +7,10 @@
 // and a page that asks fewer of them is fine (plan review M3, a subset).
 // On a deployed site (--base) the rule is the one the owner set on
 // 2026-11-13, "no request leaves the site's own host", so each of them is an
-// EXPECTED FAILURE: printed, counted, never a pass and never a failure. #566
-// moves the fonts onto the site as it moved Mermaid; then a listed host that no page
-// asks for any more is a FAILURE that says to take it off the list, so the
-// list shrinks with the fix and the gate tightens on its own.
+// EXPECTED FAILURE: printed, counted, never a pass and never a failure. A
+// listed host that no page asks for any more is a FAILURE that says to take it
+// off the list. The list is EMPTY since #566 put Mermaid and the fonts on the
+// site, so any other host is a failure everywhere.
 //
 // No packages; Node 22.
 

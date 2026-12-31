@@ -51,6 +51,10 @@ final class PreviewBrowserHandoff: NSObject, WKUIDelegate, WKScriptMessageHandle
         NSWorkspace.shared.open(url)
     }
 
+    /// The panels for the circuit simulator's files (#487). Owned by the
+    /// controller.
+    weak var circuitFiles: CircuitFilePanels?
+
     // MARK: - Functions
 
     /// Why a page went to the browser.
@@ -142,6 +146,19 @@ final class PreviewBrowserHandoff: NSObject, WKUIDelegate, WKScriptMessageHandle
         }
         open(address)
         whenHandedOver?(address, address, .printHandout(mode: mode, paper: paper))
+    }
+
+    /// The simulator's File > Open File… (#487). Any other page's file
+    /// button does nothing, as with no such method here.
+    func webView(
+        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
+        guard let circuitFiles, CircuitDrawing.isTheSimulator(frame.request.url) else {
+            return nil
+        }
+        return await circuitFiles.askWhatToOpen(
+            parameters.allowsMultipleSelection, circuitFiles.startingFolder, webView.window
+        )
     }
 
     func webView(

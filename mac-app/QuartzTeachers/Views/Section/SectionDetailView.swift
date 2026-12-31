@@ -35,6 +35,9 @@ struct SectionDetailView: View {
     /// Opening the deployed folder failed, so the alert is up.
     @State var deployedFolderCouldNotOpen: Bool = false
 
+    /// A circuit saved from the simulator could not be written (#487).
+    @State var circuitCouldNotBeSaved: Bool = false
+
     /// Whether this window is the key window, for the Preview button's
     /// Option title (#504).
     @Environment(\.controlActiveState) var controlActiveState
@@ -257,6 +260,13 @@ struct SectionDetailView: View {
     /// functions, the class dates it needs first, or #475's question at
     /// Deploy. One sheet at a time; see `SectionVerbSheetModel`.
     @State var verbSheet: SectionVerbSheetModel?
+
+    /// The sheet at Deploy that asks for the section's website address or the
+    /// last name (#1019), while it is up.
+    @State var addressQuestion: WebsiteAddressQuestionAtDeploy?
+
+    /// The same one, until the deploy that waits for it has its answer.
+    @State var addressQuestionToFinish: WebsiteAddressQuestionAtDeploy?
 
     /// A page another program changed at the same moment, said on the window
     /// (#1068): after a button of the banner.
@@ -682,7 +692,7 @@ struct SectionDetailView: View {
         let followingTheAlerts: some View = followingWhatTheAlertsLeave(alerting)
         let withSheets: some View = presentingTheSheets(followingTheAlerts)
         let following: some View = followingRequestsAndDeployEndings(withSheets)
-        return watchingTheDeployedFolder(following)
+        return watchingTheCircuitFiles(watchingTheDeployedFolder(following))
     }
 
     /// The notices, the tabs and the stack the site is laid over — what the
@@ -733,6 +743,8 @@ struct SectionDetailView: View {
             // What the last build found: new problems, and links to pages
             // students cannot see (#991).
             findingsBand
+            // Section ▸ Check Website, how far it is and how it ended (#1233).
+            websiteCheckBand
             // Website | Coverage | Problems (#717, #793): Coverage while the
             // course has curriculum expectations, Problems while the
             // section's last build found something. A section with neither
@@ -893,6 +905,7 @@ struct SectionDetailView: View {
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
                     .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
+                    .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
 
                     // One stable item that changes face, not two swapped
                     // items — swapping rebuilds the toolbar (same glitch).
@@ -1015,6 +1028,8 @@ struct SectionDetailView: View {
                 previewIsShowing: previewURL != nil,
                 deployedFolderReady: deployedFolderIsReady,
                 deployedFolderShown: deployedFolderShowHere != nil,
+                hasWebsiteToCheck: websiteCheckRun?.website != nil,
+                websiteCheckIsRunning: websiteCheckRun?.isRunning ?? false,
                 verbIsRunning: verbIsRunningHere,
                 previewOpensAt: AppSettings.shared.previewOpensAt
             ))
@@ -1079,7 +1094,11 @@ struct SectionDetailView: View {
                         pressPreview: { return startPreview() },
                         howTheStartWent: { return await howTheLatestStartWent() },
                         stopPreview: { await stopPreviewAndWait() },
-                        deploy: { maker in await deployAndWait(maker: maker) },
+                        deploy: { maker, answers in await deployAndWait(maker: maker, answers: answers) },
+                        // #1019: the address or the last name, first.
+                        askForTheWebsiteAddress: {
+                            await askForTheWebsiteAddress(askedByTheAssistant: true)
+                        },
                         // #475: the in-app assistant's deploy asks HERE, before
                         // it stops anything, as the Deploy button does.
                         askAboutClassesDatedLater: {
@@ -1270,6 +1289,14 @@ struct SectionDetailView: View {
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
+            // The website address, or the last name, at Deploy (#1019).
+            .sheet(item: $addressQuestion, onDismiss: {
+                goOnOnceTheAddressSheetHasGone()
+            }, content: { question in
+                WebsiteAddressAtDeploySheet(question: question, close: {
+                    addressQuestion = nil
+                })
+            })
             // A deploy or a preview that stopped at a folder Plantoir could
             // not open (#870).
             .sheet(item: $folderNotOpened, onDismiss: {
@@ -1297,6 +1324,7 @@ struct SectionDetailView: View {
             // Any other sheet of the window gone: what waited for it shows.
             .onChange(of: workspace.sheetIsUp) { _, isUp in
                 if !isUp {
+                    goOnOnceTheAddressSheetHasGone()
                     showAVerbResultIfWaiting()
                 }
             }
@@ -1374,7 +1402,7 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil {
+            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil || addressQuestion != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
@@ -1737,12 +1765,43 @@ struct SectionDetailView: View {
             openInBrowserPressed(from: request.from)
         case .stopShowingDeployedFolder:
             stopShowingTheDeployedFolder()
+        case .checkWebsite:
+            checkTheWebsite()
+        case .drawACircuit:
+            drawACircuit()
         case .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
             performVerb(request.item)
         default:
             break
+        }
+    }
+
+    /// This section's website check, or nil with no working folder open.
+    var websiteCheckRun: WebsiteCheckRun? {
+        guard let folder = workspace.workspaceURL else {
+            return nil
+        }
+        return WebsiteChecks.shared.run(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
+    }
+
+    /// Section ▸ Check Website (#1233).
+    func checkTheWebsite() {
+        guard let folder = workspace.workspaceURL else {
+            return
+        }
+        WebsiteChecks.shared.start(folder: folder, course: course, sectionNumber: sectionNumber, why: .command)
+    }
+
+    /// Drawn above the section's tabs, so it shows over a preview too.
+    @ViewBuilder
+    var websiteCheckBand: some View {
+        if let websiteCheckRun, websiteCheckRun.why == .command, websiteCheckRun.state != .idle {
+            WebsiteCheckBand(
+                run: websiteCheckRun,
+                title: WebsiteCheckWording.title(course: course.displayCode, section: String(sectionNumber))
+            )
         }
     }
 
@@ -1927,7 +1986,8 @@ struct SectionDetailView: View {
                             },
                             taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber),
                             fullCloudflareAccount: fullCloudflareAccountPanel,
-                            deployRun: deployRun
+                            deployRun: deployRun,
+                            websiteCheck: websiteCheckRun
                         )
                     }
                 }
@@ -2656,6 +2716,15 @@ struct SectionDetailView: View {
             return
         }
         Task {
+            // The section's website address, or the last name (#1019): first,
+            // because the question after it can hide pages.
+            var answersGiven: AnswersAtDeploy = AnswersAtDeploy.nothingAsked
+            switch await askForTheWebsiteAddress() {
+            case .goAhead(let answers):
+                answersGiven = answers
+            case .cancelled, .cannotAsk:
+                return
+            }
             // Classes dated after the next class (#475): asked AFTER the
             // deploy's own refusals — a refusal never follows a change — and
             // before anything is stopped or built (`askAboutClassesDatedLater`).
@@ -2663,7 +2732,7 @@ struct SectionDetailView: View {
             if answer == .cancelled || answer == .cannotAsk {
                 return
             }
-            let result: AssistSiteWorkResult = await deployAndWait()
+            let result: AssistSiteWorkResult = await deployAndWait(answers: answersGiven)
             // A refusal reaches the teacher as the alert this window has
             // always shown. The assistant's copy of the same sentence goes
             // into the conversation instead — see `deployAndWait()`.
@@ -2690,7 +2759,10 @@ struct SectionDetailView: View {
     ///
     /// `maker`: who the deploy's step is made by (#1071 D3a): the Deploy
     /// button's is a sheet's; the assistant pressing it passes its own.
-    func deployAndWait(maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)) async -> AssistSiteWorkResult {
+    ///
+    /// `answers`: what the teacher gave before the deploy (#1019), typed when
+    /// the launcher asks for it.
+    func deployAndWait(maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey), answers: AnswersAtDeploy = AnswersAtDeploy.nothingAsked) async -> AssistSiteWorkResult {
         // FIRST — before the busy check, before the destination check, before
         // any preview is stopped. A course kept for reference is never
         // deployed, and the teacher meets that as a missing button rather
@@ -2824,6 +2896,8 @@ struct SectionDetailView: View {
             return AssistSiteWorkResult.builtElsewhere(course: course)
         }
         run.holdsTheSection = true
+        // A check of the website stops: it is about to be replaced (#1233).
+        WebsiteChecks.shared.aDeployBegins(folder: workspaceURL, course: saved, sectionNumber: sectionNumber)
         defer {
             CourseActivity.endPublish(
                 folderPath: workspaceURL.path,
@@ -2832,6 +2906,9 @@ struct SectionDetailView: View {
             )
             // With the claim, so "Done" and Deploy come back together (#1148).
             run.holdsTheSection = false
+            // The deploy is finished first; then the website it made is
+            // checked, whichever way this function ended (#1233).
+            WebsiteChecks.shared.aDeployEnded(folder: workspaceURL, course: saved, sectionNumber: sectionNumber)
         }
 
         // Claim the console for the deploy panel before touching the preview
@@ -2912,7 +2989,8 @@ struct SectionDetailView: View {
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
             workingDirectory: workspaceURL,
             buildReason: buildReason,
-            maker: maker
+            maker: maker,
+            answers: answers
         )
         // A deploy clears a token the service turned away, so what is saved
         // is read again (#1129): Deploy is greyed and the banner says why.

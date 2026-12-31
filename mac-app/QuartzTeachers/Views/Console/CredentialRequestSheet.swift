@@ -24,6 +24,10 @@ struct CredentialRequestSheet: View {
     /// these instructions themselves and nothing is paused.
     var confirmTitle: String = "Continue"
 
+    /// What the button that backs out says: "Stop Deploying" where that is
+    /// what it does (ruling 316).
+    var cancelTitle: String = "Cancel"
+
     /// The title, when it is not the request's own: Settings ▸ Deploying's
     /// Change Token… says "Change the Netlify Token" rather than "Connect to
     /// Netlify" (#696).
@@ -139,7 +143,7 @@ struct CredentialRequestSheet: View {
                 // Settings' check may already have saved the token by the
                 // time Cancel is pressed, and closing the sheet then would
                 // hide a save that landed.
-                Button("Cancel", role: .cancel) {
+                Button(cancelTitle, role: .cancel) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
@@ -223,17 +227,7 @@ struct CredentialRequestForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if !request.steps.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(request.steps.enumerated()), id: \.offset) { pair in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(pair.offset + 1).")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                            Text(pair.element)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
+                NumberedSteps(steps: request.steps)
             }
 
             if let linkAddress = request.linkAddress, !request.linkTitle.isEmpty {
@@ -302,6 +296,31 @@ struct CredentialRequestForm: View {
         .onAppear {
             if takesTheKeys {
                 theBoxHasTheKeys = true
+            }
+        }
+    }
+}
+
+/// Numbered lines between a sheet's explanation and its box: what to do, or
+/// what to try, in order.
+struct NumberedSteps: View {
+
+    // MARK: - Stored properties
+
+    let steps: [String]
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { pair in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(pair.offset + 1).")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Text(pair.element)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

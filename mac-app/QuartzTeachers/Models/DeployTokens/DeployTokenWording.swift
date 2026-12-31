@@ -100,6 +100,16 @@ nonisolated enum DeployTokenWording {
         "Try again. If that fails, use the token if it is from the same {service} account"
     nonisolated static let tryAgainButton: String = "Try Again"
 
+    // GitHub Pages' own (ruling 321.2): a deploy with a token of another
+    // account stops there, where the other two services make a new website.
+    nonisolated static let unreachableMessageOnGitHub: String =
+        "A deploy with it would stop, and nothing would be deployed."
+    nonisolated static let linksValueOnGitHub: String = "Will keep working"
+    nonisolated static let unreachableWhatToDoOnGitHub: String =
+        "Choose Cancel, sign in to GitHub as {account}, and make a new token there"
+    nonisolated static let sitesNotCheckedMessageOnGitHub: String =
+        "GitHub accepted the token. If it belongs to a different GitHub account, a deploy with it would stop, and nothing would be deployed."
+
     /// Where this platform keeps passwords, for the `{passwordStore}`
     /// placeholder (`deployTokens.placeholders.passwordStore`).
     nonisolated static let passwordStorePlaceholder: String = "{passwordStore}"
@@ -183,6 +193,10 @@ nonisolated enum DeployTokenWording {
             "sitesNotCheckedCause": sitesNotCheckedCause,
             "whatToDoLabel": whatToDoLabel,
             "sitesNotCheckedWhatToDo": sitesNotCheckedWhatToDo,
+            "unreachableMessageOnGitHub": unreachableMessageOnGitHub,
+            "linksValueOnGitHub": linksValueOnGitHub,
+            "unreachableWhatToDoOnGitHub": unreachableWhatToDoOnGitHub,
+            "sitesNotCheckedMessageOnGitHub": sitesNotCheckedMessageOnGitHub,
             "tryAgainButton": tryAgainButton,
         ]
     }
@@ -361,15 +375,28 @@ nonisolated enum DeployTokenWording {
 
     /// The question when a new token cannot reach some websites (rows page,
     /// drawing 5).
-    nonisolated static func unreachableQuestion(places: [String], destination: DeployTokenDestination) -> FactsQuestion {
+    /// `recordedAccount` is the GitHub account the first of them was made
+    /// with (`DeployTokenRecordedAccount`); the other services have none.
+    nonisolated static func unreachableQuestion(
+        places: [String],
+        destination: DeployTokenDestination,
+        recordedAccount: String? = nil
+    ) -> FactsQuestion {
+        let isGitHub: Bool = destination == .github
+        var rows: [FactsQuestionRow] = [
+            websitesRow(places),
+            FactsQuestionRow(label: linksLabel, value: isGitHub ? linksValueOnGitHub : linksValue),
+            FactsQuestionRow(label: causeLabel, value: filled(unreachableCause, ["service": destination.serviceName])),
+        ]
+        if isGitHub, let recordedAccount {
+            rows.append(FactsQuestionRow(
+                label: whatToDoLabel, value: filled(unreachableWhatToDoOnGitHub, ["account": recordedAccount])
+            ))
+        }
         return FactsQuestion(
             title: unreachableQuestionTitle(count: places.count),
-            message: unreachableMessage,
-            rows: [
-                websitesRow(places),
-                FactsQuestionRow(label: linksLabel, value: linksValue),
-                FactsQuestionRow(label: causeLabel, value: filled(unreachableCause, ["service": destination.serviceName])),
-            ],
+            message: isGitHub ? unreachableMessageOnGitHub : unreachableMessage,
+            rows: rows,
             action: useNewToken,
             cancel: cancelButton
         )
@@ -393,9 +420,10 @@ nonisolated enum DeployTokenWording {
         if places.count > 1 {
             title = filled(sitesNotCheckedTitle, ["count": String(places.count)])
         }
+        let message: String = destination == .github ? sitesNotCheckedMessageOnGitHub : sitesNotCheckedMessage
         return FactsQuestion(
             title: title,
-            message: filled(sitesNotCheckedMessage, service),
+            message: filled(message, service),
             rows: rows,
             action: tryAgainButton,
             cancel: cancelButton,

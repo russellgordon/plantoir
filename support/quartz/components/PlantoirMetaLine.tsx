@@ -62,6 +62,12 @@ import musicScript from "./scripts/music.inline"
 import modelsStyle from "./styles/models.scss"
 // @ts-ignore
 import modelsScript from "./scripts/models.inline"
+// Circuits (#487) ride along for the same reason: every style is under
+// .pl-circuit, and the script does nothing until a student taps a circuit's
+// button.
+import circuitsStyle from "./styles/circuits.scss"
+// @ts-ignore
+import circuitsScript from "./scripts/circuits.inline"
 // The sidebar's page marker (#515) rides along for the same reason: Quartz
 // writes ONE index.css for every page, so a style any component carries
 // reaches the sidebar of every page, folder and tag pages included. It changes
@@ -271,8 +277,8 @@ export default ((inner: QuartzComponent) => {
   // The inner component's own resources travel with it (review S7), the way
   // DesktopOnly and Flex carry theirs, so the date line keeps its styles even
   // if a layout one day wraps every ContentMeta.
-  PlantoirMetaLine.css = concatenateResources(inner.css, style, videosStyle, figuresStyle, geogebraStyle, phetStyle, musicStyle, modelsStyle, sidebarPageMarkerStyle, picturesStyle, pictureEnlargerStyle, quizStyle, tasksStyle, progressStyle)
+  PlantoirMetaLine.css = concatenateResources(inner.css, style, videosStyle, figuresStyle, geogebraStyle, phetStyle, musicStyle, modelsStyle, circuitsStyle, sidebarPageMarkerStyle, picturesStyle, pictureEnlargerStyle, quizStyle, tasksStyle, progressStyle)
   PlantoirMetaLine.beforeDOMLoaded = inner.beforeDOMLoaded
-  PlantoirMetaLine.afterDOMLoaded = concatenateResources(inner.afterDOMLoaded, script, figuresScript, geogebraScript, phetScript, musicScript, modelsScript, quizScript, tasksScript, progressScript, headingAnchorScript, pictureEnlargerScript)
+  PlantoirMetaLine.afterDOMLoaded = concatenateResources(inner.afterDOMLoaded, script, figuresScript, geogebraScript, phetScript, musicScript, modelsScript, circuitsScript, quizScript, tasksScript, progressScript, headingAnchorScript, pictureEnlargerScript)
   return PlantoirMetaLine
 }) satisfies QuartzComponentConstructor<QuartzComponent>

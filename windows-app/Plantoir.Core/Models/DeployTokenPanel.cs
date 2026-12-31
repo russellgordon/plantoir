@@ -207,7 +207,7 @@ public sealed class DeployTokenPanel(
             Note(ActivityTrail.Event.DeployTokenChangedInSettings,
                  !useAnyway || _questionCount == 0 ? "changed" : _questionWasUnchecked ? "changedUnchecked" : "changedAnyway", _questionCount);
         }
-        else if (IsShowingChange && DeployTokenWording.QuestionFor(answer, destination) is { } question)
+        else if (IsShowingChange && DeployTokenWording.QuestionFor(answer, destination, RecordedAccount(answer, folder)) is { } question)
         {
             _questionWasUnchecked = answer.Problem == "sitesNotChecked";
             _questionCount = (_questionWasUnchecked ? answer.Unchecked : answer.Unreachable).Count;
@@ -223,6 +223,12 @@ public sealed class DeployTokenPanel(
         }
         Changed?.Invoke();
     }
+
+    /// <summary>The GitHub account the first website out of reach was made with; null for any other answer or service.</summary>
+    private string? RecordedAccount(DeployTokenAnswer answer, string folder) =>
+        destination == DeployTokenDestination.GitHub && answer.Unreachable.Count > 0
+            ? DeployTokenRecordedAccount.NameOf(answer.Unreachable[0], folder)
+            : null;
 
     /// <summary>Cancel on a question about the websites, and closing it: nothing changes.</summary>
     public void KeepTheOldToken()

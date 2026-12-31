@@ -31,7 +31,7 @@
 // Every line is `OK: <row> [<engine>]: …`, `FAIL: …`, `SKIPPED: …` or, on a
 // deployed site only, `EXPECTED: …`: the own-host row there allows no other
 // host at all (the owner, 2026-11-13), so each host the site still asks
-// today (rendered_rows.json -> thirdPartyHostsToday, which #566 empties) is
+// today (rendered_rows.json -> thirdPartyHostsToday, empty since #566) is
 // an expected failure, printed and counted, never a pass; a listed host no
 // page asked any more is a FAILURE that says to shorten the list
 // (lib/expected_failures.mjs, #597's second half). On a deployed site the
@@ -40,7 +40,7 @@
 // EXPECTED line does not change it, nor an ALLOWED one: what the owner let
 // the check leave out, by name, rendered_rows.json -> allowedByRuling); 1 when
 // anything FAILED (a missing engine never hides a failure); 3 when nothing
-// failed but an engine, or the network a row needs, was not there (a SKIP
+// failed but an engine was not there (a SKIP
 // the caller reports by name, never a pass). PLANTOIR_REQUIRE_ENGINES=
 // chromium,webkit makes a missing engine a FAILURE (the release gate).
 //
@@ -65,7 +65,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
-import { modelIn } from "./lib/model_picture.mjs"
+import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
@@ -77,8 +77,12 @@ const QUIZ_WORDS = CONTRACT.quizCallouts.words.site
 const PROGRESS_WORDS = CONTRACT.myProgress.words
 const RESET_ICON = CONTRACT.geogebraFences.reset.icon
 const PHET = CONTRACT.phetFences
+// What counts as drawn or started is judged by the same file the app's own
+// website check runs (#1233, websiteCheck.code), so the two cannot differ.
+const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.folder, "judgements.js"), "utf-8")
 const MUSIC = CONTRACT.musicFences
 const MODELS = CONTRACT.modelFences
+const CIRCUITS = CONTRACT.circuitFences
 // The runner's words for a run that ended without its output, as patterns
 // (a {placeholder} matches anything).
 const RUNNER_ENDS = ["needsWebAddress", "engineMissing", "couldNotLoad", "notReady", "crashed", "finishedWithError", "exitCode"].map((key) =>
@@ -107,9 +111,6 @@ function parseArguments(list) {
     else if (name === "--only") { options.only = value.split(","); index += 1 }
     else if (name === "--expect-red") { options.expectRed = value; index += 1 }
     else if (name === "--json") { options.json = value; index += 1 }
-    // For testing the offline behaviour on a Mac that has the network: the
-    // hosts the site still asks answer nothing, as with no network.
-    else if (name === "--pretend-offline") { options.pretendOffline = true }
     else throw new Error(`unknown argument ${name}`)
   }
   if (!options.site === !options.base) throw new Error("give exactly one of --site <folder> or --base <url>")
@@ -203,8 +204,7 @@ function loadEngines() {
       continue
     }
     if (engine === "chromium") {
-      const offlineRules = options.pretendOffline ? [`--host-resolver-rules=${OFFLINE_HOSTS.map((host) => `MAP ${host} ~NOTFOUND`).join(", ")}`] : []
-      if (chrome && existsSync(chrome)) engines.chromium = { type: playwright.chromium, launch: { executablePath: chrome, args: ["--mute-audio", ...offlineRules] } }
+      if (chrome && existsSync(chrome)) engines.chromium = { type: playwright.chromium, launch: { executablePath: chrome, args: ["--mute-audio"] } }
       else missing.chromium = "no Chrome for Testing on this Mac (set PLANTOIR_CHROME; documentation/06-quartz-customizations.md F7)"
     }
     if (engine === "webkit") {
@@ -228,24 +228,6 @@ const results = []
 function say(state, row, engine, detail, page) {
   results.push({ state, row, engine, detail, page })
   console.log(`${state}: ${row}${engine ? ` [${engine}]` : ""}: ${detail}`)
-}
-
-// -------------------- the network some rows need --------------------
-
-async function reachable(url) {
-  try {
-    const answer = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8000) })
-    return answer.status < 500 ? null : `${url} answered ${answer.status}`
-  } catch (error) {
-    return `${url} could not be reached (${error?.cause?.code ?? error?.name ?? error})`
-  }
-}
-
-const OFFLINE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"]
-
-async function networkState() {
-  if (options.pretendOffline) return { google: "fonts.googleapis.com could not be reached (--pretend-offline)" }
-  return { google: await reachable("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono") }
 }
 
 // -------------------- one page, one engine --------------------
@@ -386,13 +368,6 @@ async function openContext(browser, engine, origin, pageName) {
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
       return route.continue()
-    }
-    // --pretend-offline in WebKit (Chromium's resolver is told instead): the
-    // request fails as an unresolved name would, and is NOT counted as the
-    // check's own refusal, so the page reports it as it would offline.
-    if (options.pretendOffline && engine === "webkit" && OFFLINE_HOSTS.includes(url.host)) {
-      record.offSite.push({ host: url.host, path: url.pathname, kind: "request" })
-      return route.abort("namenotresolved")
     }
     const fromEmbed = embedOf(request, url)
     record.offSite.push({ host: url.host, path: url.pathname, fromEmbed, kind: request.isNavigationRequest() ? "frame" : "request" })
@@ -581,18 +556,10 @@ async function untilTheIndexHasArrived(page, record) {
 const ROW_CHECKS = {}
 
 ROW_CHECKS.mermaid = async ({ page }) => {
-  // Drawn: an svg in the diagram's code element with groups in it and its
-  // labels' words (the source text is gone once Mermaid has drawn).
-  const drawn = () => {
-    const all = Array.from(document.querySelectorAll("code.mermaid"))
-    if (all.length === 0) return null
-    let done = 0
-    for (const code of all) {
-      const svg = code.querySelector("svg")
-      if (svg && svg.querySelectorAll("g").length > 0 && /\S/.test(svg.querySelector("g")?.textContent ?? "")) done += 1
-    }
-    return done === all.length ? { done, all: all.length } : null
-  }
+  // Drawn, with words in any group of the drawing: a healthy pie chart's
+  // first group is empty (websiteCheck.judged.diagram).
+  await page.evaluate(JUDGEMENTS)
+  const drawn = () => window.plantoirWebsiteCheck.diagramsDrawn()
   const first = await waitInPage(page, drawn, 30000)
   if (!first) {
     const count = await page.evaluate(() => document.querySelectorAll("code.mermaid").length)
@@ -1152,7 +1119,7 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
   if (expectsIsolation() && !isolated) return { fail: `could not play where it must: the Music page is not cross-origin isolated on ${options.host}` }
   // The one browser that has no Web Audio cannot play a tune: the press is
-  // left out there, by name (the director's reading of ruling 288.1).
+  // left out there, by name (ruling 313.17).
   const allowed = skipAllowed("rows", "music play", browserEngine)
   if (allowed) return { allowed: skipWords(allowed) }
   const answered = []
@@ -1231,6 +1198,62 @@ async function playTheRhythm(page, fixture) {
   return { ok: `the rhythm on a percussion clef played from ${folders.join(" and ")}` }
 }
 
+// Circuits (#487): the licence under each, nothing fetched before a press, and
+// each opened for real from the site's own simulator: one a student can
+// change, put back by Start over, and one locked.
+ROW_CHECKS.circuit = async ({ page, record }) => {
+  const figures = page.locator("figure.pl-circuit")
+  const count = await figures.count()
+  if (count !== 3) return { fail: `did not open: the page has ${count} circuits, not 3` }
+  const licensed = await page.evaluate((wanted) => Array.from(document.querySelectorAll("figure.pl-circuit")).filter((figure) => {
+    const link = figure.querySelector("a.pl-circuit-licence")
+    return link !== null && link.getClientRects().length > 0 && new URL(link.href).pathname.endsWith("/" + wanted.page) && link.textContent === wanted.words
+  }).length, { page: CIRCUITS.licence.page, words: CIRCUITS.words.site.licence })
+  if (licensed !== 3) return { fail: `the link to the simulator's licence and source is under ${licensed} of 3 circuits` }
+  const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
+  if (expectsIsolation() && !isolated) return { fail: `did not open where it must: the Circuit page is not cross-origin isolated on ${options.host}` }
+  const early = record.sitePaths.filter((path) => path.startsWith("/static/circuitjs/") || /^\/static\/circuit-files\/.*\.txt$/.test(path))
+  if (early.length > 0) return { fail: `the simulator was fetched before any press: ${early[0]}` }
+  // Answers what the circuit's own simulator says, once it is open.
+  const opened = async (index, button) => {
+    await figures.nth(index).locator(button).click({ timeout: 15000 })
+    return await waitInPage(page, (index) => {
+      const f = document.querySelectorAll("figure.pl-circuit")[index]
+      const said = f.querySelector(".pl-circuit-message")
+      if (said && !said.hidden && said.textContent.trim() !== "") return { open: false, said: said.textContent.trim() }
+      if (!f.classList.contains("pl-circuit-loaded")) return null
+      const inside = f.querySelector(".pl-circuit-stage > iframe").contentWindow
+      const simulator = inside.CircuitJS1
+      return { open: true, parts: simulator.getElements().length, running: simulator.isRunning(), time: simulator.getTime(),
+        // The search of parts stands in the menu bar, and nowhere else.
+        menus: Array.from(inside.document.querySelectorAll("input[placeholder]")).some((one) => one.getClientRects().length > 0),
+        asked: inside.location.search }
+    }, 70000, index)
+  }
+  const first = await opened(0, ".pl-circuit-open")
+  if (!first?.open) return { fail: `did not open on a real press (the page said: ${first?.said ?? "nothing within 70 s"})` }
+  if (first.parts !== 5) return { fail: `the open circuit has ${first.parts} parts, not the file's 5` }
+  if (!first.running || !first.menus) return { fail: `the open circuit is not running with its menus (running ${first.running}, menus ${first.menus})` }
+  const goesOn = await waitInPage(page, (before) => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.getTime() > before, 10000, first.time)
+  if (!goesOn) return { fail: "the open circuit's time does not go on" }
+  await page.evaluate(() => document.querySelector("figure.pl-circuit iframe").contentWindow.CircuitJS1.importCircuit("$ 1 0.000005 10.2 50 5 43 5e-11\nr 304 128 432 128 0 1000\n", false))
+  const again = await opened(0, ".pl-circuit-again")
+  if (!again?.open || again.parts !== 5) return { fail: `Start over did not bring the teacher's circuit back (${again?.parts ?? "no"} parts)` }
+  const second = await opened(1, ".pl-circuit-open")
+  if (!second?.open) return { fail: `did not open on a real press: the locked circuit (the page said: ${second?.said ?? "nothing within 70 s"})` }
+  if (second.menus || !second.asked.includes("editable=false") || !second.asked.includes("conventionalCurrent=false")) {
+    return { fail: `the second circuit is not locked with its current the electrons' way (menus ${second.menus}, ${second.asked})` }
+  }
+  const printed = await page.evaluate(async () => {
+    window.dispatchEvent(new Event("beforeprint"))
+    const pictures = Array.from(document.querySelectorAll("img.pl-circuit-print"))
+    await Promise.all(pictures.map((picture) => picture.decode().catch(() => {})))
+    return pictures.filter((picture) => picture.naturalWidth > 100).length
+  })
+  if (printed !== 2) return { fail: `on paper ${printed} of the 2 open circuits have a picture of themselves` }
+  return { ok: "both circuits opened from the site's own simulator on a real press; one runs and Start over puts it back, one is locked; both have a picture for paper" }
+}
+
 // PhET (#674): the simulation opens on a real press from the site's own
 // copy, its frame's address is the contract's (phetFences.address), it is
 // never cropped, and PhET's credit line is under it. The own-host row on
@@ -1285,6 +1308,11 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
     return { yotta: asked.yotta, allowLinks: asked.allowLinks, locale: phet.chipper.locale, screens: phet.joist.sim.screens.length }
   }, 60000)
   if (!inside) return { fail: "did not open: the simulation never started in its frame" }
+  // It is there while its loading bar still moves: its screens must be built
+  // and it must have begun to step (websiteCheck.judged.simulation).
+  await page.evaluate(JUDGEMENTS)
+  const running = await waitInPage(page, () => window.plantoirWebsiteCheck.simulationStarted(document.querySelector("figure.pl-phet")), 60000)
+  if (!running) return { fail: "did not open: the simulation stayed on its loading bar" }
   if (inside.yotta !== false) return { fail: `the simulation reports to PhET: its yotta setting is ${inside.yotta}` }
   if (inside.allowLinks !== false) return { fail: `the simulation's links to PhET are on: allowLinks is ${inside.allowLinks}` }
   if (inside.locale !== fixture.locale) return { fail: `the simulation is in ${inside.locale}, not the fence's ${fixture.locale}` }
@@ -1338,6 +1366,37 @@ async function openModelNumber(page, index) {
   }, 30000, index)
 }
 
+// A picture of a model's canvas, taken once what has been drawn has had a
+// frame to be shown in, and where the model stands in it.
+async function lookAt(canvas) {
+  await canvas.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(() => shown(true)))))
+  const bytes = await canvas.screenshot()
+  return { bytes, picture: bytes.toString("base64"), model: modelIn(bytes) }
+}
+
+// Looks until a picture is what `wanted` asks, at most 10 s, and answers the
+// last one: what was drawn is on the screen when the machine gets to it.
+async function lookUntil(canvas, wanted) {
+  const until = Date.now() + 10000
+  let seen = await lookAt(canvas)
+  while (!wanted(seen) && Date.now() < until) seen = await lookAt(canvas)
+  return seen
+}
+
+// The same view of the model, whichever machine drew the two pictures: never
+// asked pixel by pixel (a PC's graphics card failed that, 2026-12-30).
+const sameView = (one, other) => one.picture === other.picture || (sameStanding(one, other) && shareApart(one.bytes, other.bytes) <= SAME_VIEW_AT_MOST)
+
+// The model as it opened: in the picture, and the same in two looks running.
+async function lookOnceStill(canvas) {
+  let last = null
+  return lookUntil(canvas, (seen) => {
+    const still = last !== null && seen.model !== null && sameView(seen, last)
+    last = seen
+    return still
+  })
+}
+
 // 3D models (#691): opened by a real press, from the site's own files, turned
 // by the buttons under it, and what paper gets.
 ROW_CHECKS.model = async ({ page, record }) => {
@@ -1353,22 +1412,24 @@ ROW_CHECKS.model = async ({ page, record }) => {
   }
   const first = figures.first()
   const canvas = first.locator(".pl-model-view canvas")
-  const look = async () => (await canvas.screenshot()).toString("base64")
-  const opened = await look()
+  const opened = await lookOnceStill(canvas)
+  if (opened.model === null) return { fail: "did not open: nothing of the model is in its picture" }
+  // Zoom out undoes Zoom in, so each is judged against the press before it;
+  // one more turn, seen, keeps Reset from having nothing to do.
+  const turns = MODELS.page.controls.filter((name) => name !== "reset")
   let before = opened
-  for (const name of MODELS.page.controls) {
+  for (const name of [...turns, "turnLeft"]) {
     await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-    const after = await look()
-    if (name === "reset") {
-      if (after !== opened) return { fail: "Reset did not put back what the model opened with" }
-    } else if (after === before) {
-      return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
-    }
-    // Zoom out undoes Zoom in, so each is judged against the press before it;
-    // one more turn keeps Reset from having nothing to do.
+    // An empty picture is no change: it is a model not drawn yet, or lost.
+    const after = await lookUntil(canvas, (seen) => seen.model !== null && !sameView(seen, before))
+    if (after.model === null) return { fail: `nothing of the model is in the picture after a press of "${MODELS.words.site[name]}"` }
+    if (sameView(after, before)) return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
     before = after
-    if (name === "zoomOut") await first.getByRole("button", { name: MODELS.words.site.turnLeft, exact: true }).click({ timeout: 15000 })
   }
+  if (sameView(before, opened)) return { fail: "the model stood as it opened before Reset was pressed, so there was nothing to put back" }
+  await first.getByRole("button", { name: MODELS.words.site.reset, exact: true }).click({ timeout: 15000 })
+  const back = await lookUntil(canvas, (seen) => sameView(seen, opened))
+  if (!sameView(back, opened)) return { fail: `Reset did not put back what the model opened with: ${(100 * shareApart(back.bytes, opened.bytes)).toFixed(1)} % of the picture differs, the model ${standing(back.model)}, not ${standing(opened.model)}` }
   const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
   if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
   // Pressed, not only read: a link the site's own router takes goes to the
@@ -1385,6 +1446,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
     // files: its next font never answers (measured 2026-12-29, the hang of
     // the sabotage `model download`).
     await download?.cancel()
+    await untilTheIndexHasArrived(page, record)
     await page.goto(where, { waitUntil: "load", timeout: 30000 })
     return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${now}` }
   }
@@ -1444,20 +1506,32 @@ async function modelInHand(page) {
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
   }
   const press = (name) => figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-  const look = async () => {
-    const bytes = await canvas.screenshot()
-    return { picture: bytes.toString("base64"), model: modelIn(bytes) }
-  }
+  // Never one look: a drawing reaches the screen when the machine gets to it,
+  // and until then the picture is empty or the one before it (the stand-in
+  // for Safari on a PC, 2026-12-31: the `model` row, which looks again, saw
+  // the model there, and every row that looked once saw nothing). lookFor
+  // looks until the picture is what the row asks, still until two looks
+  // running agree; both give up after 10 s, and the row judges the last look.
+  const lookFor = (wanted) => lookUntil(canvas, wanted)
+  const still = () => lookOnceStill(canvas)
   return {
-    middle, press, look, heard, untilHeard,
+    canvas, middle, press, lookFor, still, heard, untilHeard,
     // As it opened, then two presses farther off, so there is room to move it
     // in; the reason it cannot start from there, or its picture.
     async start() {
       await press("reset")
+      const opened = await still()
+      if (opened.model === null) return { fail: "nothing of the model is in the picture after Reset, looked at for 10 s" }
       await press("zoomOut")
       await press("zoomOut")
-      const seen = await look()
-      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag" }
+      let last = null
+      const seen = await lookFor((seen) => {
+        const settled = last !== null && smaller(seen, opened) && sameView(seen, last)
+        last = seen
+        return settled
+      })
+      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag, looked at for 10 s" }
+      if (!smaller(seen, opened)) return { fail: `two presses of "${MODELS.words.site.zoomOut}" did not make the model smaller: ${standing(seen.model)}, from ${standing(opened.model)}` }
       if (!nearTheMiddle(seen.model)) return { fail: `the model does not start in the middle: ${standing(seen.model)}` }
       return seen
     },
@@ -1491,6 +1565,9 @@ async function modelInHand(page) {
     },
   }
 }
+
+const smaller = (one, other) => one.model !== null && one.model.wide < other.model.wide && one.model.tall < other.model.tall
+const larger = (one, other) => one.model !== null && one.model.wide > other.model.wide && one.model.tall > other.model.tall
 
 function standing(model) {
   return model === null ? "nothing in the picture" : `${model.wide} by ${model.tall} px, ${Math.round(model.right)} right and ${Math.round(model.down)} down from the middle`
@@ -1530,7 +1607,7 @@ ROW_CHECKS["model turn"] = async ({ page }) => {
     const before = await hand.start()
     if (before.fail) return before
     await hand.drag(right, down)
-    const why = notTurned(before, await hand.look())
+    const why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
     if (why !== null) return { fail: `a drag ${words} did not turn the model: ${why}` }
   }
   return { ok: "a real drag across, and one down, each turn the model where it stands" }
@@ -1543,11 +1620,11 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   const start = await hand.start()
   if (start.fail) return start
   await hand.wheel(-200, { key: "Control" })
-  const nearer = await hand.look()
-  if (nearer.model === null || nearer.model.wide <= start.model.wide || nearer.model.tall <= start.model.tall) return { fail: `Control and a wheel did not zoom in: ${standing(nearer.model)}, from ${standing(start.model)}` }
+  const nearer = await hand.lookFor((seen) => larger(seen, start))
+  if (!larger(nearer, start)) return { fail: `Control and a wheel did not zoom in: ${standing(nearer.model)}, from ${standing(start.model)}` }
   await hand.wheel(400, { key: "Control" })
-  const farther = await hand.look()
-  if (farther.model === null || farther.model.wide >= start.model.wide || farther.model.tall >= start.model.tall) return { fail: `Control and a wheel did not zoom out: ${standing(farther.model)}, from ${standing(start.model)}` }
+  const farther = await hand.lookFor((seen) => smaller(seen, start))
+  if (!smaller(farther, start)) return { fail: `Control and a wheel did not zoom out: ${standing(farther.model)}, from ${standing(start.model)}` }
   // Each end by the wheel, then by the buttons, which stop at the contract's
   // own numbers: the pictures must be one. So close, a model may fill the
   // picture or be out of it, so both are looked at from the same six
@@ -1559,7 +1636,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
       if (by === "wheel") await hand.wheel(down, { times: 10, key: "Control" })
       else for (let press = 0; press < 12; press += 1) await hand.press(button)
       for (let press = 0; press < presses; press += 1) await hand.press(back)
-      ends.push(await hand.look())
+      ends.push(await hand.still())
     }
     if (ends[1].model === null) return { fail: `nothing of the model is in the picture at its ${end}` }
     if (Math.abs(ends[0].model?.wide - ends[1].model.wide) > 2 || !(Math.abs(ends[0].model?.tall - ends[1].model.tall) <= 2)) return { fail: `Control and a wheel did not stop at the ${end} the buttons go: ${standing(ends[0].model)}, not ${standing(ends[1].model)}` }
@@ -1571,7 +1648,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   const from = await scrolled()
   await hand.wheel(from > 100 ? -100 : 100)
   if (!await waitInPage(page, (from) => window.scrollY !== from, 5000, from)) return { fail: "a wheel over the model did not scroll the page" }
-  if (!sameStanding(await hand.look(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
+  if (!sameStanding(await hand.still(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
   return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" }
 }
 
@@ -1588,7 +1665,7 @@ ROW_CHECKS["model move"] = async ({ page }) => {
     const before = await hand.start()
     if (before.fail) return before
     await hand.drag(90, 40, how)
-    const why = notMoved(before, await hand.look(), 90, 40)
+    const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
     if (why !== null) return { fail: `a drag with ${words} did not move the model: ${why}` }
   }
   return { ok: `a real drag with ${MOVES.map(([words]) => words).join(", ")} each move the model with the pointer, without turning it` }
@@ -1597,15 +1674,15 @@ ROW_CHECKS["model move"] = async ({ page }) => {
 ROW_CHECKS["model moved reset"] = async ({ page }) => {
   const hand = await modelInHand(page)
   await hand.press("reset")
-  const opened = await hand.look()
+  const opened = await hand.still()
   const before = await hand.start()
   if (before.fail) return before
   await hand.drag(90, 40, { key: "Shift" })
   // Moved, not only turned: a turn is what the `model` row already puts back.
-  const why = notMoved(before, await hand.look(), 90, 40)
+  const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
   if (why !== null) return { fail: `the model was not moved, so there was nothing to put back: ${why}` }
   await hand.press("reset")
-  const back = await hand.look()
+  const back = await hand.lookFor((seen) => sameStanding(seen, opened))
   if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
   return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
 }
@@ -1628,18 +1705,19 @@ ROW_CHECKS["model fingers"] = async ({ page, context }) => {
   let before = await hand.start()
   if (before.fail) return before
   await fingers([[0, 0, 60, 0]])
-  let why = notTurned(before, await hand.look())
+  let why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
   if (why !== null) return { fail: `one finger did not turn the model: ${why}` }
   before = await hand.start()
   if (before.fail) return before
   await fingers([[-40, 0, 50, 40], [40, 0, 130, 40]])
-  why = notMoved(before, await hand.look(), 90, 40)
+  why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
   if (why !== null) return { fail: `two fingers did not move the model: ${why}` }
   before = await hand.start()
   if (before.fail) return before
   await fingers([[-40, 0, -60, 0], [40, 0, 60, 0]])
-  const nearer = await hand.look()
-  if (nearer.model === null || nearer.model.wide < 1.2 * before.model.wide || !nearTheMiddle(nearer.model)) return { fail: `two fingers spreading did not zoom in: ${standing(nearer.model)}, from ${standing(before.model)}` }
+  const spread = (seen) => seen.model !== null && seen.model.wide >= 1.2 * before.model.wide && nearTheMiddle(seen.model)
+  const nearer = await hand.lookFor(spread)
+  if (!spread(nearer)) return { fail: `two fingers spreading did not zoom in: ${standing(nearer.model)}, from ${standing(before.model)}` }
   await input.detach()
   return { ok: "one real finger turns the model, two together move it, and two spreading zoom in" }
 }
@@ -1961,7 +2039,7 @@ const PRINT_PROBE = `(() => {
   }).observe(document, { childList: true, subtree: true })
 })()`
 
-ROW_CHECKS.print = async ({ page, network }) => {
+ROW_CHECKS.print = async ({ page }) => {
   // On screen, before anything is printed, every answer is folded away
   // (fixes review F5: an answer left open passed every row).
   const answers = await page.evaluate(() => {
@@ -2139,8 +2217,7 @@ async function quietPage(page, record, fullQuiet = true) {
 
 const FONTS_LIMIT_MS = 30000
 
-async function judgeFonts(page, network) {
-  if (network.google) return { skip: `no network - ${network.google}; the theme's fonts come from Google until #566` }
+async function judgeFonts(page) {
   const { answer: outcome, ranOut } = await withinLimit(page.evaluate(async (deviceFamilies) => {
     const device = new Set(deviceFamilies)
     const style = getComputedStyle(document.documentElement)
@@ -2180,14 +2257,6 @@ function expectedLine(text) {
     if (entry.hosts.includes(options.host) && new RegExp(entry.pattern).test(text)) return true
   }
   return false
-}
-
-// What a page says because a host it still asks cannot be reached (no
-// network): set aside, by host, so an offline gate is not red for the
-// network's sake (implementation review M4). Mermaid is the site's own file
-// since #566, so a diagram that does not draw offline is a failure.
-const OFFLINE_LINES = {
-  google: /fonts\.googleapis\.com|fonts\.gstatic\.com/,
 }
 
 // The refusals the site's policy makes on purpose, on hosts that have one
@@ -2270,11 +2339,8 @@ function framesSaid(refusals, messages) {
     + `, ${entry.frame} frames now: ${frames.join("; ") || "none"}`
 }
 
-function judgeClean(record, network, refusals = null) {
+function judgeClean(record, refusals = null) {
   const said = []
-  let setAside = 0
-  const offline = Object.keys(OFFLINE_LINES).filter((host) => network[host])
-  const forTheNetwork = (text) => offline.some((host) => OFFLINE_LINES[host].test(text))
   // What the site's policy refuses on purpose: set aside message by
   // message, only what lib/refused_by_design.mjs judged certain to be the
   // host's. Counted as messages, not as records (refusalMessages): WebKit
@@ -2301,18 +2367,13 @@ function judgeClean(record, network, refusals = null) {
   const setAsideNotes = setAsideWords(byRuling)
   const consider = (label, text) => {
     if (!byDesignWording(text) && expectedLine(text)) return
-    if (forTheNetwork(text)) {
-      setAside += 1
-      return
-    }
     if (!said.some((one) => one.includes(text.slice(0, 80)))) said.push(label + text.slice(0, 200))
   }
   for (let index = 0; index < record.console.length; index += 1) if (!asideConsole.has(index) && !byRuling.has(index)) consider("console: ", record.console[index])
   for (const text of record.pageErrors) consider("page error: ", text)
   for (let index = 0; index < record.refused.length; index += 1) if (!asideRefused.has(index)) consider("refused: ", record.refused[index])
   for (const text of record.mixed) said.push("mixed content: " + text.slice(0, 200))
-  const aside = (setAside > 0 ? `; ${setAside} line(s) set aside that only say ${offline.join(" and ")} could not be reached (no network)` : "")
-    + (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
+  const aside = (record.embedLines > 0 ? `; ${record.embedLines} line(s) from inside a teacher's embeds set aside (the embeds row judges the frames)` : "")
   const seen = framesSaid(refusals, messages)
   if (said.length > 0) return { fail: `${said.length} thing(s) reported: ${said.slice(0, 4).join(" | ")}${aside}${seen}`, setAsideNotes }
   if (refusedByDesign > 0) return { expected: `${refusedByDesign} refusal(s) of ${judged.entry.name} in ${judged.entry.frame}, of the ${judged.allowed} its documents account for, and nothing else${aside}${seen}`, byDesign: judged.entry.name, byDesignLines: refusedByDesign, byDesignSeen: seen, setAsideNotes }
@@ -2487,7 +2548,7 @@ function rowsWanted() {
 
 // Runs every row of `pageName` in one engine, then the rows every page
 // carries; answers [{ row, state, detail }].
-async function runPage(browser, engine, base, pageName, rows, network, fullQuiet = true) {
+async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) {
   const outcomes = []
   const pageRows = rows.filter((row) => row.page === pageName && (!row.engines || row.engines.includes(engine)))
   // With no PhET copy on this Mac, verify.sh takes the Simulation page out of
@@ -2527,7 +2588,7 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
       const waitsBefore = record.indexWaitsGaveUp
       try {
         outcome = await Promise.race([
-          ROW_CHECKS[row.name]({ page, context, record, base, engine, network }),
+          ROW_CHECKS[row.name]({ page, context, record, base, engine }),
           pause(180000).then(() => ({ fail: "no answer within 3 minutes" })),
         ])
       } catch (error) {
@@ -2554,11 +2615,11 @@ async function runPage(browser, engine, base, pageName, rows, network, fullQuiet
       let outcome
       if (row.name === "fonts") {
         try {
-          outcome = await judgeFonts(page, network)
+          outcome = await judgeFonts(page)
         } catch (error) {
           outcome = { fail: String(error.message ?? error).split("\n")[0] }
         }
-      } else if (row.name === "clean page") outcome = judgeClean(record, network, refusals)
+      } else if (row.name === "clean page") outcome = judgeClean(record, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
       outcomes.push({ ...toOutcome(row.name, outcome), setAsideNotes: outcome?.setAsideNotes ?? [] })
     }
@@ -2593,11 +2654,11 @@ function pagesFor(rows) {
   return pages
 }
 
-async function runEngine(engineName, engine, base, pages, rows, network, report) {
+async function runEngine(engineName, engine, base, pages, rows, report) {
   const browser = await engine.type.launch({ headless: true, ...engine.launch })
   try {
     for (const pageName of pages) {
-      const outcomes = await runPage(browser, engineName, base, pageName, rows, network)
+      const outcomes = await runPage(browser, engineName, base, pageName, rows)
       for (const outcome of outcomes) report(engineName, pageName, outcome)
     }
   } finally {
@@ -2607,7 +2668,7 @@ async function runEngine(engineName, engine, base, pages, rows, network, report)
 
 // -------------------- main --------------------
 
-async function plainRun(engines, network) {
+async function plainRun(engines) {
   const rows = rowsWanted()
   const pages = pagesFor(rows)
   let server = null
@@ -2620,7 +2681,7 @@ async function plainRun(engines, network) {
   const collected = []
   try {
     await Promise.all(Object.entries(engines).filter(([, engine]) => engine !== null).map(([name, engine]) =>
-      runEngine(name, engine, base, pages, rows, network, (engineName, pageName, outcome) => collected.push({ engine: engineName, page: pageName, ...outcome }))))
+      runEngine(name, engine, base, pages, rows, (engineName, pageName, outcome) => collected.push({ engine: engineName, page: pageName, ...outcome }))))
   } finally {
     await server?.close()
   }
@@ -2746,7 +2807,7 @@ function takeWebKitKeys() {
 // PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS shortens it, to see it work.
 const sabotageLimit = Number(process.env.PLANTOIR_RENDERED_SABOTAGE_LIMIT_MS) || SABOTAGE_LIMIT_MS
 
-async function redRun(engines, network) {
+async function redRun(engines) {
   const named = options.expectRed === "all" ? ROWS.sabotages.filter((one) => one.gate !== false) : ROWS.sabotages.filter((one) => one.name === options.expectRed)
   if (named.length === 0) throw new Error(`no sabotage called ${options.expectRed}`)
   if (options.expectRed === "all") {
@@ -2807,10 +2868,6 @@ async function redRun(engines, network) {
             say("SKIPPED", `sabotage ${sabotage.name}`, name, `no copy of the sounds on this Mac - ${process.env.PLANTOIR_RENDERED_NO_SOUNDS}`)
             return
           }
-          if (aimed.needsNetwork === "google" && network.google) {
-            say("SKIPPED", `sabotage ${sabotage.name}`, name, `no network - ${network.google}`)
-            return
-          }
           // A browser of its own per sabotage and engine: three pages at once in
           // one browser share its keyboard focus, and the keys row's presses
           // then went to another sabotage's page (measured 2026-11-13: its
@@ -2825,7 +2882,7 @@ async function redRun(engines, network) {
           try {
             const browser = await engines[name].type.launch({ headless: true, ...engines[name].launch })
             try {
-              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, network, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
+              const ran = await withinLimit(runPage(browser, name, base, sabotage.page, rows, ["own host", "clean page"].includes(sabotage.aims)), sabotageLimit)
               if (ran.ranOut) {
                 say("FAIL", `sabotage ${sabotage.name}`, name, `${applied} - ran out of time: no answer in ${Math.round(sabotageLimit / 1000)} s, so it was ended and the others went on`)
                 return
@@ -2907,9 +2964,8 @@ for (const engine of options.engines) {
 }
 let timing = { seconds: 0 }
 if (Object.values(engines).some((engine) => engine !== null)) {
-  const network = await networkState()
   try {
-    timing = options.expectRed ? await redRun(engines, network) : await plainRun(engines, network)
+    timing = options.expectRed ? await redRun(engines) : await plainRun(engines)
   } catch (error) {
     say("FAIL", "the check", null, String(error.message ?? error).split("\n")[0])
   }

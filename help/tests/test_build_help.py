@@ -180,6 +180,16 @@ class RealRepositoryTests(unittest.TestCase):
         self.assertEqual(found["classes"][:3], ["class-pages", "class-dates", "later-classes"])
         self.assertLessEqual(len(found["change the dates of my classes after a snow day"]), 5)
 
+    def test_github_pages_is_found_and_leaves_the_other_places_first(self) -> None:
+        # #669: the new page shares many words with the pages about the other places.
+        self.assert_first({
+            "GitHub Pages": "github-pages",
+            "Netlify": "netlify",
+            "Cloudflare Pages": "cloudflare",
+            "where does my site go": "destinations",
+            "change my token": "deploy-tokens",
+        })
+
     def test_twenty_seven_more_teacher_queries_put_the_right_page_first(self) -> None:
         # Written against the 73 written pages (#839): a teacher's words, misspellings,
         # plurals, questions, symptoms and the exact names of menu items.
@@ -255,7 +265,7 @@ class RealRepositoryTests(unittest.TestCase):
         )
         code, output = run_build(["--check", "--help-dir", str(copy), "--repo", str(REPO)])
         self.assertEqual(code, 0, output)
-        self.assertIn("Help: 103 pages written, ", output)
+        self.assertIn("Help: 105 pages written, ", output)
 
     def test_the_real_web_copy_is_not_ready_to_go_live(self) -> None:
         # RETIRED AT THE CUT: true until every page is written and every picture taken (CF);

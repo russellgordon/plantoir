@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Plantoir.Core.Scripting;
 
+/// <param name="GoOnButton">The main button's words, when they are not Continue.</param>
+/// <param name="StopButton">The other button's words, when it stops the whole deploy (#1019, ruling 316) and is not Cancel.</param>
 public sealed record CredentialRequest(
     string Name,
     string Title,
@@ -12,7 +14,9 @@ public sealed record CredentialRequest(
     string LinkAddress,
     string LinkTitle,
     IReadOnlyList<string> Steps,
-    string FieldPlaceholder = "");
+    string FieldPlaceholder = "",
+    string? GoOnButton = null,
+    string? StopButton = null);
 
 public static class CredentialRequests
 {
@@ -94,7 +98,7 @@ public static class CredentialRequests
         [
             "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date " + GitHubTokenLink.EndDateInWords(today) + ". " +
             "After that date, deploys stop until you make a new token.",
-            "Under “Repository access”, choose “All repositories”.",
+            "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, and GitHub lets a token make repositories only with this choice.",
             "Choose “Generate token”.",
             "Copy the long code GitHub shows you before you leave that page.",
             "Paste it below."
@@ -122,56 +126,9 @@ public static class CredentialRequests
         LinkTitle: "Open the Cloudflare dashboard",
         Steps: CloudflareAccountIDSteps);
 
-    public static readonly CredentialRequest TeacherSurname = new(
-        Name: "teacherSurname",
-        Title: "Teacher Surname",
-        Explanation: "Your surname is used to create a clear, recognizable web address for your students and families (such as mcv4u-s1-2026-quillfeather), " +
-                     "and to prevent naming conflicts with other classes. It is saved on this computer and only asked once.",
-        FieldLabel: "Surname",
-        FieldPlaceholder: "e.g. Quillfeather",
-        IsSecret: false,
-        LinkAddress: "",
-        LinkTitle: "",
-        Steps:
-        [
-            "Type your surname below using letters only (for example, “Quillfeather”).",
-            "It will be combined with course codes and the school year to name your class websites."
-        ]);
-
-    public static readonly CredentialRequest SiteName = new(
-        Name: "siteName",
-        Title: "Choose a Website Address",
-        Explanation: "Every website deployed to Netlify (*.netlify.app) or Cloudflare Pages (*.pages.dev) needs a unique web address. " +
-                     "On Netlify, this name is shared globally with all users across the world.",
-        FieldLabel: "Website address",
-        IsSecret: false,
-        LinkAddress: "",
-        LinkTitle: "",
-        Steps:
-        [
-            "Standard address (recommended): <course>-s<section>-<year>-<surname> (e.g. mcv4u-s1-2026-quillfeather)",
-            "With school abbreviation: <school>-<course>-s<section>-<year>-<surname> (e.g. jhc-mcv4u-s1-2026-quillfeather)",
-            "Use only lowercase letters, numbers, and hyphens."
-        ]);
-
-    public static readonly CredentialRequest SiteNameConflict = new(
-        Name: "siteNameConflict",
-        Title: "Website Address Already Taken",
-        Explanation: "That website address is already in use by another site on Netlify. You can add a number suffix or include your school's initials to make it unique.",
-        FieldLabel: "Website address",
-        IsSecret: false,
-        LinkAddress: "",
-        LinkTitle: "",
-        Steps:
-        [
-            "Add a number suffix (such as -01, pre-filled below).",
-            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
-            "Use only lowercase letters, numbers, and hyphens."
-        ]);
-
     /// <summary>
     /// A first deploy to GitHub Pages whose name the teacher's account already
-    /// uses (#669, ruling 304.7): the sheet Netlify has, with its own first line.
+    /// uses (#669, ruling 304.7).
     /// </summary>
     public static readonly CredentialRequest RepositoryNameConflict = new(
         Name: "repositoryNameConflict",
@@ -184,9 +141,11 @@ public static class CredentialRequests
         Steps:
         [
             "Add a number suffix (such as -2, pre-filled below).",
-            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+            "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
             "Use only lowercase letters, numbers, and hyphens."
-        ]);
+        ],
+        GoOnButton: WebsiteAddress.UseButton,
+        StopButton: WebsiteAddress.StopButton);
 
     /// <summary>A protected share's username (#709, #824): the contract's words, with this computer's name filled in.</summary>
     public static readonly CredentialRequest UnitPlanUsername = new(
@@ -218,29 +177,18 @@ public static class CredentialRequests
             "Keep a copy somewhere safe to give to colleagues: Plantoir does not show it again."
         ]);
 
-    public static CredentialRequest? MatchPrompt(string prompt)
+    /// <summary>
+    /// What the dialog for a question says, by the question's name (#1019);
+    /// null for one with no dialog of this shape. The words a script asks in
+    /// are never looked at.
+    /// </summary>
+    public static CredentialRequest? For(string? questionId) => questionId switch
     {
-        string lower = prompt.ToLowerInvariant();
-        if (lower.Contains("choose a username"))
-            return UnitPlanUsername;
-        if (lower.Contains("choose a password"))
-            return UnitPlanPassword;
-        if (lower.Contains("last name") || lower.Contains("surname"))
-            return TeacherSurname;
-        if (lower.Contains("choose a different netlify site name") || lower.Contains("different netlify site name"))
-            return SiteNameConflict;
-        if (lower.Contains("github") && lower.Contains("name") && !lower.Contains("token"))
-            return RepositoryNameConflict;
-        if (lower.Contains("enter netlify site name") || lower.Contains("netlify site name") || lower.Contains("website name"))
-            return SiteName;
-        if (lower.Contains("netlify") && (lower.Contains("token") || lower.Contains("personal access")))
-            return NetlifyToken;
-        if (lower.Contains("cloudflare") && (lower.Contains("account id") || lower.Contains("account")))
-            return CloudflareAccountID;
-        if (lower.Contains("cloudflare") && lower.Contains("token"))
-            return CloudflareToken;
-        if (lower.Contains("github") && lower.Contains("token"))
-            return GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today));
-        return null;
-    }
+        ScriptQuestion.NetlifyToken => NetlifyToken,
+        ScriptQuestion.CloudflareToken => CloudflareToken,
+        ScriptQuestion.GitHubToken => GitHubTokenOn(DateOnly.FromDateTime(DateTime.Today)),
+        ScriptQuestion.CloudflareAccountID => CloudflareAccountID,
+        ScriptQuestion.RepositoryNameConflict => RepositoryNameConflict,
+        _ => null,
+    };
 }
