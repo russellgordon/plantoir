@@ -289,7 +289,9 @@ final class TipPlacesTests: XCTestCase {
     }
 
     func tree(_ screen: ScreenUnderTest) -> AccessibilityTree {
-        return AccessibilityTree(ofWindowTitled: screen.window.title)
+        // A page with a subtitle, as the course's settings have, is read by
+        // the two together.
+        return AccessibilityTree(ofWindowTitled: screen.window.accessibilityTitle() ?? screen.window.title)
     }
 
     func isDrawn(_ tip: PlantoirTip, on screen: ScreenUnderTest) -> Bool {
@@ -808,8 +810,8 @@ final class TipPlacesTests: XCTestCase {
         let picker: Binding<String> = CourseSettingsView.chosenLocale(of: course.configuration, tips: model)
         picker.wrappedValue = "de-DE"
         XCTAssertEqual(model.showing, .showDatesInFrench, "German is not what it is about")
-        picker.wrappedValue = "fr-CA"
-        XCTAssertEqual(course.configuration.locale, "fr-CA")
+        picker.wrappedValue = "fr-FR"
+        XCTAssertEqual(course.configuration.locale, "fr-FR")
         XCTAssertEqual(model.used, [PlantoirTip.showDatesInFrench.rawValue])
         screen.wait("the tip goes") {
             return model.showing == nil && !isDrawn(.showDatesInFrench, on: screen)
