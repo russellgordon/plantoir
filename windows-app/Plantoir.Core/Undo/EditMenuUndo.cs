@@ -132,9 +132,6 @@ public sealed class EditMenuUndo
     /// <summary>The front folder's list judged again, off the UI thread.</summary>
     public Task Refresh() => _menu.Refresh();
 
-    /// <summary>#1240: the same for a key pressed while its item is greyed: returns once the answer kept is one begun at or after the press.</summary>
-    public Task RefreshForAPress() => _menu.RefreshForAPress();
-
     /// <summary>
     /// #1071 D5b: the host answered about the Redo Deploy offered and the menu
     /// was judged again with its answer; raised on the thread pool, so the

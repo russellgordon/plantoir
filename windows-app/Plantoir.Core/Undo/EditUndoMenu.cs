@@ -113,7 +113,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     private long _refreshes;
 
-    /// <summary>#1240: why Undo was last said to be greyed, so the support log has it once and not on every look (null: it was enabled).</summary>
+    /// <summary>#1240: why Undo was last said to be greyed, so the support log has it when the reason changes and not on every look (null: it was enabled).</summary>
     private string? _saidWhyGreyed;
 
     /// <summary>#1071 D5b: the Redo Deploy the last kept answer offered, as it would be asked about (null: none).</summary>
@@ -197,14 +197,14 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
     /// closed, the Edit menu opening): the front folder's list judged on the
-    /// thread pool. A refresh overtaken by a newer one is not kept (false).
+    /// thread pool. A refresh overtaken by a newer one is not kept.
     ///
     /// <para>#1240: a look that may have failed (a file another program had
     /// for a moment) is not "nothing to undo", so the list is looked at once
     /// more, at once, and that answer stands: never a loop, never a wait. The
     /// next opening of the menu looks again.</para>
     /// </summary>
-    internal async Task<bool> Refresh()
+    internal async Task Refresh()
     {
         long number;
         lock (_guard) number = ++_refreshes;
@@ -220,7 +220,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         string? toSay = null;
         lock (_guard)
         {
-            if (number != _refreshes) return false;
+            if (number != _refreshes) return;
             _lastByTheListAlone = answers;
             _last = _redoAsking.WithTheAnswer(answers, redoNow?.Asked);
             _judgedFolder = folder;
@@ -233,17 +233,6 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
         if (toSay is not null) Diagnostic?.Invoke(toSay);
         if (redoNow is { } offered) _redoAsking.AskIfNotAsked(offered.Asked, offered.Journal, WebsiteHost, Landed);
-        return true;
-    }
-
-    /// <summary>
-    /// #1240: the list judged for a key pressed while its item is greyed: an
-    /// answer overtaken by another refresh still under way is asked for again,
-    /// so the press is never decided by the look before it.
-    /// </summary>
-    internal async Task RefreshForAPress()
-    {
-        while (!await Refresh()) { }
     }
 
     /// <summary>One look at a folder's list, both answers, off the calling thread; a look that fails says so and names nothing.</summary>

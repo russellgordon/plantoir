@@ -5,7 +5,7 @@ namespace Plantoir.Tests;
 /// <summary>
 /// #1240: Edit ▸ Undo and Redo are greyed or live by the list as it is, never
 /// by an earlier look: a look that fails for a moment is not "nothing to
-/// undo", and the opening menu and the key each have the list judged again.
+/// undo", and the opening menu has the list judged again.
 /// </summary>
 public sealed class EditUndoLooksAgainTests : IDisposable
 {
@@ -104,52 +104,11 @@ public sealed class EditUndoLooksAgainTests : IDisposable
         Assert.True(menu.Shown(Front(folder)).Undo.IsEnabled);
     }
 
-    /// <summary>A press overtaken by a refresh still under way asks again: it never goes by the answer from before it.</summary>
-    [Fact]
-    public async Task APressOvertakenByAnotherRefreshIsStillJudged()
-    {
-        TimeSpan aBackstop = TimeSpan.FromSeconds(30);
-        var folder = new EditUndoFolder(_root, "A");
-        folder.Make("addSection", "TST1O", "One");
-        using var firstMayGoOn = new ManualResetEventSlim();
-        using var secondMayGoOn = new ManualResetEventSlim();
-        var firstIsLooking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var secondIsLooking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        int looks = 0;
-        var menu = new EditUndoMenu(() => folder.Folder, _ =>
-        {
-            int look = Interlocked.Increment(ref looks);
-            if (look == 1)
-            {
-                firstIsLooking.TrySetResult();
-                firstMayGoOn.Wait(aBackstop);
-            }
-            if (look == 2)
-            {
-                secondIsLooking.TrySetResult();
-                secondMayGoOn.Wait(aBackstop);
-            }
-            return folder.List;
-        });
-
-        Task press = menu.RefreshForAPress();
-        await firstIsLooking.Task.WaitAsync(aBackstop);
-        Task other = menu.Refresh();
-        await secondIsLooking.Task.WaitAsync(aBackstop);
-        firstMayGoOn.Set();
-        await press.WaitAsync(aBackstop);
-        bool litAtThePress = menu.Last.Undo.IsEnabled;
-        secondMayGoOn.Set();
-        await other;
-
-        Assert.True(litAtThePress, "the press went by the look before it");
-    }
-
     // ---- The support log ---------------------------------------------------------------
 
-    /// <summary>Why Undo is greyed is said once for each reason, by the error's kind, and never where the folder is.</summary>
+    /// <summary>Why Undo is greyed is said when the reason changes and not on every look, by the error's kind, and never where the folder is.</summary>
     [Fact]
-    public async Task TheSupportLogSaysWhyUndoIsGreyedOnce()
+    public async Task TheSupportLogSaysWhyUndoIsGreyedWhenTheReasonChanges()
     {
         var folder = new EditUndoFolder(_root, "A");
         string page = folder.Make("addSection", "TST1O", "One");
@@ -219,27 +178,5 @@ public sealed class EditUndoLooksAgainTests : IDisposable
     public void OpeningTheEditMenuHasTheListJudgedAgain()
     {
         Assert.Contains("_editUndoItem.Loaded += (_, _) => JudgeTheEditMenuAgain();", WindowSource());
-    }
-
-    /// <summary>
-    /// A greyed item's own key is off (Microsoft, Keyboard accelerators: "If a
-    /// control is disabled, the associated accelerator is also disabled"), so
-    /// while it is greyed the Edit title has the key, one of the two at a time.
-    /// </summary>
-    [Fact]
-    public void AKeyPressedWhileTheItemIsGreyedHasTheListJudgedFirst()
-    {
-        string edit = WindowSource();
-        Assert.Contains("_undoKeyWhileGreyed = KeyWhileGreyed(VirtualKey.Z, \"Ctrl+Z\", backward: true);", edit);
-        Assert.Contains("_redoKeyWhileGreyed = KeyWhileGreyed(VirtualKey.Y, \"Ctrl+Y\", backward: false);", edit);
-        Assert.Contains("_undoKeyWhileGreyed.IsEnabled = !undo.IsEnabled;", edit);
-        Assert.Contains("_redoKeyWhileGreyed.IsEnabled = !redo.IsEnabled;", edit);
-        int start = edit.IndexOf("private async void JudgeThenChoose(bool backward)", StringComparison.Ordinal);
-        Assert.True(start >= 0, "JudgeThenChoose is gone");
-        string body = edit[start..edit.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
-        int dialog = body.IndexOf("if (DialogGate.IsOpen(Content?.XamlRoot)) return;", StringComparison.Ordinal);
-        int judged = body.IndexOf("await _editUndo.RefreshForAPress();", StringComparison.Ordinal);
-        int chosen = body.IndexOf("ChooseEditItem(backward);", judged, StringComparison.Ordinal);
-        Assert.True(dialog >= 0 && judged > dialog && chosen > judged, $"dialog {dialog}, judged {judged}, chosen {chosen}");
     }
 }
