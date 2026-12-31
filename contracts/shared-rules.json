@@ -41736,6 +41736,7 @@
           "KHR_texture_basisu"
         ]
       },
+      "supports": "#1236, ruling 309: one model file is one embed. No companion file of supports is required or looked for, and supports are neither generated nor detected (the slicer's job). A file saved with its supports is drawn as it is: they are more of the model. To teach supports, a teacher uses a picture of the slicer, or two ordinary embeds, the clean model and one exported with its supports. The plantoir-page-authoring skill says so.",
       "size": "Ruling 305.5: a model has no limit of its own, as a picture or a video has none. A file over Cloudflare's 25 MB is refused before a deploy there, as any file is (sectionProblems.deployRefusals.filesTooLargeForCloudflare); a preview shows it.",
       "cases": [
         {

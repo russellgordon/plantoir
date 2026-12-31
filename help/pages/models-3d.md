@@ -18,6 +18,8 @@ keywords:
 - 3D printing
 - 3D printer
 - printing in 3D
+- supports
+- slicer
 - part
 - design
 - CAD
@@ -46,6 +48,8 @@ Words after a vertical bar are a description. A number there is the height of th
 
 - `![[phone-stand.stl|A phone stand with a slot for the cable.]]`
 - `![[phone-stand.stl|300]]`
+
+To show the supports a 3D print needs, name two files on the page: the model, and an STL your slicer exported with its supports. The website shows each file as it is, supports included.
 
 ## Say more in a block
 

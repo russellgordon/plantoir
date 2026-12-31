@@ -323,6 +323,47 @@ class PassTests(InAFolder):
         self.assertEqual(media.read_text(encoding="utf-8"), "![[cube.stl]]\n")
 
 
+class SupportsTests(InAFolder):
+    """modelFences.files.supports (#1236, ruling 309): one file is one model,
+    and what the page-authoring skill tells an assistant about supports."""
+
+    SKILL = REPOSITORY / "support" / "agent_guidance" / "skills" / "plantoir-page-authoring" / "SKILL.md"
+
+    def advice(self):
+        text = self.SKILL.read_text(encoding="utf-8")
+        start = text.index("- **Supports for 3D printing")
+        return text[start:text.index("\n- ", start + 1)]
+
+    def test_a_file_of_supports_beside_the_model_is_neither_needed_nor_looked_for(self):
+        self.put("Media/bracket.stl", model_samples.binary_stl())
+        page = "![[bracket.stl]]\n"
+        alone, _ = self.prepare(page)
+        handed = self.manifest()
+        self.put("Media/bracket-supports.stl", model_samples.binary_stl())
+        beside, _ = self.prepare(page)
+        self.assertEqual((alone["shown"], alone["problems"], alone["notes"]), (1, [], []))
+        self.assertEqual(beside, alone)
+        self.assertEqual(self.manifest(), handed)
+
+    def test_the_skills_two_models_are_two_ordinary_embeds(self):
+        embeds = re.findall(r"`(!\[\[[^`]+\]\])`", self.advice())
+        self.assertEqual(len(embeds), 2)
+        for embed in embeds:
+            name = re.match(r"!\[\[([^|\]]+)", embed).group(1)
+            self.put("Media/" + name, model_samples.binary_stl())
+        outcome, _ = self.prepare("\n".join(embeds) + "\n")
+        self.assertEqual((outcome["models"], outcome["shown"], outcome["problems"], outcome["notes"]),
+                         (2, 2, [], []))
+
+    def test_the_skill_says_the_three_points(self):
+        said = " ".join(self.advice().split())
+        for point in ("One file is one model", "never ask for or look for a second file of supports",
+                      "neither makes supports nor finds them", "is shown as it is",
+                      "a picture of the slicer"):
+            with self.subTest(point):
+                self.assertIn(point, said)
+
+
 class BuildTests(unittest.TestCase):
     """The pass stands where it must in the build."""
 
