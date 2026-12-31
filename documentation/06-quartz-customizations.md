@@ -331,7 +331,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-16 | **Pie chart viewBox re-fit** | `mermaid.inline.ts` | Mermaid centres a pie title on the pie, which the legend pushes leftward, and never widens the chart — the overflow fell outside the viewBox and was clipped. Every pie's viewBox is re-fitted from `getBBox()` after render, so a long title widens the chart instead of losing its first words. |
 | C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. |
 | C2-18 | **Right sidebar column sharing** | `base.scss` (appended) | On a much-linked page the backlinks crowded out the table of contents. The contents are capped at 50% of the column (only when they have a sibling), the backlinks take the rest, and both lists scroll. |
-| C2-19 | **Google Fonts request filtered** | `quartz/util/theme.ts`, `quartz/components/Head.tsx` | Quartz builds ONE stylesheet request from all three font choices, and this app offers system stacks. Google rejects the whole request if any family is unknown to it — HTTP 400, so NO fonts downloaded, including the code font mermaid measures in. System stacks and families are now filtered out, and an empty request is dropped entirely. The font VARIABLES in the same file are C2-31's. |
+| C2-19 | **The site's own fonts** (#566) | `quartz/components/Head.tsx`, `quartz/static/fonts/` | Quartz links Google's font stylesheet on every page. `patches/Head.tsx` links the site's own `static/fonts/fonts.css` instead, written on every build by `scripts/site_fonts.py` (05 → "A site serves its own fonts"). This replaced the patch that filtered system stacks out of Google's request (Google refused the whole request over one unknown family, HTTP 400, so NO fonts came, including the code font mermaid measures in); a section whose `theme.ts` still carries that filter is unharmed, since nothing calls it. The font VARIABLES in `theme.ts` are C2-31's. |
 | C2-20 | **mhchem enabled** | `quartz/plugins/transformers/latex.ts` | Adds `import "katex/contrib/mhchem"`, so `$\ce{CaCO3(s) <=> CaO(s) + CO2(g)}$` renders. KaTeX runs at build time here, and the `katex` package Quartz already installs ships the extension, so this downloads nothing. |
 | C2-21 | **Curriculum coverage map styles** | `quartz/styles/base.scss` (appended) | The grid, chips, and the five-step red → orange → yellow → green → blue scale for the generated `Curriculum Coverage` page. The colours are deliberately NOT taken from the course's colour scheme — the map's whole meaning is that ordered reading, and a scheme that recoloured it would destroy that. The scale was SEARCHED rather than picked by eye: `scripts/choose_coverage_scale.py` scores candidates on CIEDE2000 separation and through deuteranopia and protanopia simulation, which is why the top step is blue rather than a darker green — the closest pair an ordinary-sighted reader now sees is ΔE 31, against ΔE 10 before. Cells carry the expectation's code and nothing else: a digit in every cell turned the map into a table of numbers, so the count now reaches a screen reader through the cell's label and a teacher through the hover preview. The legend is a vertical list below a rule, worded "addressed once", "addressed twice", and so on. The ring marking assessed work is two rings — white inside dark — so that it stays legible on all five cell colours; a single tone disappeared on either the yellow or the darkest step depending on which was chosen. The style block is REPLACED rather than skipped when it is already present, so a stylesheet surviving from an earlier build still picks up changes. |
 | C2-22 | **Backlinks "structural pages" set** | `quartz/components/Backlinks.tsx` | Rewrites the `const structural = new Set<string>([…])` block behind the `// CQ4T-STRUCTURAL-ANCHOR` comment in `support/Backlinks.tsx`, inserting every mapped curriculum folder's name and every coverage map's title (#128 — `Curriculum Coverage` always among them) in both title and slug form — the slug being Quartz's own (`_quartz_segment_slug`: `Q&A Curriculum` is `Q-and-A-Curriculum`; until #569 only spaces were replaced, so a folder named with `&` stayed in every panel). Those pages link to everything by nature, so without this every content page's backlinks panel is dominated by the curriculum index and the generated coverage map — noise that buries the pages a teacher actually wants to see listed. |
@@ -2323,8 +2323,9 @@ page gets COOP `same-origin` + COEP `require-corp` only when a block can ask
 nothing COEP would break: any `iframe`/`frame`/`embed`/`object` (YouTube,
 GeoGebra, PhET and Media PDF frames - Safari blocks a same-origin PDF frame
 unless the PDF has COEP itself), or a cross-origin picture, `srcset`, poster,
-script, stylesheet/preload or CSS `url()` outside cdnjs and Google Fonts
-(which send CORP `cross-origin`). (This said Quartz's own page-view script
+script, stylesheet/preload or CSS `url()` outside cdnjs (which sends CORP
+`cross-origin`; Google's font hosts were allowed too until #566 put the fonts
+on the site). (This said Quartz's own page-view script
 from plausible.io is added at run time and loads; since #594, 2026-10-19,
 `build_site.py` sets Quartz's `analytics: null`, so no site carries it at
 all - nobody had set that counter up, and it sent students' page views
@@ -5435,7 +5436,7 @@ with no engine, 9 s. Cold visits to the isolated Python page: first contentful p
 283 ms. A census of every fixture page in both engines found no console line
 at all and only `fonts.googleapis.com`, `fonts.gstatic.com` and (on a page
 with a diagram) `cdnjs.cloudflare.com` asked of other hosts, which is
-`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25). Neither engine found a fault in the site the other
+`thirdPartyHostsToday` as it was then (#566 took cdnjs off it on 2026-12-25 and Google's two on 2026-12-31, so it is empty). Neither engine found a fault in the site the other
 did not; what differed was in the check itself (the drag's pacing, WebKit's
 keeping of a fragment, the keys sabotage).
 
@@ -5491,8 +5492,8 @@ build that fails is a FAIL, never a skip.
     policy violation: unload is not allowed in this document.", only when said
     by a document under the site's own `/static/phet/`. Edge 159 says it of
     PhET's bundled libraries; Chrome for Testing 155 does not yet.
-- **Without the network.** The fonts row says SKIPPED by name; diagrams are
-  checked offline too since #566. (Until then the mermaid row and the diagram
+- **Without the network.** Nothing on the site needs it since #566, so no row
+  is skipped and `--pretend-offline` is gone; what follows is how it was. (Until then the mermaid row and the diagram
   part of the print row were skipped as well, and the numbers below are from
   then.) The clean-page row sets aside only
   what the absent hosts make a page say, and says how many lines it set

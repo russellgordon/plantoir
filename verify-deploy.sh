@@ -69,7 +69,7 @@
 # "not reached", and a leg that failed before the browser check is said as
 # failed in the Result block even when the browser check passed. No request
 # may leave a deployed site's own host; what the site still asks today is
-# printed and counted as the expected failures #566 removes.
+# a failure (rendered_rows.json -> thirdPartyHostsToday is empty since #566).
 #
 # The LAST line of the Result block says "SHARING LEG: RAN" or "SHARING LEG:
 # DID NOT RUN" and why; a run whose sharing leg did not run exits 1, whatever
@@ -895,7 +895,7 @@ print_rendered_result() {
   local line
   echo "  Rendered in Chrome and in Safari's engine, per host (#597):"
   for line in ${RENDER_RESULTS[@]+"${RENDER_RESULTS[@]}"}; do echo "    $line"; done
-  echo "  Expected failures, which #566 removes (browser-checks/rendered_rows.json -> thirdPartyHostsToday): ${#RENDER_EXPECTED[@]}, pinned at $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["thirdPartyHostsToday"]["expectedLinesPerEngine"] * 2)' "$SCRIPT_REPO/browser-checks/rendered_rows.json" 2>/dev/null || echo '?') a host reached"
+  echo "  Expected failures (browser-checks/rendered_rows.json -> thirdPartyHostsToday): ${#RENDER_EXPECTED[@]}, pinned at $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["thirdPartyHostsToday"]["expectedLinesPerEngine"] * 2)' "$SCRIPT_REPO/browser-checks/rendered_rows.json" 2>/dev/null || echo '?') a host reached"
   for line in ${RENDER_EXPECTED[@]+"${RENDER_EXPECTED[@]}"}; do echo "    $line"; done
   if [ "${#RENDER_BY_DESIGN[@]}" -gt 0 ]; then
     echo "  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): ${#RENDER_BY_DESIGN[@]}"
@@ -1802,14 +1802,9 @@ STUB
   }
   plan_reset() { rm -rf "$ST_DIR/plan"; mkdir -p "$ST_DIR/plan"; }
   GOOD_LINES=("OK: mermaid [chromium]: 1 diagram(s) drawn" "OK: mermaid [webkit]: 1 diagram(s) drawn")
-  for st_engine in chromium webkit; do
-    for st_host in fonts.googleapis.com fonts.gstatic.com; do
-      GOOD_LINES+=("EXPECTED: own host [$st_engine]: asked $st_host on some pages (…): an expected failure until #566 removes it")
-    done
-  done
   GOOD_LINES+=(
     "OK: cold visit [webkit]: first contentful paint after a cold visit or a real press, five samples a route: typed cold: 270 ms"
-    "DONE: 41 OK, 0 FAIL, 0 SKIPPED, 4 EXPECTED in 70 s (stub; ran in chromium and webkit)")
+    "DONE: 41 OK, 0 FAIL, 0 SKIPPED, 0 EXPECTED in 70 s (stub; ran in chromium and webkit)")
   # rs_run: the real rendered section over RS_TARGETS, then its Result lines.
   rs_run() {
     ( MEASURED=(); NS_LEG=0; RENDER_RESULTS=(); RENDER_EXPECTED=(); RENDER_BY_DESIGN=(); RENDER_ALLOWED=()
@@ -1831,11 +1826,11 @@ STUB
   if [ "$(printf '%s\n' "$out" | grep -c '❌')" -eq 0 ] \
      && [ "$(printf '%s\n' "$out" | grep -c "✅ .*, rendered in Chrome and in Safari's engine: 41 OK")" -eq 2 ] \
      && printf '%s\n' "$out" | grep -q '^    Netlify: checked - 41 OK' && printf '%s\n' "$out" | grep -q '^    Cloudflare Pages: checked - 41 OK' \
-     && printf '%s\n' "$out" | grep -q 'Expected failures, which #566 removes .*: 8, pinned at 4 a host reached$' \
+     && printf '%s\n' "$out" | grep -q 'Expected failures .*: 0, pinned at 0 a host reached$' \
      && printf '%s\n' "$out" | grep -q '^MEASURED Netlify, cold visits in Safari' \
      && [ "$(awk -F '\t' '$2 == "chromium,webkit"' "$ST_DIR/plan/args.log" | wc -l | tr -d ' ')" -eq 2 ] \
      && grep -q -- "--host netlify" "$ST_DIR/plan/args.log" && grep -q -- "--host cloudflare" "$ST_DIR/plan/args.log"; then
-    ok "both hosts reached and rendered: each 'checked', both engines required of the checker, the eight expected failures counted against the pin and the cold visits measured"
+    ok "both hosts reached and rendered: each 'checked', both engines required of the checker, no expected failure counted against a pin of none and the cold visits measured"
   else
     no "both hosts rendered: $(printf '%s\n' "$out" | grep -E '❌|checked|Expected' | head -4) args: $(head -2 "$ST_DIR/plan/args.log")"
   fi
@@ -1886,11 +1881,11 @@ STUB
   fi
 
   plan_reset
-  plan_step 1 1 "EXPECTED: own host [chromium]: asked fonts.googleapis.com on 11 of 11 pages" "FAIL: own host, an expected failure that stopped [chromium]: no page asked fonts.gstatic.com any more: take it off rendered_rows.json -> thirdPartyHostsToday" "DONE: 41 OK, 1 FAIL, 0 SKIPPED, 1 EXPECTED in 70 s (stub)"
+  plan_step 1 1 "EXPECTED: own host [chromium]: asked listed.example on 11 of 11 pages" "FAIL: own host, an expected failure that stopped [chromium]: no page asked other.example any more: take it off rendered_rows.json -> thirdPartyHostsToday" "DONE: 41 OK, 1 FAIL, 0 SKIPPED, 1 EXPECTED in 70 s (stub)"
   RS_TARGETS=("netlify|$PS_URL|0")
   out=$(rs_run)
   if printf '%s\n' "$out" | grep -q "❌ Netlify, rendered: a row FAILED" \
-     && printf '%s\n' "$out" | grep -q '^       FAIL: own host, an expected failure that stopped \[chromium\]: no page asked fonts.gstatic.com' \
+     && printf '%s\n' "$out" | grep -q '^       FAIL: own host, an expected failure that stopped \[chromium\]: no page asked other.example' \
      && printf '%s\n' "$out" | grep -q '^    Netlify: FAILED'; then
     ok "an expected failure that stopped failing is a failure, said under the host with the list to shorten"
   else
@@ -1910,14 +1905,14 @@ STUB
     case "$st_line" in "DONE: "*) ;; *) BADGE_LINES+=("$st_line") ;; esac
   done
   BADGE_LINES+=("EXPECTED: clean page [chromium]: Netlify's own badge script $BADGE_LINE" "EXPECTED: clean page [webkit]: Netlify's own badge script $BADGE_LINE"
-    "DONE: 39 OK, 0 FAIL, 0 SKIPPED, 6 EXPECTED in 72 s (stub; ran in chromium and webkit)")
+    "DONE: 39 OK, 0 FAIL, 0 SKIPPED, 2 EXPECTED in 72 s (stub; ran in chromium and webkit)")
   plan_reset; plan_step 1 0 "${BADGE_LINES[@]}"; plan_step 2 0 "${GOOD_LINES[@]}"
   RS_TARGETS=("netlify|$PS_URL|0" "cloudflare|$PS_URL|0")
   out=$(rs_run)
   if [ "$(printf '%s\n' "$out" | grep -c '❌')" -eq 0 ] \
-     && printf '%s\n' "$out" | grep -q '^    Netlify: checked - 39 OK, 0 FAIL, 0 SKIPPED, 6 EXPECTED' \
+     && printf '%s\n' "$out" | grep -q '^    Netlify: checked - 39 OK, 0 FAIL, 0 SKIPPED, 2 EXPECTED' \
      && printf '%s\n' "$out" | grep -q '^    Cloudflare Pages: checked - 41 OK' \
-     && printf '%s\n' "$out" | grep -q 'Expected failures, which #566 removes .*: 8, pinned at 4 a host reached$' \
+     && printf '%s\n' "$out" | grep -q 'Expected failures .*: 0, pinned at 0 a host reached$' \
      && printf '%s\n' "$out" | grep -q "^  Refused by the site's own policy by design, set aside and counted (browser-checks/rendered_rows.json -> refusedByDesign): 2$" \
      && printf '%s\n' "$out" | grep -q "^    Netlify clean page \[webkit\]: Netlify's own badge script refused"; then
     ok "Netlify's badge refused by design in each engine: checked, counted apart from the four expected failures' pin, and named in the Result block"
@@ -1940,7 +1935,7 @@ STUB
   for st_line in "${GOOD_LINES[@]}"; do
     case "$st_line" in "DONE: "*) ;; *) WAIT_LINES+=("$st_line") ;; esac
   done
-  WAIT_LINES+=("NOTE: index wait [webkit]: Tasks, the tasks row: the page's own request for the search index had not answered after 30 s, 1 time(s), so the row went on without it" "DONE: 41 OK, 0 FAIL, 0 SKIPPED, 4 EXPECTED in 100 s (stub; ran in chromium and webkit)")
+  WAIT_LINES+=("NOTE: index wait [webkit]: Tasks, the tasks row: the page's own request for the search index had not answered after 30 s, 1 time(s), so the row went on without it" "DONE: 41 OK, 0 FAIL, 0 SKIPPED, 0 EXPECTED in 100 s (stub; ran in chromium and webkit)")
   plan_reset; plan_step 1 0 "${WAIT_LINES[@]}"
   RS_TARGETS=("netlify|$PS_URL|0")
   out=$(rs_run)
@@ -2074,10 +2069,10 @@ STUB
   fi
 
   plan_reset
-  plan_step 1 0 "OK: mermaid [chromium]: drawn" "EXPECTED: own host [chromium]: asked fonts.googleapis.com on 11 of 11 pages" "DONE: 40 OK, 0 FAIL, 0 SKIPPED, 1 EXPECTED in 70 s (stub)"
+  plan_step 1 0 "OK: mermaid [chromium]: drawn" "EXPECTED: own host [chromium]: asked listed.example on 11 of 11 pages" "DONE: 40 OK, 0 FAIL, 0 SKIPPED, 1 EXPECTED in 70 s (stub)"
   RS_TARGETS=("netlify|$PS_URL|0")
   out=$(rs_run)
-  if printf '%s\n' "$out" | grep -q "❌ Netlify, rendered: 1 expected failure(s), where rendered_rows.json -> thirdPartyHostsToday pins 4" \
+  if printf '%s\n' "$out" | grep -q "❌ Netlify, rendered: 1 expected failure(s), where rendered_rows.json -> thirdPartyHostsToday pins 0" \
      && printf '%s\n' "$out" | grep -q '^    Netlify: FAILED'; then
     ok "expected failures that do not number the pinned count fail the host, though the checker passed"
   else

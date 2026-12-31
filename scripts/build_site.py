@@ -46,6 +46,7 @@ import phet
 import music
 import swift_blocks
 import section_problems
+import site_fonts
 import site_said
 import site_files
 import print_settings
@@ -364,6 +365,17 @@ def _escape_font(val: str) -> str:
     # (#871): this used to escape a `"` and leave a `\`, which then reached
     # re.subn as a template escape ("bad escape \s") or ended the string.
     return typescript_string(val)
+
+def typography_in(quartz_config_path: Path) -> dict:
+    """The header, body and code fonts quartz.config.ts names."""
+    content = quartz_config_path.read_text(encoding="utf-8")
+    fonts = {}
+    for field in ("header", "body", "code"):
+        found = re.search(rf'typography\s*:\s*\{{[^}}]*?\b{field}\s*:\s*(' + TS_DOUBLE_QUOTED + ')', content)
+        if found:
+            fonts[field] = json.loads(found.group(1))
+    return fonts
+
 
 def patch_typography_fonts(quartz_config_path: Path, header_font: str, body_font: str, code_font: str):
     """
@@ -6862,136 +6874,23 @@ def patch_katex_local(latex_ts_path, printer=print) -> bool:
     return True
 
 
-def patch_google_font_href(theme_ts_path: Path, head_tsx_path: Path):
+def install_site_fonts(output_dir: Path, config_path: Path, course_dir: Path) -> None:
     """
-    Stop asking Google Fonts for fonts that are not Google Fonts.
+    Put this section's own fonts in the site (#566, scripts/site_fonts.py):
+    static/fonts/fonts.css, which every page links (Head.tsx), and the faces
+    it names. ALWAYS and idempotent, so a section built before #566 stops
+    asking Google at its next build. Never stops a build: without its fonts a
+    page is set in the device's own.
 
-    Quartz builds one stylesheet request from all three typography
-    choices. Plantoir offers system stacks such as "Helvetica, Arial"
-    alongside real Google families, and Google rejects the WHOLE request
-    with HTTP 400 if any family is unknown to it. The observed effect:
-
-        GET .../css2?family=Helvetica,%20Arial:...&family=IBM%20Plex%20Mono:...
-        400
-
-    So NO font downloads — including the code font mermaid measures its
-    diagram labels in. That is why a diagram came out mangled until a
-    reload, and why `static/fonts/` was empty: the emitter fetches the
-    same URL to self-host the fonts and got the same 400.
-
-    A system stack needs no download; it is already on the machine. This
-    filters those families out of the request and, if nothing is left to
-    ask for, drops the request entirely.
+    The names are read back from quartz.config.ts, not from the settings: that
+    file is what the page's font variables are made from, and a section whose
+    settings name no fonts keeps the ones Quartz came with.
     """
-    if not theme_ts_path.exists():
-        print(f"⚠️ theme.ts not found at {theme_ts_path}")
-        return
     try:
-        with open(theme_ts_path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        marker = "isDownloadableFont"
-        if marker in content:
-            print("ℹ️ Google Fonts request already filtered (no change).")
-            return
-
-        old = (
-            "export function googleFontHref(theme: Theme) {\n"
-            "  const { code, header, body } = theme.typography\n"
-            "  const headerFont = formatFontSpecification(\"header\", header)\n"
-            "  const bodyFont = formatFontSpecification(\"body\", body)\n"
-            "  const codeFont = formatFontSpecification(\"code\", code)\n"
-            "\n"
-            "  return `https://fonts.googleapis.com/css2?family=${bodyFont}&family=${headerFont}&family=${codeFont}&display=swap`\n"
-            "}"
-        )
-        if old not in content:
-            print("⚠️ googleFontHref not in the expected shape; left unchanged.")
-            return
-
-        new = '''// A CSS font stack ("Helvetica, Arial") or a family already on the
-// machine is not something Google Fonts can serve, and ONE unknown
-// family makes it reject the whole request with 400 — taking the real
-// families down with it. Only ask for what it can actually provide.
-const SYSTEM_FONT_FAMILIES = new Set([
-  "arial",
-  "consolas",
-  "courier",
-  "courier new",
-  "georgia",
-  "helvetica",
-  "helvetica neue",
-  "menlo",
-  "monaco",
-  "monospace",
-  "sans-serif",
-  "serif",
-  "sf mono",
-  "system-ui",
-  "times",
-  "times new roman",
-  "ui-monospace",
-  "verdana",
-  "-apple-system",
-])
-
-function isDownloadableFont(spec: FontSpecification): boolean {
-  const name = getFontSpecificationName(spec).trim()
-  if (name.length === 0) {
-    return false
-  }
-  // A comma means a stack, not a family.
-  if (name.includes(",")) {
-    return false
-  }
-  return !SYSTEM_FONT_FAMILIES.has(name.toLowerCase().replace(/^["']|["']$/g, ""))
-}
-
-export function googleFontHref(theme: Theme) {
-  const { code, header, body } = theme.typography
-  const families: string[] = []
-  if (isDownloadableFont(body)) {
-    families.push(formatFontSpecification("body", body))
-  }
-  if (isDownloadableFont(header)) {
-    families.push(formatFontSpecification("header", header))
-  }
-  if (isDownloadableFont(code)) {
-    families.push(formatFontSpecification("code", code))
-  }
-  if (families.length === 0) {
-    return ""
-  }
-
-  return `https://fonts.googleapis.com/css2?${families
-    .map((family) => `family=${family}`)
-    .join("&")}&display=swap`
-}'''
-        content = content.replace(old, new, 1)
-        with open(theme_ts_path, "w", encoding="utf-8") as f:
-            f.write(content)
-        print("✅ Patched theme.ts so only real Google families are requested")
-    except Exception as e:
-        print(f"⚠️ Error patching googleFontHref: {e}")
-        return
-
-    # With no families to fetch, the <link> must not be emitted at all.
-    if not head_tsx_path.exists():
-        return
-    try:
-        with open(head_tsx_path, "r", encoding="utf-8") as f:
-            head = f.read()
-        old_link = '            <link rel="stylesheet" href={googleFontHref(cfg.theme)} />'
-        new_link = ('            {googleFontHref(cfg.theme) !== "" && (\n'
-                    '              <link rel="stylesheet" href={googleFontHref(cfg.theme)} />\n'
-                    '            )}')
-        if old_link in head:
-            head = head.replace(old_link, new_link, 1)
-            with open(head_tsx_path, "w", encoding="utf-8") as f:
-                f.write(head)
-            print("✅ Patched Head.tsx to skip an empty font request")
-    except Exception as e:
-        print(f"⚠️ Error patching Head.tsx: {e}")
+        site_fonts.install(output_dir, typography_in(config_path),
+                           toolchain_paths.merged_output_root(course_dir) / site_fonts.CACHE_FOLDER)
+    except Exception as error:
+        print(f"⚠️ Could not set up this website's fonts: {error}")
 
 
 # The three lines Quartz v4.5.0's joinStyles writes the font variables with.
@@ -7239,8 +7138,8 @@ def patch_mermaid_font_wait(mermaid_ts_path: Path):
     Make mermaid wait for the code font before it measures anything.
 
     Mermaid sizes every box by measuring its label, and Quartz tells it to
-    measure in the course's code font (`--codeFont`). That font comes from
-    Google Fonts with `display=swap`, which means the browser paints with
+    measure in the course's code font (`--codeFont`). That font comes with
+    `display=swap` (from the site itself since #566), which means the browser paints with
     a fallback first and swaps the real font in when it arrives. If the
     swap lands after mermaid has measured, every box was sized for the
     narrower fallback and the real text overflows it — labels come out
@@ -12923,8 +12822,6 @@ def build_section_site(
     append_page_title_styles(base_scss)
     mermaid_ts = output_dir / "quartz" / "components" / "scripts" / "mermaid.inline.ts"
     theme_ts = output_dir / "quartz" / "util" / "theme.ts"
-    head_tsx = output_dir / "quartz" / "components" / "Head.tsx"
-    patch_google_font_href(theme_ts, head_tsx)
     patch_font_variable_stacks(theme_ts)
     append_word_colour_styles(base_scss, coverage_tab_scheme_colours(config, section_number))
     append_coverage_styles(output_dir / "quartz" / "styles" / "base.scss")
@@ -13460,6 +13357,8 @@ def build_section_site(
     # KaTeX from the site itself (#494), ALWAYS and on every site: the
     # stylesheet, copy-tex and the woff2 faces the maths is set in.
     install_katex_assets(output_dir)
+    # The site's own fonts (#566), ALWAYS: no page asks Google for one.
+    install_site_fonts(output_dir, config_path, course_dir)
     try:
         print_settings.write(output_dir, config, displayed_course_code(config, course_code))
     except Exception as error:

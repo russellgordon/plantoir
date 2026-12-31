@@ -435,6 +435,8 @@ COPY scripts/pages_as_they_came.py /opt/scripts/pages_as_they_came.py
 # that puts the print engine only into sites that use it, and the corners of a
 # printed page. Both imported by build_site.py by bare name.
 COPY scripts/page_features.py /opt/scripts/page_features.py
+# A site's own fonts (#566): build_site.py imports it; the faces are in support/webfonts.
+COPY scripts/site_fonts.py /opt/scripts/site_fonts.py
 COPY scripts/print_settings.py /opt/scripts/print_settings.py
 # A colour scheme's links and folder names can be read (#1195) — imported by
 # build_site.py and social_card.py by bare name.

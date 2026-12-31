@@ -988,6 +988,14 @@ else
   fail "maths: KaTeX's stylesheet, copy-tex and faces copied into every site, and latex.ts linking them instead of a CDN (scripts/test_katex_assets.py, #494)"
   cat /tmp/verify_katex_assets_test.log
 fi
+# The site's own fonts (#566): the carried faces against their hashes, the
+# stylesheet every page links, and a typed font downloaded once. No network.
+if (cd scripts && python3 "$(ran_by_name test_site_fonts.py)") >/tmp/verify_site_fonts_test.log 2>&1; then
+  pass "fonts: every website carries its own, each file as pinned, and none names Google; a typed font downloaded once and kept (scripts/test_site_fonts.py, #566)"
+else
+  fail "fonts: every website carries its own, each file as pinned, and none names Google; a typed font downloaded once and kept (scripts/test_site_fonts.py, #566)"
+  cat /tmp/verify_site_fonts_test.log
+fi
 # Font variables quote one family at a time, and the "System fonts" choice
 # gets the system stack first (#629). The generated-CSS cases need a node of
 # 22.6 or later and skip without one; 6h's index.css check below reads the
@@ -7150,6 +7158,21 @@ for variable in ("--headerFont", "--bodyFont"):
         problems.append(f"index.css lacks {variable}: system-ui, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif")
 if not re.search(r'--codeFont:\s*"IBM Plex Mono",\s*ui-monospace', css):
     problems.append('index.css lacks --codeFont: "IBM Plex Mono", ui-monospace')
+# #566: every page links the site's own fonts, and none asks Google for one.
+fonts_folder = public / "static" / "fonts"
+sheet = (fonts_folder / "fonts.css").read_text(encoding="utf-8") if (fonts_folder / "fonts.css").is_file() else ""
+if "font-family: 'IBM Plex Mono'" not in sheet:
+    problems.append("static/fonts/fonts.css does not hold the code font, IBM Plex Mono")
+for address in re.findall(r"url\(([^)]+)\)", sheet):
+    if not (fonts_folder / address).is_file():
+        problems.append(f"static/fonts/fonts.css names {address}, which the site does not carry")
+for page in sorted(public.rglob("*.html")):
+    html = page.read_text(encoding="utf-8")
+    head = html.split("</head>")[0]
+    if re.search(r"fonts\.(googleapis|gstatic)\.com", head):
+        problems.append(f"{page.relative_to(public)} asks Google for a font")
+    if "<head>" in head and 'static/fonts/fonts.css"' not in head and 'http-equiv="refresh"' not in head:
+        problems.append(f"{page.relative_to(public)} does not link the site's own fonts")
 for problem in problems:
     print("   " + problem)
 sys.exit(1 if problems else 0)

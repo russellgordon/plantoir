@@ -5094,6 +5094,67 @@ like the one at the output root, is the build's ONE reading of the settings
 (`BuildSettings`), not a fresh copy of the file: [08 → "One build reads the
 settings once (#999)"](08-course-config-reference.md#one-build-reads-the-settings-once-999).
 
+### A site serves its own fonts (#566)
+
+No page of a built site asks Google for a font. Until 2026-12-31 every page
+linked `fonts.googleapis.com/css2`, whose stylesheet named faces on
+`fonts.gstatic.com`. The rule, the words and the cases are
+`contracts/shared-rules.json` → `siteFonts`; the owner's rulings are on #566
+(2026-11-13: a font not on Plantoir's list is downloaded once at build and
+put in the site) and 313.22 (2026-12-30: do it in v2.0.0).
+
+**What the build does.** `build_site.install_site_fonts`, in the ALWAYS
+section, reads the three names out of the section's own `quartz.config.ts`
+and hands them to `scripts/site_fonts.py`, which writes
+`quartz/static/fonts/fonts.css` with each font's faces and licence in a
+folder beside it, and removes what an earlier choice left. `patches/Head.tsx`
+links that stylesheet on every page, relative to the page and
+`spa-preserve`, as KaTeX's is (#494), so it is found under a sub-path, on a
+second host, in a folder publish and by the print frame. `Head.tsx` is copied
+into the section on every build, so an existing folder stops asking Google at
+its next build with no full rebuild. When all three fonts are the device's
+own the stylesheet is empty but there: every page links it.
+
+**Where the faces come from.** `support/webfonts/` holds the 18 fonts the
+apps and `setup.sh` offer and Quartz's own two defaults (Schibsted Grotesk
+and Source Sans Pro, which a course whose settings name no fonts is set in):
+270 WOFF2 files, 6,261,320 bytes, each named by its own SHA-256 and pinned,
+with the stylesheets and licences, in `webfonts.json`. `support/` is copied
+into the image by the Dockerfile and beside the Windows app by
+`Plantoir.csproj`, so neither platform downloads anything for them. They are
+made on purpose by `support/webfonts/make_webfonts.py`, never by a build. A
+site carries only its own fonts' files.
+
+**Why the pages look the same.** Each role's stylesheet is the `@font-face`
+blocks Google gives for the exact request Quartz made for that role, with
+only the address changed: same family, weights, styles, `display=swap` and
+`unicode-range`. Google serves different files to different browsers. The ones
+carried are those it serves to Windows, the only set that keeps the hinting
+Windows draws small text with; a Mac ignores hinting (measured 2026-12-31:
+238 files and 5,541,344 bytes for Safari, 5,900,824 for Windows, over the 18
+fonts in all three roles; the stylesheets are the same but for the
+addresses). Google also answers some requests, and not others a minute later,
+with files cut for that one request (`/l/font?kit=…`); the maker asks again
+until it is given the plain ones, and two runs then agree byte for byte.
+
+**A font a teacher typed** is asked of Google by the build, once, and kept in
+`.font-cache` beside the course's built sites (as `.figure-cache` is), shared
+by its sections. A kept file is checked against its name before it is used.
+Offline before it was ever downloaded, or a name Google does not have: the
+site uses each device's own font, one build line says so
+(`siteFonts.words`), and the next build tries again. No build ever stops over
+a font.
+
+**Rejected.** *Quartz's `cdnCaching: false`*: it asks Google on every build
+and writes absolute addresses on one host. *The TrueType files in
+`support/fonts/`*: Merriweather alone is 4.6 MB there. *Converting at build
+with fontTools*: a new package in both runtimes, and files no browser gets
+today. *A fallback to Google's address*: it would bring the other website
+back on exactly the copies that lack a font.
+
+**Outside this rule:** Quartz's own `CustomOgImages`, when a build asks for
+it, still fetches a font while BUILDING. No page asks for anything.
+
 ### The social sharing card opens only Plantoir's own fonts (#766)
 
 **Why.** Pillow 12.3.0's FreeType decodes WOFF2 fonts with Brotli 1.2.0,
@@ -5142,7 +5203,7 @@ forms, and one exact list is what the three catalogs are pinned to.
 
 **Where else a name comes from.** Neither app writes a name off the list,
 but `setup.sh` does: its font menu's option 8 takes any custom pair, which
-the website loads from Google Fonts and the card has never been able to
+the website carries (#566) and the card has never been able to
 draw (before #766 it fell back to Inter silently). Such a course is told on
 each build, which is correct: the card does not match its website. The
 option stays, because the website does use the font, and since #766 it says

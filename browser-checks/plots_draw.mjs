@@ -26,9 +26,8 @@
 //    a real press opens and closes it, and so do Tab, Enter and Space;
 // 5. in place of a block with a mistake in it stands the contract's sentence
 //    alone, and nothing typed in it is on the page or in what search reads;
-// 6. every request the page made: none to another site but the ones every
-//    page of a site still makes (rendered_rows.json -> thirdPartyHostsToday,
-//    which #566 empties), and none for the plot engine's files. NOT seen: a
+// 6. every request the page made: none to another site (rendered_rows.json ->
+//    thirdPartyHostsToday, empty since #566), and none for the plot engine's files. NOT seen: a
 //    request a worker makes, a WebSocket, and a beacon sent as the page is left.
 //    A plot has no script to make one, and the rendered check's "own host" row
 //    watches the page that holds its plot for the first two.

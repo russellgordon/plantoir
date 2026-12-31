@@ -873,9 +873,9 @@ student sees `couldNotLoad` after the watchdog, not a broken page. A site
 OPENED AS FILES runs none of its scripts (measured, Safari and Chrome), so
 runnable blocks show as plain code there.
 
-**Still third-party:** Google Fonts (a site's own font choice), which #566's
-next piece moves onto the site. Mermaid and its `preconnect` moved with
-#566's first piece (06 → C2-41), and plausible was removed from every build
+**Nothing is third-party any more.** A site's fonts moved onto the site with
+#566's second piece (05 → "A site serves its own fonts"), Mermaid and its
+`preconnect` with its first (06 → C2-41), and plausible was removed from every build
 by #594, above.
 
 **The block is marked and REPLACED, never appended again (#462).** Lines
@@ -3674,22 +3674,21 @@ of those hosts is an **EXPECTED FAILURE**, an `EXPECTED:` line by host and
 engine with the pages that asked it, counted in the checker's DONE line and
 in the Result block, never a pass and never a failure; any other host is a
 failure, as before. **Each listed host is pinned to the pages that may ask
-it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: the
-two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
+it and the paths it may be asked for** (`thirdPartyHostsToday.pinned`: until
+#566 the two Google hosts on every page, `/css2` and `/s/`), on this Mac and on a
 deployed site alike, so a listed host asked for another file, or from another
 page, is a stranger (597b review finding 2: matching by host alone let both through;
-proved by the gated sabotage "own host off its pin", red in both engines).
+proved by a sabotage, red in both engines, until the list emptied).
 On a deployed site a pinned page that ran without asking its host is a
 FAILURE too ("an expected failure that moved"; proved with Handout's
 diagram taken out of a copy, both engines), and `verify-deploy.sh`
 compares each host's EXPECTED count with the pinned number
-(`expectedLinesPerEngine`, 2, so 4 a host), failing a total that moved
+(`expectedLinesPerEngine`, 0 since #566), failing a total that moved
 without the pin. The clean-page row's EXPECTED lines (Netlify's badge,
 `refusedByDesign`) are not in that count; they have their own, page by page. A listed host that no page asked for in an engine's
 whole run is a FAILURE ("an expected failure that stopped … take it off
-`thirdPartyHostsToday`"), so when #566 moves the fonts onto
-the site, as it moved Mermaid on 2026-12-25, the list has to shrink with it and the gate tightens without
-anyone remembering to. The two judgements are pure functions in
+`thirdPartyHostsToday`"), so the list had to shrink with #566 (Mermaid on 2026-12-25, the fonts on
+2026-12-31). The two judgements are pure functions in
 `browser-checks/lib/expected_failures.mjs`, with a node test the self-test
 runs. Measured on the fixture site served as a deployed site
 (2026-11-13, both engines): cdnjs asked on 2 of 11 pages (Diagrams,
@@ -3697,13 +3696,10 @@ Handout), both Google hosts on 11 of 11, so 6 expected failures a host, 12
 a run; with the diagrams taken out of a copy, the run failed both engines
 with "no page asked cdnjs.cloudflare.com any more"; with a picture from
 example.com on the Quiz page, both engines failed by name. (Those numbers are
-from before Mermaid moved: a site now makes 4 expected failures a host.) The
-expected failures as they stand today:
-
-| Host | Pages that ask it | Why | Removed by |
-|---|---|---|---|
-| `fonts.googleapis.com` | every page | the theme's fonts stylesheet | #566 (fonts from the site) |
-| `fonts.gstatic.com` | every page | the faces that stylesheet names | #566 |
+from before #566.) **The list is empty since 2026-12-31**: a page that asks
+any other host for anything fails the own-host row, on this Mac and on a
+deployed site, and the sabotage "own host Google font" (the old link put back
+on one page) must turn it red.
 
 **What the first real run showed, and the five corrections (2026-11-13).**
 The first credentialed `--first-publish` run of this section went red on 13
