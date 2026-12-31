@@ -62,8 +62,15 @@ type PrintHooks = { prepare: Array<() => Promise<void>> }
 // An answer on its way to the answer key: its label as it is set, the question
 // and part it belongs to (printRules.answerPlace; `under` is the question
 // itself, because two questions may be typed with one number), and what the
-// teacher wrote in it.
-type Entry = { label: Node[]; question: number | null; part: string | null; under: Element | null; body: Node[] }
+// teacher wrote in it. `inOneBox` marks an answer from a box that holds several.
+type Entry = {
+  label: Node[]
+  question: number | null
+  part: string | null
+  under: Element | null
+  body: Node[]
+  inOneBox?: boolean
+}
 // A question an answer can sit under: its number, or null, and its own first
 // line, which names it in the answer key when it has no number (ruling 343).
 type Question = { number: number | null; firstLine: Node[] }
@@ -614,9 +621,9 @@ function questionTitle(callout: Element): Node[] {
 
 // The answers in one folded box that holds several, each under a heading of
 // its own that is a question label ("### Question 2", ruling 340's 6a): its
-// number, and what follows that heading, a list in it lettered as the
-// question's own list is. Whatever comes before the first of them keeps the
-// box's title. Null when the box has no such heading: it is one answer.
+// number, and what follows that heading. Whatever comes before the first of
+// them keeps the box's title. Null when the box has no such heading: it is one
+// answer.
 function answersInOneBox(callout: Element, words: Record<string, string>): Entry[] | null {
   const before: Node[] = []
   const found: Entry[] = []
@@ -626,7 +633,7 @@ function answersInOneBox(callout: Element, words: Record<string, string>): Entry
       element !== null && headingLevel(element) > 0 ? questionNumber(element.textContent ?? "", words.questionLabel) : null
     if (number !== null) {
       const label = [document.createTextNode(fill(words.numberLabel, { n: number }))]
-      found.push({ label, question: number, part: null, under: element, body: [] })
+      found.push({ label, question: number, part: null, under: element, body: [], inOneBox: true })
     } else if (found.length > 0) {
       found[found.length - 1].body.push(node)
     } else {
@@ -635,12 +642,6 @@ function answersInOneBox(callout: Element, words: Record<string, string>): Entry
   }
   if (found.length === 0) {
     return null
-  }
-  for (const entry of found) {
-    const holder = document.createElement("div")
-    holder.append(...entry.body)
-    letterTheParts(holder, words)
-    entry.body = Array.from(holder.childNodes)
   }
   if (saidBy(before) !== "") {
     const label = [document.createTextNode(cleanTitle(titleOf(callout)))]
@@ -949,6 +950,10 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     }
   }
 
+  const numberedItems: Map<Element, number | null> = new Map()
+  for (const [item, question] of openQuestions) {
+    numberedItems.set(item, question.number)
+  }
   // Question headings become numbered items: the question's number, and what
   // follows it up to the next heading of the same or a higher level.
   for (const heading of questions) {
@@ -974,11 +979,30 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
       stem.push(next)
       next = following
     }
-    heading.replaceWith(questionItem(numberText(questionOf.get(heading)?.number ?? null), stem, ""))
+    const number = questionOf.get(heading)?.number ?? null
+    const item = questionItem(numberText(number), stem, "")
+    heading.replaceWith(item)
+    numberedItems.set(item, number)
   }
   // Only a quiz's choices are lettered, never a list in its own question.
   for (const stem of article.querySelectorAll(".plantoir-question:not(.plantoir-quiz) > .plantoir-stem")) {
     letterTheParts(stem, words)
+  }
+  // In a box that holds several answers, a list is lettered only when its
+  // question has lettered parts; worked steps typed 1., 2. stay 1., 2.
+  const withParts: Set<number | null> = new Set()
+  for (const [item, number] of numberedItems) {
+    if (item.querySelector(":scope > .plantoir-stem > .plantoir-parts")) {
+      withParts.add(number)
+    }
+  }
+  for (const entry of entries) {
+    if (entry.inOneBox === true && withParts.has(entry.question)) {
+      const holder = document.createElement("div")
+      holder.append(...entry.body)
+      letterTheParts(holder, words)
+      entry.body = Array.from(holder.childNodes)
+    }
   }
 
   if (mode !== "answersOnly") {

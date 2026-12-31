@@ -101,6 +101,10 @@ key "3. a) 7x - 2y  b) 7a - 11b".
   > It is 1.
   ```
 
+  A numbered list there prints lettered, a), b), c), only when that question
+  has lettered parts on the page. Otherwise it keeps its numbers, so worked
+  steps can be typed 1., 2., 3.
+
 - An answer under no question is labelled by where it sits: the
   number of its list item ("2."), after the heading above the list when that
   heading is not a question ("Practice · 2."), otherwise the nearest heading,

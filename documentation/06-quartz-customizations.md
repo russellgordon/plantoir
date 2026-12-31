@@ -2886,7 +2886,8 @@ line when it has none. `print.inline.ts`, in `buildHandout`:
   that line in Markdown, so it can wrap on paper.
 - One folded box with question labels as headings inside it holds several
   answers (`answersInOneBox`, 340's 6a): each prints under the number typed in
-  the box's own heading. Those headings are not questions of the page's. Until
+  the box's own heading, a list in it lettered only when that question has
+  lettered parts on the page (worked steps keep 1., 2.). Those headings are not questions of the page's. Until
   this the box was one answer that started with a heading, and its number, set
   in that heading's larger type, ran 7 px off the page, so the completeness
   check refused the whole page. `print.scss` now sets a number in a heading at
