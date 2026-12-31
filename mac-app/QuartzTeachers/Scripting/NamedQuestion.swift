@@ -10,6 +10,10 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
 
     static let markerPrefix: String = "PLANTOIR_QUESTION:"
 
+    /// The question asked when no last name is saved and a website, or a
+    /// year's project, is about to be named.
+    static let teacherSurname: String = "teacherSurname"
+
     /// The question asked when Netlify has no website for the section.
     static let siteName: String = "siteName"
 
@@ -19,6 +23,10 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
     /// The question asked when the teacher's GitHub account already has a
     /// repository of that name.
     static let repositoryNameConflict: String = "repositoryNameConflict"
+
+    /// The questions for the username and the password of shared unit plans.
+    static let unitPlanUsername: String = "unitPlanUsername"
+    static let unitPlanPassword: String = "unitPlanPassword"
 
     /// The question's id in the contract.
     let name: String
@@ -39,6 +47,11 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
     /// Whether the website address sheet asks it.
     var asksForAWebsiteAddress: Bool {
         return name == NamedQuestion.siteName || name == NamedQuestion.siteNameConflict
+    }
+
+    /// Whether the share's step for a username and password asks it.
+    var asksForThePlansCredential: Bool {
+        return name == NamedQuestion.unitPlanUsername || name == NamedQuestion.unitPlanPassword
     }
 
     // MARK: - Functions

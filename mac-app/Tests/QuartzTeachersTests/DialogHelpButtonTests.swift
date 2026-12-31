@@ -61,6 +61,8 @@ final class DialogHelpButtonTests: XCTestCase {
         Place(file: "Helpers/FactsQuestionSheet.swift", view: "FactsQuestionSheet", page: "helpPage"),
         Place(file: "ObsidianWaitingSheet.swift", view: "ObsidianWaitingSheet", page: ".writeInObsidian"),
         Place(file: "Planning/PlanShareFilesStep.swift", view: "PlanShareFilesStep", page: ".sharePlan"),
+        Place(file: "Planning/PlanShareAnswerSteps.swift", view: "PlanShareLastNameStep", page: ".sharePlan"),
+        Place(file: "Planning/PlanShareAnswerSteps.swift", view: "PlanShareUsernameAndPasswordStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareWorkingStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanShareCredentialStep", page: ".sharePlan"),
         Place(file: steps, view: "PlanSharePlainQuestionStep", page: ".sharePlan"),
@@ -187,6 +189,8 @@ final class DialogHelpButtonTests: XCTestCase {
     /// The views that draw one step of a sheet, and the sheet.
     static let sheetOfStep: [String: String] = [
         "PlanShareFilesStep": "PlanShareSheet",
+        "PlanShareLastNameStep": "PlanShareSheet",
+        "PlanShareUsernameAndPasswordStep": "PlanShareSheet",
         "PlanShareWorkingStep": "PlanShareSheet",
         "PlanShareCredentialStep": "PlanShareSheet",
         "PlanSharePlainQuestionStep": "PlanShareSheet",

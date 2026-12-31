@@ -59,6 +59,7 @@ final class RefusedEntryTests: XCTestCase {
             NamedBox(name: "A group of reference courses: its name", file: "Wizard/ReferenceGroupNameSheet.swift", mark: ".refusedEntry(refusedName)", times: 1),
             NamedBox(name: "Pasting a token, and the other answers that sheet asks for", file: "Console/CredentialRequestSheet.swift", mark: ".refusedEntry(refusedAnswer)", times: 2),
             NamedBox(name: "Deploying: a section's website address", file: "Helpers/WebsiteAddressField.swift", mark: ".refusedEntry(refusal)", times: 1),
+            NamedBox(name: "Sharing unit plans: the password for them", file: "Planning/PlanShareAnswerSteps.swift", mark: ".refusedEntry(refusedPassword)", times: 1),
             NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(accountIDProblem)", times: 1),
         ]
         var namesHere: [String] = []
@@ -128,6 +129,7 @@ final class RefusedEntryTests: XCTestCase {
             Place(file: "Views/Wizard/ReferenceGroupNameSheet.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Console/CredentialRequestSheet.swift", boxes: 2, sentences: 1),
             Place(file: "Views/Helpers/WebsiteAddressField.swift", boxes: 1, sentences: 1),
+            Place(file: "Views/Planning/PlanShareAnswerSteps.swift", boxes: 1, sentences: 1),
             Place(file: "Views/Settings/DeployingSettingsView.swift", boxes: 1, sentences: 1),
         ]
         for place in places {

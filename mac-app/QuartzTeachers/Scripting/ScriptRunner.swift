@@ -706,6 +706,12 @@ class ScriptRunner {
         return answersAlreadyGiven[name] != nil
     }
 
+    /// Lets go of every answer still to be typed: one may be a password.
+    func forgetTheAnswersAlreadyGiven() {
+        answersAlreadyGiven = [:]
+        questionToAnswer = nil
+    }
+
     private func forgetTheNamedQuestion() {
         pendingNamedQuestion = nil
         questionToAnswer = nil

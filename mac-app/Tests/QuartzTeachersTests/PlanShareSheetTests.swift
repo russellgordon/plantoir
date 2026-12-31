@@ -69,8 +69,9 @@ final class PlanShareSheetTests: XCTestCase {
         return PlanSharing.markerURL(courseDirectory: folder.appendingPathComponent("courses/SNC2D"), year: year)
     }
 
-    /// A working folder whose deploy.sh is `script`, with one course in it.
-    private func course(launcher script: String) throws -> Course {
+    /// A working folder whose deploy.sh is `script`, with one course in it,
+    /// and with a last name saved unless a test says otherwise.
+    private func course(launcher script: String, savedLastName: String? = "quillfeather") throws -> Course {
         let launcher: URL = folder.appendingPathComponent("deploy.sh")
         try Data(("#!/bin/bash\n" + script).utf8).write(to: launcher)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
@@ -78,6 +79,12 @@ final class PlanShareSheetTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: courseDirectory.appendingPathComponent(".cloudflare_sites"), withIntermediateDirectories: true
         )
+        let secrets: URL = folder.appendingPathComponent("courses/.internal", isDirectory: true)
+        try FileManager.default.createDirectory(at: secrets, withIntermediateDirectories: true)
+        if let savedLastName {
+            try Data("{\"teacher_last_name\": \"\(savedLastName)\"}".utf8)
+                .write(to: secrets.appendingPathComponent("profile.json"))
+        }
         let settings: URL = courseDirectory.appendingPathComponent("course_config.json")
         try Data(#"{"course_code": "SNC2D"}"#.utf8).write(to: settings)
         return Course(
@@ -119,9 +126,9 @@ final class PlanShareSheetTests: XCTestCase {
 
     /// The real share bar, with a share started from it.
     private func start(
-        _ choice: PlanSharing.Choice, warns: Bool, launcher: String
+        _ choice: PlanSharing.Choice, warns: Bool, launcher: String, savedLastName: String? = "quillfeather"
     ) throws -> (planRunner: PlanShareRunner, screen: ScreenUnderTest) {
-        let course: Course = try course(launcher: launcher)
+        let course: Course = try course(launcher: launcher, savedLastName: savedLastName)
         let planRunner: PlanShareRunner = PlanShareRunner()
         let screen: ScreenUnderTest = ScreenUnderTest(showing: PlanShareBar(
             course: course, folder: folder, planRunner: planRunner
@@ -131,7 +138,7 @@ final class PlanShareSheetTests: XCTestCase {
             course: course, folder: folder, choice: choice, includeAnswerKeys: false, year: year,
             cloudflareAccountID: "", warns: warns
         )
-        XCTAssertTrue(planRunner.runner.isRunning, planRunner.runner.launchProblem ?? "")
+        XCTAssertEqual(planRunner.runner.isRunning, savedLastName != nil, planRunner.runner.launchProblem ?? "")
         // The bar settles the end of a run only when it has drawn that run,
         // and a launcher here can end at once.
         screen.window.layoutIfNeeded()
@@ -156,6 +163,10 @@ final class PlanShareSheetTests: XCTestCase {
     /// A control that this step draws and no other step does.
     private func controlOnlyOn(_ step: PlanShareSheetStep) -> String {
         switch step {
+        case .lastName:
+            return "planShareLastNameContinue"
+        case .usernameAndPassword:
+            return "planShareCredentialContinue"
         case .working:
             return "taskCancelButton"
         case .credential:
@@ -299,6 +310,9 @@ final class PlanShareSheetTests: XCTestCase {
         let cases: [(what: String, situation: Situation, step: PlanShareSheetStep)] = [
             ("nothing asked", Situation(isUnderWay: true), .working),
             ("a line of output came while the files showed", Situation(isUnderWay: true, asksAboutTheFiles: true, isAtThePasswordQuestion: true), .working),
+            ("before anything starts", Situation(asksForTheLastName: true), .lastName),
+            ("a username", Situation(isUnderWay: true, isAwaitingInput: true, asksForACredential: true, asksForTheUsernameAndPassword: true), .usernameAndPassword),
+            ("a line of output came while a username was asked for", Situation(isUnderWay: true, asksForTheUsernameAndPassword: true), .working),
             ("a token", Situation(isUnderWay: true, isAwaitingInput: true, asksForACredential: true), .credential),
             ("the lists", Situation(isUnderWay: true, isAwaitingInput: true, asksAboutTheFiles: true), .files),
             ("after Continue", Situation(isUnderWay: true, isAwaitingInput: true, asksAboutTheFiles: true, isAtThePasswordQuestion: true), .passwordQuestion),
@@ -434,8 +448,9 @@ final class PlanShareSheetTests: XCTestCase {
     /// and Back loses nothing the teacher did.
     func testOneSheetFromThePressToTheEnd() throws {
         let launcher: String = """
+            echo 'PLANTOIR_QUESTION: unitPlanUsername {"course": "SNC2D"}'
             IFS= read -rsp "Choose a username for these unit plans: " username; echo
-            IFS= read -rsp "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: " username; echo
+            echo 'PLANTOIR_QUESTION: unitPlanPassword {"course": "SNC2D"}'
             IFS= read -rsp "Choose a password for these unit plans: " password; echo
             echo "given $username $password" >> answers.txt
 
@@ -451,33 +466,32 @@ final class PlanShareSheetTests: XCTestCase {
         let size: CGSize = try XCTUnwrap(sheet).frame.size
         XCTAssertGreaterThanOrEqual(size.width, 900, "a share is the tables' size from its start")
 
-        wait(for: .credential, of: planRunner, on: screen)
-        assertOneSheet(sheet, on: screen, "the username")
-        XCTAssertNil(planRunner.whyItAsksAgain)
-        planRunner.sendTheAnswer("no good")
-        wait(for: .credential, of: planRunner, on: screen)
-        XCTAssertEqual(
-            planRunner.whyItAsksAgain,
-            "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores.",
-            "the launcher's reason for asking again"
-        )
+        wait(for: .usernameAndPassword, of: planRunner, on: screen)
+        assertOneSheet(sheet, on: screen, "the username and password")
+        XCTAssertEqual(try XCTUnwrap(sheet).frame.size, size, "the sheet changed size")
+        XCTAssertTrue(isDrawn("planShareUsernameField", on: screen))
+        let shown: String = AccessibilityTree(ofWindowTitled: screen.window.title).described()
+        XCTAssertTrue(shown.contains(PlanShareAnswersWording.usernameNote), "the line under Username is there from the start")
+        XCTAssertTrue(shown.contains(PlanShareAnswersWording.passwordNote))
+        XCTAssertTrue(isDrawn("planSharePasswordField", on: screen), "the password is a question of its own")
+        screen.wait("Continue is grey") { return isDrawn("planShareCredentialContinue", enabled: false, on: screen) }
+        planRunner.typedUsername = "science"
+        planRunner.typedPassword = "seven77"
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        XCTAssertTrue(isDrawn("planShareCredentialContinue", enabled: false, on: screen), "a password of seven")
+        planRunner.typedPassword = " quiet river 9 "
         // A line of output takes the step away; what was typed stays.
-        planRunner.typedAnswer = "science"
         planRunner.runner.isAwaitingInput = false
         wait(for: .working, of: planRunner, on: screen)
         planRunner.runner.isAwaitingInput = true
-        wait(for: .credential, of: planRunner, on: screen)
-        XCTAssertEqual(planRunner.typedAnswer, "science", "what the teacher typed was lost")
-        screen.press("credentialSendButton")
-        screen.wait("the password is asked for") {
-            return planRunner.runner.pendingCredentialRequest?.name == CredentialRequest.unitPlanPassword.name
-        }
-        XCTAssertEqual(planRunner.typedAnswer, "", "the username was offered as the password")
-        assertOneSheet(sheet, on: screen, "the password")
-        planRunner.sendTheAnswer("quiet river 9")
+        wait(for: .usernameAndPassword, of: planRunner, on: screen)
+        XCTAssertEqual(planRunner.typedUsername, "science", "what the teacher typed was lost")
+        XCTAssertEqual(planRunner.typedPassword, " quiet river 9 ", "what the teacher typed was lost")
+        screen.wait("Continue may be pressed") { return isDrawn("planShareCredentialContinue", enabled: true, on: screen) }
+        screen.press("planShareCredentialContinue")
 
         wait(for: .files, of: planRunner, on: screen)
-        XCTAssertEqual(answers(), "given science quiet river 9\n")
+        XCTAssertEqual(answers(), "given science  quiet river 9 \n")
         assertOneSheet(sheet, on: screen, "the files")
         XCTAssertEqual(try XCTUnwrap(sheet).frame.size, size, "the sheet changed size between its steps")
         let content: NSView = try XCTUnwrap(sheet?.contentView)
@@ -509,7 +523,7 @@ final class PlanShareSheetTests: XCTestCase {
         screen.wait("the plans are sent") { return planRunner.statusLines == [PlanSharingWording.sendingThePlans] }
         XCTAssertEqual(planRunner.step, .working)
         assertOneSheet(sheet, on: screen, "sending")
-        XCTAssertEqual(answers(), "given science quiet river 9\nlists y\n")
+        XCTAssertEqual(answers(), "given science  quiet river 9 \nlists y\n")
         XCTAssertEqual(PlanSharing.rememberedChoices(markerURL: markerURL), ["u/Notes.pdf": "shared"], "the move was not written before the yes")
         try Data().write(to: folder.appendingPathComponent("go"))
         wait(for: .result, of: planRunner, on: screen)
@@ -537,15 +551,16 @@ final class PlanShareSheetTests: XCTestCase {
 
     private func checkThatCancelEndsTheShare(pressing pressCancel: (ScreenUnderTest) throws -> Void) throws {
         let username: String = """
+            echo 'PLANTOIR_QUESTION: unitPlanUsername {"course": "SNC2D"}'
             IFS= read -rsp "Choose a username for these unit plans: " username; echo
             echo "username $username" >> answers.txt
             exit 1
             """
-        for step in [PlanShareSheetStep.credential, .files, .passwordQuestion] {
+        for step in [PlanShareSheetStep.usernameAndPassword, .files, .passwordQuestion] {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent("answers.txt"))
-            let launcher: String = step == .credential ? username : printsTheLists + asksAboutTheLists + "exit 1"
+            let launcher: String = step == .usernameAndPassword ? username : printsTheLists + asksAboutTheLists + "exit 1"
             let opened = try start(.shareOpen, warns: step == .passwordQuestion, launcher: launcher)
-            wait(for: step == .credential ? .credential : .files, of: opened.planRunner, on: opened.screen)
+            wait(for: step == .usernameAndPassword ? .usernameAndPassword : .files, of: opened.planRunner, on: opened.screen)
             if step == .passwordQuestion {
                 // Continue is the default here: it shares nothing.
                 try pressReturn(on: opened.screen)
@@ -555,10 +570,71 @@ final class PlanShareSheetTests: XCTestCase {
             opened.screen.wait("\(step): the sheet closes") { return opened.screen.window.attachedSheet == nil }
             opened.screen.wait("\(step): the share ends") { return !opened.planRunner.runner.isRunning }
             XCTAssertFalse(opened.planRunner.isShowingSheet, "\(step)")
-            XCTAssertEqual(answers(), step == .credential ? "" : "lists n\n", "\(step)")
+            XCTAssertEqual(answers(), step == .usernameAndPassword ? "" : "lists n\n", "\(step)")
             XCTAssertFalse(FileManager.default.fileExists(atPath: markerURL.path), "\(step): a marker was left")
             XCTAssertTrue(PlanShareRunner.sharesUnderWay.isEmpty, "\(step): the course is still held")
         }
+    }
+
+    /// The last name comes first, on the same sheet, before the launcher runs;
+    /// Escape on it closes the sheet and nothing has started.
+    func testTheLastNameIsAskedForBeforeAnythingStarts() throws {
+        let launcher: String = """
+            echo ran >> answers.txt
+            echo 'PLANTOIR_QUESTION: teacherSurname {}'
+            read -rp "First time setup... what is your last name? (letters only): " name
+            echo "name $name" >> answers.txt
+            exit 0
+            """
+        let cancelled = try start(.shareOpen, warns: false, launcher: launcher, savedLastName: nil)
+        wait(for: .lastName, of: cancelled.planRunner, on: cancelled.screen)
+        cancelled.screen.wait("Continue is grey") {
+            return isDrawn("planShareLastNameContinue", enabled: false, on: cancelled.screen)
+        }
+        try pressEscape(on: cancelled.screen)
+        cancelled.screen.wait("the sheet closes") { return cancelled.screen.window.attachedSheet == nil }
+        XCTAssertFalse(cancelled.planRunner.isShowingSheet)
+        XCTAssertEqual(answers(), "", "the launcher ran")
+
+        let opened = try start(.shareOpen, warns: false, launcher: launcher, savedLastName: nil)
+        let sheet: NSWindow? = opened.screen.window.attachedSheet
+        wait(for: .lastName, of: opened.planRunner, on: opened.screen)
+        let size: CGSize = try XCTUnwrap(sheet).frame.size
+        opened.planRunner.typedLastName = "Quillfeather"
+        opened.screen.wait("Continue may be pressed") {
+            return isDrawn("planShareLastNameContinue", enabled: true, on: opened.screen)
+        }
+        try pressReturn(on: opened.screen)
+        wait(for: .result, of: opened.planRunner, on: opened.screen)
+        assertOneSheet(sheet, on: opened.screen, "the result")
+        XCTAssertEqual(try XCTUnwrap(sheet).frame.size, size, "the sheet changed size")
+        XCTAssertEqual(answers(), "ran\nname Quillfeather\n")
+    }
+
+    /// The two boxes and the longest thing said under them fit the smaller
+    /// sheet a Change Password has.
+    func testTheTwoBoxesFitTheSheetOfAChangePassword() throws {
+        let opened = try start(.changePassword, warns: false, launcher: """
+            echo 'PLANTOIR_QUESTION: unitPlanUsername {"course": "SNC2D"}'
+            IFS= read -rsp "Choose a username for these unit plans: " username; echo
+            exit 1
+            """)
+        let screen: ScreenUnderTest = opened.screen
+        wait(for: .usernameAndPassword, of: opened.planRunner, on: screen)
+        opened.planRunner.typedPassword = "invented-pass\u{2028}word"
+        let said: String = PlanPasswordCheck.lineBreakWords[1]
+        screen.wait("what is wrong with the password") {
+            return AccessibilityTree(ofWindowTitled: screen.window.title).described().contains(said)
+        }
+        XCTAssertFalse(
+            AccessibilityTree(ofWindowTitled: screen.window.title).described().contains(PlanShareAnswersWording.passwordNote),
+            "its words take the note's place"
+        )
+        let content: NSView = try XCTUnwrap(screen.window.attachedSheet?.contentView)
+        XCTAssertLessThanOrEqual(content.fittingSize.height, content.frame.height, "the step does not fit the sheet")
+        try pressEscape(on: screen)
+        screen.wait("the sheet closes") { return screen.window.attachedSheet == nil }
+        screen.wait("the run ends") { return !opened.planRunner.runner.isRunning }
     }
 
     /// With no question to follow, the button is Share and takes no Return;
@@ -1036,7 +1112,7 @@ final class PlanShareSheetTests: XCTestCase {
     /// No key is caught behind the teacher's back, and only the share bar puts
     /// up a sheet.
     func testNothingInTheSheetCatchesKeysOrPutsUpASheet() throws {
-        for file in ["PlanShareSheet", "PlanShareSteps", "PlanShareFilesStep", "PlanShareDocumentTable"] {
+        for file in ["PlanShareSheet", "PlanShareSteps", "PlanShareAnswerSteps", "PlanShareFilesStep", "PlanShareDocumentTable"] {
             let code: String = TextFieldStyleScanTests.codeWithoutComments(
                 try AccessibilityNamesTests.source("Views/Planning/\(file).swift")
             )
