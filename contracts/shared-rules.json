@@ -73136,14 +73136,14 @@
         "explanation": "You already have a repository with that name on GitHub.",
         "steps": [
           "Add a number suffix (such as -2, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
           "Use only lowercase letters, numbers, and hyphens."
         ],
         "fieldLabel": "Website address",
         "fieldHolds": "the `suggested` of the line",
         "button": "Use This Address",
         "cancelButton": "Stop Deploying",
-        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20, but for the apostrophe in school's, which is curly there and changes here together with both apps' code; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying is websiteAddress.duringADeploy.stopDeploying: it sends q and stops the whole run."
+        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying is websiteAddress.duringADeploy.stopDeploying: it sends q and stops the whole run."
       }
     },
     "undoDeploy": {
