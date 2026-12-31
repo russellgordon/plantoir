@@ -42,7 +42,7 @@ public sealed class WebsiteCheckPageTests : IDisposable
 
     /// <summary>Every line the hidden browser's run over <paramref name="pages"/> printed.</summary>
     /// <param name="beingDeleted">A profile's name that WebView2 is still deleting when the check begins.</param>
-    /// <param name="askedForAgain">A profile's name asked for once the check has ended, in the same browser.</param>
+    /// <param name="askedForAgain">A profile's name asked for once the check has ended, in the same browser; a file in its folder is held until that browser has ended.</param>
     private IReadOnlyList<string> Printed(IEnumerable<object> pages, string? beingDeleted = null, string? askedForAgain = null)
     {
         Directory.CreateDirectory(_root);
@@ -56,19 +56,6 @@ public sealed class WebsiteCheckPageTests : IDisposable
             askedForAgain,
         }));
         return GuardProbe.RunWith(new[] { "--website-check", list });
-    }
-
-    /// <summary>Waits until the browser that a run started has ended, a little after the run itself: what starts next then starts a browser of its own.</summary>
-    private static void WaitForItsBrowserToEnd(IReadOnlyList<string> printed)
-    {
-        const string said = "BROWSER-PROCESS ";
-        string saying = Assert.Single(printed, line => line.StartsWith(said, StringComparison.Ordinal));
-        try
-        {
-            using var browser = System.Diagnostics.Process.GetProcessById(int.Parse(saying[said.Length..], System.Globalization.CultureInfo.InvariantCulture));
-            Assert.True(browser.WaitForExit(30_000), "the browser did not end");
-        }
-        catch (ArgumentException) { }   // it has ended already
     }
 
     private static string Described(JsonNode item, string outcome) =>
@@ -150,9 +137,11 @@ public sealed class WebsiteCheckPageTests : IDisposable
     /// A check deletes the browser profile it made: WebView2 refuses the name
     /// from then on, for as long as its browser runs
     /// (https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2profile.delete).
-    /// Its folder is the one Plantoir looks for, and once the browser has ended,
-    /// what is left of it goes with <see cref="WebsiteCheckProfiles.RemoveLeftovers"/>,
-    /// as on the first use of the next session; and a check then opens its page again.
+    /// Its folder is the one Plantoir looks for. WebView2 deletes that folder as its
+    /// browser ends, and on some computers part of it stays; here one certainly does,
+    /// on every computer, because a file in it is held until then. Plantoir's own
+    /// removal, asked for once as on the first use of the next session, takes it all
+    /// away, and a check then opens its page again.
     /// </summary>
     [Fact]
     public void ACheckLeavesNoProfileOnTheDisk()
@@ -163,20 +152,14 @@ public sealed class WebsiteCheckPageTests : IDisposable
         Assert.Single(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
         Assert.Contains("FOLDER " + WebsiteCheckProfiles.FolderBeginning + "1", printed);
         Assert.Contains("REFUSED " + profile, printed);
-        WaitForItsBrowserToEnd(printed);
+        Assert.Contains("HELD " + profile, printed);
+        Assert.Contains("ENDED", printed);
 
         string browser = Path.Combine(_root, "browser");
-        var left = new List<string>();
-        bool isGone = SpinWait.SpinUntil(() =>
-        {
-            // A file another program still holds is left for the next time, so there is a next time here too.
-            WebsiteCheckProfiles.RemoveLeftovers(browser);
-            try { left = Directory.GetDirectories(browser, "*" + WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
-            catch (IOException) { return false; }   // a folder went while the list was read
-            catch (UnauthorizedAccessException) { return false; }   // one is being removed now
-            return left.Count == 0;
-        }, TimeSpan.FromSeconds(30));
-        Assert.True(isGone, "left on the disk: " + string.Join(", ", left));
+        string left = Path.Combine(browser, WebsiteCheckProfiles.BrowsersFolder, WebsiteCheckProfiles.FolderBeginning + "1");
+        Assert.True(Directory.Exists(left), "WebView2 deleted the folder although a file in it was held: nothing was left for Plantoir to remove");
+        WebsiteCheckProfiles.RemoveLeftovers(browser);
+        Assert.Empty(Directory.GetDirectories(browser, "*" + WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories));
 
         Assert.Single(Printed(new[] { page }), line => line.StartsWith("PAGE ", StringComparison.Ordinal));
     }
