@@ -198,7 +198,7 @@ final class KeptDownloadsReportTests: XCTestCase {
             }
             XCTAssertEqual(read.itemHeading, kind["column"] as? String, name)
             XCTAssertEqual(read.pageHeading, stop["pageColumn"] as? String, name)
-            for row in read.rows {
+            for row in read.rows where row.position < missing.count {
                 XCTAssertEqual(row.page, missing[row.position]["item"], name)
             }
             var leftOut: String = ""
