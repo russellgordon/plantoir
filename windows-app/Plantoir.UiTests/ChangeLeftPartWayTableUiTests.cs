@@ -415,7 +415,8 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         const string Rows = Part + "PageTable", Cause = Part + "Row0";
         const int Allowance = 2;
         int list = HeightAtRest(app, Rows);
-        int cause = HeightAtRest(app, Cause);
+        // Cut off wholly, it has no height at all, and that is an answer here: AtRest takes only a height above 0.
+        int cause = DrivenApp.AtRest(() => WaitFor(app, Cause).BoundingRectangle.Height + 1, "the height of the likely cause") - 1;
 
         app.Window.Patterns.Transform.Pattern.Resize(app.Window.BoundingRectangle.Width, 1000);
         Until(() => WaitFor(app, Rows).BoundingRectangle.Height > list + Allowance,
@@ -425,7 +426,11 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Assert.True(Math.Abs(whole - cause) <= Allowance, $"the likely cause is cut off at the smallest window: {cause} of its {whole} pixels are seen");
     }
 
-    /// <summary>Windows' own text size is the computer's: only in a virtual machine.</summary>
+    /// <summary>
+    /// Windows' own text size is the computer's: only in a virtual machine. It
+    /// holds the buttons and their words only, not that the rows give way: that
+    /// is <see cref="AtTheSmallestWindowTheButtonsAreWhole"/>'s.
+    /// </summary>
     [TextSizeFact]
     public void AtTwiceTheTextSizeTheButtonsAreWhole() =>
         WindowsTextSize.Real.During(200, () => { using var app = AtTheSmallestWindow(); });
