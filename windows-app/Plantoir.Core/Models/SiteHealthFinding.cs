@@ -55,6 +55,13 @@ public sealed record SiteHealthFinding(
     /// </summary>
     public static readonly IReadOnlyList<string> ChecksWithTheDetailUnderTheSentence = new[] { "circuitsNotReady" };
 
+    /// <summary>
+    /// The sentence and the detail, for a place that shows only text: the one
+    /// join, for an answer with or without the links checklist's offer.
+    /// </summary>
+    public string AsText =>
+        Sentence + (ChecksWithTheDetailUnderTheSentence.Contains(Name, StringComparer.Ordinal) ? "\n\n" : " ") + Detail;
+
     /// <summary>Whether a Fix button may be offered for this finding.</summary>
     public bool CanBeRepaired => RepairableChecks.Contains(Name, StringComparer.Ordinal);
 
@@ -176,11 +183,7 @@ public sealed record SiteHealthFinding(
     {
         if (findings is null || findings.Count == 0) return message;
         var parts = new List<string> { message };
-        foreach (var finding in findings)
-        {
-            bool isUnder = ChecksWithTheDetailUnderTheSentence.Contains(finding.Name, StringComparer.Ordinal);
-            parts.Add(finding.Sentence + (isUnder ? "\n\n" : " ") + finding.Detail);
-        }
+        foreach (var finding in findings) parts.Add(finding.AsText);
         return string.Join("\n\n", parts);
     }
 }
