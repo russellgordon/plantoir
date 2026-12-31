@@ -38,8 +38,7 @@ final class PlanShareAnswersTests: XCTestCase {
 
     override func tearDown() async throws {
         for planRunner in planRunners where planRunner.runner.isRunning {
-            planRunner.runner.stopByUser()
-            _ = await planRunner.runner.waitUntilFinished()
+            await stop(planRunner.runner)
             planRunner.finished()
         }
         planRunners = []
@@ -127,8 +126,30 @@ final class PlanShareAnswersTests: XCTestCase {
         XCTFail("never happened: \(what)", line: line)
     }
 
-    private func end(_ planRunner: PlanShareRunner) async {
-        _ = await planRunner.runner.waitUntilFinished()
+    /// Waits for a launcher to end, and never for ever: one still waiting for
+    /// an answer after twenty seconds fails the test and is ended. False then.
+    @discardableResult
+    private func waitUntilItEnds(_ runner: ScriptRunner, _ what: String, line: UInt = #line) async -> Bool {
+        let limit: Date = Date().addingTimeInterval(20)
+        while runner.isRunning {
+            if Date() > limit {
+                XCTFail("\(what): the launcher still waits, at: \(runner.transcript.currentLine)", line: line)
+                await stop(runner)
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
+    /// Ends a launcher that waits for an answer: nothing in it holds off an end.
+    private func stop(_ runner: ScriptRunner) async {
+        runner.stopByUser()
+        _ = await runner.waitUntilFinished()
+    }
+
+    private func end(_ planRunner: PlanShareRunner, line: UInt = #line) async {
+        await waitUntilItEnds(planRunner.runner, "the run", line: line)
         planRunner.finished()
     }
 
@@ -288,11 +309,21 @@ final class PlanShareAnswersTests: XCTestCase {
             planRunner.sendTheUsernameAndPassword()
             XCTAssertEqual(planRunner.typedPassword, "", "let go of as it is handed on")
             var steps: [PlanShareSheetStep] = []
-            while planRunner.runner.isRunning {
+            let limit: Date = Date().addingTimeInterval(20)
+            while planRunner.runner.isRunning && Date() < limit {
                 if steps.last != planRunner.step {
                     steps.append(planRunner.step)
                 }
-                await Task.yield()
+                if planRunner.step.isAQuestionOfTheLauncher {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            if planRunner.runner.isRunning {
+                XCTFail("the launcher still waits for the password, at the step \(planRunner.step)")
+                await stop(planRunner.runner)
+                planRunner.finished()
+                return
             }
             XCTAssertEqual(steps, [.working], "something else was asked")
             XCTAssertEqual(planRunner.runner.lastExitCode, 0)
@@ -314,7 +345,17 @@ final class PlanShareAnswersTests: XCTestCase {
     /// Many times over with nothing in between: an answer typed the moment
     /// its question is asked never reaches the console.
     func testAPasswordTypedAtOnceNeverReachesTheConsole() async throws {
-        let script: String = try PlanShareAnswersTests.theRealQuestion() + asksForTheCredential
+        // Echo is already off as each question is named: a password typed any
+        // time after that cannot show, however quick or slow the app is.
+        let notesTheEcho: String = """
+            eval "$(declare -f name_the_question | sed '1s/name_the_question/say_its_name/')"
+            name_the_question() {
+              case "$(stty -a)" in *" -echo "*) echo "off $1" ;; *) echo "on $1" ;; esac >> echo.txt
+              say_its_name "$@"
+            }
+
+            """
+        let script: String = try PlanShareAnswersTests.theRealQuestion() + notesTheEcho + asksForTheCredential
         try Data(("#!/bin/bash\n" + script).utf8).write(to: folder.appendingPathComponent("deploy.sh"))
         for run in 1...40 {
             let runner: ScriptRunner = ScriptRunner()
@@ -322,12 +363,16 @@ final class PlanShareAnswersTests: XCTestCase {
             runner.holdAnswer("science", toQuestionNamed: NamedQuestion.unitPlanUsername)
             runner.holdAnswer(password, toQuestionNamed: NamedQuestion.unitPlanPassword)
             runner.run(scriptNamed: "deploy.sh", arguments: ["SNC2D"], workingDirectory: folder)
-            let succeeded: Bool = await runner.waitUntilFinished()
-            XCTAssertTrue(succeeded, "run \(run)")
+            if !(await waitUntilItEnds(runner, "run \(run)")) {
+                return
+            }
+            XCTAssertEqual(runner.lastExitCode, 0, "run \(run)")
             let shown: String = runner.transcript.recentText(maximumCharacters: 8000)
             XCTAssertFalse(shown.contains("quiet river"), "run \(run): \(shown)")
         }
         XCTAssertEqual(answers(), String(repeating: "<science:\(password)>\n", count: 40))
+        let echo: String = try String(contentsOf: folder.appendingPathComponent("echo.txt"), encoding: .utf8)
+        XCTAssertEqual(echo, String(repeating: "off unitPlanUsername\noff unitPlanPassword\n", count: 40))
     }
 
     /// Python's own password prompt throws away anything typed before its
@@ -347,8 +392,10 @@ final class PlanShareAnswersTests: XCTestCase {
             runner.reportStore = ActivityTrail.store
             runner.holdAnswer(password, toQuestionNamed: NamedQuestion.unitPlanPassword)
             runner.run(scriptNamed: "deploy.sh", arguments: ["SNC2D"], workingDirectory: folder)
-            let succeeded: Bool = await runner.waitUntilFinished()
-            XCTAssertTrue(succeeded, "run \(run)")
+            if !(await waitUntilItEnds(runner, "run \(run)")) {
+                return
+            }
+            XCTAssertEqual(runner.lastExitCode, 0, "run \(run)")
             let shown: String = runner.transcript.recentText(maximumCharacters: 8000)
             XCTAssertFalse(shown.contains("quiet river"), "run \(run): \(shown)")
         }
