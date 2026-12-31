@@ -158,6 +158,57 @@ async function drawAgain(diagrams: HTMLElement[]) {
   }
 }
 
+// The answer key prints an explanation no student has opened (#511, ruling
+// 313.8), so before a handout is made (print.inline.ts awaits this) the
+// diagrams of every hidden one are drawn as if it were shown: laid out over
+// the page, unseen, and put back at once. An explanation already open has its
+// diagrams drawn already. Registered once per page load.
+async function drawHiddenExplanations() {
+  const putBack: Array<() => void> = []
+  const diagrams: HTMLElement[] = []
+  for (const wrapper of document.querySelectorAll<HTMLElement>(".plantoir-quiz-explain[hidden]")) {
+    const inside = wrapper.querySelectorAll<HTMLElement>("code.mermaid")
+    if (inside.length === 0) {
+      continue
+    }
+    diagrams.push(...inside)
+    const folded = Array.from(wrapper.querySelectorAll<HTMLElement>(".callout.is-collapsed"))
+    const style = wrapper.style.cssText
+    putBack.push(() => {
+      wrapper.style.cssText = style
+      wrapper.hidden = true
+      for (const callout of folded) {
+        callout.classList.add("is-collapsed")
+      }
+    })
+    for (const callout of folded) {
+      callout.classList.remove("is-collapsed")
+    }
+    wrapper.style.cssText = "position:absolute;left:0;right:0;visibility:hidden;pointer-events:none"
+    wrapper.hidden = false
+  }
+  if (diagrams.length === 0) {
+    return
+  }
+  drawing = drawing.then(() => drawAgain(diagrams)).catch(() => {})
+  await drawing
+  for (const step of putBack) {
+    step()
+  }
+}
+
+const printHooks = window as unknown as {
+  plantoirPrint?: { prepare: Array<() => Promise<void>> }
+  plantoirQuizzesHooked?: boolean
+}
+if (!printHooks.plantoirPrint) {
+  printHooks.plantoirPrint = { prepare: [] }
+}
+if (!printHooks.plantoirQuizzesHooked) {
+  printHooks.plantoirQuizzesHooked = true
+  printHooks.plantoirPrint.prepare.push(drawHiddenExplanations)
+}
+
 let instances = 0
 
 type Quiz = {

@@ -115,19 +115,31 @@ export function questionNumber(text: string, template: string): number | null {
 }
 
 // A question's number on paper (#499), for each question on the page in page
-// order: a question label keeps its own number; anything else - a self-check
-// titled in the teacher's own words - takes the number after the one before
-// it, so the worksheet reads 1., 2., 3. as the LaTeX handouts do.
-export function numberQuestions(titles: string[], template: string): number[] {
+// order: 1, 2, 3, counted here. What a title says is never read for it, so the
+// number a teacher typed in "### Question 2" never decides what prints (ruling
+// 325). A self-check quiz straight under a question label's heading is that
+// heading's question and shares its number (#511, printablePages.quizzes).
+export function numberQuestions(titles: string[], straightUnder: boolean[] = []): number[] {
   const numbers: number[] = []
   let last = 0
-  for (const title of titles) {
-    const own = questionNumber(title, template)
-    const number = own !== null ? own : last + 1
-    numbers.push(number)
-    last = number
+  for (let index = 0; index < titles.length; index += 1) {
+    if (straightUnder[index] !== true) {
+      last += 1
+    }
+    numbers.push(last)
   }
   return numbers
+}
+
+// The letters a quiz's line in the answer key names (#511, ruling 313.8): one
+// for each right choice, in the order the choices were written.
+export function keyLetters(correct: number[]): string[] {
+  const places = correct.slice().sort((one, other) => one - other)
+  const letters: string[] = []
+  for (const place of places) {
+    letters.push(partLetter(place + 1))
+  }
+  return letters
 }
 
 // A part's letter: 1 -> a, 26 -> z, 27 -> aa.
@@ -146,6 +158,9 @@ export function partLetter(n: number): string {
 // printed, the question's number (null when it has none) and the part's
 // letter (null when it is not a part). Answers of one question's parts are
 // gathered under that question's number in the answers (review N1).
+// `printedNumber` is the number the question it sits under PRINTS with
+// (numberQuestions), never one typed in a heading, and null under no question.
+// That question is the heading, or an open question callout (heading null).
 export type AnswerPlace = { label: string; question: number | null; part: string | null }
 
 export function answerPlace(
@@ -153,22 +168,21 @@ export function answerPlace(
   kind: string,
   listItem: number | null,
   heading: string | null,
+  printedNumber: number | null,
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
 ): AnswerPlace {
   const trimmed = heading !== null && heading !== undefined ? heading.trim() : ""
-  const headingNumber = trimmed !== "" ? questionNumber(trimmed, words.questionLabel) : null
   if (!isGenericTitle(title, kind, answerTitleWords)) {
     return { label: cleanTitle(title), question: null, part: null }
   }
   if (listItem !== null && listItem !== undefined) {
-    // Under a heading that is itself a question ("### Question 3" over a
-    // list), the items are its PARTS: "3. a)". It read "Question 3, part 1"
+    // Under a question ("### Question 3" over a list), the items are its PARTS: "3. a)". It read "Question 3, part 1"
     // until #499 and "Question 3 · Question 1" before the #454 fix review.
-    if (headingNumber !== null) {
+    if (printedNumber !== null) {
       const part = partLetter(listItem)
-      return { label: fill(words.partLabel, { n: headingNumber, part }), question: headingNumber, part }
+      return { label: fill(words.partLabel, { n: printedNumber, part }), question: printedNumber, part }
     }
     const item: string = fill(words.numberLabel, { n: listItem })
     // Under another heading the item's number alone repeats across lists
@@ -178,8 +192,8 @@ export function answerPlace(
     }
     return { label: item, question: listItem, part: null }
   }
-  if (headingNumber !== null) {
-    return { label: fill(words.numberLabel, { n: headingNumber }), question: headingNumber, part: null }
+  if (printedNumber !== null) {
+    return { label: fill(words.numberLabel, { n: printedNumber }), question: printedNumber, part: null }
   }
   if (trimmed !== "") {
     return { label: trimmed, question: null, part: null }
@@ -193,11 +207,12 @@ export function label(
   kind: string,
   listItem: number | null,
   heading: string | null,
+  printedNumber: number | null,
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
 ): string {
-  return answerPlace(title, kind, listItem, heading, answerNumber, words, answerTitleWords).label
+  return answerPlace(title, kind, listItem, heading, printedNumber, answerNumber, words, answerTitleWords).label
 }
 
 // How many columns a question's lettered parts print in (#499, the LaTeX

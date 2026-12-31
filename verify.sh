@@ -3692,7 +3692,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Discussions/Overall Backlinks Fixture.md" "$HIT_COURSE/Discussions/Overall Backlinks Specific.md" \
         "$HIT_COURSE/Curriculum/Z1. Planted 100% Overall.md" "$HIT_COURSE/Curriculum/Z1.1.md" \
         "$HIT_COURSE/Quiz Fixture.md" "$HIT_COURSE/Quiz CRLF.md" "$HIT_COURSE/Quiz Lookalikes.md" \
-        "$HIT_COURSE/Quiz Printable.md" "$HIT_COURSE/Quiz Hidden.md" "$HIT_COURSE/Quiz Source.md" \
+        "$HIT_COURSE/Quiz Printable.md" "$HIT_COURSE/Quiz Key.md" "$HIT_COURSE/Quiz Hidden.md" "$HIT_COURSE/Quiz Source.md" \
         "$HIT_COURSE/Quiz Host.md" "$HIT_COURSE/Quiz Playground.md" "$HIT_COURSE/Media/plantoir-quiz-choice.png" \
         "$HIT_COURSE/Quiz Code Shown.md" "$HIT_COURSE/Quiz Summary.md" "$HIT_COURSE/Quiz Twice.md" \
         "$HIT_COURSE/Quiz One Blank.md" "$HIT_COURSE/Quiz Read Differently.md" "$HIT_COURSE/Quiz Wrapped Blank.md" \
@@ -4948,8 +4948,11 @@ printf -- '---\ntitle: Z1.1\n---\nA specific expectation planted by verify.sh un
 # case on a page saved with CR LF (review S1); Quiz Lookalikes: [!question],
 # a top-level [!answer] and [!explain], and quiz syntax shown in a fence -
 # none of them a quiz; Quiz Printable: a printable page with a folded answer
-# of its own and two quizzes (ruling Q8: neither quiz's answer nor its
-# explanation in the handout); Quiz Hidden: a broken quiz students cannot
+# of its own and two quizzes between its typed Question 1 and Question 2,
+# which prints as 4 (ruling 325), and two open question boxes, one with its
+# answer after it and one with it inside; Quiz Key (#511): a printable page whose only
+# answers are its quizzes, one of each kind, for what the handout numbers,
+# letters and puts in its key (browser-checks/lib/quiz_on_paper.mjs); Quiz Hidden: a broken quiz students cannot
 # see (reported nowhere); Quiz Source and Quiz Host: a quiz transcluded onto
 # a page with its own (review S5); Quiz Playground: every kind for the
 # browser check, with graphs, code to run and an image in choices and
@@ -4985,7 +4988,24 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "## Question 1\n\nSimplify $(x + 3)(x - 2)$.\n\n> [!success]- Answer 1\n> $x^2 + x - 6$\n\n"
     "> [!quiz] Which is a factor of $x^2 - 9$?\n> - [x] $x - 3$\n> - [ ] $x + 9$\n>\n"
     "> > [!explain]- Why\n> > printable-explain-7f3a: a difference of squares.\n\n"
-    "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n", encoding="utf-8")
+    "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n\n"
+    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> It is 1.\n\n"
+    "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n   > [!answer]-\n   >\n   > $2x + 2$\n"
+    "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n\n"
+    "> [!question] Is zero even?\n\n> [!answer]-\n> Zero is even.\n\n"
+    "> [!question] Is one prime?\n> Say why.\n>\n> > [!answer]-\n> >\n> > One is not prime.\n", encoding="utf-8")
+(course / "Quiz Key.md").write_text(
+    "---\ntitle: Quiz Key\nprintable: true\n---\nA printable page whose only answers are its quizzes (plantoir-quiz-key-511).\n\n"
+    "## Question 1\n\nSketch the line $y = 2x$.\n\n"
+    "> [!quiz|shuffle] Which line is steepest?\n> - [ ] $y = 2x$\n> - [x] $y = 5x$\n> - [ ] $y = x$\n>\n"
+    "> > [!explain]\n> > The number in front of $x$ is the slope, and 5 is the largest (key-explain-511).\n\n"
+    "> [!quiz] Which of these are prime?\n> - [x] 2\n> - [ ] 9\n> - [x] 5\n\n"
+    "## Question 2\n\n> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > key-answer-511 | Ottawa\n>\n"
+    "> > [!explain]- Why\n> > Chosen in 1857.\n> >\n> > " + F + "mermaid\n> > graph TD\n> >   A[A town] --> B[The capital]\n> > " + F + "\n\n"
+    "> [!quiz]- Air is mostly `____`, about `____` percent of it.\n> 1. Think of the gas.\n> 2. Then of its share.\n>\n"
+    "> > [!answer]-\n> > nitrogen\n> > 78 ± 1\n\n"
+    "> [!quiz] The capital of France is `____`.\n> > [!answer]-\n> > Paris\n\n"
+    "## Question 3\n\nWhat did you find hardest?\n", encoding="utf-8")
 (course / "Quiz Twice.md").write_text(
     "---\ntitle: Quiz Twice\n---\nOne quiz shown twice (plantoir-quiz-twice-7f3a).\n\n![[Quiz Source]]\n\n![[Quiz Source]]\n",
     encoding="utf-8")
@@ -6579,7 +6599,7 @@ class TickInsideAQuiz(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "blockquote" and self.stack:
             self.stack.pop()
-for name in ("Quiz-Fixture.html", "Quiz-Playground.html", "Quiz-Printable.html", "Quiz-CRLF.html", "Quiz-Host.html"):
+for name in ("Quiz-Fixture.html", "Quiz-Playground.html", "Quiz-Printable.html", "Quiz-Key.html", "Quiz-CRLF.html", "Quiz-Host.html"):
     reader = TickInsideAQuiz()
     reader.feed(page(name))
     if reader.ticked:
@@ -6592,8 +6612,8 @@ for path in public.rglob("*"):
     if not path.is_file() or path.suffix not in (".html", ".json", ".xml", ".txt"):
         continue
     text = path.read_text(encoding="utf-8", errors="replace")
-    for secret in ("playground-explain-7f3a", "printable-answer-7f3a", "printable-explain-7f3a", "summary-answer-7f3a"):
-        if secret in text and path.name not in ("Quiz-Playground.html", "Quiz-Printable.html", "Quiz-Summary.html"):
+    for secret in ("playground-explain-7f3a", "printable-answer-7f3a", "printable-explain-7f3a", "summary-answer-7f3a", "key-answer-511", "key-explain-511"):
+        if secret in text and path.name not in ("Quiz-Playground.html", "Quiz-Printable.html", "Quiz-Key.html", "Quiz-Summary.html"):
             problems.append(f"{secret} is in {path.relative_to(public)}")
 playground = page("Quiz-Playground.html")
 for summary in re.findall(r'<meta (?:name="description"|property="og:description") content="([^"]*)"', playground):
@@ -7580,10 +7600,17 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
     fail "runnable Swift did not run in a browser as the contract says (browser-checks/swift_runner.mjs, #493)"
     cat /tmp/verify_swift_runner.log
   fi
+  # #511: the reading of a handout's quizzes is itself shown to fail.
+  if run_check node browser-checks/lib/test_quiz_on_paper.mjs >/tmp/verify_quiz_on_paper.log 2>&1; then
+    pass "a handout whose quizzes are not numbered, lettered or answered in the key as the contract says is refused by the check that reads it - $(head -1 /tmp/verify_quiz_on_paper.log | sed 's/^OK: //') (#511, browser-checks/lib/test_quiz_on_paper.mjs)"
+  else
+    fail "the check that reads a handout's quizzes misses a wrong one (#511, browser-checks/lib/test_quiz_on_paper.mjs)"
+    cat /tmp/verify_quiz_on_paper.log
+  fi
   # #563: the self-check quizzes as a student answers them, against a server
   # the check starts itself.
   if run_check node browser-checks/quiz_check.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_quiz_check.log 2>&1; then
-    pass "self-check quizzes in a browser: every kind wrong then right in the contract's words, the explanation's text shown and its graph drawn, Show answer with KaTeX, nothing asked of any website while answering, the shuffle and its print order, keyboard folds and inert folded content, the score kept, cleared and storage refused, five page changes clean, a transcluded quiz on its own, code in a choice and an explanation asking live with Return ticking, checking and folding nothing (#583), and paper and the handout questions only, every blank on paper drawn and about two lines tall with the room above it (#733) - $(head -1 /tmp/verify_quiz_check.log | sed 's/^OK: //') (#563, browser-checks/quiz_check.mjs)"
+    pass "self-check quizzes in a browser: every kind wrong then right in the contract's words, the explanation's text shown and its graph drawn, Show answer with KaTeX, nothing asked of any website while answering, the shuffle and its print order, keyboard folds and inert folded content, the score kept, cleared and storage refused, five page changes clean, a transcluded quiz on its own, code in a choice and an explanation asking live with Return ticking, checking and folding nothing (#583), paper questions only, every quiz in a printable page's handout numbered with its choices lettered and its answer and explanation in the key alone (#511), every blank on paper drawn and about two lines tall with the room above it (#733) - $(head -1 /tmp/verify_quiz_check.log | sed 's/^OK: //') (#563, browser-checks/quiz_check.mjs)"
   else
     fail "self-check quizzes did not answer in a browser as the contract says (browser-checks/quiz_check.mjs, #563)"
     cat /tmp/verify_quiz_check.log

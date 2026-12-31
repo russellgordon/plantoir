@@ -32,8 +32,8 @@ A page marked as printable gets a Print button on the class website. The button 
 printable: true
 ```
 
-2. Write each question under a heading of its own, such as `### Question 3`. On paper the question's number is printed, not the heading's words. A box of the kind `question` is a question as well.
-3. Put each answer in a folded box. A box is folded when a hyphen follows its kind:
+2. Write each question under a heading of its own, such as `### Question 3`. The heading is the word Question and a number, with nothing after it. On paper the question's number is printed, not the heading's words. Plantoir numbers the questions itself, in the order they come on the page, so you never need to renumber them. Any number will do in the heading: it is not the one that prints. A box of the kind `question` is a question as well, and so is a [question students check themselves](page:quizzes).
+3. Put each answer in a folded box straight under its question. Give the box no title: the answer key adds the question's number itself. A box is folded when a hyphen follows its kind:
 
 ```text wrap
 ### Question 1
@@ -47,6 +47,8 @@ Solve for x: 2x + 6 = 14
 On paper, folded answers are lifted out of the questions and gathered on a fresh page, under the page's title and the word Answers.
 
 A box counts as an answer when its kind is `answer`, `solution` or `success`, or when its title begins with Answer or Solution. A folded hint is opened where it stands. A box that is not folded prints where it is.
+
+A question students check themselves needs no answer box of its own. It takes the next number, and so does the question after it. Straight after a question's heading, it is that question. Its answer is gathered with the others, with your explanation under it. An explanation's title is not printed.
 
 ## Set what prints in the corners
 
@@ -76,11 +78,11 @@ In Plantoir's own preview, the page first says:
 The page then opens in your web browser, and prints from there.
 
 {{mac}}
-Students find the same button and the same menu on the class website. They see it once the page is published for their section and the section is deployed. Pressing Command-P on the page prints the questions only.
+Students find the same button and the same menu on the class website, so they can print the answers too. They see it once the page is published for their section and the section is deployed. Pressing Command-P on the page prints the questions only.
 {{/mac}}
 
 {{windows}}
-Students find the same button and the same menu on the class website. They see it once the page is published for their section and the section is deployed. Pressing Ctrl+P on the page prints the questions only.
+Students find the same button and the same menu on the class website, so they can print the answers too. They see it once the page is published for their section and the section is deployed. Pressing Ctrl+P on the page prints the questions only.
 {{/windows}}
 
 {{picture:printing-3}}
@@ -89,7 +91,6 @@ alt: A printed handout, with the questions on one sheet and the answer key on a 
 ## What is left off the paper
 
 - The part of the page named Curriculum connection is never printed, whether it is listed in full under a heading or folded into a box. Your own words under a folded box, after an empty line, are printed. So are your words after the line `%%curriculum-end%%`, which Plantoir puts where a connection ends.
-- A question students check themselves prints its question only. See [Questions students check themselves](page:quizzes).
 
 ## A PDF of your own instead
 
