@@ -31,9 +31,9 @@ enum AssistSectionRestore {
         var errorDescription: String? {
             switch self {
             case .nothingToRestore:
-                return "This conversation hasn't changed anything yet, so there is nothing to put back."
+                return AssistWording.sectionRestoreNothingToPutBack
             case .noWorkingFolder:
-                return "Plantoir cannot find the working folder these courses live in."
+                return AssistWording.sectionRestoreNoWorkingFolder
             case .unreadableBackup(let fileName):
                 return AssistWording.backupCouldNotBeRead(fileName)
             case .folderRenameUnderWay(let course):
@@ -58,11 +58,11 @@ enum AssistSectionRestore {
     /// The banner's own line, which is also what makes the button make sense:
     /// a Restore offered before anything has changed would be a puzzle.
     static func bannerTitle(sectionNumber: Int) -> String {
-        return "This conversation has changed Section \(sectionNumber)."
+        return AssistWording.sectionRestoreBannerTitle(section: String(sectionNumber))
     }
 
     static func bannerDetail() -> String {
-        return "A copy from before it started is saved."
+        return AssistWording.sectionRestoreBannerDetail
     }
 
     /// What the transcript records afterwards, so the conversation holds the
@@ -75,9 +75,7 @@ enum AssistSectionRestore {
     /// message is exactly what it always was; otherwise it says so, because
     /// "put back to how it was" would not be true of those pages.
     static func doneMessage(courseCode: String, sectionNumber: Int, settingsNotPutBack: Int = 0) -> String {
-        let done: String = "Put \(courseCode) Section \(sectionNumber) back to how it was when this conversation "
-             + "started. Nothing in your other sections was touched. Ask me to rebuild the preview to "
-             + "see it."
+        let done: String = AssistWording.sectionRestoreDone(course: courseCode, section: String(sectionNumber))
         if settingsNotPutBack <= 0 {
             return done + " " + editUndoTakesItBack
         }
@@ -88,7 +86,7 @@ enum AssistSectionRestore {
 
     /// The last sentence of the line once the section is back (#899 M6,
     /// Round 27 number 1): the restore is one step on the folder's Undo list.
-    static let editUndoTakesItBack: String = "To take this back, choose Edit > Undo."
+    static let editUndoTakesItBack: String = AssistWording.sectionRestoreEditUndoTakesItBack
 
 
     /// What the window says once the section is back, line by line:

@@ -1906,7 +1906,7 @@ enum AssistToolRefusal: LocalizedError, Equatable {
     /// The code that was given, and every course that is here, so the
     /// sentence can list them (ruling 283.1).
     case noSuchCourse(String, courses: [String])
-    case noSuchSection(String, Int)
+    case noSuchSection(String, Int, [Int])
     /// A call named no section, and the course has none or more than one, so
     /// there is no one section it can mean (#865). Carries the course's
     /// section numbers, sorted, so the sentence names the ones that exist.
@@ -1965,8 +1965,8 @@ enum AssistToolRefusal: LocalizedError, Equatable {
                 return AssistWording.noCourseNamed
             }
             return AssistWording.noSuchCourse(code, courses: courses)
-        case .noSuchSection(let code, let number):
-            return "\(code) has no Section \(number)."
+        case .noSuchSection(let code, let number, let numbers):
+            return AssistWording.noSuchSection(course: code, section: number, sections: numbers)
         case .noSectionNamed(let code, let numbers):
             if numbers.isEmpty {
                 return AssistWording.noSectionNamedAndNoSections(course: code)
@@ -1985,8 +1985,7 @@ enum AssistToolRefusal: LocalizedError, Equatable {
             let word: String = numbers.count == 1 ? "Section" : "Sections"
             return AssistWording.noSectionNamed(course: code, sections: "\(word) \(listed)")
         case .noSuchPage(let title, let code, let number):
-            return "No page in \(code) Section \(number) is called “\(title)”. "
-                 + "Use list_pages to find its exact title."
+            return AssistWording.noPageCalled(page: title, course: code, section: String(number))
         case .unreadablePage(let title):
             return AssistWording.pageUnreadableNothingChanged(title)
         case .noClassOn(let day, let code, let number):
@@ -2013,9 +2012,8 @@ enum AssistToolRefusal: LocalizedError, Equatable {
         case .whichPageWasMeant(let question):
             return question
         case .noPageByThatName(let names, let code, let number):
-            // The teacher's sentences, not `noSuchPage`'s, which tells the
-            // MODEL to use list_pages: a write's refusal ends the turn and is
-            // read by the teacher (#167's reason for `noPageCalled`).
+            // A write's refusal ends the turn and is read by the teacher
+            // (#167's reason for `noPageCalled`).
             if names.count == 1 {
                 return AssistWording.noPageCalled(page: names[0], course: code, section: String(number))
             }

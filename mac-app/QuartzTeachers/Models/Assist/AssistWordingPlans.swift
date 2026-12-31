@@ -161,10 +161,9 @@ nonisolated extension AssistWording {
 
     static let dayNumberStartsAtOne: String = "A day number starts at 1."
 
-    /// `titles` are joined as each app joins a list: the Mac with a final
-    /// "and", Windows with commas.
-    static func pagesAlreadyThereLeftAlone(_ titles: String, count: Int) -> String {
-        return "\(count) already \(count == 1 ? "exists and is" : "exist and are") left alone: \(titles)."
+    static func pagesAlreadyThereLeftAlone(_ titles: [String]) -> String {
+        return "\(titles.count) already \(titles.count == 1 ? "exists and is" : "exist and are") left alone: "
+            + "\(SectionTimetableStore.list(titles))."
     }
 
     static let nothingWasCreatedThePageIsThere: String =
