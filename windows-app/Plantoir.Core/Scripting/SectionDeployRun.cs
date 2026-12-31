@@ -67,7 +67,8 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
 
     private bool _isAsking;
     /// <summary>
-    /// The question about classes dated after the next class is up for this
+    /// The question about classes dated after the next class, or a first
+    /// deploy's about its website address (#1019), is up for this
     /// section in SOME window. On the run, not the view: a second window on
     /// the same section could otherwise put a second question, back the
     /// course up and hide classes, and only then be refused — a refusal after
@@ -77,6 +78,22 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
     {
         get => _isAsking;
         set { if (_isAsking == value) return; _isAsking = value; Notify(nameof(IsAsking)); }
+    }
+
+    /// <summary>
+    /// The address and the last name the teacher gave for the deploy about to
+    /// start (#1019); null when nothing was asked. On the run because the
+    /// in-app assistant's deploy asks in one call and starts in the next.
+    /// Held in memory until the deploy takes it, and written nowhere.
+    /// </summary>
+    public HeldAnswers? GivenAtDeploy { get; set; }
+
+    /// <summary>Hands the answers over, so no later deploy meets them.</summary>
+    public HeldAnswers? TakeGivenAtDeploy()
+    {
+        HeldAnswers? given = GivenAtDeploy;
+        GivenAtDeploy = null;
+        return given;
     }
 
     /// <summary>The working folder this deploy's work belongs to, noted once its preview stop is over; what Cancel aims at.</summary>

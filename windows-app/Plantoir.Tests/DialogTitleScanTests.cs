@@ -72,6 +72,7 @@ public class DialogTitleScanTests
         ["Views/SpecialFoldersHelpDialog.cs"] = 1,
         ["Views/StartOfYearDialog.cs"] = 1,   // -1 with #949 E10b: Get Ready's undo sheet gone
         ["Views/TaskProgressView.xaml.cs"] = 3,   // +1 with #1009: "Stop the deploy?"
+        ["Views/WebsiteAddressAtDeployDialog.cs"] = 1,   // #1019: a first deploy's address and last name, its title the contract's, its sentence under FormBuilders.DialogExplanation
         ["Views/WebsiteAddressDialog.cs"] = 1,   // #1019: a Netlify address asked for during a deploy, its title the contract's, its sentence under FormBuilders.DialogExplanation
     };
 

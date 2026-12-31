@@ -4089,18 +4089,16 @@ question by the name its script prints (`ScriptRunner.NamedQuestion`), and
 (`windows-app/notes/win-1019-d-address-during-a-deploy.md`).
 Check the five things nothing pins:
 
-1. The **surname** dialog comes first, and only once. On a second new section
-   it must not appear again.
-2. "Choose a Website Address" then appears, with the address field
-   **PRE-FILLED** as `<course>-s<section>-<year>-<surname>` — the bracketed
-   default `deploy.py` prints, lifted out of the wording by
-   `QuestionParser.SeparateDefaultAnswer`.
+1. "Choose a Website Address for Section N" comes at the press, before anything
+   is built, with a **Last name** box only when none is saved. On a second new
+   section that box must not appear again.
+2. The address field is **PRE-FILLED** as `<course>-s<section>-<year>-<surname>`
+   and follows the last name as it is typed (`WebsiteAddress.Suggested`).
 3. **Cancel cancels**, and does not hang. The run should end as cancelled
    rather than sit waiting on a question nobody can answer.
-4. "Continue" sends what you typed: the site Netlify creates carries
+4. **Deploy** sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
-5. The breadcrumb trail records the ask — `asked for a publishing credential`,
-   with the field named.
+5. Neither the address nor the last name is on the breadcrumb trail.
 
 **How to run it.** Publish a section that has never published, to Netlify,
 with a real token already saved. `--auto-deploy CODE N` presses Publish for
@@ -11383,6 +11381,21 @@ construction. Two closings by code are deliberate and unchanged: the guidance
 question taken down by the quit question is put back unanswered (above,
 "The question"), and a console question whose run ended is closed with
 nothing sent.
+
+**A first deploy's website address (#1019).** Deploy asks for it before anything
+is stopped, built or changed: after every refusal, and before the question about
+classes dated later, which can hide pages. `WebsiteAddressAtDeploy.For`
+(`Plantoir.Core/Scripting`) decides from the saved settings and the section's
+records: the Netlify address, with the last name when none is saved; the last
+name alone, when Cloudflare Pages or GitHub Pages is about to name a website; or
+nothing. `WebsiteAddressAtDeployDialog` shows `shared-rules.json` →
+`websiteAddress`, sheets `atDeploy` and `lastNameOnly`. The address follows the
+last name until the teacher changes it (`OfferedAddress`). Cancel leaves the
+preview and everything else as it was. The answers go to the run
+(`HeldAnswers`): each place of the deploy has its own copy, and only Netlify's
+has the address. The in-app assistant's deploy asks in the same window, before it
+stops the preview, and is not asked twice (`SectionDeployRun.GivenAtDeploy`). See
+`windows-app/notes/win-1019-e-address-at-deploy.md`.
 
 **"Did you mean ICS2O, with the letter O?" (#1019).** A code typed with 0 for O,
 or 1 for I or L, or the reverse, is offered corrected directly under New

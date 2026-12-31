@@ -144,10 +144,14 @@ public sealed partial class AssistWindow : Window
         var course = Workspace.DiscoverCourses(_folder)
             .FirstOrDefault(found => found.Code.Equals(_course.Code, StringComparison.OrdinalIgnoreCase)) ?? _course;
         var flagged = ClassesDatedLater.FlaggedIn(course, _section, DateOnly.FromDateTime(DateTime.Now));
-        if (flagged.Count == 0) return LaterClassesAnswer.NothingToAsk;
+        // A first deploy's website address is asked for in the same place (#1019).
+        bool asksForAnAddress = WebsiteAddressAtDeploy.For(_folder, course, _section) is not null;
+        if (flagged.Count == 0 && !asksForAnAddress) return LaterClassesAnswer.NothingToAsk;
         if (MainWindowForBuilds() is { } main &&
             await main.AskAboutClassesDatedLaterFor(_folder, _course.Code, _section) is { } answer)
             return answer;
+        // Only the address, and no window yet: the deploy asks for it in the window it finds.
+        if (flagged.Count == 0) return LaterClassesAnswer.NothingToAsk;
         ActivityTrail.Note(ActivityTrail.Event.LaterClassesHeldADeployBack,
             ClassesDatedLater.HeldBackLine(flagged.Count, course.Configuration.ClassNoun), _course.Code, _section);
         return new LaterClassesAtADeploy(LaterClassesAnswer.NoWindow, flagged.Select(page => page.Title).ToList());

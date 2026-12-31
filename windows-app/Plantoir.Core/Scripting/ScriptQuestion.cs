@@ -23,6 +23,9 @@ public sealed class ScriptQuestion
     /// <summary>The teacher's GitHub account has a repository of that name.</summary>
     public const string RepositoryNameConflict = "repositoryNameConflict";
 
+    /// <summary>The last name, for a new website's address; asked for once, then saved by the script.</summary>
+    public const string TeacherSurname = "teacherSurname";
+
     public string Id { get; }
 
     private readonly Dictionary<string, string> _facts;
