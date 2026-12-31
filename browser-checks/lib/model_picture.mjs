@@ -10,6 +10,14 @@ import { inflateSync } from "node:zlib"
 // for the pixel to be the model: the fixture's cube is orange, on paper.
 const STANDS_OUT = 60
 
+// The pixels round the edge that are never read. A canvas that starts between
+// two pixels has its frame's line in its screenshot, along the top or the
+// bottom, and in most colour schemes that line stands out from the paper: the
+// line was then taken for the model, as wide as the picture (measured
+// 2026-12-29 in the scheme Forest Moss, 64 from its paper; the stock scheme's
+// is 59, which hid it).
+const EDGE = 3
+
 // { width, height, channels, pixels } of an 8-bit RGB or RGBA PNG that is not
 // interlaced, which is what both engines' screenshots are.
 export function readPng(bytes) {
@@ -69,8 +77,8 @@ export function modelIn(bytes) {
   let right = -1
   let top = height
   let bottom = -1
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
+  for (let y = EDGE; y < height - EDGE; y += 1) {
+    for (let x = EDGE; x < width - EDGE; x += 1) {
       // The rounded corners themselves show the page's frame.
       if ((x < 8 || x >= width - 8) && (y < 8 || y >= height - 8)) continue
       const here = (y * width + x) * channels
