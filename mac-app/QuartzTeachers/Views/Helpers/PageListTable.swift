@@ -33,6 +33,10 @@ struct PageListTable: View {
     /// The second column's heading, or nil for a table of names alone.
     var saysHeading: String?
 
+    /// The widest the second column grows. A size or a state is short; a
+    /// page's place in the course is not.
+    var widestSays: CGFloat = 140
+
     let identifier: String
 
     /// Fewer than `ListTableMetrics.mostRowsShown`: with twenty the sheet was
@@ -51,8 +55,9 @@ struct PageListTable: View {
             if let saysHeading {
                 TableColumn(saysHeading) { (row: PageListRow) in
                     Text(row.says)
+                        .help(row.says)
                 }
-                .width(min: 80, ideal: 100, max: 140)
+                .width(min: 80, ideal: 100, max: widestSays)
             }
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
