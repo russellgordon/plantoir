@@ -263,10 +263,15 @@ final class NoInputBoxTests: XCTestCase {
     /// A preview ends as any failed preview does.
     func testAPreviewStoppedAtAQuestionEndsAsAnyFailedTask() async throws {
         let runner: ScriptRunner = try run("""
+            for _ in {1..200}; do [ -e shown ] && break; sleep 0.1; done
             echo 'PLANTOIR_QUESTION: courseCodeZero {"course": "ICS30", "suggested": "ICS3O"}'
             exit 3
             """, named: "preview.sh")
         let screen: ScreenUnderTest = show(previewPanel(runner))
+        // The panel opens its details when the run ends in front of it, so the
+        // stand-in ends only once the panel is drawn.
+        try await waitFor("the panel") { self.drawn(on: screen).contains("Show Details") }
+        try Data().write(to: folder.appendingPathComponent("shown"))
         try await waitFor("the end") { !runner.isRunning }
         try await waitFor("the details") { self.drawn(on: screen).contains("consoleText") }
         let shown: String = drawn(on: screen)
