@@ -76,7 +76,7 @@ final class SheetTitleScanTests: XCTestCase {
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 26)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 27)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)
