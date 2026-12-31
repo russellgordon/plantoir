@@ -193,14 +193,26 @@ public class DeployAccountWordingContractTests
     /// <summary>
     /// Nothing a teacher reads says a deploy asks for a token. Comments are not
     /// read by a teacher, and since #1019 some rightly say what else a deploy
-    /// asks for (a website's address).
+    /// asks for (a website's address). MUST FAIL with such a sentence in a
+    /// view's XAML, and with one in Plantoir.Core.
     /// </summary>
     [Fact]
     public void NoViewSaysADeployAsksForAToken()
     {
-        string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
-        foreach (string file in Directory.EnumerateFiles(views, "*.cs"))
-            foreach (string line in File.ReadAllLines(file))
-                Assert.DoesNotContain("deploy asks for", System.Text.RegularExpressions.Regex.Replace(line, @"(^|\s)//.*$", ""));
+        var comments = new Dictionary<string, string> { ["*.cs"] = @"(?m)(^|\s)//.*$", ["*.xaml"] = @"(?s)<!--.*?-->" };
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core" })
+            foreach (var (kind, comment) in comments)
+            {
+                string folder = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", project);
+                var files = Directory.EnumerateFiles(folder, kind, SearchOption.AllDirectories)
+                    .Where(file => !Path.GetRelativePath(folder, file).Split('\\', '/').Any(part => part is "bin" or "obj")).ToList();
+                // Plantoir.Core has no XAML.
+                if (project == "Plantoir" || kind == "*.cs") Assert.NotEmpty(files);
+                foreach (string file in files)
+                {
+                    string read = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), comment, "");
+                    Assert.False(System.Text.RegularExpressions.Regex.IsMatch(read, @"(?i)\bdeploy asks for\b[^.!?]*\btoken"), file);
+                }
+            }
     }
 }
