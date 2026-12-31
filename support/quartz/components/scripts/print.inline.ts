@@ -32,6 +32,7 @@ import {
   keyLetters,
   leftOffPaper,
   mayPrint,
+  noNumberTyped,
   numberQuestions,
   pageBoxRules,
   pageLabel,
@@ -58,9 +59,21 @@ type Settings = {
   page?: { title?: string; subtitle?: string }
 }
 type PrintHooks = { prepare: Array<() => Promise<void>> }
-// An answer on its way to the answer key: its label, the question and part it
-// belongs to (printRules.answerPlace), and what the teacher wrote in it.
-type Entry = { label: string; question: number | null; part: string | null; body: Node[] }
+// An answer on its way to the answer key: its label as it is set, the question
+// and part it belongs to (printRules.answerPlace; `under` is the question
+// itself, because two questions may be typed with one number), and what the
+// teacher wrote in it. `inOneBox` marks an answer from a box that holds several.
+type Entry = {
+  label: Node[]
+  question: number | null
+  part: string | null
+  under: Element | null
+  body: Node[]
+  inOneBox?: boolean
+}
+// A question an answer can sit under: its number, or null, and its own first
+// line, which names it in the answer key when it has no number (ruling 343).
+type Question = { number: number | null; firstLine: Node[] }
 
 const PRINTABLE = "plantoir-printable"
 // On every element of the page's Curriculum connection (#498): never printed.
@@ -312,8 +325,8 @@ function listItemNumber(element: Element, article: Element): number | null {
 
 // What an answer sits under: the nearest heading above it, or the open
 // question callout above or around it when that is nearer. `openQuestions`
-// holds those callouts as the numbered items they have become.
-function nearestAbove(element: Element, article: Element, openQuestions: Map<Element, number>): Element | null {
+// holds those callouts as the items they have become.
+function nearestAbove(element: Element, article: Element, openQuestions: Map<Element, Question>): Element | null {
   let found: Element | null = null
   for (const above of article.querySelectorAll("h1, h2, h3, h4, h5, h6, .plantoir-question")) {
     if (headingLevel(above) === 0 && !openQuestions.has(above)) {
@@ -325,6 +338,57 @@ function nearestAbove(element: Element, article: Element, openQuestions: Map<Ele
     }
   }
   return found
+}
+
+// The first line the teacher typed of these words, formulas and blanks kept:
+// everything up to the end of that line in Markdown, which the site writes as
+// a line end in the text, or as a break. A copy, for the answer key.
+function firstLineOf(nodes: Iterable<Node>): Node[] {
+  const line: Node[] = []
+  for (const node of nodes) {
+    if (node.nodeName === "BR") {
+      break
+    }
+    const copy = node.cloneNode(true)
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = line.length === 0 ? (node.textContent ?? "").trimStart() : (node.textContent ?? "")
+      const end = text.indexOf("\n")
+      if (end >= 0) {
+        copy.textContent = text.slice(0, end)
+        line.push(copy)
+        break
+      }
+      copy.textContent = text
+    }
+    line.push(copy)
+  }
+  return line
+}
+
+// The first line below a heading, or in a callout with no title of its own:
+// none when what comes first is not a paragraph.
+function firstLineIn(element: Element | null): Node[] {
+  return element !== null && element.tagName === "P" ? firstLineOf(element.childNodes) : []
+}
+
+// The words of a question callout or a quiz as they were typed: its title,
+// unless that is only the site's default for the kind.
+function firstLineOfCallout(callout: Element): Node[] {
+  const title = titleOf(callout)
+  const kind = callout.classList.contains("plantoir-quiz") ? "quiz" : (callout.getAttribute("data-callout") ?? "")
+  const blankInIt = callout.querySelector(":scope > .callout-title .plantoir-quiz-paper-blank") !== null
+  if (!blankInIt && isGenericTitle(title, kind, [])) {
+    return firstLineIn(callout.querySelector(":scope > .callout-content")?.firstElementChild ?? null)
+  }
+  return firstLineOf(questionTitle(callout))
+}
+
+function saidBy(nodes: Node[]): string {
+  let text = ""
+  for (const node of nodes) {
+    text += node.textContent ?? ""
+  }
+  return text.trim()
 }
 
 function unfold(callout: HTMLElement) {
@@ -415,8 +479,9 @@ function partsGrid(parts: Array<{ letter: string; body: Node[]; source: Element 
 }
 
 // A numbered item, as the LaTeX handouts' `\q{3}`: the number in the left
-// margin, in the first line of what follows it, so the two never part.
-function questionItem(number: string, stem: Node[], extraClass: string): HTMLElement {
+// margin, in the first line of what follows it, so the two never part. With no
+// number (null) the question's words stand at the margin.
+function questionItem(number: string | null, stem: Node[], extraClass: string): HTMLElement {
   const item = document.createElement("div")
   item.className = "plantoir-question " + extraClass
   const body = document.createElement("div")
@@ -425,6 +490,10 @@ function questionItem(number: string, stem: Node[], extraClass: string): HTMLEle
     body.appendChild(node)
   }
   item.appendChild(body)
+  if (number === null) {
+    item.classList.add("plantoir-unnumbered")
+    return item
+  }
   let first = body.firstElementChild
   if (first && first.classList.contains("plantoir-quiz")) {
     // A quiz straight under its question's heading: the number goes in the
@@ -538,6 +607,47 @@ function titleNodes(callout: Element): Node[] {
   const paragraph = inner?.querySelector(":scope > p")
   const holder = paragraph ?? inner
   return holder ? Array.from(holder.childNodes) : []
+}
+
+// A question callout's title as it is set, or as cleanTitle leaves it.
+function questionTitle(callout: Element): Node[] {
+  const title = titleOf(callout)
+  const cleaned = cleanTitle(title)
+  if (cleaned !== title) {
+    return [document.createTextNode(cleaned)]
+  }
+  return titleNodes(callout)
+}
+
+// The answers in one folded box that holds several, each under a heading of
+// its own that is a question label ("### Question 2", ruling 340's 6a): its
+// number, and what follows that heading. Whatever comes before the first of
+// them keeps the box's title. Null when the box has no such heading: it is one
+// answer.
+function answersInOneBox(callout: Element, words: Record<string, string>): Entry[] | null {
+  const before: Node[] = []
+  const found: Entry[] = []
+  for (const node of contentsOf(callout)) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : null
+    const number =
+      element !== null && headingLevel(element) > 0 ? questionNumber(element.textContent ?? "", words.questionLabel) : null
+    if (number !== null) {
+      const label = [document.createTextNode(fill(words.numberLabel, { n: number }))]
+      found.push({ label, question: number, part: null, under: element, body: [], inOneBox: true })
+    } else if (found.length > 0) {
+      found[found.length - 1].body.push(node)
+    } else {
+      before.push(node)
+    }
+  }
+  if (found.length === 0) {
+    return null
+  }
+  if (saidBy(before) !== "") {
+    const label = [document.createTextNode(cleanTitle(titleOf(callout)))]
+    found.unshift({ label, question: null, part: null, under: null, body: before })
+  }
+  return found
 }
 
 // The quizzes in the handout's copy (#511, printablePages.quizzes): each
@@ -661,18 +771,33 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
   // before anything is numbered, so a heading or a question inside an
   // explanation is never a question of the page's.
   const quizKeys = quizzesOnPaper(article, words)
+  const numberText = (number: number | null): string | null =>
+    number === null ? null : fill(words.numberLabel, { n: number })
 
   // The questions, in page order (questionItems): headings that are question
   // labels, self-check quizzes (ruling 313.7), and question callouts that are
-  // not inside an answer or a list.
+  // not inside an answer or a list. A heading in an answer names that answer.
   const questions: Element[] = []
   const questionTitles: string[] = []
-  // Each question that is a quiz straight under its question's own heading.
+  // Each question that is a quiz or a question callout straight under its
+  // question's own heading.
   const straightUnder: boolean[] = []
+  const isStraightUnder = (element: Element): boolean => {
+    const above = element.previousElementSibling
+    return above !== null && headingLevel(above) > 0 && questions.includes(above)
+  }
+  // Headings that say only "Question": they print as typed.
+  const unnumberedHeadings: Map<Element, Question> = new Map()
   for (const element of article.querySelectorAll(
     "h1, h2, h3, h4, h5, h6, blockquote.callout[data-callout='question'], blockquote.plantoir-quiz",
   )) {
     if (headingLevel(element) > 0) {
+      if (element.closest("[data-plantoir-role='answer'], [data-plantoir-role='question']")) {
+        continue
+      }
+      if (noNumberTyped(element.textContent ?? "", words.questionLabel)) {
+        unnumberedHeadings.set(element, { number: null, firstLine: firstLineIn(element.nextElementSibling) })
+      }
       if (questionNumber(element.textContent ?? "", words.questionLabel) !== null) {
         questions.push(element)
         questionTitles.push((element.textContent ?? "").trim())
@@ -682,10 +807,9 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     }
     if (element.classList.contains("plantoir-quiz")) {
       if (!element.parentElement?.closest("blockquote.callout") && !element.closest("li")) {
-        const above = element.previousElementSibling
         questions.push(element)
         questionTitles.push(cleanTitle(titleOf(element)))
-        straightUnder.push(above !== null && headingLevel(above) > 0 && questions.includes(above))
+        straightUnder.push(isStraightUnder(element))
       }
       continue
     }
@@ -697,29 +821,36 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     ) {
       questions.push(element)
       questionTitles.push(cleanTitle(titleOf(element)))
-      straightUnder.push(false)
+      straightUnder.push(isStraightUnder(element))
     }
   }
-  const numbers = numberQuestions(questionTitles, straightUnder)
-  const numberOf: Map<Element, number> = new Map()
-  questions.forEach((element, index) => numberOf.set(element, numbers[index]))
+  const numbers = numberQuestions(questionTitles, straightUnder, words.questionLabel)
+  const questionOf: Map<Element, Question> = new Map(unnumberedHeadings)
+  questions.forEach((element, index) => {
+    const firstLine = numbers[index] === null ? firstLineOfCallout(element) : []
+    questionOf.set(element, { number: numbers[index], firstLine })
+  })
+  // What names a question's answer in the key: its number or its first line.
+  const labelOf = (question: Question): Node[] => {
+    const number = numberText(question.number)
+    return number === null ? question.firstLine : [document.createTextNode(number)]
+  }
 
   // The answers, lifted out with where they belong (labels).
   const entries: Entry[] = []
-  const openQuestions: Map<Element, number> = new Map()
+  const openQuestions: Map<Element, Question> = new Map()
   let answerNumber = 0
   for (const node of Array.from(article.querySelectorAll("blockquote.callout"))) {
     const callout = node as HTMLElement
     unfold(callout)
-    // A quiz is a numbered question, and what its key says goes with the
-    // page's other answers (rulings 313.7 and 313.8). Its title keeps its
-    // formulas and blanks, which setTitle would flatten to text (#563).
-    const quizNumber = callout.classList.contains("plantoir-quiz") ? numberOf.get(callout) : undefined
-    if (quizNumber !== undefined) {
-      const label = fill(words.numberLabel, { n: quizNumber })
+    // A quiz is a question, and what its key says goes with the page's other
+    // answers (rulings 313.7 and 313.8). Its title keeps its formulas and
+    // blanks, which setTitle would flatten to text (#563).
+    const quiz = callout.classList.contains("plantoir-quiz") ? questionOf.get(callout) : undefined
+    if (quiz !== undefined) {
       const says = quizKeys.get(callout)
       if (says !== undefined && says.length > 0) {
-        entries.push({ label, question: quizNumber, part: null, body: says })
+        entries.push({ label: labelOf(quiz), question: quiz.number, part: null, under: callout, body: says })
       }
       const stem = quizStem(callout, words)
       if (straightUnder[questions.indexOf(callout)]) {
@@ -730,7 +861,7 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
         }
         callout.replaceWith(inPlace)
       } else {
-        callout.replaceWith(questionItem(label, stem, "plantoir-quiz"))
+        callout.replaceWith(questionItem(numberText(quiz.number), stem, "plantoir-quiz"))
       }
       continue
     }
@@ -744,64 +875,85 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
       continue
     }
     const calloutRole = callout.dataset.plantoirRole
+    const question = questionOf.get(callout)
     if (calloutRole === "answer") {
+      const several = answersInOneBox(callout, words)
+      if (several !== null) {
+        callout.remove()
+        entries.push(...several)
+        continue
+      }
       answerNumber += 1
       const above = nearestAbove(callout, article, openQuestions)
-      const openQuestion = above !== null ? (openQuestions.get(above) ?? null) : null
+      const under = above !== null ? (openQuestions.get(above) ?? questionOf.get(above) ?? null) : null
+      const firstLine = under !== null && under.number === null ? saidBy(under.firstLine) : ""
       const place = answerPlace(
         titleText,
         callout.getAttribute("data-callout") ?? "",
         listItemNumber(callout, article),
-        above !== null && openQuestion === null ? (above.textContent ?? "").trim() : null,
-        above !== null ? (openQuestion ?? numberOf.get(above) ?? null) : null,
+        above !== null && !openQuestions.has(above) ? (above.textContent ?? "").trim() : null,
+        under !== null ? under.number : null,
         answerNumber,
         words,
         settings.answerTitleWords,
+        firstLine !== "" ? firstLine : null,
       )
-      callout.remove()
-      entries.push({ ...place, body: contentsOf(callout) })
-    } else if (calloutRole === "question") {
-      const cleaned = cleanTitle(titleText)
-      const number = numberOf.get(callout)
-      const body = contentsOf(callout)
-      if (number !== undefined) {
-        entries.push({ label: fill(words.numberLabel, { n: number }), question: number, part: null, body })
-        const stem: Node[] = []
-        if (questionNumber(cleaned, words.questionLabel) === null) {
-          stem.push(paragraphOf(cleaned))
-        }
-        callout.replaceWith(questionItem(fill(words.numberLabel, { n: number }), stem, ""))
-      } else {
-        // In a list or inside another callout: its title stays, as a title.
-        entries.push({ label: cleaned, question: null, part: null, body })
-        for (const child of Array.from(callout.querySelectorAll(":scope > .callout-content"))) {
-          child.remove()
-        }
-        setTitle(callout, cleaned)
+      let label: Node[] = [document.createTextNode(place.label)]
+      if (under !== null && firstLine !== "" && isGenericTitle(titleText, callout.dataset.callout ?? "", settings.answerTitleWords)) {
+        // The question's first line as it is set, then what the label adds.
+        label = [...firstLineOf(under.firstLine), document.createTextNode(place.label.slice(firstLine.length))]
       }
+      callout.remove()
+      entries.push({ label, question: place.question, part: place.part, under: above, body: contentsOf(callout) })
+    } else if (question !== undefined) {
+      // A question callout: folded, its title is the question and its body the
+      // answer (decision 1); open, its title and then its body are the
+      // question (the director's ruling 499-6).
+      const folded = calloutRole === "question"
+      const body = contentsOf(callout)
+      const stem: Node[] = []
+      if (questionNumber(cleanTitle(titleText), words.questionLabel) === null) {
+        const line = document.createElement("p")
+        line.append(...questionTitle(callout))
+        stem.push(line)
+      }
+      if (folded) {
+        entries.push({ label: labelOf(question), question: question.number, part: null, under: callout, body })
+      } else {
+        stem.push(...body)
+      }
+      if (straightUnder[questions.indexOf(callout)]) {
+        // The heading's own question: its words follow the heading, so they
+        // print beside its number and a list in them is its parts.
+        callout.replaceWith(...stem)
+      } else {
+        const item = questionItem(numberText(question.number), stem, "")
+        callout.replaceWith(item)
+        if (!folded) {
+          openQuestions.set(item, question)
+        }
+      }
+    } else if (calloutRole === "question") {
+      // In a list or inside another callout: its title stays, as a title.
+      const cleaned = cleanTitle(titleText)
+      const label = [document.createTextNode(cleaned)]
+      entries.push({ label, question: null, part: null, under: null, body: contentsOf(callout) })
+      for (const child of Array.from(callout.querySelectorAll(":scope > .callout-content"))) {
+        child.remove()
+      }
+      setTitle(callout, cleaned)
     } else {
       setTitle(callout, cleanTitle(titleText))
-      const number = numberOf.get(callout)
-      if (number !== undefined) {
-        // An unfolded question: its title, then its body, is the question
-        // (the director's ruling 499-6).
-        const cleaned = cleanTitle(titleText)
-        const stem: Node[] = []
-        if (questionNumber(cleaned, words.questionLabel) === null) {
-          stem.push(paragraphOf(cleaned))
-        }
-        for (const child of contentsOf(callout)) {
-          stem.push(child)
-        }
-        const item = questionItem(fill(words.numberLabel, { n: number }), stem, "")
-        callout.replaceWith(item)
-        openQuestions.set(item, number)
-      } else if (boxedOnPaper(callout.getAttribute("data-callout") ?? "")) {
+      if (boxedOnPaper(callout.getAttribute("data-callout") ?? "")) {
         callout.classList.add("plantoir-boxed")
       }
     }
   }
 
+  const numberedItems: Map<Element, number | null> = new Map()
+  for (const [item, question] of openQuestions) {
+    numberedItems.set(item, question.number)
+  }
   // Question headings become numbered items: the question's number, and what
   // follows it up to the next heading of the same or a higher level.
   for (const heading of questions) {
@@ -827,12 +979,30 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
       stem.push(next)
       next = following
     }
-    const number = fill(words.numberLabel, { n: numberOf.get(heading) ?? 0 })
-    heading.replaceWith(questionItem(number, stem, ""))
+    const number = questionOf.get(heading)?.number ?? null
+    const item = questionItem(numberText(number), stem, "")
+    heading.replaceWith(item)
+    numberedItems.set(item, number)
   }
   // Only a quiz's choices are lettered, never a list in its own question.
   for (const stem of article.querySelectorAll(".plantoir-question:not(.plantoir-quiz) > .plantoir-stem")) {
     letterTheParts(stem, words)
+  }
+  // In a box that holds several answers, a list is lettered only when its
+  // question has lettered parts; worked steps typed 1., 2. stay 1., 2.
+  const withParts: Set<number | null> = new Set()
+  for (const [item, number] of numberedItems) {
+    if (item.querySelector(":scope > .plantoir-stem > .plantoir-parts")) {
+      withParts.add(number)
+    }
+  }
+  for (const entry of entries) {
+    if (entry.inOneBox === true && withParts.has(entry.question)) {
+      const holder = document.createElement("div")
+      holder.append(...entry.body)
+      letterTheParts(holder, words)
+      entry.body = Array.from(holder.childNodes)
+    }
   }
 
   if (mode !== "answersOnly") {
@@ -861,14 +1031,14 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     let index = 0
     while (index < entries.length) {
       const entry = entries[index]
-      if (entry.question !== null && entry.part !== null) {
-        // One question's parts, gathered under its number (review N1).
+      let body = entry.body
+      if (entry.part === null) {
+        index += 1
+      } else {
+        // One question's parts, gathered under its number, or under its first
+        // line when it has none (review N1).
         const parts: Array<{ letter: string; body: Node[]; source: Element }> = []
-        while (
-          index < entries.length &&
-          entries[index].question === entry.question &&
-          entries[index].part !== null
-        ) {
+        while (index < entries.length && entries[index].under === entry.under && entries[index].part !== null) {
           const source = document.createElement("div")
           for (const node of entries[index].body) {
             source.appendChild(node.cloneNode(true))
@@ -876,27 +1046,23 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
           parts.push({ letter: entries[index].part as string, body: entries[index].body, source })
           index += 1
         }
-        answers.appendChild(
-          questionItem(fill(words.numberLabel, { n: entry.question }), [partsGrid(parts, words)], "plantoir-answer"),
-        )
-        continue
+        body = [partsGrid(parts, words)]
       }
       if (entry.question !== null) {
-        answers.appendChild(
-          questionItem(fill(words.numberLabel, { n: entry.question }), entry.body, "plantoir-answer"),
-        )
-      } else {
-        const titled = document.createElement("div")
-        titled.className = "plantoir-answer plantoir-titled"
-        const named = paragraphOf(entry.label)
-        named.className = "plantoir-label"
-        titled.appendChild(named)
-        for (const node of entry.body) {
-          titled.appendChild(node)
-        }
-        answers.appendChild(titled)
+        answers.appendChild(questionItem(numberText(entry.question), body, "plantoir-answer"))
+        continue
       }
-      index += 1
+      const titled = document.createElement("div")
+      titled.className = "plantoir-answer plantoir-titled"
+      if (saidBy(entry.label) !== "") {
+        const named = document.createElement("p")
+        // On its page with the first of its answer.
+        named.className = "plantoir-label plantoir-keep-with-next"
+        named.append(...entry.label)
+        titled.appendChild(named)
+      }
+      titled.append(...body)
+      answers.appendChild(titled)
     }
     center.appendChild(answers)
   }

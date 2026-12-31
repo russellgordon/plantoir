@@ -173,7 +173,7 @@ folded callout titled Answers, of the kind `answer`:
   quiz and printing skills use as well.
 - On a page with `printable: true`, write the answers as `plantoir-printing`
   says instead: one box under each question, or under each of its parts,
-  with no title, because the answer key adds the question's number itself.
+  with no title, because the answer key names the question itself.
 
 A callout inside a callout adds a `>` per level (`> > [!hint]- Hint`).
 Inside a `[!quiz]`, `[!answer]` and `[!explain]` are the quiz skill's, and
