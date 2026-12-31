@@ -1,7 +1,9 @@
 # Bundled Font Licenses
 
-These fonts are bundled solely to preview the site font choices the
-toolchain offers (the deployed websites load them from Google Fonts).
+These fonts are bundled to preview the site font choices the toolchain
+offers and to draw the social sharing card. A class website carries its own
+copies from `support/webfonts/` (#566), each with its family's own licence
+beside it, there and in the site at `static/fonts/<font>/`.
 All were obtained from [google/fonts](https://github.com/google/fonts).
 
 Licensed under the **SIL Open Font License 1.1** (see `OFL.txt`; each
