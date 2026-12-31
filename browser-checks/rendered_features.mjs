@@ -1152,7 +1152,7 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
   if (expectsIsolation() && !isolated) return { fail: `could not play where it must: the Music page is not cross-origin isolated on ${options.host}` }
   // The one browser that has no Web Audio cannot play a tune: the press is
-  // left out there, by name (the director's reading of ruling 288.1).
+  // left out there, by name (ruling 313.17).
   const allowed = skipAllowed("rows", "music play", browserEngine)
   if (allowed) return { allowed: skipWords(allowed) }
   const answered = []

@@ -1,6 +1,6 @@
 // What the owner allowed the rendered check (browser-checks/rendered_features.mjs)
 // to leave out, by name: rendered_rows.json -> allowedByRuling (ruling 288,
-// 2026-12-28; #893, #917). Two kinds, each as narrow as its ruling:
+// 2026-12-28, and 313.17 for music; #893, #917). Two kinds, each as narrow as its ruling:
 //
 // - A SKIP: a row, or a sabotage, that one browser on one platform cannot
 //   run, left to another browser that runs beside it. When that other
