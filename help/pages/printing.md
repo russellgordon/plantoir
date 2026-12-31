@@ -32,7 +32,7 @@ A page marked as printable gets a Print button on the class website. The button 
 printable: true
 ```
 
-2. Write each question under a heading of its own, such as `### Question 3`. On paper the question's number is printed, not the heading's words. A box of the kind `question` is a question as well, and so is a [question students check themselves](page:quizzes).
+2. Write each question under a heading of its own, such as `### Question 3`. On paper the question's number is printed, not the heading's words. Plantoir numbers the questions itself, in the order they come on the page, so you do not need to type a number, and a number you do type is not the one that prints. A box of the kind `question` is a question as well, and so is a [question students check themselves](page:quizzes).
 3. Put each answer in a folded box. A box is folded when a hyphen follows its kind:
 
 ```text wrap
