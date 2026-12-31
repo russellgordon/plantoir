@@ -49,6 +49,15 @@ struct CredentialRequest: Equatable {
 
     // MARK: - Computed properties
 
+    /// What the two buttons say while a deploy waits on this request. A name
+    /// that is taken has the same two on every service (ruling 316).
+    var sendTitleDuringADeploy: String {
+        return name == NamedQuestion.repositoryNameConflict ? WebsiteAddressWording.useButton : "Continue"
+    }
+    var cancelTitleDuringADeploy: String {
+        return name == NamedQuestion.repositoryNameConflict ? WebsiteAddressWording.stopButton : "Cancel"
+    }
+
     /// Netlify's personal access token, asked for the first time a section
     /// is deployed there.
     static var netlifyToken: CredentialRequest {
@@ -287,7 +296,7 @@ struct CredentialRequest: Equatable {
             explanation: "You already have a repository with that name on GitHub.",
             steps: [
                 "Add a number suffix (such as -2, pre-filled below).",
-                "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
                 "Use only lowercase letters, numbers, and hyphens.",
             ],
             linkTitle: "",

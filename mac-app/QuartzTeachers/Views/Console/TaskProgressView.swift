@@ -261,6 +261,24 @@ struct TaskProgressView: View {
         )
     }
 
+    /// Drives the website address sheet. Only its own two buttons close it, by
+    /// answering the question or stopping the deploy, so nothing is set here.
+    var websiteAddressBinding: Binding<NamedQuestion?> {
+        return Binding(
+            get: { runner.websiteAddressQuestion },
+            set: { (_: NamedQuestion?) in }
+        )
+    }
+
+    /// The section a deploy's sheets name, as the window that owns the
+    /// deploy names it. Only a deploy asks for an address.
+    var sectionBeingDeployed: (course: String, section: String) {
+        if case .deploy(let course, let section) = taskForBuilderTrouble {
+            return (course, String(section))
+        }
+        return ("", "")
+    }
+
     /// Where a waiting question is answered: one answer per question. A share
     /// of unit plans never comes here; its sheet has a step for each of its
     /// own (`PlanShareSheetStep`).
@@ -268,9 +286,14 @@ struct TaskProgressView: View {
         case none
         case plainQuestion
         case credential
+        /// The website address sheet, opened by the question's name (#1019).
+        case websiteAddress
     }
 
     static func questionSurface(for runner: ScriptRunner) -> QuestionSurface {
+        if runner.websiteAddressQuestion != nil {
+            return .websiteAddress
+        }
         if !runner.isAwaitingInput {
             return .none
         }
@@ -347,6 +370,17 @@ struct TaskProgressView: View {
         } else {
             runner.cancelByUser()
         }
+    }
+
+    /// Stop Deploying, in a sheet a deploy is waiting on: the teacher's own
+    /// stop of the whole run, with nothing asked first
+    /// (`websiteAddress.duringADeploy.stopDeploying`).
+    func stopDeploying(atQuestionNamed name: String) {
+        if let wayOut = NamedQuestion.wayOut(ofQuestionNamed: name) {
+            runner.cancelByUser(answering: wayOut)
+            return
+        }
+        stopTheTask()
     }
 
     /// Records each refresh; a long gap means the interface was stalled.
@@ -628,14 +662,33 @@ struct TaskProgressView: View {
                 CredentialRequestSheet(
                     request: request,
                     initialAnswer: runner.suggestedAnswer,
+                    confirmTitle: request.sendTitleDuringADeploy,
+                    cancelTitle: request.cancelTitleDuringADeploy,
                     onSend: { typed in
                         runner.send(line: typed)
                     },
                     onCancel: {
-                        runner.cancelPendingQuestion()
+                        if request.name == NamedQuestion.repositoryNameConflict {
+                            stopDeploying(atQuestionNamed: request.name)
+                        } else {
+                            runner.cancelPendingQuestion()
+                        }
                     }
                 )
             }
+        }
+        .sheet(item: websiteAddressBinding) { (question: NamedQuestion) in
+            WebsiteAddressQuestionSheet(
+                question: question,
+                course: sectionBeingDeployed.course,
+                section: sectionBeingDeployed.section,
+                onUse: { address in
+                    runner.send(line: address)
+                },
+                onStop: {
+                    stopDeploying(atQuestionNamed: question.name)
+                }
+            )
         }
         .onChange(of: runIsUnderWay) {
             // A deploy that ends while its question is open has nothing

@@ -147,15 +147,14 @@ class TheSheets(unittest.TestCase):
         self.assertEqual(len(MOMENTS), len(RULES["sheets"]))
 
     def test_githubs_sheet_is_the_one_ruled(self):
-        """Page forty-one's 7c, ruling 313.20's steps, ruling 316's buttons. The
-        apostrophe is straight until both apps' code has the curly one."""
+        """Page forty-one's 7c, ruling 313.20's steps, ruling 316's buttons."""
         github = dict(contracts.section("shared-rules", "githubPages", "nameTaken", "sheet"))
         github.pop("approved")
         self.assertEqual(
             {"title": "Website Address Already Taken",
              "explanation": "You already have a repository with that name on GitHub.",
              "steps": ["Add a number suffix (such as -2, pre-filled below).",
-                       "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                       "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
                        "Use only lowercase letters, numbers, and hyphens."],
              "fieldLabel": "Website address", "fieldHolds": "the `suggested` of the line",
              "button": "Use This Address", "cancelButton": "Stop Deploying"}, github)

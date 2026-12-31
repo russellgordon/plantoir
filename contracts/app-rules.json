@@ -1373,7 +1373,7 @@
         "name" : "repositoryNameConflict",
         "steps" : [
           "Add a number suffix (such as -2, pre-filled below).",
-          "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+          "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
           "Use only lowercase letters, numbers, and hyphens."
         ],
         "title" : "Website Address Already Taken"

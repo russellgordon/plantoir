@@ -34,6 +34,7 @@ final class SheetTitleScanTests: XCTestCase {
         ("SpecialFoldersHelpView", "CourseSettings/SpecialFoldersHelpView.swift", true),
         ("UnitWordRenameSheet", "CourseSettings/UnitWordRenameSheet.swift", false),
         ("CredentialRequestSheet", "Console/CredentialRequestSheet.swift", true),
+        ("WebsiteAddressQuestionSheet", "Console/WebsiteAddressQuestionSheet.swift", true),
         ("renameSheet", "CourseSettings/StringListEditorView.swift", false),
         // Batch B's sheet for the Section menu's functions (#457 item 3);
         // its Class Dates kind presents `SectionScheduleSheet` itself.

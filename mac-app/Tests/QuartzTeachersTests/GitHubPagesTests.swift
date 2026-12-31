@@ -268,6 +268,12 @@ final class GitHubPagesTests: XCTestCase {
         XCTAssertEqual(request.steps, sheet["steps"] as? [String])
         XCTAssertEqual(request.fieldLabel, sheet["fieldLabel"] as? String)
         XCTAssertFalse(request.isSecret)
+        // Ruling 316: the same two buttons on every service. The other
+        // requests keep theirs.
+        XCTAssertEqual(request.sendTitleDuringADeploy, sheet["button"] as? String)
+        XCTAssertEqual(request.cancelTitleDuringADeploy, sheet["cancelButton"] as? String)
+        XCTAssertEqual(CredentialRequest.netlifyToken.sendTitleDuringADeploy, "Continue")
+        XCTAssertEqual(CredentialRequest.netlifyToken.cancelTitleDuringADeploy, "Cancel")
     }
 
     /// A token made in June, from the 2nd on, ends the next June.

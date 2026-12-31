@@ -5203,6 +5203,12 @@ to the website builder by name (`docker exec -e`), or `deploy.py`,
 `share_plan.py` and `setup_course.py` would not see it.
 `scripts/test_script_questions.py` finds any question without a name.
 
+On the mac `ScriptRunner` reads the line (`NamedQuestion`). `siteName` and
+`siteNameConflict` open the website address sheet at once, by name; every other
+question is still recognised by its words after three quiet seconds. An answer
+given beforehand is typed when the question's WORDS arrive, not on its line:
+Python's `getpass` throws away anything typed before its prompt.
+
 On Windows the line is `Write-QuestionName`, called by `Assert-CanAsk` in
 `deploy.ps1` and `preview.ps1` and directly in `setup.ps1`. `preview.ps1` has one
 question the Mac does not ask, a section missing from the course's settings; it
