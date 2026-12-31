@@ -21,9 +21,10 @@ nonisolated enum CircuitDrawing {
     /// opened on a page of the preview runs in.
     static let siteCopy: String = "/static/circuitjs/"
 
-    /// PLACEHOLDER WORDS (#487): not yet the owner's.
+    /// What is said when a circuit's file cannot be written (ruling 313.18),
+    /// the message in two paragraphs.
     static let notSavedTitle: String = "The circuit could not be saved."
-    static let notSavedMessage: String = "Nothing was written. Try saving it somewhere else."
+    static let notSavedMessage: String = "The disk may be full, or you may not be allowed to save in that folder.\n\nTry saving it somewhere else."
 
     // MARK: - Functions
 
