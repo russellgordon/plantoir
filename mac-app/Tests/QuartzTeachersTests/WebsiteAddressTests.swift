@@ -19,7 +19,7 @@ final class WebsiteAddressTests: XCTestCase {
         for sheet in sheets where sheet["moment"] as? String == moment {
             return try XCTUnwrap(words[try XCTUnwrap(sheet[key] as? String)] as? String)
         }
-        throw XCTSkip("the contract has no sheet for \(moment)")
+        return try XCTUnwrap(nil as String?, "the contract has no sheet for \(moment)")
     }
 
     func filled(_ words: String, address: String = "") -> String {

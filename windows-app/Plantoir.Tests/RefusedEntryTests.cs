@@ -30,6 +30,7 @@ public sealed class RefusedEntryTests
             ["A group of reference courses: its name"] = ("SidebarPane.ReferenceGroups.cs", "new RefusedEntry(name, \"referenceGroupNameProblem\")"),
             ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
             ["Pasting a token, and the other answers that sheet asks for"] = ("DeployTokenRows.cs", "new RefusedEntry(box, null)"),
+            ["Deploying: a section's website address"] = ("WebsiteAddressField.cs", "new RefusedEntry(_box, sentenceId: null)"),
         };
 
     private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
@@ -67,6 +68,7 @@ public sealed class RefusedEntryTests
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
         Assert.Contains("nameEntry.Show(found is null", Source("SidebarPane.ReferenceGroups.cs"));
+        Assert.Contains("_entry.Show(problem);", Source("WebsiteAddressField.cs"));
         Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
         Assert.Contains("entry.Show(WhyItWaits() is null ? SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
     }

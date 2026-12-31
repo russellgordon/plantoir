@@ -50,6 +50,8 @@ public sealed partial class TaskProgressView : UserControl
     private string _title = "";
     private bool _detailsOpen;
     private bool _questionDialogShowing;
+    /// <summary>The number of the question this view last put (<see cref="ScriptRunner.QuestionNumber"/>), so an answer never goes to the one after it.</summary>
+    private int _questionPut;
     private long _renderedTranscriptVersion = -1;
     private readonly DispatcherTimer _tick;
     /// <summary>
@@ -187,6 +189,9 @@ public sealed partial class TaskProgressView : UserControl
     }
 
     public Action? OnCancel { get; set; }
+
+    /// <summary>The course and the section whose website a deploy shown here asks an address for (#1019).</summary>
+    public (string CourseCode, string Section) Website { get; set; } = ("", "");
 
     /// <summary>
     /// The question asked before the shown task stops (#1009, the mac's #988):
@@ -684,6 +689,7 @@ public sealed partial class TaskProgressView : UserControl
         if (_questionDialogShowing || XamlRoot is null || _leaving) return;
         if (!QuestionAskers.TryClaim(runner, this)) return;   // another view is asking it
         _questionDialogShowing = true;
+        _questionPut = runner.QuestionNumber;
         _askingFor = runner;
         var leaves = _leaves.Token;
         try
@@ -718,6 +724,8 @@ public sealed partial class TaskProgressView : UserControl
         // This view left and came back before the asking above had ended, so
         // its Loaded could not ask: it is asked now.
         if (leaves.IsCancellationRequested && !_leaving && runner.IsAwaitingInput) _ = AskQuestion(runner);
+        // A question named while the last one's dialog was still closing (#1019).
+        else if (!_leaving && runner.IsAwaitingInput && runner.QuestionNumber != _questionPut) _ = AskQuestion(runner);
     }
 
     /// <summary>
@@ -727,8 +735,15 @@ public sealed partial class TaskProgressView : UserControl
     /// </summary>
     private async System.Threading.Tasks.Task<bool> PutTheQuestionAsync(ScriptRunner runner)
     {
+        int asked = _questionPut = runner.QuestionNumber;
         try
         {
+            if (runner.NamedQuestion is { } named
+                && WebsiteAddressQuestion.For(named, Website.CourseCode, Website.Section) is { } address)
+            {
+                await AskForAnAddressAsync(runner, address, asked);
+                return true;
+            }
             var req = Plantoir.Core.Scripting.CredentialRequests.MatchPrompt(runner.PendingQuestion);
             bool richDialogShown = false;
             if (req is not null)
@@ -786,6 +801,8 @@ public sealed partial class TaskProgressView : UserControl
                         XamlRoot = XamlRoot,
                     };
                     DialogHelp.Give(dialog, DialogHelpPages.ForCredential(req.Name));
+                    if (req.GoOnButton is { } goOn) dialog.PrimaryButtonText = goOn;
+                    if (req.StopButton is { } stop) dialog.CloseButtonText = stop;
                     // An empty box saves nothing and stops the deploy, so
                     // Continue waits for a token (the mac's sheet does too).
                     if (inputControl is PasswordBox token)
@@ -798,9 +815,10 @@ public sealed partial class TaskProgressView : UserControl
                     richDialogShown = true;
                     _openQuestion = dialog;
                     var result = await dialog.ShowAsync();
-                    switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, runner.IsAwaitingInput))
+                    switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked)))
                     {
                         case QuestionAskers.Answer.Send: runner.SendLine(getAnswer()); break;
+                        case QuestionAskers.Answer.Cancel when req.StopButton is not null: StopDeploying(runner, req.Name); break;
                         case QuestionAskers.Answer.Cancel: runner.CancelPendingQuestion(); break;
                     }
                 }
@@ -843,7 +861,7 @@ public sealed partial class TaskProgressView : UserControl
                 // Cancel lets the script's own clean-up run; a dialog closed
                 // because this view left sends nothing — the question was
                 // handed on.
-                switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, runner.IsAwaitingInput))
+                switch (QuestionAskers.WhatToDo(result == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked)))
                 {
                     case QuestionAskers.Answer.Send: runner.SendLine(answerBox.Text); break;
                     case QuestionAskers.Answer.Cancel: runner.CancelPendingQuestion(); break;
@@ -856,6 +874,38 @@ public sealed partial class TaskProgressView : UserControl
             throw;
         }
         return true;
+    }
+
+    /// <summary>
+    /// The dialog for a Netlify address a deploy stopped to ask for (#1019),
+    /// opened by the question's name.
+    /// </summary>
+    private async System.Threading.Tasks.Task AskForAnAddressAsync(ScriptRunner runner, WebsiteAddressQuestion question, int asked)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {WebsiteAddress.AddressLabel}");
+        var (dialog, field) = WebsiteAddressDialog.Make(question, XamlRoot);
+        _openQuestion = dialog;
+        ContentDialogResult pressed = await dialog.ShowAsync();
+        switch (QuestionAskers.WhatToDo(pressed == ContentDialogResult.Primary, _leaving, StillAsks(runner, asked)))
+        {
+            case QuestionAskers.Answer.Send: runner.SendLine(field.Address); break;
+            case QuestionAskers.Answer.Cancel: StopDeploying(runner, question.QuestionId); break;
+        }
+    }
+
+    /// <summary>Whether the run still waits at the question a dialog was opened for, and not at the next one.</summary>
+    private static bool StillAsks(ScriptRunner runner, int asked) => runner.IsAwaitingInput && runner.QuestionNumber == asked;
+
+    /// <summary>
+    /// Stop Deploying (#1019, <c>websiteAddress.duringADeploy.stopDeploying</c>):
+    /// the whole run stops, and "Stop the deploy?" is not asked over it. A
+    /// question with no way out of its own is sent nothing.
+    /// </summary>
+    private void StopDeploying(ScriptRunner runner, string questionId)
+    {
+        if (runner.StopDeployingAtTheQuestion(questionId)) return;
+        if (ReferenceEquals(runner, _runner)) StopTheTask();
+        else runner.CancelByUser();
     }
 
     // ---- Details disclosure ----------------------------------------------
