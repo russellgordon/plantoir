@@ -830,9 +830,14 @@ final class AssistToolRunner {
             )
         }
         guard let page = graph.page(titled: title) else {
-            return AssistToolOutcome.couldNotRead(AssistToolRefusal.noSuchPage(
+            // The model gets another lap, so it is told where the titles are;
+            // the teacher never reads a tool's name.
+            let refusal: String = AssistToolRefusal.noSuchPage(
                 title, located.course.code, located.sectionNumber
-            ).message)
+            ).message
+            return AssistToolOutcome.couldNotRead(
+                refusal + " Use list_pages to find its exact title.", showingTheTeacher: refusal
+            )
         }
         guard var body = try? String(contentsOf: page.fileURL, encoding: .utf8) else {
             return AssistToolOutcome.couldNotRead("“\(page.displayTitle)” could not be read.")

@@ -111,6 +111,15 @@ final class AssistChangedPagesTests: XCTestCase {
         XCTAssertEqual(lists, [[["Unit 1, Day 1", "section1/All Classes"], ["Parabolas", "Concepts"]]])
     }
 
+    /// The window draws them. MUST FAIL with the table left out of the bubble.
+    func testTheWindowDrawsTheTable() throws {
+        let window: String = try String(
+            contentsOf: AlertLookTests.appFolder().appendingPathComponent("Views/Assist/AssistWindowView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(window.contains("AssistChangedPagesTable(rows: entry.changedPages, answer: entry.text)"))
+    }
+
     // MARK: - Helpers
 
     /// Two hidden classes, and a hidden page the first links to.

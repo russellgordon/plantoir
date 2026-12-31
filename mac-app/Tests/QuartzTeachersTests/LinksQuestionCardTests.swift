@@ -242,6 +242,26 @@ final class LinksQuestionCardTests: XCTestCase {
         XCTAssertTrue(outcome.detail.contains("[[Ohm's Law]]"), outcome.detail)
     }
 
+    /// MUST FAIL with one sentence for both readers: a page that is not there
+    /// is said to the teacher in the ruled words, with no tool's name, and the
+    /// model is told where to look (#1001).
+    func testAPageThatIsNotThereTellsOnlyTheModelAboutTheTool() async throws {
+        let made = try LinksQuestionCardTests.sectionFromTheContract(askedPageBody: "Body.")
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let outcome: AssistToolOutcome = await made.runner.run(call: AssistToolCall(
+            id: "missing", type: "function",
+            function: AssistToolCall.Function(
+                name: "read_page", arguments: #"{"course": "ICS3U", "section": 1, "page": "Parabola"}"#
+            )
+        ))
+        let ruled: String = AssistWording.noPageCalled(page: "Parabola", course: "ICS3U", section: "1")
+        XCTAssertEqual(outcome.summary, ruled)
+        XCTAssertEqual(outcome.detail, ruled + " Use list_pages to find its exact title.")
+        XCTAssertTrue(outcome.shouldContinue)
+    }
+
     /// The model is never shown the argument: no schema of either surface
     /// names it, so the surface routing was measured against has not moved.
     func testTheAnswerArgumentIsInNoSchema() throws {

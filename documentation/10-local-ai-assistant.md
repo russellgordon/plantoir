@@ -1347,8 +1347,9 @@ That Error 2).
 sidebar shows** — a folder's landing page by its folder's name as well, so
 "What does Unit 2 link to?" finds `Unit 2/index.md`. More than one page by the
 shown name is answered with `morePagesThanOneAreCalled` and where each one is,
-never a guess; none is `noPageCalled` — **not** `AssistToolRefusal.noSuchPage`,
-whose sentence ends "Use list_pages…", a tool's name in front of a teacher.
+never a guess; none is `noPageCalled`. A plain `read_page` that finds no page
+shows the teacher the same sentence, and tells the model besides to use
+`list_pages` to find the exact title (#1001).
 **A known limit**, stated rather than discovered: two FILES with one name, a
 section's own page and a course-wide one, still resolve to the first in path
 order, the rule every link in `AssistSectionGraph` already follows.
