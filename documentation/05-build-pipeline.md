@@ -5139,7 +5139,22 @@ until it is given the plain ones, and two runs then agree byte for byte.
 
 **A font a teacher typed** is asked of Google by the build, once, and kept in
 `.font-cache` beside the course's built sites (as `.figure-cache` is), shared
-by its sections. A kept file is checked against its name before it is used.
+by its sections. A kept file is checked against its name before it is used,
+and a face whose length is not the one in its own header (cut short in
+transit) is never kept. **Its licence text comes with it**, from
+`raw.githubusercontent.com/google/fonts` (`ofl/<font>/OFL.txt`, then
+`apache/…/LICENSE.txt`, then `ufl/…/UFL.txt`), is kept beside the faces and
+goes into the site with them: the Open Font License allows a copy only with
+the licence, and Google takes the licence out of the font files themselves.
+A font whose licence cannot be had counts as not downloaded.
+
+**One limit for all of a build's downloads: 20 seconds**
+(`mostSecondsForAllFonts`). Where a network drops the requests without an
+answer, each would otherwise run to its own 15 seconds, for every font and
+every address of a host, on every build. Three typed fonts came in about 1
+second (2026-12-31), so 20 leaves room for a slow connection; what one build
+kept, the next does not ask for again.
+
 Offline before it was ever downloaded, or a name Google does not have: the
 site uses each device's own font, one build line says so
 (`siteFonts.words`), and the next build tries again. No build ever stops over

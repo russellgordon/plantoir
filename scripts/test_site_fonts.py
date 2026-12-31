@@ -5,14 +5,18 @@ siteFonts. Asks the network for nothing: Google is played by a function.
 """
 
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -29,12 +33,23 @@ WEBFONTS = SUPPORT / "webfonts"
 GOOGLE = re.compile(r"fonts\.(?:googleapis|gstatic)\.com")
 
 
-class PretendGoogle:
-    """Answers like Google for the fonts it knows, and counts what is asked."""
+LICENCE = b"Copyright 2014 The Authors\r\nSIL OPEN FONT LICENSE Version 1.1\r\n"
 
-    def __init__(self, known=(), reachable=True):
+
+def face(contents: bytes) -> bytes:
+    """A made-up font file: as long as its own header says."""
+    return b"wOF2" + b"true" + (12 + len(contents)).to_bytes(4, "big") + contents
+
+
+class PretendGoogle:
+    """Answers like Google, and like its collection on GitHub, for the fonts
+    it knows, and counts what is asked."""
+
+    def __init__(self, known=(), reachable=True, licence_file="ofl/dmsans/OFL.txt", licence=LICENCE):
         self.known = known
         self.reachable = reachable
+        self.licence_file = licence_file
+        self.licence = licence
         self.asked = []
 
     def __call__(self, address):
@@ -51,7 +66,11 @@ class PretendGoogle:
                           f"  font-display: swap;\n  src: url(https://fonts.gstatic.com/s/x/{weight}.woff2) "
                           "format('woff2');\n  unicode-range: U+0000-00FF;\n}\n")
             return sheet.encode("utf-8")
-        return b"wOF2" + address.encode("utf-8")
+        if address.startswith("https://raw.githubusercontent.com/"):
+            if self.licence_file is None or not address.endswith("/google/fonts/main/" + self.licence_file):
+                raise site_fonts.NoSuchFont(address)
+            return self.licence
+        return face(address.encode("utf-8"))
 
 
 class SiteFontsTests(unittest.TestCase):
@@ -183,7 +202,8 @@ class SiteFontsTests(unittest.TestCase):
         google = PretendGoogle(known=["DM Sans"])
         self.install("DM Sans", "Inter", "Fira Code", google)
         first = self.sheet()
-        self.assertEqual(len(google.asked), 3)
+        # The stylesheet, two faces and the licence.
+        self.assertEqual(len(google.asked), 4)
         self.assertEqual(self.said, [site_fonts.rules("words", "downloaded").replace("{font}", "DM Sans")])
         # The next build is offline: the kept copy serves it, and says nothing.
         self.said.clear()
@@ -213,14 +233,123 @@ class SiteFontsTests(unittest.TestCase):
             path.write_bytes(b"wOF2 damaged")
         self.install("DM Sans", "Inter", "Fira Code", google)
         self.assert_whole()
-        self.assertEqual(len(google.asked), 6)
+        # The second time without the licence, which was not damaged.
+        self.assertEqual(len(google.asked), 7)
 
     def test_a_file_from_anywhere_but_googles_font_host_is_refused(self):
+        asked = []
+
         def elsewhere(address):
-            return b"@font-face { font-family: 'X'; src: url(https://example.com/x.woff2); }"
+            asked.append(address)
+            if address.startswith(site_fonts.STYLESHEET_ADDRESS):
+                return b"@font-face { font-family: 'X'; src: url(https://example.com/x.woff2); }"
+            if address.startswith("https://raw.githubusercontent.com/"):
+                return LICENCE
+            return face(b"a font from elsewhere")
 
         self.install("X", "Inter", "Fira Code", elsewhere)
-        self.assertEqual(self.said, [site_fonts.rules("words", "notDownloaded").replace("{font}", "X")])
+        self.assert_not_downloaded("X")
+        self.assertNotIn("https://example.com/x.woff2", asked)
+
+    def assert_not_downloaded(self, name):
+        """The build says so, and neither the site nor the kept copies hold it;
+        the two fonts Plantoir carries are there."""
+        self.assertEqual(self.said, [site_fonts.rules("words", "notDownloaded").replace("{font}", name)])
+        folder = site_fonts.slug_of(name)
+        self.assertFalse((self.fonts / folder).exists())
+        self.assertFalse((self.cache / folder).exists())
+        self.assertIn("'Inter'", self.sheet())
+        self.assertIn("'Fira Code'", self.sheet())
+        self.assert_whole()
+
+    def test_a_typed_fonts_licence_is_beside_it_in_the_site_and_in_the_kept_copy(self):
+        self.install("DM Sans", "Inter", "Fira Code", PretendGoogle(known=["DM Sans"]))
+        text = LICENCE.replace(b"\r\n", b"\n")
+        folder = site_fonts.slug_of("DM Sans")
+        self.assertEqual((self.fonts / folder / "OFL.txt").read_bytes(), text)
+        self.assertEqual((self.cache / folder / "OFL.txt").read_bytes(), text)
+        # A later build with no network still carries it.
+        shutil.rmtree(self.site)
+        self.install("DM Sans", "Inter", "Fira Code")
+        self.assertEqual((self.fonts / folder / "OFL.txt").read_bytes(), text)
+
+    def test_a_typed_font_under_another_licence(self):
+        google = PretendGoogle(known=["Rock Salt"], licence_file="apache/rocksalt/LICENSE.txt",
+                               licence=b"Apache License Version 2.0")
+        self.install("Rock Salt", "Inter", "Fira Code", google)
+        folder = site_fonts.slug_of("Rock Salt")
+        self.assertEqual((self.fonts / folder / "LICENSE.txt").read_bytes(), b"Apache License Version 2.0")
+
+    def test_a_typed_font_is_never_used_without_its_licence(self):
+        cases = {
+            "no licence to be found": PretendGoogle(known=["DM Sans"], licence_file=None),
+            "another page in its place": PretendGoogle(known=["DM Sans"], licence=b"<html>Please sign in</html>"),
+        }
+        for case, google in cases.items():
+            with self.subTest(case):
+                self.said.clear()
+                self.install("DM Sans", "Inter", "Fira Code", google)
+                self.assert_not_downloaded("DM Sans")
+
+    def test_a_kept_font_that_lost_its_licence_is_not_used_without_it(self):
+        self.install("DM Sans", "Inter", "Fira Code", PretendGoogle(known=["DM Sans"]))
+        folder = site_fonts.slug_of("DM Sans")
+        (self.cache / folder / "OFL.txt").unlink()
+        self.install("DM Sans", "Inter", "Fira Code")
+        self.assertFalse((self.fonts / folder).exists())
+        self.install("DM Sans", "Inter", "Fira Code", PretendGoogle(known=["DM Sans"]))
+        self.assertTrue((self.fonts / folder / "OFL.txt").is_file())
+        self.assert_whole()
+
+    # ---- a network that answers badly, or not at all
+
+    def test_a_font_cut_short_in_transit_is_never_kept(self):
+        google = PretendGoogle(known=["DM Sans"])
+
+        def cut_short(address):
+            data = google(address)
+            return data[:-5] if data.startswith(b"wOF2") else data
+
+        self.install("DM Sans", "Inter", "Fira Code", cut_short)
+        self.assert_not_downloaded("DM Sans")
+
+    def test_an_answer_shorter_than_it_promised_is_refused(self):
+        class Answer(io.BytesIO):
+            headers = {"Content-Length": "100"}
+
+        for length, whole in ((100, True), (60, False)):
+            with self.subTest(length):
+                with mock.patch.object(site_fonts.https_trust, "open_address",
+                                       return_value=Answer(b"x" * length)):
+                    if whole:
+                        self.assertEqual(len(site_fonts.ask("https://fonts.googleapis.com/css2")), 100)
+                    else:
+                        with self.assertRaises(site_fonts.NotReachable):
+                            site_fonts.ask("https://fonts.googleapis.com/css2")
+
+    def test_an_answer_that_is_not_utf_8_stops_only_its_own_font(self):
+        self.install("DM Sans", "Inter", "Fira Code", lambda address: "Connexion à l'école".encode("latin-1"))
+        self.assert_not_downloaded("DM Sans")
+
+    def test_a_network_that_never_answers_costs_one_limit_for_all_the_fonts(self):
+        let_go = threading.Event()
+        self.addCleanup(let_go.set)
+        asked = []
+
+        def never(address):
+            asked.append(address)
+            let_go.wait(5)
+            raise site_fonts.NotReachable("no answer")
+
+        self.assertEqual(site_fonts.MOST_SECONDS_FOR_ALL_FONTS, site_fonts.rules("mostSecondsForAllFonts"))
+        with mock.patch.object(site_fonts, "MOST_SECONDS_FOR_ALL_FONTS", 0.2):
+            began = time.monotonic()
+            self.install("DM Sans", "Pacifico", "Cascadia Code", never)
+            took = time.monotonic() - began
+        self.assertLess(took, 4)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(len(self.said), 3)
+        self.assertNotIn("@font-face", self.sheet())
 
     # ---- the page and the build
 

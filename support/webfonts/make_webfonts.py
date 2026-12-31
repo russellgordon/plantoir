@@ -21,7 +21,6 @@ sys.dont_write_bytecode = True
 
 import site_fonts  # noqa: E402
 
-LICENCE_ADDRESS = "https://raw.githubusercontent.com/google/fonts/main/{folder}/{file}"
 # The licence folder in google/fonts, where it is not ofl/<name>.
 # Source Sans Pro is Source Sans 3's earlier name, and its folder went with it.
 OTHER_LICENCE_FOLDERS = {
@@ -56,7 +55,7 @@ def main(target: Path) -> None:
             blocks, faces = site_fonts.faces_of(name, role, ask_for_the_plain_files)
             site_fonts.write_faces(target / folder, role, blocks, faces)
         (target / folder / licence).write_bytes(
-            site_fonts.ask(LICENCE_ADDRESS.format(folder=source, file=licence)).replace(b"\r\n", b"\n"))
+            site_fonts.ask(site_fonts.LICENCE_ADDRESS.format(folder=source, file=licence)).replace(b"\r\n", b"\n"))
         for path in sorted((target / folder).iterdir()):
             files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         families[name] = {"folder": folder, "licence": licence, "files": files}
