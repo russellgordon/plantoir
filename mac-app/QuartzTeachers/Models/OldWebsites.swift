@@ -48,7 +48,7 @@ nonisolated enum FullCloudflareAccountWording {
 
     static let questionAddressLabel: String = "Address"
 
-    static let questionMessage: String = "Links students have saved to it will stop working, and Undo can't bring it back."
+    static let questionMessage: String = "Links students have saved to it will stop working, and Undo can’t bring it back."
 
     // MARK: - Functions
 
