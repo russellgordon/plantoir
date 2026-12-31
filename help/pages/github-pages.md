@@ -129,7 +129,6 @@ Choose {{menu:editUndo}} while it names the deploy. For GitHub Pages, Undo needs
 - **The window says the website was changed while the deploy was running.** Another deploy of the section probably finished first, perhaps from another computer. Deploy again to put this version up instead.
 - **The window says GitHub did not take the website, or could not put it up.** GitHub may be having trouble. Wait a few minutes, then deploy again. If GitHub does not take it a second time, [report the problem](page:report).
 - **The window says the section's files are on GitHub, but the website could not be put up.** GitHub may not have answered, or your token may not be allowed to do this. Deploy again. If it happens again, press {{control:deployTokensChangeToken}} and make a new token.
-- **Undo says the earlier website is no longer whole.** Some of the files Plantoir kept on this {{machine}} were probably deleted or changed outside Plantoir. Nothing was changed. Change the section's pages to what you want students to see, then deploy.
 - **The window says GitHub did not answer.** This {{machine}} is offline, or GitHub has trouble. Check the connection and deploy again.
 - **The window says GitHub has the new website but had not put it up after 12 minutes.** It may still appear by itself. Look at the address later, and deploy again if the new version is not there.
 - **Something else went wrong.** See [A deploy did not work](page:deploy-failed).

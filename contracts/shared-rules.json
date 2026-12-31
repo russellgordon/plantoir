@@ -72790,7 +72790,7 @@
         ]
       }
     },
-    "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
+    "failuresNote": "nameTaken is hardly ever printed: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
     "nameTaken": {
       "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
       "suggested": "The name that was taken, then -2, then -3 and so on (cases), at most 58 characters. A name the teacher typed that is taken too starts again from that name at -2.",
@@ -72882,9 +72882,8 @@
     "notOnThePage": [
       "words.caption for New Course is the page's Course Settings line",
       "progress: every line but waiting (page forty-one, 5a)",
-      "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
-      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
-      "undoDeploy.exitCodes 5 has no approved sentence of its own"
+      "failures.nameTaken",
+      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled"
     ]
   }
 }
