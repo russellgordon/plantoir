@@ -167,7 +167,10 @@ public sealed class FolderMovedAwayUiTests : IDisposable
         MeetTheMovedFolderAndPressOk(app);
         app.Find("hiddenPagesDismiss", "Dismiss on the hidden pages' line").AsButton().Invoke();
         MeetTheMovedFolderAndPressOk(app);
-        Assert.NotNull(app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(2)));
+        // The press ends after its message has closed: Dismiss is greyed until then, and the
+        // line is taken away, if it is, before Dismiss is lit again. A look any sooner proves nothing.
+        DrivenApp.Until(() => !app.IsThere("hiddenPagesLine") || app.FindOrNull("hiddenPagesDismiss", TimeSpan.Zero)?.IsEnabled == true, "Dismiss stayed greyed after its message was closed");
+        Assert.True(app.IsThere("hiddenPagesLine"), "Dismiss took the line away though the folder is not there");
         Assert.Equal(2, MenuBar.Trail(app).Split('\n').Count(line => line.Contains("working folder not reopened (gone) — a command that needs it")));
         TheFolderIsBack();
     }

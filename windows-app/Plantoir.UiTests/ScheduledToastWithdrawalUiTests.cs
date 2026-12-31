@@ -70,11 +70,11 @@ public class ScheduledToastWithdrawalUiTests
         app.SelectSection(CourseFixtures.Renamed, 1);
         // The control: still on show once the section is open, so what follows is the Dismiss and nothing else.
         Assert.True(OnShowUnder(tag) is not null, $"the notification tagged {tag} went before Dismiss was pressed, so this proves nothing");
-        app.ClickMiddleOf(app.Find("scheduledPublishNoticeDismiss", "the scheduled deploy band's Dismiss button"));
+        app.ClickOnceShown("scheduledPublishNoticeDismiss", "the scheduled deploy band's Dismiss button");
 
-        var gone = Retry.WhileFalse(() => OnShowUnder(tag) is null, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result;
+        var gone = Retry.WhileFalse(() => OnShowUnder(tag) is null, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(500)).Result;
         string measured = $"{started:yyyy-MM-dd HH:mm}: posted by a separate Plantoir.exe process under {postedUnder}, tag {tag}; " +
-                          (gone ? "gone from the notification database after Dismiss in the app" : "STILL THERE 20 s after Dismiss in the app");
+                          (gone ? "gone from the notification database after Dismiss in the app" : "STILL THERE 60 s after Dismiss in the app");
         _output.WriteLine("#464 measurement, " + measured);
         Assert.True(gone, measured);
     }

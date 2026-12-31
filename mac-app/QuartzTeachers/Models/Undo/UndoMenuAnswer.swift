@@ -113,6 +113,11 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// (`ReferenceGroupObsidianHold`).
     var groupCoursePaths: [String] = []
 
+    /// Greyed because something could not be read or reached at that
+    /// moment, which is not "nothing to undo" (#1240): the list is looked
+    /// at once more (`UndoMenuReading.judgedAnswers(ofFolder:)`).
+    var mayBeAFailedLook: Bool = false
+
     // MARK: - Computed properties
 
     /// This answer greyed, its title kept, with `reason` under it (#1071
@@ -131,12 +136,13 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         return greyed
     }
 
-    /// Greyed and plain.
-    static func greyedPlain(_ direction: UndoDirection) -> UndoMenuJudgedAnswer {
+    /// Greyed and plain; `mayBeAFailedLook` when something could not be read
+    /// or reached just now (#1240).
+    static func greyedPlain(_ direction: UndoDirection, mayBeAFailedLook: Bool = false) -> UndoMenuJudgedAnswer {
         return UndoMenuJudgedAnswer(
             isEnabled: false, title: UndoMenuTitles.word(direction), course: nil,
             hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: nil,
-            courseAfterTheMove: nil
+            courseAfterTheMove: nil, mayBeAFailedLook: mayBeAFailedLook
         )
     }
 
@@ -312,6 +318,11 @@ nonisolated struct UndoMenuFolderAnswer: Sendable {
     let answers: UndoMenuJudgedAnswers
 
     let journal: UndoJournal?
+
+    /// Something could not be read or reached at this look (#1240). A
+    /// working folder with no list counts: an identifier that could not be
+    /// read looks the same as none.
+    let mayBeAFailedLook: Bool
 }
 
 /// What the front window shows, read on the main actor: its working folder's
@@ -514,6 +525,10 @@ nonisolated enum UndoMenuReading {
         case goesAhead
         /// The move would answer "not available": greyed, plain.
         case notAvailable
+        /// The working folder, or a zip or course the move needs, could not
+        /// be reached or read just now: greyed, plain, and looked at once
+        /// more (#1240).
+        case cannotTellNow
         /// The move would refuse it as changed since: greyed, titled.
         case changedSince
     }
@@ -602,6 +617,10 @@ nonisolated enum UndoMenuReading {
     /// Both answers for the folder at `folderPath` (nil: no folder window),
     /// judged from that folder's own list (#899 M2), and the list judged;
     /// a folder with no list yet answers greyed and plain.
+    ///
+    /// A look that may have failed is not "nothing to undo" (#1240): the
+    /// list is looked at once more, at once, and that answer stands, never a
+    /// loop and never a wait. The Edit menu opening looks again.
     @concurrent
     static func judgedAnswers(
         ofFolder folderPath: String?,
@@ -611,13 +630,40 @@ nonisolated enum UndoMenuReading {
         places: UndoExternalPlaces = UndoAppPlaces(),
         deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuFolderAnswer {
+        let firstLook: UndoMenuFolderAnswer = lookAtTheList(
+            ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: inThisCopy,
+            resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
+        if !firstLook.mayBeAFailedLook {
+            return firstLook
+        }
+        return lookAtTheList(
+            ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: inThisCopy,
+            resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
+    }
+
+    /// One look at the folder's list: the list found, and both answers.
+    private static func lookAtTheList(
+        ofFolder folderPath: String?,
+        listOfFolder: (_ folderPath: String?) -> UndoJournal?,
+        inThisCopy: UndoHoldsInThisCopy,
+        resolveRoot: (UndoWorkingFolder) -> URL?,
+        places: UndoExternalPlaces,
+        deployFacts: UndoDeployFacts
+    ) -> UndoMenuFolderAnswer {
         guard let journal = listOfFolder(folderPath) else {
-            return UndoMenuFolderAnswer(answers: UndoMenuJudgedAnswers.nothingYet, journal: nil)
+            return UndoMenuFolderAnswer(
+                answers: UndoMenuJudgedAnswers.nothingYet, journal: nil, mayBeAFailedLook: folderPath != nil
+            )
         }
         let answers: UndoMenuJudgedAnswers = judgeBoth(
             journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
         )
-        return UndoMenuFolderAnswer(answers: answers, journal: journal)
+        return UndoMenuFolderAnswer(
+            answers: answers, journal: journal,
+            mayBeAFailedLook: answers.undo.mayBeAFailedLook || answers.redo.mayBeAFailedLook
+        )
     }
 
     private static func judgeBoth(
@@ -648,8 +694,12 @@ nonisolated enum UndoMenuReading {
     ) -> UndoMenuJudgedAnswer {
         let availability: UndoAvailability = journal.availability(direction, inThisCopy: inThisCopy, resolveRoot: resolveRoot)
         switch availability {
-        case .nothing, .notReadable, .anotherChangeIsUnderWay:
+        case .nothing, .anotherChangeIsUnderWay:
             return UndoMenuJudgedAnswer.greyedPlain(direction)
+        case .notReadable:
+            // The list could not be read, or holds a step this version
+            // cannot read: the two are not told apart here.
+            return UndoMenuJudgedAnswer.greyedPlain(direction, mayBeAFailedLook: true)
         case .heldElsewhere(let record):
             return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot)
         case .step(let record):
@@ -657,6 +707,8 @@ nonisolated enum UndoMenuReading {
             switch judged {
             case .notAvailable:
                 return UndoMenuJudgedAnswer.greyedPlain(direction)
+            case .cannotTellNow:
+                return UndoMenuJudgedAnswer.greyedPlain(direction, mayBeAFailedLook: true)
             case .changedSince:
                 return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot)
             case .goesAhead:
@@ -684,7 +736,7 @@ nonisolated enum UndoMenuReading {
         places: UndoExternalPlaces
     ) -> Judged {
         guard let root = UndoCheck.root(of: step, resolveRoot: resolveRoot) else {
-            return .notAvailable
+            return .cannotTellNow
         }
         if !UndoMaintainers.canRun(step.ops) {
             return .notAvailable
@@ -695,15 +747,24 @@ nonisolated enum UndoMenuReading {
         var makesFromAZip: Bool = false
         for op in step.ops where op.heldBy != nil {
             let zipNow: String? = UndoHeldByZip.zipNow(of: op, in: step, direction: direction)
-            if UndoHeldByZip.answer(for: op, root: root, zipNow: zipNow) != .available {
+            let zipAnswer: UndoHeldByAnswer = UndoHeldByZip.answer(for: op, root: root, zipNow: zipNow)
+            if zipAnswer == .cannotTellNow {
+                return .cannotTellNow
+            }
+            if zipAnswer != .available {
                 return .notAvailable
             }
             if UndoHeldByZip.makesFromTheZip(op, direction: direction) {
                 makesFromAZip = true
             }
         }
-        if !UndoReplaceContents.isAvailable(step, direction: direction, root: root) {
+        switch UndoReplaceContents.answer(step, direction: direction, root: root) {
+        case .available:
+            break
+        case .notAvailable:
             return .notAvailable
+        case .cannotTellNow:
+            return .cannotTellNow
         }
         if makesFromAZip {
             return .goesAhead

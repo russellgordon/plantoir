@@ -92,14 +92,6 @@ public class ProblemsTabUiTests
         catch { return false; }
     }
 
-    /// <summary>Clicks the Problems tab of a page that has just been made: the tab is in the tree before it is laid out.</summary>
-    private static void ClickTheProblemsTabOnceLaidOut(DrivenApp app)
-    {
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("sectionTabProblems", TimeSpan.FromMilliseconds(300)) is { } tab && !tab.BoundingRectangle.IsEmpty,
-                                     DrivenApp.LongEnough).Result, "the Problems tab was never laid out");
-        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
-    }
-
     /// <summary>An element's ItemStatus, empty when it has none (UI Automation reports an empty one as not supported).</summary>
     private static string Status(AutomationElement? element)
     {
@@ -224,8 +216,7 @@ public class ProblemsTabUiTests
         var walked = new List<string>();
         for (int press = 0; press < 6 && repairReached is null; press++)
         {
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Thread.Sleep(150);
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
             walked.Add(FocusedId(app));
             if (FocusedAndAbove(app).Contains("problemRepair-mediaFolderMissing")) repairReached = FocusedId(app);
         }
@@ -240,28 +231,27 @@ public class ProblemsTabUiTests
         Assert.True(Retry.WhileFalse(() => ShowsTheGlasses(app, 1), DrivenApp.LongEnough).Result, "Section 1's row never showed the glasses");
         Assert.False(Showing(app, $"problemsBadge-{Code}-section1"), "one mark at a time");
         Assert.Contains("Preview is open", app.Find($"sidebar-{Code}-section1", "the section's row").HelpText);
-        app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+        app.ClickOnceShown("sectionTabWebsite", "the Website tab");
         Assert.True(Retry.WhileFalse(() => Status(app.FindOrNull("openInBrowserButton")).StartsWith("loaded 200", StringComparison.Ordinal),
                                      LongEnough).Result, "the preview never loaded");
         string loaded = Status(app.Find("openInBrowserButton", "Open in Browser"));
         for (int round = 1; round <= 3; round++)
         {
-            app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+            app.ClickOnceShown("sectionTabProblems", "the Problems tab");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result,
                         "the covered web view left the UI Automation tree");
             for (int press = 0; press < 12; press++)
             {
-                Keyboard.Type(VirtualKeyShort.TAB);
-                Thread.Sleep(120);
+                app.MoveTheKeyboard(VirtualKeyShort.TAB);
                 Assert.DoesNotContain("previewWebView", FocusedAndAbove(app));
             }
-            app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+            app.ClickOnceShown("sectionTabWebsite", "the Website tab");
             Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
             Assert.Equal(loaded, Status(app.Find("openInBrowserButton", "Open in Browser")));
         }
 
         // The repair in the row: the folder comes back; Preview Again builds clean.
-        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
         app.Find("problemRepair-mediaFolderMissing", "the row's repair button").AsButton().Invoke();
         var outcome = Retry.WhileNull(() => app.OpenDialog(), DrivenApp.LongEnough).Result
                       ?? throw new Xunit.Sdk.XunitException("the repair said nothing");
@@ -327,9 +317,9 @@ public class ProblemsTabUiTests
         bool back = app.Find("previewBackButton", "Back").IsEnabled;
         for (int round = 1; round <= 3; round++)
         {
-            app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+            app.ClickOnceShown("sectionTabProblems", "the Problems tab");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull("previewWebView", TimeSpan.FromMilliseconds(200)) is null, DrivenApp.LongEnough).Result);
-            app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+            app.ClickOnceShown("sectionTabWebsite", "the Website tab");
             Assert.NotNull(app.FindOrNull("previewWebView", DrivenApp.LongEnough));
             // The page may be put back where it was a moment after it is drawn.
             double after = -1;
@@ -396,8 +386,8 @@ public class ProblemsTabUiTests
                                            && app.FindOrNull($"buildingThePreviewMark-{Code}-section2", TimeSpan.FromMilliseconds(200)) is null,
                                      DrivenApp.LongEnough).Result, "Section 2's preview ended as its page was left");
         Assert.False(Showing(app, $"problemsBadge-{Code}-section2"), "Section 2's warning: its own build was clean");
-        ClickTheProblemsTabOnceLaidOut(app);
-        var fixedText = app.FindOrNull("problemFixedInTheSource-" + row.Id, TimeSpan.FromSeconds(10))
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
+        var fixedText = app.FindOrNull("problemFixedInTheSource-" + row.Id, DrivenApp.LongEnough)
                         ?? throw new Xunit.Sdk.XunitException("Section 1's row does not read fixed in the source");
         Assert.Equal(Word("fixedInTheSource"), fixedText.Name);
     }
@@ -523,7 +513,7 @@ public class ProblemsTabUiTests
 
         app.SelectSection(Code, 1);
         string several = Word("bandSeveral", ("count", "2"), ("course", Code), ("section", "1"));
-        Assert.Equal(several, app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(20))?.Name);
+        Assert.Equal(several, app.FindOrNull("newProblemsLine", DrivenApp.LongEnough)?.Name);
         Assert.Null(app.OpenDialog());
         app.Find("newProblemsDismiss", "Dismiss").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => !Showing(app, "newProblemsLine"), DrivenApp.LongEnough).Result, "Dismiss took the line away");
@@ -537,12 +527,11 @@ public class ProblemsTabUiTests
         Assert.Contains($"{Code}/1 · answered the line about new problems: Dismiss", TrailOf(app));
 
         // The keyboard: Right on the bar chooses Problems; Tab reaches the table; Space ticks.
-        app.ClickMiddleOf(app.Find("sectionTabWebsite", "the Website tab"));
+        app.ClickOnceShown("sectionTabWebsite", "the Website tab");
         Measured($"after a click on Website the focus was on {string.Join(" < ", FocusedAndAbove(app).Take(4))}.");
         Keyboard.Type(VirtualKeyShort.RIGHT);
-        Thread.Sleep(300);
-        Measured($"after Right the focus was on {string.Join(" < ", FocusedAndAbove(app).Take(4))}.");
         bool followedFocus = Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), TimeSpan.FromSeconds(2)).Result;
+        Measured($"after Right the focus was on {string.Join(" < ", FocusedAndAbove(app).Take(4))}.");
         Measured($"on the tab bar, Right {(followedFocus ? "chose Problems by itself" : "moved the focus only; Space chose it")}.");
         if (!followedFocus) Keyboard.Type(VirtualKeyShort.SPACE);
         if (!Retry.WhileFalse(() => IsSelected(app, "sectionTabProblems"), TimeSpan.FromSeconds(2)).Result)
@@ -555,8 +544,7 @@ public class ProblemsTabUiTests
         string? reached = null;
         for (int press = 0; press < 6 && reached is null; press++)
         {
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Thread.Sleep(150);
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
             reached = FocusedAndAbove(app).FirstOrDefault(id => id.StartsWith("problemRow-", StringComparison.Ordinal));
         }
         Assert.True(reached is not null, $"Tab never reached a row; it was on {string.Join(" < ", FocusedAndAbove(app))}");
@@ -593,7 +581,7 @@ public class ProblemsTabUiTests
             kept.Write(workspace);
         });
         app.SelectSection(Code, 1);
-        ClickTheProblemsTabOnceLaidOut(app);
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
         var shown = app.Find("problemRow-pageSettingsUnreadable|" + place, "the front page's row");
         string kind = SectionProblemsWording.LabelOfKind("pageSettingsUnreadable");
         Assert.Equal($"{kind}, {item}, {place}", shown.Name);
@@ -621,9 +609,9 @@ public class ProblemsTabUiTests
             LinksChecklistUiTests.WriteCourseWithAnOffer(courses);
         }, beforeLaunch: SeedOneNewProblem);
         app.SelectSection(Course, 1);
-        Assert.Equal(Word("bandOne", ("course", Course), ("section", "1")), app.FindOrNull("newProblemsLine", TimeSpan.FromSeconds(30))?.Name);
+        Assert.Equal(Word("bandOne", ("course", Course), ("section", "1")), app.FindOrNull("newProblemsLine", DrivenApp.LongEnough)?.Name);
         string two = Plantoir.Core.Assist.LinksChecklistWording.BandLine(2)!;
-        var hidden = app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(10));
+        var hidden = app.FindOrNull("hiddenPagesLine", DrivenApp.LongEnough);
         Assert.Equal(two, hidden?.Name);
         Assert.True(app.Find("newProblemsLine", "the problems line").BoundingRectangle.Top < hidden!.BoundingRectangle.Top, "the problems line is first");
         // Two buttons that both read Dismiss, told apart by ear.
@@ -803,7 +791,7 @@ public class ProblemsTabUiTests
         Measured($"the section with 300 problems opened in {clock.Elapsed.TotalMilliseconds:0} ms (including the click and the title).");
         Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), DrivenApp.LongEnough).Result, "the tab bar never showed");
         Measured($"the tab bar was on screen {clock.Elapsed.TotalMilliseconds:0} ms after the section was clicked.");
-        var tab = app.FindOrNull("sectionTabProblems", TimeSpan.FromSeconds(10)) ?? throw new Xunit.Sdk.XunitException("no tab bar; the window holds: "
+        var tab = app.FindOrNull("sectionTabProblems", DrivenApp.LongEnough) ?? throw new Xunit.Sdk.XunitException("no tab bar; the window holds: "
             + string.Join(", ", app.Window.FindAllDescendants().Select(e => { try { return $"{e.ControlType}:{e.AutomationId}:{e.Name}"; } catch { return "?"; } }).Take(120)));
         clock.Restart();
         app.ClickMiddleOf(tab);
@@ -814,7 +802,7 @@ public class ProblemsTabUiTests
         Measured($"Problems shown {shown:0} ms after the click; the view said \"{built}\".");
         Assert.StartsWith("built 300 rows in", built);
         var items = Retry.WhileEmpty(() => table.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)),
-                                     TimeSpan.FromSeconds(5)).Result ?? Array.Empty<AutomationElement>();
+                                     DrivenApp.LongEnough).Result ?? Array.Empty<AutomationElement>();
         Measured($"UI Automation lists {items.Length} of the 300 rows before scrolling (every row is built; the list's panel lists the ones near the view).");
         Assert.NotEmpty(items);
         // The last row can be reached: scrolled to the bottom, it is there.

@@ -71,7 +71,7 @@ public class SectionVerbsUiTests
         var items = MenuBar.Open(app, "Section", "sectionPublishPages");
         Assert.True(items["sectionPublishPages"].IsEnabled, "Section > Publish Pages… was greyed on a live section");
         Assert.False(items.ContainsKey("sectionUndoLastChange"), "the Section menu has an Undo of its own (#949 E10)");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         // ---- Publish Pages…: tick, Continue, read the plan, Publish.
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");

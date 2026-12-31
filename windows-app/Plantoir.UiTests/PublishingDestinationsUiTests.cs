@@ -117,7 +117,7 @@ public class PublishingDestinationsUiTests
                     "Open Settings… did not open on Deploying");
         Assert.Null(app.OpenDialog());
         settings.AsWindow().Close();
-        Thread.Sleep(500);
+        DrivenApp.Until(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("settingsWindow")) is null, "the Settings window would not close");
     }
 
     /// <summary>
@@ -167,7 +167,6 @@ public class PublishingDestinationsUiTests
         app.AssertAbsent("cloudflareCaption", "the Cloudflare caption with Netlify chosen");
 
         MenuBar.CloseDialog(app);   // Cancel: nothing is created
-        Thread.Sleep(1000);
     }
 
     /// <summary>

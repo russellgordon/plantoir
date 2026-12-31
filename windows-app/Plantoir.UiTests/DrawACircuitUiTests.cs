@@ -12,14 +12,14 @@ namespace Plantoir.UiTests;
 /// Section ▸ Draw a Circuit through the real window (#487, ruling 305.2):
 /// grey until the preview shows, then the simulator in the Website tab; its
 /// own Save As… reaches a dialog that starts in the course's Media; and
-/// nothing of it is in the built site. Written on the Mac 2026-12-28:
-/// UNPROVEN until its first run in a VM.
+/// nothing of it is in the built site.
 /// </summary>
 [Collection("drives the real app")]
 public class DrawACircuitUiTests
 {
     private const string Code = "TEJ3M";
     private const string Item = "sectionDrawACircuit";
+    private const string FileName = "RC charging.txt";
     private static readonly TimeSpan LongEnoughToBuild = TimeSpan.FromMinutes(15);
     private readonly ITestOutputHelper _output;
 
@@ -33,6 +33,30 @@ public class DrawACircuitUiTests
 
     private static int LinesOf(DrivenApp app, string line) =>
         MenuBar.Trail(app).Split('\n').Count(one => one.Contains(line, StringComparison.Ordinal));
+
+    /// <summary>What a file holds, or nothing while it is not there or cannot be read yet.</summary>
+    private static string TextOf(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return ""; }
+    }
+
+    /// <summary>For a failure's words: each text file of the course, its size and its first line.</summary>
+    private static string TextFilesIn(string course)
+    {
+        var found = new List<string>();
+        foreach (string file in Directory.GetFiles(course, "*.txt", SearchOption.AllDirectories))
+        {
+            string firstLine = TextOf(file).Split('\n')[0].Trim();
+            found.Add($"{Path.GetRelativePath(course, file)} ({new FileInfo(file).Length} bytes, first line \"{firstLine}\")");
+        }
+        return found.Count == 0 ? "none" : string.Join(", ", found);
+    }
 
     [UiFact]
     public void ACircuitIsDrawnInThePreviewAndSavedInMedia()
@@ -52,7 +76,7 @@ public class DrawACircuitUiTests
         var before = MenuBar.Open(app, "Section", Item);
         Assert.Equal(EndToEnd.Contract()["subjectMenus"]!["layout"]!["drawACircuit"]!["title"]!.ToString(), before[Item].Name);
         Assert.False(before[Item].IsEnabled, "Draw a Circuit is live with no preview showing");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         app.WillServe(Code, 1);
         app.Find("previewButton", "the Preview button").AsButton().Invoke();
@@ -93,8 +117,21 @@ public class DrawACircuitUiTests
         var dialog = EndToEnd.OpenFolderPicker(app);
         var name = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId("1001").And(cf.ByControlType(ControlType.Edit))), DrivenApp.LongEnough).Result
                    ?? throw new Xunit.Sdk.XunitException("the save dialog has no box for the name");
-        name.Patterns.Value.Pattern.SetValue("RC charging.txt");
-        Assert.Equal("RC charging.txt", name.Patterns.Value.Pattern.Value.ValueOrDefault);
+        string InTheBox() => name.Patterns.Value.Pattern.Value.ValueOrDefault ?? "";
+        // The simulator's own name for the file is offered (drawingPage.saving).
+        Assert.True(Retry.WhileFalse(() => InTheBox().StartsWith("circuitjs-", StringComparison.Ordinal), DrivenApp.LongEnough).Result,
+                    $"the save dialog does not offer the simulator's name; its box reads \"{InTheBox()}\"");
+        // Typed with real keys, as a teacher types it: a name only SET in the
+        // box shows there, and Windows still saves under the name it offered
+        // (run r31-487-draw-1).
+        app.BringToFront(dialog);
+        name.Focus();
+        Assert.True(Retry.WhileFalse(() => name.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough).Result,
+                    "the save dialog's box for the name never took the keyboard");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(FileName);
+        Assert.True(Retry.WhileFalse(() => InTheBox() == FileName, DrivenApp.LongEnough).Result,
+                    $"\"{FileName}\" was typed; the save dialog's box reads \"{InTheBox()}\"");
         // Pressed until the dialog closes, as EndToEnd.ChooseInFolderPicker does.
         bool SavePressed()
         {
@@ -105,13 +142,12 @@ public class DrawACircuitUiTests
         }
         Assert.True(Retry.WhileFalse(SavePressed, DrivenApp.LongEnough, TimeSpan.FromSeconds(4)).Result,
                     "the save dialog did not close when Save was pressed");
-        string saved = Path.Combine(course, "Media", "RC charging.txt");
-        Assert.True(Retry.WhileFalse(() => File.Exists(saved) && new FileInfo(saved).Length > 0, DrivenApp.LongEnough).Result,
-                    "the circuit was not saved in the course's Media; the course's text files are: "
-                    + string.Join(", ", Directory.GetFiles(course, "*.txt", SearchOption.AllDirectories)));
-        string text = File.ReadAllText(saved);
-        _output.WriteLine(text);
-        Assert.StartsWith("<cir", text);   // the simulator's own form of a circuit
+        // "<cir" begins the simulator's own form of a circuit.
+        string saved = Path.Combine(course, "Media", FileName);
+        Assert.True(Retry.WhileFalse(() => TextOf(saved).StartsWith("<cir", StringComparison.Ordinal), DrivenApp.LongEnough).Result,
+                    $"no circuit was saved as Media\\{FileName}; the course's text files are: {TextFilesIn(course)}; "
+                    + $"the dialog on screen: {app.OpenDialog()?.Name ?? "none"}");
+        _output.WriteLine(TextOf(saved));
 
         // Nothing of the drawing page is in what a deploy sends.
         string built = Path.Combine(app.RealBuildsRoot, Code, "section1", "public");

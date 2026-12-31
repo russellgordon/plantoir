@@ -56,7 +56,8 @@ public sealed class CopyAPageFullDiskUiTests
         try
         {
             app.PressRowMenuItem("sidebar-" + CopyAPageDialogUiTests.Source, "Copy a Page from This Course…");
-            app.ClickMiddleOf(app.Find("copyPagePicker", "the page picker"));
+            app.ClickOnceShown("copyPagePicker", "the page picker");
+            CopyAPageEscapeUiTests.PickerHasTheKeyboard(app);
             Keyboard.Type("Big");
             Assert.True(Becomes(() => CopyAPageEscapeUiTests.ListIsDrawn(app)), "typing in the page picker drew no list");
             Keyboard.Type(VirtualKeyShort.DOWN);
@@ -68,7 +69,9 @@ public sealed class CopyAPageFullDiskUiTests
 
             disk = new FullDisk(Path.GetDirectoryName(app.WorkspacePath)!, Large / 2);
             app.Find(CopyAPageDialogIds.Primary, "Copy").AsButton().Invoke();
-            Assert.True(Becomes(() => app.FindOrNull("copyPageProblem", TimeSpan.Zero) is not null), "the sentence of a full disk never came");
+            if (!Becomes(() => app.FindOrNull("copyPageProblem", TimeSpan.Zero) is not null))
+                throw new Xunit.Sdk.XunitException($"the sentence of a full disk never came: the page was {(File.Exists(copied) ? "" : "not ")}copied, "
+                    + $"the last button reads \"{app.FindOrNull(CopyAPageDialogIds.Close, TimeSpan.Zero)?.Name ?? "nothing"}\".{MenuBar.TrailNewestFirst(app)}{MenuBar.LogNewestFirst(app)}");
             Assert.False(File.Exists(copied), "a page was copied");
 
             string ends = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!

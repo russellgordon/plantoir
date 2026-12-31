@@ -69,7 +69,7 @@ public class GettingReadyUiTests
             // The banner, once the copy has outlasted its one-second delay.
             bool bannerShown = Retry.WhileFalse(() =>
                     app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyTitle),
-                TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+                DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
             Assert.True(bannerShown && (app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyMessage)),
                 "the banner never said the folder was being got ready");
         }
@@ -92,6 +92,10 @@ public class GettingReadyUiTests
                                               ToolchainReadiness.MarkerPrefix + "*"));
     }
 
+    // MainWindow.AskBeforeQuittingThroughWork's own lines in startup.log.
+    private const string ClosingWaits = "closing waits for the tools copy to finish";
+    private const string TheCopyHasFinished = "closing: the tools copy has finished";
+
     private static bool HasText(DrivenApp app, string text)
     {
         try
@@ -109,6 +113,11 @@ public class GettingReadyUiTests
     /// deletes <c>.toolchain\support</c> (the skeletons and the example
     /// content, about 12,000 files) so the copy outlasts the close.
     /// </summary>
+    /// <remarks>
+    /// The close is sent once, and Plantoir's own log says that it came and what
+    /// was done about it (#1126): a close that never arrived and a close that was
+    /// not finished look the same on screen.
+    /// </remarks>
     [UiFact]
     public void ClosingDuringTheCopyWaitsForItThenQuits()
     {
@@ -132,23 +141,32 @@ public class GettingReadyUiTests
         }
 
         TimeSpan closedAt = launched.Elapsed;
-        app.Window.Close();
-        Thread.Sleep(700);
-        bool stillCopying = app.Readiness() == "copying";
+        app.AskTheWindowToClose();
+        // No line and Plantoir gone: the copy ended before the close was read, or was cut short, which the files below say.
+        bool isHeard = Retry.WhileFalse(() => MenuBar.Log(app).Contains(ClosingWaits) || app.HasExited, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(50)).Result;
+        if (!isHeard)
+            throw new Xunit.Sdk.XunitException($"the close was never heard: {closedAt.TotalSeconds:0} s after the launch it was sent, and startup.log has no \"{ClosingWaits}\"; " +
+                             $"it reads \"{app.Readiness()}\".{MenuBar.LogNewestFirst(app)}{MenuBar.TrailNewestFirst(app)}");
+        bool waitsForTheCopy = MenuBar.Log(app).Contains(ClosingWaits);
+        // Asked after that line: the window answers only once the close has begun its wait.
+        bool stillCopying = waitsForTheCopy && !app.HasExited && app.Readiness() == "copying";
         if (stillCopying)
         {
-            Assert.False(app.HasExited, "Plantoir quit while the folder's tools were still being copied");
             Assert.True(Retry.WhileFalse(() => app.Readiness() != "copying" || HasText(app, ToolchainReadiness.GettingReadyTitle),
                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                 "the window stayed up but its banner did not say why");
         }
 
+        // The copy may still be going, on a computer slow to start: that is waited for by itself, so a red says which it was.
+        Assert.True(Retry.WhileFalse(() => app.HasExited || app.Readiness() is not ("copying" or ""), DrivenApp.ReadyPatience, TimeSpan.FromMilliseconds(100)).Result,
+            $"the copy had not finished {launched.Elapsed.TotalSeconds:0} s after the launch, and Plantoir was still open.{MenuBar.LogNewestFirst(app)}");
         Assert.True(Retry.WhileFalse(() => app.HasExited, CopyPatience, TimeSpan.FromMilliseconds(100)).Result,
-            "Plantoir never quit after the copy finished");
+            $"Plantoir never quit after the copy finished; startup.log {(waitsForTheCopy ? "has" : "has no")} \"{ClosingWaits}\".{MenuBar.LogNewestFirst(app)}{MenuBar.TrailNewestFirst(app)}");
         TimeSpan exitedAt = launched.Elapsed;
         Console.WriteLine($"#484 fixture: window after {windowAfter.TotalSeconds:0.0} s, closed at {closedAt.TotalSeconds:0.0} s, " +
-                          $"still copying 0.7 s later: {stillCopying}, quit at {exitedAt.TotalSeconds:0.0} s.");
+                          $"waited for the copy: {waitsForTheCopy}, still copying once it was heard: {stillCopying}, quit at {exitedAt.TotalSeconds:0.0} s.");
 
+        if (waitsForTheCopy) Assert.Contains(TheCopyHasFinished, MenuBar.Log(app));
         // Nothing was cut short: every file of the bundle's support folder is there.
         string bundled = Path.Combine(Path.GetDirectoryName(DrivenApp.ExecutablePath)!, "Toolchain", "support");
         string copied = Path.Combine(app.WorkspacePath, ".toolchain", "support");

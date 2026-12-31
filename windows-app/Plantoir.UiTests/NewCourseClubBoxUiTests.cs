@@ -121,7 +121,7 @@ public class NewCourseClubBoxUiTests
         string picked = TypeChemAndPickACourse(app);
         Assert.True(Becomes(() => !ClubIsTicked(app)), $"{picked} was read as a club");
 
-        app.ClickMiddleOf(app.Find("clubToggle", "This is a club"));
+        app.ClickOnceShown("clubToggle", "This is a club");
         Assert.True(Becomes(() => ClubIsTicked(app)), "the teacher's click did not tick the box");
 
         TypeTheCode(app, "ICS4U");   // not one "chem" finds, so its names are news

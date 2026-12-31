@@ -113,7 +113,6 @@ public class SettingsUiTests
         Assert.Equal(PublishingDestinations.CloudflareSizeNote, app.Find("cloudflareSizeNote", "the 25 MB note").Name);
         app.AssertAbsent("cloudflareAccountValue", "an account in the new-course window");
         MenuBar.CloseDialog(app);   // Cancel: nothing is created
-        Thread.Sleep(1000);
     }
 
     /// <summary>

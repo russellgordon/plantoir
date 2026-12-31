@@ -150,7 +150,9 @@ public class LaterClassesAtDeployUiTests
         Assert.Contains("Unit 1, Day 3", rows[0].Name);
         Assert.Contains("Unit 1, Day 4", rows[1].Name);
         CancelAndSeeNothingDeployed(app, fixture, flagged: 2);
-        Assert.NotNull(EndToEnd.ServedFrontPage(fixture.Front));
+        // Asked until it answers: on a busy computer one request may go unanswered, and that is not "stopped".
+        // A preview that Cancel did stop never answers again.
+        DrivenApp.Until(() => EndToEnd.ServedFrontPage(fixture.Front) is not null, "Cancel took the preview away");
         Assert.Contains($"{Code}/1 · asked about classes dated after the next class at Deploy — 2 flagged, cancelled",
                         MenuBar.Trail(app));
         Assert.Contains("publish: true", File.ReadAllText(Page(app, "Unit 1, Day 3")));
@@ -233,7 +235,7 @@ public class LaterClassesAtDeployUiTests
         // As a deploy ends Plantoir reads every file it put in the folder, to judge whether Edit > Undo
         // can take it back, and a file being read cannot be deleted (#1201). Undo Deploy lit says it has.
         EndToEnd.EditItemOnceLit(app, "editUndo", "Undo Deploy");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         // The second Deploy asks nothing: every listed class is kept at its date.
         Directory.Delete(site, recursive: true);

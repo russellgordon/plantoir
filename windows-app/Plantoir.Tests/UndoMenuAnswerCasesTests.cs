@@ -51,6 +51,14 @@ public sealed class UndoMenuAnswerCasesTests
         Assert.Equal(cases.Count, replayed);
     }
 
+    /// <summary>#1240: the contract names the Edit menu opening among the refresh points, as the window does it (<see cref="EditUndoLooksAgainTests.OpeningTheEditMenuHasTheListJudgedAgain"/>).</summary>
+    [Fact]
+    public void TheContractNamesTheEditMenuOpening()
+    {
+        string how = ContractLoader.LoadJson("shared-rules.json")["undo"]!["menuAnswerCasesHow"]!.ToString();
+        Assert.Contains("; when the Edit menu opens)", how);
+    }
+
     /// <summary>The judged answer each situation is, by the rules of <c>menuAnswerCasesHow</c> (the judging itself: <see cref="EditUndoMenuTests"/>).</summary>
     private static UndoMenuJudged Judged(bool backward, string situation, string action)
     {

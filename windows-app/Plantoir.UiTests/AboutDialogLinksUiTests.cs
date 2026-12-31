@@ -57,8 +57,7 @@ public class AboutDialogLinksUiTests
         CopyAPageEscapeUiTests.Front(app);
         for (int press = 0; press < 16 && reached.Count < Links.Length; press++)
         {
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Thread.Sleep(150);
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
             string focused;
             try { focused = app.Window.Automation.FocusedElement()?.AutomationId ?? ""; } catch { focused = ""; }
             foreach (var (id, _) in Links)
