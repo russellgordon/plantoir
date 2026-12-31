@@ -10348,6 +10348,7 @@
       "settings" : "The app types the answers the teacher already chose: the script prints the line and reads the answer.",
       "sheet" : "The app has a sheet for it: the script prints the line and reads the answer the sheet sends. A question the app comes to settle before the run moves to nobody."
     },
+    "alreadyHeld" : "A row with `alreadyHeld` may be asked when the app holds its answer from a sheet the teacher has already filled in. The app then types it, once, and shows nothing. Asked again in the same run, or with nothing held, the teacher is asked. The script does not know the difference.",
     "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",
     "accountsFromSettings" : "With --accounts-from-settings the three account questions are never reached: shared-rules.json's deployTokens.partWay stops the run first, with exit code 1 and no line.",
     "neverAsked" : "wrangler's own questions have no row: deploy.py runs it with CI=1, under which it errors rather than asks.",
@@ -10453,7 +10454,8 @@
           "course"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Choose a password for these unit plans (8 to 64 characters)"
+        "asks" : "Choose a password for these unit plans (8 to 64 characters)",
+        "alreadyHeld" : "Typed in the same step as the username (shared-rules.json -> unitPlanning.share.usernameAndPassword)."
       },
       {
         "id" : "unitPlanLists",
@@ -10473,7 +10475,8 @@
         ],
         "facts" : [],
         "answeredBy" : "sheet",
-        "asks" : "First time setup... what is your last name? (letters only)"
+        "asks" : "First time setup... what is your last name? (letters only)",
+        "alreadyHeld" : "Typed in the website address sheet at Deploy, when none is saved (shared-rules.json -> websiteAddress.lastName)."
       },
       {
         "id" : "siteName",
@@ -10484,7 +10487,8 @@
           "suggested"
         ],
         "answeredBy" : "sheet",
-        "asks" : "Enter Netlify site name [<suggested>]"
+        "asks" : "Enter Netlify site name [<suggested>]",
+        "alreadyHeld" : "Chosen in the website address sheet at Deploy. With nothing held, the website on record was deleted at Netlify (shared-rules.json -> websiteAddress.duringADeploy)."
       },
       {
         "id" : "siteNameConflict",
