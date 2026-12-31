@@ -99,12 +99,12 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 
 When a deploy to Cloudflare Pages or Netlify has finished, Plantoir checks that the things on the website work. It opens pages out of sight, and only the ones that hold something that runs:
 
-- a diagram, a graph or a statistical plot;
+- a diagram Plantoir draws from text ([Flowcharts and other diagrams from text](page:diagrams-from-text)), or a graph students can move ([Diagrams and graphs](page:figures));
 - a GeoGebra sketch or a science simulation;
 - a self-check question or runnable code;
 - a YouTube or Vimeo video.
 
-On those pages it also looks for mathematics that did not show properly and for pictures that are missing. For runnable code, it makes sure that the language starts. It does not press Run.
+On those pages it also looks for mathematics that did not show properly and for pictures that are missing. A drawn diagram and a statistical plot are pictures made with the website, so they do not cause a page to be opened. For runnable code, it makes sure that the language starts. It does not press Run.
 
 The check shows under the website's address, with the page it has reached. The deploy is already finished, so {{control:websiteCheckCancelButton}} there stops only the check. At the end a line says how many pages were checked and how many problems were found. Each problem has a row in the section's {{control:problemsTab}} tab. See [The Problems tab](page:problems).
 

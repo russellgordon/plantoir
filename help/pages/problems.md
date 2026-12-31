@@ -106,6 +106,7 @@ The other kinds have no button:
 - {{control:problemsTabKindRunnableCode}}
 - {{control:problemsTabKindGeoGebraSketch}}
 - {{control:problemsTabKindScienceSimulation}}
+- {{control:problemsTabKindMusic}}
 - {{control:problemsTabKind3DModel}}
 - {{control:problemsTabKindFileTooLarge}}
 - {{control:problemsTabKindMathematics}}
@@ -126,9 +127,18 @@ Four kinds have more to say:
 
 ## Problems on the website
 
-After a deploy to Cloudflare Pages or Netlify, Plantoir checks the website. A row whose sentence says that something did not work on the website, or that a video did not load, comes from that check. So does a row about a line GeoGebra did not understand.
+After a deploy to Cloudflare Pages or Netlify, Plantoir checks the website. These rows can come from that check:
 
-Such a row can be about a sketch, a simulation, runnable code, a diagram or graph, a self-check question, mathematics, a picture or a video.
+| Kind | What the check found on the website |
+|---|---|
+| {{control:problemsTabKindGeoGebraSketch}} | A sketch did not open, or GeoGebra did not understand a line of it. |
+| {{control:problemsTabKindScienceSimulation}} | A simulation did not start. |
+| {{control:problemsTabKindRunnableCode}} | The language did not start, so its programs cannot run. |
+| {{control:problemsTabKindDiagramOrGraph}} | A diagram or a graph was not drawn. |
+| {{control:problemsTabKindSelfCheckQuestion}} | A question could not be answered. |
+| {{control:problemsTabKindMathematics}} | Some mathematics did not show properly. |
+| {{control:problemsTabKindPicture}} | A picture is missing. |
+| {{control:problemsTabKindVideo}} | A YouTube or Vimeo video did not load. |
 
 1. Hold the pointer over the row's {{control:problemsTabColumnProblem}} column and read what to do.
 2. Open the page on the website, and see whether the thing works there.
