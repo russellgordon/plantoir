@@ -25,7 +25,6 @@ public class DialogHelpPagesTests
         ["sheet: DeployingSettingsView's account help (CredentialRequestSheet)"] = "the same steps",
         ["sheet: SectionVerbSheet (.result after Undo Last Change)"] = "Edit > Undo took its place: no dialog",
         ["sheet: SectionScheduleCourseMissingView"] = "Class Dates opens only on a course that was read",
-        ["sheet: its credential sheet (#669)"] = "GitHub Pages is not built yet",
     };
 
     /// <summary>Each dialog, by words of its own beside the call, and the page it is given there.</summary>
@@ -171,6 +170,7 @@ public class DialogHelpPagesTests
     public void EveryRequestOfADeployOpensItsOwnPage()
     {
         foreach (CredentialRequest request in new[] { CredentialRequests.CloudflareToken, CredentialRequests.CloudflareAccountID, CredentialRequests.NetlifyToken,
+                                                      CredentialRequests.GitHubToken,
                                                       CredentialRequests.TeacherSurname, CredentialRequests.SiteName, CredentialRequests.SiteNameConflict,
                                                       CredentialRequests.RepositoryNameConflict })
         {

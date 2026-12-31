@@ -105,7 +105,8 @@ A deploy made from Plantoir is an action on the list. So is a scheduled deploy, 
 What the first step puts back depends on where the section deploys:
 
 - **Cloudflare Pages or Netlify.** Plantoir makes the earlier version of the website the one that is shown, at the same address. On Cloudflare Pages, a page that was taken away can still open at its own address for a time. Check the address yourself if it matters.
-- **A section's first deploy to Cloudflare Pages or Netlify.** There is no earlier website to go back to. The address stays, and it shows one page that says the class website is not available right now.
+- **GitHub Pages.** Plantoir sends the earlier website again, from the copy it keeps on this {{machine}}. A page that a browser already had open may go on showing the deploy you took back, for up to 10 minutes.
+- **A section's first deploy to Cloudflare Pages, Netlify or GitHub Pages.** There is no earlier website to go back to. The address stays, and it shows one page that says the class website is not available right now.
 - **A folder on this {{machine}}.** The files the deploy replaced are put back, and the files it added are taken away. After a first deploy, that leaves the folder without the website. If you copy the folder to another place, copy it again.
 
 {{menu:editRedo}} brings the website back to the deploy.

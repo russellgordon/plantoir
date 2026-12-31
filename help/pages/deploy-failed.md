@@ -26,6 +26,7 @@ keywords:
 - offline
 - Netlify
 - Cloudflare
+- GitHub
 - file too large
 description: What the sentence after a failed deploy means and what to do about it, and the reasons the Deploy button is greyed or not there.
 ---
@@ -72,6 +73,7 @@ These pages say where a token comes from:
 
 - [Put your site online with Cloudflare Pages](page:cloudflare)
 - [Set up Netlify](page:netlify)
+- [Deploy to GitHub Pages](page:github-pages)
 
 ## A missing front page
 

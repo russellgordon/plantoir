@@ -2354,7 +2354,7 @@
      ],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: its credential sheet (#669)"
+      "sheet: CredentialRequestSheet (githubToken)"
      ],
      "assistant": false,
      "needsPictures": true,

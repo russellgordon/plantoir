@@ -25,12 +25,14 @@ keywords:
 - Netlify
 - Cloudflare
 - Cloudfare
+- GitHub
+- GitHub token
 - connected
 - not set up
 - check again
-description: Add the token that lets Plantoir deploy to your Netlify or Cloudflare account, see whether it still works, change it, or remove it.
+description: Add the token that lets Plantoir deploy to your Netlify, Cloudflare or GitHub account, see whether it still works, change it, or remove it.
 ---
-A token is what lets Plantoir deploy to your Netlify or Cloudflare account. You add it once, in Plantoir's settings, and it is saved on this {{machine}}. This page says how to add a token, how to see whether it still works, and how to change or remove it.
+A token is what lets Plantoir deploy to your Netlify, Cloudflare or GitHub account. You add it once, in Plantoir's settings, and it is saved on this {{machine}}. This page says how to add a token, how to see whether it still works, and how to change or remove it.
 
 ## See your tokens
 
@@ -40,7 +42,7 @@ A token is what lets Plantoir deploy to your Netlify or Cloudflare account. You 
 {{picture:deploy-tokens-1}}
 alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages part and the Netlify part each have a Token row and a status line.
 
-The pane has a {{control:deployToCloudflarePages}} part and a {{control:deployTokensNetlifySection}} part. Each has a row named {{control:deployTokensTokenRow}}.
+The pane has three parts: {{control:deployToCloudflarePages}}, {{control:deployTokensNetlifySection}} and {{control:deployToGitHubPages}}. Each has a row named {{control:deployTokensTokenRow}}.
 
 - **With no token saved**, the row says none is there yet, and the part has one button, {{control:deployTokensAddToken}}.
 - **With a token saved**, the row shows dots in place of the token. The part has two buttons, {{control:deployTokensRemoveToken}} and {{control:deployTokensChangeToken}}. A status line under them says whether the token works.
@@ -49,7 +51,7 @@ Plantoir never shows a saved token.
 
 ## Add a token
 
-1. Make a token on the service's website. [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how.
+1. Make a token on the service's website. [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how. For GitHub, the link in the {{sheet}} of the next step opens the form for you: see [Deploy to GitHub Pages](page:github-pages).
 2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensAddToken}} in that service's part. A {{sheet}} opens with the steps for making a token, and a field.
 3. Paste the token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. The {{sheet}}'s Cancel button is greyed while it checks.
 4. When the token is accepted, it is saved and the {{sheet}} closes. The status line says the service is connected.
@@ -60,10 +62,10 @@ For Cloudflare Pages, paste your Account ID into the field above the token first
 
 ## Read the status line
 
-Plantoir checks both tokens when the pane opens. To check one again, press {{control:deployTokensCheckAgain}} at the end of its status line. The line says one of these things:
+Plantoir checks each saved token when the pane opens. To check one again, press {{control:deployTokensCheckAgain}} at the end of its status line. The line says one of these things:
 
 - **Connected.** The token is saved and the service accepts it.
-- **Connected, with an end date.** Cloudflare tells Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away, the line is marked as a warning and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token.
+- **Connected, with an end date.** Cloudflare tells Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away, the line is marked as a warning and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token. A GitHub token's end date is not shown either, and nothing warns ahead for it.
 - **The token is no longer accepted.** It was refused, has expired, or was turned off at the service. Change the token.
 - **The token cannot deploy to the Cloudflare account above.** The token belongs to another account, or lacks the permission it needs.
 - **The token could not be checked.** Plantoir could not reach the service. The token is still saved. Press {{control:deployTokensCheckAgain}} when this {{machine}} is online.
@@ -74,7 +76,7 @@ Plantoir remembers that a token was refused until you change it, or until the se
 
 ## Change a token
 
-1. Make a new token on the service's website.
+1. Make a new token on the service's website. For GitHub, the link in the {{sheet}} of the next step opens the form for you.
 2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} in that service's part. The same {{sheet}} opens.
 3. Paste the new token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. It then checks it against every class website this working folder has deployed.
 4. When the token is accepted, it is saved and the {{sheet}} closes.
@@ -83,7 +85,7 @@ When the new token is not saved, your old token stays as it was.
 
 ## A token that cannot reach your class websites
 
-A token belongs to one account. A token from a different account is a good token, but it cannot reach the websites your sections were deployed to with the old one. A deploy with it would make a new website at a new address, and the links your students have would stop working.
+A token belongs to one account. A token from a different account is a good token, but it cannot reach the websites your sections were deployed to with the old one. On Cloudflare Pages or Netlify, a deploy with it would make a new website at a new address. The links your students have would stop working. On GitHub Pages, a deploy with it stops, and makes no new website.
 
 So Plantoir asks before it saves such a token. The question's title says how many of your class websites the token cannot reach. Under it, the question lists those websites, says that students' links would stop working, and gives the likely cause.
 
@@ -99,6 +101,8 @@ alt: The question asked when a new token cannot reach some class websites, with 
 - **{{control:deployTokensKeepMyOldToken}}** changes nothing, and your old token stays. Pressing Escape chooses it too. The question opens with this button ready, so pressing Enter or the Space bar chooses it as well.
 - **{{control:deployTokensUseTheNewToken}}** saves the new token anyway. Choose it only when you mean those sections to go to new websites, for example because the old ones were deleted on purpose.
 {{/windows}}
+
+This is not so for GitHub Pages. A section already deployed there cannot be deployed with a token from another account.
 
 ## A website that could not be checked
 

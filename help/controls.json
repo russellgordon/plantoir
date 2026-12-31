@@ -5144,6 +5144,38 @@
     "say": "assist-wording#wording.menuNewDateColumn",
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
+  },
+  "deployToGitHubPages": {
+   "label": "GitHub Pages",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+   },
+   "windows": {
+    "label": "GitHub Pages",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
+  },
+  "addGitHubTokenSheetLink": {
+   "label": "Open GitHub’s token page, filled in",
+   "mac": {
+    "say": "app-rules#credentialRequests.requests[9].linkTitle"
+   },
+   "windows": {
+    "label": "Open GitHub’s token page, filled in",
+    "say": "app-rules#credentialRequests.requests[9].linkTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
+  },
+  "addGitHubTokenSheetTokenField": {
+   "label": "GitHub token",
+   "mac": {
+    "say": "app-rules#credentialRequests.requests[9].fieldLabel"
+   },
+   "windows": {
+    "label": "GitHub token",
+    "say": "app-rules#credentialRequests.requests[9].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   }
  },
  "keys": {}

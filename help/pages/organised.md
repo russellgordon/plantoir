@@ -50,7 +50,7 @@ A course has two kinds of page:
 
 A section is one class you teach the course to. If you teach the same course to two classes, the course has two sections.
 
-Each section gets a website of its own. On Cloudflare Pages or Netlify, each section's site has its own address. In a folder on this {{machine}}, each section's site has its own folder, named `section1`, `section2` and so on. [Your site's address](page:site-address) says how an address is made.
+Each section gets a website of its own. On Cloudflare Pages, Netlify or GitHub Pages, each section's site has its own address. In a folder on this {{machine}}, each section's site has its own folder, named `section1`, `section2` and so on. [Your site's address](page:site-address) says how an address is made.
 
 ## The sidebar
 
