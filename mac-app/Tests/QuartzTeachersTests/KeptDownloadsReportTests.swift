@@ -126,19 +126,115 @@ final class KeptDownloadsReportTests: XCTestCase {
     }
 
     /// The failure explanation's marker words are the contract's
-    /// (`keptDownloads.stop.markerWords`, `markerWordsAlso`, `explained`).
+    /// (`keptDownloads.stop.markerWords`, `markerWordsAlso`), and every
+    /// reason's first line carries both.
     func testTheStopsMarkerWordsAreTheContracts() throws {
         let stop: [String: Any] = try XCTUnwrap(kept["stop"] as? [String: Any])
         XCTAssertEqual(
             FailureExplainer.keptDownloadsStopMarkers,
             [try XCTUnwrap(stop["markerWords"] as? String), try XCTUnwrap(stop["markerWordsAlso"] as? String)]
         )
-        XCTAssertEqual(stop["explained"] as? String, FailureExplainer.keptDownloadsStopExplained)
         let first: [String: String] = try XCTUnwrap(stop["first"] as? [String: String])
         for (_, sentence) in first {
             for marker in FailureExplainer.keptDownloadsStopMarkers {
                 XCTAssertTrue(sentence.contains(marker), sentence)
             }
         }
+    }
+
+    /// Every form of the stop (ruling 325, 12a), for sounds and for science
+    /// simulations: the contract's sentences as short paragraphs, then the
+    /// table's headings, its rows and how many are left out.
+    func testEveryStopIsReadIntoItsParagraphsAndItsTable() throws {
+        let stop: [String: Any] = try XCTUnwrap(kept["stop"] as? [String: Any])
+        let kinds: [String: [String: Any]] = try XCTUnwrap(kept["kinds"] as? [String: [String: Any]])
+        let first: [String: String] = try XCTUnwrap(stop["first"] as? [String: String])
+        let cause: [String: String] = try XCTUnwrap(stop["cause"] as? [String: String])
+        let whatToDo: [String: String] = try XCTUnwrap(stop["whatToDo"] as? [String: String])
+        let most: Int = try XCTUnwrap(stop["listedAtMost"] as? Int)
+        var formsSeen: Set<String> = []
+        for testCase in try XCTUnwrap(stop["cases"] as? [[String: Any]]) {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let reason: String = try XCTUnwrap(testCase["reason"] as? String)
+            let kindName: String = try XCTUnwrap(testCase["kind"] as? String)
+            let kind: [String: Any] = try XCTUnwrap(kinds[kindName])
+            // A page that uses one thing twice has one row for it.
+            var missing: [[String: String]] = []
+            for item in try XCTUnwrap(testCase["missing"] as? [[String: String]]) {
+                if !missing.contains(item) {
+                    missing.append(item)
+                }
+            }
+            let lines: [String] = try XCTUnwrap(testCase["lines"] as? [String])
+            formsSeen.insert(kindName + " " + reason)
+
+            let output: String = "Building\n" + lines.joined(separator: "\n") + "\nPLANTOIR_DOWNLOADED: {}\nexit 1\n"
+            let read: KeptDownloadsStop = try XCTUnwrap(FailureExplainer.keptDownloadsStop(in: output), name)
+
+            var distinct: Set<String> = []
+            for item in missing {
+                distinct.insert(try XCTUnwrap(item["item"]))
+            }
+            let several: String = try XCTUnwrap(kind["several"] as? String)
+            var what: String = "\(distinct.count) " + several
+            if distinct.count == 1 {
+                what = try XCTUnwrap(kind["one"] as? String)
+            }
+            var expected: [String] = []
+            for template in [first[reason], cause[reason], whatToDo[reason]] {
+                guard let template else {
+                    continue
+                }
+                expected.append(
+                    template
+                        .replacingOccurrences(of: "{course}", with: try XCTUnwrap(testCase["course"] as? String))
+                        .replacingOccurrences(of: "{section}", with: "\(try XCTUnwrap(testCase["section"] as? Int))")
+                        .replacingOccurrences(of: "{what}", with: what)
+                        .replacingOccurrences(of: "{several}", with: several)
+                        .replacingOccurrences(of: "{source}", with: try XCTUnwrap(kind["source"] as? String))
+                )
+            }
+            XCTAssertEqual(read.paragraphs, expected, name)
+
+            XCTAssertEqual(read.rows.count, min(missing.count, most), name)
+            if missing.isEmpty {
+                XCTAssertEqual(read.itemHeading, "", name)
+                XCTAssertEqual(read.text, expected.joined(separator: "\n\n"), name)
+                continue
+            }
+            XCTAssertEqual(read.itemHeading, kind["column"] as? String, name)
+            XCTAssertEqual(read.pageHeading, stop["pageColumn"] as? String, name)
+            for row in read.rows where row.position < missing.count {
+                XCTAssertEqual(row.page, missing[row.position]["item"], name)
+            }
+            var leftOut: String = ""
+            if missing.count > most {
+                leftOut = try XCTUnwrap(stop["andMore"] as? String)
+                    .replacingOccurrences(of: "{count}", with: "\(missing.count - most)")
+            }
+            XCTAssertEqual(read.rowsNotListed, leftOut, name)
+        }
+        XCTAssertEqual(formsSeen.count, kinds.count * first.count, "every kind has a case for every reason")
+    }
+
+    /// The window draws the table from a run that ended this way, and shows
+    /// what the explanation says (ruling 190: a list of data is a table).
+    func testTheWindowDrawsTheTable() throws {
+        let stop: [String: Any] = try XCTUnwrap(kept["stop"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(stop["cases"] as? [[String: Any]])
+        let lines: [String] = try XCTUnwrap(cases.first?["lines"] as? [String])
+        let runner: ScriptRunner = ScriptRunner()
+        XCTAssertNil(runner.keptDownloadsStop)
+        runner.transcript.append(rawText: lines.joined(separator: "\n") + "\n")
+        let shown: KeptDownloadsStop = try XCTUnwrap(runner.keptDownloadsStop)
+        XCTAssertEqual(shown.text, runner.failureExplanation)
+        XCTAssertFalse(shown.rows.isEmpty)
+        XCTAssertTrue(
+            try GitHubPagesTests.source("Views/Console/TaskProgressView.swift").contains("KeptDownloadsStopView(stop: stop)")
+        )
+        XCTAssertTrue(
+            try GitHubPagesTests.source("Views/Console/KeptDownloadsStopView.swift")
+                .contains("rows: stop.rows, pageHeading: stop.itemHeading, saysHeading: stop.pageHeading")
+        )
     }
 }

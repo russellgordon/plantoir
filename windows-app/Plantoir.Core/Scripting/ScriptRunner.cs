@@ -1647,6 +1647,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     public GitHubPagesFailure? GitHubFilesTooLarge =>
         GitHubPagesFailures.Read(Transcript.RecentText(8000)) is { Files.Count: > 0 } failure ? failure : null;
 
+    /// <summary>
+    /// A build stopped for a sound or a science simulation that could not be
+    /// downloaded, for the table that lists them (#679, #936); null for any
+    /// other ending, and when another reason is the one being told.
+    /// </summary>
+    public KeptDownloadsStop? NotDownloaded =>
+        KeptDownloadsStops.Read(Transcript.RecentText(8000)) is { } stop && stop.Text == FailureExplanation ? stop : null;
+
     public bool LastRunSucceeded => LastExitCode == 0;
 
     // ---- Plumbing --------------------------------------------------------

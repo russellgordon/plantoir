@@ -6972,7 +6972,7 @@ def install_site_fonts(output_dir: Path, config_path: Path, course_dir: Path) ->
         site_fonts.install(output_dir, typography_in(config_path),
                            toolchain_paths.merged_output_root(course_dir) / site_fonts.CACHE_FOLDER)
     except Exception as error:
-        print(f"⚠️ Could not set up this website's fonts: {error}")
+        print(site_fonts.could_not_set_up(error))
 
 
 # The three lines Quartz v4.5.0's joinStyles writes the font variables with.

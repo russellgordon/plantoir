@@ -27,7 +27,9 @@ import {
   fontFaceRules,
   footerLeft,
   isCurriculumHeading,
+  isGenericTitle,
   isWideTable,
+  keyLetters,
   leftOffPaper,
   mayPrint,
   numberQuestions,
@@ -179,10 +181,9 @@ function stampRoles(settings: Settings) {
   const callouts = document.querySelectorAll(".center article blockquote.callout")
   for (const callout of callouts) {
     const element = callout as HTMLElement
-    // A self-check quiz's own [!answer] and [!explain] (#563) are neither an
-    // answer for the key nor something to unfold: on paper a quiz is its
-    // question only (ruling Q8), and quiz.scss and the handout's copy hide
-    // what it holds back.
+    // A self-check quiz's own [!answer] and [!explain] (#563) have no role of
+    // their own: ⌘P hides them (quiz.scss), and the handout's copy takes them
+    // to the answer key with their quiz (quizzesOnPaper, #511).
     if (element.parentElement?.closest(".plantoir-quiz")) {
       continue
     }
@@ -309,12 +310,18 @@ function listItemNumber(element: Element, article: Element): number | null {
   return (isNaN(start) ? 1 : start) + index
 }
 
-function nearestHeading(element: Element, article: Element): string | null {
-  let found: string | null = null
-  for (const heading of article.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-    const position = heading.compareDocumentPosition(element)
+// What an answer sits under: the nearest heading above it, or the open
+// question callout above or around it when that is nearer. `openQuestions`
+// holds those callouts as the numbered items they have become.
+function nearestAbove(element: Element, article: Element, openQuestions: Map<Element, number>): Element | null {
+  let found: Element | null = null
+  for (const above of article.querySelectorAll("h1, h2, h3, h4, h5, h6, .plantoir-question")) {
+    if (headingLevel(above) === 0 && !openQuestions.has(above)) {
+      continue
+    }
+    const position = above.compareDocumentPosition(element)
     if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
-      found = (heading.textContent ?? "").trim()
+      found = above
     }
   }
   return found
@@ -418,7 +425,12 @@ function questionItem(number: string, stem: Node[], extraClass: string): HTMLEle
     body.appendChild(node)
   }
   item.appendChild(body)
-  const first = body.firstElementChild
+  let first = body.firstElementChild
+  if (first && first.classList.contains("plantoir-quiz")) {
+    // A quiz straight under its question's heading: the number goes in the
+    // quiz's own first line.
+    first = first.firstElementChild
+  }
   if (first && /^(P|H[1-6])$/.test(first.tagName)) {
     first.insertBefore(numberSpan(number), first.firstChild)
   } else if (first && first.classList.contains("plantoir-parts") && first.firstElementChild) {
@@ -464,26 +476,103 @@ function paragraphOf(text: string): HTMLElement {
   return paragraph
 }
 
-// A quiz in the handout's copy: its answer, explanation, buttons, feedback
-// and marks removed, its choices back in Markdown order, and every box and
-// blank drawn empty (a copy keeps what a student ticked or typed).
-function questionsOnlyQuizzes(article: HTMLElement) {
-  for (const held of article.querySelectorAll(
-    ".plantoir-quiz-answer, .plantoir-quiz-explain, .plantoir-quiz-actions, .plantoir-quiz-feedback, " +
-      ".plantoir-quiz-mark, .plantoir-quiz-badge, .plantoir-quiz-not-ready, .plantoir-quiz-hint, .plantoir-quiz-score",
-  )) {
-    held.remove()
-  }
-  for (const quiz of Array.from(article.querySelectorAll<HTMLElement>(".plantoir-quiz"))) {
-    const multiple = quiz.dataset.quizKind === "multiple"
-    for (const fieldset of quiz.querySelectorAll(".plantoir-quiz-choices")) {
-      const choices = Array.from(fieldset.querySelectorAll<HTMLElement>(":scope > .plantoir-quiz-choice"))
-      choices.sort((a, b) => Number(a.dataset.choice ?? 0) - Number(b.dataset.choice ?? 0))
-      for (const choice of choices) {
-        fieldset.appendChild(choice)
-      }
+// What a quiz's choice says, without its box: the words beside the box, then
+// whatever follows them (a graph, a picture, code). A copy, for the key.
+function choiceSays(choice: Element): Node[] {
+  const says: Node[] = []
+  const text = choice.querySelector(".plantoir-quiz-choice-text")
+  if (text) {
+    const line = document.createElement("p")
+    for (const node of text.childNodes) {
+      line.appendChild(node.cloneNode(true))
     }
-    for (const input of Array.from(quiz.querySelectorAll<HTMLInputElement>("input"))) {
+    says.push(line)
+  }
+  for (const node of choice.querySelector(":scope > .plantoir-quiz-choice-more")?.childNodes ?? []) {
+    says.push(node.cloneNode(true))
+  }
+  return says
+}
+
+// A quiz's right choices, lettered (ruling 313.8).
+function rightChoices(quiz: HTMLElement, choices: HTMLElement[], words: Record<string, string>): HTMLElement | null {
+  let correct: number[] = []
+  try {
+    correct = (JSON.parse(quiz.dataset.quiz ?? "{}") as { correct?: number[] }).correct ?? []
+  } catch {
+    return null
+  }
+  const letters = keyLetters(correct)
+  const parts: Array<{ letter: string; body: Node[]; source: Element }> = []
+  choices.forEach((choice, index) => {
+    if (!correct.includes(index)) {
+      return
+    }
+    const body = choiceSays(choice)
+    const source = document.createElement("div")
+    for (const node of body) {
+      source.appendChild(node.cloneNode(true))
+    }
+    parts.push({ letter: letters[parts.length], body, source })
+  })
+  return parts.length > 0 ? partsGrid(parts, words) : null
+}
+
+// A quiz's explanation, for under its answer: opened, and alone. Its title,
+// "Why" say, is never printed (ruling 325, printablePages.quizzes).
+function explanationOf(quiz: HTMLElement): Node[] {
+  const explanation: Node[] = []
+  for (const callout of quiz.querySelectorAll<HTMLElement>(".plantoir-quiz-explain > .callout")) {
+    for (const inner of callout.querySelectorAll<HTMLElement>(".callout")) {
+      unfold(inner)
+    }
+    explanation.push(...contentsOf(callout))
+  }
+  return explanation
+}
+
+// A callout's title as it is set, its formulas and blanks included, out of
+// the paragraph Quartz puts it in.
+function titleNodes(callout: Element): Node[] {
+  const inner = callout.querySelector(":scope > .callout-title .callout-title-inner")
+  const paragraph = inner?.querySelector(":scope > p")
+  const holder = paragraph ?? inner
+  return holder ? Array.from(holder.childNodes) : []
+}
+
+// The quizzes in the handout's copy (#511, printablePages.quizzes): each
+// one's answer and explanation taken out for the answer key, its buttons,
+// feedback and marks removed, its choices back in Markdown order and lettered,
+// and every box and blank drawn empty (a copy keeps what a student ticked or
+// typed). Returns what the key says for each quiz that can be checked.
+function quizzesOnPaper(article: HTMLElement, words: Record<string, string>): Map<Element, Node[]> {
+  const keys: Map<Element, Node[]> = new Map()
+  for (const quiz of Array.from(article.querySelectorAll<HTMLElement>(".plantoir-quiz"))) {
+    const kind = quiz.dataset.quizKind ?? ""
+    const choices = Array.from(
+      quiz.querySelectorAll<HTMLElement>(".plantoir-quiz-choices > .plantoir-quiz-choice"),
+    )
+    choices.sort((a, b) => Number(a.dataset.choice ?? 0) - Number(b.dataset.choice ?? 0))
+    if (quiz.dataset.quiz !== undefined) {
+      const says: Node[] = []
+      const right = rightChoices(quiz, choices, words)
+      if (right !== null) {
+        says.push(right)
+      }
+      for (const answer of quiz.querySelectorAll(".plantoir-quiz-answer")) {
+        says.push(...Array.from(answer.childNodes))
+      }
+      says.push(...explanationOf(quiz))
+      keys.set(quiz, says)
+    }
+    choices.forEach((choice, index) => {
+      choice.parentElement?.appendChild(choice)
+      const mark = document.createElement("span")
+      mark.className = "plantoir-quiz-paper-letter"
+      mark.textContent = fill(words.partMark, { part: partLetter(index + 1) }) + " "
+      choice.querySelector(".plantoir-quiz-choice-text")?.before(mark)
+    })
+    for (const input of Array.from(quiz.querySelectorAll<HTMLInputElement>("input.plantoir-quiz-input, input.plantoir-quiz-blank"))) {
       const drawn = document.createElement("span")
       if (input.classList.contains("plantoir-quiz-blank")) {
         drawn.className = "plantoir-quiz-paper-blank"
@@ -491,7 +580,7 @@ function questionsOnlyQuizzes(article: HTMLElement) {
         drawn.textContent = "\u00a0"
       } else {
         drawn.className = "plantoir-quiz-paper-box"
-        drawn.textContent = multiple ? "□ " : "○ "
+        drawn.textContent = kind === "multiple" ? "□ " : "○ "
       }
       input.replaceWith(drawn)
     }
@@ -500,6 +589,47 @@ function questionsOnlyQuizzes(article: HTMLElement) {
     }
     unfold(quiz)
   }
+  for (const held of article.querySelectorAll(
+    ".plantoir-quiz-answer, .plantoir-quiz-explain, .plantoir-quiz-actions, .plantoir-quiz-feedback, " +
+      ".plantoir-quiz-mark, .plantoir-quiz-badge, .plantoir-quiz-not-ready, .plantoir-quiz-hint, .plantoir-quiz-score",
+  )) {
+    held.remove()
+  }
+  return keys
+}
+
+// A quiz's question as it prints: its title, unless that is only the site's
+// default for the kind or a question label (the number says it), then the
+// rest of the question and its lettered choices.
+function quizStem(quiz: Element, words: Record<string, string>): Node[] {
+  const stem: Node[] = []
+  const title = titleOf(quiz)
+  const says = titleNodes(quiz)
+  const blankInIt = quiz.querySelector(":scope > .callout-title .plantoir-quiz-paper-blank") !== null
+  if (
+    blankInIt ||
+    (!isGenericTitle(title, "quiz", []) && questionNumber(title, words.questionLabel) === null)
+  ) {
+    const line = document.createElement("p")
+    for (const node of says) {
+      line.appendChild(node)
+    }
+    stem.push(line)
+  }
+  stem.push(...contentsOf(quiz))
+  // The words before the choices stay on their page with them.
+  let before: Element | null = null
+  for (const node of stem) {
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      continue
+    }
+    const element = node as Element
+    if (element.classList.contains("plantoir-quiz-choices")) {
+      before?.classList.add("plantoir-keep-with-next")
+    }
+    before = element
+  }
+  return stem
 }
 
 // The handout, built from a copy of the article. Nothing on the page itself
@@ -527,22 +657,35 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
   for (const element of article.querySelectorAll(`[${CURRICULUM}]`)) {
     element.remove()
   }
-  // Self-check quizzes (#563): the question only, in Markdown order, with
-  // empty boxes - nothing the quiz holds back and nothing a student chose
-  // (ruling Q8; the answer key is #511's).
-  questionsOnlyQuizzes(article)
+  // Self-check quizzes (#563, #511): what each one's key says, taken out
+  // before anything is numbered, so a heading or a question inside an
+  // explanation is never a question of the page's.
+  const quizKeys = quizzesOnPaper(article, words)
 
   // The questions, in page order (questionItems): headings that are question
-  // labels, and question callouts that are not inside an answer or a list.
+  // labels, self-check quizzes (ruling 313.7), and question callouts that are
+  // not inside an answer or a list.
   const questions: Element[] = []
   const questionTitles: string[] = []
+  // Each question that is a quiz straight under its question's own heading.
+  const straightUnder: boolean[] = []
   for (const element of article.querySelectorAll(
-    "h1, h2, h3, h4, h5, h6, blockquote.callout[data-callout='question']",
+    "h1, h2, h3, h4, h5, h6, blockquote.callout[data-callout='question'], blockquote.plantoir-quiz",
   )) {
     if (headingLevel(element) > 0) {
       if (questionNumber(element.textContent ?? "", words.questionLabel) !== null) {
         questions.push(element)
         questionTitles.push((element.textContent ?? "").trim())
+        straightUnder.push(false)
+      }
+      continue
+    }
+    if (element.classList.contains("plantoir-quiz")) {
+      if (!element.parentElement?.closest("blockquote.callout") && !element.closest("li")) {
+        const above = element.previousElementSibling
+        questions.push(element)
+        questionTitles.push(cleanTitle(titleOf(element)))
+        straightUnder.push(above !== null && headingLevel(above) > 0 && questions.includes(above))
       }
       continue
     }
@@ -554,20 +697,43 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     ) {
       questions.push(element)
       questionTitles.push(cleanTitle(titleOf(element)))
+      straightUnder.push(false)
     }
   }
-  const numbers = numberQuestions(questionTitles, words.questionLabel)
+  const numbers = numberQuestions(questionTitles, straightUnder)
   const numberOf: Map<Element, number> = new Map()
   questions.forEach((element, index) => numberOf.set(element, numbers[index]))
 
   // The answers, lifted out with where they belong (labels).
   const entries: Entry[] = []
+  const openQuestions: Map<Element, number> = new Map()
   let answerNumber = 0
   for (const node of Array.from(article.querySelectorAll("blockquote.callout"))) {
     const callout = node as HTMLElement
     unfold(callout)
-    // A quiz prints as it stands after questionsOnlyQuizzes: its title keeps
-    // its formulas and blanks, which setTitle would flatten to text (#563).
+    // A quiz is a numbered question, and what its key says goes with the
+    // page's other answers (rulings 313.7 and 313.8). Its title keeps its
+    // formulas and blanks, which setTitle would flatten to text (#563).
+    const quizNumber = callout.classList.contains("plantoir-quiz") ? numberOf.get(callout) : undefined
+    if (quizNumber !== undefined) {
+      const label = fill(words.numberLabel, { n: quizNumber })
+      const says = quizKeys.get(callout)
+      if (says !== undefined && says.length > 0) {
+        entries.push({ label, question: quizNumber, part: null, body: says })
+      }
+      const stem = quizStem(callout, words)
+      if (straightUnder[questions.indexOf(callout)]) {
+        const inPlace = document.createElement("div")
+        inPlace.className = "plantoir-quiz"
+        for (const node of stem) {
+          inPlace.appendChild(node)
+        }
+        callout.replaceWith(inPlace)
+      } else {
+        callout.replaceWith(questionItem(label, stem, "plantoir-quiz"))
+      }
+      continue
+    }
     if (callout.closest(".plantoir-quiz")) {
       continue
     }
@@ -580,11 +746,14 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     const calloutRole = callout.dataset.plantoirRole
     if (calloutRole === "answer") {
       answerNumber += 1
+      const above = nearestAbove(callout, article, openQuestions)
+      const openQuestion = above !== null ? (openQuestions.get(above) ?? null) : null
       const place = answerPlace(
         titleText,
         callout.getAttribute("data-callout") ?? "",
         listItemNumber(callout, article),
-        nearestHeading(callout, article),
+        above !== null && openQuestion === null ? (above.textContent ?? "").trim() : null,
+        above !== null ? (openQuestion ?? numberOf.get(above) ?? null) : null,
         answerNumber,
         words,
         settings.answerTitleWords,
@@ -624,14 +793,16 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
         for (const child of contentsOf(callout)) {
           stem.push(child)
         }
-        callout.replaceWith(questionItem(fill(words.numberLabel, { n: number }), stem, ""))
+        const item = questionItem(fill(words.numberLabel, { n: number }), stem, "")
+        callout.replaceWith(item)
+        openQuestions.set(item, number)
       } else if (boxedOnPaper(callout.getAttribute("data-callout") ?? "")) {
         callout.classList.add("plantoir-boxed")
       }
     }
   }
 
-  // Question headings become numbered items: the heading's number, and what
+  // Question headings become numbered items: the question's number, and what
   // follows it up to the next heading of the same or a higher level.
   for (const heading of questions) {
     const level = headingLevel(heading)
@@ -659,7 +830,8 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     const number = fill(words.numberLabel, { n: numberOf.get(heading) ?? 0 })
     heading.replaceWith(questionItem(number, stem, ""))
   }
-  for (const stem of article.querySelectorAll(".plantoir-question > .plantoir-stem")) {
+  // Only a quiz's choices are lettered, never a list in its own question.
+  for (const stem of article.querySelectorAll(".plantoir-question:not(.plantoir-quiz) > .plantoir-stem")) {
     letterTheParts(stem, words)
   }
 
@@ -1523,10 +1695,11 @@ document.addEventListener("nav", () => {
   if (box) {
     const menu = box.querySelector("details.plantoir-print-menu-box") as HTMLDetailsElement | null
     // A page with no answers offers questions only: the other two would print
-    // a title alone (printablePages.modes.menu, #499 plan review N5).
+    // a title alone (printablePages.modes.menu, #499 plan review N5). A quiz
+    // that can be checked is an answer (ruling 313.9).
     const hasAnswers =
       document.querySelector(
-        '.center article blockquote.callout[data-plantoir-role="answer"], .center article blockquote.callout[data-plantoir-role="question"]',
+        '.center article blockquote.callout[data-plantoir-role="answer"], .center article blockquote.callout[data-plantoir-role="question"], .center article .plantoir-quiz[data-quiz]',
       ) !== null
     if (!hasAnswers) {
       for (const button of box.querySelectorAll(

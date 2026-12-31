@@ -603,7 +603,9 @@ async function connect(chunk) {
         }
       }
       if (mode !== "questionsOnly") {
-        for (const number of ["2.", "3.", "5.", "a)", "b)"]) {
+        // Counted, not typed (ruling 325): the self-check after Question 2 is 3,
+        // so Question 3 prints as 4 and Question 5 as 6.
+        for (const number of ["2.", "3.", "4.", "6.", "a)", "b)"]) {
           if (!printed.numbers.includes(number)) here.push(`the answers have no ${number}`)
         }
       }

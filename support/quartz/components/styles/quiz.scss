@@ -259,7 +259,7 @@
 }
 
 // The handout's copy draws each blank as a span (print.inline.ts,
-// questionsOnlyQuizzes), which exists only on paper. It gets the same room
+// quizzesOnPaper), which exists only on paper. It gets the same room
 // above it as a blank printed from ⌘P (#733, below). Outside @media print so
 // the print layout, which reads this stylesheet itself, applies it whichever
 // way the handout is laid out.
@@ -269,7 +269,8 @@
   vertical-align: baseline;
 }
 
-// On paper (ruling Q8): the question only. Nothing a student did, and no
+// Under ⌘P, and on a page that is not printable: the question only (a
+// printable page's handout has its answer key, print.inline.ts, #511). Nothing a student did, and no
 // answer, reaches the paper; choices are drawn as empty boxes.
 @media print {
   .plantoir-quiz {

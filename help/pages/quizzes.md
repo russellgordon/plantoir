@@ -93,7 +93,11 @@ Preview the section, answer each question, and press {{control:quizCheck}}. If a
 
 ## On paper
 
-On a printed page, a quiz prints its question only.
+On a page marked as printable, the {{control:printButton}} button treats each quiz as one of the page's questions. It gives the quiz a number and puts a letter beside each choice. {{control:printAnswersOnly}} and {{control:printBoth}} print the answer under the same number, with your explanation below it.
+
+Anyone who can open the page can print the answers, students included. See [A handout that prints](page:printing).
+
+Any other page prints a quiz as its question only. So does your web browser's own Print command, on every page.
 
 ## If it does not work
 
