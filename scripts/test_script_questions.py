@@ -23,8 +23,11 @@ import io
 import json
 import os
 import re
+import select
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -376,7 +379,15 @@ class ALauncherRunByTheAppNamesItsQuestion(unittest.TestCase):
         os.close(theirs)
         shown = b""
         waiting = dict(answers)
+        # Words that never come must fail the test, never hold it for ever.
+        limit = 20
+        ran_out = False
+        end = time.monotonic() + limit
         while True:
+            if not select.select([ours], [], [], max(0, end - time.monotonic()))[0]:
+                ran_out = True
+                os.killpg(process.pid, signal.SIGKILL)
+                break
             try:
                 chunk = os.read(ours, 65536)
             except OSError:
@@ -389,6 +400,9 @@ class ALauncherRunByTheAppNamesItsQuestion(unittest.TestCase):
                     os.write(ours, waiting.pop(words))
         process.wait()
         os.close(ours)
+        if ran_out:
+            self.fail(f"the questions still waited after {limit} seconds; not seen: "
+                      f"{[words.decode() for words in waiting]}; shown: {shown.decode('utf-8', 'replace')!r}")
         said = shown.decode("utf-8")
         return said, "echo" in said.replace(";", " ").split()
 

@@ -145,7 +145,14 @@ final class PlanShareAnswersTests: XCTestCase {
     /// Ends a launcher that waits for an answer: nothing in it holds off an end.
     private func stop(_ runner: ScriptRunner) async {
         runner.stopByUser()
-        _ = await runner.waitUntilFinished()
+        let limit: Date = Date().addingTimeInterval(20)
+        while runner.isRunning {
+            if Date() > limit {
+                XCTFail("the launcher did not end when it was stopped, at: \(runner.transcript.currentLine)")
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     private func end(_ planRunner: PlanShareRunner, line: UInt = #line) async {
@@ -435,6 +442,15 @@ final class PlanShareAnswersTests: XCTestCase {
         planRunner.sendTheUsernameAndPassword()
         await end(planRunner)
         XCTAssertFalse(planRunner.runner.holdsAnAnswer(toQuestionNamed: NamedQuestion.unitPlanPassword))
+
+        // Try Again shows the username as it was, and an empty password.
+        planRunner.tryAgain()
+        try await waitFor("the step again") { planRunner.step == .usernameAndPassword }
+        XCTAssertEqual(planRunner.typedUsername, "science")
+        XCTAssertEqual(planRunner.typedPassword, "")
+        planRunner.cancelAtAQuestion()
+        XCTAssertEqual(planRunner.typedUsername, "", "the sheet has closed")
+        await end(planRunner)
     }
 
     /// Asked for again, the step opens again: an answer is typed once.

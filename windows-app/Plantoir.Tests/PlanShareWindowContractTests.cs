@@ -389,7 +389,8 @@ public sealed class PlanShareWindowContractTests : IDisposable
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
     [InlineData("", false)]
     [InlineData("two words", false)]
-    [InlineData("planner\n", false)]
+    [InlineData("planner\n", true)]     // the ends are dropped before it is judged and sent
+    [InlineData(" planner ", true)]
     [InlineData("élan", false)]
     public void AUsernameFitsTheContractsPattern(string typed, bool canBeUsed)
     {

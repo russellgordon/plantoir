@@ -68,6 +68,8 @@ public sealed class PlanShareDialogStepTests
         int sends = step.IndexOf("_share.AnswerTheUsernameAndPassword(typedName, typedPassword);", StringComparison.Ordinal);
         Assert.True(forgets > 0 && forgets < sends, $"{forgets}, {sends}");
         Assert.Contains("_password = \"\";", Method(dialog, "private void ForgetWhatWasTyped()"));
+        Assert.Contains("typedName = PlanUsernameAndPassword.UsernameToSend(username.Text), typedPassword = password.Password;", step);
+        Assert.Equal("planner", PlanUsernameAndPassword.UsernameToSend(" planner "));
         Assert.DoesNotContain("Trim()", step);
     }
 
@@ -242,6 +244,12 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
         Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
     }
+
+    /// <summary><c>oneSheet.failed</c>: the teacher's choices are kept, the last name among them.</summary>
+    [Fact]
+    public void TryAgainUsesTheLastNameGivenBefore() =>
+        Assert.Contains("_share.PressAgain(_share.Work!, choice, _includesAnswerKeys);",
+            Method(AppSource("Views", "PlanShareDialog.cs"), "private void StartAgain(PlanShareChoice choice)"));
 
     /// <summary><c>oneSheet.failed.noKnownCause</c>: what to do is drawn, a line each, only when there is no why, and read out with the rest.</summary>
     [Fact]

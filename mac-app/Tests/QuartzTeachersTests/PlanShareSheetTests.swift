@@ -160,6 +160,25 @@ final class PlanShareSheetTests: XCTestCase {
         screen.window.attachedSheet?.layoutIfNeeded()
     }
 
+    /// A step too tall for the sheet runs over it at both ends, up into the
+    /// room over the title and down into the room under the buttons, and the
+    /// sheet does not grow. (The content view's own fitting size is always
+    /// nothing here, so it cannot say.)
+    private func assertTheStepFits(downTo button: String, on screen: ScreenUnderTest, line: UInt = #line) throws {
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: screen.window.title)
+        var sheetFrame: CGRect = CGRect.null
+        for element in tree.elements {
+            if element.role == "AXSheet" {
+                sheetFrame = element.frame
+            }
+        }
+        XCTAssertFalse(sheetFrame.isNull, "no sheet", line: line)
+        let title: CGRect = try XCTUnwrap(tree.elements(identifiedAs: "planShareSheetTitle").first, line: line).frame
+        let lowest: CGRect = try XCTUnwrap(tree.elements(identifiedAs: button).first, line: line).frame
+        XCTAssertGreaterThanOrEqual(title.minY - sheetFrame.minY, 16, "the step runs over the top of the sheet", line: line)
+        XCTAssertGreaterThanOrEqual(sheetFrame.maxY - lowest.maxY, 16, "the step runs over the foot of the sheet", line: line)
+    }
+
     /// A control that this step draws and no other step does.
     private func controlOnlyOn(_ step: PlanShareSheetStep) -> String {
         switch step {
@@ -477,7 +496,12 @@ final class PlanShareSheetTests: XCTestCase {
         screen.wait("Continue is grey") { return isDrawn("planShareCredentialContinue", enabled: false, on: screen) }
         planRunner.typedUsername = "science"
         planRunner.typedPassword = "seven77"
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        // Both boxes are drawn from what is typed, in one drawing with Continue.
+        screen.wait("what is typed is drawn") {
+            let boxes: [AccessibilityTree.Element] = AccessibilityTree(ofWindowTitled: screen.window.title)
+                .elements(identifiedAs: "planShareUsernameField")
+            return boxes.first?.value == "science"
+        }
         XCTAssertTrue(isDrawn("planShareCredentialContinue", enabled: false, on: screen), "a password of seven")
         planRunner.typedPassword = " quiet river 9 "
         // A line of output takes the step away; what was typed stays.
@@ -494,8 +518,7 @@ final class PlanShareSheetTests: XCTestCase {
         XCTAssertEqual(answers(), "given science  quiet river 9 \n")
         assertOneSheet(sheet, on: screen, "the files")
         XCTAssertEqual(try XCTUnwrap(sheet).frame.size, size, "the sheet changed size between its steps")
-        let content: NSView = try XCTUnwrap(sheet?.contentView)
-        XCTAssertLessThanOrEqual(content.fittingSize.height, content.frame.height, "the files do not fit the sheet, so its title moves")
+        try assertTheStepFits(downTo: "planShareListsShare", on: screen)
         let tables: PlanShareTablesModel = try XCTUnwrap(planRunner.runner.planShareTables)
         tables.selection[.notShared] = ["u/Notes.pdf"]
         screen.wait("the file can be moved") { return isDrawn("planShareMoveToShared", enabled: true, on: screen) }
@@ -631,8 +654,7 @@ final class PlanShareSheetTests: XCTestCase {
             AccessibilityTree(ofWindowTitled: screen.window.title).described().contains(PlanShareAnswersWording.passwordNote),
             "its words take the note's place"
         )
-        let content: NSView = try XCTUnwrap(screen.window.attachedSheet?.contentView)
-        XCTAssertLessThanOrEqual(content.fittingSize.height, content.frame.height, "the step does not fit the sheet")
+        try assertTheStepFits(downTo: "planShareCredentialContinue", on: screen)
         XCTAssertEqual(try XCTUnwrap(screen.window.attachedSheet).frame.size, size, "the sheet grew to fit the step")
         try pressEscape(on: screen)
         screen.wait("the sheet closes") { return screen.window.attachedSheet == nil }

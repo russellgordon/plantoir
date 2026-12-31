@@ -203,6 +203,9 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>What was pressed, while it waits for the last name; null when nothing does.</summary>
     private (PlanShareWork Work, PlanShareChoice Choice, bool IncludesAnswerKeys)? _pressed;
 
+    /// <summary>The last name given for a share, for Try Again; <c>share_plan.py</c> is what saves it.</summary>
+    private string? _lastNameGiven;
+
     private bool _isForAQuit;
     private bool _beginsAgainForTheQuit;
     private Task _settled = Task.CompletedTask;
@@ -316,6 +319,13 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         if (!PlanLastNameStep.IsOwed(work, choice)) return Start(work, choice, includeAnswerKeys);
         CourseWasBusy = false;
         if (IsUnderWay || Runner.IsRunning || QuitGoingAhead.Shared.HasGoneAhead) return false;
+        // A share that would be refused asks nothing. Only a look: nothing is held until it starts.
+        if (CourseActivity.HasPlanWork(work.WorkingFolder, work.CourseCode)
+            || WorkLease.InTheWay(WorkLease.Asker.ABuild, work.WorkingFolder, work.CourseCode, claim: null) is not null)
+        {
+            CourseWasBusy = true;
+            return false;
+        }
         Work = work;
         Choice = choice;
         Ending = null;
@@ -326,11 +336,22 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>
+    /// Try Again: the same thing with the teacher's choices kept
+    /// (<c>oneSheet.failed</c>), so a last name given already is used again and
+    /// not asked for.
+    /// </summary>
+    public bool PressAgain(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys) =>
+        _lastNameGiven is { } lastName && PlanLastNameStep.IsOwed(work, choice)
+            ? Start(work, choice, includeAnswerKeys, lastName)
+            : Press(work, choice, includeAnswerKeys);
+
     /// <summary>Starts what was pressed. The script saves the last name when it asks for it; the app never does.</summary>
     public bool StartWithTheLastName(string lastName)
     {
         if (_pressed is not { } pressed) return false;
         _pressed = null;
+        _lastNameGiven = lastName;
         return Start(pressed.Work, pressed.Choice, pressed.IncludesAnswerKeys, lastName);
     }
 

@@ -422,6 +422,9 @@ final class PlanShareRunner {
         self.year = year
         wasSharedBefore = PlanShareRunner.isShared(course: course, year: year)
         forgetTheLastRun()
+        if !isTheSameAgain {
+            typedUsername = ""
+        }
         isTheSizeOfTheFiles = isAShare
         isShowingSheet = true
         // The tables write the teacher's choices into this course's marker,
@@ -528,7 +531,7 @@ final class PlanShareRunner {
     }
 
     /// Runs a choice for the course and year of the last run: Share Again
-    /// and Try Again, which asks nothing a second time (#1087, ruling 187).
+    /// and Try Again, which keeps the teacher's choices (oneSheet.failed).
     func startAgain(
         _ choice: PlanSharing.Choice, warns: Bool = false, keeping keptPlaces: [String: PlanShareTable] = [:]
     ) {
@@ -597,10 +600,10 @@ final class PlanShareRunner {
     }
 
     /// Lets go of what was typed for this run, wherever it is: a password is
-    /// kept no longer than the run needs it.
+    /// kept no longer than the run needs it. The username stays for Try Again,
+    /// until the sheet closes.
     private func forgetWhatWasTyped() {
         typedAnswer = ""
-        typedUsername = ""
         typedPassword = ""
         runner.forgetTheAnswersAlreadyGiven()
     }
@@ -690,6 +693,7 @@ final class PlanShareRunner {
             endedWithNothingToTell = true
         }
         isShowingSheet = false
+        typedUsername = ""
         isAskingAboutNewPassword = false
         couldNotStart = nil
     }
@@ -700,6 +704,7 @@ final class PlanShareRunner {
         endedWithNothingToTell = true
         couldNotStart = nil
         isShowingSheet = false
+        typedUsername = ""
     }
 
     /// Whether the year's plans are shared now: an address, and neither a

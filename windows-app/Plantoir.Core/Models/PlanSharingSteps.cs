@@ -27,7 +27,10 @@ public static class PlanUsernameAndPassword
 
     // MARK: - Functions
 
-    public static bool UsernameCanBeUsed(string typed) => UsernameRule.IsMatch(typed);
+    /// <summary>The username that is sent: spaces picked up at either end of a paste are not part of it.</summary>
+    public static string UsernameToSend(string typed) => typed.Trim();
+
+    public static bool UsernameCanBeUsed(string typed) => UsernameRule.IsMatch(UsernameToSend(typed));
 
     public static bool CanContinue(string username, string password) =>
         UsernameCanBeUsed(username) && PlanPasswordCheck.CanBeUsed(password);

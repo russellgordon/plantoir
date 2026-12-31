@@ -323,7 +323,7 @@ public sealed class PlanShareDialog
         _tablesView = null;
         _asksWithoutPassword = false;
         ForgetWhatWasTyped();
-        _share.Press(_share.Work!, choice, _includesAnswerKeys);
+        _share.PressAgain(_share.Work!, choice, _includesAnswerKeys);
         ShowWhatStarted();
     }
 
@@ -477,7 +477,7 @@ public sealed class PlanShareDialog
         _passwordBox = password;
         _primary = () =>
         {
-            string typedName = username.Text, typedPassword = password.Password;
+            string typedName = PlanUsernameAndPassword.UsernameToSend(username.Text), typedPassword = password.Password;
             _username = typedName;
             ForgetWhatWasTyped();
             _share.AnswerTheUsernameAndPassword(typedName, typedPassword);

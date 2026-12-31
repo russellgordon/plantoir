@@ -311,6 +311,27 @@ public sealed class PlanShareRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task TryAgainTypesTheLastNameGivenBeforeAndDoesNotAsk()
+    {
+        WriteTheLauncher("Write-Host 'PLANTOIR_QUESTION: teacherSurname {}'\n" +
+            "$name = Read-Host 'First time setup... what is your last name? (letters only)'\nWrite-Shared 'taken.txt' 'Append' $name\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            List<string> asked = Asked(runner);
+            Assert.True(runner.Press(_work, PlanShareChoice.ShareOpen, includeAnswerKeys: false));
+            Assert.True(runner.StartWithTheLastName("Quillfeather"));
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 0, "the end of the first share");
+            Assert.Equal(PlanShareEnding.Failed, runner.Ending);
+
+            Assert.True(runner.PressAgain(_work, PlanShareChoice.ShareOpen, includeAnswerKeys: false));
+            Assert.False(runner.AsksForTheLastName, "the last name is asked for a second time");
+            await Until(() => runner.Settled.IsCompleted || asked.Count > 0, "the end of the second share");
+            Assert.Empty(asked);
+        });
+        Assert.Equal("Quillfeather\r\nQuillfeather\r\n", Taken());
+    }
+
+    [Fact]
     public async Task CancelOnTheLastNameLeavesNothingStarted()
     {
         WriteTheLauncher("exit 0\n");
@@ -978,6 +999,10 @@ public sealed class PlanShareRunnerTests : IDisposable
                     Assert.False(runner.Start(_work, PlanShareChoice.ShareProtected, false));
                     Assert.True(runner.CourseWasBusy);
                     Assert.False(runner.IsUnderWay);
+                    // Said before the last name is asked for, not after it.
+                    Assert.False(runner.Press(_work, PlanShareChoice.ShareOpen, false));
+                    Assert.True(runner.CourseWasBusy);
+                    Assert.False(runner.AsksForTheLastName);
                     Assert.False(CourseActivity.IsPublishing(_folder, Code));
                 }
                 finally
@@ -992,6 +1017,9 @@ public sealed class PlanShareRunnerTests : IDisposable
             PlanShareRunner second = Make();
             Assert.False(second.Start(_work, PlanShareChoice.Stop, false));
             Assert.True(second.CourseWasBusy);
+            Assert.False(second.Press(_work, PlanShareChoice.ShareOpen, false));
+            Assert.True(second.CourseWasBusy);
+            Assert.False(second.AsksForTheLastName);
             Assert.True(CourseActivity.IsPublishing(_folder, Code));
             runner.Cancel();
             await runner.Settled;
