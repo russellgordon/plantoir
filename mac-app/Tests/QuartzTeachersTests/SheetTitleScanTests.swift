@@ -34,6 +34,8 @@ final class SheetTitleScanTests: XCTestCase {
         ("SpecialFoldersHelpView", "CourseSettings/SpecialFoldersHelpView.swift", true),
         ("UnitWordRenameSheet", "CourseSettings/UnitWordRenameSheet.swift", false),
         ("CredentialRequestSheet", "Console/CredentialRequestSheet.swift", true),
+        ("WebsiteAddressQuestionSheet", "Console/WebsiteAddressQuestionSheet.swift", true),
+        ("WebsiteAddressAtDeploySheet", "Section/WebsiteAddressAtDeploySheet.swift", true),
         ("renameSheet", "CourseSettings/StringListEditorView.swift", false),
         // Batch B's sheet for the Section menu's functions (#457 item 3);
         // its Class Dates kind presents `SectionScheduleSheet` itself.
@@ -75,7 +77,7 @@ final class SheetTitleScanTests: XCTestCase {
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
-        XCTAssertEqual(SheetTitleScanTests.sheets.count, 26)
+        XCTAssertEqual(SheetTitleScanTests.sheets.count, 28)
         var problems: [String] = []
         for sheet in SheetTitleScanTests.sheets {
             let source: String = try SheetTitleScanTests.source(of: sheet.file)

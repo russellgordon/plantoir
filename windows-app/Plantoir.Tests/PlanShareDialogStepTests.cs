@@ -28,6 +28,60 @@ public sealed class PlanShareDialogStepTests
         Assert.Equal(PlanShareDialogStep.StopQuestion, (Running with { AsksToStop = true }).Step);
     }
 
+    /// <summary>#1019: one step for both, at whichever of the two the launcher is; a token keeps its own.</summary>
+    [Theory]
+    [InlineData("Choose a username for these unit plans", PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData("Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores", PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData("Choose a password for these unit plans (8 to 64 characters)", PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData("Please choose a password of 8 to 64 letters, digits, spaces or symbols", PlanShareDialogStep.UsernameAndPassword)]
+    [InlineData("Paste Cloudflare token", PlanShareDialogStep.Credential)]
+    public void TheUsernameAndThePasswordHaveOneStep(string question, PlanShareDialogStep step) =>
+        Assert.Equal(step, (Running with { Question = question }).Step);
+
+    /// <summary><c>lastNameStep</c>: before anything runs, and only then.</summary>
+    [Fact]
+    public void TheLastNameHasAStepBeforeAnythingRuns()
+    {
+        Assert.Equal(PlanShareDialogStep.LastName, (Over with { AsksForTheLastName = true }).Step);
+        Assert.Equal(PlanShareDialogStep.Working, (Running with { AsksForTheLastName = true }).Step);
+    }
+
+    /// <summary>
+    /// The step of both boxes: Continue waits for both, what is typed is kept
+    /// when the step is made again and exactly as typed, the username's line is
+    /// always there and has no condition, and the password is forgotten as it is sent.
+    /// </summary>
+    [Fact]
+    public void BothBoxesAreInOneStepAndKeepWhatIsTyped()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        string step = Method(dialog, "private void MakeUsernameAndPassword()");
+        Assert.Contains("new TextBox { Text = _username,", step);
+        Assert.Contains("new PasswordBox { Password = _password }", step);
+        Assert.Contains(": PlanUsernameAndPassword.CanContinue(_username, _password));", step);
+        Assert.Contains("_password = password.Password;", step);
+        Assert.Contains("content.Children.Add(Labelled(PlanUsernameAndPassword.UsernameLabel, username, usernameNote));", step);
+        Assert.DoesNotContain("usernameNote.Visibility", step);
+        Assert.Contains("passwordNote.Visibility = found is null ? Visibility.Visible : Visibility.Collapsed;", step);
+        Assert.Contains("_close = CancelTheQuestion;", step);
+        int forgets = step.IndexOf("ForgetWhatWasTyped();", StringComparison.Ordinal);
+        int sends = step.IndexOf("_share.AnswerTheUsernameAndPassword(typedName, typedPassword);", StringComparison.Ordinal);
+        Assert.True(forgets > 0 && forgets < sends, $"{forgets}, {sends}");
+        Assert.Contains("_password = \"\";", Method(dialog, "private void ForgetWhatWasTyped()"));
+        Assert.Contains("typedName = PlanUsernameAndPassword.UsernameToSend(username.Text), typedPassword = password.Password;", step);
+        Assert.Equal("planner", PlanUsernameAndPassword.UsernameToSend(" planner "));
+        Assert.DoesNotContain("Trim()", step);
+    }
+
+    [Fact]
+    public void CancelOnTheLastNameStartsNothing()
+    {
+        string step = Method(AppSource("Views", "PlanShareDialog.cs"), "private void MakeLastName()");
+        Assert.Contains("DialogButtons.EnablePrimary(_dialog, WebsiteAddress.LastNameCanBeUsed(_lastName));", step);
+        Assert.Contains("_share.ForgetThePress();", step);
+        Assert.DoesNotContain("_share.Cancel();", step);
+    }
+
     [Fact]
     public void AStopQuestionGoesOnceItIsTooLate() =>
         Assert.Equal(PlanShareDialogStep.Working, (Running with { AsksToStop = true, CancelIsGrey = true }).Step);
@@ -190,6 +244,12 @@ public sealed class PlanShareDialogStepTests
         Assert.Contains("_primary = () => StartAgain(_share.Choice);", ended);
         Assert.Contains("PlanSharingWording.TryAgain, \"Done\", PrimaryKind.TakesEnterWhenEnabled);", ended);
     }
+
+    /// <summary><c>oneSheet.failed</c>: the teacher's choices are kept, the last name among them.</summary>
+    [Fact]
+    public void TryAgainUsesTheLastNameGivenBefore() =>
+        Assert.Contains("_share.PressAgain(_share.Work!, choice, _includesAnswerKeys);",
+            Method(AppSource("Views", "PlanShareDialog.cs"), "private void StartAgain(PlanShareChoice choice)"));
 
     /// <summary><c>oneSheet.failed.noKnownCause</c>: what to do is drawn, a line each, only when there is no why, and read out with the rest.</summary>
     [Fact]

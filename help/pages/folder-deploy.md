@@ -41,7 +41,7 @@ alt: The Deploying part of a course's settings set to a folder on this {{machine
 
 ## Deploy, then upload
 
-1. Select the section and press {{control:deployButton}}. A deploy to a folder asks no questions: no token, no surname and no name for the website.
+1. Select the section and press {{control:deployButton}}. A deploy to a folder asks no questions: no token, no last name and no name for the website.
 2. Wait until the window says the deploy is done. It says that the website was deployed to a folder, and can be uploaded to a web host when you are ready.
 3. Press {{control:deployedFolderOpenInBrowser}} to look the website over in your web browser, with its links working. A line in the section's window says the folder is open in your browser, until you press {{control:deployedFolderStop}}.
 4. Press {{control:showInFinder}} to see the folder.

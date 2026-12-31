@@ -393,7 +393,7 @@ public sealed class PlanShareBarView : UserControl
 
     /// <summary>The public-address question, when it is owed, comes after the two tables, so it can say what goes.</summary>
     private void Choose(PlanShareChoice choice, Ticks ticks) =>
-        Run(share => share.Start(Work(ThisYear), choice, ticks.IncludesAnswerKeys), PlanSharing.Warns(Current?.AskedForProtection, choice), ticks);
+        Run(share => share.Press(Work(ThisYear), choice, ticks.IncludesAnswerKeys), PlanSharing.Warns(Current?.AskedForProtection, choice), ticks);
 
     /// <summary>A Stop Sharing was agreed to already, so its Try Again asks nothing.</summary>
     private void TryAgain(PlanShareChoice choice, PlanShareMarker marker, Ticks ticks)
@@ -423,7 +423,7 @@ public sealed class PlanShareBarView : UserControl
         {
             start(_share);
             // Neither started nor ended: Plantoir is quitting.
-            if (!_share.CourseWasBusy && !_share.IsUnderWay && _share.Ending is null) return;
+            if (!_share.CourseWasBusy && !_share.IsUnderWay && !_share.AsksForTheLastName && _share.Ending is null) return;
             if (!_share.CourseWasBusy)
             {
                 var dialog = new PlanShareDialog(_share, XamlRoot, warns, ticks.IncludesAnswerKeys,

@@ -85,6 +85,8 @@ site name encodes everything a teacher needs to recognize it later:
 - Names are sanitized to Netlify's subdomain rules, and name collisions
   (Netlify site names are global) trigger a retry prompt with an
   auto-suggested `-02`, `-03`, … suffix.
+- In the app both are asked BEFORE the deploy, in one sheet (#1019, below);
+  the script still asks, and the app types what the teacher gave.
 
 **None of those questions may be asked of a publish that runs on its own**, and
 `--non-interactive` is how that is enforced. A scheduled publish runs at half
@@ -5199,12 +5201,35 @@ for (a course code ending in a zero with no such course here, a run without a ba
 of Settings asked on a terminal) stops there with exit 3; the others are read
 as before, from the app's sheet or from New Course's saved settings. When the
 app comes to settle one before the run, its row moves to `nobody` and the script
-stops there too. In a launcher the line is `name_the_question`, called by
+stops there too. A row with `alreadyHeld` is one whose answer the teacher may
+have given in a sheet before it is asked: the last name and the website address,
+chosen at Deploy (`contracts/shared-rules.json` → `websiteAddress`), and the unit
+plans' password. The app then types it, and the script does not know the
+difference. In a launcher the line is `name_the_question`, called by
 `assert_can_ask`; in Python it is `machine_line.ask`, the only place a script
 calls `input()`. By hand in Terminal nothing changes. The variable is passed on
 to the website builder by name (`docker exec -e`), or `deploy.py`,
 `share_plan.py` and `setup_course.py` would not see it.
 `scripts/test_script_questions.py` finds any question without a name.
+
+On the mac `ScriptRunner` reads the line (`NamedQuestion`). `siteName` and
+`siteNameConflict` open the website address sheet at once, by name; every other
+question is still recognised by its words after three quiet seconds. An answer
+given beforehand is typed when the question's WORDS arrive, not on its line:
+Python's `getpass` throws away anything typed before its prompt.
+
+**At Deploy on the mac (#1019).** `WebsiteAddressAtDeploy.sheet` says which sheet
+a deploy opens first: `atDeploy` when Netlify is among the saved destinations and
+`netlifyRecordADeployReads` finds no record; `lastNameOnly` when Cloudflare Pages
+or GitHub Pages is about to name a website and `profile.json` holds no last name;
+otherwise none. The order is the deploy's own refusals, this sheet, the question
+about classes dated later, then the preview is stopped. The Deploy button, the
+menu's Deploy and the in-app assistant's deploy ask it; an outside assistant's
+and a scheduled deploy never do. The answers (`AnswersAtDeploy`) are passed to
+`MultiDestinationDeployRunner.run`, which holds them on each place's own runner
+before its first run: the last name everywhere, the address for Netlify. Each
+place is a run of the script, so each types an answer once, and a second ask at
+the same place goes to the teacher. The app never writes `profile.json`.
 
 On Windows the line is `Write-QuestionName`, called by `Assert-CanAsk` in
 `deploy.ps1` and `preview.ps1` and directly in `setup.ps1`. `preview.ps1` has one

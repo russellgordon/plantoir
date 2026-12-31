@@ -61,6 +61,10 @@ final class PlanSharePutBackTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: courseDirectory.appendingPathComponent(".cloudflare_sites"), withIntermediateDirectories: true
         )
+        // A last name is saved, so a share asks for none before it starts.
+        let secrets: URL = folder.appendingPathComponent("courses/.internal", isDirectory: true)
+        try FileManager.default.createDirectory(at: secrets, withIntermediateDirectories: true)
+        try Data(#"{"teacher_last_name": "quillfeather"}"#.utf8).write(to: secrets.appendingPathComponent("profile.json"))
         try Data(#"{"course_code": "SNC2D"}"#.utf8)
             .write(to: courseDirectory.appendingPathComponent("course_config.json"))
         return Course(

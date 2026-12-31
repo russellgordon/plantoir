@@ -7,11 +7,15 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
 
     // MARK: - Cases
 
+    /// Before anything starts: the last name, for the plans' address (#1019).
+    case lastName
     /// The launcher runs and asks nothing, or the share is being put back.
     case working
-    /// The launcher asks for the token, the Account ID, or the plans' own
-    /// username or password.
+    /// The launcher asks for the token or the Account ID.
     case credential
+    /// The launcher asks for the plans' own username, and the step asks for
+    /// the password with it (#1019).
+    case usernameAndPassword
     /// "Share these files?", with the two tables.
     case files
     /// "Share without a password?", after the files.
@@ -30,6 +34,8 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
 
         // MARK: - Stored properties
 
+        /// Nothing has started: the last name is asked for first.
+        var asksForTheLastName: Bool = false
         /// Until the run, and any putting back after it, is settled.
         var isUnderWay: Bool = false
         /// Cancel was pressed, or things are being put back.
@@ -37,6 +43,7 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
         var isAwaitingInput: Bool = false
         var asksAboutTheFiles: Bool = false
         var asksForACredential: Bool = false
+        var asksForTheUsernameAndPassword: Bool = false
         /// The teacher chose Continue on the files.
         var isAtThePasswordQuestion: Bool = false
         var asksAboutTheNewPassword: Bool = false
@@ -48,9 +55,9 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
     /// so Cancel asks nothing first.
     var isAQuestionOfTheLauncher: Bool {
         switch self {
-        case .credential, .files, .passwordQuestion, .plainQuestion:
+        case .credential, .usernameAndPassword, .files, .passwordQuestion, .plainQuestion:
             return true
-        case .working, .result, .newPasswordQuestion:
+        case .lastName, .working, .result, .newPasswordQuestion:
             return false
         }
     }
@@ -58,6 +65,9 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
     // MARK: - Functions
 
     static func of(_ situation: Situation) -> PlanShareSheetStep {
+        if situation.asksForTheLastName {
+            return .lastName
+        }
         if !situation.isUnderWay {
             return situation.asksAboutTheNewPassword ? .newPasswordQuestion : .result
         }
@@ -66,6 +76,9 @@ nonisolated enum PlanShareSheetStep: Equatable, Sendable {
         }
         if situation.asksAboutTheFiles {
             return situation.isAtThePasswordQuestion ? .passwordQuestion : .files
+        }
+        if situation.asksForTheUsernameAndPassword {
+            return .usernameAndPassword
         }
         return situation.asksForACredential ? .credential : .plainQuestion
     }

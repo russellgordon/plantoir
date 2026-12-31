@@ -199,6 +199,13 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>What is put back was ended part way by something else, not by the teacher.</summary>
     private bool _endedWithoutACancel;
+
+    /// <summary>What was pressed, while it waits for the last name; null when nothing does.</summary>
+    private (PlanShareWork Work, PlanShareChoice Choice, bool IncludesAnswerKeys)? _pressed;
+
+    /// <summary>The last name given for a share, for Try Again; <c>share_plan.py</c> is what saves it.</summary>
+    private string? _lastNameGiven;
+
     private bool _isForAQuit;
     private bool _beginsAgainForTheQuit;
     private Task _settled = Task.CompletedTask;
@@ -219,6 +226,13 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>From the click until nothing more follows, a putting back included.</summary>
     public bool IsUnderWay => _held.Count > 0;
+
+    /// <summary>The last name is owed before anything starts (<c>lastNameStep</c>): nothing runs, and the course is not held.</summary>
+    public bool AsksForTheLastName => _pressed is not null;
+
+    /// <summary>The launcher asks for the password by itself, its username taken already.</summary>
+    public bool AsksForThePasswordAlone => Runner.IsAwaitingInput
+        && ReferenceEquals(CredentialRequests.MatchPrompt(Runner.PendingQuestion), CredentialRequests.UnitPlanPassword);
 
     /// <summary>How far the run has got (<c>stopPutsBack.steps</c>).</summary>
     public IReadOnlyList<PlanShareStep> Steps => _progress.Steps;
@@ -295,13 +309,87 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     // MARK: - Functions
 
     /// <summary>
+    /// A button that shares was pressed: starts the run, or, when the last name
+    /// is owed first, waits for <see cref="StartWithTheLastName"/>. False when
+    /// it did neither.
+    /// </summary>
+    public bool Press(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
+    {
+        _pressed = null;
+        if (!PlanLastNameStep.IsOwed(work, choice)) return Start(work, choice, includeAnswerKeys);
+        CourseWasBusy = false;
+        if (IsUnderWay || Runner.IsRunning || QuitGoingAhead.Shared.HasGoneAhead) return false;
+        // A share that would be refused asks nothing. Only a look: nothing is held until it starts.
+        if (CourseActivity.HasPlanWork(work.WorkingFolder, work.CourseCode)
+            || WorkLease.InTheWay(WorkLease.Asker.ABuild, work.WorkingFolder, work.CourseCode, claim: null) is not null)
+        {
+            CourseWasBusy = true;
+            return false;
+        }
+        Work = work;
+        Choice = choice;
+        Ending = null;
+        StillOpen = null;
+        _isTold = false;
+        _pressed = (work, choice, includeAnswerKeys);
+        Notify(nameof(AsksForTheLastName));
+        return true;
+    }
+
+    /// <summary>
+    /// Try Again: the same thing with the teacher's choices kept
+    /// (<c>oneSheet.failed</c>), so a last name given already is used again and
+    /// not asked for.
+    /// </summary>
+    public bool PressAgain(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys) =>
+        _lastNameGiven is { } lastName && PlanLastNameStep.IsOwed(work, choice)
+            ? Start(work, choice, includeAnswerKeys, lastName)
+            : Press(work, choice, includeAnswerKeys);
+
+    /// <summary>Starts what was pressed. The script saves the last name when it asks for it; the app never does.</summary>
+    public bool StartWithTheLastName(string lastName)
+    {
+        if (_pressed is not { } pressed) return false;
+        _pressed = null;
+        _lastNameGiven = lastName;
+        return Start(pressed.Work, pressed.Choice, pressed.IncludesAnswerKeys, lastName);
+    }
+
+    /// <summary>Cancel on the last name: nothing had started, and nothing does.</summary>
+    public void ForgetThePress() => _pressed = null;
+
+    /// <summary>
+    /// Answers the launcher's question for the username, and holds the password
+    /// for the one that follows it. When the launcher asks for the password by
+    /// itself, that alone is sent.
+    /// </summary>
+    public void AnswerTheUsernameAndPassword(string username, string password)
+    {
+        if (!Runner.IsAwaitingInput) return;
+        HeldAnswers answers = Runner.Answers ??= new HeldAnswers();
+        if (AsksForThePasswordAlone)
+        {
+            answers.Take(ScriptQuestion.UnitPlanPassword);
+            Runner.SendLine(password);
+            return;
+        }
+        answers.Hold(ScriptQuestion.UnitPlanPassword, password);   // before the username goes: the next question can come at once
+        Runner.SendLine(username);
+    }
+
+    /// <summary>
     /// Starts a share, a Stop Sharing or a Change Password. False when it could
     /// not: <see cref="CourseWasBusy"/>, or the launcher's own
     /// <see cref="ScriptRunner.LaunchProblem"/>.
     /// </summary>
-    public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
+    /// <param name="lastName">Typed when <c>share_plan.py</c> asks for it; null when it is not going to.</param>
+    public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys, string? lastName = null)
     {
+        _pressed = null;
         if (!TakeTheCourse(work, choice, isALaterTry: false)) return false;
+        var answers = new HeldAnswers();
+        if (lastName is not null) answers.Hold(ScriptQuestion.TeacherSurname, lastName);
+        Runner.Answers = answers;
         _wasAlreadyShared = PlanSharing.Markers(work.CourseFolder)
             .Any(marker => marker.Year == work.Year && marker.Text("state") is not ("sending" or "stopping"));
         _putsBackACancel = false;
@@ -435,6 +523,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     private void EndTheRun()
     {
         _wasCancelled = true;
+        Runner.Answers = null;   // a password not yet typed is kept no longer
         Stopping = PlanShareStopping.EndingTheRun;
         _ = Runner.CancelByUser();
     }
@@ -631,6 +720,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         }
         finally
         {
+            Runner.Answers = null;
             if (Work is { } work)
             {
                 StillOpen = _saysAnAddressMayBeOpen ? PlanSharing.SheetNotice(work.CourseFolder, work.Year) : null;
