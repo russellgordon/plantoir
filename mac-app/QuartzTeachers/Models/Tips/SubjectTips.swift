@@ -13,7 +13,7 @@ enum SubjectTips {
     // MARK: - Types
 
     /// What is selected in a window.
-    enum Selection: Equatable {
+    nonisolated enum Selection: Equatable {
         case section
         /// The course itself, its settings shown.
         case courseSettings
@@ -22,7 +22,7 @@ enum SubjectTips {
     }
 
     /// `place.given`: one window, as far as a subject tip's place goes.
-    struct Window: Equatable {
+    nonisolated struct Window: Equatable {
 
         // MARK: - Stored properties
 
