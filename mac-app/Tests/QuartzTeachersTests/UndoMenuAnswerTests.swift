@@ -540,3 +540,191 @@ extension UndoMenuAnswerTests {
         XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
     }
 }
+
+/// A folder's list whose first looks fail, as a file another program holds
+/// for a moment makes them fail (#1240), and how many looks were made.
+nonisolated final class UndoListThatFailsForAMoment: Sendable {
+
+    // MARK: - Stored properties
+
+    /// How many looks were made, and how many of the next ones fail.
+    let looksAndFailuresLeft: Mutex<(looks: Int, failuresLeft: Int)>
+
+    /// The list as it is.
+    let list: UndoJournal
+
+    /// What a failed look finds: nil when the folder's identifier could not
+    /// be read, or a list that cannot be read.
+    let whileFailing: UndoJournal?
+
+    // MARK: - Computed properties
+
+    var looks: Int {
+        return looksAndFailuresLeft.withLock { counts in
+            return counts.looks
+        }
+    }
+
+    // MARK: - Initializer
+
+    init(list: UndoJournal, whileFailing: UndoJournal? = nil, failures: Int) {
+        self.list = list
+        self.whileFailing = whileFailing
+        self.looksAndFailuresLeft = Mutex((looks: 0, failuresLeft: failures))
+    }
+
+    // MARK: - Functions
+
+    /// One look at the folder's list.
+    func open() -> UndoJournal? {
+        let fails: Bool = looksAndFailuresLeft.withLock { counts in
+            counts.looks += 1
+            if counts.failuresLeft > 0 {
+                counts.failuresLeft -= 1
+                return true
+            }
+            return false
+        }
+        if fails {
+            return whileFailing
+        }
+        return list
+    }
+}
+
+/// #1240: Edit ▸ Undo and Redo are greyed or live by the list as it is when
+/// the menu is shown, never by an earlier look, and a look that fails is not
+/// "nothing to undo".
+extension UndoMenuAnswerTests {
+
+    // MARK: - Functions: helpers
+
+    /// The menu over `list`, the step's folder and course in front.
+    func aState(
+        reading list: UndoListThatFailsForAMoment, root: URL,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) -> UndoMenuState {
+        return UndoMenuState(
+            listOfFolder: { (_: String?) -> UndoJournal? in
+                return list.open()
+            },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: resolveRoot
+        )
+    }
+
+    // MARK: - Functions: tests
+
+    /// The Edit menu opening is a refresh point: greyed at the last look and
+    /// able to move since, with no other event, Undo is lit once the menu
+    /// opens. MUST FAIL with the point taken out of `refreshPoints`.
+    func testTheEditMenuOpeningJudgesAgain() async throws {
+        let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "menu-opens")
+        let page: URL = made.root.appendingPathComponent("courses/TST1O/notes.md")
+        let asTheStepLeftIt: String = try String(contentsOf: page, encoding: .utf8)
+        try UndoContractReplay.write("Line one: changed by hand.\n", to: "courses/TST1O/notes.md", in: made.root)
+        await made.state.refresh()
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo Add Section"))
+        try UndoContractReplay.write(asTheStepLeftIt, to: "courses/TST1O/notes.md", in: made.root)
+
+        let answered: XCTestExpectation = expectation(description: "answered as the menu opened")
+        answered.assertForOverFulfill = false
+        made.state.answered = {
+            answered.fulfill()
+        }
+        made.state.startListening()
+        defer {
+            made.state.stopListening()
+        }
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: nil)
+        await fulfillment(of: [answered], timeout: 30)
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+    }
+
+    /// The contract names the same point, for both platforms.
+    func testTheContractNamesTheEditMenuOpening() throws {
+        let how: String = try XCTUnwrap(UndoContractReplay.undoBlock()["menuAnswerCasesHow"] as? String)
+        XCTAssertTrue(how.contains("; when the Edit menu opens)"), how)
+        XCTAssertTrue(UndoMenuState.refreshPoints.contains(NSMenu.didBeginTrackingNotification))
+    }
+
+    /// The folder's identifier could not be read at the first look: the list
+    /// is looked at once more, at once. MUST FAIL with no list taken as a
+    /// folder with nothing to undo.
+    func testAListNotFoundAtOneLookIsLookedForOnceMore() async throws {
+        let made = try makeStep(action: "addSection", course: "TST1O", holds: "section", named: "no-list-once", places: UndoMemoryPlaces())
+        let root: URL = made.root
+        let list: UndoListThatFailsForAMoment = UndoListThatFailsForAMoment(list: made.journal, failures: 1)
+        let state: UndoMenuState = aState(reading: list, root: root, resolveRoot: { _ in root })
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+        XCTAssertEqual(list.looks, 2)
+    }
+
+    /// The list itself could not be read at the first look. MUST FAIL with
+    /// a list that cannot be read taken as an answer.
+    func testAListThatCannotBeReadOnceIsReadOnceMore() async throws {
+        let made = try makeStep(action: "addSection", course: "TST1O", holds: "section", named: "unreadable-once", places: UndoMemoryPlaces())
+        let root: URL = made.root
+        let locked: URL = scratch.appendingPathComponent("a-list-that-cannot-be-read", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        }
+        let unreadable: UndoJournal = UndoJournal(folderURL: locked)
+        XCTAssertThrowsError(try unreadable.read())
+        let list: UndoListThatFailsForAMoment = UndoListThatFailsForAMoment(list: made.journal, whileFailing: unreadable, failures: 1)
+        let state: UndoMenuState = aState(reading: list, root: root, resolveRoot: { _ in root })
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+        XCTAssertEqual(list.looks, 2)
+    }
+
+    /// The step's working folder was not found at the first look. MUST FAIL
+    /// with a folder not reached taken as an answer.
+    func testAStepsFolderNotReachedAtOneLookIsLookedForOnceMore() async throws {
+        let made = try makeStep(action: "addSection", course: "TST1O", holds: "section", named: "unreached-once", places: UndoMemoryPlaces())
+        let root: URL = made.root
+        let list: UndoListThatFailsForAMoment = UndoListThatFailsForAMoment(list: made.journal, failures: 0)
+        let state: UndoMenuState = aState(reading: list, root: root, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            if list.looks == 1 {
+                return nil
+            }
+            return root
+        })
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+        XCTAssertEqual(list.looks, 2)
+    }
+
+    /// A list that goes on failing is looked at twice and no more, greyed,
+    /// and the next refresh point finds it.
+    func testAListThatGoesOnFailingIsLookedAtTwiceAndNoMore() async throws {
+        let made = try makeStep(action: "addSection", course: "TST1O", holds: "section", named: "goes-on-failing", places: UndoMemoryPlaces())
+        let root: URL = made.root
+        let list: UndoListThatFailsForAMoment = UndoListThatFailsForAMoment(list: made.journal, failures: 2)
+        let state: UndoMenuState = aState(reading: list, root: root, resolveRoot: { _ in root })
+        await state.refresh()
+        XCTAssertEqual(list.looks, 2)
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
+        await state.refresh()
+        XCTAssertEqual(list.looks, 3)
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
+    }
+
+    /// Nothing to undo is an answer: the list is looked at once. MUST FAIL
+    /// with every greyed answer looked at twice.
+    func testAListWithNothingToUndoIsLookedAtOnce() async throws {
+        let made = try UndoContractReplay.scratch(under: scratch, named: "nothing-once")
+        let root: URL = made.root
+        let list: UndoListThatFailsForAMoment = UndoListThatFailsForAMoment(
+            list: UndoJournal(folderURL: made.journalFolder), failures: 0
+        )
+        let state: UndoMenuState = aState(reading: list, root: root, resolveRoot: { _ in root })
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
+        XCTAssertEqual(list.looks, 1)
+    }
+}
