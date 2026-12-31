@@ -90,7 +90,7 @@ public class SidebarDeleteKeyUiTests
             PressDelete(app);
             Assert.True(Retry.WhileFalse(() => DeleteArrived(arrived), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
                         "Delete never reached the sidebar");
-            app.ClickMiddleOf(app.Find("sidebar-" + OtherCourse, "the other course's row"));
+            app.ClickOnceShown("sidebar-" + OtherCourse, "the other course's row");
             Assert.True(TheWindowIsOn(OtherCourse), "the other course was never the window's");
             Assert.True(Directory.Exists(pressedOn) && Directory.Exists(other), "a course went before the disk had answered");
 
@@ -142,9 +142,9 @@ public class SidebarDeleteKeyUiTests
         PressDelete(app);
         // A press in the list is answered by the time the filter's next letter is: nothing was removed by it.
         filter.Patterns.Value.Pattern.SetValue("U-2025");
-        Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", TimeSpan.FromSeconds(5)));
+        Assert.NotNull(app.FindOrNull("sidebar-ICS3U-2025", DrivenApp.LongEnough));
         Assert.True(Directory.Exists(Path.Combine(app.WorkspacePath, "courses", "ICS3U"))
-                    && app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)) is not null, "Delete acted on a course the filter hides");
+                    && app.FindOrNull("courseSettingsForm", DrivenApp.LongEnough) is not null, "Delete acted on a course the filter hides");
 
         filter.Patterns.Value.Pattern.SetValue("");
         Assert.True(MinusBecomes(true), "− did not come back with the course's row");
@@ -189,13 +189,13 @@ public class SidebarDeleteKeyUiTests
         var filter = app.Find("courseFilterField", "the sidebar's filter");
         for (int time = 1; time <= 3; time++)
         {
-            app.ClickMiddleOf(app.Find("sidebar-ICS3U-section1", "the section's row"));
+            app.ClickOnceShown("sidebar-ICS3U-section1", "the section's row");
             filter.Patterns.Value.Pattern.SetValue("2025");
             Assert.True(MinusBecomes(false), $"time {time}: − still acts on a section the filter hides");
             Assert.StartsWith("ICS3U-S1", app.Find("SectionTitle", "the section's title").Name);
             filter.Patterns.Value.Pattern.SetValue("");
             Assert.True(MinusBecomes(true), $"time {time}: the section's row did not come back: its group stayed folded");
-            Assert.NotNull(app.FindOrNull("sidebar-ICS3U-section1", TimeSpan.FromSeconds(5)));
+            Assert.NotNull(app.FindOrNull("sidebar-ICS3U-section1", DrivenApp.LongEnough));
         }
     }
 

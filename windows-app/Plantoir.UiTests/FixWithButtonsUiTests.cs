@@ -97,13 +97,12 @@ public class FixWithButtonsUiTests
             Assert.True(claude.BoundingRectangle.Top > app.Find("problemsTable", "the table").BoundingRectangle.Bottom - 1, "under the table");
 
             // Tab from the table reaches the buttons.
-            app.ClickMiddleOf(app.Find("problemRow-pageSettingsUnreadable|Unit 1/Lesson 1", "the first row"));
+            app.ClickOnceShown("problemRow-pageSettingsUnreadable|Unit 1/Lesson 1", "the first row");
             Keyboard.Type(VirtualKeyShort.SPACE);   // unticks it
             string? reached = null;
             for (int press = 0; press < 6 && reached is null; press++)
             {
-                Keyboard.Type(VirtualKeyShort.TAB);
-                Thread.Sleep(150);
+                app.MoveTheKeyboard(VirtualKeyShort.TAB);
                 string focused = app.Window.Automation.FocusedElement()?.AutomationId ?? "";
                 if (focused is "fixWithClaudeButton" or "fixWithCodexButton") reached = focused;
             }
@@ -360,11 +359,11 @@ public class FixWithButtonsUiTests
     private static void OpenTheProblemsTab(DrivenApp app)
     {
         Assert.True(Retry.WhileFalse(() => Showing(app, "sectionTabProblems"), DrivenApp.LongEnough).Result, "the tab bar shows");
-        app.ClickMiddleOf(app.Find("sectionTabProblems", "the Problems tab"));
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
     }
 
     private static AutomationElement Wait(DrivenApp app, string id) =>
-        app.FindOrNull(id, TimeSpan.FromSeconds(10)) ?? throw new Xunit.Sdk.XunitException($"{id} never appeared");
+        app.FindOrNull(id, DrivenApp.LongEnough) ?? throw new Xunit.Sdk.XunitException($"{id} never appeared");
 
     private static bool Showing(DrivenApp app, string id)
     {
@@ -380,7 +379,7 @@ public class FixWithButtonsUiTests
         Retry.WhileFalse(() =>
         {
             try { lines = File.ReadAllLines(output); return lines.Length > 0; } catch { return false; }
-        }, TimeSpan.FromSeconds(5));
+        }, DrivenApp.LongEnough);
         File.Delete(output);
         return lines.Skip(1).Select(line => Encoding.UTF8.GetString(Convert.FromBase64String(line))).ToList();
     }

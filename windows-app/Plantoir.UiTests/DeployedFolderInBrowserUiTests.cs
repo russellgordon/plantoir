@@ -66,7 +66,7 @@ public class DeployedFolderInBrowserUiTests
             var section = MenuBar.Open(app, "Section", "sectionOpenInBrowser");
             Assert.True(Retry.WhileFalse(() => section["sectionOpenInBrowser"].IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "Section > Open in Browser stayed dimmed in a menu opened without the pointer, with the deployed folder there");
-            MenuBar.Close();
+            MenuBar.Close(app);
             Assert.True(Retry.WhileFalse(() => button.IsEnabled, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,
                         "the toolbar's Open in Browser did not follow the menu's read");
 
@@ -110,7 +110,7 @@ public class DeployedFolderInBrowserUiTests
             var closed = MenuBar.Open(app, "Section", "sectionOpenInBrowser");
             Assert.True(closed["sectionOpenInBrowser"].IsEnabled, "Section > Open in Browser was dimmed");
             Assert.False(closed["sectionStopShowingDeployedFolder"].IsEnabled, "Stop Showing Deployed Folder was live before anything was shown");
-            MenuBar.Close();
+            MenuBar.Close(app);
 
             button.AsButton().Invoke();
             var notice = app.Find("deployedFolderNotice", "the deployed folder's notice");
@@ -126,7 +126,7 @@ public class DeployedFolderInBrowserUiTests
             var open = MenuBar.Open(app, "Section", "sectionStopShowingDeployedFolder");
             Assert.True(open["sectionStopShowingDeployedFolder"].IsEnabled, "Stop Showing Deployed Folder stayed dimmed while shown");
             CaptureIfAsked("windows-section-menu-deployed-folder.png");
-            MenuBar.Close();
+            MenuBar.Close(app);
             EndToEnd.PressMenuBarItem(app, "Section", "sectionStopShowingDeployedFolder");
             Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("deployedFolderNoticeButton")) is null,
                                          DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result,

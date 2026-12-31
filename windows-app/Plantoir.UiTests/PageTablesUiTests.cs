@@ -80,16 +80,15 @@ public class PageTablesUiTests
                 Mouse.MoveTo(DrivenApp.MiddleOf(title, app.Window.BoundingRectangle));
                 Thread.Sleep(300);
             }
-            try
+            // Opened again while it is greyed: only a menu's opening is sure to judge its items after a dialog.
+            var items = MenuBar.Open(app, "Section", item);
+            if (items[item].IsEnabled || DateTime.Now - started >= DrivenApp.LongEnough)
             {
-                EndToEnd.PressMenuBarItem(app, "Section", item);
+                DrivenApp.PressMenuItem(items[item]);
                 break;
             }
-            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.Now - started < TimeSpan.FromSeconds(30))
-            {
-                MenuBar.Close();
-                Thread.Sleep(500);
-            }
+            MenuBar.Close(app);
+            Thread.Sleep(500);
         }
         if (DateTime.Now - started > TimeSpan.FromSeconds(2))
             _output.WriteLine($"{item} was greyed for {(DateTime.Now - started).TotalSeconds:0.0} s after the last dialog");

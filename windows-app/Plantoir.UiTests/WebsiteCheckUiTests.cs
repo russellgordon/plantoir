@@ -30,7 +30,7 @@ public class WebsiteCheckUiTests
     private static bool CanCheck(DrivenApp app)
     {
         bool isLive = MenuBar.Open(app, "Section", "sectionCheckWebsite")["sectionCheckWebsite"].IsEnabled;
-        MenuBar.Close();
+        MenuBar.Close(app);
         return isLive;
     }
 

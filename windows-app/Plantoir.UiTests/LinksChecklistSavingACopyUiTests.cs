@@ -62,7 +62,7 @@ public sealed class LinksChecklistSavingACopyUiTests : IDisposable
         app.SelectSection(code, 1);
         Assert.Null(app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(3)));   // nothing opens by itself (#991)
         app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
-        var classRow = app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(10));
+        var classRow = app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), DrivenApp.LongEnough);
         Assert.True(classRow is not null, "Review… did not open the links checklist");
         Assert.Null(app.FindOrNull("linksChecklistSavingACopy", TimeSpan.FromSeconds(1)));
         classRow!.AsCheckBox().Toggle();

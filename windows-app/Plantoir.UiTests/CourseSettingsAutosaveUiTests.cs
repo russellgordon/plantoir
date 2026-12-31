@@ -39,7 +39,7 @@ public class CourseSettingsAutosaveUiTests
 
     private static void Type(DrivenApp app, string text)
     {
-        app.ClickMiddleOf(app.Find("courseNameField", "Course name"));
+        app.ClickOnceShown("courseNameField", "Course name");
         Assert.True(Retry.WhileFalse(() => app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result,
                     "the click never gave Course name the keyboard");
         Wait.UntilInputIsProcessed();
@@ -650,7 +650,7 @@ public class CourseSettingsAutosaveUiTests
     {
         app.BringToFront();
         bool lit = MenuBar.Open(app, "Edit", "editUndo")["editUndo"].IsEnabled;
-        MenuBar.Close();
+        MenuBar.Close(app);
         return lit;
     }
 
@@ -851,7 +851,7 @@ public class CourseSettingsAutosaveUiTests
     {
         app.Find(field, field).Focus();   // brings it into view
         Assert.True(Retry.WhileFalse(() => !app.Find(field, field).IsOffscreen, Patience).Result, $"{field} never came into view");
-        app.ClickMiddleOf(app.Find(field, field));
+        app.ClickOnceShown(field, field);
         Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{field} never took the keyboard");
     }
 
@@ -950,7 +950,7 @@ public class CourseSettingsAutosaveUiTests
         {
             var item = MenuBar.Open(app, "Edit", "editUndo")["editUndo"];
             if (item.IsEnabled) return item;
-            MenuBar.Close();
+            MenuBar.Close(app);
             return null;
         }, Patience).Result;
         Assert.True(undo is not null, "back in front, with the keyboard in the box, Edit > Undo stayed grey");

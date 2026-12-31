@@ -114,7 +114,7 @@ public sealed class FolderDriveAwayUiTests : IDisposable
         Assert.True(Soon(() => !IsLive(app, "previewButton")), "Preview stayed live after the drive went");
         foreach (string id in new[] { "deployButton", "openInObsidianButton", "addCourseButton", "hiddenPagesReview", "hiddenPagesDismiss" })
             Assert.False(IsLive(app, id), $"{id} stayed live after the drive went");
-        Assert.NotNull(app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(2)));   // the line itself stays
+        Assert.NotNull(app.FindOrNull("hiddenPagesLine", DrivenApp.LongEnough));   // the line itself stays
         var away = FileMenu(app);
         foreach (string id in FileNeedsTheFolder) Assert.False(away[id], $"{id} stayed live after the drive went");
         foreach (string id in FileStays) Assert.True(away[id], $"{id} is greyed, and it needs no folder");
@@ -129,7 +129,7 @@ public sealed class FolderDriveAwayUiTests : IDisposable
         Assert.True(Soon(() => !IsLive(app, "previewButton")), "the drive's going was not heard with New Course… open");
         wizard!.AsButton().Invoke();
         Assert.True(Soon(() => app.OpenDialog() is null), "New Course… would not close");
-        Assert.NotNull(app.FindOrNull("sidebar-" + Code, TimeSpan.FromSeconds(5)));   // the course did not go with the drive
+        Assert.NotNull(app.FindOrNull("sidebar-" + Code, DrivenApp.LongEnough));   // the course did not go with the drive
 
         // The drive is back: nothing is chosen again.
         Subst(_drive, parent);
@@ -166,14 +166,14 @@ public sealed class FolderDriveAwayUiTests : IDisposable
         app.WaitUntilReady(DrivenApp.ReadyPatience);
         app.SelectCourse(Code);
         PlanningTabUiTests.WaitToShow(app, "courseTabPlanning");
-        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        app.ClickOnceShown("courseTabPlanning", "the Planning tab");
         PlanningTabUiTests.WaitToShow(app, "planningWebView");
         PlanningTabUiTests.WaitForPage(app, "planning/index.html");
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        app.ClickOnceShown("planningWebView", "the plan");
         PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
-        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        app.ClickOnceShown("planningWebView", "the plan");
         PlanningTabUiTests.WaitForPage(app, "unit-2-forces/index.html");
-        app.ClickMiddleOf(app.Find("planningBack", "Back"));
+        app.ClickOnceShown("planningBack", "Back");
         PlanningTabUiTests.WaitForPage(app, "unit-1-cells/index.html");
         foreach (string id in OverAPlan) Assert.True(Soon(() => IsLive(app, id)), $"{id} is not live to begin with");
         Assert.True(Soon(() => PlanningTabUiTests.Listed(app) == "Unit 1: Cells"), $"the list says \"{PlanningTabUiTests.Listed(app)}\"");

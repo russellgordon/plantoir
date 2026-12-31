@@ -353,7 +353,7 @@ public class WholeCourseRestoreUiTests
         var items = MenuBar.Open(app, "Section", "sectionDeploy");
         bool preview = items.TryGetValue("sectionPreview", out var p) && p.IsEnabled;
         bool deploy = items.TryGetValue("sectionDeploy", out var d) && d.IsEnabled;
-        MenuBar.Close();
+        MenuBar.Close(app);
         return (preview, deploy);
     }
 

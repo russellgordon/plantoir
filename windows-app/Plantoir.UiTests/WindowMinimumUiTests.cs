@@ -94,8 +94,8 @@ public class WindowMinimumUiTests
             same = now == last ? same + 1 : 0;
             last = now;
             return same >= 2;
-        }, TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(300), throwOnTimeout: true,
-           timeoutMessage: "the window's size never settled (three equal reads in 6 s)");
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(300), throwOnTimeout: true,
+           timeoutMessage: "the window's size never settled (three equal reads, 300 ms apart)");
         Thread.Sleep(800);
     }
 
