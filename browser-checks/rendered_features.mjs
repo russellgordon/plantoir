@@ -1414,6 +1414,30 @@ async function lookOnceStill(canvas) {
   })
 }
 
+// Why a picture of an open model is empty, in facts, for the row's failure
+// (the stand-in for Safari on a PC, 2026-12-31, whose log could not say):
+// whether the browser has taken the drawing's context away, and whether the
+// model is in the viewer's own picture for paper, which is drawn and read in
+// one go. There but not in the screenshot, the drawing is right and does not
+// reach the screen or the screenshot; in neither, the viewer drew nothing.
+async function whyEmpty(canvas) {
+  const facts = await canvas.evaluate((canvas) => {
+    window.dispatchEvent(new Event("beforeprint"))
+    const gl = canvas.getContext("webgl2")
+    const box = canvas.getBoundingClientRect()
+    return {
+      lost: gl === null ? null : gl.isContextLost(),
+      canvas: `${canvas.width} by ${canvas.height}`,
+      box: `${Math.round(box.width)} by ${Math.round(box.height)}`,
+      paper: canvas.closest("figure").querySelector(":scope > .pl-model-print")?.src ?? "",
+    }
+  }).catch((error) => ({ error: String(error.message ?? error).split("\n")[0] }))
+  if (facts.error) return ` (why could not be asked: ${facts.error})`
+  const told = facts.paper.startsWith("data:image/png;base64,") ? standing(modelIn(Buffer.from(facts.paper.split(",")[1], "base64"))) : "no picture"
+  const context = facts.lost === null ? "gone" : facts.lost ? "LOST" : "alive"
+  return ` (the drawing's context is ${context}; drawn and read in one go, as for paper: ${told}; the canvas is ${facts.canvas}, shown at ${facts.box})`
+}
+
 // 3D models (#691): opened by a real press, from the site's own files, turned
 // by the buttons under it, and what paper gets.
 ROW_CHECKS.model = async ({ page, record }) => {
@@ -1439,7 +1463,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
     await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
     // An empty picture is no change: it is a model not drawn yet, or lost.
     const after = await lookUntil(canvas, (seen) => seen.model !== null && !sameView(seen, before))
-    if (after.model === null) return { fail: `nothing of the model is in the picture after a press of "${MODELS.words.site[name]}"` }
+    if (after.model === null) return { fail: `nothing of the model is in the picture after a press of "${MODELS.words.site[name]}"${await whyEmpty(canvas)}` }
     if (sameView(after, before)) return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
     before = after
   }
@@ -1538,7 +1562,7 @@ async function modelInHand(page) {
     async start() {
       await press("reset")
       const opened = await still()
-      if (opened.model === null) return { fail: "nothing of the model is in the picture after Reset, looked at for 10 s" }
+      if (opened.model === null) return { fail: `nothing of the model is in the picture after Reset, looked at for 10 s${await whyEmpty(canvas)}` }
       await press("zoomOut")
       await press("zoomOut")
       let last = null
@@ -1547,7 +1571,7 @@ async function modelInHand(page) {
         last = seen
         return settled
       })
-      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag, looked at for 10 s" }
+      if (seen.model === null) return { fail: `nothing of the model is in the picture before the drag, looked at for 10 s${await whyEmpty(canvas)}` }
       if (!smaller(seen, opened)) return { fail: `two presses of "${MODELS.words.site.zoomOut}" did not make the model smaller: ${standing(seen.model)}, from ${standing(opened.model)}` }
       if (!nearTheMiddle(seen.model)) return { fail: `the model does not start in the middle: ${standing(seen.model)}` }
       return seen

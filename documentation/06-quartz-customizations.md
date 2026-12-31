@@ -6244,7 +6244,11 @@ PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
 a scale of 1.5. No row judges one look: a drawing reaches the screen when the
 machine gets to it, and on a PC on 2026-12-31 the rows below, which then
 looked once, saw an empty picture in WebKit while `model`, which looks again,
-saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
+saw the model. Looking again did not cure those rows on the PC (the same
+day), so a row that finds nothing now says why: whether the browser has taken
+the drawing's context away, and whether the model is in the viewer's own
+picture for paper, which is drawn and read in one go. An empty picture is
+never taken for a change. Five more rows turn, zoom and move the first model by
 real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
 `model move`, `model moved reset`, `model fingers`, with eleven sabotages).
 `browser-checks/lib/model_picture.mjs` reads where the model stands from the
