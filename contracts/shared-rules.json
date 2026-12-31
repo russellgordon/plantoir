@@ -41011,14 +41011,14 @@
       },
       "percussion": {
         "sound": "woodblock",
-        "rule": "Ruling 305.8 (2026-12-28): a rhythm on a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) PLAYS, on a wood block, unless the teacher names another of the 128 sounds: the voice's own `% sound V:2:`, else the tune's `% sound:`, else `sound`. abcjs plays such a clef on a drum kit that is none of the 128 (program 128), so once the tune is drawn each voice on that clef with no sound named is given a program line of its own, in the tune abcjs holds and never in its text: by the helper when the build asks which sounds a tune needs, and by the site's loader before it plays, with the SAME lines of code (percussionPlaysOn, compared by scripts/test_music.py). needed.cases holds abcjs's answers. Chord symbols over such a rhythm play in piano when no sound is named, as over any other tune."
+        "rule": "Ruling 305.8 (2026-12-28): a rhythm on a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) PLAYS, on a wood block (`sound`). Ruling 318.8 (2026-12-30): beside a melody, the drum part (a voice that begins on such a clef) keeps the wood block unless a sound is named for THAT part (`% sound V:2:`); `% sound:` alone is the melody's. A tune that is only a drum part, every voice of it on such a clef, plays in the sound the tune names, and a voice's own sound still comes first. A voice that begins as a melody and changes clef part of the way through keeps the tune's named sound. abcjs plays such a clef on a drum kit that is none of the 128 (program 128), so once the tune is drawn each voice on that clef that keeps the wood block is given a program line of its own, in the tune abcjs holds and never in its text: by the helper when the build asks which sounds a tune needs, and by the site's loader before it plays, with the SAME lines of code (percussionPlaysOn, compared by scripts/test_music.py). needed.cases holds abcjs's answers. Chord symbols over such a rhythm play in piano when no sound is named, as over any other tune."
       },
       "directive": {
         "program": "%%MIDI program {program}",
         "chordprog": "%%MIDI chordprog {program}",
         "bassprog": "%%MIDI bassprog {program}"
       },
-      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header and after each V: line of the body (the voice's own sound, else the tune's); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
+      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header, in the tune's sound, and after each V: line of the body whose voice has a sound of its own. A voice with none has no line: abcjs plays it in the tune's (measured 2026-12-31), and the line there means the sound was named for that part, which is how a drum part's wood block is told from the tune's sound (percussion); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
       "cases": [
         {
           "value": "flute",
@@ -41107,6 +41107,18 @@
               "near": "flute, pan flute"
             }
           ]
+        },
+        {
+          "name": "the tune's sound is written once, never after a voice's line",
+          "body": "% sound: flute\nX:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "abc": "% sound: flute\nX:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "problems": []
+        },
+        {
+          "name": "the tune's sound, and one voice's own",
+          "body": "% sound: flute\n% sound V:2: taiko drum\nX:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "abc": "% sound: flute\n% sound V:2: taiko drum\nX:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+          "problems": []
         }
       ],
       "needed": {
@@ -41215,6 +41227,68 @@
             "programs": [
               115,
               128
+            ]
+          },
+          {
+            "name": "the tune's sound is named beside a drum part: the melody takes it, the drum part keeps its wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the same over two lines of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |\nV:2 clef=perc\nB B B B |\nV:1\nc d e f |]\nV:2\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the drum part written first",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1 clef=perc\nB B B B |]\nV:2\nc d e f |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the tune's sound is named, and the drum part's own",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+            "programs": [
+              73,
+              116
+            ]
+          },
+          {
+            "name": "the tune's sound is named, with voices named inside the line of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nV:1\nV:2 clef=perc\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n[V:1] c d e f |]\n[V:2] B B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "two drum parts and no melody play in the tune's sound",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\n%%MIDI program 116\n%%MIDI chordprog 116\n%%MIDI bassprog 116\nV:1\nB B B B |]\nV:2\nB B B B |]\n",
+            "programs": [
+              116
+            ]
+          },
+          {
+            "name": "two melodies, one with a sound of its own: the other plays in the tune's",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\n%%MIDI program 40\nc d e f |]\nV:2\nc d e f |]\n",
+            "programs": [
+              40,
+              73
+            ]
+          },
+          {
+            "name": "a melody that changes to a percussion clef keeps the tune's named sound",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nc d e f |\nK:C clef=perc\nB B B B |]\n",
+            "programs": [
+              73
             ]
           }
         ]
@@ -41533,7 +41607,7 @@
     "knownLimits": [
       "Drum patterns are not offered: abcjs reads them from %%MIDI drum lines, which Quartz removes from a page (plan review item 8). A rhythm on a percussion clef plays (sounds.percussion), one sound for every line of the staff: a part for bass drum, snare and cymbal is heard as one instrument. A voice with no sound named that changes to a percussion clef part of the way through a tune is drawn with NO Play button, as `% play: no` draws it, because abcjs then puts the whole voice on a drum kit no site carries.",
       "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
-      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
+      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound, or, as a drum part beside a melody, the wood block (sounds.percussion).",
       "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",
       "Obsidian shows a tune only with the community plugin \"ABC Music Notation\" installed (Plantoir does not add it: it is AGPL-3.0), and that plugin plays its own default sound, not the `% sound:` named, and draws %% lines the site leaves out.",
       "The kept sounds belong to one working folder on one computer (keptDownloads.knownLimits): after moving the working folder or changing computers the next build that plays a tune needs the internet.",
