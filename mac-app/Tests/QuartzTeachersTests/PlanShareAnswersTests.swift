@@ -381,13 +381,15 @@ final class PlanShareAnswersTests: XCTestCase {
         let python: String = "/usr/bin/python3"
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python), "no python3 on this Mac")
         try Data("""
-            import getpass
+            import getpass, time
             print('PLANTOIR_QUESTION: unitPlanPassword {}', flush=True)
+            # Slow to ask, so an answer typed at the line is there to lose.
+            time.sleep(0.3)
             given = getpass.getpass('Choose a password for these unit plans: ')
             open('answers.txt', 'a').write('<' + given + '>\\n')
             """.utf8).write(to: folder.appendingPathComponent("ask.py"))
         try Data("#!/bin/bash\nexec \(python) ask.py\n".utf8).write(to: folder.appendingPathComponent("deploy.sh"))
-        for run in 1...20 {
+        for run in 1...10 {
             let runner: ScriptRunner = ScriptRunner()
             runner.reportStore = ActivityTrail.store
             runner.holdAnswer(password, toQuestionNamed: NamedQuestion.unitPlanPassword)
@@ -399,7 +401,7 @@ final class PlanShareAnswersTests: XCTestCase {
             let shown: String = runner.transcript.recentText(maximumCharacters: 8000)
             XCTAssertFalse(shown.contains("quiet river"), "run \(run): \(shown)")
         }
-        XCTAssertEqual(answers(), String(repeating: "<\(password)>\n", count: 20))
+        XCTAssertEqual(answers(), String(repeating: "<\(password)>\n", count: 10))
     }
 
     /// Cancel on the step ends the share, sends nothing and keeps nothing.

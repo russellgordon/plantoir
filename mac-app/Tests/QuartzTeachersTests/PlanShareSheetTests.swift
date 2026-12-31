@@ -620,6 +620,7 @@ final class PlanShareSheetTests: XCTestCase {
             exit 1
             """)
         let screen: ScreenUnderTest = opened.screen
+        let size: CGSize = try XCTUnwrap(screen.window.attachedSheet).frame.size
         wait(for: .usernameAndPassword, of: opened.planRunner, on: screen)
         opened.planRunner.typedPassword = "invented-pass\u{2028}word"
         let said: String = PlanPasswordCheck.lineBreakWords[1]
@@ -632,6 +633,7 @@ final class PlanShareSheetTests: XCTestCase {
         )
         let content: NSView = try XCTUnwrap(screen.window.attachedSheet?.contentView)
         XCTAssertLessThanOrEqual(content.fittingSize.height, content.frame.height, "the step does not fit the sheet")
+        XCTAssertEqual(try XCTUnwrap(screen.window.attachedSheet).frame.size, size, "the sheet grew to fit the step")
         try pressEscape(on: screen)
         screen.wait("the sheet closes") { return screen.window.attachedSheet == nil }
         screen.wait("the run ends") { return !opened.planRunner.runner.isRunning }
