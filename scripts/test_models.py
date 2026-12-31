@@ -357,7 +357,8 @@ class SupportsTests(InAFolder):
 
     def test_the_skill_says_the_three_points(self):
         said = " ".join(self.advice().split())
-        for point in ("One file is one model", "never ask for or look for a second file of supports",
+        for point in ("One file is one model", "a separate file of only the supports is not needed",
+                      "Plantoir does not look for one",
                       "neither makes supports nor finds them", "is shown as it is",
                       "a picture of the slicer"):
             with self.subTest(point):

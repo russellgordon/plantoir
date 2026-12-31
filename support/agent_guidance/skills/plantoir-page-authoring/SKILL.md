@@ -807,12 +807,13 @@ download: true
   `picture:` names a picture shown until the model is opened, and on paper.
 - After a file's name in `![[...]]`, a number is the height and words are
   the description. A model named that way cannot stand in a table.
-- **Supports for 3D printing.** One file is one model: never ask for or look
-  for a second file of supports. Plantoir neither makes supports nor finds
-  them; that is the slicer's job. A file saved with supports in it is shown
-  as it is, supports and all. To teach supports, use a picture of the slicer,
-  or two ordinary models, the clean one and one exported with its supports
-  (PrusaSlicer can export that as STL): `![[bracket.stl|The bracket.]]`, then
+- **Supports for 3D printing.** One file is one model: a separate file of
+  only the supports is not needed, and Plantoir does not look for one. It
+  neither makes supports nor finds them; that is the slicer's job. A file
+  saved with supports in it is shown as it is, supports and all. To teach
+  supports, use a picture of the slicer, or two ordinary models, the clean
+  one and one exported with its supports (PrusaSlicer can export that as
+  STL): `![[bracket.stl|The bracket.]]`, then
   `![[bracket-with-supports.stl|The bracket with its supports.]]`.
 - In a self-check question, put a model in the question or in the
   explanation, never inside a choice.
