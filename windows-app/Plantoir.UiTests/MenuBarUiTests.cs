@@ -101,9 +101,13 @@ internal static class MenuBar
     }
 
     /// <summary>The trail this run's app writes (its state folder's Logs\activity.txt).</summary>
-    public static string Trail(DrivenApp app)
+    public static string Trail(DrivenApp app) => ReadShared(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+
+    /// <summary>The app's own log (its state folder's startup.log).</summary>
+    public static string Log(DrivenApp app) => ReadShared(Path.Combine(app.StateDirectory, "startup.log"));
+
+    private static string ReadShared(string path)
     {
-        string path = Path.Combine(app.StateDirectory, "Logs", "activity.txt");
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -113,22 +117,40 @@ internal static class MenuBar
         catch (IOException) { return ""; }
     }
 
-    /// <summary>For a failure only: the last lines of the activity trail and of the app's own log, without their dates.</summary>
-    internal static string WhatWasLogged(DrivenApp app, int lines = 6)
+    /// <summary>
+    /// For a failure only: the activity trail's last lines, the NEWEST FIRST,
+    /// because a machine's report keeps only the start of a message (#1022).
+    /// </summary>
+    internal static string TrailNewestFirst(DrivenApp app, int lines = 6) => $" Trail, newest first: {NewestFirst(app, Trail(app), lines)}.";
+
+    /// <summary>The same for the app's own log.</summary>
+    internal static string LogNewestFirst(DrivenApp app, int lines = 6) => $" Log, newest first: {NewestFirst(app, Log(app), lines)}.";
+
+    /// <summary>
+    /// Entries only, each with its time and no day: an error's stack is many
+    /// lines under its entry, and says less than the entry does.
+    /// </summary>
+    private static string NewestFirst(DrivenApp app, string text, int count)
     {
-        string log = "";
-        try
+        var entries = new List<string>();
+        foreach (string line in text.Split('\n'))
         {
-            using var stream = new FileStream(Path.Combine(app.StateDirectory, "startup.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            log = reader.ReadToEnd();
+            var dated = System.Text.RegularExpressions.Regex.Match(line, @"^\[?\d{4}-\d\d-\d\d (?<rest>\d\d:\d\d:\d\d.*)$",
+                                                                   System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (dated.Success) entries.Add(Shortened(app, dated.Groups["rest"].Value));
         }
-        catch (IOException) { }
-        return $" The trail ends: {LastLines(Trail(app), lines)}. The log ends: {LastLines(log, lines)}.";
+        if (entries.Count == 0) return "nothing";
+        entries.Reverse();
+        return string.Join(" / ", entries.Take(count));
     }
 
-    private static string LastLines(string text, int count) =>
-        string.Join(" / ", text.TrimEnd().Split('\n').TakeLast(count).Select(line => line.Trim()));
+    /// <summary>One line of a failure's message: the run's own long folders by a word, and no more than 120 characters.</summary>
+    internal static string Shortened(DrivenApp app, string line)
+    {
+        string said = line.Trim().Replace(app.WorkspacePath, "<folder>", StringComparison.OrdinalIgnoreCase)
+                                 .Replace(app.StateDirectory, "<state>", StringComparison.OrdinalIgnoreCase);
+        return said.Length <= 120 ? said : said[..120] + "…";
+    }
 
     /// <summary>Wait for the one open ContentDialog, or fail saying what was expected.</summary>
     public static AutomationElement Dialog(DrivenApp app, string what) =>

@@ -33,7 +33,6 @@ public class WindowTestsWaitOnTheThingTests
         ["CoverageTabUiTests.cs"] = 1,
         ["DrivenApp.cs"] = 7,
         ["FixWithButtonsUiTests.cs"] = 3,
-        ["GettingReadyUiTests.cs"] = 1,
         ["HeldKeys.cs"] = 3,
         ["LinksChecklistUiTests.cs"] = 1,
         ["MenuAccessKeyUiTests.cs"] = 7,

@@ -124,6 +124,61 @@ internal static class EndToEnd
         return null;
     }
 
+    /// <summary>
+    /// Press Preview and wait until the front page carrying <paramref name="marker"/>
+    /// is SERVED, not only begun (#1022): the button reads Stop Preview before the
+    /// launcher has been read, and a launcher taken away by then ends that preview.
+    /// A preview that ends without serving fails this at once: the button no longer
+    /// reads Stop Preview, on two looks in a row, and nothing is left to wait for.
+    /// </summary>
+    public static void PreviewUntilItServes(DrivenApp app, string marker)
+    {
+        app.Find("previewButton", "the Preview button").AsButton().Invoke();
+        // The words are made only for a failure: asking for them opens the section's details.
+        if (!app.WaitAnsweringDialogs(() => app.Find("previewButton", "the Preview button").Name == "Stop Preview", DrivenApp.LongEnough))
+            throw new Xunit.Sdk.XunitException("the first preview never started, or ended at once." + WhatThePreviewLastSaid(app));
+
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        bool isServed = false;
+        int looksThatSayEnded = 0;
+        app.WaitAnsweringDialogs(() =>
+        {
+            isServed = ServedFrontPage(marker) is not null;
+            if (isServed) return true;
+            string reads = app.FindOrNull("previewButton", TimeSpan.FromMilliseconds(300))?.Name ?? "";
+            looksThatSayEnded = (reads is "" or "Stop Preview") ? 0 : looksThatSayEnded + 1;   // no answer says nothing
+            return looksThatSayEnded >= 2;
+        }, TimeSpan.FromMinutes(15));
+        if (isServed) return;
+        throw new Xunit.Sdk.XunitException(
+            (looksThatSayEnded >= 2 ? "the first preview ended without serving" : "the first preview is still up and never served")
+            + $", {waited.Elapsed.TotalSeconds:0} s after it began." + WhatThePreviewLastSaid(app));
+    }
+
+    /// <summary>
+    /// For a failure only: how the preview stands and what its own run last printed,
+    /// the newest facts first and on one line, because a machine's report keeps only
+    /// the first 300 characters. All of the console's end follows, for the whole log.
+    /// </summary>
+    public static string WhatThePreviewLastSaid(DrivenApp app)
+    {
+        string console = NewCourseWizardUiTests.ConsoleTail(app);
+        // Its first two lines are an empty one and its heading, when it has lines of the console at all.
+        string[] printed = console.Split('\n');
+        var newest = new List<string>();
+        for (int at = printed.Length - 1; at >= (console.StartsWith('\n') ? 2 : 0) && newest.Count < 2; at--)
+            if (printed[at].Trim().Length > 0) newest.Add(MenuBar.Shortened(app, printed[at]));
+        return $" Button \"{Reads("previewButton")}\", section \"{Reads("taskPhaseLabel")}\"."
+               + $" Its run last printed: {string.Join(" / before it: ", newest)}."
+               + MenuBar.TrailNewestFirst(app) + MenuBar.LogNewestFirst(app) + app.AnsweredSoFar + console;
+
+        string Reads(string automationId)
+        {
+            try { return app.FindOrNull(automationId, TimeSpan.FromSeconds(1))?.Name ?? "not there"; }
+            catch (Exception error) { return "no answer: " + error.Message; }
+        }
+    }
+
     public static bool Answers(string url)
     {
         try { using var r = Http.GetAsync(url).GetAwaiter().GetResult(); return true; }
@@ -219,8 +274,30 @@ internal static class EndToEnd
             if (item is null) continue;
             // Just after something began (a preview, say) an item is still greyed;
             // the open menu lights it as soon as the window has judged it again.
-            DrivenApp.Until(() => item.IsEnabled, $"{menu} > {itemAutomationId} stayed greyed");
-            DrivenApp.PressMenuItem(item);
+            AutomationElement toPress = item;
+            string last = "";
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            bool isLit = Retry.WhileFalse(() =>
+            {
+                try
+                {
+                    if (toPress.IsEnabled) return true;
+                    last = "stayed greyed";
+                }
+                catch (Exception error) { last = "gave no answer: " + error.Message; }
+                // Greyed, or gone with its menu: which of the two is what a failure says.
+                try
+                {
+                    if (app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(itemAutomationId)) is { } again) toPress = again;
+                    else last = "was never lit: its menu had closed";
+                }
+                catch (Exception error) { last += " (the last look for it failed: " + error.Message + ")"; }
+                return false;
+            }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
+            if (!isLit) throw new Xunit.Sdk.XunitException($"{menu} > {itemAutomationId} {last}, {waited.Elapsed.TotalSeconds:0} s after the menu opened");
+            if (waited.Elapsed > TimeSpan.FromSeconds(2))
+                Console.WriteLine($"SLOW TO LIGHT: {menu} > {itemAutomationId} was lit {waited.Elapsed.TotalSeconds:0.0} s after the menu opened");
+            DrivenApp.PressMenuItem(toPress);
             return;
         }
         throw new Xunit.Sdk.XunitException($"the {menu} menu never offered {itemAutomationId}");

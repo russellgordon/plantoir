@@ -77,6 +77,23 @@ public sealed class DrivenApp : IDisposable
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int count);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+
+    /// <summary>
+    /// Asks the main window to close, once, by the message its own Close button
+    /// ends in, put in the window's queue: Windows says whether it took it, and
+    /// a window that is busy reads it when it is free. FlaUI's
+    /// <c>Window.Close</c> goes by UI Automation, which a window still starting
+    /// may not act on, and nothing says so (#1126).
+    /// </summary>
+    public void AskTheWindowToClose()
+    {
+        const uint close = 0x0010;   // WM_CLOSE
+        if (!PostMessage(Window.Properties.NativeWindowHandle.Value, close, IntPtr.Zero, IntPtr.Zero))
+            throw new InvalidOperationException("Windows did not take the request to close the window: error "
+                                                + System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+    }
 
     /// <summary>
     /// A real mouse click in the middle of an element's bounding rectangle.
