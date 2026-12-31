@@ -2986,6 +2986,13 @@ network that was out of reach, since the plans were sent. The Planning tab keeps
 `PutBackAfterStopping` until the next share, and so does a share that something
 else ended.
 
+**The questions of a share that come before the plans are sent (#1019, rulings
+127, 318.2 and 321.3).** The username and the password are one step, opened by
+the launcher's question for the username: the password is held in the runner and
+typed at its own prompt. When no last name is saved and the year has no website
+yet, a step before it asks for the last name, and nothing has started then
+(`PlanShareRunner.Press`, `PlanLastNameStep.IsOwed`).
+
 **A share past taking back, a later try, and Cancel (#992, #1153, rulings
 209.11 to 209.13, 209.24I and 211.2, 2026-12-24).** Two or more kinds are a row
 each at every moment: a share past its point of no return says that Plantoir

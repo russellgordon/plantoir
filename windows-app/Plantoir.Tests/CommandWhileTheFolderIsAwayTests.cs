@@ -538,7 +538,7 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
     [InlineData("Views/SectionDetailView.xaml.cs", "_problemsView.HandoverOf(press) is not { HasRows: true } handover")]
     [InlineData("Views/PlanShareBarView.cs", "var ticks = new Ticks(_protects, _includesAnswerKeys); if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) press(ticks);")]
     [InlineData("Views/PlanShareBarView.cs", "ticks => Choose(ticks.Protects ? PlanShareChoice.ShareProtected : PlanShareChoice.ShareOpen, ticks)")]
-    [InlineData("Views/PlanShareBarView.cs", "share.Start(Work(ThisYear), choice, ticks.IncludesAnswerKeys)")]
+    [InlineData("Views/PlanShareBarView.cs", "share.Press(Work(ThisYear), choice, ticks.IncludesAnswerKeys)")]
     [InlineData("Views/PlanningTabView.cs", "string? onScreen = AddressOnScreen(), chosen = ChosenAddress; if (await MainWindow.TheFolderIsThereAsync(XamlRoot)) await OpenInTheBrowser(onScreen, chosen);")]
     [InlineData("Views/PlanningTabView.cs", "PlanInTheBrowser.Press(onScreen, chosen, _guard,")]
     public void WhatThePageShowsIsReadAtThePress(string file, string says) =>

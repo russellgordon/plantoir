@@ -25,6 +25,12 @@ public sealed class HeldAnswers
         lock (_gate) _answers[questionId] = answer;
     }
 
+    /// <summary>Whether an answer is held for a question; it stays held.</summary>
+    public bool Holds(string questionId)
+    {
+        lock (_gate) return _answers.ContainsKey(questionId);
+    }
+
     /// <summary>The answer held for a question, which is then held no longer; null when there is none.</summary>
     public string? Take(string questionId)
     {

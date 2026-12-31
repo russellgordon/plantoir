@@ -197,7 +197,6 @@ public sealed class StatusColourTests
     [InlineData("DeployTokenRows.cs", "_panel.SavedTokenIsRefused ? StatusKind.Blocking")]
     [InlineData("SidebarPane.xaml.cs", "=> StatusColour.WearOnARow((PathIcon)sender, StatusKind.Blocking);")]
     [InlineData("NewCourseDialog.cs", "else StatusColour.SayItFailed(_validationText, message);")]
-    [InlineData("PlanShareDialog.cs", "StatusColour.Wear(line, StatusKind.Blocking);")]
     [InlineData("RefusedEntry.cs", "_outline = StatusColour.Wear(new Border {")]
     [InlineData("RefusedEntry.cs", "StatusColour.Wear(sentence, StatusKind.Blocking);")]
     [InlineData("SectionScheduleDialog.cs", "Say(words, StatusKind.Blocking);\n        StatusColour.WearThatItFailed(_statusBlock);")]

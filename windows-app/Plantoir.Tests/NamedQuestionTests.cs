@@ -135,6 +135,54 @@ public sealed class NamedQuestionTests : IDisposable
         Assert.True(runner.IsAwaitingInput);
     }
 
+    private const string AsksForThePassword = "PLANTOIR_QUESTION: unitPlanPassword {\"course\": \"SNC2D\"}\r\n";
+    private const string PasswordPrompt = "Choose a password for these unit plans (8 to 64 characters): ";
+
+    private static HeldAnswers HoldingAPassword()
+    {
+        var answers = new HeldAnswers();
+        answers.Hold(ScriptQuestion.UnitPlanPassword, " two spaces ");
+        return answers;
+    }
+
+    /// <summary>One read without echo is typed when its prompt is there, which has no line end; every space of it is sent.</summary>
+    [Fact]
+    public void AHeldPasswordWaitsForItsPrompt()
+    {
+        ScriptRunner runner = Running(HoldingAPassword());
+        runner.ReceiveOutput(AsksForThePassword);
+        Assert.Empty(_typed);
+        runner.ReceiveOutput(PasswordPrompt[..20]);
+        Assert.Empty(_typed);
+        runner.ReceiveOutput(PasswordPrompt[20..]);
+        Assert.Equal(new[] { " two spaces \r" }, _typed);
+        runner.ReceiveOutput("************\r\n");
+        runner.LookForAQuestion();
+        Assert.False(runner.IsAwaitingInput);
+    }
+
+    [Fact]
+    public void APasswordAskedForAgainIsPutToTheTeacher()
+    {
+        ScriptRunner runner = Running(HoldingAPassword());
+        runner.ReceiveOutput(AsksForThePassword + PasswordPrompt);
+        runner.ReceiveOutput("************\r\n" + AsksForThePassword + "Please choose a password of 8 to 64 letters, digits, spaces or symbols: ");
+        runner.LookForAQuestion();
+        Assert.Single(_typed);
+        Assert.True(runner.IsAwaitingInput);
+    }
+
+    /// <summary>The prompt still bare after the silence: what was typed was not taken, and the run must not wait for ever.</summary>
+    [Fact]
+    public void APasswordThatWasNotTakenIsAskedFor()
+    {
+        ScriptRunner runner = Running(HoldingAPassword());
+        runner.ReceiveOutput(AsksForThePassword + PasswordPrompt);
+        runner.LookForAQuestion();
+        Assert.Single(_typed);
+        Assert.True(runner.IsAwaitingInput);
+    }
+
     /// <summary>A question with no dialog of its own is answered by its name as well, and otherwise still found by its words.</summary>
     [Fact]
     public void ALastNameHeldIsTypedAndOneNotHeldIsAskedForAsBefore()
