@@ -6261,7 +6261,7 @@
     "confirmation": {
       "title": "Delete the old website of {course} Section {section}?",
       "addressLabel": "Address",
-      "message": "Links students have saved to it will stop working, and Undo can't bring it back.",
+      "message": "Links students have saved to it will stop working, and Undo can’t bring it back.",
       "cancelButton": "Cancel",
       "deleteButton": "Delete Website",
       "defaultButton": null,
