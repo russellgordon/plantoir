@@ -61,6 +61,17 @@ public class ProblemReportTests
         Assert.Contains("  · what you typed to the local AI assistant, because you asked for it", included);
     }
 
+    /// <summary>Ruling 312: the list inside the report names the three services in the dialog's own words. MUST FAIL if either drifts.</summary>
+    [Fact]
+    public void AboutText_NamesTheServicesAsTheDialogDoes()
+    {
+        const string services = "your sign-in details for Netlify, Cloudflare, or GitHub";
+        string ruled = ContractLoader.LoadJson("shared-rules.json")!["problemReportDialog"]!["wording"]!["usualParagraphs"]!.ToString();
+        Assert.Contains(services + ", and your name.", ruled);
+        string about = ProblemReportBuilder.About(1, ProblemReportBuilder.AssistantPrompts.None, new DateTime(2026, 8, 16, 15, 50, 22));
+        Assert.Contains("\n  · " + services + "\n", about);
+    }
+
     [Fact]
     public void Store_FiltersPromptsAndDetectsContent()
     {

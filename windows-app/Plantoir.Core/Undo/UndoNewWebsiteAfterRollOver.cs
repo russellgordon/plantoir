@@ -88,14 +88,15 @@ public static class UndoNewWebsiteAfterRollOver
     internal const string MessageFirst = "Section {section} of {course} is back as it was before Roll Over. " + StillOnline;
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its second paragraph.</summary>
-    internal const string MessageSecond = "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.";
+    internal const string MessageSecond = "If you delete the new website, links students have saved to it will stop working, and Undo can’t bring it back.";
 
     /// <summary>
     /// <c>undo.wording.undoRollOverNewWebsiteAlsoDeleted</c>'s <c>github_pages</c>:
     /// the question's third paragraph, for a website on GitHub Pages alone
-    /// (ruling 304.8): Delete Website deletes the whole repository.
+    /// (ruling 304.8): Delete Website deletes the whole repository, and its
+    /// pages may stay visible for a while (ruling 313.15).
     /// </summary>
-    internal const string MessageThirdOnGitHub = "Its repository on GitHub will be deleted too, with anything you added to it.";
+    internal const string MessageThirdOnGitHub = "Its repository on GitHub will be deleted too, with anything you added to it. Its pages may stay visible for up to 10 minutes.";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteKeepButton</c>.</summary>
     internal const string KeepButton = "Keep Website";
@@ -104,10 +105,16 @@ public static class UndoNewWebsiteAfterRollOver
     internal const string DeleteButton = "Delete Website";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteNotDeletedTitle</c>, with its full stop (Round 38 number 4).</summary>
-    internal const string NotDeletedTitle = "The new website wasn't deleted.";
+    internal const string NotDeletedTitle = "The new website wasn’t deleted.";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteNotDeletedMessage</c>.</summary>
-    internal const string NotDeletedMessageWords = "{host} didn't answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.";
+    internal const string NotDeletedMessageWords = "{host} didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.";
+
+    /// <summary>
+    /// <c>undo.wording.undoRollOverNewWebsiteNotDeletedMessageOnGitHub</c>
+    /// (ruling 313.14): it names the section's own repository.
+    /// </summary>
+    internal const string NotDeletedMessageOnGitHubWords = "GitHub didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection.\n\nTo delete it yourself, open GitHub and delete the repository “{repository}”.";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteTryAgainButton</c>.</summary>
     internal const string TryAgainButton = "Try Again";
@@ -142,10 +149,17 @@ public static class UndoNewWebsiteAfterRollOver
         _ => NetlifyName,
     };
 
-    /// <summary>The failure alert's text for the website's host and section.</summary>
-    internal static string NotDeletedMessage(string destination, int section) =>
-        NotDeletedMessageWords.Replace("{host}", HostName(destination), StringComparison.Ordinal)
-                              .Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    /// <summary>
+    /// The failure alert's text for the website's host and section. On GitHub it
+    /// names the repository without the account <paramref name="site"/> has in front of it.
+    /// </summary>
+    internal static string NotDeletedMessage(string destination, string site, int section)
+    {
+        string words = destination == GitHub
+            ? NotDeletedMessageOnGitHubWords.Replace("{repository}", site[(site.LastIndexOf('/') + 1)..], StringComparison.Ordinal)
+            : NotDeletedMessageWords.Replace("{host}", HostName(destination), StringComparison.Ordinal);
+        return words.Replace("{section}", section.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// The question to ask after a move, or null: only an Undo of a Roll Over
@@ -268,7 +282,7 @@ public static class UndoNewWebsiteAfterRollOver
             if (answer == Answer.Deleted) await Task.Run(() => PutTheDomainBack(question, trail));
             if (answer != Answer.NotDeleted) break;
             // Try Again goes round once more; Keep Website ends it here.
-            tryingToDelete = await window.TellNotDeleted(NotDeletedTitle, NotDeletedMessage(website.Destination, question.Section), TryAgainButton, KeepButton);
+            tryingToDelete = await window.TellNotDeleted(NotDeletedTitle, NotDeletedMessage(website.Destination, website.Site, question.Section), TryAgainButton, KeepButton);
         }
         trail(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, question.Course, question.Section, TrailWords(answer, why)));
         return answer;

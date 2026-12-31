@@ -146,8 +146,8 @@ public class GitHubPagesContractTests
     [InlineData("GitHub did not accept your token, so nothing was deployed.", "The token has probably reached its end date, or it was deleted on GitHub.",
                 "In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again.")]
     [InlineData("Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
-                "“All repositories” was probably not chosen when the token was made.",
-                "In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again.")]
+                "“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.",
+                "In Settings ▸ Deploying, choose Change Token… and open GitHub’s form with the link there. Choose “All repositories”. Then choose Deploy again.")]
     [InlineData("GitHub did not answer, so nothing was deployed.", "This PC may be offline, or GitHub may be having trouble.",
                 "Check your internet connection, then choose Deploy again.")]
     [InlineData("GitHub has the new website, but had not put it up after 12 minutes.", "GitHub may be having trouble. The new version may still appear by itself.",

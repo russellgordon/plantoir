@@ -152,7 +152,7 @@ alt: The question asked after Undo of a Roll Over whose new website was deployed
 - **{{control:undoRollOverKeepWebsite}}** leaves the new website online, and the section still deploys to it. The custom domain stays as it is now.
 - **{{control:undoRollOverDeleteWebsite}}** deletes the new website. The section deploys to the old website again, as before Roll Over. The old custom domain comes back too, unless you have changed the domain since. Links students saved to the new website stop working, and Undo cannot bring it back.
 
-For a new website on GitHub Pages, the question has one more sentence:
+For a new website on GitHub Pages, the question has one more paragraph:
 
 {{say:shared-rules#undo.wording.undoRollOverNewWebsiteAlsoDeleted.github_pages}}
 
@@ -223,5 +223,5 @@ When a new address needs a short word, the assistant asks you for it. Until it h
   {{control:frontPageStillShowsDone}} leaves the front page as it is for now. Plantoir tries again the next time you preview or deploy the section, unless you have put another class there yourself. The dialog shows its answer to read.
 {{/windows}}
 
-- **The new website was not deleted after Undo.** Cloudflare or Netlify did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify.
+- **The new website was not deleted after Undo.** Cloudflare, Netlify, or GitHub did not answer. Check your internet connection, then press {{control:undoRollOverTryAgain}} in the alert. You can also delete the website yourself at Cloudflare or Netlify. On GitHub, delete the website's repository, which the alert names.
 - **{{menu:rollOverToANewYear}} is greyed.** The course is kept for reference, or the section is busy with a deploy, a backup or another command from the Section or Classes menu.

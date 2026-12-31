@@ -2861,12 +2861,19 @@ does, and stopping with a message. No sentence about a taken name says to
 delete or rename that repository, which may hold the teacher's work. Plantoir deletes a
 repository in one place only: Delete Website, chosen by the teacher after Edit
 ▸ Undo of Roll Over, as for the other two services; the question there has one
-more sentence for GitHub (`undoRollOverNewWebsiteAlsoDeleted`, ruling 304.8).
+more paragraph for GitHub (`undoRollOverNewWebsiteAlsoDeleted`, ruling 304.8),
+which ends by saying the pages may stay visible for up to 10 minutes (313.15).
+When that deletion fails, GitHub's alert has a text of its own that names the
+repository to delete (`undoRollOverNewWebsiteNotDeletedMessageOnGitHub`, 313.14);
+Netlify and Cloudflare share theirs.
 
 **What a failure says** is three lines: what went wrong, the likely cause, what
 to do (ruling 304.5). It says "this computer"; each app puts in "This Mac" or
-"This PC" where the owner's drawing has it. The owner has approved four; the ten in
-`failuresNotYetConfirmed` follow the pattern and their words are still his to see.
+"This PC" where the owner's drawing has it. The words are
+the owner's, letter for letter, curly apostrophes included (rulings 304.5, 313.12
+and 313.13). Each app finds a failure by a part of its first line, so a changed
+mark there is a changed marker in `FailureExplainer.swift` and
+`GitHubPagesFailures.cs`; their contract tests fail until it is.
 
 **The token's end date** is the next 31 July at least 60 days away, or 366 days
 if that comes first. One made from 2 June to the end of June therefore ends the
