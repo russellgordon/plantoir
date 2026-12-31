@@ -304,7 +304,7 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
 # from either file is the same.
 ARG CIRCUITJS_COMMIT=602b43ac2c3b17ca7afcd6a2649ead84bec6054f
 ARG CIRCUITJS_SHA256=95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400
-ARG CIRCUITJS_COPY_SHA256=fe66f6199574f8410808352061029d711f18d30bbc8c13eacab9584435e0dbd0
+ARG CIRCUITJS_COPY_SHA256=88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0
 ARG CIRCUITJS_URL=https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
 ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
 ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz

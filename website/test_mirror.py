@@ -296,6 +296,32 @@ class LiveTests(unittest.TestCase):
     def test_no_answer_is_unknown(self):
         self.assertEqual(self.check(urllib.error.URLError("offline")), "unknown")
 
+    def check_the_text(self, answer) -> str:
+        """The file is right; its text beside it answers `answer`."""
+        site = a_site()
+        site["mirror"]["files"][0]["beside"] = "support/circuits/spare-copy.txt"
+        self.asked = []
+
+        def fetch(url):
+            self.asked.append(url)
+            if not url.endswith(".txt"):
+                return 200, PAYLOAD
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        with mock.patch("builtins.print"):
+            outcome = mirror.verify_live(site, fetch=fetch)
+        self.assertEqual(self.asked, ["https://plantoir.app/mirror/geogebra/bundle.zip",
+                                      "https://plantoir.app/mirror/geogebra/bundle.zip.txt"])
+        return outcome
+
+    def test_the_text_beside_a_file_is_fetched_too(self):
+        text = (REPO / "support" / "circuits" / "spare-copy.txt").read_bytes()
+        self.assertEqual(self.check_the_text((200, text)), "match")
+        self.assertEqual(self.check_the_text((404, b"")), "mismatch")
+        self.assertEqual(self.check_the_text((200, b"another note")), "mismatch")
+        self.assertEqual(self.check_the_text(urllib.error.URLError("offline")), "unknown")
+
     def test_verify_deploy_counts_the_mirror(self):
         with mock.patch.object(netlify_deploy, "verify_live", return_value="match"), \
                 mock.patch.object(netlify_deploy, "verify_feeds_live", return_value="match"), \

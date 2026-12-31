@@ -266,7 +266,8 @@ def _fetch_bytes(url: str) -> tuple:
 
 def verify_live(site: dict, fetch=None) -> str:
     """
-    Each listed file, fetched back from the live site, is its SHA-256.
+    Each listed file, fetched back from the live site, is its SHA-256, and
+    the text that belongs beside it is there, word for word.
     "match", "mismatch" (served wrong, or not at all) or "unknown" (the
     network did not answer) - the same three answers as the feeds' check,
     for the same reason. Advisory after a deploy.
@@ -293,4 +294,24 @@ def verify_live(site: dict, fetch=None) -> str:
             outcome = "mismatch"
             continue
         print(f"✅ {url} is live, {len(body):,} bytes, SHA-256 matching.")
+    for entry in entries(site):
+        if not entry.get("beside"):
+            continue
+        url = f"{base}/{MIRROR_FOLDER}/{entry.get('file', '')}.txt"
+        try:
+            status, body = fetch(url)
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            print(f"⚠️ Could not fetch {url} ({error}); check it by hand.")
+            if outcome == "match":
+                outcome = "unknown"
+            continue
+        if status != 200:
+            print(f"❌ {url} answered {status}: the note that belongs beside the file is not there.")
+            outcome = "mismatch"
+            continue
+        if body != (REPO / entry["beside"]).read_bytes():
+            print(f"❌ {url} does not say what {entry['beside']} says.")
+            outcome = "mismatch"
+            continue
+        print(f"✅ {url} is live, and says what {entry['beside']} says.")
     return outcome

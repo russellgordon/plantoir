@@ -445,6 +445,25 @@ class PinTests(unittest.TestCase):
             for url in pin["urls"]:
                 self.assertIn(f'"{url}"', text)
 
+    @unittest.skipUnless((REPO / "windows-app" / "Vendor" / "fetch-runtime.ps1").is_file(), "no Windows app here")
+    def test_windows_checks_each_address_against_its_own_fingerprint(self):
+        """Read, not run: the loop fetches and checks with the row it is on."""
+        text = (REPO / "windows-app" / "Vendor" / "fetch-runtime.ps1").read_text(encoding="utf-8-sig")
+        start = text.index("foreach ($circuitSource in @(")
+        loop = text[start:text.index("if (-not $circuitFetched)", start)]
+        lines = []
+        for line in loop.splitlines():
+            if line.strip() and not line.strip().startswith("#"):
+                lines.append(line.strip())
+        self.assertEqual(lines[4:10], [
+            "$circuitAddress, $circuitSha256, $circuitLength = $circuitSource",
+            "try {",
+            "Fetch $circuitAddress $circuitTar $circuitSha256 $ggbCurl",
+            "Assert-Sha256 $circuitTar $circuitSha256 $circuitLength",
+            "$circuitFetched = $true",
+            "break",
+        ])
+
     def test_the_layer_comes_after_quartzs_packages_and_before_the_scripts(self):
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         layer = dockerfile.index("ARG CIRCUITJS_COMMIT=")

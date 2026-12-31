@@ -72,7 +72,7 @@ CHANGED_ON = "2026-12-28"
 
 # What plantoir.app and Plantoir's page on GitHub hand on (ruling 315.1): the
 # author's file less this folder, whose Flaticon icons may not be ours to pass on.
-COPY_SHA256 = "fe66f6199574f8410808352061029d711f18d30bbc8c13eacab9584435e0dbd0"
+COPY_SHA256 = "88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0"
 ICON_FONT = "ts/public/circuitjs/font/"
 COPY_NOTICE = "ICON-FONT-LEFT-OUT.txt"
 COPY_NOTICE_FROM = "spare-copy.txt"
