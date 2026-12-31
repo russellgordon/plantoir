@@ -23,7 +23,7 @@
 //   page may have open; #679's implementation review counted 10 made and
 //   none closed).
 // * A rhythm on a percussion clef plays on a wood block unless the teacher
-//   named a sound (musicFences.sounds.percussion).
+//   named a sound for it (musicFences.sounds.percussion).
 // * Quartz's page change stops whatever is playing, and frees it.
 // * Printing: the controls never print (music.scss); the drawing does.
 
@@ -181,13 +181,32 @@ function redraw(ABCJS: any, holder: HTMLElement, spec: MusicSpec): any {
 // Each voice on a percussion clef that names no sound is given one, in the
 // tune abcjs has just drawn: left alone, abcjs plays such a clef on a drum
 // kit no site carries (musicFences.sounds.percussion, ruling 305.8). The
-// SAME lines as support/music/plantoir-music.mjs, which tells the build which
+// sound named for the whole tune is the melody's, not the drum part's; a tune
+// that is only a drum part plays in it (ruling 318.8). The SAME lines as support/music/plantoir-music.mjs, which tells the build which
 // sounds the site needs; scripts/test_music.py compares the two.
 function percussionPlaysOn(tune: any, program: number) {
-  if (Array.isArray(tune.formatting?.midi?.program)) {
+  // Where each voice begins: a drum part on a percussion clef, a melody on
+  // any other.
+  const begun = new Set()
+  const melodies = new Set()
+  for (const line of tune.lines ?? []) {
+    for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
+      for (const voiceNumber of (staff.voices ?? []).keys()) {
+        const place = `${staffNumber}:${voiceNumber}`
+        if (!begun.has(place) && staff.clef?.type !== "perc") {
+          melodies.add(place)
+        }
+        begun.add(place)
+      }
+    }
+  }
+  const tuneSoundNamed = Array.isArray(tune.formatting?.midi?.program)
+  if (tuneSoundNamed && melodies.size === 0) {
     return
   }
-  const settled = new Set()
+  // The voices that have their sound. A melody in a tune whose sound is
+  // named keeps it if its clef changes.
+  const settled = new Set(tuneSoundNamed ? melodies : [])
   for (const line of tune.lines ?? []) {
     for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
       for (const [voiceNumber, voice] of (staff.voices ?? []).entries()) {

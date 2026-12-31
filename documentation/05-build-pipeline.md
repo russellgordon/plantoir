@@ -4610,12 +4610,12 @@ download one stops, by #674's pattern. The contract is
 3. **Sounds.** abcjs takes a sound only from a `%%MIDI` line (measured:
    `%%MIDI program 73` sets it, `I:MIDI program 73` sets nothing), and Quartz
    removes the text between any two `%%` on a page. So the BUILD writes the
-   directive: `%%MIDI program N` after the K: line and after each body V:
-   line, `chordprog` and `bassprog` after K: in the chords' sound
+   directive: `%%MIDI program N` after the K: line (the tune's sound) and
+   after each body V: line whose voice has a sound of its own, `chordprog` and `bassprog` after K: in the chords' sound
    (`musicFences.sounds.directiveRule`). The emitted text reaches the site in
    the manifest, after Quartz has read the page, so the directive survives.
 3a. **A rhythm on a percussion clef** (`musicFences.sounds.percussion`, ruling
-   305.8) plays on a wood block unless the teacher names a sound. abcjs puts
+   305.8) plays on a wood block unless the teacher names a sound for it. abcjs puts
    such a clef on a drum kit of its own (program 128), where a note on the
    middle line is a short whistle and which no site carries. So once a tune is
    drawn, each voice on that clef with no program of its own is given one, IN
@@ -4623,8 +4623,14 @@ download one stops, by #674's pattern. The contract is
    which sounds are needed and by the loader before it plays. The two copies
    of that function are compared by `scripts/test_music.py`: were they to
    differ, a press would ask for a sound the site does not carry. Every line
-   of the staff plays the one sound. A tune whose `% sound:` is named plays
-   its rhythm in that sound too; `% sound V:2:` gives the rhythm its own.
+   of the staff plays the one sound. A drum part beside a melody keeps the
+   wood block when only the tune's `% sound:` is named; `% sound V:2:` gives
+   it a sound of its own, and a tune that is only a drum part plays in the
+   tune's (ruling 318.8). `percussionPlaysOn` tells the two apart by where
+   abcjs put the program: the tune's in the tune's own settings, a voice's in
+   the voice. That is why the build no longer writes the tune's sound after a
+   voice's line, which abcjs never needed. A drum part is a voice that BEGINS
+   on the clef: a melody that changes to it keeps the tune's named sound.
    A voice with no sound named that changes to the clef part of the way through
    stays on the drum kit and is drawn with no Play button (`music.can_play`).
    Rejected: writing `%%MIDI program 115` into the text, as `% sound:` does,

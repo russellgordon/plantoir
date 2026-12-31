@@ -857,7 +857,8 @@ w: do re mi fa sol la ti do
   end of the `K:` line (`K:C clef=perc`), or on a voice's `V:` line. It plays
   on a wood block, every line of the staff alike, unless the tune or the
   voice names another sound (`% sound: taiko drum`). In a tune with a melody
-  too, name each voice's own sound: `% sound:` alone is the sound of both.
+  too, `% sound:` is the melody's sound and the rhythm keeps its wood block;
+  name the rhythm's own voice to change it (`% sound V:2: taiko drum`).
 - One tune a block: a second `X:` tune in the same block is not drawn.
 - **The first build that plays a sound needs the internet**: it downloads
   that sound (0.6 to 2.3 MB) once onto the teacher's computer, and every

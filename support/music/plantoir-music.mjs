@@ -108,14 +108,34 @@ function warningOf(text) {
 // Each voice on a percussion clef that names no sound is given one, in the
 // tune abcjs has already drawn: left alone, abcjs plays such a clef on a drum
 // kit that is none of the 128 sounds (musicFences.sounds.percussion, ruling
-// 305.8). The site's loader (music.inline.ts) does this with the SAME lines
+// 305.8). The sound named for the whole tune is the melody's, not the drum
+// part's; a tune that is only a drum part plays in it (ruling 318.8). The
+// site's loader (music.inline.ts) does this with the SAME lines
 // before it plays, so a press asks for the sounds the build put in the site;
 // scripts/test_music.py compares the two.
 function percussionPlaysOn(tune, program) {
-  if (Array.isArray(tune.formatting?.midi?.program)) {
+  // Where each voice begins: a drum part on a percussion clef, a melody on
+  // any other.
+  const begun = new Set()
+  const melodies = new Set()
+  for (const line of tune.lines ?? []) {
+    for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
+      for (const voiceNumber of (staff.voices ?? []).keys()) {
+        const place = `${staffNumber}:${voiceNumber}`
+        if (!begun.has(place) && staff.clef?.type !== "perc") {
+          melodies.add(place)
+        }
+        begun.add(place)
+      }
+    }
+  }
+  const tuneSoundNamed = Array.isArray(tune.formatting?.midi?.program)
+  if (tuneSoundNamed && melodies.size === 0) {
     return
   }
-  const settled = new Set()
+  // The voices that have their sound. A melody in a tune whose sound is
+  // named keeps it if its clef changes.
+  const settled = new Set(tuneSoundNamed ? melodies : [])
   for (const line of tune.lines ?? []) {
     for (const [staffNumber, staff] of (line.staff ?? []).entries()) {
       for (const [voiceNumber, voice] of (staff.voices ?? []).entries()) {
