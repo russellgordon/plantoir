@@ -69,7 +69,7 @@ public static class Program
             SetDllDirectory(baseDir);
             Environment.CurrentDirectory = baseDir;
 
-            string webView2Dir = Plantoir.Core.Models.AppDataRoot.Combine("WebView2");
+            string webView2Dir = Plantoir.Core.Models.AppDataRoot.PreviewBrowserData;
             Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webView2Dir);
 
             ComWrappersSupport.InitializeComWrappers();

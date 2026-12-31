@@ -1052,7 +1052,8 @@ Look at the website later. If the new version is not there, choose Deploy again.
         self.assertEqual(app["pickerOrder"], ["cloudflare_pages", "netlify", "github_pages", "local_folder"])
 
     def test_every_problem_raised_has_its_words(self):
-        source = (REPO / "scripts" / "github_pages.py").read_text() + (REPO / "scripts" / "deploy.py").read_text()
+        source = ((REPO / "scripts" / "github_pages.py").read_text(encoding="utf-8")
+                  + (REPO / "scripts" / "deploy.py").read_text(encoding="utf-8"))
         raised = set(re.findall(r'GitHubProblem\(\s*"(\w+)"', source))
         self.assertEqual(raised, set(RULES["failures"]) - {"note", "fileTooLarge"})
 
@@ -1080,8 +1081,9 @@ Look at the website later. If the new version is not there, choose Deploy again.
                        check=True, capture_output=True)
         subprocess.run(git + ["update-ref", "refs/heads/site", version.identity], check=True)
         subprocess.run(git + ["fsck", "--strict", "--full"], check=True, capture_output=True)
+        # git writes names in UTF-8 on every computer; Windows would read them as something else.
         listed = subprocess.run(git + ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "site"],
-                                check=True, capture_output=True, text=True).stdout.split("\n")
+                                check=True, capture_output=True, encoding="utf-8").stdout.split("\n")
         self.assertEqual(set(listed) - {""}, set(contents))
 
 

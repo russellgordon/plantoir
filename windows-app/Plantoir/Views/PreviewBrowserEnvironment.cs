@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Views;
 
@@ -31,6 +32,8 @@ namespace Plantoir.Views;
 /// is created with. One environment per process, shared by every section
 /// window: environments with different options cannot share one folder's
 /// browser process. A failure is not kept; the next view asks again.</para>
+/// <para><b>What old website checks left</b> (#1233) is removed before the
+/// environment is made, when no browser of this session holds it.</para>
 /// </remarks>
 public static class PreviewBrowserEnvironment
 {
@@ -40,16 +43,19 @@ public static class PreviewBrowserEnvironment
     public static Task<CoreWebView2Environment> GetAsync()
     {
         if (_creating is { IsFaulted: false, IsCanceled: false } existing) return existing;
-        try
-        {
-            var options = new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true };
-            _creating = CoreWebView2Environment.CreateWithOptionsAsync(null, null, options).AsTask();
-        }
-        catch (Exception error)
-        {
-            _creating = Task.FromException<CoreWebView2Environment>(error);
-        }
-        return _creating;
+        return _creating = MakeAsync();
+    }
+
+    /// <summary>
+    /// The folders are removed off the interface thread; the environment is made
+    /// back on it, where <c>LocalPagesEnvironment</c> takes the folder's variable
+    /// away for its own call and puts it back.
+    /// </summary>
+    private static async Task<CoreWebView2Environment> MakeAsync()
+    {
+        await Task.Run(() => WebsiteCheckProfiles.RemoveLeftovers(AppDataRoot.PreviewBrowserData));
+        var options = new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true };
+        return await CoreWebView2Environment.CreateWithOptionsAsync(null, null, options);
     }
 
     /// <summary>The view's settings, given before the preview's first load.</summary>
