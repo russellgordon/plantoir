@@ -233,6 +233,17 @@ internal static class EndToEnd
     public static void PressEditItemOnceLit(DrivenApp app, string itemAutomationId, string title) =>
         DrivenApp.PressMenuItem(EditItemOnceLit(app, itemAutomationId, title));
 
+    /// <summary>What has the keyboard, for a failure's words: a look that gets no answer says so, and never takes away the rest of them.</summary>
+    private static string WhatHasTheKeyboard(DrivenApp app)
+    {
+        try
+        {
+            AutomationElement? focused = app.Desktop.Automation.FocusedElement();
+            return $"\"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})";
+        }
+        catch (Exception error) { return $"something that did not answer ({error.GetType().Name})"; }
+    }
+
     /// <summary>
     /// The item <see cref="PressEditItemOnceLit"/> presses, in the open menu. Lit, it says the
     /// step it names has been judged: every file of it has been read, and let go.
@@ -248,9 +259,9 @@ internal static class EndToEnd
             if (item.IsEnabled && item.Name.StartsWith(title, StringComparison.Ordinal)) return item;
             last = string.Join(", ", new[] { "editUndo", "editRedo" }.Where(items.ContainsKey)
                 .Select(id => $"\"{items[id].Name}\" {(items[id].IsEnabled ? "lit" : "greyed")}"));
+            last += $"; the trail ends \"{MenuBar.Trail(app).TrimEnd().Split('\n')[^1].Trim()}\"";
             MenuBar.Close();
-            var focused = app.Desktop.Automation.FocusedElement();
-            last += $"; the keyboard is in \"{focused?.Properties.AutomationId.ValueOrDefault}\" ({focused?.Properties.ClassName.ValueOrDefault})";
+            last += "; the keyboard is in " + WhatHasTheKeyboard(app);
             return null;
         }), TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500)).Result;
         Assert.True(lit is not null, $"Edit > {title} was never lit: {last}");
