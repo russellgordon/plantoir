@@ -32,11 +32,12 @@ nonisolated enum PageUses {
     static func isReadFromPages(_ tip: PlantoirTip) -> Bool {
         switch tip {
         case .printAPageAsAHandout, .showAStatisticalPlot, .addAGeoGebraSketch, .writeChemicalFormulas,
-             .addAScienceSimulation, .letStudentsRunAProgram, .showA3DModel, .putAVideoOnAPage, .drawATimeline:
+             .addAScienceSimulation, .letStudentsRunAProgram, .letStudentsChangeACircuit, .showA3DModel,
+             .putAVideoOnAPage, .drawATimeline:
             return true
         case .newToPlantoir, .planYourUnits, .seeWhatYourCourseCovers, .findAnswersInHelp,
              .revisePagesWithAnAssistant, .seeTheWebsiteInYourFolder, .tipsCanBeTurnedOff,
-             .letStudentsChangeACircuit, .writeMusicStudentsCanHear, .showDatesInFrench:
+             .writeMusicStudentsCanHear, .showDatesInFrench:
             return false
         }
     }
@@ -60,6 +61,8 @@ nonisolated enum PageUses {
             return holdsABlock("phet", in: text)
         case .letStudentsRunAProgram:
             return PagesAsTheyCame.isOn("codeRunner", in: text) && CodeRunnerBlocks.areOn(text)
+        case .letStudentsChangeACircuit:
+            return holdsABlock("circuit", in: text)
         case .showA3DModel:
             return holdsABlock("3d", in: text) || ModelEmbeds.areOn(text)
         case .putAVideoOnAPage:
@@ -68,7 +71,7 @@ nonisolated enum PageUses {
             return holdsATimeline(text)
         case .newToPlantoir, .planYourUnits, .seeWhatYourCourseCovers, .findAnswersInHelp,
              .revisePagesWithAnAssistant, .seeTheWebsiteInYourFolder, .tipsCanBeTurnedOff,
-             .letStudentsChangeACircuit, .writeMusicStudentsCanHear, .showDatesInFrench:
+             .writeMusicStudentsCanHear, .showDatesInFrench:
             return false
         }
     }
