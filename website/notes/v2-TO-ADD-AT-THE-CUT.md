@@ -77,7 +77,6 @@ Read each against the app's final words at the cut. Each is written with the wor
 
 **Carried claims to confirm or drop (words review, 2026-12-24):**
 
-- Support, last year's course: "If your working folder is in iCloud Drive and you use it on two Macs, update Plantoir on both Macs before you keep a course for reference." Nothing in `help/pages/keep-for-reference.md` or `synced-folder.md` says it. Confirm or drop.
 - Support "What you need", Windows: "A few gigabytes of free disk space for what Plantoir needs to build websites". Check against the Windows installer's size.
 - PhET's licence. The page prints the tree's credit sentence (CC BY-NC 4.0, `contracts/shared-rules.json`); ruling 13 said CC BY; PhET's `/en/licensing/html` says simulations published before 29 March 2026 are CC BY 4.0. Read `phet.colorado.edu/en/licensing` in a browser before the cut; the sentence is the product's, so a change is made in the contract first.
 - The captions for `new-course` and `club` now say "sheet", as Help does: read them against the retaken pictures.

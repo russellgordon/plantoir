@@ -23,7 +23,7 @@ nav_label: Visualizations
 <section id="by-subject">
   <h2>Which one to use, by subject</h2>
   <ul class="plain">
-    <li><strong>Mathematics.</strong> A <a href="#graphs">graph</a> of a function that students drag and zoom. A <a href="#geogebra">GeoGebra sketch</a> for points students drag and for sliders. A <a href="#tikz">diagram</a> in TikZ for a figure that does not move: a triangle, a number line, a graph with a marked point. A <a href="#plots">statistical plot</a> for data: a histogram, a box plot, a scatter plot with a line fitted to its points.</li>
+    <li><strong>Mathematics.</strong> A <a href="#graphs">graph</a> of a function that students drag and zoom. A <a href="#geogebra">GeoGebra sketch</a> for points students drag and for sliders. A <a href="#tikz">diagram</a> in TikZ for a figure that does not move: a triangle, a number line, a graph with a marked point. A <a href="#plots">statistical plot</a> for data: a histogram, a box plot, a scatter plot with its line of best fit.</li>
     <li><strong>Coding.</strong> <a href="{{up}}code/#python">Python students run</a> on the page.</li>
     <li><strong>Science.</strong> A <a href="#phet">PhET simulation</a>. Chemistry notation, typed between dollar signs inside <code>\ce{…}</code> and typeset on the website. A circuit diagram, drawn in a <a href="#tikz">TikZ block</a> with <code>circuitikz</code>.</li>
     <li><strong>Technological education.</strong> A <a href="#models">3D model</a> of a part, from an STL or GLB file, that students turn and zoom.</li>
@@ -201,7 +201,7 @@ interval: 10
     <li>The settings come first, one to a line, then a line of three dashes, then the data. For every plot: <code>title</code>, <code>xLabel</code>, <code>yLabel</code>, and <code>alt</code>, your own description for a screen reader.</li>
     <li><code>data: hide</code> leaves out the numbers under the plot, for when they would answer your question.</li>
     <li>Box plots take a line for each box: a name, a colon and its numbers. A number more than one and a half box widths outside the box is drawn as an outlier, unless you add <code>outliers: no</code>.</li>
-    <li>A scatter plot takes a line for each point. <code>line: best fit</code> draws the line that fits the points most closely, without its equation.</li>
+    <li>A scatter plot takes a line for each point. <code>line: best fit</code> draws the line of best fit, without its equation.</li>
     <li>A normal curve takes a <code>mean:</code> line and a <code>standard deviation:</code> line and no data. <code>shade: 24 to 38</code> shades part of it.</li>
     <li>For data in a spreadsheet, save it as a CSV file beside the page or in the course's Media folder. In place of the dashes and the data, type a <code>file:</code> line and a line that names the column to use, such as <code>column: Minutes</code>. A scatter plot takes <code>xColumn:</code> and <code>yColumn:</code>. Students can see the columns you name, so do not name a column that holds students' names.</li>
   </ul>
@@ -244,7 +244,7 @@ colour: "#d35400"
 
 <section id="ask">
   <h2>With an assistant (optional)</h2>
-  <p>Each block on this page can be typed by hand, as shown. Plantoir also keeps guides for writing these blocks in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude or Codex) reads them before it starts, so it can be asked for a block in a sentence. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
+  <p>Each block on this page can be typed by hand, as shown. Plantoir also keeps guides for writing these blocks in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude, or Codex) reads them before it starts, so it can be asked for a block in a sentence. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
   <p>Claude was asked this, in a working folder that holds an MPM2D course:</p>
   <pre class="fence ask"><code>Add a graph of y = 3(x - 2)^2 - 4 beside its parent function y = x^2 to the page "courses/MPM2D/Unit 2/Parabolas.md", under the example.</code></pre>
   <p>It added this block under the example:</p>
