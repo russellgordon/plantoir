@@ -6222,17 +6222,26 @@ what the build does". On the site's side:
   (`modelFences.page.controls`) appear when it is drawn, and the keyboard's
   focus goes to the first. It draws only when something changes, never on a
   timer. The page's own scroll is never taken: the wheel scrolls the page
-  over a model, and zooming is by the buttons or by two fingers. Leaving the
-  page frees the model.
+  over a model, and zooming is by the buttons, by Control and the wheel, or
+  by two fingers. A drag turns the model; a drag with the right button, with
+  Shift, Control or Command held, or with two fingers moves it (three.js's
+  own `OrbitControls`, nothing of it switched off; #1237). Leaving the page
+  frees the model.
 - **`components/styles/models.scss`**, every rule under `.pl-model`.
 - **On paper** (`modelFences.print`): the title, the description and the
   teacher's picture; a model that was opened prints as it stands, from a
   picture made as the page prints. `words.site.printNote` stands under both.
 
-**The rendered check** (section R) has one row, `model`, on the Models page
+**The rendered check** (section R) has the row `model` on the Models page
 (`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
 viewer, buttons that do nothing, no picture on paper, and a download link the
-site's router takes. The two cubes it
+site's router takes. Five more rows turn, zoom and move the first model by
+real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
+`model move`, `model moved reset`, `model fingers`, with eleven sabotages).
+`browser-checks/lib/model_picture.mjs` reads where the model stands from the
+picture of its canvas, so a moved model is told from a turned one without
+asking the viewer. Fingers are proven in Chromium only: Playwright gives
+Safari's engine no finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 

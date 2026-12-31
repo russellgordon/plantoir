@@ -18,6 +18,8 @@ keywords:
 - 3D printing
 - 3D printer
 - printing in 3D
+- supports
+- slicer
 - part
 - design
 - CAD
@@ -25,6 +27,7 @@ keywords:
 - rotate
 - phone-stand
 - download a file
+windowsNeedsNoRun: The run is one more key, and only a Mac keyboard has it; Shift and Ctrl are in the table for both.
 description: Name an STL or GLB file on a page, and students can turn the model on the class website.
 ---
 A page can hold a 3D model that students turn, tilt and look at closely. You put the model's file in the course and name it on the page. The class website shows it.
@@ -47,9 +50,13 @@ Words after a vertical bar are a description. A number there is the height of th
 - `![[phone-stand.stl|A phone stand with a slot for the cable.]]`
 - `![[phone-stand.stl|300]]`
 
+To teach supports, use a picture of your slicer, or name two files: the model, and an STL exported with supports (PrusaSlicer can do this). The website shows each file as it is, supports included.
+
 ## Say more in a block
 
 A block takes more settings than the short form does.
+
+Obsidian shows the block as text. The model appears on the class website.
 
 1. In Obsidian, start a block with three backticks and `3d`.
 2. Type the settings, one to a line, each as a name, a colon and a value. Only `file` is needed.
@@ -91,9 +98,22 @@ alt: A 3D model opened on the class website, with the buttons that turn it, tilt
 
 - **A button named Open the model**, with the size of what it brings. The model opens in place on the page when a student presses it, and never before.
 - **Seven buttons under the model** turn it left and right, tilt it up and down, zoom in and out, and put it back as it opened. They work from the keyboard.
-- **Dragging** turns the model too, and pinching zooms it on a touch screen.
 - **A link to download the file**, only if you asked for one with `download: true`.
 - **On paper**, the title, your description and your picture, if you named one. A model that is open prints as it stands.
+
+Students can also use a mouse or their fingers on an open model:
+
+| To do this | With a mouse | On a touch screen |
+|---|---|---|
+| Turn or tilt the model | Drag it | Drag it with one finger |
+| Move the model | Drag it with the right button, or hold Shift or Ctrl (Control on a Mac) while dragging | Drag it with two fingers |
+| Zoom in or out | Hold Ctrl (Control on a Mac) and turn the wheel | Spread two fingers apart, or pinch them together |
+
+{{mac}}
+Holding Command while dragging moves the model too.
+{{/mac}}
+
+The wheel on its own scrolls the page. **Reset** puts back a model that was turned, zoomed or moved.
 
 Students cannot change the model. It comes from your class website itself, and a student's browser asks nothing of any other website.
 
