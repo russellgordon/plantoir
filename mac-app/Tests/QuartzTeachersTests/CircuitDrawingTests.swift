@@ -101,7 +101,7 @@ final class CircuitDrawingTests: XCTestCase {
     /// either place is an item that does nothing.
     func testTheItemReachesTheSectionWindow() throws {
         let menus: String = try source("App/SubjectMenus.swift")
-        XCTAssertTrue(menus.contains(".stopShowingDeployedFolder, .drawACircuit,"), "the section window is asked")
+        XCTAssertTrue(menus.contains(".checkWebsite, .drawACircuit,"), "the section window is asked")
         let view: String = try source("Views/Section/SectionDetailView.swift")
         XCTAssertTrue(view.contains("case .drawACircuit:\n            drawACircuit()"), "and it draws")
         XCTAssertTrue(view.contains("watchingTheCircuitFiles("), "and says when a circuit is not saved")
