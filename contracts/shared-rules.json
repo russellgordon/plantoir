@@ -32803,6 +32803,10 @@
        "sitesNotCheckedCause": "{service} is slow, or not answering properly just now",
        "whatToDoLabel": "What to do",
        "sitesNotCheckedWhatToDo": "Try again. If that fails, use the token if it is from the same {service} account",
+       "unreachableMessageOnGitHub": "A deploy with it would stop, and nothing would be deployed.",
+       "linksValueOnGitHub": "Will keep working",
+       "unreachableWhatToDoOnGitHub": "Choose Cancel, sign in to GitHub as {account}, and make a new token there",
+       "sitesNotCheckedMessageOnGitHub": "GitHub accepted the token. If it belongs to a different GitHub account, a deploy with it would stop, and nothing would be deployed.",
        "tryAgainButton": "Try Again",
       "cancelButton": "Cancel",
       "useNewToken": "Use the New Token",
@@ -32900,6 +32904,18 @@
        "message": "Students cannot reach the website at that address. Correct it in Course Settings.",
        "button": "Open Course Settings"
      },
+     "questionRows": {
+       "rule": "What the two questions over Settings say about the class websites, each value a key of words (rulings 208, 209 and, for GitHub Pages, 321.2, 2026-12-30). A GitHub token of another account cannot make a new website: the deploy stops with githubPages.failures.anotherAccount and students' links go on working, so for github alone the keys ending in OnGitHub take the place of unreachableMessage, linksValue and sitesNotCheckedMessage, and the first question has a What to do row. Netlify and Cloudflare keep theirs. {places} is the websites, one to a line. {account} is recordedAccount: the owner in the first listed website's record, courses/<COURSE>/.github_sites/section<N>.json, which the app reads when the question opens. The buttons are the same for all three.",
+       "cases": [
+         {"name": "netlify: two websites out of reach", "destination": "netlify", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "expect": {"title": "unreachableTitle", "message": "unreachableMessage", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValue"], ["causeLabel", "unreachableCause"]]}},
+         {"name": "netlify: one website not checked", "destination": "netlify", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessage", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}},
+         {"name": "cloudflare: two websites out of reach", "destination": "cloudflare", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "expect": {"title": "unreachableTitle", "message": "unreachableMessage", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValue"], ["causeLabel", "unreachableCause"]]}},
+         {"name": "cloudflare: one website not checked", "destination": "cloudflare", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessage", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}},
+         {"name": "github: two websites out of reach", "destination": "github", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "recordedAccount": "quillfeather", "expect": {"title": "unreachableTitle", "message": "unreachableMessageOnGitHub", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValueOnGitHub"], ["causeLabel", "unreachableCause"], ["whatToDoLabel", "unreachableWhatToDoOnGitHub"]]}},
+         {"name": "github: one website out of reach", "destination": "github", "problem": "tokenCannotReachSites", "places": ["ICS3U/1"], "recordedAccount": "quillfeather", "expect": {"title": "unreachableTitleOne", "message": "unreachableMessageOnGitHub", "rows": [["websiteLabel", "{places}"], ["linksLabel", "linksValueOnGitHub"], ["causeLabel", "unreachableCause"], ["whatToDoLabel", "unreachableWhatToDoOnGitHub"]]}},
+         {"name": "github: one website not checked", "destination": "github", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessageOnGitHub", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}}
+       ]
+     },
      "accountIDBox": {
        "rule": "Settings ▸ Deploying's Account ID box (ruling 90, part 4): marked at once for what can never be right (anything but a letter or a digit, spaces round it aside), and on leaving the box for what is only unfinished. Empty is not marked.",
        "sentence": "An Account ID is 32 letters and digits.",
@@ -32984,7 +33000,7 @@
        ]
      },
     "placeholders": {
-      "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section} and {year}. The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
+      "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section}, {year} and {account} (questionRows). The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
       "deployingSettings": {"mac": "Plantoir ▸ Settings ▸ Deploying", "windows": "File ▸ Settings ▸ Deploying"},
       "passwordStore": {"mac": "keychain", "windows": "Credential Manager", "windowsWords": "Accepted: ruling 209, 24C (2026-12-24)."},
        "paragraphs": "A blank line in a sentence of words parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle, or sitesNotCheckedTitleOne for one website), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",

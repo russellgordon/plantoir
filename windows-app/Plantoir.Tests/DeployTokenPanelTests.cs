@@ -60,6 +60,29 @@ public sealed class DeployTokenPanelTests : IDisposable
 
     private string Trail() => File.Exists(_trail) ? File.ReadAllText(_trail) : "";
 
+    /// <summary>Ruling 321.2: the account named is the one in the website's own record.</summary>
+    [Fact]
+    public async Task TheGitHubQuestionNamesTheAccountTheWebsiteWasMadeWith()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "plantoir-tests", "token-account-" + Guid.NewGuid().ToString("N"));
+        string records = Path.Combine(root, "courses", "ICS3U", ".github_sites");
+        Directory.CreateDirectory(records);
+        try
+        {
+            File.WriteAllText(Path.Combine(records, "section2.json"), "{\n  \"name\": \"ics3u-s2-2026\",\n  \"owner\": \"quillfeather\",\n  \"id\": 9\n}\n");
+            _folder = root;
+            _answers.Enqueue(Said(false, "accepted", "tokenCannotReachSites", unreachable: ["ICS3U/2"]));
+            DeployTokenPanel panel = Panel(DeployTokenDestination.GitHub);
+            panel.BeginChange();
+            await panel.SaveAsync(Paste);
+            Assert.NotNull(panel.Question);
+            FactsQuestionRow whatToDo = panel.Question.Rows[^1];
+            Assert.Equal(DeployTokenWording.WhatToDoLabel, whatToDo.Label);
+            Assert.Contains("sign in to GitHub as quillfeather,", whatToDo.Value);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     // ---- What is kept -------------------------------------------------------
 
     [Fact]

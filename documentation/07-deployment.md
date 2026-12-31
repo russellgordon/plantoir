@@ -1859,7 +1859,11 @@ for this section…" on a 404, and `remake_pages_project_if_gone` makes the
 Cloudflare project again. A 404 can also mean the teacher deleted the site on
 purpose, which is what Use the New Token is for. Whether Netlify answers
 another account's site with 404 or 401 is to be measured with two test
-accounts; both are read as unreachable. Only this working folder's markers
+accounts; both are read as unreachable. GitHub Pages differs: a deploy with
+another account's token stops and makes nothing, so both questions have words of
+their own there (`deployTokens.questionRows`, ruling 321.2), and the first one
+names the account to sign in as, which the app reads from the first listed
+website's own record. Only this working folder's markers
 are tried: a teacher with two working folders is checked against the one
 whose window is open.
 

@@ -87,7 +87,7 @@ When the new token is not saved, your old token stays as it was.
 
 A token belongs to one account. A token from a different account is a good token, but it cannot reach the websites your sections were deployed to with the old one. On Cloudflare Pages or Netlify, a deploy with it would make a new website at a new address. The links your students have would stop working. On GitHub Pages, a deploy with it stops, and makes no new website.
 
-So Plantoir asks before it saves such a token. The question's title says how many of your class websites the token cannot reach. Under it, the question lists those websites, says that students' links would stop working, and gives the likely cause.
+So Plantoir asks before it saves such a token. The question's title says how many of your class websites the token cannot reach. Under it, the question lists those websites, says what would happen to students' links, and gives the likely cause. For Cloudflare Pages and Netlify, it says the links would stop working. For GitHub Pages, it says they will keep working, and it names the GitHub account to sign in to for a token that works.
 
 {{picture:deploy-tokens-2}}
 alt: The question asked when a new token cannot reach some class websites, with the websites listed and a button for each choice.
@@ -106,7 +106,7 @@ On GitHub Pages, {{control:deployTokensUseTheNewToken}} does not move a section 
 
 ## A website that could not be checked
 
-Sometimes the service accepts the new token, but does not answer when Plantoir asks about one of your class websites. Plantoir then cannot tell whether the token reaches that website, and it asks what to do. The question's title says how many websites could not be checked, and the question lists them. It says that the service accepted the token. It also says that a token from a different account would make a new website at a new address at the next deploy.
+Sometimes the service accepts the new token, but does not answer when Plantoir asks about one of your class websites. Plantoir then cannot tell whether the token reaches that website, and it asks what to do. The question's title says how many websites could not be checked, and the question lists them. It says that the service accepted the token. It also says what the next deploy would do with a token from a different account. For Cloudflare Pages and Netlify, it would make a new website at a new address. For GitHub Pages, it would stop, and nothing would be deployed.
 
 {{mac}}
 - {{control:deployTokensTryAgain}} checks the same token again. Pressing Return chooses it.
