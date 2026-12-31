@@ -49,11 +49,6 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
         return name == NamedQuestion.siteName || name == NamedQuestion.siteNameConflict
     }
 
-    /// Whether the share's step for a username and password asks it.
-    var asksForThePlansCredential: Bool {
-        return name == NamedQuestion.unitPlanUsername || name == NamedQuestion.unitPlanPassword
-    }
-
     // MARK: - Functions
 
     /// The question a whole line names, or nil for any other line.

@@ -157,7 +157,7 @@ final class PlanShareRunner {
             isAwaitingInput: runner.isAwaitingInput,
             asksAboutTheFiles: runner.isAskingAboutPlanShareLists,
             asksForACredential: runner.pendingCredentialRequest != nil,
-            asksForTheUsernameAndPassword: runner.pendingNamedQuestion?.asksForThePlansCredential ?? false,
+            asksForTheUsernameAndPassword: plansQuestion != nil,
             isAtThePasswordQuestion: isAtThePasswordQuestion,
             asksAboutTheNewPassword: isAskingAboutNewPassword
         ))
@@ -215,7 +215,18 @@ final class PlanShareRunner {
     /// Whether the launcher has its username and asks for the password again.
     /// Both were checked before they were sent, so it should never be.
     var asksForThePasswordAlone: Bool {
-        return runner.pendingNamedQuestion?.name == NamedQuestion.unitPlanPassword
+        return plansQuestion == NamedQuestion.unitPlanPassword
+    }
+
+    /// Which of the plans' two questions the launcher waits at, nil for
+    /// neither. Known by its words too: a password that was typed and not
+    /// taken leaves its question standing, with its name already answered.
+    private var plansQuestion: String? {
+        let asked: String? = runner.pendingNamedQuestion?.name ?? runner.pendingCredentialRequest?.name
+        if let asked, CredentialRequest.isForSharedUnitPlans(named: asked) {
+            return asked
+        }
+        return nil
     }
 
     /// Whether Continue may go on from the username and password.

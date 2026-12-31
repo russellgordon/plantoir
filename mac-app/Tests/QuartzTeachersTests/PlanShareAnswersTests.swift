@@ -306,6 +306,9 @@ final class PlanShareAnswersTests: XCTestCase {
         XCTAssertEqual(answers(), "<science:\(password)>\n<science:\(password)>\n")
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertFalse(trail.contains("quiet river"), trail)
+        // Windows writes the same line.
+        XCTAssertEqual(trail.components(separatedBy: "asked for the Username and Password").count - 1, 2, "one line for each step: \(trail)")
+        XCTAssertEqual(trail.components(separatedBy: "asked for the ").count - 1, 2, trail)
     }
 
     /// Many times over with nothing in between: an answer typed the moment

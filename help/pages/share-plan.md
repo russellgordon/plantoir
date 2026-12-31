@@ -87,7 +87,9 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.
 
 > [!note]
-> The first time you share protected plans, Plantoir asks for a username and then a password. It asks under {{control:sharePlanUsernameTitle}} and {{control:sharePlanPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
+> If Plantoir does not know your last name yet, it asks for it first, under {{control:sharePlanLastNameTitle}}. The name goes in the address.
+>
+> The first time you share protected plans, Plantoir then asks for a username and a password together. It asks under {{control:sharePlanUsernameAndPasswordTitle}}. A username is 1 to 32 letters, digits, dots, dashes or underscores. A password is 8 to 64 characters. Keep a copy of the password somewhere safe, because Plantoir does not show it again. Choose ones made for your colleagues, not the password to your own accounts.
 
 Plantoir keeps the username and password securely on this {{machine}}. There is one pair for each course, and it stays the same from one school year to the next.
 

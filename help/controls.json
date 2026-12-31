@@ -4231,26 +4231,24 @@
     "say": "shared-rules#unitPlanning.share.answerKeysFolder.name"
    }
   },
-  "sharePlanUsernameTitle": {
-   "label": "Choose a Username for These Plans",
+  "sharePlanLastNameTitle": {
+   "label": "Enter Your Last Name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[7].title"
+    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading"
    },
    "windows": {
-    "label": "Choose a Username for These Plans",
-    "say": "app-rules#credentialRequests.requests[7].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Enter Your Last Name",
+    "say": "shared-rules#unitPlanning.share.lastNameStep.words.heading"
    }
   },
-  "sharePlanPasswordTitle": {
-   "label": "Choose a Password for These Plans",
+  "sharePlanUsernameAndPasswordTitle": {
+   "label": "Choose a Username and Password for These Plans",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[8].title"
+    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading"
    },
    "windows": {
-    "label": "Choose a Password for These Plans",
-    "say": "app-rules#credentialRequests.requests[8].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Choose a Username and Password for These Plans",
+    "say": "shared-rules#unitPlanning.share.usernameAndPassword.words.heading"
    }
   },
   "sharePlanNotNow": {

@@ -56,6 +56,21 @@ nonisolated enum PlanShareAnswersWording {
 
     static let cancelButton: String = "Cancel"
     static let continueButton: String = "Continue"
+
+    /// What the activity trail says was asked for: one line for the step, the
+    /// same on Windows.
+    static let trailName: String = "Username and Password"
+}
+
+extension CredentialRequest {
+
+    // MARK: - Functions
+
+    /// Whether a question is for the username or the password of shared unit
+    /// plans, which one step asks for together.
+    static func isForSharedUnitPlans(named name: String) -> Bool {
+        return name == NamedQuestion.unitPlanUsername || name == NamedQuestion.unitPlanPassword
+    }
 }
 
 extension PlanSharing {
