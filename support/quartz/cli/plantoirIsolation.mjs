@@ -28,10 +28,10 @@ export const PAGE_HEADERS = {
 }
 export const ENGINE_HEADERS = { "Cross-Origin-Embedder-Policy": "require-corp" }
 export const ENGINE_FOLDERS = ["static/pyodide", "static/swift", "static/phet"]
-// Hosts whose files load on an isolated page. Plantoir's own pages ask cdnjs
-// for nothing since #566 (Mermaid is the site's own file); it stays for a
-// picture or a script a teacher's page names there.
-export const ALLOWED_HOSTS = ["cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"]
+// Hosts whose files load on an isolated page. Plantoir's own pages ask no
+// other website for anything since #566 (Mermaid and the fonts are the site's
+// own files); cdnjs stays for a picture or a script a teacher's page names.
+export const ALLOWED_HOSTS = ["cdnjs.cloudflare.com"]
 const REASONS = ["frame", "picture", "other"]
 const REASON_WORDS = { frame: "notLiveFrame", picture: "notLivePicture", other: "notLiveOther" }
 const LINK_RELS_THAT_FETCH = new Set(["stylesheet", "preload", "modulepreload"])

@@ -9,11 +9,10 @@ nowhere, and the browser fell through to the fallback's system-ui (San
 Francisco on a Mac, Segoe UI on Windows). `patch_font_variable_stacks`
 quotes each family on its own and gives that choice the fallback alone, so
 those sites keep the face they always had; a single family comes out byte
-for byte as before, so a Google-font site's stylesheet does not change.
+for byte as before, so the font variables of a site with a font of its own do not change.
 
 The patch runs against an embedded copy of Quartz v4.5.0's own
-quartz/util/theme.ts (the file every section's scaffold starts from), with
-and without C2-19's `patch_google_font_href`, which edits the same file.
+quartz/util/theme.ts (the file every section's scaffold starts from).
 
 The generated-CSS case runs the patched TypeScript itself, and needs a
 `node` of 22.6 or later on PATH (for --experimental-strip-types). Without
@@ -222,13 +221,6 @@ def run_quietly(function, *arguments):
     return printed.getvalue()
 
 
-def google_font_href_block(text):
-    """The googleFontHref function, from its comment to its closing brace."""
-    start = text.index("// A CSS font stack")
-    end = text.index("export interface GoogleFontFile")
-    return text[start:end]
-
-
 def node_that_strips_types():
     """The path of a node of 22.6 or later, or None."""
     node = shutil.which("node")
@@ -268,7 +260,6 @@ class FontVariablePatchTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.theme_ts = self.folder / "theme.ts"
-        self.head_tsx = self.folder / "Head.tsx"
         self.theme_ts.write_text(THEME_TS_V450, encoding="utf-8")
 
     def tearDown(self):
@@ -278,29 +269,15 @@ class FontVariablePatchTests(unittest.TestCase):
         for line in build_site._FONT_VARIABLE_LINES_V450:
             self.assertEqual(THEME_TS_V450.count(line), 1, line)
 
-    def test_after_the_google_patch_the_variables_call_the_helper(self):
-        run_quietly(build_site.patch_google_font_href, self.theme_ts, self.head_tsx)
-        google_only = self.theme_ts.read_text(encoding="utf-8")
+    def test_the_variables_call_the_helper(self):
         printed = run_quietly(build_site.patch_font_variable_stacks, self.theme_ts)
         patched = self.theme_ts.read_text(encoding="utf-8")
         self.assertIn("✅", printed)
         for line in build_site._FONT_VARIABLE_LINES_PATCHED:
             self.assertEqual(patched.count(line), 1, line)
         self.assertNotIn('"${getFontSpecificationName(', patched)
-        self.assertEqual(google_font_href_block(patched), google_font_href_block(google_only))
         self.assertEqual(patched.count("function cssFontStack"), 1)
         self.assertEqual(patched.count("export function joinStyles"), 1)
-
-    def test_either_order_gives_the_same_file(self):
-        run_quietly(build_site.patch_google_font_href, self.theme_ts, self.head_tsx)
-        run_quietly(build_site.patch_font_variable_stacks, self.theme_ts)
-        google_first = self.theme_ts.read_text(encoding="utf-8")
-
-        self.theme_ts.write_text(THEME_TS_V450, encoding="utf-8")
-        run_quietly(build_site.patch_font_variable_stacks, self.theme_ts)
-        run_quietly(build_site.patch_google_font_href, self.theme_ts, self.head_tsx)
-        fonts_first = self.theme_ts.read_text(encoding="utf-8")
-        self.assertEqual(google_first, fonts_first)
 
     def test_the_helper_carries_the_regular_expression_as_written(self):
         run_quietly(build_site.patch_font_variable_stacks, self.theme_ts)
@@ -357,7 +334,6 @@ class GeneratedFontVariableTests(unittest.TestCase):
     def patched_theme(self):
         theme_file = self.folder / "theme.ts"
         theme_file.write_text(THEME_TS_V450, encoding="utf-8")
-        run_quietly(build_site.patch_google_font_href, theme_file, self.folder / "Head.tsx")
         run_quietly(build_site.patch_font_variable_stacks, theme_file)
         return theme_file.read_text(encoding="utf-8")
 

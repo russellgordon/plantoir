@@ -300,13 +300,16 @@ def heading_anchor(site: Path) -> str:
 
 
 def fonts(site: Path) -> str:
-    path = page_file(site, "Diagrams")
-    text = path.read_text(encoding="utf-8")
-    changed = re.sub(r"(fonts\.googleapis\.com/css2\?family=)[^:&\"]+", r"\1Plantoir No Such Family", text, count=1)
-    if changed == text:
-        raise SystemExit("sabotage: the Diagrams page asks Google Fonts for nothing")
-    path.write_text(changed, encoding="utf-8")
-    return "the code font's stylesheet asked for a family that does not exist"
+    # The Diagrams page's code font, by the folder the site's own stylesheet
+    # names it in (#566).
+    sheet = (site / "static" / "fonts" / "fonts.css").read_text(encoding="utf-8")
+    folders = set(re.findall(r"font-family: 'IBM Plex Mono';[^}]*url\(([a-z0-9-]+)/", sheet))
+    if len(folders) != 1:
+        raise SystemExit("sabotage: the site carries no IBM Plex Mono")
+    faces = sorted((site / "static" / "fonts" / folders.pop()).glob("*.woff2"))
+    if remove_files(faces) == 0:
+        raise SystemExit("sabotage: no IBM Plex Mono faces to remove")
+    return f"{len(faces)} IBM Plex Mono files removed"
 
 
 def clean_page(site: Path) -> str:
@@ -445,14 +448,16 @@ def embeds_refused(site: Path) -> str:
     return "the YouTube frame pointed at the video's watch page, which refuses to be framed"
 
 
-def own_host_off_its_pin(site: Path) -> str:
-    # A host the list names, asked for a path it is not pinned to (597b review
-    # finding 2): Google's stylesheets' host for its older address, /css and
-    # not /css2. An address that ANSWERS: one that is not there (404) is a
-    # console error too, and turns the clean-page row red.
-    add_script(site, "Quiz", "off-pin.js",
-               "fetch('https://fonts.googleapis.com/css?family=IBM+Plex+Mono', { mode: 'no-cors' }).catch(() => {})\n")
-    return "fonts.googleapis.com asked for its older address from the Quiz page"
+def own_host_google_font(site: Path) -> str:
+    # What every page's head held until #566.
+    path = page_file(site, "Quiz")
+    text = path.read_text(encoding="utf-8")
+    link = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap"/>'
+    changed = text.replace("</head>", link + "</head>", 1)
+    if changed == text:
+        raise SystemExit("sabotage: the Quiz page has no head to put the link in")
+    path.write_text(changed, encoding="utf-8")
+    return "Google's font stylesheet linked from the Quiz page again"
 
 
 def embeds_unknown_video(site: Path) -> str:
@@ -905,7 +910,7 @@ DOERS = {
     "music percussion missing": music_percussion_missing,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
-    "own host off its pin": own_host_off_its_pin,
+    "own host Google font": own_host_google_font,
 }
 
 
