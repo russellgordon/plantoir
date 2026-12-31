@@ -30,6 +30,7 @@ os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(Path(__file__).resolve().par
 import circuits
 import markdown_code
 import models
+import music
 import page_features
 import plots
 
@@ -156,6 +157,8 @@ def held_by(page):
         held.add("showA3DModel")
     if circuits.circuits_on_page(page):
         held.add("letStudentsChangeACircuit")
+    if music.tunes_on_page(page):
+        held.add("writeMusicStudentsCanHear")
     for _ in markdown_code.matches_outside_code(re.compile(r"\\ce\{"), page):
         held.add("writeChemicalFormulas")
     video = re.compile(r"!\[[^\]]*\]\(https?://(?:www\.|player\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/")

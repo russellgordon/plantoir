@@ -2159,6 +2159,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **#487, the tip about circuits (2026-12-28)** takes `waitsFor` off `letStudentsChangeACircuit`, now that circuits and their page of Help are both there. One case more in `.place.cases` and two in `.usedInPages.holdsCases`. The tip's words do not change.
 
+**#1194, the tip about music (2026-12-31)** takes `waitsFor` off `writeMusicStudentsCanHear`, now that music notation (#679) and its page of Help are both there; no tip waits. One case more in `.place.cases` (17) and three in `.usedInPages.holdsCases` (24). The tip's words do not change.
+
 **#1194 (2026-12-31)** adds two lists, AUTHORED: `file-formats.json` → `pagesAsTheyCame.eitherFormCases` (11) and `.changedByPlantoirCases` (6). `undo-action-steps.json` → `addSection` names the record, re-recorded from the Mac, and `undo-traces.json` with it. No row of `activityTrail.mustRecord`. Added by hand, not re-taken with the walker.
 
 **#1194, piece S (2026-12-25)** adds four lists, AUTHORED: `file-formats.json` → `pagesAsTheyCame.digestCases` (35), `.readingCases` (9), `.addingCases` (6) and `.asItCameCases` (9). No row of `activityTrail.mustRecord`: the record is kept without a word to the teacher. Added by hand, not re-taken with the walker.
