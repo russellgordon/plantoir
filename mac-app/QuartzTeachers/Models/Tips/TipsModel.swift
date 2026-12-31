@@ -241,6 +241,14 @@ final class TipsModel {
         close(tip, .used)
     }
 
+    /// A course was made with this for its Language and region: French is the
+    /// use of what Show dates in French is about.
+    func noteTheLanguage(ofANewCourse locale: String) {
+        if SubjectTips.isFrench(locale) {
+            noteUse(ofTheFeatureOf: .showDatesInFrench)
+        }
+    }
+
     /// Help ▸ Show Tips Again: tips are on, and every tip comes back, seen or
     /// used. Turning them on is the switch's own step; the rest is not undone.
     func showTipsAgain() {

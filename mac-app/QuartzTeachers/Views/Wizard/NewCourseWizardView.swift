@@ -2124,9 +2124,7 @@ struct NewCourseWizardView: View {
             return
         }
         // French chosen here is the use of that tip's feature (#1194).
-        if SubjectTips.isFrench(locale) {
-            TipsModel.shared.noteUse(ofTheFeatureOf: .showDatesInFrench)
-        }
+        TipsModel.shared.noteTheLanguage(ofANewCourse: locale)
         workspace.showNewCourse(code: madeCode)
     }
 

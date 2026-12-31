@@ -993,6 +993,34 @@ final class TipPlacesTests: XCTestCase {
         XCTAssertEqual(readings.count, 0)
     }
 
+    /// Counting begins at the first launch with tips, once: no later launch
+    /// moves it. Without it no page is ever read.
+    func testCountingBeginsAtTheFirstLaunchWithTips() throws {
+        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removeObject(forKey: TipsModel.countingBeganKey)
+        let before: Date = Date()
+        TipsModel.recordTheFirstRelease(running: "2.0.0", defaults: defaults)
+        let began: Date = try XCTUnwrap(
+            defaults.object(forKey: TipsModel.countingBeganKey) as? Date, "counting did not begin"
+        )
+        XCTAssertGreaterThanOrEqual(began, before)
+        XCTAssertLessThanOrEqual(began, Date())
+
+        TipsModel.recordTheFirstRelease(running: "2.0.0", defaults: defaults)
+        TipsModel.recordTheFirstRelease(running: "2.0.1", defaults: defaults)
+        XCTAssertEqual(defaults.object(forKey: TipsModel.countingBeganKey) as? Date, began, "a later launch moved it")
+    }
+
+    /// French chosen for a new course is the use of that tip's feature;
+    /// another language is not.
+    func testFrenchChosenForANewCourseIsNoticed() throws {
+        let model: TipsModel = try model(leaving: .showDatesInFrench)
+        model.noteTheLanguage(ofANewCourse: "en-CA")
+        XCTAssertEqual(model.used, [])
+        model.noteTheLanguage(ofANewCourse: "fr")
+        XCTAssertEqual(model.used, [PlantoirTip.showDatesInFrench.rawValue])
+    }
+
     /// With tips off nothing is read, and French is not read from pages.
     func testNothingIsReadWithTipsOff() async throws {
         let pages: Pages = Pages(isUsed: false)
@@ -1037,6 +1065,7 @@ final class TipPlacesTests: XCTestCase {
                                         .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", "selection: CourseSettingsView.chosenLocale("),
+            ("Views/Wizard/NewCourseWizardView.swift", "TipsModel.shared.noteTheLanguage(ofANewCourse: locale)"),
             ("App/WindowRootView.swift", "TipsModel.shared.readThePagesAgain(for: workspace)"),
             ("Views/Section/SectionDetailView.swift", ".tipPlace(.seeTheWebsiteInYourFolder, isHere: previewURL == nil && deployedFolderIsReady)"),
         ]
@@ -1051,7 +1080,6 @@ final class TipPlacesTests: XCTestCase {
             ("Views/SidebarView.swift", .revisePagesWithAnAssistant, 4),
             ("Views/Section/SectionDetailDeployedFolder.swift", .seeTheWebsiteInYourFolder, 2),
             ("Views/CourseSettings/CourseSettingsView.swift", .showDatesInFrench, 1),
-            ("Views/Wizard/NewCourseWizardView.swift", .showDatesInFrench, 1),
         ]
         for use in uses {
             let words: String = "noteUse(ofTheFeatureOf: .\(use.tip.rawValue))"
