@@ -45,6 +45,7 @@ public class DialogDeferralRuleTests
         {
             Match arguments = Regex.Match(lines[above], @"\b(\w+EventArgs)\s+\w+\)");
             if (arguments.Success) return arguments.Groups[1].Value == "CoreWebView2DownloadStartingEventArgs";
+            if (lines[above].Contains("=>") || lines[above].Contains("+=")) return false;   // a handler that does not say what it is given
         }
         return false;
     }

@@ -49,6 +49,7 @@ public class LauncherRulesContractTests
         NamedGapLedger.StillNamed(NamedGapLedger.LauncherRunnerRows, RowsTheRunnerReportsFromTheContract());
         info.Environment["PLANTOIR_LEDGERED_LAUNCHER_CASES"] = string.Join("\n", held);
 
+        var took = Stopwatch.StartNew();
         using var process = Process.Start(info);
         Assert.NotNull(process);
         // Both pipes read asynchronously and the PROCESS waited on (see
@@ -64,10 +65,12 @@ public class LauncherRulesContractTests
         {
             try { process.Kill(entireProcessTree: true); } catch { }
             string soFar = standardOutput.Wait(TimeSpan.FromSeconds(30)) ? standardOutput.Result : "";
-            Assert.Fail($"the launcher rules runner did not finish within {LongestMilliseconds / 1000} s; the last it said was:\n" +
-                        string.Join("\n", soFar.Split('\n').TakeLast(5)));
+            Assert.Fail($"the launcher rules runner did not finish within {LongestMilliseconds / 1000} s\n" + WhatTheRunnerSaid(soFar, took.Elapsed));
         }
-        string output = string.Concat(standardOutput.GetAwaiter().GetResult(), standardError.GetAwaiter().GetResult());
+        string everything = string.Concat(standardOutput.GetAwaiter().GetResult(), standardError.GetAwaiter().GetResult());
+        took.Stop();
+        // The rows' times are for a failure to show; no check below reads them.
+        string output = string.Join("\n", everything.Split('\n').Where(line => !line.StartsWith(RowTime, StringComparison.Ordinal)));
 
         // A held row that now passes: the gap has closed, and the entry goes.
         var closed = output.Split('\n').Where(line => line.StartsWith("CLOSED [", StringComparison.Ordinal)).ToList();
@@ -83,11 +86,38 @@ public class LauncherRulesContractTests
         // Say WHICH rows failed: the output's head is the port walk's skips,
         // so a Contains failure would show nothing useful.
         Assert.True(output.Contains(" 0 failed", StringComparison.Ordinal),
-            string.Join("\n", output.Split('\n').Where(line => line.StartsWith("FAIL", StringComparison.Ordinal) || line.Contains(" passed, ", StringComparison.Ordinal))));
+            WhatTheRunnerSaid(everything, took.Elapsed));
         Assert.DoesNotContain("FAIL", output);
         // A runner that skipped everything would also say "0 failed".
         Assert.Matches(@"(\d{2,}) passed", output);
         Assert.Equal(0, process.ExitCode);
+    }
+
+    /// <summary>How the runner's line of a row's time begins; it comes after everything the row said.</summary>
+    private const string RowTime = "time [";
+
+    /// <summary>
+    /// A failed run in the runner's own words: its last lines and how long it
+    /// took, each failed row with the last lines its launcher said, then the
+    /// time of every row.
+    /// </summary>
+    private static string WhatTheRunnerSaid(string output, TimeSpan took)
+    {
+        string[] lines = output.Replace("\r", "").Split('\n');
+        var said = new List<string> { $"the runner took {took.TotalSeconds:0} s; its last lines were:" };
+        said.AddRange(lines.Where(line => line.Length > 0 && !line.StartsWith(RowTime, StringComparison.Ordinal)).TakeLast(5));
+        for (int index = 0; index < lines.Length; index++)
+        {
+            if (!lines[index].StartsWith("FAIL [", StringComparison.Ordinal)) continue;
+            said.Add("");
+            said.Add(lines[index]);
+            var launcherSaid = lines.Skip(index + 1).TakeWhile(line => !line.StartsWith(RowTime, StringComparison.Ordinal)).ToList();
+            said.AddRange(launcherSaid.TakeLast(20));
+        }
+        said.Add("");
+        said.Add("the rows' times:");
+        said.AddRange(lines.Where(line => line.StartsWith(RowTime, StringComparison.Ordinal)));
+        return string.Join("\n", said);
     }
 
     /// <summary>
@@ -109,13 +139,14 @@ public class LauncherRulesContractTests
             "$ErrorActionPreference = 'Stop'",
             "$tokens = $null; $errors = $null",
             "$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$tokens, [ref]$errors)",
-            "foreach ($name in 'Report', 'Read-LedgeredRows', 'Write-UnreportedLedgerRows') {",
+            "foreach ($name in 'Report', 'Write-RowVerdict', 'Read-LedgeredRows', 'Write-UnreportedLedgerRows') {",
             "    $found = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)",
             "    . ([scriptblock]::Create($found[0].Extent.Text))",
             "}",
             "$passed = 0; $failed = 0; $ledgered = 0",
             "$ledgerHeld = Read-LedgeredRows (\"L`tpasses`nL`tfails`r`nL`twrong shape`nL`tnever reported\")",
             "$ledgerSeen = @{}",
+            "$rowClock = [Diagnostics.Stopwatch]::StartNew()",
             "Report 'L' 'passes' $true 'detail'",
             "Report 'L' 'fails' $false 'expected refused, got allowed'",
             "Report 'L' 'wrong shape' $false 'refused by the wrong who' $false",
