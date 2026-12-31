@@ -3986,6 +3986,27 @@ struct ScheduledDeployPlan {
         return describe(noun: noun)
     }
 
+    /// Where the deploy goes and when: the plan's first sentence.
+    var opening: String {
+        return ScheduledDeployWording.planOpening(
+            course: courseCode,
+            section: sectionNumber,
+            destinations: destinationsText,
+            moment: ScheduledDeploy.dayAndTimeText(when, locale: locale)
+        )
+    }
+
+    /// What this takes the place of, or nil when it replaces nothing. Apart
+    /// from the rest because the sheet draws it as a warning (#1204).
+    var whatItReplaces: String? {
+        guard let replacing else {
+            return nil
+        }
+        return AssistWording.scheduleReplaces(
+            moment: ScheduledDeploy.dayAndTimeText(replacing, locale: locale)
+        )
+    }
+
     // MARK: - Functions
 
     func describe(noun: ClassNoun) -> String {
@@ -3993,19 +4014,19 @@ struct ScheduledDeployPlan {
             return problem
         }
 
-        var lines: [String] = []
-        lines.append(ScheduledDeployWording.planOpening(
-            course: courseCode,
-            section: sectionNumber,
-            destinations: destinationsText,
-            moment: ScheduledDeploy.dayAndTimeText(when, locale: locale)
-        ))
-        if let replacing {
-            lines.append(AssistWording.scheduleReplaces(
-                moment: ScheduledDeploy.dayAndTimeText(replacing, locale: locale)
-            ))
+        var lines: [String] = [opening]
+        if let whatItReplaces {
+            lines.append(whatItReplaces)
         }
         lines.append("")
+        lines.append(whatItNeeds(noun: noun))
+        return lines.joined(separator: "\n")
+    }
+
+    /// Everything after the opening: what the Mac must be, what happens when
+    /// it is not, and what goes out.
+    func whatItNeeds(noun: ClassNoun) -> String {
+        var lines: [String] = []
         lines.append("For this to happen, at that moment this Mac must be:")
         lines.append("  • switched on, and awake — not asleep or shut down")
         lines.append("  • with the lid open, if closing it puts it to sleep")

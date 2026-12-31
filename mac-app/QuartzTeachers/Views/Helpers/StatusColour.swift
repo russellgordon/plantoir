@@ -126,7 +126,7 @@ enum StatusColour {
     /// modifiers each place already gives it (font, wrapping, identifier)
     /// keep working, and it wraps as a sentence does. VoiceOver hears the
     /// sentence alone, exactly as before. Not for text a teacher can select
-    /// and copy, because the symbol would be copied with it (`FailedLine`); nor
+    /// and copy, because the symbol would be copied with it (`MarkedLine`); nor
     /// for the sentence of a box that wears the mark (`RefusedEntry.sentence`).
     func sentence(_ words: String) -> Text {
         let symbol: Image = Image(systemName: symbolName)
@@ -247,9 +247,32 @@ struct StatusStyle: ShapeStyle {
     }
 }
 
-/// A line that says something failed, whose words can be selected and copied:
-/// the red mark stands beside the words rather than inside them, so a copy
-/// carries the words alone (ruling 282.2).
+/// A line in a status colour whose words can be selected and copied: the mark
+/// stands beside the words rather than inside them, so a copy carries the
+/// words alone.
+struct MarkedLine: View {
+
+    // MARK: - Stored properties
+
+    let kind: StatusColour
+    let words: String
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: kind.symbolName)
+                .foregroundStyle(kind.style)
+                // Decorative: the words beside it say it all.
+                .accessibilityHidden(true)
+            Text(words)
+                .foregroundStyle(kind.style)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The `MarkedLine` that says something failed (ruling 282.2).
 struct FailedLine: View {
 
     // MARK: - Stored properties
@@ -259,14 +282,6 @@ struct FailedLine: View {
     // MARK: - Body
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: StatusColour.blocking.symbolName)
-                .foregroundStyle(StatusColour.blocking.style)
-                // Decorative: the words beside it say it all.
-                .accessibilityHidden(true)
-            Text(words)
-                .foregroundStyle(StatusColour.blocking.style)
-        }
-        .accessibilityElement(children: .combine)
+        MarkedLine(kind: .blocking, words: words)
     }
 }
