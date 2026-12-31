@@ -48,6 +48,15 @@ nonisolated struct UndoAnyKey: CodingKey {
     }
 }
 
+/// Whether a course's contents replaced in place can be put back or put
+/// again now (#1240 tells the last two apart; the Edit menu greys both).
+nonisolated enum UndoReplaceContentsAnswer: Equatable, Sendable {
+    case available
+    case notAvailable
+    /// The course's listing or a zip could not be read just now.
+    case cannotTellNow
+}
+
 /// The rules for a course folder whose contents were replaced in place
 /// (#899 u7-5a, ORDER section 13): its listing, the judgement the Edit menu
 /// and the door read, the move in either direction (always
@@ -145,6 +154,29 @@ nonisolated enum UndoReplaceContents {
         return listing == .before && afterZip == .available
     }
 
+    /// The same judgement, telling "not available" from "could not be read
+    /// just now" (#1240): the course's listing or one of the zips.
+    static func answer(
+        direction: UndoDirection,
+        listing: UndoOpState,
+        beforeZip: UndoHeldByAnswer,
+        afterZip: UndoHeldByAnswer,
+        leftOutZip: UndoHeldByAnswer?,
+        unsettled: Bool
+    ) -> UndoReplaceContentsAnswer {
+        let available: Bool = isAvailable(
+            direction: direction, listing: listing, beforeZip: beforeZip, afterZip: afterZip,
+            leftOutZip: leftOutZip, unsettled: unsettled
+        )
+        if available {
+            return .available
+        }
+        if listing == .cannotTell || beforeZip == .cannotTellNow || afterZip == .cannotTellNow || leftOutZip == .cannotTellNow {
+            return .cannotTellNow
+        }
+        return .notAvailable
+    }
+
     /// The course's state against the op: `.after` when it lists as the
     /// step left it, `.before` as it was, `.cannotTell` when it cannot be
     /// listed now, else `.neither`.
@@ -200,8 +232,13 @@ nonisolated enum UndoReplaceContents {
 
     /// The judgement read from the disk for one op.
     static func isAvailable(_ op: UndoOp, direction: UndoDirection, root: URL, in step: UndoStep? = nil) -> Bool {
+        return answer(op, direction: direction, root: root, in: step) == .available
+    }
+
+    /// The same, telling "could not be read just now" apart (#1240).
+    static func answer(_ op: UndoOp, direction: UndoDirection, root: URL, in step: UndoStep? = nil) -> UndoReplaceContentsAnswer {
         guard let path = op.path, let before = op.contentsBefore, let after = op.contentsAfter else {
-            return false
+            return .notAvailable
         }
         var leftOutZip: UndoHeldByAnswer? = nil
         if let leftOut = op.leftOut {
@@ -211,7 +248,7 @@ nonisolated enum UndoReplaceContents {
         let unsettled: Bool = RestoreSettle.unsettledRecordExists(
             forCourse: courseCode(ofPlace: path), coursesDirectoryURL: coursesDirectoryURL
         )
-        return isAvailable(
+        return answer(
             direction: direction,
             listing: state(of: op, root: root),
             beforeZip: zipAnswer(zipPlaceNow(before.zip, root: root, in: step), identity: before.identity, root: root),
@@ -224,12 +261,19 @@ nonisolated enum UndoReplaceContents {
     /// Whether every `replaceContents` of a step may go `direction` now.
     /// True for a step that holds none.
     static func isAvailable(_ step: UndoStep, direction: UndoDirection, root: URL) -> Bool {
+        return answer(step, direction: direction, root: root) == .available
+    }
+
+    /// The first answer of the step's `replaceContents` that is not
+    /// `.available`, or `.available` (#1240).
+    static func answer(_ step: UndoStep, direction: UndoDirection, root: URL) -> UndoReplaceContentsAnswer {
         for op in step.ops where op.knownKind == .replaceContents {
-            if !isAvailable(op, direction: direction, root: root, in: step) {
-                return false
+            let opAnswer: UndoReplaceContentsAnswer = answer(op, direction: direction, root: root, in: step)
+            if opAnswer != .available {
+                return opAnswer
             }
         }
-        return true
+        return .available
     }
 
     // MARK: - Functions: the move

@@ -727,4 +727,23 @@ extension UndoMenuAnswerTests {
         XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
         XCTAssertEqual(list.looks, 1)
     }
+
+    /// A course's contents or a zip that could not be read just now is told
+    /// from one that is not as the step left it. MUST FAIL with the two
+    /// answered alike.
+    func testContentsThatCannotBeReadAreNotContentsThatChanged() {
+        XCTAssertEqual(replaceAnswer(listing: .after, beforeZip: .available), .available)
+        XCTAssertEqual(replaceAnswer(listing: .neither, beforeZip: .available), .notAvailable)
+        XCTAssertEqual(replaceAnswer(listing: .after, beforeZip: .zipGone), .notAvailable)
+        XCTAssertEqual(replaceAnswer(listing: .cannotTell, beforeZip: .available), .cannotTellNow)
+        XCTAssertEqual(replaceAnswer(listing: .after, beforeZip: .cannotTellNow), .cannotTellNow)
+    }
+
+    /// The answer for an Undo with the other zip in place.
+    func replaceAnswer(listing: UndoOpState, beforeZip: UndoHeldByAnswer) -> UndoReplaceContentsAnswer {
+        return UndoReplaceContents.answer(
+            direction: .backward, listing: listing, beforeZip: beforeZip, afterZip: .available,
+            leftOutZip: nil, unsettled: false
+        )
+    }
 }
