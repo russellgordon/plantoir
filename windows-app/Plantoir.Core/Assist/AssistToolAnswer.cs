@@ -205,7 +205,8 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// The <c>_meta</c> key for the pages a publish or a hide changed, when
     /// there is more than one: the table under the assistant's answer (#1001,
     /// ruling 304.11). To every assistant, never the menu, whose table came
-    /// before Go; the text names them for one that draws its own answer.
+    /// before Go. For pages asked for by name the text names them too, for an
+    /// assistant that draws its own answer.
     /// </summary>
     public const string ChangedPagesKey = "plantoir.app/changedPages";
 

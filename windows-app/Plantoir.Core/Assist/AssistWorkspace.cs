@@ -2245,12 +2245,12 @@ public sealed partial class AssistWorkspace
         AnotherProgramChangedAPage? raced = null;
         string? frontPageShows = null;
         long? stepMade = null;
-        var moved = new List<PlannedPage>();
+        var pagesWritten = new List<PlannedPage>();
         var declined = plan.CannotBeAddedTo.Select(p => p.DisplayTitle).ToList();
         AssistResult Said(AssistResult result) => result with
         {
             FrontPageStillShows = behind, FrontPageShows = frontPageShows, AnotherProgramChangedAPage = raced, StepMade = stepMade, PagesMoved = changed.Count,
-            PagesChanged = ThePagesChanged(course, moved),
+            PagesChanged = ThePagesChanged(course, pagesWritten),
             LeftAsTheyWere = declined.Count > 0 ? SettingsCannotBeAddedTo(declined) : null,
         };
         // ONE step for the whole action, made once through the door (#899
@@ -2279,13 +2279,13 @@ public sealed partial class AssistWorkspace
                     if (!edit.Changed) continue;
                     step.Write(full, updated);
                     changed.Add(page.Title);
-                    moved.Add(page);
+                    pagesWritten.Add(page);
                     if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
                 foreach (var page in WrittenAfterAll(plan, step, course, section))
                 {
                     if (!changed.Contains(page.Title)) changed.Add(page.Title);
-                    moved.Add(page);
+                    pagesWritten.Add(page);
                     if (named.Contains(page.RelativePath)) namedPagesChanged++;
                 }
 
@@ -2586,9 +2586,9 @@ public sealed partial class AssistWorkspace
         FrontPageStillShows? behind = null;
         // One page alone that another program saved at that moment, once the step is made (ruling 223.7).
         AnotherProgramChangedAPage? raced = null;
-        var moved = new List<PlannedPage>();
+        var pagesWritten = new List<PlannedPage>();
         AssistResult Said(AssistResult result) => result with
-            { FrontPageStillShows = behind, AnotherProgramChangedAPage = raced, PagesChanged = ThePagesChanged(course, moved) };
+            { FrontPageStillShows = behind, AnotherProgramChangedAPage = raced, PagesChanged = ThePagesChanged(course, pagesWritten) };
         bool changedAnything;
         var changed = new List<string>();
         var declined = new List<string>();
@@ -2620,7 +2620,7 @@ public sealed partial class AssistWorkspace
                     foreach (var right in WrittenAfterAll(pagePlan, step, course, section))
                     {
                         if (!changed.Contains(right.Title)) changed.Add(right.Title);
-                        moved.Add(right);
+                        pagesWritten.Add(right);
                     }
 
                     if (pagePlan.ChangesNothing) continue;
@@ -2635,7 +2635,7 @@ public sealed partial class AssistWorkspace
                         if (!edit.Changed) continue;
                         step.Write(full, updated);
                         if (!changed.Contains(change.Title)) changed.Add(change.Title);
-                        moved.Add(change);
+                        pagesWritten.Add(change);
                     }
 
                     string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
@@ -2841,8 +2841,8 @@ public sealed partial class AssistWorkspace
             : $"{changed.Count} page{(changed.Count == 1 ? " was" : "s were")} changed and the course was backed up";
 
     /// <summary>The pages a publish or a hide wrote, each once by its place, for the teacher's answer and its table (ruling 304.11).</summary>
-    private AssistChangedPages ThePagesChanged(Course course, IReadOnlyList<PlannedPage> moved) =>
-        new(moved.DistinctBy(page => page.RelativePath, StringComparer.OrdinalIgnoreCase)
+    private AssistChangedPages ThePagesChanged(Course course, IReadOnlyList<PlannedPage> pagesWritten) =>
+        new(pagesWritten.DistinctBy(page => page.RelativePath, StringComparer.OrdinalIgnoreCase)
                  .Select(page => new AssistChangedPages.Page(page.DisplayTitle, FolderOf(course, page), page.ViaLink)));
 
     private string Summary(IReadOnlyList<string> changed, bool previewed, string code, int section, bool hiding = false,

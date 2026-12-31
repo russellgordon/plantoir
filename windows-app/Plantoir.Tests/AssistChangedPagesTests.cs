@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Mcp;
 using Xunit;
@@ -151,5 +152,6 @@ public sealed class AssistChangedPagesTests : IDisposable
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
         Assert.Contains("SayALine(line);", source);
         Assert.Contains("\"assistChangedPages\", [AssistWording.MenuPlanPageColumn, AssistWording.MenuPlanFolderColumn]", source);
+        Assert.Contains("AddCard(Speaker(line.Speaker), body, table.Table);", source);
     }
 }
