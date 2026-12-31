@@ -52,7 +52,7 @@ public class DrawACircuitUiTests
         var before = MenuBar.Open(app, "Section", Item);
         Assert.Equal(EndToEnd.Contract()["subjectMenus"]!["layout"]!["drawACircuit"]!["title"]!.ToString(), before[Item].Name);
         Assert.False(before[Item].IsEnabled, "Draw a Circuit is live with no preview showing");
-        MenuBar.Close();
+        MenuBar.Close(app);
 
         app.WillServe(Code, 1);
         app.Find("previewButton", "the Preview button").AsButton().Invoke();

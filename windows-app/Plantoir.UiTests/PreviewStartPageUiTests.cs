@@ -143,7 +143,7 @@ public class PreviewStartPageUiTests
         Assert.Equal(atLast, section["sectionPreview"].Name);
         Assert.Equal(Contract["wording"]!["preview"]!.ToString(), section["sectionPreviewAlternate"].Name);
         Assert.True(section["sectionPreviewAlternate"].IsEnabled, "the second Preview item is greyed with nothing in the way");
-        MenuBar.Close();
+        MenuBar.Close(app);
     }
 
     [UiFact]

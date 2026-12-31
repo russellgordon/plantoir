@@ -377,18 +377,56 @@ public sealed class ChangeLeftPartWayTableUiTests : IDisposable
         Assert.InRange(tall[40], tall[9] - 1, tall[9] + 1);
     }
 
+    /// <summary>Forty rows at the window's smallest, with the three buttons in reach.</summary>
+    private DrivenApp AtTheSmallestWindow()
+    {
+        var app = Launch(40);
+        try
+        {
+            app.Window.Patterns.Transform.Pattern.Resize(400, 400);
+            WindowMinimumUiTests.Settle(app.Window);
+            // A window that stayed large would show the dialog whole and prove nothing.
+            WindowMinimumUiTests.IsAtItsSmallest(app.Window);
+            PublishTheUnit(app);
+            TheButtonsAreInReach(app);
+            return app;
+        }
+        catch
+        {
+            app.Dispose();
+            throw;
+        }
+    }
+
+    private static int HeightAtRest(DrivenApp app, string id) =>
+        DrivenApp.AtRest(() => WaitFor(app, id).BoundingRectangle.Height, $"the height of {id}");
+
+    /// <summary>
+    /// The rows give way there, and nothing else does (<c>KeepTheButtonsInView</c>).
+    /// The buttons' own places cannot say so: a ContentDialog cuts off what is
+    /// above its buttons, and UI Automation gives only the part of a thing that
+    /// is seen. So the same dialog is made taller, at the same width: the list
+    /// grows, and the likely cause under it was whole already.
+    /// </summary>
     [UiFact]
     public void AtTheSmallestWindowTheButtonsAreWhole()
     {
-        using var app = Launch(40);
-        app.Window.Patterns.Transform.Pattern.Resize(400, 400);
+        using var app = AtTheSmallestWindow();
+        const string Rows = Part + "PageTable", Cause = Part + "Row0";
+        const int Allowance = 2;
+        int list = HeightAtRest(app, Rows);
+        int cause = HeightAtRest(app, Cause);
+
+        app.Window.Patterns.Transform.Pattern.Resize(app.Window.BoundingRectangle.Width, 1000);
+        Until(() => WaitFor(app, Rows).BoundingRectangle.Height > list + Allowance,
+              $"the rows did not give way at the smallest window: the list is {list} tall there, and no taller in a tall window");
         WindowMinimumUiTests.Settle(app.Window);
-        PublishTheUnit(app);
-        TheButtonsAreInReach(app);
+        int whole = HeightAtRest(app, Cause);
+        Assert.True(Math.Abs(whole - cause) <= Allowance, $"the likely cause is cut off at the smallest window: {cause} of its {whole} pixels are seen");
     }
 
     /// <summary>Windows' own text size is the computer's: only in a virtual machine.</summary>
     [TextSizeFact]
     public void AtTwiceTheTextSizeTheButtonsAreWhole() =>
-        WindowsTextSize.Real.During(200, AtTheSmallestWindowTheButtonsAreWhole);
+        WindowsTextSize.Real.During(200, () => { using var app = AtTheSmallestWindow(); });
 }

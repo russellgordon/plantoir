@@ -43,7 +43,7 @@ public class PanelHeightUnderSqueezeUiTests
             "ICS3U", 1, ScheduledPublishOutcome.Kind.Succeeded, longFolder + "|Netlify", app.WorkspacePath);
 
         app.SelectCourse("ICS3U");
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U-section1", "ICS3U Section 1"));
+        app.ClickOnceShown("sidebar-ICS3U-section1", "ICS3U Section 1");
         var notice = app.Find("scheduledPublishNotice", "the scheduled-publish notice");
 
         var window = app.Window;
@@ -92,11 +92,19 @@ public class PanelHeightUnderSqueezeUiTests
         EndToEnd.DeployAndWait(app, TimeSpan.FromMinutes(15));
 
         var window = app.Window;
+        string[] ids = { "taskPhaseLabel", "publishedFolderSentence", "publishedFolderButton", "publishedFolderRenderNote", "taskDetailsDisclosure" };
+        var sizeBefore = window.BoundingRectangle.Size;
         window.Patterns.Transform.Pattern.Resize(500, 800);
-        Thread.Sleep(1200);
+        Retry.WhileFalse(() => window.BoundingRectangle.Size != sizeBefore, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100));   // not one already at its smallest
+        DrivenApp.AtRest(() => window.BoundingRectangle.Height, "the window's height");
+        // The panel is laid out after the window: every part comes to be inside it, and stays there.
+        bool AllAreInside() => ids.All(id => app.Find(id, $"the Done panel's {id}").BoundingRectangle is { IsEmpty: false } box
+                                             && box.Bottom <= window.BoundingRectangle.Bottom + 1);
+        DrivenApp.Until(AllAreInside, "a part of the Done panel never came inside the squeezed window");
+        DrivenApp.StaysSo(AllAreInside, "a part of the Done panel did not stay inside the squeezed window");
         var windowBox = window.BoundingRectangle;
         var parts = new List<string>();
-        foreach (string id in new[] { "taskPhaseLabel", "publishedFolderSentence", "publishedFolderButton", "publishedFolderRenderNote", "taskDetailsDisclosure" })
+        foreach (string id in ids)
         {
             var part = app.Find(id, $"the Done panel's {id}");   // missing is a failure, not a skip
             var box = part.BoundingRectangle;

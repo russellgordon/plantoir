@@ -52,13 +52,13 @@ public class MainWindowTitleUiTests
         // The page's own heading still names the section as sentences do, and the title bar alone is marked.
         Assert.Equal("ICS3U-S1", app.Find("SectionTitle", "the section page's heading").Name);
 
-        app.ClickMiddleOf(app.Find("sidebar-ICS3U", "the course's row"));
+        app.ClickOnceShown("sidebar-ICS3U", "the course's row");
         AssertTitleBar(app, "ICS3U");
 
         app.SelectSection(ReferenceFolder, 1, shownCode: "ICS3U");
         AssertTitleBar(app, "ICS3U Section 1");
 
-        app.ClickMiddleOf(app.Find("sidebar-" + ReferenceFolder, "the reference course's row"));
+        app.ClickOnceShown("sidebar-" + ReferenceFolder, "the reference course's row");
         AssertTitleBar(app, "ICS3U");
     }
 

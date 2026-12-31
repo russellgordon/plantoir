@@ -276,7 +276,7 @@ public class ClubSettingsUiTests
         var wrong = new List<string>();
         void Reads(string text, string when)
         {
-            if (!Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(5)).Result) wrong.Add($"{when}: the box reads \"{Box().Text}\", not \"{text}\"");
+            if (!Retry.WhileFalse(() => Box().Text == text, DrivenApp.LongEnough).Result) wrong.Add($"{when}: the box reads \"{Box().Text}\", not \"{text}\"");
         }
         void Control(VirtualKeyShort key) => Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
 
@@ -325,7 +325,7 @@ public class ClubSettingsUiTests
         // than 12. The Backspace changes the text whatever the Undo did.
         Keyboard.Type(VirtualKeyShort.BACK);
         string after = "GoRobotics a";
-        if (!Retry.WhileFalse(() => (after = Box().Text) != "GoRobotics a", TimeSpan.FromSeconds(5)).Result) wrong.Add("a longer paste, then Undo, then one letter deleted: the box never changed");
+        if (!Retry.WhileFalse(() => (after = Box().Text) != "GoRobotics a", DrivenApp.LongEnough).Result) wrong.Add("a longer paste, then Undo, then one letter deleted: the box never changed");
         if (after.Length > 12) wrong.Add($"a longer paste, then Undo: the box reads \"{after}\", more than 12");
         Assert.True(wrong.Count == 0, string.Join("; ", wrong));
     }

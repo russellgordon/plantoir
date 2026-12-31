@@ -42,6 +42,20 @@ public class MenuAccessKeyUiTests
     private static AutomationElement TheMenuShows(DrivenApp app, string id, string pressed) =>
         OnScreen(app, id) ?? throw new Xunit.Sdk.XunitException($"{pressed} never showed {id}");
 
+    /// <summary>
+    /// Whether an item's letter comes to be drawn: the letters answer a key once
+    /// they are on screen, which can be after the menu is. Asked, not asserted:
+    /// what the key does is what is tested, and a failure there says this too.
+    /// </summary>
+    private static bool ItsLetterIsDrawn(DrivenApp app, AutomationElement item) =>
+        Retry.WhileFalse(() =>
+        {
+            string letter = (item.Properties.AccessKey.ValueOrDefault ?? "") is { Length: > 0 } key ? key[^1..] : "";
+            return letter.Length > 0
+                   && app.Desktop.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByProcessId(app.ProcessId)))
+                         .Any(text => text.Properties.Name.ValueOrDefault == letter && text.Parent?.Properties.ClassName.ValueOrDefault == "Popup");
+        }, Patience, TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
+
     private static void ComesFree(AutomationElement item, string what) =>
         Assert.True(Retry.WhileFalse(() => item.IsEnabled, Patience, TimeSpan.FromMilliseconds(100)).Result, $"{what} stayed greyed");
 
@@ -50,6 +64,9 @@ public class MenuAccessKeyUiTests
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         app.SelectCourse(CourseFixtures.Renamed);
+        // Another course's settings, open already, look the same to SelectCourse: the menu acts on the selected row.
+        DrivenApp.Until(() => app.Find("sidebar-" + CourseFixtures.Renamed, "the course's row").Patterns.SelectionItem.Pattern.IsSelected.Value,
+                        "the course's row was never selected");
         app.BringToFront();
         AltAnd('c');
         TheMenuShows(app, "courseAddSection", "Alt+C");
@@ -85,15 +102,15 @@ public class MenuAccessKeyUiTests
         app.BringToFront();
         AltAnd('l');
         Assert.Equal("Add Class…", TheMenuShows(app, "classesAddClass", "Alt+L").Name);
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
 
         app.SelectCourse(CourseFixtures.Club);
         app.BringToFront();
         AltAnd('m');
         Assert.Equal("Add Meeting…", TheMenuShows(app, "classesAddClass", "Alt+M in a club").Name);
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     [UiFact]
@@ -105,8 +122,8 @@ public class MenuAccessKeyUiTests
         AltAnd('s');
         TheMenuShows(app, "sectionDeploy", "Alt+S");
         WindowPicture.IfAsked(app.Window, "access-keys-section");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>With a section selected, in every menu and in Open Recent's own: a letter is beside the row it presses, and a greyed row has none.</summary>
@@ -129,10 +146,10 @@ public class MenuAccessKeyUiTests
             {
                 Keyboard.Type(char.ToLowerInvariant(MenuAccessKeys.For("fileOpenRecent")[0]));
                 EachRowHasItsLetter(app, TheMenuShows(app, "openRecentClearMenu", "Open Recent's letter"), "Open Recent");
-                MenuBar.Close();
+                MenuBar.Close(app);
             }
-            MenuBar.Close();
-            MenuBar.Close();
+            MenuBar.Close(app);
+            MenuBar.Close(app);
         }
     }
 
@@ -147,8 +164,8 @@ public class MenuAccessKeyUiTests
         AutomationElement keepACopy = TheMenuShows(app, "courseKeepACopy", "Alt+C");
         Assert.True(keepACopy.IsEnabled, "Keep a Copy for Reference… was greyed, so its letter was not looked at");
         EachRowHasItsLetter(app, keepACopy, "Course");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>
@@ -217,7 +234,7 @@ public class MenuAccessKeyUiTests
         // The same letter with Alt alone does open it.
         AltAnd('e');
         TheMenuShows(app, "editUndo", "Alt+E");
-        MenuBar.Close();
+        MenuBar.Close(app);
     }
 
     /// <summary>
@@ -253,8 +270,8 @@ public class MenuAccessKeyUiTests
         // top-level element of the process too (#770).
         var windows = AcceleratorUnderDialogUiTests.OwnWindows(app);
         Assert.True(windows.Count == 1, $"Plantoir has {windows.Count} windows, not one: New Window's letter was not kept by the dialog");
-        MenuBar.Close();
-        MenuBar.Close();
+        MenuBar.Close(app);
+        MenuBar.Close(app);
     }
 
     /// <summary>Alt held for a click, as on Preview (#514), then let go: the next letter is typed, not taken by the menus.</summary>
@@ -297,17 +314,24 @@ public class MenuAccessKeyUiTests
         Wait.UntilInputIsProcessed();
 
         AltAnd('e');
-        ComesFree(TheMenuShows(app, "editCopy", "Alt+E"), "Copy");
+        AutomationElement copy = TheMenuShows(app, "editCopy", "Alt+E");
+        ComesFree(copy, "Copy");
+        bool copyHadItsLetter = ItsLetterIsDrawn(app, copy);
         Keyboard.Type('c');
-        Assert.True(Retry.WhileFalse(HasTheKeyboard, Patience).Result, "Copy did not give the keyboard back to the box");
+        if (!Retry.WhileFalse(HasTheKeyboard, Patience).Result)
+            throw new Xunit.Sdk.XunitException($"Copy did not give the keyboard back to the box: its letter was {(copyHadItsLetter ? "" : "never ")}drawn before C was typed, "
+                + $"the Edit menu is {(OnScreen(app, "editCopy", TimeSpan.Zero) is null ? "closed" : "still open")}, the keyboard is in {EndToEnd.WhatHasTheKeyboard(app)}, "
+                + $"the box reads \"{Field().AsTextBox().Text}\".{MenuBar.TrailNewestFirst(app, 2)}");
         Keyboard.Type(VirtualKeyShort.END);
         Wait.UntilInputIsProcessed();
 
         AltAnd('e');
-        ComesFree(TheMenuShows(app, "editPaste", "Alt+E"), "Paste");
+        AutomationElement paste = TheMenuShows(app, "editPaste", "Alt+E");
+        ComesFree(paste, "Paste");
+        bool pasteHadItsLetter = ItsLetterIsDrawn(app, paste);
         Keyboard.Type('p');
         Assert.True(Retry.WhileFalse(() => Field().AsTextBox().Text == typed + typed, Patience).Result,
-                    $"Alt+E, then P, left the field reading \"{Field().AsTextBox().Text}\"");
+                    $"Alt+E, then P (its letter was {(pasteHadItsLetter ? "" : "never ")}drawn), left the field reading \"{Field().AsTextBox().Text}\"");
     }
 
     /// <summary>Alt+Left and Alt+Right are still View's Back and Forward: a preview, one link followed, and back and on again.</summary>

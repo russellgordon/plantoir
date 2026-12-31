@@ -30,15 +30,30 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
 
 - **After the review (2026-12-27):** `ClassDatesPresses.ReDateClassesComesUpAsClassDatesCloses` shows the Section menu's dialog coming up as another closes. Copy a Page waits until its picker has the keyboard before it types (probably the cause of `TheRefusals`), and Deploy is pressed once it is live and no dialog is up (probably that of `PublishPagesNeverAsks`). A reason after `// timed: ` that only says "let it settle" is refused. Five helpers that took 15 or 20 s as a number take the one ceiling.
 
-## Left, for a next piece
+## The waits that were left, 2026-12-28 (written, not built)
 
-1. **A pause, then a check that can come late:** `PlanTableUiTests` (the resize), `WindowMinimumUiTests.Settle`, `PanelHeightUnderSqueezeUiTests`, `PlanningTabUiTests` 320, `StopByKeyboardUiTests` (the ComboBox opened), `ReferenceCourseUiTests`, `SettingsUiTests` and `PublishingDestinationsUiTests` (after a close). `CourseSettingsAutosaveUiTests` 472 needs something that says the courses were read again.
-2. **Tab, then a pause, then where the focus is** (it should wait for the focus to move): `AboutDialogLinks`, `FixWithButtons`, `FolderTrail`, `PlanTable`, `ProblemsTab`.
-3. **Shared key presses with a pause after them:** `CopyAPageEscapeUiTests.PressEscape`, `QuestionDialogKeysUiTests.Press`, `StopByKeyboardUiTests.Press`, `MenuBar.Close`.
-4. **Short ceilings:** the others `ShortRetries` counts. `Wait.UntilInputIsProcessed` before a check that can come late: `CoverageTab`, `SectionSettings`, `ClubSettings`, `PlanningTab`, `MarksPoolRemoval`, `CourseSettingsAutosave`, `MyProgressSettings`, `NewCourseClubBox`.
-5. **Unit tests:** `ConPtyLongLineTests` 227 and `DeployedFolderServerTests` 306.
+- **A click on a thing found by its id** (58 places, the sidebar's rows and the tabs with them) waits until it is laid out and on screen, and looks for it anew each time: `DrivenApp.ClickOnceShown`. It takes the place of the Problems tab's and the Planning tab's own helpers. Probably the red of 2026-12-28, "sectionTabProblems is off screen".
+- **"It is still there"** is `DrivenApp.IsThere` under `StaysSo`: it throws when the tree does not answer, where `FindOrNull` says null, which reads as "gone".
+- **Tab, then where the keyboard is:** `DrivenApp.MoveTheKeyboard` waits until something else has it.
+- **Shared key presses** wait for nothing themselves; each caller waits for what the key does, or watches with `StaysSo` that it does nothing. `MenuBar.Close(app)` waits for the menu to go. Where a pause after a press was part of a look that nothing happened, that look is longer by as much.
+- **A pause before a check that can come late:** a resize (the plan's table, the Done panel), a list or a menu closing, a page scrolled to, the page made anew after an Undo (its tab is another element then), a combo box opened.
+- **Short ceilings** on what is known to come are `LongEnough`, also those handed to `FindOrNull`, which the scan does not see.
+- **The map after an Undo** (`CoverageTab.AFolderTakenOutOfTheWebsite...`, red once on 2026-12-28): one look decided whether to press the tab, and may have seen the old page. It is asked again now. **`ReferenceGroups.AGroupsRowIsSelected...`** (a null reference, once): the Course menu was looked for once. Both by reading.
+- **`ReDateClassesComesUpAsClassDatesCloses`** shows that the dialog comes up, not that it waits: with a dialog that gives up while another has the place it stayed green, as WinUI had given the place back by then. That must-fail row is retired; a break that always goes red there is only the row before it. The waiting is `DialogLineTests`'.
+- `ConPtyLongLineTests` waits for the last words its child prints.
 
-**Not to replace:** a held key or a pointer at rest (`HeldKeys`, `FixWithButtons`' glide, the Ctrl-click of `AllBackups`, Alt held in `PreviewStartPage`), and a look that something did not happen (`AcceleratorUnderDialog`, `SidebarDeleteKey`, `QuestionDialogKeys`' 1.5 s and 45 s, `AssertStillDeploying`, `ReturningToASectionMidDeploy`, opening a course writes nothing). Too short there is a check that proves less, never a false red.
+## Left, because the app gives nothing to wait on
+
+1. **A menu's items judged again:** `MenuBar.Open` pauses 300 ms after the first item shows. The app would have to say on the menu bar that the opening judgement is done.
+2. **Reload Courses:** `CourseSettingsAutosaveUiTests`, 2 s. The app would have to say, on the trail or on the sidebar, that the courses were read again.
+3. **The toolbar laid out after a resize:** `WindowMinimumUiTests.Settle`, 800 ms, used by nine classes. The app would have to say which width the toolbar was last laid out for.
+
+## Not to replace
+
+- **The input itself:** a held key or button, a pointer at rest or on its way (`HeldKeys`, `FixWithButtons`' glide, `AllBackups`' Ctrl+click, Alt held in `PreviewStartPage`, `MenuAccessKey`), and a tenth of a second between two presses that no check reads (`CourseSettingsAutosave`, `SectionSettings`, `MyProgressSettings`, `NewCourseClubBox`).
+- **A look that something did NOT happen:** `AcceleratorUnderDialog`, `SidebarDeleteKey`, `QuestionDialogKeys`, `StopByKeyboard.AssertStillDeploying`, `ReturningToASectionMidDeploy`, `GettingReady`, `MenuBar`'s key under a dialog, opening a course writes nothing, `DeployedFolderServerTests`' "said once". Too short there is a check that proves less, never a false red.
+- **Tab through a page that holds a web view** (`CoverageTab`, `PlanningTab`'s 30 presses): the web page need not say where the keyboard is.
+- **The time between two looks** of a loop that waits for the thing (`DrivenApp`, `PageTables`, the first install's).
 
 ## #1096
 
@@ -49,3 +64,9 @@ Nothing to write: the audit, its fixes and `SharedStateScanTests` are in `dev` (
 - `CopyAPageEndToEndUiTests` and `LaterClassesAtDeployUiTests` go first, cold: `TheRefusals` and `PublishPagesNeverAsks` were red on a first go only, and no message was kept.
 - For any red KEEP the whole failure message with its line, `startup.log`, the activity trail, and which element had the keyboard, before the second go writes over them.
 - `ClassDatesPresses.ReDateClassesComesUpAsClassDatesCloses` prints each refusal ("a dialog keeps its turn"). Two or more for the one dialog: wait on the closing dialog's own `Closed`, as `3n-waits.md` says.
+
+## Joined to the later tree, 2026-12-31 (written, not built)
+
+- `PressMenuBarItem` waits until the item is lit, so two callers that press a GREYED one no longer use it: `ReturningToASectionMidDeploy` (the end of its deploy would have lit it, and a second deploy begun) and `PageTables.OpenThePicker` (it opens the menu again until the item is lit).
+- `ChangeLeftPartWayTable.AtTheSmallestWindow...` could not fail: a ContentDialog cuts off what is above its buttons, never the buttons. It now makes the same dialog taller, and asks that the list grows and that the likely cause under it was whole.
+- `MenuAccessKey.AnEditItemActs...` types C or P once that letter is drawn. Its red ("Copy did not give the keyboard back") came in one go of two; by reading only.

@@ -16,12 +16,12 @@ public class ARefusedRebuildIsSaidOnceUiTests
     [UiFact]
     public void TheMenuDoesNotSayAgainWhatTheWindowShowed()
     {
-        using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Said Once Course", new[] { "Concepts" }));
+        string front = EndToEnd.Marker("Front");
+        using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Said Once Course", new[] { "Concepts" },
+                                                                      frontPage: $"---\ntitle: {Code}\n---\n# Welcome\n\n{front}\n"));
         app.SelectSection(Code, 1);
         app.WillServe(Code, 1);
-        app.Find("previewButton", "the Preview button").AsButton().Invoke();
-        Assert.True(app.WaitAnsweringDialogs(() => app.Find("previewButton", "the Preview button").Name == "Stop Preview", DrivenApp.LongEnough),
-                    "the first preview never started" + app.AnsweredSoFar);
+        EndToEnd.PreviewUntilItServes(app, front);
 
         string launcher = Path.Combine(app.WorkspacePath, "preview.ps1");
         string aside = launcher + ".aside";
@@ -29,8 +29,8 @@ public class ARefusedRebuildIsSaidOnceUiTests
         try
         {
             EndToEnd.PressMenuBarItem(app, "Section", "sectionRebuildPreview");
-            Assert.True(app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, DrivenApp.LongEnough, except: Title),
-                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar);
+            if (!app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, DrivenApp.LongEnough, except: Title))
+                throw new Xunit.Sdk.XunitException("no \"Cannot Preview Yet\" came up for a rebuild that could not start." + EndToEnd.WhatThePreviewLastSaid(app));
             // The menu has its answer while the dialog is still up: nobody waits on the OK.
             DrivenApp.Until(() => MenuBar.Trail(app).Contains(Ended), "the menu was not answered while the dialog was up");
             MenuBar.CloseDialog(app);
