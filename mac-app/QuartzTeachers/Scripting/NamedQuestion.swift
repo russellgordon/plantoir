@@ -24,6 +24,10 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
     /// repository of that name.
     static let repositoryNameConflict: String = "repositoryNameConflict"
 
+    /// The questions for the username and the password of shared unit plans.
+    static let unitPlanUsername: String = "unitPlanUsername"
+    static let unitPlanPassword: String = "unitPlanPassword"
+
     /// The question's id in the contract.
     let name: String
 

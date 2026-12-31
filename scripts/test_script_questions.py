@@ -355,6 +355,53 @@ class ALauncherRunByTheAppNamesItsQuestion(unittest.TestCase):
         self.assertIn("TAKEN", said)
         self.assertNotIn("PLANTOIR_QUESTION", said)
 
+    def ask_on_a_terminal(self, answers: dict) -> tuple:
+        """Runs the real question on a real terminal and types each answer the
+        moment the words before it appear, as the app does (#1019). What the
+        terminal showed, and whether it shows typing afterwards."""
+        import pty
+
+        script = "set -euo pipefail\nNON_INTERACTIVE=false\nCOURSE_CODE=SNC2D\n"
+        for name in ("name_the_question", "assert_can_ask", "ask_for_the_plan_credential"):
+            script += shell_function("deploy.sh", name)
+        script += "ask_for_the_plan_credential\n"
+        script += '[[ "$PLAN_CRED" == "colleagues: a long one " ]] && echo TAKEN\n'
+        environment = {"PATH": "/usr/bin:/bin", **RUN_BY_APP}
+        ours, theirs = pty.openpty()
+        # The outer shell outlives the questions and says how they left things.
+        outer = '/bin/bash -c "$0"; echo; stty -a'
+        process = subprocess.Popen(
+            ["/bin/bash", "-c", outer, script], env=environment, stdin=theirs, stdout=theirs, stderr=theirs,
+            start_new_session=True)
+        os.close(theirs)
+        shown = b""
+        waiting = dict(answers)
+        while True:
+            try:
+                chunk = os.read(ours, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            shown += chunk
+            for words in list(waiting):
+                if words in shown:
+                    os.write(ours, waiting.pop(words))
+        process.wait()
+        os.close(ours)
+        said = shown.decode("utf-8")
+        return said, "echo" in said.replace(";", " ").split()
+
+    @unittest.skipUnless(os.path.exists("/usr/bin/security"), "deploy.sh is the Mac's")
+    def test_a_password_typed_the_moment_it_is_asked_for_never_shows(self):
+        answers = {b"Choose a username for": b"colleagues\n", b"Choose a password for": b" a long one \n"}
+        for _ in range(60):
+            shown, shows_typing = self.ask_on_a_terminal(answers)
+            self.assertIn("TAKEN", shown)
+            self.assertNotIn("a long one", shown)
+            self.assertNotIn("colleagues\r", shown)
+            self.assertTrue(shows_typing, "the next question's answer would not show")
+
     def test_the_no_backup_question_stops(self):
         text = (ROOT / "setup.sh").read_text(encoding="utf-8")
         block = re.search(r"^# Only test for --no-backup.*?^fi\n", text, re.MULTILINE | re.DOTALL).group(0)

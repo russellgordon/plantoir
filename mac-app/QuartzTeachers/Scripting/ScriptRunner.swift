@@ -706,6 +706,12 @@ class ScriptRunner {
         return answersAlreadyGiven[name] != nil
     }
 
+    /// Lets go of every answer still to be typed: one may be a password.
+    func forgetTheAnswersAlreadyGiven() {
+        answersAlreadyGiven = [:]
+        questionToAnswer = nil
+    }
+
     private func forgetTheNamedQuestion() {
         pendingNamedQuestion = nil
         questionToAnswer = nil
@@ -935,7 +941,9 @@ class ScriptRunner {
                     // this: a task waiting behind a dialog nobody saw.
                     // The line names WHICH credential; the answer to it
                     // is a secret and is never recorded.
-                    ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
+                    let asked: String = CredentialRequest.isForSharedUnitPlans(named: request.name)
+                        ? PlanShareAnswersWording.trailName : request.fieldLabel
+                    ActivityTrail.note(.askedForACredential, "asked for the " + asked)
                 }
                 self.isAwaitingInput = true
             }
