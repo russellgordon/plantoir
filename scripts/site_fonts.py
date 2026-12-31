@@ -123,6 +123,9 @@ def shown_name(name: str) -> str:
 def could_not_set_up(error: Exception) -> str:
     """The build's line when the fonts could not be set up at all."""
     reason = str(error)
+    if isinstance(error, OSError) and error.strerror:
+        # The computer's own words alone: never the number, never a path.
+        reason = error.strerror
     if not reason.endswith("."):
         reason += "."
     return rules("words", "notSetUp").replace("{reason}", reason)

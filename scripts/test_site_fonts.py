@@ -403,7 +403,7 @@ class SiteFontsTests(unittest.TestCase):
         given, sentence = self.approved("notSetUp")
         for reason in (given["reason"], given["reason"] + "."):
             with self.subTest(reason=reason):
-                with mock.patch.object(build_site, "typography_in", side_effect=OSError(reason)):
+                with mock.patch.object(build_site, "typography_in", side_effect=OSError(28, reason, "/a/place")):
                     printed = self.printed_by(lambda: build_site.install_site_fonts(
                         self.site, self.folder / "quartz.config.ts", self.folder))
                 self.assertEqual(printed, sentence + "\n")
