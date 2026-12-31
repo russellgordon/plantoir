@@ -1453,6 +1453,53 @@ apostrophe in it, the trail line against the contract's, a source scan of
 the view, and the disabled buttons' hint in both states with both buttons
 carrying it (#776).
 
+
+## Plantoir checks that a deployed website works (#1233)
+
+The rules, the words and their cases are `contracts/shared-rules.json` →
+`websiteCheck`; the decisions are ruling 296. This says only where each part is
+on the Mac.
+
+- `website-check/` (a folder at the top of the repository, bundled by
+  `project.yml`) holds what runs ON a page. `judgements.js` is the one place
+  that says what counts as working, for both apps and for
+  `browser-checks/rendered_features.mjs`; `drawing-clock.js` turns a page's
+  drawing clock; `video-player.js` is the second opinion about a video.
+- `WebsiteCheckPlan` finds the website and the pages to open, from what the
+  last deploy left on this Mac. `WebsiteCheckRules` and `WebsiteCheckWording`
+  are the contract as Swift. `WebsiteCheckRecord` is `.website-check.json`.
+- `WebsiteCheckBrowser` opens one page in a web view that is in no window. It
+  is not an invisible control: there is nothing in it to press, nothing is
+  drawn, and VoiceOver has nothing to reach. WebKit stops the drawing clock of
+  a view in no window, and a PhET simulation then never finishes loading, so
+  the app calls the page's clock itself.
+- `WebsiteCheckRun` is one section's check, held for the life of the app;
+  `WebsiteChecks` holds them all and starts them: `aDeployBegins` and
+  `aDeployEnded` around `deployAndWait()`, `startTheOwed` when the sidebar
+  reads the Problems records, and Section ▸ Check Website.
+- `SectionProblems.reload` joins the check's rows to the build's.
+
+**Running out of time is never a problem.** A page that has not answered in 120
+seconds "could not be checked". Measured on a line of about 3 megabits a
+second, a healthy Python page needs 58 seconds, and a limit of 60 called it
+broken every time. A page with something broken is opened a second time with
+nothing kept from the first, and only what is broken both times is a row.
+
+**The version just deployed.** A host may serve the version before for a while.
+After a deploy a page is judged only once its `<article>`, asked for as plain
+text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
+because Plantoir lower-cases them for Netlify). No marker inside the website
+says which build it is: the build's id stays outside `public/`.
+
+**Left to the build.** A Swift program or a self-check question the build could
+not make ready is in the Problems tab already, so the check leaves it out.
+
+**Tests.** `WebsiteCheckRulesTests` runs every contract case.
+`WebsiteCheckPageTests` runs the judgements on the small saved pages of
+`browser-checks/fixtures/website-check-pages.json`, served from this Mac, with
+a stand-in for YouTube and Vimeo. `WebsiteChecksTests` runs the three ways a
+check begins. None of them uses the internet.
+
 ## Return and Escape in this release's questions (#832)
 
 **In a SwiftUI alert each button carries ONE key**, measured in an offscreen

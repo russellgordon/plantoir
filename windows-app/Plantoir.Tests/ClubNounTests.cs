@@ -945,7 +945,7 @@ public sealed class ClubNounTests : IDisposable
     {
         var published = await Linked(Club("meeting"), visible: false).PublishClassOn(
             "ICS3U", 1, "2025-09-18", new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }), default, preview: false);
-        Assert.Equal(AssistWording.PublishedTheClassOnForAMeeting("2025-09-18"), TeacherCopy(published));
+        Assert.Equal(AssistWording.PublishedThePage("Week 1"), TeacherCopy(published));
         Assert.DoesNotContain("meeting", ModelCopy(published), StringComparison.OrdinalIgnoreCase);
 
         var reDated = await ClubWhoseDatesMoved().ReDateClasses("ICS3U", 1);

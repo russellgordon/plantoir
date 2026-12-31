@@ -31,7 +31,7 @@ has every tune DRAWN here by abcjs (support/music/plantoir-music.mjs, the
 same engine the site plays it with), asks abcjs which sounds each tune
 needs (chord symbols play on their own program), and makes sure the site
 has a copy of each of those sounds: the copy kept on this computer, or one
-downloaded now from the pinned commit of the sound set and kept
+downloaded now, from the first of three places that has it, and kept
 (scripts/kept_downloads.py, keptDownloads; Russell's ruling of 2026-11-13
 on #679). It writes the engine, its licence and the sounds into
 `quartz/static/abcjs/` and a manifest into `quartz/plantoir-music/` for the
@@ -76,8 +76,9 @@ SOUNDS_FOLDER = "sounds"
 # support/music's lockfile. Its abcjs file is what a site carries.
 ENGINE_FOLDER = "music-engine"
 
-# What abcjs answers for a voice on a percussion clef: its drum kit, one past
-# the last of General MIDI's 128 sounds (0 to 127). No site carries it.
+# What abcjs answers for a voice left on its drum kit: one past the last of
+# General MIDI's 128 sounds (0 to 127). No site carries it. A percussion clef
+# is given a sound of its own first (percussion_program).
 DRUM_KIT = 128
 ENGINE_FILE = "abcjs-basic-min.js"
 # Chord symbols play in the tune's own sound unless `% chords:` names
@@ -228,6 +229,13 @@ def program_of(value: str):
     return None
 
 
+def percussion_program() -> int:
+    """The program a rhythm on a percussion clef plays on when the teacher
+    names no sound for it: a wood block (musicFences.sounds.percussion,
+    rulings 305.8 and 318.8)."""
+    return sound_names().index(rules("sounds", "percussion", "sound"))
+
+
 def nearest_sounds(value: str) -> list:
     names = [_plain(name) for name in sound_names()] + [_plain(alias) for alias in rules("sounds", "aliases")]
     return difflib.get_close_matches(_plain(value), names, n=3, cutoff=0.6)
@@ -237,10 +245,13 @@ def tune_as_played(body: str, settings: dict) -> dict:
     """
     The tune as the site draws and plays it (musicFences.sounds.emitted):
     the fence's own lines, and, when a sound is named, `%%MIDI program N`
-    after the K: line that ends the header and after each V: line of the
-    body (the voice's own sound, else the tune's), with `%%MIDI chordprog`
-    and `%%MIDI bassprog` after the K: line so chord symbols play in the
-    tune's sound, or in `% chords:`'s (plan review item 3). Answers {"abc",
+    after the K: line that ends the header (the tune's sound) and after each
+    V: line of the body whose voice has a sound of its own, with `%%MIDI
+    chordprog` and `%%MIDI bassprog` after the K: line so chord symbols play
+    in the tune's sound, or in `% chords:`'s (plan review item 3). A voice
+    with none gets no line: abcjs plays it in the tune's, and the line is how
+    percussionPlaysOn knows a sound named for a drum part from the tune's
+    (ruling 318.8). Answers {"abc",
     "from" [the fence line each line came from, None for an added line],
     "problems" [unknownSound]}.
     """
@@ -287,7 +298,7 @@ def tune_as_played(body: str, settings: dict) -> dict:
             continue
         voice = re.match(r"^V:\s*([^\s\]]+)", text)
         if header_ended and voice:
-            program = voice_programs.get(voice.group(1), tune_program)
+            program = voice_programs.get(voice.group(1))
             if program is not None:
                 out.append(directive["program"].format(program=program))
                 came_from.append(None)
@@ -435,6 +446,7 @@ def helper_command(vendor_dir=None) -> list:
         "node", str(toolchain_paths.SUPPORT_DIR / "music" / "plantoir-music.mjs"),
         "--engine", str(engine_dir(vendor_dir)),
         "--options", json.dumps(rules("drawing", "options"), separators=(",", ":")),
+        "--percussion", str(percussion_program()),
     ]
 
 
@@ -569,20 +581,41 @@ def _sound_file(name: str, pin: dict) -> dict:
     return entry
 
 
-def _download_sound(name: str, pin: dict, fetcher, store) -> dict:
+def sound_file_from(wanted: dict, places: list, silent: list, fetcher) -> dict:
+    """One sound's file from the first of `places` that has it
+    (musicFences.download.sources, ruling 305.9): {"ok": True, "data", "url"},
+    or {"ok": False, "reason": offline | damaged} when none has. A place that
+    does not answer is moved from `places` to `silent`, so it is waited for
+    once in a build and not once a sound."""
+    wrong_file = False
+    for place in list(places):
+        url = place.rstrip("/") + "/" + wanted["file"]
+        try:
+            data = fetcher.get(url)
+        except kept_downloads.DownloadFailed as failed:
+            if failed.reason != "notFound":
+                places.remove(place)
+                silent.append(place)
+            continue
+        if kept_downloads.sha256_of(data) != wanted["sha256"]:
+            wrong_file = True
+            continue
+        return {"ok": True, "data": data, "url": url}
+    # `damaged` tells the teacher that what arrived was wrong. When nothing
+    # arrived and a place could not be reached, that is what is said, even if
+    # another place answered that it has no such file.
+    return {"ok": False, "reason": "damaged" if wrong_file or not silent else "offline"}
+
+
+def _download_sound(name: str, pin: dict, places: list, silent: list, fetcher, store) -> dict:
     """One sound downloaded, its SHA-256 checked against the pin, and kept.
     Answers {"ok": True, "entry", "bytes"} or {"ok": False, "reason":
-    offline | damaged, "data"?}."""
+    offline | damaged | notKept, "data"?}."""
     wanted = _sound_file(name, pin)
-    url = pin["base"].rstrip("/") + "/" + wanted["file"]
-    try:
-        data = fetcher.get(url)
-    except kept_downloads.DownloadFailed as failed:
-        # A pinned file the sound set does not answer is the sound set's
-        # answer being wrong, never a misspelt name (those never reach here).
-        return {"ok": False, "reason": "damaged" if failed.reason == "notFound" else "offline"}
-    if kept_downloads.sha256_of(data) != wanted["sha256"]:
-        return {"ok": False, "reason": "damaged"}
+    found = sound_file_from(wanted, places, silent, fetcher)
+    if not found["ok"]:
+        return found
+    data, url = found["data"], found["url"]
     try:
         notes_of(data)
     except (ValueError, UnicodeDecodeError):
@@ -696,8 +729,9 @@ def _located(found: dict, problem: dict) -> dict:
 
 
 def can_play(programs: list) -> bool:
-    """Whether a site can play a tune that needs these sounds. One voice on
-    the drum kit is enough to say no: a Play button that leaves a voice
+    """Whether a site can play a tune that needs these sounds. One voice left
+    on the drum kit (a clef that changes part of the way through) is enough
+    to say no: a Play button that leaves a voice
     silent, or plays nothing at all, is worse than none
     (musicFences.knownLimits)."""
     return DRUM_KIT not in programs
@@ -835,6 +869,9 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
     missing = []
     stop_reason = None
     the_fetcher = fetcher
+    places = list(pin["bases"])
+    silent = []
+    nowhere_answers = False
     for name in needed:
         wanted = _sound_file(name, pin)
         expected = {wanted["file"]: wanted["sha256"]}
@@ -844,7 +881,10 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
         if entry is None:
             if the_fetcher is None:
                 the_fetcher = kept_downloads.Fetcher(rules("download", "hosts"))
-            answer = _download_sound(name, pin, the_fetcher, store)
+            if nowhere_answers:
+                answer = {"ok": False, "reason": "offline"}
+            else:
+                answer = _download_sound(name, pin, places, silent, the_fetcher, store)
             if answer["ok"]:
                 entry = answer["entry"]
                 fresh = True
@@ -853,6 +893,7 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
                 fresh = True
             else:
                 stop_reason = "damaged" if answer["reason"] == "damaged" or stop_reason == "damaged" else "offline"
+                nowhere_answers = nowhere_answers or answer["reason"] == "offline"
                 for tune in tunes:
                     if name in (tune.get("sounds") or []) and tune["settings"]["play"]:
                         missing.append({"item": sound_words(name), "page": tune["place"]})
@@ -875,6 +916,7 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
     if entries:
         manifest = {"version": 1, "words": said["site"], "credit": rules("credit"),
                     "options": rules("drawing", "options"), "playable": outcome["playable"] > 0,
+                    "percussion": percussion_program(),
                     "soundsFolder": f"static/{SITE_FOLDER}/{SOUNDS_FOLDER}/",
                     "engine": f"static/{SITE_FOLDER}/{ENGINE_FILE}", "pages": entries}
     _write_site_files(output_dir, manifest, kept_sounds, engine_dir(vendor_dir), pin)

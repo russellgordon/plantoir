@@ -125,6 +125,39 @@ public class DeployTokenWordingContractTests : IDisposable
         Assert.Equal("a/b/c", DeployTokenWording.Place("a/b/c"));
     }
 
+    /// <summary>Ruling 321.2: every row of the two questions about the class websites, for each service (<c>questionRows</c>).</summary>
+    [Fact]
+    public void TheQuestionsSayTheContractsWordsForEachService()
+    {
+        int seen = 0;
+        foreach (JsonNode? row in Tokens["questionRows"]!["cases"]!.AsArray())
+        {
+            seen++;
+            string name = (string)row!["name"]!;
+            DeployTokenDestination destination = (string)row["destination"]! switch
+            {
+                "github" => DeployTokenDestination.GitHub,
+                "cloudflare" => DeployTokenDestination.Cloudflare,
+                _ => DeployTokenDestination.Netlify,
+            };
+            string[] places = row["places"]!.AsArray().Select(place => (string)place!).ToArray();
+            string? account = (string?)row["recordedAccount"];
+            var answer = new DeployTokenAnswer(false, "accepted", null, (string)row["problem"]!, places, places);
+            FactsQuestion? question = DeployTokenWording.QuestionFor(answer, destination, account);
+            Assert.NotNull(question);
+            string Wanted(string key) => DeployTokenWording.Filled(ContractWord(key), ("service", DeployTokenAnswer.ServiceName(destination)),
+                ("count", places.Length.ToString(CultureInfo.InvariantCulture)), ("account", account ?? ""));
+            JsonNode expect = row["expect"]!;
+            string namedPlaces = string.Join("\n", places.Select(DeployTokenWording.Place));
+            FactsQuestionRow[] rows = expect["rows"]!.AsArray().Select(wanted => new FactsQuestionRow(
+                ContractWord((string)wanted![0]!), (string)wanted[1]! == "{places}" ? namedPlaces : Wanted((string)wanted[1]!))).ToArray();
+            Assert.True(question.Title == Wanted((string)expect["title"]!), $"{name}: the title is \"{question.Title}\"");
+            Assert.True(question.Message == Wanted((string)expect["message"]!), $"{name}: the message is \"{question.Message}\"");
+            Assert.Equal(rows, question.Rows);
+        }
+        Assert.True(seen > 0, "no cases");
+    }
+
     [Fact]
     public void AnEndDateIsReadAsTheContractSays()
     {

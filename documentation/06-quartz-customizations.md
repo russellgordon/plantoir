@@ -5463,7 +5463,7 @@ build that fails is a FAIL, never a skip.
   merge gate set the variable (RELEASING.md step 2, the `direct-release`
   skill).
 - **What the owner let the check leave out** (ruling 288, 2026-12-28; #893,
-  #917) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
+  #917; and 313.17) is `rendered_rows.json` → `allowedByRuling`. Each use prints an
   `ALLOWED:` line naming its ruling, and the `DONE:` line counts them; the exit
   code does not change. A `SKIPPED:` line is still something that was not there,
   and still fails a release run. A skip holds in one browser on one platform,
@@ -5476,13 +5476,14 @@ build that fails is a FAIL, never a skip.
     press (`phet tracking`, `phet isolation`, `phet cropped`) are left to Edge.
     Rejected: opening it and excusing what it then says, which would have
     needed two more lines set aside.
-  - *288.1 as the director reads it for music, awaiting the owner's word, on a
-    PC, in WebKit only:* the `music play` row stops before the press, for the
+  - *313.17 (2026-12-30), which extends 288.1 to music, on a PC, in WebKit
+    only:* the `music play` row stops before the press, for the
     same missing Web Audio: with no `AudioContext` the page says the tune could
     not be played before it asks for the player or a sound (seen 2026-12-29 on
     both hosts, while Edge played it). The page's isolation, the `music` row and
     the rows every page carries are still judged there. The sabotages that need
-    the press (`music engine`, `music sound missing`) are left to Edge.
+    the press (`music engine`, `music sound missing`, `music percussion missing`) are left
+    to Edge.
   - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
     WebKit fetches a sound past Playwright's router, so the own-host row cannot
     see one asked of another website there. Edge proves it on a PC, and Safari's
@@ -6171,7 +6172,8 @@ PhET's are:
   picture is the build's, `musicFences.drawing`), primes abcjs's synth with
   `soundFontUrl` the site's own `static/abcjs/sounds/` and the sound set's
   usual level (3.0, which abcjs gives its own address), and lights each note
-  through `TimingCallbacks`. A second press stops; a page change stops and
+  through `TimingCallbacks`. A percussion clef is given its sound first
+  (`percussionPlaysOn`, `musicFences.sounds.percussion`). A second press stops; a page change stops and
   frees it. Any failure says `words.site.couldNotPlay`.
 - **`components/styles/music.scss`**, every rule under `.pl-music`: the
   drawing in `var(--dark)`, the lit note in `var(--secondary)`; on paper the
@@ -6184,22 +6186,23 @@ PhET's are:
 (`browser-checks/fixtures/rendered/Music.md`: a flute tune with piano
 chords, of four bars written for the fixture; a `% play: no` tune; 24 bars
 written on one line; a quiz whose question holds a tune; a program that
-isolates the page): `music` (the drawing is in the page as served, in the
+isolates the page; a rhythm on a percussion clef): `music` (the drawing is in the page as served, in the
 page's colour, the long line broken into lines at least 0.6 times as tall as
 it is wide, Play only where it belongs, the credit, nothing of the player
 fetched before a press) and `music play` (a real press, the player and both
 sounds from the site's own host, each 200, the drawing unmoved, a note lit,
-Stop). Its sounds are planted from the dev cache
+Stop; then the rhythm, played from the wood block's files alone). Its sounds are planted from the dev cache
 (`browser-checks/lib/plant_sounds.py`). The check aborts every media request
 so nothing plays; a tune's notes are the one exception, and only as data
 (XMLHttpRequest) from the site's own `static/abcjs/sounds/`, decoded into
-the suspended audio context `SILENT_AUDIO` makes. Five sabotages: `music drawing gone`, `music credit`, `music engine` and
+the suspended audio context `SILENT_AUDIO` makes. Six sabotages: `music drawing gone`, `music credit`, `music engine` and
 `music sound missing`, each measured red for its own reason in both engines
 on 2026-11-14 against a standalone copy of the page, and `music long line`
 (the long tune's container cut to a tenth of its height, the sliver the
-first build drew), added after the implementation review and not yet run
-against a built folder: it is the director's `verify.sh` run that proves it
-red.
+first build drew), added after the implementation review, and `music
+percussion missing` (the wood block's files taken out, #679's ruling 305.8).
+All six were red for their own reasons in both engines on 2026-12-30 against a
+standalone copy of the page.
 
 ## X. 3D models a student can turn (#691, v2.0.0)
 
@@ -6219,17 +6222,34 @@ what the build does". On the site's side:
   (`modelFences.page.controls`) appear when it is drawn, and the keyboard's
   focus goes to the first. It draws only when something changes, never on a
   timer. The page's own scroll is never taken: the wheel scrolls the page
-  over a model, and zooming is by the buttons or by two fingers. Leaving the
-  page frees the model.
+  over a model, and zooming is by the buttons, by Control and the wheel, or
+  by two fingers. A drag turns the model; a drag with the right button, with
+  Shift, Control or Command held, or with two fingers moves it (three.js's
+  own `OrbitControls`, nothing of it switched off; #1237). Leaving the page
+  frees the model.
 - **`components/styles/models.scss`**, every rule under `.pl-model`.
 - **On paper** (`modelFences.print`): the title, the description and the
   teacher's picture; a model that was opened prints as it stands, from a
   picture made as the page prints. `words.site.printNote` stands under both.
 
-**The rendered check** (section R) has one row, `model`, on the Models page
-(`browser-checks/fixtures/rendered/Models.md`), with four sabotages: no
-viewer, buttons that do nothing, no picture on paper, and a download link the
-site's router takes. The two cubes it
+**The rendered check** (section R) has the row `model` on the Models page
+(`browser-checks/fixtures/rendered/Models.md`), with five sabotages: no
+viewer, buttons that do nothing, a Reset that does nothing, no picture on
+paper, and a download link the site's router takes. It judges a view by how
+much of the canvas's picture differs (`shareApart`: at most 1.5 % for the same
+view, while a press changes 4.8 % or more) and waits, at most 10 s, for the
+picture to show it. Asked for the same picture to the pixel, it failed on a
+PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
+a scale of 1.5. No row judges one look: a drawing reaches the screen when the
+machine gets to it, and on a PC on 2026-12-31 the rows below, which then
+looked once, saw an empty picture in WebKit while `model`, which looks again,
+saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
+real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
+`model move`, `model moved reset`, `model fingers`, with eleven sabotages).
+`browser-checks/lib/model_picture.mjs` reads where the model stands from the
+picture of its canvas, so a moved model is told from a turned one without
+asking the viewer. Fingers are proven in Chromium only: Playwright gives
+Safari's engine no finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 

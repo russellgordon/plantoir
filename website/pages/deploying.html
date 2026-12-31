@@ -1,18 +1,18 @@
 ---
 title: Deployment — Plantoir
-description: Where a class website can be deployed (Cloudflare Pages, Netlify, or a folder for your school's web space), what each needs, and deploying at a set time.
+description: Where a class website can be deployed (Cloudflare Pages, Netlify, GitHub Pages, or a folder for your school's web space), what each needs, and deploying at a set time.
 nav_label: Deployment
 ---
 
 <div class="page-head">
   <h1>Deployment</h1>
-  <p class="standfirst">To deploy a section is to send its website to where students read it. There are three places it can go. This page describes each one and what it needs.</p>
+  <p class="standfirst">To deploy a section is to send its website to where students read it. This page describes each place it can go and what that place needs.</p>
 </div>
 
 <hr class="rule">
 
 <section id="destinations">
-  <h2>The three places</h2>
+  <h2>Where a website can go</h2>
   <p>You choose once for a course, in its settings, and every section of the course deploys there. The website that is deployed is the same in each case. You can change the choice later, and the next deploy goes to the new place.</p>
 
   <div class="note">
@@ -36,12 +36,18 @@ nav_label: Deployment
   </div>
 
   <div class="note">
+    <h3>GitHub Pages</h3>
+    <p>Also free. GitHub keeps each class website in a repository, its word for a folder of files. Plantoir makes one for each section. The address is your GitHub account's name and then the repository's, like <code>your-account.github.io/ics3u-s1-2025-gordon</code>.</p>
+    <p>The website's files can be seen by anyone on GitHub. A page you hide later may still be found there.</p>
+  </div>
+
+  <div class="note">
     <h3>A folder on your computer</h3>
     <p>This needs no account. Plantoir copies the built website into a folder you choose, with one <code>sectionN</code> subfolder for each section. Later deploys copy only the files that changed, and take out a page that you have hidden. You then upload the folder to the web space your board or university gives you.</p>
     <p>A page opened straight from that folder does not look right, because the website is made to be read from a web server. Open in Browser, in Plantoir, shows it as students will see it.</p>
   </div>
 
-  <p>A course that deploys to Cloudflare Pages or Netlify can deploy to a second place as well. Each deploy then goes to both.</p>
+  <p>A course can deploy to other places as well as the one you chose. Each deploy then goes to each of them, one after another.</p>
 </section>
 
 <hr class="rule">
@@ -69,6 +75,19 @@ nav_label: Deployment
 
 <hr class="rule">
 
+<section id="github-pages">
+  <h2>Setting up GitHub Pages</h2>
+  <p>It needs a GitHub account and a token. When Plantoir asks for the token, it links to the GitHub page that makes one, with most of the form filled in. You add the token once, and every course that deploys to GitHub Pages uses it. It is kept in Settings, in the Deploying pane.</p>
+  <p>The token has an end date, which the filled-in form sets for you. After that date, deploys stop until you make a new token.</p>
+  <p>The token lets Plantoir make the repositories. It can also read, change or delete any other repository you own, private ones too, so keep it private, as you would a password.</p>
+  <h3>The limits on size</h3>
+  <p>GitHub Pages refuses any single file larger than <strong>100 MB</strong>, and a website larger than <strong>1 GB</strong>. Plantoir checks both before anything is sent, and names a file that is too large.</p>
+  <h3>After a deploy</h3>
+  <p>A deploy to GitHub Pages is finished when GitHub shows the new version, which takes about a minute after the files are sent. A page that a student opened shortly before the deploy may show its old version for up to 10 minutes.</p>
+</section>
+
+<hr class="rule">
+
 <section id="folder">
   <h2>Setting up a folder</h2>
   <p>Choose the folder once, in the Deploying part of the course's settings. It needs no account and no token.</p>
@@ -79,8 +98,8 @@ nav_label: Deployment
 <section id="on-a-schedule">
   <h2>On a schedule</h2>
   <p>Schedule Deploy sets a section to deploy by itself at a date and time you choose. It deploys the same website, to the same place, as Deploy does.</p>
-  <p>A section that deploys to Cloudflare Pages or Netlify must have been deployed there once by hand, because the first deploy asks questions.</p>
-  <p>The computer must be switched on and awake at the set time. Plantoir does not wake it. If the computer was asleep or switched off, the deploy runs when it is next awake. You choose, for each course, how late a scheduled deploy may still run. Later than that, the deploy does not run, the website stays as it was, and Plantoir tells you.</p>
+  <p>A section that deploys to Cloudflare Pages, Netlify, or GitHub Pages must have been deployed there once by hand, because the first deploy asks questions.</p>
+  <p>The computer must be switched on and awake at the set time. On a PC, you must also be signed in. Plantoir does not wake it. If the computer was asleep or switched off, the deploy runs when it is next awake. You choose, for each course, how late a scheduled deploy may still run. Later than that, the deploy does not run, the website stays as it was, and Plantoir tells you.</p>
   <p>A scheduled deploy asks no questions, so every published class goes out. Afterwards, one notification says how it went. Clicking it opens that section in Plantoir, and the section's window says the same.</p>
   <p>Undo takes back a scheduled deploy, as it does a deploy made by hand.</p>
   {{availability:scheduled-notification}}

@@ -88,7 +88,7 @@ The two switches for the map are {{control:includeTheCurriculumCoverageMap}} and
 
 ## Deploying
 
-{{control:newCourseSheetDeployingPart}} sets where the sections deploy. Cloudflare Pages is the usual choice, and you can change it at any time in the course's settings. [Choose where a section deploys](page:destinations) explains the three places.
+{{control:newCourseSheetDeployingPart}} sets where the sections deploy. Cloudflare Pages is the usual choice, and you can change it at any time in the course's settings. [Choose where a section deploys](page:destinations) explains the four places.
 
 ## Structure
 

@@ -97,6 +97,7 @@ final class DialogHelpButtonTests: XCTestCase {
         "sheet: CredentialRequestSheet (cloudflareAccountIDHelp)": ("CredentialRequestSheet", .cloudflare),
         "sheet: DeployingSettingsView's account help (CredentialRequestSheet)": ("CredentialRequestSheet", .cloudflare),
         "sheet: CredentialRequestSheet (netlifyToken)": ("CredentialRequestSheet", .netlify),
+        "sheet: CredentialRequestSheet (githubToken)": ("CredentialRequestSheet", .githubPages),
         "sheet: CredentialRequestSheet (teacherSurname)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteName)": ("CredentialRequestSheet", .siteAddress),
         "sheet: CredentialRequestSheet (siteNameConflict)": ("CredentialRequestSheet", .siteAddress),
@@ -200,7 +201,6 @@ final class DialogHelpButtonTests: XCTestCase {
     /// The outline's sheets the Mac does not have, and why.
     static let noSheetHere: [String: String] = [
         "sheet: SectionVerbSheet (.result after Undo Last Change)": "Edit > Undo took its place",
-        "sheet: its credential sheet (#669)": "the sheet is there, and its page is not written yet",
     ]
 
     // MARK: - Functions
@@ -364,10 +364,6 @@ final class DialogHelpButtonTests: XCTestCase {
         for line in DialogHelpButtonTests.noSheetHere.keys {
             XCTAssertNotNil(outline[line], "the outline no longer has \(line)")
         }
-        XCTAssertEqual(
-            DialogHelpPage.forCredential(named: "githubToken") != nil, SettingsHelpButtonTests.isWritten("github-pages"),
-            "the GitHub token's sheet gets its Help button with its page"
-        )
     }
 
     /// Every page a button can open is in the outline, and is written.
@@ -657,6 +653,7 @@ final class DialogHelpButtonTests: XCTestCase {
     func testEachDeployQuestionOpensItsOwnPage() {
         let expected: [String: DialogHelpPage] = [
             "netlifyToken": .netlify,
+            "githubToken": .githubPages,
             "cloudflareToken": .cloudflare,
             "cloudflareAccountID": .cloudflare,
             "cloudflareAccountIDHelp": .cloudflare,

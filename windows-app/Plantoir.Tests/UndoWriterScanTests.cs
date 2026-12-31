@@ -152,6 +152,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/ToolchainMirror.cs"] = (19, "notAStep: the toolchain mirror, its index and the launchers it copies into a working folder"),
         ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "notAStep: the toolchain mirror's copy markers"),
         ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (4, W8 + " (the unit-word rename's record, written before its one step and removed, put back or kept after it since Win-17, the mac's UnitWordRenameRecordClaim; U7 drops the record. Its pages and unit_word go through the door as one renameUnitWord step since Win-17)"),
+        ["Plantoir.Core/Models/WebsiteCheck/WebsiteCheckProfiles.cs"] = (1, "notAStep: what is left of the browser profiles website checks made for themselves, in the app's own browser data folder; nothing a teacher made, and outside every working folder (#1233)"),
         ["Plantoir.Core/Models/WindowsDefaultBrowser.cs"] = (1, "notAStep: in a --state-dir run only (the UI tests), the record of what Open in Browser would have opened, browser-opened.txt in the app's state folder; a teacher's own run writes nothing (#820)"),
         ["Plantoir.Core/Models/Workspace.cs"] = (1, "notAStep: names preview.ps1 as the marker of a working folder; runs nothing"),
         ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (3, "notAStep: the activity trail and its 30-day trim (#1083)"),
@@ -199,6 +200,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir/Views/FolderActions.cs"] = (5, "notAStep: Obsidian's own settings: a vault's .obsidian defaults and saved layout when it is opened in Obsidian; no course page; and, in a Debug build only, the UI tests' record of File Explorer reveals and opens (#873 R3w), in a file the test names"),
         ["Plantoir/Views/SectionDetailView.xaml.cs"] = (2, W8 + " (starts preview.ps1, as PreviewCommand)"),
         ["Plantoir/Views/SidebarPane.Reference.cs"] = (2, "notAStep: the app's own record of reference notes shown, in its state folder"),
+        ["Plantoir/Views/WebsiteCheckBrowser.cs"] = (1, "notAStep: WebView2 told to delete the browser profile a website check made for itself, in the app's own state folder; nothing of a course (#1233)"),
         ["PtyDriver/Program.cs"] = (3, "notAStep: the console host's own logs, outside every course"),
     };
 

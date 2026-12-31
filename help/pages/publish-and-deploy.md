@@ -35,13 +35,13 @@ To publish a page is to mark it as one that students in a section may see. To hi
 
 ## Deploying sends a section's website
 
-To deploy a section is to send its whole website to where students read it: Cloudflare Pages, Netlify, or a folder on this {{machine}}.
+To deploy a section is to send its whole website to where students read it. That is Cloudflare Pages, Netlify, GitHub Pages, or a folder on this {{machine}}.
 
 - You deploy a section, never a single page.
 - A deploy carries every page that is published for that section at that moment.
 - Pages that are hidden in that section are left out.
 
-[Deploy a section](page:deploy) has the steps, and [Choose where a section deploys](page:destinations) explains the three places.
+[Deploy a section](page:deploy) has the steps, and [Choose where a section deploys](page:destinations) explains the four places.
 
 ## What follows from this
 

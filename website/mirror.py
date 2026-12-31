@@ -11,6 +11,10 @@ answered. A third copy is not this module's: the same zip on a GitHub release
 of this repository, the third address in `urls`, made by hand when the pin
 moves (#1231, RELEASING.md step 6).
 
+The sounds a tune plays (#679) have the same two copies. They are listed by
+one line, `"sounds": true`, which is NOT there until somebody has checked that
+plantoir.app has room for 319 MB (RELEASING.md step 6).
+
 What is mirrored is listed in website/site.json -> "mirror": every version a
 released app still names (a released Dockerfile names its own mirror
 address, so a version stays listed until no supported release names it).
@@ -34,6 +38,7 @@ Stdlib only.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -54,8 +59,27 @@ def cache_dir() -> Path:
     return Path.home() / "Library" / "Caches" / "Plantoir-dev" / "mirror"
 
 
+def _sounds() -> list:
+    """An entry for each sound a tune can play (#679, ruling 305.9), at the
+    plantoir.app address contracts/toolchain.json -> fluidR3Sounds names."""
+    contract = Path(__file__).resolve().parent.parent / "contracts" / "toolchain.json"
+    sounds = json.loads(contract.read_text(encoding="utf-8"))["fluidR3Sounds"]
+    own, copy_here = sounds["bases"][0], sounds["bases"][1]
+    folder = copy_here.split(f"/{MIRROR_FOLDER}/", 1)[1]
+    listed = []
+    for wanted in sounds["files"].values():
+        listed.append({"file": f"{folder}/{wanted['file']}", "bytes": wanted["bytes"], "sha256": wanted["sha256"],
+                       "source": f"{own}/{wanted['file']}"})
+    return listed
+
+
 def entries(site: dict) -> list:
-    return list(site.get("mirror", {}).get("files", []))
+    """Every file to mirror: site.json's own list, and the 129 sounds (319
+    MB) once site.json -> mirror says `"sounds": true`."""
+    listed = list(site.get("mirror", {}).get("files", []))
+    if site.get("mirror", {}).get("sounds") is True:
+        listed.extend(_sounds())
+    return listed
 
 
 def sha256_of(path: Path) -> str:

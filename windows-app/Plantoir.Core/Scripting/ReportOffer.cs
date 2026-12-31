@@ -19,7 +19,7 @@ public static class ReportOffer
     public const string UsualParagraphs =
         "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\n" +
         "It includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, " +
-        "and what kind of Windows this is. It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.\n\n" +
+        "and what kind of Windows this is. It leaves out what you have written on your pages, " + ProblemReportBuilder.SignInDetailsLeftOut + ", and your name.\n\n" +
         "Save the report first. Plantoir will then help you send it.";
     public const string SaveReportButton = "Save Report…";
     public const string CancelButton = "Cancel";

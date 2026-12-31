@@ -830,9 +830,14 @@ final class AssistToolRunner {
             )
         }
         guard let page = graph.page(titled: title) else {
-            return AssistToolOutcome.couldNotRead(AssistToolRefusal.noSuchPage(
+            // The model gets another lap, so it is told where the titles are;
+            // the teacher never reads a tool's name.
+            let refusal: String = AssistToolRefusal.noSuchPage(
                 title, located.course.code, located.sectionNumber
-            ).message)
+            ).message
+            return AssistToolOutcome.couldNotRead(
+                refusal + " Use list_pages to find its exact title.", showingTheTeacher: refusal
+            )
         }
         guard var body = try? String(contentsOf: page.fileURL, encoding: .utf8) else {
             return AssistToolOutcome.couldNotRead("“\(page.displayTitle)” could not be read.")
@@ -1345,10 +1350,7 @@ final class AssistToolRunner {
             return await carryOut(
                 planned.plan,
                 forSection: planned.located.sectionNumber,
-                in: planned.located.course,
-                summary: { written in
-                    return "Published \(written) \(written == 1 ? "page" : "pages")."
-                }
+                in: planned.located.course
             )
         }
     }
@@ -1389,10 +1391,7 @@ final class AssistToolRunner {
             return await carryOut(
                 planned.plan,
                 forSection: planned.located.sectionNumber,
-                in: planned.located.course,
-                summary: { written in
-                    return AssistWording.pagesAreNowHidden(written)
-                }
+                in: planned.located.course
             )
         }
     }
@@ -1596,6 +1595,7 @@ final class AssistToolRunner {
         var changedAnything: Bool = false
         // The pages written, and how the front page followed.
         var movedFiles: Set<URL> = []
+        var changedPages: [AssistChangedPages.Page] = []
         var frontPage: SectionIndexPointer.Following = .nothingToChange
         // Pages the writer declined, at plan time or at the write (#186). A
         // unit whose every page was declined is NOT "already hidden".
@@ -1647,6 +1647,14 @@ final class AssistToolRunner {
                 for title in planned.leftAlone where !leftAlone.contains(title) {
                     leftAlone.append(title)
                 }
+                var written: [AssistPublishChange] = []
+                for change in plan.changes
+                where planned.movedFiles.contains(change.page.fileURL) && !movedFiles.contains(change.page.fileURL) {
+                    written.append(change)
+                }
+                changedPages.append(contentsOf: AssistChangedPages.pages(
+                    of: written, courseDirectoryURL: located.course.directoryURL, courseCode: located.course.code
+                ))
                 movedFiles.formUnion(planned.movedFiles)
                 if !planned.saved.isEmpty {
                     touched = AssistChangeHistory.merging(touched, with: planned.saved)
@@ -1734,9 +1742,14 @@ final class AssistToolRunner {
         ))
 
         let unitName: String = "\(located.course.configuration.unitWord) \(unit)"
-        var said: String = publishing
+        let unitWasDone: String = publishing
             ? AssistWording.aWholeUnitWasPublished(unitName)
             : AssistWording.aWholeUnitWasHidden(unitName)
+        // An assistant names the one page (ruling 321.1); the menu keeps the
+        // unit's own sentence.
+        var said: String = surface == .menu
+            ? unitWasDone
+            : AssistChangedPages(changedPages).sentence(publishing: publishing, whenSeveral: unitWasDone)
         if !aboutTheLeftAlone.isEmpty {
             said += " " + aboutTheLeftAlone
         }
@@ -1750,7 +1763,7 @@ final class AssistToolRunner {
         for file in movedFiles {
             pagesWritten.append(file.deletingPathExtension().lastPathComponent)
         }
-        return saying(
+        var answer: AssistToolOutcome = saying(
             FrontPageStillShows.from(
                 frontPage,
                 change: publishing
@@ -1759,6 +1772,10 @@ final class AssistToolRunner {
             ),
             after: telling(raced, publishes: publishing, in: AssistToolOutcome.wrote(said, detail: detail))
         )
+        if surface != .menu {
+            answer.changedPages = AssistChangedPages(changedPages)
+        }
+        return answer
     }
 
     /// Says as well, once, that another program saved the one page published
@@ -2275,13 +2292,14 @@ final class AssistToolRunner {
     /// not how many the plan listed: a page declined at the write — edited in
     /// Obsidian between the card and Go — is not counted as done (#186's
     /// review, B1). When every page the teacher NAMED was declined, the
-    /// caller's sentence (which is about them) is not said at all.
+    /// caller's sentence (which is about them) is not said at all. With no
+    /// `summary` the answer is the pages' own (`whatWasDone`).
     private func carryOut(
         _ plan: AssistPublishPlan,
         forSection sectionNumber: Int,
         in course: Course,
         countingOnlyThePagesNamed: Bool = false,
-        summary: (Int) -> String,
+        summary: ((Int) -> String)? = nil,
         planningAlso: ((JournaledStep) -> Void)? = nil
     ) async -> AssistToolOutcome {
         if plan.changesNothing {
@@ -2453,6 +2471,15 @@ final class AssistToolRunner {
                 detail: detail
             ))
         )
+        if surface != .menu {
+            var written: [AssistPublishChange] = []
+            for pageChange in plan.changes where !declinedNow.contains(pageChange.page.displayTitle) {
+                written.append(pageChange)
+            }
+            said.changedPages = AssistChangedPages(AssistChangedPages.pages(
+                of: written, courseDirectoryURL: course.directoryURL, courseCode: course.code
+            ))
+        }
         if !plan.publishes, surface == .menu, let step {
             said.hideMade = AssistToolOutcome.HideMade(
                 step: step, pagesHidden: pagesWritten.count, previewWasStopped: previewWasStopped,
@@ -2775,11 +2802,16 @@ final class AssistToolRunner {
     /// `countingOnlyThePagesNamed` is Publish Class for a Date's: its answer
     /// counts the day's classes this published, never the pages they link to
     /// or a class that was already published (ruling 223.13).
+    ///
+    /// With no `summary` it is the pages' own sentence: an assistant names one
+    /// page and counts more, which its table names (ruling 304.11); the
+    /// menu, whose table came before Go, counts. An assistant names the one
+    /// page with a `summary` too, so a day's class gives no date (ruling 321.1).
     static func whatWasDone(
         _ plan: AssistPublishPlan,
         declinedNow: [String],
         countingOnlyThePagesNamed: Bool = false,
-        summary: (Int) -> String,
+        summary: ((Int) -> String)? = nil,
         fromTheMenu: Bool = false
     ) -> String {
         var declined: [String] = []
@@ -2789,9 +2821,16 @@ final class AssistToolRunner {
         for title in declinedNow where !declined.contains(title) {
             declined.append(title)
         }
-        var written: Int = 0
+        var writtenTitles: [String] = []
         for change in plan.changes where !declinedNow.contains(change.page.displayTitle) {
-            written += 1
+            writtenTitles.append(change.page.displayTitle)
+        }
+        let written: Int = writtenTitles.count
+        var aboutThePages: String = plan.publishes
+            ? AssistWording.pagesArePublished(written) : AssistWording.pagesAreNowHidden(written)
+        if written == 1 && !fromTheMenu {
+            aboutThePages = plan.publishes
+                ? AssistWording.publishedThePage(writtenTitles[0]) : AssistWording.thePageIsNowHidden(writtenTitles[0])
         }
         var toCount: Int = written
         if countingOnlyThePagesNamed {
@@ -2807,11 +2846,11 @@ final class AssistToolRunner {
         }
         var said: String = ""
         if !everyNamedPageDeclined {
-            said = summary(toCount)
+            // One page is named, whatever was asked for (ruling 321.1).
+            let namesTheOnePage: Bool = written == 1 && !fromTheMenu
+            said = namesTheOnePage ? aboutThePages : summary?(toCount) ?? aboutThePages
         } else if written > 0 {
-            said = plan.publishes
-                ? "Published \(written) \(written == 1 ? "page" : "pages")."
-                : AssistWording.pagesAreNowHidden(written)
+            said = aboutThePages
         }
         if !declined.isEmpty {
             let sentence: String = AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: declined, fromTheMenu: fromTheMenu)
@@ -5505,8 +5544,9 @@ final class AssistToolRunner {
         )
         guard let source = graph.page(titled: named) else {
             return .failure(
-                "No page in \(located.course.code) Section \(located.sectionNumber) is called "
-                + "“\(named)”."
+                AssistWording.noPageCalled(
+                    page: named, course: located.course.code, section: String(located.sectionNumber)
+                )
             )
         }
         guard let numbers = UnitDay(
@@ -8240,11 +8280,10 @@ final class AssistToolRunner {
             }
             history.record(change)
 
-            let word: String = asked.plan.adding.count == 1 ? "expectation" : "expectations"
-            let summary: String = "Added \(asked.plan.adding.count) curriculum \(word) to "
-                + "“\(asked.plan.pageTitle)”."
-            var detail: String = asked.plan.describe() + "\n\nDone: \(summary.dropLast()) — "
-                + AssistCurriculumMentions.codeList(of: asked.plan.adding) + "."
+            let summary: String = AssistWording.addedExpectations(
+                AssistCurriculumMentions.codes(of: asked.plan.adding), to: asked.plan.pageTitle
+            )
+            var detail: String = asked.plan.describe() + "\n\nDone: \(summary)"
             detail += "\n\n"
             if !again.plan.hasBlockAlready {
                 // Only of a connection made now: one that was there may have none.
@@ -8636,12 +8675,12 @@ final class AssistToolRunner {
             for candidate in numbers where candidate == asked {
                 return .success(Located(course: course, sectionNumber: candidate))
             }
-            return .failure(.noSuchSection(course.code, asked))
+            return .failure(.noSuchSection(course.code, asked, numbers))
         }
         // No section given. A course with exactly one section has only one
         // answer, so that is not a guess; anything else is, and is refused
         // by saying a section is needed and which ones there are (#865).
-        // This used to refuse with `noSuchSection(code, 0)`, which told an
+        // This used to refuse with `noSuchSection` and section 0, which told an
         // outside assistant that called without a section that the course
         // "has no Section 0": true, and no help, and it read as if the
         // section it never sent had been wrong.

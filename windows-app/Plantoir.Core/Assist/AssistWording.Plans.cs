@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Plantoir.Core.Assist;
 
@@ -150,9 +151,8 @@ public static partial class AssistWording
     public const string DayNumberStartsAtOne =
         "A day number starts at 1.";
 
-    /// <summary><c>titles</c> are joined as each app joins a list: the Mac with a final "and", Windows with commas.</summary>
-    public static string PagesAlreadyThereLeftAlone(string titles, int count) =>
-        $"{count} already {(count == 1 ? "exists and is" : "exist and are")} left alone: {titles}.";
+    public static string PagesAlreadyThereLeftAlone(IReadOnlyList<string> titles) =>
+        $"{titles.Count} already {(titles.Count == 1 ? "exists and is" : "exist and are")} left alone: {ListedWithAnd(titles)}.";
 
     public const string NothingWasCreatedThePageIsThere =
         "Nothing was created, because the page is already there. A page with that name is never written over: it may be a lesson written months ago.";
@@ -236,7 +236,7 @@ public static partial class AssistWording
 
     public static string MadeRoomByRenamingAndMovingNamingOneLink(int renamed, int moved) => MadeRoomByRenamingAndMoving(renamed, moved, 1);
 
-    public static string PagesAlreadyThereLeftAloneNamingOne(string title) => PagesAlreadyThereLeftAlone(title, 1);
+    public static string PagesAlreadyThereLeftAloneNamingOne(string title) => PagesAlreadyThereLeftAlone([title]);
 
     public static string WouldAddExpectationsNamingOne(string page, string place) => WouldAddExpectations(1, page, place);
 

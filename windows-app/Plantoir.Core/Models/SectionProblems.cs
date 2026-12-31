@@ -12,7 +12,8 @@ namespace Plantoir.Core.Models;
 /// teacher has done about them here (#734, the mac's <c>SectionProblems.swift</c>).
 /// </summary>
 /// <remarks>
-/// <para><b>The RECORDS are on disk</b>, written by the shared Python; this
+/// <para><b>The RECORDS are on disk</b>, the build's written by the shared
+/// Python and the website check's by <see cref="WebsiteCheckRun"/>; this
 /// store only reads them, at the moments one can have changed: a
 /// <c>PLANTOIR_PROBLEMS:</c> marker in a run this app watched
 /// (<see cref="NoteMarker"/>), a section view appearing, the window becoming
@@ -50,12 +51,41 @@ public static class SectionProblems
     /// <summary>
     /// What one file read gave: the record (or none) without the links on pages
     /// hidden since its build, which is what the app shows; the same with every
-    /// row the build wrote, which is what an answer covers; and the size and
-    /// time it was read at.
+    /// row that was written, which is what an answer covers; and what the two
+    /// files held. Both records are the build's with the website check's rows
+    /// after them (#1233, <c>websiteCheck.record.joinedWithTheBuild</c>).
     /// </summary>
-    public sealed record FileRead(int Section, SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, long Length, DateTime WrittenUtc);
+    public sealed record FileRead(int Section, SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, Files Files);
 
-    private sealed record Kept(SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, long Length, DateTime WrittenUtc);
+    /// <summary>
+    /// The build's <c>.problems.json</c> and the last website check's
+    /// <c>.website-check.json</c> beside it (#1233), each with the size and
+    /// time it was read at, and whether the build's own problems had been
+    /// answered then, which the joined record depends on.
+    /// </summary>
+    public sealed record Files(SectionProblemsRecord? Build, FileStamp BuildStamp, WebsiteCheckRecord? Check, FileStamp CheckStamp, bool BuildWasAnswered)
+    {
+        /// <summary>Whether a read made of these is still what <paramref name="other"/> gives.</summary>
+        public bool AreAs(Files other) =>
+            BuildStamp == other.BuildStamp && CheckStamp == other.CheckStamp && BuildWasAnswered == other.BuildWasAnswered;
+    }
+
+    /// <summary>A file's size and time; no file is a size of -1.</summary>
+    public readonly record struct FileStamp(long Length, DateTime WrittenUtc)
+    {
+        public static FileStamp Of(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (info.Exists) return new FileStamp(info.Length, info.LastWriteTimeUtc);
+            }
+            catch (Exception) { }
+            return new FileStamp(-1, DateTime.MinValue);
+        }
+    }
+
+    private sealed record Kept(SectionProblemsRecord? Record, SectionProblemsRecord? AsWritten, Files Files);
 
     private static readonly object Gate = new();
     private static readonly Dictionary<SectionKey, Kept> Records = new();
@@ -162,32 +192,38 @@ public static class SectionProblems
         lock (ProblemsAcknowledgements.Gate) _ = AcknowledgementsOf(folder, asksAgain: true);
         foreach (int section in sections.Distinct())
         {
-            string path = SectionProblemsRecord.PathFor(root, courseCode, section);
-            long length = -1;
-            DateTime written = DateTime.MinValue;
-            try
-            {
-                var info = new FileInfo(path);
-                if (info.Exists) { length = info.Length; written = info.LastWriteTimeUtc; }
-            }
-            catch (Exception) { }
             Kept? known;
             lock (Gate) Records.TryGetValue(SectionKey.For(folder, courseCode, section), out known);
-            SectionProblemsRecord? asWritten = known is not null && known.Length == length && known.WrittenUtc == written
-                ? known.AsWritten
-                : length < 0 ? null : SectionProblemsRecord.Read(path);
+            var files = ReadTheFiles(root, folder, courseCode, section, known?.Files);
+            SectionProblemsRecord? asWritten = WebsiteCheckRules.Joined(files.Build, files.Check, files.BuildWasAnswered);
             SectionProblemsRecord? record = null;
             if (asWritten is not null)
             {
-                NoteOnTheTrailOnce(asWritten, folder, courseCode, section);
+                // The build's own, never the joined one: a check has a line of its own ("website checked").
+                if (files.Build is not null) NoteOnTheTrailOnce(files.Build, folder, courseCode, section);
                 record = SectionProblemsRules.WithoutPagesHiddenSince(asWritten, section, place => TextOfPage(folder, courseCode, place));
                 // The rows shown already: the record shown already, so nothing is raised.
-                if (known?.Record is { } shown && ReferenceEquals(known.AsWritten, asWritten) && shown.Rows.SequenceEqual(record.Rows))
-                    record = shown;
+                if (known?.Record is { } shown && known.Files.AreAs(files) && shown.Rows.SequenceEqual(record.Rows))
+                    (record, asWritten) = (shown, known.AsWritten);
             }
-            reads.Add(new FileRead(section, record, asWritten, length, written));
+            reads.Add(new FileRead(section, record, asWritten, files));
         }
         return reads;
+    }
+
+    /// <summary>The section's two files, each read again only when it has moved since <paramref name="known"/>.</summary>
+    private static Files ReadTheFiles(string buildsRoot, string folder, string courseCode, int section, Files? known)
+    {
+        string path = SectionProblemsRecord.PathFor(buildsRoot, courseCode, section);
+        var stamp = FileStamp.Of(path);
+        var build = known is not null && known.BuildStamp == stamp ? known.Build : stamp.Length < 0 ? null : SectionProblemsRecord.Read(path);
+        string checkPath = WebsiteCheckRecord.PathFor(BuildOutputLocation.ForSection(buildsRoot, courseCode, section));
+        var checkStamp = FileStamp.Of(checkPath);
+        var check = known is not null && known.CheckStamp == checkStamp ? known.Check : checkStamp.Length < 0 ? null : WebsiteCheckRecord.Read(checkPath);
+        bool answered = false;
+        if (build is not null)
+            lock (ProblemsAcknowledgements.Gate) answered = AcknowledgementsOf(folder).Answered(courseCode, section).Contains(build.AlertKey);
+        return new Files(build, stamp, check, checkStamp, answered);
     }
 
     /// <summary>The text of the page at <paramref name="place"/> in the course folder, as a row names it; null when it cannot be read.</summary>
@@ -218,12 +254,10 @@ public static class SectionProblems
             {
                 var key = SectionKey.For(folder, courseCode, read.Section);
                 bool knew = Records.TryGetValue(key, out var known);
-                if (knew && known!.Length == read.Length && known.WrittenUtc == read.WrittenUtc
-                    && ReferenceEquals(known.Record, read.Record))
-                    continue;
-                // No record before and none now is no change, though it is kept.
-                bool same = (knew ? known!.Record : null) is null && read.Record is null;
-                Records[key] = new Kept(read.Record, read.AsWritten, read.Length, read.WrittenUtc);
+                if (knew && known!.Files.AreAs(read.Files) && ReferenceEquals(known.Record, read.Record)) continue;
+                // The same record as before, or none before and none now, is no change, though it is kept.
+                bool same = ReferenceEquals(knew ? known!.Record : null, read.Record);
+                Records[key] = new Kept(read.Record, read.AsWritten, read.Files);
                 if (!same) moved = true;
                 if (read.AsWritten is not null) justRead.Add((read.Section, read.AsWritten));
             }
@@ -321,6 +355,9 @@ public static class SectionProblems
         {
             var kept = AcknowledgementsOf(folder);
             kept.RememberAnswered(record.AlertKey, courseCode, section);
+            // The build's own key too, so its problems are not new again when the
+            // website check's have gone (websiteCheck.record, #1233).
+            if (WebsiteCheckRules.BuildKeyOfJoined(record.AlertKey) is { } buildKey) kept.RememberAnswered(buildKey, courseCode, section);
             kept.RememberSeen(SectionProblemsRules.SeenIdsAfterReading(record, kept.Answered(courseCode, section), kept.Seen(courseCode, section)),
                               courseCode, section);
             kept.Write(folder);

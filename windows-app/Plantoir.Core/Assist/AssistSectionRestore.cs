@@ -26,9 +26,9 @@ public static class AssistSectionRestore
     public sealed class StoppedPartWay(string message) : Problem(message);
 
     public const string NothingToRestore =
-        "This conversation hasn't changed anything yet, so there is nothing to put back.";
+        AssistWording.SectionRestoreNothingToPutBack;
     public const string NoWorkingFolder =
-        "Plantoir cannot find the working folder these courses live in.";
+        AssistWording.SectionRestoreNoWorkingFolder;
     /// <summary>The backup named by when it was made, never by its file (ruling 223.3).</summary>
     public static string UnreadableBackup(string name) => AssistWording.BackupCouldNotBeRead(name);
 
@@ -45,17 +45,15 @@ public static class AssistSectionRestore
 
     /// <summary>No ellipsis: it acts at once with no question first, and Edit ▸ Undo takes it back (#949 S5d, Round 27 number 1).</summary>
     public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}";
-    public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
-    public static string BannerDetail() => "A copy from before it started is saved.";
+    public static string BannerTitle(int sectionNumber) => AssistWording.SectionRestoreBannerTitle(sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    public static string BannerDetail() => AssistWording.SectionRestoreBannerDetail;
 
     /// <summary>The last sentence of the line once the section is back (Round 27 number 1): the restore is one step on the folder's Undo list.</summary>
-    public const string EditUndoTakesItBack = "To take this back, choose Edit > Undo.";
+    public const string EditUndoTakesItBack = AssistWording.SectionRestoreEditUndoTakesItBack;
 
     public static string DoneMessage(string courseCode, int sectionNumber, int settingsNotPutBack = 0)
     {
-        string done = $"Put {courseCode} Section {sectionNumber} back to how it was when this conversation " +
-            "started. Nothing in your other sections was touched. Ask me to rebuild the preview to " +
-            "see it.";
+        string done = AssistWording.SectionRestoreDone(courseCode, sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return settingsNotPutBack <= 0
             ? done + " " + EditUndoTakesItBack
             : done + " " + AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(settingsNotPutBack, sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))

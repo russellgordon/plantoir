@@ -211,6 +211,16 @@ class MachineryTests(unittest.TestCase):
         for page in build.load_pages():
             self.assertEqual(build.machinery_problems(page["slug"], page["body"], page["body_line"]), [])
 
+    def test_a_3d_model_is_allowed_and_a_bare_model_is_not(self):
+        # #691: the feature's own name, and its button's. Any other "model"
+        # is still a language model to this check.
+        for sentence in ("A 3D model opens in the page.", "3D models turn.", "A button named Open the model."):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(build.machinery_problems("x.html", f"<p>{sentence}</p>"), [])
+        for sentence in ("The model opens in the page.", "A language model reads it."):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(len(build.machinery_problems("x.html", f"<p>{sentence}</p>")), 1)
+
     def test_what_runs_the_code_is_never_named(self):
         # #562: the Code page says what students get, never what runs it.
         for sentence in ("Python runs on Pyodide.", "Swift is compiled to WebAssembly.",
@@ -625,6 +635,14 @@ class ToneTests(unittest.TestCase):
 
     def test_a_typed_example_is_not_the_sites_voice(self):
         self.assertEqual(build.tone_problems("x.html", "<pre>print(\"Best score!\")</pre><p>Plain.</p>"), [])
+
+    def test_line_of_best_fit_is_allowed_and_a_bare_best_is_not(self):
+        # Ruling 318.10: the words mathematics teachers use for the line a
+        # scatter plot takes. That one phrase only; any other "best" is praise.
+        self.assertEqual(build.tone_problems("x.html", "<p>A scatter plot with its line of best fit.</p>"), [])
+        for sentence in ("The best line for the points.", "A line that fits best."):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(len(build.tone_problems("x.html", f"<p>{sentence}</p>")), 1)
 
     def test_every_page_and_caption_is_free_of_them(self):
         for page in sorted((build.WEBSITE / "pages").glob("*.html")):

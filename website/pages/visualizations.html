@@ -1,12 +1,12 @@
 ---
 title: Visualizations — Plantoir
-description: Diagrams, graphs, GeoGebra sketches and PhET simulations on a class website, each written as a short block of text in a note.
+description: Diagrams, graphs, statistical plots, GeoGebra sketches, PhET simulations, 3D models and music notation on a class website, each written as a short block of text in a note.
 nav_label: Visualizations
 ---
 
 <div class="page-head">
   <h1>Visualizations</h1>
-  <p class="standfirst">Diagrams, graphs, GeoGebra sketches and PhET simulations. Each one is a short block of text in a note. This page shows the text you type and what students get from it.</p>
+  <p class="standfirst">Diagrams, graphs, statistical plots, GeoGebra sketches, PhET simulations, 3D models and music notation. Each one is a short block of text in a note. This page shows the text you type and what students get from it.</p>
 </div>
 
 <hr class="rule">
@@ -23,9 +23,11 @@ nav_label: Visualizations
 <section id="by-subject">
   <h2>Which one to use, by subject</h2>
   <ul class="plain">
-    <li><strong>Mathematics.</strong> A <a href="#graphs">graph</a> of a function that students drag and zoom. A <a href="#geogebra">GeoGebra sketch</a> for points students drag and for sliders. A <a href="#tikz">diagram</a> in TikZ for a figure that does not move: a triangle, a number line, a graph with a marked point.</li>
+    <li><strong>Mathematics.</strong> A <a href="#graphs">graph</a> of a function that students drag and zoom. A <a href="#geogebra">GeoGebra sketch</a> for points students drag and for sliders. A <a href="#tikz">diagram</a> in TikZ for a figure that does not move: a triangle, a number line, a graph with a marked point. A <a href="#plots">statistical plot</a> for data: a histogram, a box plot, a scatter plot with its line of best fit.</li>
     <li><strong>Coding.</strong> <a href="{{up}}code/#python">Python students run</a> on the page.</li>
     <li><strong>Science.</strong> A <a href="#phet">PhET simulation</a>. Chemistry notation, typed between dollar signs inside <code>\ce{…}</code> and typeset on the website. A circuit diagram, drawn in a <a href="#tikz">TikZ block</a> with <code>circuitikz</code>.</li>
+    <li><strong>Technological education.</strong> A <a href="#models">3D model</a> of a part, from an STL or GLB file, that students turn and zoom.</li>
+    <li><strong>Music.</strong> <a href="#music">Music notation</a> for a tune or a rhythm, typed in ABC notation, that students see as notation and hear when they press Play.</li>
   </ul>
   {{shot:site-sch3u-chemistry}}
 </section>
@@ -179,6 +181,103 @@ alt: Pump gas into a box and watch the pressure, temperature and volume change.
 
 <hr class="rule">
 
+<section id="music">
+  <h2>Music notation</h2>
+  <p>A page can hold a tune that students see as notation and hear when they press Play. You type it in an <code>abc</code> block, in ABC notation, which writes music with ordinary letters. The class website draws it.</p>
+  <h4 class="label">What you type</h4>
+  <pre class="fence"><code>```abc
+% alt: The G major scale, going up, with sol-fa names under the notes.
+% sound: flute
+X:1
+T:A scale to sing
+M:4/4
+L:1/4
+Q:1/4=90
+K:G
+G A B c | d e f g |]
+w: do re mi fa sol la ti do
+```</code></pre>
+  <p>The lines that start with one percent sign are settings, and each can be left out. They go at the top of the block. The rest is the tune: <code>T:</code> is its title, <code>M:</code> the time signature, <code>L:</code> the length of a plain letter, <code>Q:</code> the speed, <code>K:</code> the key, and <code>w:</code> the words under the notes. A block holds one tune.</p>
+  <h4 class="label">What students get</h4>
+  <p>The notation, in the colour of the page's text, in light and dark. Under it is a Play button. Each note lights as it sounds, and the button says Stop while the tune plays. The tune plays from the class website's own copy of the sounds, and a student's browser asks nothing of any other website. On paper, the notation prints without the button.</p>
+  <h4 class="label">What it accepts</h4>
+  <ul class="plain">
+    <li><code>% sound:</code> names the sound the tune plays in, such as <code>flute</code>, <code>violin</code> or <code>trumpet</code>. The sounds are the 128 of the General MIDI list. Without the line, a melody plays on a piano.</li>
+    <li><code>% sound V:2: cello</code> names the sound of one voice, in a tune that has <code>V:</code> lines. <code>% chords:</code> names the sound of the chord symbols.</li>
+    <li><code>% alt:</code> is what a screen reader says in place of the notation. Without it, the title, key and time signature are said.</li>
+    <li><code>% play: no</code> shows the notation with no Play button.</li>
+    <li>A rhythm with no melody is written on a percussion clef, by adding <code>clef=perc</code> to the <code>K:</code> line. It plays on a wood block.</li>
+    <li>A tune can go in a quiz question: in its question or its explanation, not in one of its choices.</li>
+  </ul>
+  <p>The first time a preview or a deploy meets a sound, Plantoir downloads it onto your computer and keeps it, which takes an internet connection. Every later preview and deploy uses the copy that was kept.</p>
+  <p>A block with a mistake in it is listed on the section's Problems tab, which names the page, the tune and the line.</p>
+  <p>In Obsidian the block shows as its text. The notation is drawn on the class website.</p>
+</section>
+
+<hr class="rule">
+
+<section id="plots">
+  <h2>Statistical plots</h2>
+  <p>A <code>plot</code> block draws a statistical plot from data you type, or from a CSV file. Plantoir does the counting and the arithmetic. The plot is drawn when the website is built, and is placed in the page as a picture, in the page's colours.</p>
+  <h4 class="label">What you type</h4>
+  <pre class="fence"><code>```plot
+type: histogram
+title: Getting to school
+xLabel: Minutes
+yLabel: Students
+interval: 10
+---
+12, 15, 15, 17, 18, 20, 22, 25, 28, 31, 52
+```</code></pre>
+  <h4 class="label">What students get</h4>
+  <p>The plot, with a line under it that a student opens to see the data you typed. That line never gives the median, the quartiles or the equation of a fitted line. On paper the plot prints in black on white, without the numbers.</p>
+  <h4 class="label">What it accepts</h4>
+  <ul class="plain">
+    <li><code>type:</code> is needed: <code>histogram</code>, <code>dotplot</code>, <code>stemleaf</code>, <code>boxplot</code>, <code>scatter</code>, <code>residuals</code>, <code>bar</code>, <code>probability</code> or <code>normal</code>. A histogram with the line <code>polygon: yes</code> is a frequency polygon.</li>
+    <li>The settings come first, one to a line, then a line of three dashes, then the data. For every plot: <code>title</code>, <code>xLabel</code>, <code>yLabel</code>, and <code>alt</code>, your own description for a screen reader.</li>
+    <li><code>data: hide</code> leaves out the numbers under the plot, for when they would answer your question.</li>
+    <li>Box plots take a line for each box: a name, a colon and its numbers. A number more than one and a half box widths outside the box is drawn as an outlier, unless you add <code>outliers: no</code>.</li>
+    <li>A scatter plot takes a line for each point. <code>line: best fit</code> draws the line of best fit, without its equation.</li>
+    <li>A normal curve takes a <code>mean:</code> line and a <code>standard deviation:</code> line and no data. <code>shade: 24 to 38</code> shades part of it.</li>
+    <li>For data in a spreadsheet, save it as a CSV file beside the page or in the course's Media folder. In place of the dashes and the data, type a <code>file:</code> line and a line that names the column to use, such as <code>column: Minutes</code>. A scatter plot takes <code>xColumn:</code> and <code>yColumn:</code>. Students can see the columns you name, so do not name a column that holds students' names.</li>
+  </ul>
+  <p>A block with a mistake in it is not drawn. The section's Problems tab names the page and the line, and says what to change.</p>
+  <p>In Obsidian the block shows as its text. The plot is drawn when you preview.</p>
+</section>
+
+<hr class="rule">
+
+<section id="models">
+  <h2>3D models</h2>
+  <p>A page can hold a 3D model from an STL or a GLB file. You put the file in the course's Media folder, or beside the page, and name it on the page.</p>
+  <h4 class="label">What you type</h4>
+  <p>The short form, on a line of its own, as for a picture:</p>
+  <pre class="fence"><code>![[phone-stand.stl]]</code></pre>
+  <p>Or a block, which takes more settings:</p>
+  <pre class="fence"><code>```3d
+file: phone-stand.stl
+title: Phone stand
+alt: A phone stand with a slot for the cable.
+colour: "#d35400"
+```</code></pre>
+  <h4 class="label">What students get</h4>
+  <p>A button named Open the model, with the size of what it brings. The 3D model opens in the page when a student presses the button. Students turn it by dragging, and with buttons under it that turn, tilt, zoom and reset it, which also work from the keyboard. They cannot change it. It comes from the class website itself, and a student's browser asks nothing of any other website.</p>
+  <h4 class="label">What it accepts</h4>
+  <ul class="plain">
+    <li><code>file:</code> is needed: the name of the STL or GLB file. The website shows no other kind.</li>
+    <li><code>title:</code> is a title above the 3D model. <code>alt:</code> is a description, which is shown under the title, printed, and said by a screen reader.</li>
+    <li><code>height:</code> is its height on the page. <code>view:</code> is how the 3D model is seen when it opens: <code>front</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>top</code>, <code>bottom</code> or <code>iso</code>, a view from one corner and a little above.</li>
+    <li><code>colour:</code> is a colour for an STL, as a number in quotation marks. A GLB keeps its own colours.</li>
+    <li><code>download: true</code> adds a link that lets students download the file.</li>
+    <li><code>picture:</code> names a picture to show until the 3D model is opened, and on paper.</li>
+    <li>A 3D model can go in a quiz question: in its question or its explanation, not in one of its choices.</li>
+  </ul>
+  <p>A large file takes longer to open, and the <a href="{{up}}deploying/#cloudflare">limit on a file's size</a> at Cloudflare Pages applies to the file of a 3D model too.</p>
+  <p>In Obsidian the block shows as its text. The 3D model appears on the class website.</p>
+</section>
+
+<hr class="rule">
+
 <section id="ask">
   <h2>With an assistant (optional)</h2>
   <p>Each block on this page can be typed by hand, as shown. Plantoir also keeps guides for writing these blocks in your working folder. An outside assistant opened from Plantoir (GitHub Copilot, Claude or Codex) reads them before it starts, so it can be asked for a block in a sentence. Plantoir needs no assistant: see <a href="{{up}}features/#outside-assistants">Features</a>.</p>
@@ -207,7 +306,8 @@ y = 3(x - 2)^2 - 4
   <h2>Credits and privacy</h2>
   <p>Every GeoGebra sketch carries “Made with GeoGebra®”, linked to geogebra.org, as GeoGebra asks of anyone who shows its sketches.</p>
   <p>PhET's credit line is under every simulation's card on a class website, and Plantoir writes it: “Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under CC BY-NC 4.0 (<a href="https://phet.colorado.edu">https://phet.colorado.edu</a>).” The licence allows any use by students and teachers that is not commercial.</p>
-  <p>GeoGebra and each PhET simulation are loaded from the class website itself. A student's browser does not contact geogebra.org or PhET to show them.</p>
+  <p>Under every tune's Play button is a credit line for its sounds, and Plantoir writes it: “Sounds: Fluid R3 GM, CC BY 3.0 US.”</p>
+  <p>GeoGebra, each PhET simulation, each 3D model and the sounds of each tune are loaded from the class website itself. A student's browser does not contact geogebra.org or PhET to show them.</p>
 </section>
 
 <script src="{{up}}assets/function-plot.js" defer></script>

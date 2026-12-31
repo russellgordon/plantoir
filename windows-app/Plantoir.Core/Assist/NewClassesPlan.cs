@@ -74,7 +74,7 @@ public sealed class NewClassesPlan
         if (AlreadyThere.Count > 0)
         {
             lines.Add("");
-            lines.Add(AssistWording.PagesAlreadyThereLeftAlone(string.Join(", ", AlreadyThere), AlreadyThere.Count));
+            lines.Add(AssistWording.PagesAlreadyThereLeftAlone(AlreadyThere));
         }
 
         foreach (string problem in Problems) lines.Add("• " + problem);

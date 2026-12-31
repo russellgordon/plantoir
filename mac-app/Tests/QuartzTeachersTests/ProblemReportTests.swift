@@ -831,6 +831,22 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertTrue(note.contains("NOT IN THIS REPORT"), note)
     }
 
+    /// Ruling 312: the list inside the report names the three services in the
+    /// dialog's own words. MUST FAIL if either drifts from the contract.
+    func testTheListInTheReportNamesTheServicesAsTheDialogDoes() throws {
+        let dialog: [String: Any] = try XCTUnwrap(
+            try UndoContractReplay.contract("shared-rules.json")["problemReportDialog"] as? [String: Any]
+        )
+        let wording: [String: Any] = try XCTUnwrap(dialog["wording"] as? [String: Any])
+        let ruled: String = try XCTUnwrap(wording["usualParagraphs"] as? String)
+        let note: String = ProblemReportBuilder(store: ProblemReportStore(folderURL: folderURL)).about(
+            recordCount: 1, assistantPrompts: .none, now: Date(timeIntervalSince1970: 1_786_000_000), timeZone: utc
+        )
+        let services: String = "your sign-in details for Netlify, Cloudflare, or GitHub"
+        XCTAssertTrue(ruled.contains(services + ", and your name."), ruled)
+        XCTAssertTrue(note.contains("\n  · " + services + "\n"), note)
+    }
+
     /// The question is only worth asking if there is something to answer it
     /// about. Opening the assistant and closing it again leaves turns on the
     /// trail but nothing the teacher typed.

@@ -191,6 +191,7 @@ public class FixWithAssistantContractTests
             ["closingPreview"] = FixWithAssistant.ClosingPreview,
             ["closingDeploy"] = FixWithAssistant.ClosingDeploy,
             ["closingBoth"] = FixWithAssistant.ClosingBoth,
+            ["closingDeployAgain"] = FixWithAssistant.ClosingDeployAgain,
         };
         Assert.Equal(pieces.OrderBy(p => p.Key), ours.OrderBy(p => p.Key));
         foreach (var piece in pieces.Values) Assert.DoesNotContain(";", piece);

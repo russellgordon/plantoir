@@ -1527,6 +1527,14 @@
         "why": "#717. The Problems tab and its marker show what the last build found; nothing shows when a problem first appeared, or that one a teacher swears they fixed came back. Written once per alertKey (sectionProblems.band), by the app when it first reads a record whose set changed - a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered beside the answers, so a relaunch does not write it again. No line for a tick or for opening the tab: neither changes anything."
       },
       {
+        "event": "website checked",
+        "carries": "the course and section, what started the check, how it ended, how many pages were opened and how many could not be checked, and how many problems it found with their KINDS (sectionProblems.kinds' names) - never a page or an address",
+        "line": "{course}/{section} · {how}: {checked} pages checked, {notChecked} not, {problems} problems ({kinds})",
+        "how": {"finished": "checked the website {why}", "cancelled": "stopped checking the website {why}", "notReached": "could not reach the website {why}"},
+        "whyStarted": {"deploy": "after a deploy", "owed": "for a deploy not checked yet", "command": "from the menu"},
+        "why": "#1233. 'Plantoir said my website was fine' and 'it says a sketch is broken and it is not' both start here: when it looked, and how much it could see."
+      },
+      {
         "event": "asked an assistant to fix problems",
         "carries": "the course and section, which assistant (Claude, Codex or GitHub Copilot, as fixWith.buttons names them), how many problems were handed over and their KINDS (sectionProblems.kinds' names), how many of them the opening message names (at most app-rules.json -> outsideAgents.fixWith.mostRowsInThePrompt), and how many rows were left out - unticked, or fixed in the source - never a page, which is the teacher's own name",
         "line": "{course}/{section} · asked {assistant} to fix {count} problem(s) ({kinds}); named in the message: {named}; left out: {unticked} unticked, {fixed} fixed in the source",
@@ -3986,13 +3994,13 @@
       "why": "Timed to the SECOND, not just dated. Somebody chasing a problem sends two or three reports in one afternoon - before a change and after it - and a date alone leaves a pile of files that must be opened to be told apart, or that silently overwrite one another. Dots rather than colons in the time because a colon is not legal in a file name on either platform. The folder INSIDE the archive carries the SAME stamp, or two reports unzipped side by side both land in a folder of the same name and collide on the machine of whoever is trying to help."
     },
     "wording": {
-      "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
+      "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The three services in usualParagraphs are ruling 312's (2026-12-30); the list inside the report says them the same way. The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
       "helpTitle": "Send a report about a problem",
       "quitUnexpectedlyTitle": "Plantoir quit unexpectedly.",
       "forcedToQuitTitle": "Plantoir was forced to quit.",
       "happenedParagraph": "This happened on {date} at {time}. A report about it can help get the problem fixed.",
       "happenedExample": "This happened on December 16 at 9:40 PM. A report about it can help get the problem fixed.",
-      "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.\n\nSave the report first. Plantoir will then help you send it.",
+      "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify, Cloudflare, or GitHub, and your name.\n\nSave the report first. Plantoir will then help you send it.",
       "saveReportButton": "Save Report…",
       "cancelButton": "Cancel",
       "notNowButton": "Not Now",
@@ -6247,7 +6255,7 @@
     "confirmation": {
       "title": "Delete the old website of {course} Section {section}?",
       "addressLabel": "Address",
-      "message": "Links students have saved to it will stop working, and Undo can't bring it back.",
+      "message": "Links students have saved to it will stop working, and Undo can’t bring it back.",
       "cancelButton": "Cancel",
       "deleteButton": "Delete Website",
       "defaultButton": null,
@@ -32803,6 +32811,10 @@
        "sitesNotCheckedCause": "{service} is slow, or not answering properly just now",
        "whatToDoLabel": "What to do",
        "sitesNotCheckedWhatToDo": "Try again. If that fails, use the token if it is from the same {service} account",
+       "unreachableMessageOnGitHub": "A deploy with it would stop, and nothing would be deployed.",
+       "linksValueOnGitHub": "Will keep working",
+       "unreachableWhatToDoOnGitHub": "Choose Cancel, sign in to GitHub as {account}, and make a new token there",
+       "sitesNotCheckedMessageOnGitHub": "GitHub accepted the token. If it belongs to a different GitHub account, a deploy with it would stop, and nothing would be deployed.",
        "tryAgainButton": "Try Again",
       "cancelButton": "Cancel",
       "useNewToken": "Use the New Token",
@@ -32900,6 +32912,18 @@
        "message": "Students cannot reach the website at that address. Correct it in Course Settings.",
        "button": "Open Course Settings"
      },
+     "questionRows": {
+       "rule": "What the two questions over Settings say about the class websites, each value a key of words (rulings 208, 209 and, for GitHub Pages, 321.2, 2026-12-30). A GitHub token of another account cannot make a new website: the deploy stops with githubPages.failures.anotherAccount and students' links go on working, so for github alone the keys ending in OnGitHub take the place of unreachableMessage, linksValue and sitesNotCheckedMessage, and the first question has a What to do row. Netlify and Cloudflare keep theirs. {places} is the websites, one to a line. {account} is recordedAccount: the owner in the first listed website's record, courses/<COURSE>/.github_sites/section<N>.json, which the app reads when the question opens. The buttons are the same for all three.",
+       "cases": [
+         {"name": "netlify: two websites out of reach", "destination": "netlify", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "expect": {"title": "unreachableTitle", "message": "unreachableMessage", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValue"], ["causeLabel", "unreachableCause"]]}},
+         {"name": "netlify: one website not checked", "destination": "netlify", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessage", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}},
+         {"name": "cloudflare: two websites out of reach", "destination": "cloudflare", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "expect": {"title": "unreachableTitle", "message": "unreachableMessage", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValue"], ["causeLabel", "unreachableCause"]]}},
+         {"name": "cloudflare: one website not checked", "destination": "cloudflare", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessage", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}},
+         {"name": "github: two websites out of reach", "destination": "github", "problem": "tokenCannotReachSites", "places": ["ICS3U/1", "ICS3U/2"], "recordedAccount": "quillfeather", "expect": {"title": "unreachableTitle", "message": "unreachableMessageOnGitHub", "rows": [["websitesLabel", "{places}"], ["linksLabel", "linksValueOnGitHub"], ["causeLabel", "unreachableCause"], ["whatToDoLabel", "unreachableWhatToDoOnGitHub"]]}},
+         {"name": "github: one website out of reach", "destination": "github", "problem": "tokenCannotReachSites", "places": ["ICS3U/1"], "recordedAccount": "quillfeather", "expect": {"title": "unreachableTitleOne", "message": "unreachableMessageOnGitHub", "rows": [["websiteLabel", "{places}"], ["linksLabel", "linksValueOnGitHub"], ["causeLabel", "unreachableCause"], ["whatToDoLabel", "unreachableWhatToDoOnGitHub"]]}},
+         {"name": "github: one website not checked", "destination": "github", "problem": "sitesNotChecked", "places": ["ICS3U/1"], "expect": {"title": "sitesNotCheckedTitleOne", "message": "sitesNotCheckedMessageOnGitHub", "rows": [["websiteLabel", "{places}"], ["causeLabel", "sitesNotCheckedCause"], ["whatToDoLabel", "sitesNotCheckedWhatToDo"]]}}
+       ]
+     },
      "accountIDBox": {
        "rule": "Settings ▸ Deploying's Account ID box (ruling 90, part 4): marked at once for what can never be right (anything but a letter or a digit, spaces round it aside), and on leaving the box for what is only unfinished. Empty is not marked.",
        "sentence": "An Account ID is 32 letters and digits.",
@@ -32984,7 +33008,7 @@
        ]
      },
     "placeholders": {
-      "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section} and {year}. The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
+      "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section}, {year} and {account} (questionRows). The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
       "deployingSettings": {"mac": "Plantoir ▸ Settings ▸ Deploying", "windows": "File ▸ Settings ▸ Deploying"},
       "passwordStore": {"mac": "keychain", "windows": "Credential Manager", "windowsWords": "Accepted: ruling 209, 24C (2026-12-24)."},
        "paragraphs": "A blank line in a sentence of words parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle, or sitesNotCheckedTitleOne for one website), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",
@@ -34200,6 +34224,8 @@
       "canGoForward": false,
       "deployedFolderReady": false,
       "deployedFolderShown": false,
+      "hasWebsiteToCheck": false,
+      "websiteCheckIsRunning": false,
       "groupKind": "none",
       "groupsCannotChange": false,
       "groupHeld": false
@@ -34230,6 +34256,8 @@
       "canGoForward": "The preview can go forward a page.",
       "deployedFolderReady": "The selected section's deployed folder can be opened in the browser: deployedFolderInBrowser.offeredCases decides 'offered' (#850).",
       "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850).",
+      "hasWebsiteToCheck": "The selected section has a website on Netlify or Cloudflare Pages whose address Plantoir knows (websiteCheck.website).",
+      "websiteCheckIsRunning": "Plantoir is checking the selected section's website now (websiteCheck, #1233).",
       "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
       "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
       "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
@@ -34290,6 +34318,7 @@
       "scheduleDeploy",
       "changeDeployTime",
       "cancelScheduledDeploy",
+      "checkWebsite",
       "getReadyForTheStartOfTheYear",
       "publishPagesLinksLeadTo",
       "sectionReviseWithClaude",
@@ -34323,7 +34352,7 @@
           "groups": [
             ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
             ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
-            ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy"],
+            ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy", "checkWebsite"],
             ["sectionReviseWith"],
             ["sectionOpenInObsidian", "sectionShowInFinder", "sectionNewTerminalAtFolder"],
             ["removeSection"]
@@ -34384,6 +34413,94 @@
       }
     },
     "cases": [
+      {
+        "why": "A live section whose website can be checked (#1233): Check Website joins the deploy commands.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "hasWebsiteToCheck": true
+        },
+        "enabled": [
+          "addClass",
+          "addSection",
+          "backUpNow",
+          "checkWebsite",
+          "classDates",
+          "copyAPage",
+          "deploy",
+          "getReadyForTheStartOfTheYear",
+          "hidePages",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "makeRoomForClasses",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "publishClassForADate",
+          "publishPages",
+          "reDateClasses",
+          "reloadCourses",
+          "removeSection",
+          "rename",
+          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "The same while its website is being checked: Check Website waits, and nothing else does.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "hasWebsiteToCheck": true,
+          "websiteCheckIsRunning": true
+        },
+        "enabled": [
+          "addClass",
+          "addSection",
+          "backUpNow",
+          "classDates",
+          "copyAPage",
+          "deploy",
+          "getReadyForTheStartOfTheYear",
+          "hidePages",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "makeRoomForClasses",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "publishClassForADate",
+          "publishPages",
+          "reDateClasses",
+          "reloadCourses",
+          "removeSection",
+          "rename",
+          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
       {
         "why": "No Plantoir window in front (none open, or the assistant, Settings or About is key): every File item that acts on a window, and every Course, Section and View item, is greyed. Open Working Folder… and Open Recent are not: with no window they choose a folder and open one on it.",
         "situation": {},
@@ -40852,7 +40969,7 @@
       ]
     },
     "sounds": {
-      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. Drums are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays in piano.",
+      "rule": "A sound is named by its General MIDI name in plain words (spaces, underscores and dashes alike, any case: `acoustic grand piano`, `Acoustic_Grand_Piano`), by one of `aliases`, or by its General MIDI number, 1 to 128. `names` is abcjs's own list (instrumentIndexToName, abcjs 6.7.2), indexed by the 0-based program abcjs plays. All 128 are offered (Russell's ruling of 2026-11-13, which keeps number 128, \"gunshot\": it is an entry in a standard list, not content Plantoir writes); Plantoir's own Help, guidance and examples never use or feature it. A percussion clef has a sound of its own (percussion); drum patterns are not offered (knownLimits). A name not on the list is a folder problem (unknownSound) naming the closest names, and the tune plays as if none were named: in piano, or on a percussion clef in percussion's sound.",
       "names": [
         "acoustic_grand_piano",
         "bright_acoustic_piano",
@@ -40993,12 +41110,16 @@
         "strings": "string_ensemble_1",
         "choir": "choir_aahs"
       },
+      "percussion": {
+        "sound": "woodblock",
+        "rule": "Ruling 305.8 (2026-12-28): a rhythm on a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) PLAYS, on a wood block (`sound`). Ruling 318.8 (2026-12-30): beside a melody, the drum part (a voice that begins on such a clef) keeps the wood block unless a sound is named for THAT part (`% sound V:2:`); `% sound:` alone is the melody's. A tune that is only a drum part, every voice of it on such a clef, plays in the sound the tune names, and a voice's own sound still comes first. A voice that begins as a melody and changes clef part of the way through keeps the tune's named sound. abcjs plays such a clef on a drum kit that is none of the 128 (program 128), so once the tune is drawn each voice on that clef that keeps the wood block is given a program line of its own, in the tune abcjs holds and never in its text: by the helper when the build asks which sounds a tune needs, and by the site's loader before it plays, with the SAME lines of code (percussionPlaysOn, compared by scripts/test_music.py). needed.cases holds abcjs's answers. Chord symbols over such a rhythm play in piano when no sound is named, as over any other tune."
+      },
       "directive": {
         "program": "%%MIDI program {program}",
         "chordprog": "%%MIDI chordprog {program}",
         "bassprog": "%%MIDI bassprog {program}"
       },
-      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header and after each V: line of the body (the voice's own sound, else the tune's); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
+      "directiveRule": "abcjs takes a sound only from a `%%MIDI` line (measured: `%%MIDI program 73` sets formatting.midi.program; `I:MIDI program 73` sets nothing), and Quartz removes the text between any two `%%` on a page, inside fences too (figureFences.knownLimits). So the teacher writes `% sound:` and the BUILD writes the directive into the tune it draws and hands the site (after Quartz has read the page): `program` after the K: line that ends the header, in the tune's sound, and after each V: line of the body whose voice has a sound of its own. A voice with none has no line: abcjs plays it in the tune's (measured 2026-12-31), and the line there means the sound was named for that part, which is how a drum part's wood block is told from the tune's sound (percussion); `chordprog` and `bassprog` after the K: line, in `% chords:`'s sound or else the tune's, so chord symbols sound as the teacher named (plan review item 3; abcjs's own default, piano, is a second download and a surprise). With no sound named nothing is added and abcjs plays piano.",
       "cases": [
         {
           "value": "flute",
@@ -41087,6 +41208,18 @@
               "near": "flute, pan flute"
             }
           ]
+        },
+        {
+          "name": "the tune's sound is written once, never after a voice's line",
+          "body": "% sound: flute\nX:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "abc": "% sound: flute\nX:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "problems": []
+        },
+        {
+          "name": "the tune's sound, and one voice's own",
+          "body": "% sound: flute\n% sound V:2: taiko drum\nX:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+          "abc": "% sound: flute\n% sound V:2: taiko drum\nX:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+          "problems": []
         }
       ],
       "needed": {
@@ -41120,6 +41253,143 @@
             "programs": [
               40,
               42
+            ]
+          },
+          {
+            "name": "a rhythm on a percussion clef plays on a wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nB B B B | B2 B2 |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "K:perc is the same clef",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:perc\nB B B B |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "the clef written on the voice's line",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1 clef=perc\nB B B B |]\n",
+            "programs": [
+              115
+            ]
+          },
+          {
+            "name": "the tune's sound is named: taiko drum",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\n%%MIDI program 116\n%%MIDI chordprog 116\n%%MIDI bassprog 116\nB B B B |]\n",
+            "programs": [
+              116
+            ]
+          },
+          {
+            "name": "a melody in piano over a rhythm",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+            "programs": [
+              0,
+              115
+            ]
+          },
+          {
+            "name": "only the melody's sound is named: the rhythm keeps its wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\n%%MIDI program 73\nc d e f |\nV:2 clef=perc\nB B B B |\nV:1\n%%MIDI program 73\nc d e f |]\nV:2\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "only the rhythm's sound is named",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+            "programs": [
+              0,
+              116
+            ]
+          },
+          {
+            "name": "voices named inside the line of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nV:1\nV:2 clef=perc\nK:C\n[V:1] c d e f |]\n[V:2] B B B B |]\n",
+            "programs": [
+              0,
+              115
+            ]
+          },
+          {
+            "name": "a voice whose sound is named keeps it when its clef changes",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\n%%MIDI program 73\nc d e f |\n[K:C clef=perc] B B B B |]\n",
+            "programs": [
+              73
+            ]
+          },
+          {
+            "name": "a clef that changes part of the way through is left on the drum kit",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nc d e f |\n[K:C clef=perc] B B B B |]\n",
+            "programs": [
+              115,
+              128
+            ]
+          },
+          {
+            "name": "the tune's sound is named beside a drum part: the melody takes it, the drum part keeps its wood block",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the same over two lines of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |\nV:2 clef=perc\nB B B B |\nV:1\nc d e f |]\nV:2\nB B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the drum part written first",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1 clef=perc\nB B B B |]\nV:2\nc d e f |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "the tune's sound is named, and the drum part's own",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\nc d e f |]\nV:2 clef=perc\n%%MIDI program 116\nB B B B |]\n",
+            "programs": [
+              73,
+              116
+            ]
+          },
+          {
+            "name": "the tune's sound is named, with voices named inside the line of music",
+            "abc": "X:1\nM:4/4\nL:1/4\nV:1\nV:2 clef=perc\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\n[V:1] c d e f |]\n[V:2] B B B B |]\n",
+            "programs": [
+              73,
+              115
+            ]
+          },
+          {
+            "name": "two drum parts and no melody play in the tune's sound",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C clef=perc\n%%MIDI program 116\n%%MIDI chordprog 116\n%%MIDI bassprog 116\nV:1\nB B B B |]\nV:2\nB B B B |]\n",
+            "programs": [
+              116
+            ]
+          },
+          {
+            "name": "two melodies, one with a sound of its own: the other plays in the tune's",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nV:1\n%%MIDI program 40\nc d e f |]\nV:2\nc d e f |]\n",
+            "programs": [
+              40,
+              73
+            ]
+          },
+          {
+            "name": "a melody that changes to a percussion clef keeps the tune's named sound",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\n%%MIDI program 73\n%%MIDI chordprog 73\n%%MIDI bassprog 73\nc d e f |\nK:C clef=perc\nB B B B |]\n",
+            "programs": [
+              73
             ]
           }
         ]
@@ -41288,9 +41558,13 @@
     },
     "download": {
       "hosts": [
-        "raw.githubusercontent.com"
+        "raw.githubusercontent.com",
+        "plantoir.app",
+        "github.com",
+        "release-assets.githubusercontent.com"
       ],
-      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its address, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "rule": "Each sound is ONE file, `<name>-mp3.js` from the sound set's pinned commit (contracts/toolchain.json -> fluidR3Sounds: its addresses, its commit, and every file's SHA-256 and size), fetched through kept_downloads.Fetcher and refused unless its SHA-256 is the pin's (damaged). It is kept as it arrived (keptDownloads.entries, `sounds/<name>/<commit>/`), its hash checked against the pin every time it is used, and decoded into the files abcjs asks for (`<name>-mp3/<note>.mp3`) only as the site is written. One file and one pinned hash a sound (129) rather than one per note (11,352) (plan review item 4).",
+      "sources": "Ruling 305.9 (2026-12-28): the sounds have the same two more places to come from as GeoGebra (pins -> geogebra -> urls). `bases` is asked in order: the sound set's own page on GitHub, then plantoir.app's mirror, then a release of Plantoir's own repository on GitHub (its download redirects to release-assets.githubusercontent.com, so that host is one of `hosts`). The first file whose SHA-256 is the pin's is used; a place that does not answer, does not have the file, or answers with any other file is passed over, and nothing is said. The build stops only when no place gave the file: `damaged` when any of them sent a file that is not the pin's, or when every one of them answered that it has no such file; else `offline`, since a place could not be reached and nothing arrived. A place that does not answer is not asked again in that build, and after a sound that stops as `offline` the rest are not asked for: an address that cannot be reached is waited for once, not once for each sound.",
       "decoded": "Measured 2026-11-14: all 129 files (319,286,148 bytes) decode in 0.85 s into 11,352 notes, 239,159,247 bytes; every note of acoustic_grand_piano (88) and flute (88) is byte for byte the sound set's own per-note file at the same commit.",
       "names": "abcjs asks for `lead_8_bass_lead`, which the sound set spells `lead_8_bass__lead` (two underscores; measured 2026-11-14: the single-underscore address answers 404). The pin's `file` carries the sound set's spelling and the site carries abcjs's, so that sound plays, as it does not from the sound set's own site.",
       "sizes": "A sound adds 0.62 to 2.25 MB to a site that uses it (decoded notes, median 1.97 MB); piano is 1,971,564 bytes in 88 notes. The kept copy is 0.82 to 3.0 MB (base64)."
@@ -41354,7 +41628,10 @@
               "hidden": false
             }
           ],
-          "carries": false
+          "carries": true,
+          "sounds": [
+            "woodblock"
+          ]
         },
         {
           "name": "a flute tune and a piano tune",
@@ -41429,9 +41706,9 @@
       ]
     },
     "knownLimits": [
-      "Drums are not offered. abcjs reaches its drum kit two ways: through %%MIDI drum lines, which Quartz removes from a page (plan review item 8), and through a percussion clef (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`), whose notes it plays on a drum kit that is none of the 128 pinned sounds. A tune with a percussion clef in any voice is therefore drawn with NO Play button, as `% play: no` draws it.",
+      "Drum patterns are not offered: abcjs reads them from %%MIDI drum lines, which Quartz removes from a page (plan review item 8). A rhythm on a percussion clef plays (sounds.percussion), one sound for every line of the staff: a part for bass drum, snare and cymbal is heard as one instrument. A voice with no sound named that changes to a percussion clef part of the way through a tune is drawn with NO Play button, as `% play: no` draws it, because abcjs then puts the whole voice on a drum kit no site carries.",
       "One tune a block: a second X: tune in the same block is not drawn (a note says so).",
-      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound.",
+      "A per-voice sound follows a V: line on a line of its own; an inline [V:2] in a line of music takes the tune's sound, or, as a drum part beside a melody, the wood block (sounds.percussion).",
       "Text widths in a drawing are estimated, in the build and in the student's browser alike (drawing.rule), so a long title or line of words can sit a little off centre.",
       "Obsidian shows a tune only with the community plugin \"ABC Music Notation\" installed (Plantoir does not add it: it is AGPL-3.0), and that plugin plays its own default sound, not the `% sound:` named, and draws %% lines the site leaves out.",
       "The kept sounds belong to one working folder on one computer (keptDownloads.knownLimits): after moving the working folder or changing computers the next build that plays a tune needs the internet.",
@@ -41736,6 +42013,7 @@
           "KHR_texture_basisu"
         ]
       },
+      "supports": "#1236, ruling 309: one model file is one embed. No companion file of supports is required or looked for, and supports are neither generated nor detected (the slicer's job). A file saved with its supports is drawn as it is: they are more of the model. To teach supports, a teacher uses a picture of the slicer, or two ordinary embeds, the clean model and one exported with its supports. The plantoir-page-authoring skill says so.",
       "size": "Ruling 305.5: a model has no limit of its own, as a picture or a video has none. A file over Cloudflare's 25 MB is refused before a deploy there, as any file is (sectionProblems.deployRefusals.filesTooLargeForCloudflare); a preview shows it.",
       "cases": [
         {
@@ -50526,7 +50804,17 @@
       {"kind": "phetSimulationsNotReady", "label": "Science simulation", "scope": "page", "from": "build", "facts": "phet_problems", "identity": ["page", "key"], "page": "page", "item": "simulations"},
       {"kind": "musicTunesNotRight", "label": "Music", "scope": "page", "from": "build", "facts": "music_problems", "identity": ["page", "key"], "page": "page", "item": "tunes"},
       {"kind": "filesTooLargeForCloudflare", "label": "File too large", "scope": "section", "from": "deploy", "identity": ["file"]},
-      {"kind": "modelsNotReady", "label": "3D model", "scope": "page", "from": "build", "facts": "model_problems", "identity": ["page", "key"], "page": "page", "item": "models"}
+      {"kind": "modelsNotReady", "label": "3D model", "scope": "page", "from": "build", "facts": "model_problems", "identity": ["page", "key"], "page": "page", "item": "models"},
+      {"kind": "sketchNotOpenOnTheWebsite", "label": "GeoGebra sketch", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "sketchLineNotUnderstood", "label": "GeoGebra sketch", "scope": "page", "from": "check", "identity": ["page", "number", "line"], "page": "page"},
+      {"kind": "simulationNotStartedOnTheWebsite", "label": "Science simulation", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "codeNotStartedOnTheWebsite", "label": "Runnable code", "scope": "page", "from": "check", "identity": ["page", "language"], "page": "page"},
+      {"kind": "diagramNotDrawnOnTheWebsite", "label": "Diagram, graph or plot", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "graphNotDrawnOnTheWebsite", "label": "Diagram, graph or plot", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "questionNotAnsweredOnTheWebsite", "label": "Self-check question", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "mathematicsNotShownOnTheWebsite", "label": "Mathematics", "scope": "page", "from": "check", "identity": ["page"], "page": "page"},
+      {"kind": "pictureMissingOnTheWebsite", "label": "Picture", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "videoNotLoadedOnTheWebsite", "label": "Video", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"}
     ],
     "theFrontPage": {
       "rule": "Russell, 2026-12-27, ruling 274.5: in the table, for every kind, the section's own front page is undo.savesOfSeveralPages.wording.frontPage (ruling 221.6), without quotation marks. It is the page whose place is section<N>/index, N being the record's own section; an index inside another folder keeps its place. The apps say it in the Page column (`cases`: what the column shows for a row's `page` in a record of `section`). section_problems.py writes it in `item`, which the Problem column shows (rowCases). Only what is SHOWN changes: a row's `id`, `page` and `prompt` keep the place, which the identity, rowState and an outside assistant need, and its `sentence` and `detail` stay as the kind's own maker words them.",
@@ -50538,7 +50826,7 @@
         {"name": "any other page keeps its place", "section": 1, "page": "Concepts/Arrays", "shows": "Concepts/Arrays"}
       ]
     },
-    "kindsRule": "Every siteHealth.checks name is a kind, plus filesTooLargeForCloudflare (a deploy's refusal, worded by deployRefusals - not a siteHealth check, because no build reports it and nothing about it is a PLANTOIR_HEALTH: line). `facts` names the list a list check reads (siteHealth.findings' facts); its maker is called once per item with that item alone, and `item` is the placeholder of the check's detail that the item fills, so the row's `item` is exactly the piece the folder problem names, except that the section's own front page is named as theFrontPage says. A kind with no `facts` is one row, the finding as it stands, with no page. A row's id is the kind and each `identity` field's value joined by |, an absent value as nothing - never a line number, which moves when the teacher types above it. A figure, a GeoGebra sketch, a Swift program and a block of runnable code are identified by their content - the fence's key, the program's key, the code hashed (site_said.facts_from_site) - rather than their place among the page's blocks (plan review, MED 5; implementation review L7: inserting a block above a broken one renumbers it, which would read as one new problem and one gone, and raise the alert for nothing). A self-check question keeps its place (`n`): its content is not in hand where either the folder check or the site's safety net reports it, and a nested one has no number at all, so inserting a question above a broken one still reads as one new and one gone - a named limit (knownLimits). An id met a second time in one record gets #2, #3 after it (two quizzes nested on one page have no number; plan review, LOW 10). `page` is the field the table's Page column shows; `scope` says what it shows for a kind with no page (words.wholeSection, words.wholeCourse).",
+    "kindsRule": "The kinds whose `from` is check are the website check's: the APP writes their rows, in a file of its own, and the shared Python never sees them (websiteCheck.record). Every siteHealth.checks name is a kind, plus filesTooLargeForCloudflare (a deploy's refusal, worded by deployRefusals - not a siteHealth check, because no build reports it and nothing about it is a PLANTOIR_HEALTH: line). `facts` names the list a list check reads (siteHealth.findings' facts); its maker is called once per item with that item alone, and `item` is the placeholder of the check's detail that the item fills, so the row's `item` is exactly the piece the folder problem names, except that the section's own front page is named as theFrontPage says. A kind with no `facts` is one row, the finding as it stands, with no page. A row's id is the kind and each `identity` field's value joined by |, an absent value as nothing - never a line number, which moves when the teacher types above it. A figure, a GeoGebra sketch, a Swift program and a block of runnable code are identified by their content - the fence's key, the program's key, the code hashed (site_said.facts_from_site) - rather than their place among the page's blocks (plan review, MED 5; implementation review L7: inserting a block above a broken one renumbers it, which would read as one new problem and one gone, and raise the alert for nothing). A self-check question keeps its place (`n`): its content is not in hand where either the folder check or the site's safety net reports it, and a nested one has no number at all, so inserting a question above a broken one still reads as one new and one gone - a named limit (knownLimits). An id met a second time in one record gets #2, #3 after it (two quizzes nested on one page have no number; plan review, LOW 10). `page` is the field the table's Page column shows; `scope` says what it shows for a kind with no page (words.wholeSection, words.wholeCourse).",
     "prompt": {
       "rule": "A row's `prompt` is the text an outside assistant is handed for it (717b, Fix with Claude / Codex): the row's item, with the front page by its place (theFrontPage) - or its sentence, for a row with no page - on ONE line (every run of white space, newlines included, one space), each `replace` pair written as given (white space is collapsed after it, so 50% reads as 50 percent sign; implementation review L2), and at most maxCharacters (cut with …). Windows hands the prompt to cmd /k, which cannot carry a newline and expands %, the TeX comment character, which appears in what an engine says (plan review, MED 9); a \" would end its quoting. Ten rows at the most stay under cmd's 8,191 characters with room for the rest of the prompt.",
       "maxCharacters": 400,
@@ -50653,16 +50941,398 @@
       "columnLastFound": "Last found",
       "wholeSection": "Whole section",
       "wholeCourse": "Whole course",
-      "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.",
+      "intro": "What the last preview, deploy or check of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.",
       "fixedInTheSource": "Fixed on the page — preview or deploy this section to update it.",
       "bandOne": "A new problem in {course} Section {section}.",
       "bandSeveral": "{count} new problems in {course} Section {section}.",
       "show": "Show",
       "dismiss": "Dismiss",
-      "markerHelp": "The last preview or deploy of this section found problems. Open its Problems tab to see them."
+      "markerHelp": "The last preview, deploy or check of this section found problems. Open its Problems tab to see them."
     },
     "trail": "One 'problems changed' line per alertKey whose changed is not empty, written by the app when it first reads the record - from a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered in the same file as the answers, so a relaunch does not write it again. It carries the counts and the KINDS, never a page. A second line of the same event records the answer to the band's line (Show or Dismiss). Nothing for a tick or for opening the tab: neither changes anything.",
     "knownLimits": "The band counts problems nobody has answered; a deploy of an old build that is newly refused re-counts that build's own new rows beside the refusal. A section built by a copy of Plantoir from before #717 has no record until it is built again, and shows no marker meanwhile. A deploy that does not rebuild (a public/ that was already deploy-fresh) leaves the record as the build that made it wrote it. A self-check question is identified by its place (`n`), not its content (kindsRule): inserting a question above a broken one reads as one new problem and one gone, and is counted on the band's line. A row the site adds after the build's line was answered raises nothing (band.rule)."
+  },
+  "websiteCheck": {
+    "note": "GitHub #1233 (rulings 294 and 296, page thirty-eight). Plantoir opens the pages of a DEPLOYED class website that hold something that runs, out of the teacher's sight, and says which of them do not work. Built on a measurement (296.8): 1,535 checks of healthy pages, none called broken. That is the bar: a check that is wrong once teaches a teacher to ignore it, so whatever is not certain is `unknown`, never `broken`.",
+    "appliesOn": ["mac", "windows"],
+    "when": {
+      "byItself": "After a deploy that put the website on Netlify or Cloudflare Pages, as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
+      "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify or Cloudflare Pages (no fragment for either), while its deploy is running, or while a check of it is running.",
+      "stops": "Cancel stops only the check. A new deploy of the section stops it, and so does quitting. A check that was stopped writes nothing: the Problems tab keeps what the last whole check found.",
+      "owed": {
+        "howToRunACase": "`newestDeploy` is the name of the section's newest fragment for netlify or cloudflare_pages, without .json (null: none); `lastChecked` the `deploy` of its .website-check.json (null: no such file).",
+        "cases": [
+          {"name": "checked since the last deploy", "newestDeploy": "20261228T140000Z-netlify", "lastChecked": "20261228T140000Z-netlify", "owed": false},
+          {
+            "name": "deployed on a schedule since the last check",
+            "newestDeploy": "20261229T113000Z-netlify",
+            "lastChecked": "20261228T140000Z-netlify",
+            "owed": true
+          },
+          {"name": "never checked", "newestDeploy": "20261228T140000Z-netlify", "lastChecked": null, "owed": false},
+          {
+            "name": "an earlier website was put back since",
+            "newestDeploy": "20261227T140000Z-netlify",
+            "lastChecked": "20261228T140000Z-netlify",
+            "owed": false
+          },
+          {"name": "no website", "newestDeploy": null, "lastChecked": null, "owed": false}
+        ]
+      }
+    },
+    "website": {
+      "rule": "The destination of the newest fragment. Its address: the teacher's own domain for that destination (customDomainReading); else, for Netlify, `ssl_url` or `url` of .netlify_sites/section<N>.json; for Cloudflare Pages, `subdomain` of .cloudflare_sites/section<N>.json. Always https. No address is no website to check.",
+      "cases": [
+        {
+          "name": "Netlify",
+          "destination": "netlify",
+          "ownDomain": "",
+          "record": {"url": "http://ics3u-s1.netlify.app", "ssl_url": "https://ics3u-s1.netlify.app"},
+          "address": "https://ics3u-s1.netlify.app/"
+        },
+        {
+          "name": "Netlify, plain address only",
+          "destination": "netlify",
+          "ownDomain": "",
+          "record": {"url": "http://ics3u-s1.netlify.app"},
+          "address": "https://ics3u-s1.netlify.app/"
+        },
+        {
+          "name": "Cloudflare Pages",
+          "destination": "cloudflare_pages",
+          "ownDomain": "",
+          "record": {"name": "ics3u-s1", "subdomain": "ics3u-s1.pages.dev"},
+          "address": "https://ics3u-s1.pages.dev/"
+        },
+        {
+          "name": "the teacher's own domain",
+          "destination": "cloudflare_pages",
+          "ownDomain": "cs.example.org",
+          "record": {"subdomain": "ics3u-s1.pages.dev"},
+          "address": "https://cs.example.org/"
+        },
+        {"name": "no address on record", "destination": "netlify", "ownDomain": "", "record": {}, "address": null}
+      ]
+    },
+    "pages": {
+      "rule": "Only pages with something that runs are opened: each `places` entry of the newest fragment whose built page (public/<slug>.html, the slug from .page-sources.json) holds one of `holds`. Mathematics and pictures are judged on a page that is opened, and never cause a page to be opened. In the order of their places.",
+      "holds": ["class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video"],
+      "holdsWhy": "Looked for as plain text in the built page's <body>. Every page of a site names its scripts in its head, never these classes. A page that holds one of them only as words costs one page opened, and nothing else: what is on the page is decided by judge().",
+      "cases": [
+        {"name": "a diagram", "html": "<body><pre><code class=\"mermaid\">graph TD</code></pre></body>", "opened": true},
+        {"name": "a sketch", "html": "<body><figure class=\"pl-figure pl-geogebra\"></figure></body>", "opened": true},
+        {"name": "a video", "html": "<body><iframe class=\"external-embed plantoir-video vimeo\"></iframe></body>", "opened": true},
+        {"name": "words, mathematics and a picture", "html": "<body><p>Area</p><span class=\"katex\">A</span><img src=\"a.png\"></body>", "opened": false},
+        {"name": "a class named in the head only", "html": "<head><style>.pl-geogebra{}</style></head><body><p>Area</p></body>", "opened": false}
+      ]
+    },
+    "limits": {
+      "secondsForAPage": 120,
+      "secondsForAPageWhy": "A real limit, not a wait for something to settle. Measured: a healthy Python page on a line of about 3 megabits a second needs 58 s, and a limit of 60 s called it broken 10 times in 10.",
+      "pagesAtOnce": 3,
+      "pagesAtOnceWhy": "No false result at 3 or at 8 at once. Three keeps a slow page from holding up the rest and stays light on an older computer.",
+      "millisecondsBetweenLooks": 100,
+      "drawingClockMilliseconds": 16,
+      "secondsBeforeAskingForFiles": 5,
+      "secondsBetweenAsksForTheNewVersion": 3,
+      "secondsAPageGivesUpAfter": 50,
+      "secondsAPageGivesUpAfterWhy": "The site's own page says a sketch or a simulation could not be opened after 60 s, which on a slow line is not the website's fault. Said within 50 s of the press it is a refusal; later it is only time running out.",
+      "triesBeforeAProblem": 2,
+      "triesWhy": "A page with something broken is opened a second time, after the others and with nothing kept from the first, and only what is broken BOTH times is a problem: a new upload can be slow to arrive (page thirty-eight: Plantoir tries it again before it says anything)."
+    },
+    "newVersion": {
+      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's.",
+      "cases": [
+        {
+          "name": "the new version",
+          "built": "<head><title>A</title></head><article class=\"p\"><a href=\"./Unit-1/Lines\">Lines</a><p>y = 2x</p></article><footer>1</footer>",
+          "served": "<head><meta></head><article class=\"p\"><a href=\"./unit-1/lines\">Lines</a><p>y = 2x</p></article><script></script>",
+          "same": true
+        },
+        {
+          "name": "the version before, a sketch's line not yet corrected",
+          "built": "<article><figure data-geogebra='Circle(A, 3)'></figure></article>",
+          "served": "<article><figure data-geogebra='Cirle(A, 3)'></figure></article>",
+          "same": false
+        },
+        {"name": "another page in its place", "built": "<article><p>y = 2x</p></article>", "served": "<body>Sign in</body>", "same": false}
+      ]
+    },
+    "outOfSight": {
+      "rule": "Each page is opened in a web view that is in no window: nothing appears on the screen, in the window list or to a screen reader, no sound is played (every sound and video of the web view is held still before the page is opened) and nothing is kept on disk. It is not an invisible control: there is nothing to press and nothing to reach.",
+      "drawingClock": "Out of sight a page's drawing clock stops, and a PhET simulation then never finishes loading. website-check/drawing-clock.js goes in at each document's start, in every frame, and the app calls window.plantoirFrame() every limits.drawingClockMilliseconds."
+    },
+    "code": {
+      "folder": "website-check",
+      "judgements": "judgements.js: window.plantoirWebsiteCheck.judge() answers a JSON text and may be called again and again. The one source of every judgement of a page, for both apps and for browser-checks/rendered_features.mjs, which calls diagramsDrawn() and simulationStarted() from this same file.",
+      "drawingClock": "drawing-clock.js, at each document's start, every frame.",
+      "videoPlayer": "video-player.js, run INSIDE the player's own frame, only for the second opinion.",
+      "answer": "{ready, leftOut, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `leftOut` counts what is on the page and is not judged because the BUILD could not make it ready and has listed it itself (a Swift program, a self-check question). `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask). Fields that do not apply are absent."
+    },
+    "judged": {
+      "sketch": "A GeoGebra sketch. Its button is pressed. ok: it is open, every line has been tried and none refused, and something is drawn on it. broken: the page says it could not be opened (secondsAPageGivesUpAfter). A line GeoGebra refused is an item of its own, sketchLine, with its line and the words the teacher typed there.",
+      "sketchLine": "Always broken: the page names the line under the sketch.",
+      "simulation": "A PhET simulation. Its button is pressed, one simulation at a time. ok: its screens are built and it has begun to step; that it exists is not enough, because it exists while its loading bar is still moving. broken: the page says it could not be opened (secondsAPageGivesUpAfter).",
+      "diagram": "A Mermaid diagram. ok: drawn, with words in ANY group of the drawing; the first group is empty in a healthy pie chart or timeline. broken: Mermaid drew its own Syntax error picture, or its engine's file is not on the website.",
+      "graph": "A graph drawn in the browser. The site draws one only when it comes into view, so each one not drawn yet is brought into view in turn, half a second each, and a closed callout it sits in is opened first, as a student would. ok: a curve with more than one segment. broken: its engine's file is not on the website.",
+      "question": "A self-check question. One the build could not make ready (data-quiz-kind notReady) is left out: the build has listed it (quizzesNotReady) and it never gets a Check button. Something is chosen or typed, Check is pressed, and ok is that the page answers in words. broken: the question does not know its own answer, or the site's script is not on the website. Nothing a student did is touched.",
+      "code": "Python or Swift, one item for each language on the page. A Swift program the build could not prepare (no data-runner-wasm) is left out: the build has listed it (swiftCouldNotBePrepared), and the other programs on the page run without it. Run is NEVER pressed (296.5). ok: the site's own worker says it is ready, and for Swift each compiled program can also be fetched and prepared. broken: a file of the engine is not on the website, or the worker stops.",
+      "mathematics": "One item for the page. ok: no formula is KaTeX's own error. broken: one is.",
+      "picture": "A picture kept on the class website, the ones on a sketch's or a simulation's own card left out, so a number counts the teacher's pictures. ok: its file is there. broken: the website answers that it is not. A picture from another website is not judged (253.3).",
+      "video": "A YouTube or Vimeo video (296.6): see `videos`. Any other frame from another website is not judged (253.3)."
+    },
+    "outcomes": {
+      "rule": "For each item: ok, broken or unknown. A refusal that the page or its host STATES is broken. Time running out is NEVER broken: an item still `wait` or `ask` at the limit is unknown, and so is everything on a page that did not arrive, that the website answers with an error, or on which nothing that runs is found (a school network's own page in its place). A page on which the only things found were left out (code.answer, leftOut) is checked and has no problem. notSaid is ok here: a video's host answered and its answer does not settle whether the video is there, so nothing is said about it. An item broken on one try and anything else on the other takes the other's outcome. A page with an unknown item and none broken is a page that could not be checked.",
+      "cases": [
+        {"name": "it works", "tries": ["ok"], "outcome": "ok"},
+        {"name": "broken twice", "tries": ["broken", "broken"], "outcome": "broken"},
+        {"name": "broken, then it works", "tries": ["broken", "ok"], "outcome": "ok"},
+        {"name": "broken, then time ran out", "tries": ["broken", "wait"], "outcome": "unknown"},
+        {"name": "time ran out", "tries": ["wait"], "outcome": "unknown"},
+        {"name": "a host that did not answer", "tries": ["ask"], "outcome": "unknown"},
+        {"name": "a host whose answer does not settle it", "tries": ["notSaid"], "outcome": "ok"}
+      ]
+    },
+    "videos": {
+      "rule": "The host's public address is asked first, the player only when that does not settle it. Only the answer's number is read. Nothing is played. The video's address goes from the teacher's computer to YouTube or Vimeo, as the player on the page already sends it.",
+      "publicAddress": {"youtube": "https://www.youtube.com/oembed?format=json&url={address}", "vimeo": "https://vimeo.com/api/oembed.json?url={address}"},
+      "videoAddress": {"youtube": "https://www.youtube.com/watch?v={id}", "vimeo": "https://vimeo.com/{id}", "vimeoUnlisted": "https://vimeo.com/{id}/{h}, h being the private part in the player's address"},
+      "byNumber": [
+        {"status": 200, "means": "ok"},
+        {"host": "youtube", "status": 404, "means": "broken"},
+        {"host": "vimeo", "status": 404, "means": "askThePlayer"},
+        {"status": 401, "means": "askThePlayer"},
+        {"status": 403, "means": "askThePlayer"},
+        {"status": 429, "means": "askThePlayer"},
+        {"status": 500, "means": "askThePlayer"},
+        {"status": null, "means": "askThePlayer"}
+      ],
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404 or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "playerWordCases": [
+        {"name": "it can be played", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "OK"}, "status": "OK"},
+        {"name": "private", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "This video is private"}, "status": "PRIVATE"},
+        {"name": "private, in French", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "Cette vidéo est privée"}, "status": "PRIVATE"},
+        {"name": "it doubts that a person is asking", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you’re not a bot"}, "status": "LOGIN_REQUIRED"},
+        {"name": "it asks to sign in and gives no reason", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED"}, "status": "LOGIN_REQUIRED"},
+        {"name": "it says nothing", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": null, "status": null}
+      ],
+      "playerWordCasesWhy": "What video-player.js answers as `status` inside a YouTube player whose previewPlayabilityStatus is `says`. The private reasons were read from a real private video on 28 December 2026.",
+      "playerCases": [
+        {"name": "it can be played", "host": "youtube", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
+        {"name": "gone", "host": "youtube", "answered": 200, "status": "ERROR", "video": false, "outcome": "broken"},
+        {"name": "private on YouTube", "host": "youtube", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
+        {"name": "asks to sign in", "host": "youtube", "answered": 200, "status": "LOGIN_REQUIRED", "video": false, "outcome": "notSaid"},
+        {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "wait"},
+        {"name": "Vimeo has it", "host": "vimeo", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
+        {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"},
+        {"name": "private on Vimeo", "host": "vimeo", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
+        {"name": "Vimeo asks for something first", "host": "vimeo", "answered": 200, "status": "LOCKED", "video": false, "outcome": "notSaid"}
+      ],
+      "addressCases": [
+        {
+          "player": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+          "host": "vimeo",
+          "video": "https://vimeo.com/123456789/abcdef1234"
+        },
+        {"player": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=90", "host": "youtube", "video": "https://www.youtube.com/watch?v=WUvTyaaNkzM"},
+        {"player": "https://player.vimeo.com/video/76979871?dnt=1", "host": "vimeo", "video": "https://vimeo.com/76979871"},
+        {"player": "https://www.youtube-nocookie.com/embed/videoseries?list=PLexample0123456789", "host": "youtube", "video": null}
+      ],
+      "addressCasesWhy": "A playlist has no video of its own to ask about: notSaid."
+    },
+    "record": {
+      "path": "<the section's built output>/.website-check.json, beside .problems.json. Written by the APP, whole and in one step, when a check has finished; never by the shared Python, which goes on owning .problems.json. A build leaves it alone, because a preview changes nothing on the website.",
+      "fields": "{version: 1, course, section, deploy (the fragment's name without .json), checkedAt (UTC, ISO 8601), pagesChecked, pagesNotChecked: [places], rows}. A row has the fields of a .problems.json row (sectionProblems.file.fields) with from: check.",
+      "rows": "firstSeen comes from the last check's row with the same id, else checkedAt. The last check's row for a thing that could NOT be judged this time (unknown), and every row of a page that was not judged at all, is kept unchanged with carried true; a sketch that is unknown keeps its lines' rows too. Every other old row goes: Plantoir no longer finds it (296.7).",
+      "identity": "kind|page|number, and for a sketch's line kind|page|number|line, for code kind|page|language, for mathematics kind|page.",
+      "joinedWithTheBuild": "The Problems tab, the sidebar's mark and the band read ONE list: the build's rows, then the check's. alertKey is the build's; with check rows it is <the build's alertKey>+check-<8 characters: the first of the SHA-256 of the check rows' ids, sorted, one to a line>. Answering the band remembers both the joined key and the build's own. The build's changed.new counts only while the build's own alertKey has not been answered, so a check never makes an answered build's problems new again.",
+      "joinCases": [
+        {
+          "name": "no check yet",
+          "build": {"alertKey": "B1", "rows": ["a"], "new": ["a"]},
+          "check": null,
+          "buildAnswered": false,
+          "expect": {"alertKey": "B1", "rows": ["a"], "new": ["a"]}
+        },
+        {
+          "name": "a check that found nothing",
+          "build": {"alertKey": "B1", "rows": ["a"], "new": ["a"]},
+          "check": [],
+          "buildAnswered": false,
+          "expect": {"alertKey": "B1", "rows": ["a"], "new": ["a"]}
+        },
+        {
+          "name": "both found something",
+          "build": {"alertKey": "B1", "rows": ["a"], "new": ["a"]},
+          "check": ["x"],
+          "buildAnswered": false,
+          "expect": {"alertKey": "B1+check-2d711642", "rows": ["a", "x"], "new": ["a"]}
+        },
+        {
+          "name": "the build's were answered before the check",
+          "build": {"alertKey": "B1", "rows": ["a"], "new": ["a"]},
+          "check": ["x"],
+          "buildAnswered": true,
+          "expect": {"alertKey": "B1+check-2d711642", "rows": ["a", "x"], "new": []}
+        }
+      ]
+    },
+    "words": {
+      "note": "Page thirty-eight's words, answered 28 December 2026 (296). The words that page did not have are page forty-one's (`confirmed`).",
+      "menuItem": "Check Website",
+      "title": "Checking {course}-S{section}",
+      "progress": "Checking the website: page {page} of {count}",
+      "done": "Done",
+      "where": "After a deploy: under the website's address, where the deploy is shown. From Section > Check Website: across the top of the section, above its tabs, over a preview too, with the title, the website's address as a link, the progress and Cancel; at the end the result, and Done, which closes it (304.4). For an earlier scheduled deploy: nowhere, only its rows in the Problems tab.",
+      "cancel": "Cancel",
+      "pagesChecked": "{count} pages checked.",
+      "pagesCheckedOne": "1 page checked.",
+      "noProblems": "No problems found.",
+      "problems": "{count} problems found.",
+      "problemsOne": "1 problem found.",
+      "couldNotBeChecked": "{count} pages could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website.",
+      "couldNotBeCheckedOne": "1 page could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website.",
+      "nothingToCheck": "This website has no pages that need checking.",
+      "websiteNotReached": "The website could not be checked. Make sure that you are connected to the internet, then choose Section ▸ Check Website.",
+      "websiteNotReachedMark": "moreSerious (problemMarks)",
+      "python": "Python",
+      "swift": "Swift",
+      "youtube": "YouTube",
+      "vimeo": "Vimeo",
+      "confirmed": "Page forty-one, answered 28 December 2026 (304.1, 304.2, 304.4): every sentence here and in `rows` as drawn there. A page that could not be checked is counted and never named.",
+      "howTheyJoin": "One line: pagesChecked, a space, then noProblems or problems. couldNotBeChecked is a line of its own under it. The count of pages checked leaves out those that could not be. With none checked and some that could not be, only couldNotBeChecked shows.",
+      "summaryCases": [
+        {"checked": 9, "problems": 0, "notChecked": 0, "lines": ["9 pages checked. No problems found."]},
+        {"checked": 9, "problems": 3, "notChecked": 0, "lines": ["9 pages checked. 3 problems found."]},
+        {"checked": 1, "problems": 1, "notChecked": 0, "lines": ["1 page checked. 1 problem found."]},
+        {
+          "checked": 8,
+          "problems": 0,
+          "notChecked": 1,
+          "lines": ["8 pages checked. No problems found.", "1 page could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website."]
+        },
+        {
+          "checked": 0,
+          "problems": 0,
+          "notChecked": 2,
+          "lines": ["2 pages could not be checked. The website may have been slow to answer. To try again, choose Section ▸ Check Website."]
+        },
+        {"checked": 0, "problems": 0, "notChecked": 0, "lines": ["This website has no pages that need checking."]}
+      ]
+    },
+    "rows": {
+      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt. Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), for the Problems tab's next drawing (#1235): no app shows them yet. `detail` is the likely cause and what to do, one after the other. `name` is wording in the page's style, shown to Russell with #1235's words.",
+      "sketchNotOpenOnTheWebsite": {
+        "judged": "sketch",
+        "item": "“{page}”, sketch {number}: it did not open on the website.",
+        "sentence": "A GeoGebra sketch on “{page}” in {course} Section {section} did not open on the website.",
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again.",
+        "name": "Did not open on the website",
+        "place": "{page}, sketch {number}",
+        "whatWentWrong": "A GeoGebra sketch did not open on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the sketch is missing there too, deploy the section again."
+      },
+      "sketchLineNotUnderstood": {
+        "judged": "sketchLine",
+        "item": "“{page}”, sketch {number}, line {line}: GeoGebra did not understand “{text}”.",
+        "sentence": "GeoGebra did not understand a line of a sketch on “{page}” in {course} Section {section}.",
+        "detail": "Correct the line in your notes, then deploy the section again.",
+        "name": "A line GeoGebra did not understand",
+        "place": "{page}, sketch {number}, line {line}",
+        "whatWentWrong": "GeoGebra did not understand “{text}”.",
+        "whatToDo": "Correct the line in your notes, then deploy the section again."
+      },
+      "simulationNotStartedOnTheWebsite": {
+        "judged": "simulation",
+        "item": "“{page}”, simulation {number}: it did not start on the website.",
+        "sentence": "A science simulation on “{page}” in {course} Section {section} did not start on the website.",
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again.",
+        "name": "Did not start on the website",
+        "place": "{page}, simulation {number}",
+        "whatWentWrong": "A science simulation did not start on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the simulation does not start there either, deploy the section again."
+      },
+      "codeNotStartedOnTheWebsite": {
+        "judged": "code",
+        "item": "“{page}”: {language} did not start on the website, so its programs cannot run.",
+        "sentence": "{language} did not start on “{page}” in {course} Section {section}.",
+        "detail": "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again.",
+        "name": "{language} did not start on the website",
+        "place": "{page}",
+        "whatWentWrong": "{language} did not start on the website, so its programs cannot run.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website and press Run. If nothing happens there either, deploy the section again."
+      },
+      "diagramNotDrawnOnTheWebsite": {
+        "judged": "diagram",
+        "item": "“{page}”, diagram {number}: it was not drawn on the website.",
+        "sentence": "A diagram on “{page}” in {course} Section {section} was not drawn on the website.",
+        "detail": "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again.",
+        "name": "Not drawn on the website",
+        "place": "{page}, diagram {number}",
+        "whatWentWrong": "A diagram was not drawn on the website.",
+        "likelyCause": "Part of the page may not have arrived, or the diagram may have a typing mistake.",
+        "whatToDo": "Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."
+      },
+      "graphNotDrawnOnTheWebsite": {
+        "judged": "graph",
+        "item": "“{page}”, graph {number}: it was not drawn on the website.",
+        "sentence": "A graph on “{page}” in {course} Section {section} was not drawn on the website.",
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again.",
+        "name": "Not drawn on the website",
+        "place": "{page}, graph {number}",
+        "whatWentWrong": "A graph was not drawn on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the graph is missing there too, deploy the section again."
+      },
+      "questionNotAnsweredOnTheWebsite": {
+        "judged": "question",
+        "item": "“{page}”, question {number}: it could not be answered on the website.",
+        "sentence": "A self-check question on “{page}” in {course} Section {section} could not be answered on the website.",
+        "detail": "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again.",
+        "name": "Could not be answered on the website",
+        "place": "{page}, question {number}",
+        "whatWentWrong": "A self-check question could not be answered on the website.",
+        "likelyCause": "Part of the page may not have arrived.",
+        "whatToDo": "Open the page on the website. If the question does not work there either, deploy the section again."
+      },
+      "mathematicsNotShownOnTheWebsite": {
+        "judged": "mathematics",
+        "item": "“{page}”: some mathematics did not show properly on the website.",
+        "sentence": "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
+        "detail": "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again.",
+        "name": "Did not show properly on the website",
+        "place": "{page}",
+        "whatWentWrong": "Some mathematics did not show properly on the website.",
+        "likelyCause": "The mathematics may have a typing mistake, or use a command the website does not know.",
+        "whatToDo": "Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."
+      },
+      "pictureMissingOnTheWebsite": {
+        "judged": "picture",
+        "item": "“{page}”, picture {number}: it is missing from the website.",
+        "sentence": "A picture on “{page}” in {course} Section {section} is missing from the website.",
+        "detail": "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again.",
+        "name": "Missing from the website",
+        "place": "{page}, picture {number}",
+        "whatWentWrong": "A picture is missing from the website.",
+        "likelyCause": "The picture may have been moved or renamed.",
+        "whatToDo": "Check that it shows in your notes, then deploy the section again."
+      },
+      "videoNotLoadedOnTheWebsite": {
+        "judged": "video",
+        "item": "“{page}”: the {host} video did not load.",
+        "sentence": "A {host} video on “{page}” in {course} Section {section} did not load.",
+        "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
+        "name": "The {host} video did not load",
+        "place": "{page}",
+        "whatWentWrong": "A {host} video did not load.",
+        "likelyCause": "The video’s owner may have removed it.",
+        "whatToDo": "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+      }
+    },
+    "trail": "One 'website checked' line for each check that finished, was cancelled or could not reach the website: counts and kinds, never a page or an address."
   },
   "unitPlanning": {
     "rule": "A course's unit plans (#707) are a small site of their own, for the teacher and the colleagues they plan with and never for students, written by an outside assistant through the `plantoir-unit-planning` skill (agentGuidance below) into `folder`, one sub-folder per unit, laid out as siteLayout says. The app never writes a plan's pages; it keeps assets/ the app's own (tab.assetsMirror). It READS each unit's plan.json (planFile) to name the plans in a Revise door's opening message (app-rules.json -> outsideAgents.greetingUnitPlans), and to know which plans the course page's Planning tab offers (tab, #708). Sharing (#709) is its sub-key share.",
@@ -68829,22 +69499,23 @@
         "why": "Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), approved word for word: the Mac says \"because this Mac's disk is full\", Windows \"your PC's disk\", as the contract's other Windows sentences do. The determiner differs, so the placeholder carries determiner and noun together (not the machine placeholder of specialNames.platformWording, which is the bare noun; this note does not quote it, because every string carrying it must be a sentence listed in its usedIn)."
       },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
-      "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
+      "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. The old website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can’t bring it back.",
       "undoRollOverNewWebsiteAlsoDeleted": {
-        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it.",
-        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a): a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
+        "github_pages": "Its repository on GitHub will be deleted too, with anything you added to it. Its pages may stay visible for up to 10 minutes.",
+        "why": "Ruling 304.8 of 2026-12-28 (page forty-one, 8a), its last sentence ruling 313.15 of 2026-12-30: a last paragraph of its own under undoRollOverNewWebsiteMessage, only when the new website's record is a GitHub Pages one, because Delete Website there deletes the whole repository (githubPages.undoDeploy.removingTheWebsite). Netlify and Cloudflare have no such paragraph. Title, buttons and the caution sign are the same."
       },
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
-      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
-      "undoRollOverNewWebsiteNotDeletedMessage": "{host} didn't answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.",
+      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn’t deleted.",
+      "undoRollOverNewWebsiteNotDeletedMessage": "{host} didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.",
+      "undoRollOverNewWebsiteNotDeletedMessageOnGitHub": "GitHub didn’t answer, so the website you deployed for Section {section} is still online. Check your internet connection.\n\nTo delete it yourself, open GitHub and delete the repository “{repository}”.",
       "undoRollOverNewWebsiteTryAgainButton": "Try Again",
       "undoRollOverNewWebsiteNotDeletedHost": {
         "placeholder": "{host}",
         "netlify": "Netlify",
         "cloudflare_pages": "Cloudflare",
         "github_pages": "GitHub",
-        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
+        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). GitHub's text is its own, undoRollOverNewWebsiteNotDeletedMessageOnGitHub (ruling 313.14 of 2026-12-30): it names the section's own repository, {repository}, without the account in front. One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
       }
     },
     "deployStep": {
@@ -72446,7 +73117,7 @@
       "sheetExplanationShown": "Three paragraphs, in this order, above the steps.",
       "sheetSteps": [
         "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
-        "Under “Repository access”, choose “All repositories”.",
+        "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, and GitHub lets a token make repositories only with this choice.",
         "Choose “Generate token”.",
         "Copy the long code GitHub shows you before you leave that page.",
         "Paste it below."
@@ -72680,7 +73351,7 @@
       "done": "✅ Deploy complete."
     },
     "failures": {
-      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
+      "note": "What a deploy prints when it cannot be done, in the shape of the others': the first line starts with ❌ and is what went wrong, then the likely cause, then what to do: three lines, which the apps show as three short paragraphs (ruling 304.5; the ten rarer ones, 313.12; tokenCannotDoThis, 313.13). \"This computer may be offline\" is shown as This Mac or This PC, which each app puts in itself. GitHub's own answer follows as ' Details: ...', which the apps leave under Show Details. Exit 1. The apps lift the lines as they do the others' (app-rules.json -> failureExplanations). Nothing on GitHub has changed after any of them except sentButNotUp, neverCameUp and couldNotPutItUp: a website that is already there is turned on, if it has to be, BEFORE it is replaced, so only a first deploy can stop between the two.",
       "tokenMissing": {
         "lines": [
           "❌ No GitHub token was given to this deploy, so nothing was deployed.",
@@ -72698,13 +73369,13 @@
       "tokenCannotDoThis": {
         "lines": [
           "❌ Your GitHub token is not allowed to make or change this section’s website, so nothing was deployed.",
-          "   “All repositories” was probably not chosen when the token was made.",
-          "   In Settings ▸ Deploying, choose Change Token… and choose “All repositories” this time. Then choose Deploy again."
+          "   “All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.",
+          "   In Settings ▸ Deploying, choose Change Token… and open GitHub’s form with the link there. Choose “All repositories”. Then choose Deploy again."
         ]
       },
       "anotherAccount": {
         "lines": [
-          "❌ This section's website belongs to the GitHub account {owner}, so nothing was deployed.",
+          "❌ This section’s website belongs to the GitHub account {owner}, so nothing was deployed.",
           "   Your token is for another GitHub account, {account}.",
           "   Sign in to GitHub as {owner}. In Settings ▸ Deploying, choose Change Token… and follow the steps. Then choose Deploy again."
         ]
@@ -72755,7 +73426,7 @@
       },
       "changedMeanwhile": {
         "lines": [
-          "❌ This section's website was changed while this deploy was running, so nothing was deployed.",
+          "❌ This section’s website was changed while this deploy was running, so nothing was deployed.",
           "   Another deploy of this section, perhaps from another computer, probably finished first.",
           "   Choose Deploy again to put this version up instead."
         ]
@@ -72769,7 +73440,7 @@
       },
       "sentButNotUp": {
         "lines": [
-          "❌ This section's files are on GitHub, but the website could not be put up.",
+          "❌ This section’s files are on GitHub, but the website could not be put up.",
           "   GitHub may not have answered, or your token may not be allowed to do this.",
           "   Choose Deploy again. If it happens again, go to Settings ▸ Deploying, choose Change Token… and follow the steps."
         ]
@@ -72785,23 +73456,11 @@
         "lines": [
           "❌ The earlier website Plantoir kept on this computer is no longer whole, so nothing was changed.",
           "   Some of its files were probably deleted or changed outside Plantoir.",
-          "   Change the section's pages to what you want students to see, then choose Deploy."
+          "   Change the section’s pages to what you want students to see, then choose Deploy."
         ]
       }
     },
-    "failuresNotYetConfirmed": [
-      "tokenMissing",
-      "anotherAccount",
-      "fileTooLarge",
-      "websiteTooLarge",
-      "tooManyRequests",
-      "didNotTakeIt",
-      "changedMeanwhile",
-      "couldNotPutItUp",
-      "sentButNotUp",
-      "keptCopyGone"
-    ],
-    "failuresNotYetConfirmedWhy": "The owner has seen and approved the other four (page forty-one, 5a). These ten follow the same three parts, and their words go to him on a later page. nameTaken is in neither list: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
+    "failuresNote": "nameTaken is hardly ever printed: a deploy asks instead (nameTaken beside this), and only --put-back-version and --one-page still print it, which nobody is there to answer.",
     "nameTaken": {
       "rule": "Ruling 304.7 (page forty-one, 7c). When a deploy is about to make a section's repository and the account already has one of that name, deploy.py asks for another name, with the next one filled in, as it does for a name taken on Netlify. It asks again while the answer is taken too. The repository that is there is never touched. The same question is asked when the name in the section's own record now belongs to another repository. What is made is recorded, so a section is asked once.",
       "suggested": "The name that was taken, then -2, then -3 and so on (cases), at most 58 characters. A name the teacher typed that is taken too starts again from that name at -2.",
@@ -72893,9 +73552,8 @@
     "notOnThePage": [
       "words.caption for New Course is the page's Course Settings line",
       "progress: every line but waiting (page forty-one, 5a)",
-      "the ten failures in failuresNotYetConfirmed, and failures.nameTaken",
-      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled",
-      "undoDeploy.exitCodes 5 has no approved sentence of its own"
+      "failures.nameTaken",
+      "nameTaken.sheet.steps, nameTaken.question and nameTaken.cancelled"
     ]
   }
 }

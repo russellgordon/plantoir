@@ -26,47 +26,11 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `deploy` | Take a deploy back | On Cloudflare Pages, a page | open: Cloudflare may still show a page that Undo Deploy took away; contract undo.deployStep.afterEffect | 7 |
 | `undo` | Take back a deploy | Cloudflare Pages or Netlify. Plantoir |  | 5 |
 
-## #801
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `plan-a-unit` | opening | The Planning tab shows only |  | 4 |
-
-## #824
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `share-plan` | Stop a share that is still running | While the plans are being |  | 4 |
-
-## #836
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `schedule-deploy` | What happens at the time | The deploy runs whether Plantoir | a scheduled deploy's longer first run is being built; flagged, not described | 7 |
-
-## #848
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `share-plan` | Share the plans | Press Share Unit Plans. |  | 4 |
-
 ## #859
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `handouts-with-assistant` | opening | An outside assistant can make |  | 4 |
-
-## #884
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `assistants` | The three Plantoir works with | Plantoir works with three, and |  | 4 |
-| `copilot` | opening | GitHub Copilot is one of |  | 4 |
-| `plan-a-unit` | Start a plan | Press a button under it: |  | 4 |
-| `revise-with` | opening | Revise With opens an outside |  | 4 |
-| `set-up-assistant` | Before you start | GitHub Copilot. GitHub's page says |  | 4 |
-| `share-plan` | Before you start | The Planning tab. The share |  | 4 |
-| `share-plan` | If it does not work | The course has no Planning |  | 4 |
 
 ## #896
 
@@ -95,7 +59,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
-| `cloudflare` | Add your token | In the same part of | batch/win-3d-5; ruling 209.24B: the button is Save | 7 |
 | `deploy-tokens` | opening, and every part of the page | A token is what lets | batch/win-3d-5: Token row, Add Token…, Save, no token asked at a deploy | 7 |
 | `netlify` | Add your Netlify token | A token lets Plantoir deploy | batch/win-3d-5 | 7 |
 
@@ -133,27 +96,12 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `unit-word` | If it does not work | A page could not be | ruling 211.19B: no sync service named | 211 |
 | `problems` | If it does not work | The row says the problem | ruling 211.26B: fixed on the page; the token follows the contract | 211 |
 
-## #1014
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
-| `reference-groups` | Rename a group | Pressing Return with the group selected | ruling 213.8, F2 on Windows; written on `issue/213-ab-group-keys` (2026-12-24): read it when the branch merges | 211 |
-| `reference-groups` | Remove a group | In the sidebar, select the group. | ruling 213.9, the − button and the Delete key; written on `issue/213-ab-group-keys` (2026-12-24): read it when the branch merges | 211 |
-
 ## #1060
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `media` | A student can open a picture larger | A screen reader names the |  | 3 |
 | `media` | (not written yet) | (not written yet) | ruling 213.12: a screen reader says the words you typed, or the file's name, for a sound file or a PDF; write it when the code merges | 211 |
-
-## #1063
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `backups` | The limit on backups | You choose one limit, and |  | 2 |
-| `backups` | What Plantoir keeps | Backups also have a limit |  | 2 |
 
 ## #1070
 
@@ -166,12 +114,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `new-course` | Starting Content | A code that has curriculum | as it is today; #1070's choice of how curriculum connections look is not yet in the sheet, and is not written | 6 |
 | `second-curriculum` | Link lessons to the new expectations | The course's setting for how |  | 6 |
 
-## #1087
-
-| Page | Heading | The paragraph opens | Note | Batch |
-|---|---|---|---|---|
-| `share-plan` | If the plans may still be open | Sometimes Plantoir cannot confirm that |  | 4 |
-
 ## #1089
 
 | Page | Heading | The paragraph opens | Note | Batch |
@@ -182,10 +124,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
-| `cloudflare` | Add your token | In the same part of | batch/win-3d-5; ruling 209.24B: the button is Save | 7 |
-| `cloudflare` | Check where the course deploys | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
-| `cloudflare` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5, with ruling 209.2 | 7 |
-| `cloudflare` | opening | Cloudflare needs two things from | batch/win-3d-5 | 7 |
 | `deploy-failed` | A token that was refused | A service refuses a token | batch/win-3d-5 | 7 |
 | `deploy-failed` | Deploy is greyed | Look first for a banner | batch/win-3d-5, with ruling 209.2 | 7 |
 | `deploy-failed` | Read the sentence in the section's window | The service refused your saved | batch/win-3d-5, contract deployTokens.partWay | 7 |
@@ -196,9 +134,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `netlify` | Choose Netlify for the course | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
 | `netlify` | Deploy for the first time | The questions always come in | batch/win-3d-5: no token question at a deploy | 7 |
 | `netlify` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5 | 7 |
-| `schedule-deploy` | If it does not work | A sentence takes the place | batch/win-3d-5: a missing account or token refuses the schedule | 7 |
-| `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
-| `share-plan` | Before you start | Your Cloudflare Account ID. Choose |  | 4 |
 
 ## #1154
 
@@ -218,11 +153,8 @@ Read against `int/73-fourteenth-window` on 2026-12-24. None of these features is
 
 | Page | Waits on | What was looked for |
 |---|---|---|
-| `tips` | #851 | no tips switch in Settings, and no Show Tips Again in the Help menu |
-| `github-pages` | #669 | the places a course deploys to are Cloudflare Pages, Netlify and a folder |
-| `music-notation` | #679 | nothing in `scripts/` or `patches/` draws or plays notation |
 | `circuits` | #487 | nothing in `scripts/` or `patches/` draws a circuit |
-| `subject-music` | #852, #679 | `support/example_content` has no Music course |
+| `subject-music` | #852 | `support/example_content` has no Music course |
 
 ## Words that wait for the owner
 
@@ -231,7 +163,7 @@ Not written in Help. Write each when he has ruled its words.
 | Page | Where | What waits |
 |---|---|---|
 | `backups` | Restore one section | the sentence about the folder kept after one section is restored (#1162; the note `mac-app/notes/211-e-restore.md`, "Set aside") |
-| `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); the row's own sentences, beyond file not found and a kind that is not STL or GLB (`modelFences.words.reasons`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
+| `models-3d` | What students see; If it does not work | what the page says while a model opens, when it cannot be opened, and when a browser cannot show one (`modelFences.words.site`: `loading`, `couldNotOpen`, `cannotDraw`); a model in a quiz's choice (`quizCallouts`, `modelInAChoice`) (#691) |
 | `models-3d` | If it does not work | an STL that opens lying on its side: there is no setting to stand it up (#691) |
 
 ## Named by the reviews, with no paragraph flagged
@@ -243,5 +175,3 @@ issue merges.
 | Issue | Pages |
 |---|---|
 | #763 | `later-classes`, `publish-pages`, `publish-and-deploy` |
-| #884 | `copilot` (the whole page, on Windows) |
-| #1014 | `right-click-menus` (the whole page, on Windows) |

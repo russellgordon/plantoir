@@ -147,9 +147,9 @@ public class SectionProblemsContractTests
         var all = Section()["kinds"]!.AsArray();
         var heldKinds = HeldKinds();
         var kinds = all.Where(k => !heldKinds.Contains(k!["kind"]!.ToString())).ToList();
-        // Nineteen kinds this app has, whatever is held: a held kind cannot
-        // take a real one's place in the count.
-        Assert.Equal(19, kinds.Count);
+        // Twenty-nine kinds this app has (ten of them the website check's,
+        // #1233), whatever is held: a held kind cannot take a real one's place in the count.
+        Assert.Equal(29, kinds.Count);
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["label"]!.ToString()),
                      SectionProblemsWording.KindLabels.ToDictionary(p => p.Key, p => p.Value));
         Assert.Equal(kinds.ToDictionary(k => k!["kind"]!.ToString(), k => k!["scope"]!.ToString()),

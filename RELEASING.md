@@ -981,6 +981,22 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    curl -sI https://github.com/russellgordon/plantoir/releases/latest | grep -i ^location   # still the last version
    ```
 
+   **The sounds a tune plays have the same two copies (#679, ruling 305.9),
+   and the GitHub one is made (2026-12-30: pre-release
+   `mirror-fluid-r3-gm-cbd6b6f6d1af`, 129 files); plantoir.app's is NOT yet.** A build asks `contracts/toolchain.json`
+   → `fluidR3Sounds` → `bases` in order: the sound set's own page on GitHub,
+   plantoir.app, then a release of this repository. Until the copies are there
+   those two answer 404 and are passed over; a teacher loses nothing the first
+   address gives. Before the first release with music (129 files, 319,286,148
+   bytes; their licence, CC BY 3.0 US, allows the copies with credit):
+
+   - plantoir.app: check that the site's host has room for them, then add
+     `"sounds": true` to `site.json` → `mirror`. `build.py` then fills,
+     refuses and verifies them as it does GeoGebra's bundle.
+   - GitHub: with the files in the mirror cache, make the release
+     `mirror-fluid-r3-gm-cbd6b6f6d1af` with the options above and attach every
+     `*-mp3.js`; read one back through its address and compare its SHA-256.
+
 ## The update feed (macOS)
 
 Since #204 a released Plantoir on a Mac asks

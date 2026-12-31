@@ -83,6 +83,8 @@ public static class SubjectMenuRules
         /// <summary>Section ▸ Change Deploy Time… (#525): the Schedule Deploy dialog, already holding the time that was set. Live only while a deploy is scheduled.</summary>
         ChangeDeployTime,
         CancelScheduledDeploy,
+        /// <summary>Section ▸ Check Website (#1233): whether what runs on the deployed website's pages works.</summary>
+        CheckWebsite,
         GetReadyForTheStartOfTheYear,
         PublishPagesLinksLeadTo,
         SectionReviseWithClaude,
@@ -171,6 +173,10 @@ public static class SubjectMenuRules
         public bool DeployedFolderReady { get; init; }
         /// <summary>This app is showing the selected section's deployed folder in the browser (#889).</summary>
         public bool DeployedFolderShown { get; init; }
+        /// <summary>The selected section has a website on Netlify or Cloudflare Pages whose address is known (<c>websiteCheck.website</c>, #1233).</summary>
+        public bool HasWebsiteToCheck { get; init; }
+        /// <summary>That website is being checked now (#1233).</summary>
+        public bool WebsiteCheckIsRunning { get; init; }
         public bool CanGoBack { get; init; }
         public bool CanGoForward { get; init; }
         /// <summary>The selected group's kind; none on every other row.</summary>
@@ -320,6 +326,8 @@ public static class SubjectMenuRules
                 enabled.Add(Item.ChangeDeployTime);
                 enabled.Add(Item.CancelScheduledDeploy);
             }
+            if (isLive && situation.HasWebsiteToCheck && !situation.WebsiteCheckIsRunning && !situation.SectionDeploying)
+                enabled.Add(Item.CheckWebsite);
             // Get Ready and the links checklist wait for a deploy
             // and for a Rename folder of the course (#1067).
             if (isLive && !StartOfYearGroupWaits(situation))

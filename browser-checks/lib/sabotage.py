@@ -694,6 +694,14 @@ def music_sound_missing(site: Path) -> str:
     return "static/abcjs/sounds/flute-mp3/ taken out"
 
 
+def music_percussion_missing(site: Path) -> str:
+    folder = site / "static" / "abcjs" / "sounds" / "woodblock-mp3"
+    if not folder.is_dir():
+        raise SystemExit("sabotage: the site carries no static/abcjs/sounds/woodblock-mp3/")
+    shutil.rmtree(folder)
+    return "static/abcjs/sounds/woodblock-mp3/ taken out"
+
+
 def model_viewer(site: Path) -> str:
     folder = site / "static" / "three"
     if not folder.is_dir():
@@ -713,6 +721,10 @@ document.addEventListener("click", (event) => {
     return "every press of the buttons under a model stopped"
 
 
+def model_reset(site: Path) -> str:
+    return change_three(site, VIEWER, "    reset() {\n      standAt(spec.view)\n", "    reset() {\n", "Reset does nothing")
+
+
 def model_paper(site: Path) -> str:
     add_style(site, "Models", "@media print { .pl-figure.pl-model .pl-model-print { display: none !important; } }")
     return "the picture of an open model hidden on paper"
@@ -728,6 +740,79 @@ def model_download(site: Path) -> str:
         raise SystemExit(f"sabotage: the Models page has {count} links the router leaves alone, not its 1")
     path.write_text(changed, encoding="utf-8")
     return "the download link's data-router-ignore taken out"
+
+
+def change_three(site: Path, name: str, old: str, new: str, said: str) -> str:
+    """One exact change in a file of the site's own static/three/ (#1237): the
+    line must be there exactly once, or three.js or the viewer has changed and
+    the sabotage has to be read again."""
+    path = site / "static" / "three" / name
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) != 1:
+        raise SystemExit(f"sabotage: {name} has {text.count(old)} of {old!r}, not its 1")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return said
+
+
+ORBIT = "OrbitControls.js"
+VIEWER = "plantoir-viewer.js"
+# What a mouse button that turns does: with one of the three keys, it moves.
+KEYS_THAT_MOVE = """case MOUSE.ROTATE:
+
+			if ( event.ctrlKey || event.metaKey || event.shiftKey ) {"""
+
+
+def without_key(site: Path, asked: str, word: str) -> str:
+    left = " || ".join(one for one in ("event.ctrlKey", "event.metaKey", "event.shiftKey") if one != asked)
+    changed = KEYS_THAT_MOVE.replace("event.ctrlKey || event.metaKey || event.shiftKey", left)
+    return change_three(site, ORBIT, KEYS_THAT_MOVE, changed, f"{word} no longer counts in a drag")
+
+
+def model_turn(site: Path) -> str:
+    # The drag's own handler, not the button: with a key held it still moves.
+    return change_three(site, ORBIT, "this.enableRotate = true;", "this.enableRotate = false;", "turning by hand switched off")
+
+
+def model_zoom(site: Path) -> str:
+    return change_three(site, ORBIT, "this.zoomSpeed = 1.0;", "this.zoomSpeed = 0;", "zooming by hand does nothing")
+
+
+def model_zoom_ends(site: Path) -> str:
+    change_three(site, VIEWER, "controls.minDistance = fits * NEAREST", "controls.minDistance = 0", "")
+    return change_three(site, VIEWER, "controls.maxDistance = fits * FARTHEST", "controls.maxDistance = Infinity",
+                        "the nearest and the farthest taken out")
+
+
+def model_wheel(site: Path) -> str:
+    return change_three(site, VIEWER, "if (!event.ctrlKey) event.stopImmediatePropagation()", "", "every wheel given to the model")
+
+
+def model_move_right(site: Path) -> str:
+    return change_three(site, ORBIT, "RIGHT: MOUSE.PAN }", "RIGHT: null }", "the right button does nothing")
+
+
+def model_move_shift(site: Path) -> str:
+    return without_key(site, "event.shiftKey", "Shift")
+
+
+def model_move_control(site: Path) -> str:
+    return without_key(site, "event.ctrlKey", "Control")
+
+
+def model_move_command(site: Path) -> str:
+    return without_key(site, "event.metaKey", "Command")
+
+
+def model_moved_reset(site: Path) -> str:
+    return change_three(site, VIEWER, "    controls.target.set(0, 0, 0)\n", "", "Reset leaves the middle where it was dragged")
+
+
+def model_one_finger(site: Path) -> str:
+    return change_three(site, ORBIT, "ONE: TOUCH.ROTATE", "ONE: null", "one finger does nothing")
+
+
+def model_two_fingers(site: Path) -> str:
+    return change_three(site, ORBIT, "TWO: TOUCH.DOLLY_PAN", "TWO: null", "two fingers do nothing")
 
 
 def cold_visit(site: Path) -> str:
@@ -755,8 +840,20 @@ DOERS = {
     "geogebra file": geogebra_file,
     "model viewer": model_viewer,
     "model stuck": model_stuck,
+    "model reset": model_reset,
     "model paper": model_paper,
     "model download": model_download,
+    "model turn": model_turn,
+    "model zoom": model_zoom,
+    "model zoom ends": model_zoom_ends,
+    "model wheel": model_wheel,
+    "model move right": model_move_right,
+    "model move Shift": model_move_shift,
+    "model move Control": model_move_control,
+    "model move Command": model_move_command,
+    "model moved reset": model_moved_reset,
+    "model one finger": model_one_finger,
+    "model two fingers": model_two_fingers,
     "geogebra dialog": geogebra_dialog,
     "geogebra keys": geogebra_keys,
     "geogebra reset": geogebra_reset,
@@ -805,6 +902,7 @@ DOERS = {
     "music long line": music_long_line,
     "music engine": music_engine,
     "music sound missing": music_sound_missing,
+    "music percussion missing": music_percussion_missing,
     "cold visit": cold_visit,
     "embeds refused": embeds_refused,
     "own host off its pin": own_host_off_its_pin,

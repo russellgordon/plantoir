@@ -28,6 +28,10 @@ final class AssistAgent {
         /// of the conversation, which is why the line stays one line.
         var detail: String? = nil
 
+        /// The pages a publish or a hide changed, listed under the line; none
+        /// when the line names the one page (#1001, ruling 304.11).
+        var changedPages: [AssistChangedPages.Row] = []
+
         enum Speaker: Equatable {
             case teacher
             case assistant
@@ -1701,7 +1705,8 @@ final class AssistAgent {
             entries.append(Entry(
                 speaker: .toolResult(name: call.function.name),
                 text: outcome.summary,
-                detail: outcome.teacherDetail
+                detail: outcome.teacherDetail,
+                changedPages: outcome.changedPages?.rowsToShow ?? []
             ))
         }
         messages.append(AssistMessage.toolResult(

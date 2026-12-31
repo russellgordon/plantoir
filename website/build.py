@@ -485,9 +485,26 @@ MACHINERY = re.compile(
     r"models?|sparkle|appcast|feeds?|pyodide|webassembly|wasm|workers?)\b",
     re.IGNORECASE,
 )
-# Exact phrases a page needs although they contain a word above. Empty today;
-# add a phrase here, with the reason, rather than loosening the pattern.
-MACHINERY_ALLOWED: list[str] = []
+# Exact phrases a page needs although they contain a word above. Add a phrase
+# here, with the reason, rather than loosening the pattern.
+MACHINERY_ALLOWED: list[str] = [
+    # A 3D model students turn on a class website (#691): the feature's own
+    # name in the app and in Help, never a language model.
+    "3D model",
+    # The name of the button students press to open one (help/pages/models-3d.md).
+    "Open the model",
+]
+
+
+# A phrase that holds a word from Help's banned list and is not a marketing
+# tell. It is blanked before the tone patterns run; add a phrase here, with
+# the reason, rather than loosening a pattern.
+TONE_ALLOWED: list[str] = [
+    # The name mathematics teachers use for the line a scatter plot takes
+    # (ruling 318.10; help/tone.json exempts the same phrase for Help). It
+    # praises nothing.
+    "line of best fit",
+]
 
 
 def blank_out(text: str, pattern: str, flags: int = 0) -> str:
@@ -569,6 +586,8 @@ def tone_problems(name: str, body: str, first_line: int = 1, patterns=None) -> l
     code are not read: they are what a teacher types, not the site's voice."""
     patterns = tone_patterns() if patterns is None else patterns
     text = readable_text(blank_out(body, r"<pre\b.*?</pre>", re.DOTALL))
+    for phrase in TONE_ALLOWED:
+        text = text.replace(phrase, " " * len(phrase))
     problems: list[str] = []
     for pattern, why in patterns:
         for match in pattern.finditer(text):

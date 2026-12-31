@@ -1,5 +1,5 @@
-// What the owner allowed the rendered check to leave out (ruling 288, #893,
-// #917), and that it leaves out nothing else (lib/allowed_by_ruling.mjs with
+// What the owner allowed the rendered check to leave out (rulings 288 and
+// 313.17, #893, #917), and that it leaves out nothing else (lib/allowed_by_ruling.mjs with
 // the real list in rendered_rows.json). No browser, no network:
 //
 //   node browser-checks/lib/test_allowed_by_ruling.mjs
@@ -29,7 +29,7 @@ function leftOut(where) {
   for (const one of ROWS.sabotages) if (allowedSkip(SKIPS, { ...where, kind: "sabotages", name: one.name })) names.push("sabotage " + one.name)
   return names.sort()
 }
-const ON_THE_PC = ["row music play", "row phet", "sabotage music engine", "sabotage music sound missing", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
+const ON_THE_PC = ["row music play", "row phet", "sabotage music engine", "sabotage music percussion missing", "sabotage music sound missing", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
 
 expect("in WebKit on a PC exactly the things ruled on are left out", JSON.stringify(leftOut(onThePC)) === JSON.stringify(ON_THE_PC), leftOut(onThePC).join(", "))
 expect("in Edge on a PC nothing is left out", leftOut({ ...onThePC, engine: "chromium" }).length === 0)
@@ -39,9 +39,9 @@ expect("in WebKit on a PC with no Edge beside it nothing is left out: Edge is wh
 
 const phet = allowedSkip(SKIPS, { ...onThePC, kind: "rows", name: "phet" })
 expect("a skip says it is one, by which ruling, and who checks it instead", /^skipped, allowed by ruling 288\.1: .*Edge/.test(skipWords(phet)), skipWords(phet))
-// Music is the director's reading of 288.1, not the owner's word: every line says so.
+// Music has a ruling of its own, 313.17, which extends 288.1: every line names it.
 const music = allowedSkip(SKIPS, { ...onThePC, kind: "rows", name: "music play" })
-expect("the music skip says whose reading it is, that the owner has not spoken, why, and who plays the tune instead", /^skipped, allowed by ruling 288\.1: the director's reading of that ruling for music, awaiting the owner's word: .*cannot play sound; Edge plays it on a PC, and Safari's engine on a Mac$/.test(skipWords(music)), skipWords(music))
+expect("the music skip names its ruling, why, and who plays the tune instead", /^skipped, allowed by ruling 313\.17: a tune is not played .*cannot play sound; Edge plays it on a PC, and Safari's engine on a Mac$/.test(skipWords(music)), skipWords(music))
 for (const entry of SKIPS) {
   for (const name of entry.rows) expect(`the row ${name} is a real one`, ROWS.rows.some((row) => row.name === name))
   for (const name of entry.sabotages) {
@@ -87,7 +87,7 @@ const words = setAsideWords(three)
 expect("what is set aside is said once, with its count, its words and its ruling", words.length === 1 && words[0].includes("2 line(s)") && words[0].includes(UNLOAD) && words[0].endsWith("allowed by ruling 288.3"), words.join(" | "))
 expect("nothing set aside says nothing", setAsideWords(new Map()).length === 0)
 
-expect("only ruling 288's parts are in the list, 288.1 twice (simulations, and music as the director reads it)", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.1,288.2,288.3")
+expect("only ruling 288's parts and 313.17 (music) are in the list", [...SKIPS, ...LINES].map((one) => one.ruling).sort().join(",") === "288.1,288.2,288.3,313.17")
 
 console.log(failures === 0 ? "DONE: every case passed" : `DONE: ${failures} case(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

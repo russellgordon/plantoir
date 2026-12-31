@@ -23,6 +23,7 @@ public static class DialogHelpPages
     public static readonly DialogHelpPage Cloudflare = new("cloudflare",
         "sheet: CredentialRequestSheet (cloudflareToken)", "sheet: CredentialRequestSheet (cloudflareAccountID)");
     public static readonly DialogHelpPage Netlify = new("netlify", "sheet: CredentialRequestSheet (netlifyToken)");
+    public static readonly DialogHelpPage GitHubPages = new("github-pages", "sheet: CredentialRequestSheet (githubToken)");
     public static readonly DialogHelpPage SiteAddress = new("site-address",
         "sheet: CredentialRequestSheet (teacherSurname)", "sheet: CredentialRequestSheet (siteName)",
         "sheet: CredentialRequestSheet (siteNameConflict)", "sheet: CredentialRequestSheet (repositoryNameConflict)");
@@ -100,6 +101,7 @@ public static class DialogHelpPages
     {
         "cloudflareToken" or "cloudflareAccountID" => Cloudflare,
         "netlifyToken" => Netlify,
+        "githubToken" => GitHubPages,
         "teacherSurname" or "siteName" or "siteNameConflict" or "repositoryNameConflict" => SiteAddress,
         _ => null,
     };

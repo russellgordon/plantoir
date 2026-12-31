@@ -82,6 +82,23 @@ final class KeyedAnswerLinesTests: XCTestCase {
          "Nothing was published or hidden, so students see no change until you deploy."),
         ("askBeforeGoingAhead",
          "Nothing has been changed. Show this to the teacher and ask before going ahead."),
+        // Rulings 304.9 and 304.11, and Restore Section.
+        ("noSuchSection", " has no Section "),
+        ("alreadyPointsAt", " already points at "),
+        ("expectationsAlreadyThere", "Already there, left alone: "),
+        ("addedExpectations", nil),
+        ("createdClassPages", " class pages in "),
+        ("noPageCalled", " is called “"),
+        ("pagesArePublished", nil),
+        ("publishedThePage", nil),
+        ("thePageIsNowHidden", " is now hidden."),
+        ("sectionRestoreNothingToPutBack",
+         "This conversation hasn't changed anything yet, so there is nothing to put back."),
+        ("sectionRestoreNoWorkingFolder", "Plantoir cannot find the working folder these courses live in."),
+        ("sectionRestoreBannerTitle", "This conversation has changed Section "),
+        ("sectionRestoreBannerDetail", "A copy from before it started is saved."),
+        ("sectionRestoreDone", " back to how it was when this conversation started."),
+        ("sectionRestoreEditUndoTakesItBack", "To take this back, choose Edit > Undo."),
     ]
 
     // MARK: - Functions

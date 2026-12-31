@@ -25,7 +25,6 @@ keywords:
 - stopped as soon as it started
 - school account
 - handout
-windowsNeedsNoRun: The one Mac run left is about Homebrew, which a PC does not have.
 description: What is particular to GitHub Copilot when you open it from Plantoir. It asks before each command, and Plantoir uses only GitHub's own program.
 ---
 GitHub Copilot is one of the three outside assistants Plantoir works with. Plantoir opens GitHub Copilot's command-line tool, which runs in a terminal window. This page says what is particular to it.
@@ -81,9 +80,18 @@ One case is known on a Mac. Homebrew has two packages that install a program nam
 
 - **The GitHub Copilot item is greyed, or missing from a right-click menu.** GitHub's program was not found on this {{machine}}. To have Plantoir set it up, see [Set up an assistant's command-line tool](page:set-up-assistant). If you installed a program yourself, check that it is GitHub's own.
 - **You have only now installed it.** Plantoir looks again each time you come back to it from another app. A program installed a moment ago can be chosen without quitting Plantoir.
+{{mac}}
 - **The window says that GitHub Copilot stopped.** It reads:
   {{say:app-rules#outsideAgents.agents[2].stoppedAtOnce.sentence ~ GitHub Copilot stopped as soon}}
   To open it on its own, start GitHub Copilot yourself, outside Plantoir.
 - **An alert titled {{control:outsideAssistantGitHubCopilotDidNotOpenTitle}} appears.** Plantoir could not start the session. If GitHub Copilot was updated or moved recently, quitting Plantoir and opening it again may be enough.
+{{/mac}}
+
+{{windows}}
+- **An alert titled {{control:outsideAssistantGitHubCopilotDidNotOpenTitle}} appears.** Read the sentence under the title. It may say:
+  {{say:app-rules#outsideAgents.agents[2].stoppedAtOnce.sentence ~ GitHub Copilot stopped as soon}}
+  To open it on its own, start GitHub Copilot yourself, outside Plantoir. If the alert says instead that Plantoir could not start the session, quitting Plantoir and opening it again may be enough.
+{{/windows}}
+
 - **The session opens, but GitHub Copilot cannot use Plantoir.** There are three known causes. A school account's administrator may not have turned on GitHub Copilot's command-line tool. A school's policy may stop it from working with other programs. Or you once turned Plantoir off inside GitHub Copilot, and it has stayed off. For the first two, ask the person who manages your school's GitHub account. For the third, turn Plantoir on again inside GitHub Copilot.
 - **Your account does not include GitHub Copilot.** GitHub decides what an account includes. [Apply for GitHub's education benefits](page:github-education) reports what GitHub's pages say about teachers.

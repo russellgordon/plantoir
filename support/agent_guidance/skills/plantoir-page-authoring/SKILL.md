@@ -807,6 +807,14 @@ download: true
   `picture:` names a picture shown until the model is opened, and on paper.
 - After a file's name in `![[...]]`, a number is the height and words are
   the description. A model named that way cannot stand in a table.
+- **Supports for 3D printing.** One file is one model: a separate file of
+  only the supports is not needed, and Plantoir does not look for one. It
+  neither makes supports nor finds them; that is the slicer's job. A file
+  saved with supports in it is shown as it is, supports and all. To teach
+  supports, use a picture of the slicer, or two ordinary models, the clean
+  one and one exported with its supports (PrusaSlicer can export that as
+  STL): `![[bracket.stl|The bracket.]]`, then
+  `![[bracket-with-supports.stl|The bracket with its supports.]]`.
 - In a self-check question, put a model in the question or in the
   explanation, never inside a choice.
 - What cannot be shown stays a block of text, and is on the section's
@@ -844,8 +852,13 @@ w: do re mi fa sol la ti do
 - **Never a `%%` line** (`%%MIDI program 73`, as tunes copied from the web
   often have): the website reads `%%` as the start or end of a hidden note
   (section 17), so it would lose part of the tune. Name the sound with
-  `% sound:` instead. Drums cannot be played: a tune on a
-  percussion clef is drawn with no Play button.
+  `% sound:` instead.
+- **A rhythm with no melody** goes on a percussion clef: `clef=perc` at the
+  end of the `K:` line (`K:C clef=perc`), or on a voice's `V:` line. It plays
+  on a wood block, every line of the staff alike, unless the tune or the
+  voice names another sound (`% sound: taiko drum`). In a tune with a melody
+  too, `% sound:` is the melody's sound and the rhythm keeps its wood block;
+  name the rhythm's own voice to change it (`% sound V:2: taiko drum`).
 - One tune a block: a second `X:` tune in the same block is not drawn.
 - **The first build that plays a sound needs the internet**: it downloads
   that sound (0.6 to 2.3 MB) once onto the teacher's computer, and every

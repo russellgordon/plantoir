@@ -682,6 +682,10 @@ struct SidebarView: View {
             return
         }
         SectionProblems.shared.reloadAll(folder: folder, courses: workspace.courses)
+        // A deploy that ran with Plantoir closed is checked now (#1233).
+        if !workspace.folderIsAway && !workspace.folderIsGettingReady {
+            WebsiteChecks.shared.startTheOwed(folder: folder, courses: workspace.courses)
+        }
     }
 
     /// Whether a section's last build found any problem — from memory.
@@ -2562,7 +2566,7 @@ struct SidebarView: View {
             }
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive, .reloadCourses,
              .courseReviseWithLocalAssistant,
-             .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .back, .forward, .reloadPage,
+             .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .checkWebsite, .back, .forward, .reloadPage,
              .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:

@@ -669,7 +669,11 @@ public sealed class AssistAgent
     }
 
     /// <summary>A line for the transcript.</summary>
-    public sealed record Line(string Speaker, string Text, bool NeedsApproval = false, string? Pending = null);
+    public sealed record Line(string Speaker, string Text, bool NeedsApproval = false, string? Pending = null)
+    {
+        /// <summary>The pages a publish or a hide changed, listed under the line; none when the line names the one page (#1001, ruling 304.11).</summary>
+        public IReadOnlyList<AssistChangedPages.Row> ChangedPages { get; init; } = [];
+    }
 
     /// <summary>
     /// The promise card — what the window tells a teacher this assistant is
@@ -1232,7 +1236,7 @@ public sealed class AssistAgent
 
         var lines = new List<Line>();
         var answer = await RunTool(call, lines, cancellation);
-        lines.Add(new Line("tools", answer.Summary));
+        lines.Add(new Line("tools", answer.Summary) { ChangedPages = answer.ChangedPages });
         TurnEnded(lines);   // the offer, when the command edited pages
         return lines;
     }
@@ -1927,7 +1931,7 @@ public sealed class AssistAgent
 
         var lines = new List<Line>();
         var answer = await RunTool(call, lines, cancellation);
-        lines.Add(new Line("tools", answer.Summary));
+        lines.Add(new Line("tools", answer.Summary) { ChangedPages = answer.ChangedPages });
         if (TurnEnded(lines)) return lines;
         // A lap after an approved call begins at its result: winding back
         // past it would erase a call that has already run. It begins with a
@@ -2191,7 +2195,7 @@ public sealed class AssistAgent
 
             lastTool = name;
             var answer = await RunTool(call, lines, cancellation);
-            lines.Add(new Line("tools", answer.Summary));
+            lines.Add(new Line("tools", answer.Summary) { ChangedPages = answer.ChangedPages });
             if (TurnEnded(lines)) return lines;
         }
 

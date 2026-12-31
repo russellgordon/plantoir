@@ -323,7 +323,7 @@ public sealed class AnotherProgramChangedAPageTests : IDisposable
             + "Likely cause: Obsidian, or a sync service such as OneDrive, saved the page at the same moment. "
             + "Also kept: “Unit 1, Day 1 (kept by Undo)”, the page as the other program saved it.";
         Assert.Null(answer.AnotherProgramChangedAPage);
-        Assert.Equal("Published 1 page. " + Facts, answer.Summary);
+        Assert.Equal("Published “Unit 1, Day 1”. " + Facts, answer.Summary);
         Assert.EndsWith(" " + Facts, answer.Detail);
         IsInSight();
     }

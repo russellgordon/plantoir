@@ -1347,8 +1347,9 @@ That Error 2).
 sidebar shows** — a folder's landing page by its folder's name as well, so
 "What does Unit 2 link to?" finds `Unit 2/index.md`. More than one page by the
 shown name is answered with `morePagesThanOneAreCalled` and where each one is,
-never a guess; none is `noPageCalled` — **not** `AssistToolRefusal.noSuchPage`,
-whose sentence ends "Use list_pages…", a tool's name in front of a teacher.
+never a guess; none is `noPageCalled`. A plain `read_page` that finds no page
+shows the teacher the same sentence, and tells the model besides to use
+`list_pages` to find the exact title (#1001).
 **A known limit**, stated rather than discovered: two FILES with one name, a
 section's own page and a course-wide one, still resolve to the first in path
 order, the rule every link in `AssistSectionGraph` already follows.
@@ -6720,9 +6721,9 @@ scenario "a plan card is cancelled", whose fixture pins the runner to
   day is diagnosable without it — after this change it is a function of the
   "assistant asked" line's own timestamp and the sentence it carries, where
   before it was a function of when the window opened, which the trail does not
-  record. The published date remains in what the teacher was told
-  ("Published the class on 2026-09-09."), which is why that sentence names the
-  day it settled on rather than the word it was sent.
+  record. What the teacher was told still says which: the page's name when one
+  page was published (ruling 321.1), else the date ("Published the class on
+  2026-09-09."), the day it settled on and never the word it was sent.
 
 ### Two things this deliberately did not fix
 
@@ -6745,10 +6746,11 @@ named a time and the app chose a day for it (#168, mac only so far) — and
 "it published the wrong day" cannot be diagnosed from the trail on either
 platform, and neither app changed that here: it would mean putting a value on
 the trail, against a rule `contracts/shared-rules.json` states with its
-reasoning. The published date is in what the teacher was told instead
-("Published the class on 2026-09-09."; "Published the 2 classes on 2026-09-09."
-when a day has two, ruling 223.13), which is why that sentence names the
-day it settled on rather than the word it was sent.
+reasoning. What the teacher was told says it instead: the page's name when one
+page was published ("Published “Unit 1, Day 2”.", ruling 321.1), else the date
+("Published the class on 2026-09-09." with a page it links to; "Published the 2
+classes on 2026-09-09.", ruling 223.13), the day it settled on and never the
+word it was sent.
 
 ### The Windows half: the same settling, and what the gate really tracks
 

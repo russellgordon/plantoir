@@ -42,7 +42,7 @@ public static class FullCloudflareAccountWording
 
     public const string QuestionTitle = "Delete the old website of {course} Section {section}?";
     public const string QuestionAddressLabel = "Address";
-    public const string QuestionMessage = "Links students have saved to it will stop working, and Undo can't bring it back.";
+    public const string QuestionMessage = "Links students have saved to it will stop working, and Undo can’t bring it back.";
 
     // MARK: - Functions
 

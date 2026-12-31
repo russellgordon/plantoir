@@ -1,7 +1,7 @@
 ---
 id: netlify
 checked: 2.0.0
-factsChecked: 2026-11-01
+factsChecked: 2026-12-30
 covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift
 - mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift
@@ -27,7 +27,7 @@ keywords:
 - site name
 description: Deploy a course's sections to Netlify, and what to know about the monthly allowance on Netlify's free plan before you choose it.
 ---
-Netlify is one of the three places a course can deploy to. This page says what to know before you choose it, how to add your Netlify token, and what the first deploy asks.
+Netlify is one of the four places a course can deploy to. This page says what to know before you choose it, how to add your Netlify token, and what the first deploy asks.
 
 ## Before you choose Netlify
 

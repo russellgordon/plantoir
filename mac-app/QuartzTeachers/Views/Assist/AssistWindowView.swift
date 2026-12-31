@@ -745,6 +745,12 @@ private struct AssistEntryView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     SelectableBubbleText(text: entry.text, colour: .labelColor, bubbleFill: AssistBubbleColour.assistantNS)
+                    // Which pages it published or hid: never folded away,
+                    // so the teacher sees at once whether they are right.
+                    if !entry.changedPages.isEmpty {
+                        AssistChangedPagesTable(rows: entry.changedPages, answer: entry.text)
+                            .padding(.vertical, 4)
+                    }
                     // When there is a list behind the answer, it unfolds
                     // inside the bubble. A count on its own is not something
                     // a teacher can act on — "1 broken link" says something

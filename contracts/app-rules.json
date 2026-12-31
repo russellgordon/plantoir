@@ -1357,7 +1357,7 @@
         "name" : "githubToken",
         "steps" : [
           "Open the GitHub page linked below, and sign in if you are asked to. Most of the form is already filled in, with an end date after your school year. After that date, deploys stop until you make a new token.",
-          "Under “Repository access”, choose “All repositories”.",
+          "Under “Repository access”, choose “All repositories”. Plantoir makes a new repository for each section, and GitHub lets a token make repositories only with this choice.",
           "Choose “Generate token”.",
           "Copy the long code GitHub shows you before you leave that page.",
           "Paste it below."
@@ -4128,7 +4128,8 @@
         "planFirst" : " Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. ",
         "closingPreview" : "When you are done, preview Section {section} so its Problems tab clears.",
         "closingDeploy" : "When you are done, deploy Section {section} to Cloudflare again so its Problems tab clears.",
-        "closingBoth" : "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears."
+        "closingBoth" : "When you are done, preview Section {section} and then deploy it to Cloudflare again so its Problems tab clears.",
+        "closingDeployAgain" : "When you are done, deploy Section {section} again so its Problems tab clears."
       },
       "fixGreetingIsOneLine" : "A command line cannot carry a newline (Windows starts an npm shim through cmd /k, and the mac's script is one line per command), so rows are numbered on one line (1) … · 2) …) rather than set one per line (plan review, MED 9), and with no semicolon anywhere (replaceInTheMessageWhy).",
       "fixGreetingMustSay" : [
@@ -4145,7 +4146,15 @@
       "deployOnlyKinds" : [
         "filesTooLargeForCloudflare"
       ],
-      "closingWhy" : "A preview clears every problem but Cloudflare's refusal: a preview never runs that check and carries the row unchanged (shared-rules.json -> sectionProblems.deployRefusals.filesTooLargeForCloudflare.carryOver), so only a deploy clears it. closingPreview when every handed row is cleared by a preview, closingDeploy when every one is a deployOnlyKinds row, closingBoth otherwise (717b review M1).",
+      "closingWhy" : "A preview clears every problem but Cloudflare's refusal: a preview never runs that check and carries the row unchanged (shared-rules.json -> sectionProblems.deployRefusals.filesTooLargeForCloudflare.carryOver), so only a deploy clears it. closingPreview when every handed row is cleared by a preview, closingDeploy when every one is a deployOnlyKinds row, closingBoth otherwise (717b review M1). A row of the website check (sectionProblems.kinds whose `from` is check, #1233) is cleared only by a deploy and the check after it, whichever host the section deploys to: with one or more of them closingDeployAgain is used, a deploy building the section and so clearing a preview's rows too; with a deployOnlyKinds row beside them, closingDeploy. The opening's {occasion} is check when every handed row is the website check's.",
+      "closingCases" : [
+        { "kinds" : ["figuresCouldNotBeDrawn"], "closing" : "closingPreview" },
+        { "kinds" : ["filesTooLargeForCloudflare"], "closing" : "closingDeploy" },
+        { "kinds" : ["figuresCouldNotBeDrawn", "filesTooLargeForCloudflare"], "closing" : "closingBoth" },
+        { "kinds" : ["sketchLineNotUnderstood"], "closing" : "closingDeployAgain" },
+        { "kinds" : ["figuresCouldNotBeDrawn", "sketchLineNotUnderstood"], "closing" : "closingDeployAgain" },
+        { "kinds" : ["filesTooLargeForCloudflare", "sketchLineNotUnderstood"], "closing" : "closingDeploy" }
+      ],
       "replaceInTheMessage" : [
         [
           "\"",
@@ -4164,7 +4173,14 @@
         "runnableCodeShownAsPlainCode" : "plantoir-runnable-code",
         "quizzesNotReady" : "plantoir-quizzes",
         "quizzesReadDifferently" : "plantoir-quizzes",
-        "printPdfNotFound" : "plantoir-printing"
+        "printPdfNotFound" : "plantoir-printing",
+        "sketchNotOpenOnTheWebsite" : "plantoir-math-graphs",
+        "sketchLineNotUnderstood" : "plantoir-math-graphs",
+        "diagramNotDrawnOnTheWebsite" : "plantoir-math-graphs",
+        "graphNotDrawnOnTheWebsite" : "plantoir-math-graphs",
+        "mathematicsNotShownOnTheWebsite" : "plantoir-math-graphs",
+        "codeNotStartedOnTheWebsite" : "plantoir-runnable-code",
+        "questionNotAnsweredOnTheWebsite" : "plantoir-quizzes"
       },
       "otherwiseSkill" : "plantoir-page-authoring",
       "skillForKindWhy" : "Each skill is one of the guidance skills the app writes into the working folder (support/agent_guidance/skills). Figures and GeoGebra sketches are plantoir-math-graphs, which knows what this site can draw; Swift and runnable code plantoir-runnable-code; self-check questions plantoir-quizzes; a handout plantoir-printing; everything else - links, page settings, a front page, the curriculum map, a file too large - plantoir-page-authoring, which the others defer to.",

@@ -65,6 +65,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
@@ -76,6 +77,9 @@ const QUIZ_WORDS = CONTRACT.quizCallouts.words.site
 const PROGRESS_WORDS = CONTRACT.myProgress.words
 const RESET_ICON = CONTRACT.geogebraFences.reset.icon
 const PHET = CONTRACT.phetFences
+// What counts as drawn or started is judged by the same file the app's own
+// website check runs (#1233, websiteCheck.code), so the two cannot differ.
+const JUDGEMENTS = readFileSync(join(HERE, "..", CONTRACT.websiteCheck.code.folder, "judgements.js"), "utf-8")
 const MUSIC = CONTRACT.musicFences
 const MODELS = CONTRACT.modelFences
 // The runner's words for a run that ended without its output, as patterns
@@ -580,18 +584,10 @@ async function untilTheIndexHasArrived(page, record) {
 const ROW_CHECKS = {}
 
 ROW_CHECKS.mermaid = async ({ page }) => {
-  // Drawn: an svg in the diagram's code element with groups in it and its
-  // labels' words (the source text is gone once Mermaid has drawn).
-  const drawn = () => {
-    const all = Array.from(document.querySelectorAll("code.mermaid"))
-    if (all.length === 0) return null
-    let done = 0
-    for (const code of all) {
-      const svg = code.querySelector("svg")
-      if (svg && svg.querySelectorAll("g").length > 0 && /\S/.test(svg.querySelector("g")?.textContent ?? "")) done += 1
-    }
-    return done === all.length ? { done, all: all.length } : null
-  }
+  // Drawn, with words in any group of the drawing: a healthy pie chart's
+  // first group is empty (websiteCheck.judged.diagram).
+  await page.evaluate(JUDGEMENTS)
+  const drawn = () => window.plantoirWebsiteCheck.diagramsDrawn()
   const first = await waitInPage(page, drawn, 30000)
   if (!first) {
     const count = await page.evaluate(() => document.querySelectorAll("code.mermaid").length)
@@ -1115,7 +1111,7 @@ ROW_CHECKS.music = async ({ page, record }) => {
       }
     })
   })
-  if (seen.length !== 4) return { fail: `not drawn: the Music page has ${seen.length} tunes, not its 4` }
+  if (seen.length !== 5) return { fail: `not drawn: the Music page has ${seen.length} tunes, not its 5` }
   for (const [index, tune] of seen.entries()) {
     if (!tune.drawn) return { fail: `not drawn: tune ${index + 1} has no drawing` }
     if (tune.fill !== "currentColor" || tune.colour !== tune.dark) return { fail: `tune ${index + 1} is not in the page's text colour (fill ${tune.fill}, ${tune.colour} against ${tune.dark})` }
@@ -1129,6 +1125,7 @@ ROW_CHECKS.music = async ({ page, record }) => {
   if (long.play) return { fail: "the long tune, which says play: no, has a Play button" }
   if (long.height < fixture.longLineAtLeast * long.width) return { fail: `too small to read: the tune written on one long line is drawn ${long.height} px tall at ${long.width} px wide, so it was not broken into lines` }
   if (!seen[3].inQuiz || seen[3].inChoice || !seen[3].play) return { fail: "the tune in the quiz's question has no Play button, or the quiz did not take it" }
+  if (!seen[4].play) return { fail: "the rhythm on a percussion clef has no Play button" }
   const credit = seen[0].credit
   if (!credit) return { fail: "credit line: the sounds' credit is not under the tune with Play" }
   if (credit.text !== MUSIC.credit.sentence || !credit.links.some((link) => link.href === MUSIC.credit.licenceUrl && /\blicense\b/.test(link.rel))) {
@@ -1136,11 +1133,13 @@ ROW_CHECKS.music = async ({ page, record }) => {
   }
   const early = record.sitePaths.filter((path) => path.startsWith("/static/abcjs/"))
   if (early.length > 0) return { fail: `the player was fetched before any press: ${early[0]}` }
-  return { ok: `${seen.length} tunes drawn by the build (${servedNotes} notes in the page as served), the long line broken into lines (${long.height} px tall at ${long.width} px wide), Play on the two that have it, one of them in a quiz's question, the sounds' credit under it, nothing of the player fetched` }
+  return { ok: `${seen.length} tunes drawn by the build (${servedNotes} notes in the page as served), the long line broken into lines (${long.height} px tall at ${long.width} px wide), Play on the three that have it, one of them in a quiz's question and one a rhythm on a percussion clef, the sounds' credit under it, nothing of the player fetched` }
 }
 
 // A real press of Play: the player and the sounds from the site's own copy,
-// the drawing drawn again in place, a note lit, and Stop.
+// the drawing drawn again in place, a note lit, and Stop. Then the rhythm on
+// a percussion clef, which plays on a wood block (musicFences.sounds
+// .percussion, ruling 305.8) and asks for no other sound.
 ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const absent = process.env.PLANTOIR_RENDERED_NO_SOUNDS
   if (absent) return { skip: `no copy of the sounds on this Mac - ${absent}` }
@@ -1148,7 +1147,7 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   const isolated = await page.evaluate(() => self.crossOriginIsolated === true)
   if (expectsIsolation() && !isolated) return { fail: `could not play where it must: the Music page is not cross-origin isolated on ${options.host}` }
   // The one browser that has no Web Audio cannot play a tune: the press is
-  // left out there, by name (the director's reading of ruling 288.1).
+  // left out there, by name (ruling 313.17).
   const allowed = skipAllowed("rows", "music play", browserEngine)
   if (allowed) return { allowed: skipWords(allowed) }
   const answered = []
@@ -1192,7 +1191,39 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
     return f && f.dataset.musicState === "stopped" ? { button: f.querySelector(".pl-music-play").textContent, lit: f.querySelectorAll(".pl-music-now").length } : null
   }, 10000)
   if (!stopped || stopped.button !== MUSIC.words.site.play || stopped.lit !== 0) return { fail: "a second press did not stop the tune" }
-  return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it` }
+  const rhythm = await playTheRhythm(page, fixture)
+  if (rhythm.fail) return rhythm
+  return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it; ${rhythm.ok}` }
+}
+
+// The rhythm on a percussion clef, pressed after the first tune has stopped.
+async function playTheRhythm(page, fixture) {
+  const which = "figure.pl-music[data-music]:has(figcaption:text('plantoir-rendered-music-rhythm'))"
+  const figure = page.locator(which)
+  if (await figure.count() !== 1) return { fail: "the rhythm on a percussion clef has no Play button" }
+  const answered = []
+  const listen = (response) => {
+    const path = new URL(response.url()).pathname
+    if (path.startsWith("/static/abcjs/sounds/")) answered.push({ path, status: response.status() })
+  }
+  page.on("response", listen)
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  const outcome = await waitInPage(page, () => {
+    const f = Array.from(document.querySelectorAll("figure.pl-music[data-music]"))
+      .find((one) => one.querySelector("figcaption")?.textContent.includes("plantoir-rendered-music-rhythm"))
+    if (!f) return null
+    if (f.dataset.musicState === "failed") return { playing: false, said: f.querySelector(".pl-music-status")?.textContent ?? "" }
+    if (f.dataset.musicState === "playing" && f.querySelectorAll(".pl-music-now").length > 0) return { playing: true }
+    return null
+  }, 60000)
+  page.off("response", listen)
+  if (!outcome?.playing) return { fail: `the rhythm on a percussion clef could not play on a real press (the page said: ${outcome?.said || "nothing within 60 s"})` }
+  const folders = [...new Set(answered.map((one) => one.path.split("/static/abcjs/sounds/")[1].split("/")[0]))].sort()
+  if (JSON.stringify(folders) !== JSON.stringify(fixture.rhythmFolders)) return { fail: `the rhythm on a percussion clef could not play as it should: the press fetched the sounds ${folders.join(", ") || "none"}, not ${fixture.rhythmFolders.join(", ")}` }
+  const bad = answered.find((one) => one.status !== 200)
+  if (bad) return { fail: `the rhythm on a percussion clef could not play: ${bad.path} answered ${bad.status}` }
+  await figure.locator(".pl-music-play").click({ timeout: 15000 })
+  return { ok: `the rhythm on a percussion clef played from ${folders.join(" and ")}` }
 }
 
 // PhET (#674): the simulation opens on a real press from the site's own
@@ -1249,6 +1280,11 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
     return { yotta: asked.yotta, allowLinks: asked.allowLinks, locale: phet.chipper.locale, screens: phet.joist.sim.screens.length }
   }, 60000)
   if (!inside) return { fail: "did not open: the simulation never started in its frame" }
+  // It is there while its loading bar still moves: its screens must be built
+  // and it must have begun to step (websiteCheck.judged.simulation).
+  await page.evaluate(JUDGEMENTS)
+  const running = await waitInPage(page, () => window.plantoirWebsiteCheck.simulationStarted(document.querySelector("figure.pl-phet")), 60000)
+  if (!running) return { fail: "did not open: the simulation stayed on its loading bar" }
   if (inside.yotta !== false) return { fail: `the simulation reports to PhET: its yotta setting is ${inside.yotta}` }
   if (inside.allowLinks !== false) return { fail: `the simulation's links to PhET are on: allowLinks is ${inside.allowLinks}` }
   if (inside.locale !== fixture.locale) return { fail: `the simulation is in ${inside.locale}, not the fence's ${fixture.locale}` }
@@ -1289,6 +1325,50 @@ ROW_CHECKS.phet = async ({ page, record, engine }) => {
   return { ok: `opened on a real press from the site's own copy in ${seconds} s (${inside.locale}, ${inside.screens} screen, yotta and links off, ${Math.round(box.frame.width)} x ${Math.round(box.frame.height)}, ${isolated ? "on an isolated page" : "on a page that is not isolated"}, ${greyed.all} greyed controls stayed off when clicked, PhET's credit line under it)` }
 }
 
+// Presses the button of model `index` and answers { open: true }, or
+// { open: false, said } with the page's own words for why not, or null.
+async function openModelNumber(page, index) {
+  await page.locator("figure.pl-model[data-model]").nth(index).locator(".pl-model-open").click({ timeout: 15000 })
+  return waitInPage(page, (index) => {
+    const figure = document.querySelectorAll("figure.pl-model[data-model]")[index]
+    const message = figure?.querySelector(".pl-model-message")
+    if (message && !message.hidden) return { open: false, said: message.textContent }
+    const controls = figure?.querySelector(".pl-model-controls")
+    return figure?.querySelector(".pl-model-view canvas") && controls && !controls.hidden ? { open: true } : null
+  }, 30000, index)
+}
+
+// A picture of a model's canvas, taken once what has been drawn has had a
+// frame to be shown in, and where the model stands in it.
+async function lookAt(canvas) {
+  await canvas.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(() => shown(true)))))
+  const bytes = await canvas.screenshot()
+  return { bytes, picture: bytes.toString("base64"), model: modelIn(bytes) }
+}
+
+// Looks until a picture is what `wanted` asks, at most 10 s, and answers the
+// last one: what was drawn is on the screen when the machine gets to it.
+async function lookUntil(canvas, wanted) {
+  const until = Date.now() + 10000
+  let seen = await lookAt(canvas)
+  while (!wanted(seen) && Date.now() < until) seen = await lookAt(canvas)
+  return seen
+}
+
+// The same view of the model, whichever machine drew the two pictures: never
+// asked pixel by pixel (a PC's graphics card failed that, 2026-12-30).
+const sameView = (one, other) => one.picture === other.picture || (sameStanding(one, other) && shareApart(one.bytes, other.bytes) <= SAME_VIEW_AT_MOST)
+
+// The model as it opened: in the picture, and the same in two looks running.
+async function lookOnceStill(canvas) {
+  let last = null
+  return lookUntil(canvas, (seen) => {
+    const still = last !== null && seen.model !== null && sameView(seen, last)
+    last = seen
+    return still
+  })
+}
+
 // 3D models (#691): opened by a real press, from the site's own files, turned
 // by the buttons under it, and what paper gets.
 ROW_CHECKS.model = async ({ page, record }) => {
@@ -1299,34 +1379,29 @@ ROW_CHECKS.model = async ({ page, record }) => {
   const early = record.sitePaths.filter(ours)
   if (early.length > 0) return { fail: `fetched before any press: ${early[0]}` }
   for (let index = 0; index < count; index += 1) {
-    await figures.nth(index).locator(".pl-model-open").click({ timeout: 15000 })
-    const outcome = await waitInPage(page, (index) => {
-      const figure = document.querySelectorAll("figure.pl-model[data-model]")[index]
-      const message = figure?.querySelector(".pl-model-message")
-      if (message && !message.hidden) return { open: false, said: message.textContent }
-      const controls = figure?.querySelector(".pl-model-controls")
-      return figure?.querySelector(".pl-model-view canvas") && controls && !controls.hidden ? { open: true } : null
-    }, 30000, index)
+    const outcome = await openModelNumber(page, index)
     if (!outcome || !outcome.open) return { fail: `did not open: model ${index + 1} said "${outcome?.said ?? "nothing"}"` }
   }
   const first = figures.first()
   const canvas = first.locator(".pl-model-view canvas")
-  const look = async () => (await canvas.screenshot()).toString("base64")
-  const opened = await look()
+  const opened = await lookOnceStill(canvas)
+  if (opened.model === null) return { fail: "did not open: nothing of the model is in its picture" }
+  // Zoom out undoes Zoom in, so each is judged against the press before it;
+  // one more turn, seen, keeps Reset from having nothing to do.
+  const turns = MODELS.page.controls.filter((name) => name !== "reset")
   let before = opened
-  for (const name of MODELS.page.controls) {
+  for (const name of [...turns, "turnLeft"]) {
     await first.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
-    const after = await look()
-    if (name === "reset") {
-      if (after !== opened) return { fail: "Reset did not put back what the model opened with" }
-    } else if (after === before) {
-      return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
-    }
-    // Zoom out undoes Zoom in, so each is judged against the press before it;
-    // one more turn keeps Reset from having nothing to do.
+    // An empty picture is no change: it is a model not drawn yet, or lost.
+    const after = await lookUntil(canvas, (seen) => seen.model !== null && !sameView(seen, before))
+    if (after.model === null) return { fail: `nothing of the model is in the picture after a press of "${MODELS.words.site[name]}"` }
+    if (sameView(after, before)) return { fail: `the picture did not change on a press of "${MODELS.words.site[name]}"` }
     before = after
-    if (name === "zoomOut") await first.getByRole("button", { name: MODELS.words.site.turnLeft, exact: true }).click({ timeout: 15000 })
   }
+  if (sameView(before, opened)) return { fail: "the model stood as it opened before Reset was pressed, so there was nothing to put back" }
+  await first.getByRole("button", { name: MODELS.words.site.reset, exact: true }).click({ timeout: 15000 })
+  const back = await lookUntil(canvas, (seen) => sameView(seen, opened))
+  if (!sameView(back, opened)) return { fail: `Reset did not put back what the model opened with: ${(100 * shareApart(back.bytes, opened.bytes)).toFixed(1)} % of the picture differs, the model ${standing(back.model)}, not ${standing(opened.model)}` }
   const link = await first.locator(".pl-model-download a").evaluate((a) => ({ words: a.textContent, saved: a.getAttribute("download") }))
   if (link.words !== MODELS.words.site.download || link.saved !== "Rendered Check Cube.stl") return { fail: `the download link reads "${link.words}" and saves "${link.saved}"` }
   // Pressed, not only read: a link the site's own router takes goes to the
@@ -1343,6 +1418,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
     // files: its next font never answers (measured 2026-12-29, the hang of
     // the sabotage `model download`).
     await download?.cancel()
+    await untilTheIndexHasArrived(page, record)
     await page.goto(where, { waitUntil: "load", timeout: 30000 })
     return { fail: `the model did not go through as a download: ${download === null ? "nothing was downloaded" : `saved as "${download.suggestedFilename()}"`}, ${bars} progress bars left, the page now at ${now}` }
   }
@@ -1362,6 +1438,260 @@ ROW_CHECKS.model = async ({ page, record }) => {
     if (!one.picture || one.note !== MODELS.words.site.printNote || one.buttons > 0) return { fail: `on paper model ${index + 1} has ${one.picture ? "its picture" : "no picture"}, the note "${one.note}" and ${one.buttons} buttons` }
   }
   return { ok: "two models opened by a real press, a binary STL that begins with the word solid and a GLB named as a picture is, nothing fetched before; every button changes the picture and Reset puts it back; the download link downloads the file by its own name; both print as they stand" }
+}
+
+// The first model turned, zoomed and moved by hand (#1237): real pointer,
+// wheel and key input, judged by where the model stands in the picture of
+// its canvas (lib/model_picture.mjs), never by asking the viewer.
+// Seen from above, a cube's outline is a little below its middle: how far off
+// the canvas's middle it may be and still not have been moved, against its size.
+const nearTheMiddle = (model) => Math.hypot(model.right, model.down) < 0.1 * Math.max(model.wide, model.tall)
+
+// The first model, open (the `model` row opens it, and a row run without that
+// one opens it itself), with what a row does to it.
+async function modelInHand(page) {
+  const figure = page.locator("figure.pl-model[data-model]").first()
+  const canvas = figure.locator(".pl-model-view canvas")
+  if (await figure.count() === 0) throw new Error("no model on the page to turn, zoom or move")
+  if (await canvas.count() === 0) {
+    const outcome = await openModelNumber(page, 0)
+    if (!outcome?.open) throw new Error(`there is no open model to turn, zoom or move: it said "${outcome?.said ?? "nothing"}"`)
+  }
+  // Every input is counted as the page hears it, before anything else does,
+  // so a picture taken after the count is a picture of what the input did.
+  await page.evaluate(() => {
+    if (window.__plantoirRenderedHeard) return
+    const heard = {}
+    window.__plantoirRenderedHeard = heard
+    for (const kind of ["pointerup", "wheel", "touchend"]) {
+      heard[kind] = 0
+      window.addEventListener(kind, () => { heard[kind] += 1 }, { capture: true, passive: true })
+    }
+  })
+  const heard = (kind) => page.evaluate((kind) => window.__plantoirRenderedHeard[kind], kind)
+  const untilHeard = async (kind, count) => {
+    if (!await waitInPage(page, ({ kind, count }) => window.__plantoirRenderedHeard[kind] >= count, 10000, { kind, count })) throw new Error(`the page never heard the ${kind} the browser was given`)
+  }
+  const middle = async () => {
+    await canvas.scrollIntoViewIfNeeded()
+    const box = await canvas.boundingBox()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  }
+  const press = (name) => figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
+  // Never one look: a drawing reaches the screen when the machine gets to it,
+  // and until then the picture is empty or the one before it (the stand-in
+  // for Safari on a PC, 2026-12-31: the `model` row, which looks again, saw
+  // the model there, and every row that looked once saw nothing). lookFor
+  // looks until the picture is what the row asks, still until two looks
+  // running agree; both give up after 10 s, and the row judges the last look.
+  const lookFor = (wanted) => lookUntil(canvas, wanted)
+  const still = () => lookOnceStill(canvas)
+  return {
+    canvas, middle, press, lookFor, still, heard, untilHeard,
+    // As it opened, then two presses farther off, so there is room to move it
+    // in; the reason it cannot start from there, or its picture.
+    async start() {
+      await press("reset")
+      const opened = await still()
+      if (opened.model === null) return { fail: "nothing of the model is in the picture after Reset, looked at for 10 s" }
+      await press("zoomOut")
+      await press("zoomOut")
+      let last = null
+      const seen = await lookFor((seen) => {
+        const settled = last !== null && smaller(seen, opened) && sameView(seen, last)
+        last = seen
+        return settled
+      })
+      if (seen.model === null) return { fail: "nothing of the model is in the picture before the drag, looked at for 10 s" }
+      if (!smaller(seen, opened)) return { fail: `two presses of "${MODELS.words.site.zoomOut}" did not make the model smaller: ${standing(seen.model)}, from ${standing(opened.model)}` }
+      if (!nearTheMiddle(seen.model)) return { fail: `the model does not start in the middle: ${standing(seen.model)}` }
+      return seen
+    },
+    async drag(right, down, { button = "left", key = null } = {}) {
+      const from = await middle()
+      const before = await heard("pointerup")
+      if (key !== null) await page.keyboard.down(key)
+      try {
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down({ button })
+        await page.mouse.move(from.x + right, from.y + down, { steps: 8 })
+        await page.mouse.up({ button })
+      } finally {
+        if (key !== null) await page.keyboard.up(key)
+      }
+      await untilHeard("pointerup", before + 1)
+    },
+    async wheel(down, { times = 1, key = null } = {}) {
+      const at = await middle()
+      await page.mouse.move(at.x, at.y)
+      if (key !== null) await page.keyboard.down(key)
+      try {
+        for (let turn = 0; turn < times; turn += 1) {
+          const before = await heard("wheel")
+          await page.mouse.wheel(0, down)
+          await untilHeard("wheel", before + 1)
+        }
+      } finally {
+        if (key !== null) await page.keyboard.up(key)
+      }
+    },
+  }
+}
+
+const smaller = (one, other) => one.model !== null && one.model.wide < other.model.wide && one.model.tall < other.model.tall
+const larger = (one, other) => one.model !== null && one.model.wide > other.model.wide && one.model.tall > other.model.tall
+
+function standing(model) {
+  return model === null ? "nothing in the picture" : `${model.wide} by ${model.tall} px, ${Math.round(model.right)} right and ${Math.round(model.down)} down from the middle`
+}
+
+// Why `after` is not `before` moved by this much, or null when it is. A model
+// off the middle is seen a little from the side, so its size may change a
+// little; a turn or a zoom changes it, or leaves it where it was.
+function notMoved(before, after, right, down) {
+  const now = after.model
+  if (now === null) return "nothing of it is in the picture"
+  const off = Math.hypot(now.right - before.model.right - right, now.down - before.model.down - down)
+  if (off > 0.2 * Math.hypot(right, down)) return `a drag of ${right} right and ${down} down left it ${standing(now)} (it was ${standing(before.model)})`
+  if (Math.abs(now.wide / before.model.wide - 1) > 0.12 || Math.abs(now.tall / before.model.tall - 1) > 0.12) return `it changed its size too: ${standing(now)}, from ${standing(before.model)}`
+  return null
+}
+
+// The same model in the same place, to within 2 px: the page may have been
+// scrolled between the two pictures, which can redraw every edge by one.
+function sameStanding(one, other) {
+  if (one.picture === other.picture) return true
+  if (one.model === null || other.model === null) return false
+  return ["wide", "tall", "right", "down"].every((name) => Math.abs(one.model[name] - other.model[name]) <= 2)
+}
+
+function notTurned(before, after) {
+  if (after.model === null) return "nothing of it is in the picture"
+  if (after.picture === before.picture) return "the picture did not change"
+  if (!nearTheMiddle(after.model)) return `it moved: ${standing(after.model)}`
+  if (Math.abs(after.model.wide / before.model.wide - 1) < 0.02 && Math.abs(after.model.tall / before.model.tall - 1) < 0.02) return `its outline is the same: ${standing(after.model)}`
+  return null
+}
+
+ROW_CHECKS["model turn"] = async ({ page }) => {
+  const hand = await modelInHand(page)
+  for (const [words, right, down] of [["across", 60, 0], ["down", 0, 40]]) {
+    const before = await hand.start()
+    if (before.fail) return before
+    await hand.drag(right, down)
+    const why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
+    if (why !== null) return { fail: `a drag ${words} did not turn the model: ${why}` }
+  }
+  return { ok: "a real drag across, and one down, each turn the model where it stands" }
+}
+
+// Control and a wheel zoom the model, no nearer and no farther than the
+// buttons go; a wheel alone is the page's.
+ROW_CHECKS["model zoom"] = async ({ page }) => {
+  const hand = await modelInHand(page)
+  const start = await hand.start()
+  if (start.fail) return start
+  await hand.wheel(-200, { key: "Control" })
+  const nearer = await hand.lookFor((seen) => larger(seen, start))
+  if (!larger(nearer, start)) return { fail: `Control and a wheel did not zoom in: ${standing(nearer.model)}, from ${standing(start.model)}` }
+  await hand.wheel(400, { key: "Control" })
+  const farther = await hand.lookFor((seen) => smaller(seen, start))
+  if (!smaller(farther, start)) return { fail: `Control and a wheel did not zoom out: ${standing(farther.model)}, from ${standing(start.model)}` }
+  // Each end by the wheel, then by the buttons, which stop at the contract's
+  // own numbers: the pictures must be one. So close, a model may fill the
+  // picture or be out of it, so both are looked at from the same six
+  // presses back.
+  for (const [end, down, button, back, presses] of [["farthest", 1000, "zoomOut", "zoomIn", 0], ["nearest", -1000, "zoomIn", "zoomOut", 6]]) {
+    const ends = []
+    for (const by of ["wheel", "buttons"]) {
+      await hand.press("reset")
+      if (by === "wheel") await hand.wheel(down, { times: 10, key: "Control" })
+      else for (let press = 0; press < 12; press += 1) await hand.press(button)
+      for (let press = 0; press < presses; press += 1) await hand.press(back)
+      ends.push(await hand.still())
+    }
+    if (ends[1].model === null) return { fail: `nothing of the model is in the picture at its ${end}` }
+    if (Math.abs(ends[0].model?.wide - ends[1].model.wide) > 2 || !(Math.abs(ends[0].model?.tall - ends[1].model.tall) <= 2)) return { fail: `Control and a wheel did not stop at the ${end} the buttons go: ${standing(ends[0].model)}, not ${standing(ends[1].model)}` }
+  }
+  const still = await hand.start()
+  if (still.fail) return still
+  const scrolled = () => page.evaluate(() => window.scrollY)
+  await hand.middle()
+  const from = await scrolled()
+  await hand.wheel(from > 100 ? -100 : 100)
+  if (!await waitInPage(page, (from) => window.scrollY !== from, 5000, from)) return { fail: "a wheel over the model did not scroll the page" }
+  if (!sameStanding(await hand.still(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
+  return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" }
+}
+
+const MOVES = [
+  ["the right button", { button: "right" }],
+  ["Shift", { key: "Shift" }],
+  ["Control", { key: "Control" }],
+  ["Command", { key: "Meta" }],
+]
+
+ROW_CHECKS["model move"] = async ({ page }) => {
+  const hand = await modelInHand(page)
+  for (const [words, how] of MOVES) {
+    const before = await hand.start()
+    if (before.fail) return before
+    await hand.drag(90, 40, how)
+    const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
+    if (why !== null) return { fail: `a drag with ${words} did not move the model: ${why}` }
+  }
+  return { ok: `a real drag with ${MOVES.map(([words]) => words).join(", ")} each move the model with the pointer, without turning it` }
+}
+
+ROW_CHECKS["model moved reset"] = async ({ page }) => {
+  const hand = await modelInHand(page)
+  await hand.press("reset")
+  const opened = await hand.still()
+  const before = await hand.start()
+  if (before.fail) return before
+  await hand.drag(90, 40, { key: "Shift" })
+  // Moved, not only turned: a turn is what the `model` row already puts back.
+  const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
+  if (why !== null) return { fail: `the model was not moved, so there was nothing to put back: ${why}` }
+  await hand.press("reset")
+  const back = await hand.lookFor((seen) => sameStanding(seen, opened))
+  if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
+  return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
+}
+
+// Chromium only: its own input channel takes fingers; Playwright gives
+// Safari's engine nothing but a tap.
+ROW_CHECKS["model fingers"] = async ({ page, context }) => {
+  const hand = await modelInHand(page)
+  const input = await context.newCDPSession(page)
+  // Each finger goes from its first place to its last, in steps.
+  const fingers = async (paths) => {
+    const middle = await hand.middle()
+    const before = await hand.heard("touchend")
+    const places = (part) => paths.map(([fromX, fromY, toX, toY], id) => ({ id, x: middle.x + fromX + (toX - fromX) * part, y: middle.y + fromY + (toY - fromY) * part }))
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: places(0) })
+    for (let step = 1; step <= 8; step += 1) await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: places(step / 8) })
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await hand.untilHeard("touchend", before + 1)
+  }
+  let before = await hand.start()
+  if (before.fail) return before
+  await fingers([[0, 0, 60, 0]])
+  let why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
+  if (why !== null) return { fail: `one finger did not turn the model: ${why}` }
+  before = await hand.start()
+  if (before.fail) return before
+  await fingers([[-40, 0, 50, 40], [40, 0, 130, 40]])
+  why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
+  if (why !== null) return { fail: `two fingers did not move the model: ${why}` }
+  before = await hand.start()
+  if (before.fail) return before
+  await fingers([[-40, 0, -60, 0], [40, 0, 60, 0]])
+  const spread = (seen) => seen.model !== null && seen.model.wide >= 1.2 * before.model.wide && nearTheMiddle(seen.model)
+  const nearer = await hand.lookFor(spread)
+  if (!spread(nearer)) return { fail: `two fingers spreading did not zoom in: ${standing(nearer.model)}, from ${standing(before.model)}` }
+  await input.detach()
+  return { ok: "one real finger turns the model, two together move it, and two spreading zoom in" }
 }
 
 // GeoGebra: the applet behind figure `index`, read through its own API.

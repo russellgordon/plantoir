@@ -1961,7 +1961,7 @@
   },
   "deploy-tokens-1": {
    "page": "deploy-tokens",
-   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages part and its Netlify part, each with a Token row and a status line",
+   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages, Netlify, and GitHub Pages parts, each with a Token row and a status line",
    "labels": [
     "Status line",
     "Change Token\u2026",
@@ -1970,7 +1970,7 @@
    ],
    "expectText": [],
    "awaiting_capture": true,
-   "setup": "Test tokens saved for both services; the Cloudflare token made with an end date more than 30 days away",
+   "setup": "Test tokens saved for all three services; the Cloudflare token made with an end date more than 30 days away",
    "windows": null,
    "raw": false
   },
@@ -2064,6 +2064,33 @@
    "expectText": [],
    "awaiting_capture": true,
    "setup": "The preview of that page, after the button is pressed",
+   "windows": null,
+   "raw": false
+  },
+  "music-notation-1": {
+   "page": "music-notation",
+   "shows": "An abc block as typed in Obsidian",
+   "labels": [
+    "% sound:",
+    "The notes"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A page of a ready-made course with the G major scale of the page's own example, in flute",
+   "windows": null,
+   "raw": false
+  },
+  "music-notation-2": {
+   "page": "music-notation",
+   "shows": "A tune on the class website while it plays",
+   "labels": [
+    "The note that is sounding",
+    "Stop",
+    "The sounds' credit line"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after Play is pressed (the Mac's sound off)",
    "windows": null,
    "raw": false
   },
@@ -2458,6 +2485,47 @@
    "expectText": [],
    "awaiting_capture": true,
    "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-1": {
+   "page": "github-pages",
+   "shows": "The sheet for adding a GitHub token, opened from the Deploying pane of Plantoir's settings",
+   "labels": [
+    "The link",
+    "GitHub token",
+    "Save"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "No GitHub token saved",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-2": {
+   "page": "github-pages",
+   "shows": "Course Settings ▸ Deploying with GitHub Pages chosen, its grey line and the Account row",
+   "labels": [
+    "Deploy to",
+    "Who can see the files",
+    "Account"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A test GitHub token saved",
+   "windows": null,
+   "raw": false
+  },
+  "github-pages-3": {
+   "page": "github-pages",
+   "shows": "A finished deploy to GitHub Pages in the section's window, with the address as a link and the line about 10 minutes",
+   "labels": [
+    "The address",
+    "The line about 10 minutes"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A section deployed to GitHub Pages once before, on the test account",
    "windows": null,
    "raw": false
   }

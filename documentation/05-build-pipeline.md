@@ -4610,10 +4610,34 @@ download one stops, by #674's pattern. The contract is
 3. **Sounds.** abcjs takes a sound only from a `%%MIDI` line (measured:
    `%%MIDI program 73` sets it, `I:MIDI program 73` sets nothing), and Quartz
    removes the text between any two `%%` on a page. So the BUILD writes the
-   directive: `%%MIDI program N` after the K: line and after each body V:
-   line, `chordprog` and `bassprog` after K: in the chords' sound
+   directive: `%%MIDI program N` after the K: line (the tune's sound) and
+   after each body V: line whose voice has a sound of its own, `chordprog` and `bassprog` after K: in the chords' sound
    (`musicFences.sounds.directiveRule`). The emitted text reaches the site in
    the manifest, after Quartz has read the page, so the directive survives.
+3a. **A rhythm on a percussion clef** (`musicFences.sounds.percussion`, ruling
+   305.8) plays on a wood block unless the teacher names a sound for it. abcjs puts
+   such a clef on a drum kit of its own (program 128), where a note on the
+   middle line is a short whistle and which no site carries. So once a tune is
+   drawn, each voice on that clef with no program of its own is given one, IN
+   THE TUNE abcjs HOLDS (`percussionPlaysOn`), by the helper before it answers
+   which sounds are needed and by the loader before it plays. The two copies
+   of that function are compared by `scripts/test_music.py`: were they to
+   differ, a press would ask for a sound the site does not carry. Every line
+   of the staff plays the one sound. A drum part beside a melody keeps the
+   wood block when only the tune's `% sound:` is named; `% sound V:2:` gives
+   it a sound of its own, and a tune that is only a drum part plays in the
+   tune's (ruling 318.8). `percussionPlaysOn` tells the two apart by where
+   abcjs put the program: the tune's in the tune's own settings, a voice's in
+   the voice. That is why the build no longer writes the tune's sound after a
+   voice's line, which abcjs never needed. A drum part is a voice that BEGINS
+   on the clef: a melody that changes to it keeps the tune's named sound.
+   A voice with no sound named that changes to the clef part of the way through
+   stays on the drum kit and is drawn with no Play button (`music.can_play`).
+   Rejected: writing `%%MIDI program 115` into the text, as `% sound:` does,
+   which needs Python to read which voice has which clef and cannot serve
+   voices named inside a line (`[V:2]`); abcjs's drum kit; and changing the
+   instrument in abcjs's `sequenceCallback`, which knows no clef, so a rhythm
+   under a melody whose sound is named (`% sound V:1: flute`) played on piano.
 4. **Drawing.** `support/music/plantoir-music.mjs` (abcjs 6.7.2 under
    linkedom 0.18.15, `/opt/vendor/music-engine` from support/music's
    lockfile) draws each tune and answers its SVG, its warnings by line and
@@ -4637,11 +4661,20 @@ download one stops, by #674's pattern. The contract is
    wider than 1000 after that (a long stretch with no bar line) is a folder
    problem, `tooLongToRead`, and the tune is still drawn.
 5. **Kept sounds.** Each sound is one file, `<name>-mp3.js` (every note as
-   base64), fetched from the pinned commit through `kept_downloads.Fetcher`,
+   base64), fetched through `kept_downloads.Fetcher` from the first of three
+   places that has it (`musicFences.download.sources`, ruling 305.9: the sound
+   set's own page at the pinned commit, plantoir.app, a release of this
+   repository; how the two copies are made is in RELEASING.md step 6),
    refused unless its SHA-256 is the pin's, kept as it arrived in
    `.downloaded/sounds/<name>/<commit>/`, checked against the pin at every
    use, and decoded into `static/abcjs/sounds/<name>-mp3/<note>.mp3` as the
-   site is written. A sound not kept that cannot be downloaded STOPS the
+   site is written. A place that does not answer is not asked again in
+   that build, and after a sound that stops as `offline` the rest are not asked
+   for, so an address that cannot be reached costs one wait of 30 seconds, not
+   one for every sound. The stop is `damaged` only when a wrong file arrived,
+   or when every place answered that it has no such file; a place that could not
+   be reached beside copies that lack the file is `offline`, because nothing
+   arrived. A sound not kept that cannot be downloaded STOPS the
    build before Quartz runs (`keptDownloads.stop`, kind `sounds`, the sound
    in plain words on each page), and a fault in the pass itself stops it
    when a page has a tune with Play (`musicFences.stop.passFails`), so no
@@ -4753,10 +4786,7 @@ WebKit 2359; nothing played).**
   alone (the first build): the build still downloaded its sound, and the
   rule differed from PhET's and GeoGebra's for no reason a teacher sees.
 - Inventing `% drums:` now: abcjs reaches the drum kit through `%%MIDI drum`,
-  which Quartz removes, and through a percussion clef, whose drum kit is none
-  of the pinned sounds (a known limit). A tune with a percussion clef in any
-  voice (`K:C clef=perc`, `K:perc`, `V:1 clef=perc`) is drawn with no Play
-  button (`music.can_play`): until 2026-12-28 it had one that made no sound.
+  which Quartz removes. A rhythm on a percussion clef is item 3a.
 - Carrying the Obsidian plugin as #495 carries TikZJax: it is AGPL-3.0.
 - VexFlow, OpenSheetMusicDisplay, Verovio, LilyPond, abc2svg: measured in
   the plan (`contracts/toolchain.json` → pins → abcjs → why).
