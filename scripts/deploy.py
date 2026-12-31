@@ -532,10 +532,11 @@ def get_or_prompt_teacher_last_name() -> str | None:
         return None
     try:
         # First run under this /teaching/courses folder
-        print("\nTeacher Surname.")
-        print("Your surname is used to create a clear, recognizable web address for your")
-        print("students and families (such as mcv4u-s1-2026-quillfeather), and to prevent naming")
-        print("conflicts with other classes. It is saved on this computer and only asked once.\n")
+        # The words of the app's own sheet: contracts/shared-rules.json ->
+        # websiteAddress.words (lastNameOnlyTitle, its explanation and note).
+        print("\nEnter Your Last Name")
+        print("Plantoir puts it in the addresses of your class websites, such as ics3u-s2-2026-quillfeather.")
+        print("Asked once, then remembered.\n")
         raw = machine_line.ask("teacherSurname", "First time setup... what is your last name? (letters only): ").strip()
         ln = sanitize_last_name(raw)
         while not ln:
@@ -687,7 +688,7 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
                     print(f"⚠️ Website Address '{site_name}' is already in use on Netlify. Trying '{suggestion}'…")
                     site_name = suggestion
                     continue
-                print(f"\n⚠️ Website Address Already Taken.")
+                print("\n⚠️ Choose Another Website Address")
                 print(f"The address '{site_name}' is already in use by another site on Netlify.")
                 print("Tip: Add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather) or a number suffix.\n")
                 new_name = prompt(

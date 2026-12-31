@@ -476,6 +476,25 @@ class APythonScriptRunByTheAppNamesItsQuestion(unittest.TestCase):
             self.check(deploy.get_or_prompt_teacher_last_name, ["12", "Quillfeather"],
                        [("teacherSurname", {}), ("teacherSurname", {})])
 
+    def test_what_is_printed_above_them_is_what_the_sheets_say(self):
+        """The deploy's own lines use the sheets' ruled words (318.1, 316),
+        and never "surname"."""
+        words = contracts.section("shared-rules", "websiteAddress")["words"]
+        with mock.patch.object(deploy, "load_teacher_last_name", return_value=None), \
+                mock.patch.object(deploy, "save_teacher_last_name"):
+            said, _ = self.said_by(deploy.get_or_prompt_teacher_last_name, ["Quillfeather"])
+        for key in ("lastNameOnlyTitle", "lastNameOnlyExplanation", "lastNameNote"):
+            self.assertIn(words[key], said.splitlines(), key)
+        self.assertNotIn("surname", LINE.sub("", said).lower())
+
+        def act():
+            with mock.patch.object(deploy, "netlify_api", side_effect=[RuntimeError("taken"), {"id": "1"}]):
+                return deploy.maybe_create_netlify_site_simple("t", None, "ICS3U", "2", "quillfeather")
+        with mock.patch.object(deploy, "suggest_site_base", return_value="ics3u-s2"), \
+                mock.patch.object(deploy, "_is_netlify_name_conflict", return_value=True):
+            said, _ = self.said_by(act, ["", ""])
+        self.assertIn("⚠️ " + words["takenTitle"], said.splitlines())
+
     def test_the_website_address_and_one_already_taken(self):
         with mock.patch.object(deploy, "suggest_site_base", return_value="ics3u-s2"), \
                 mock.patch.object(deploy, "_is_netlify_name_conflict", return_value=True):
