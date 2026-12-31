@@ -3207,7 +3207,7 @@ console.log(JSON.stringify({
   node: process.version,
   npm: execFileSync("npm", ["--version"], { encoding: "utf8" }).trim(),
   wrangler: wranglerSays.trim(),
-  engines: require("/usr/lib/node_modules/wrangler/package.json").engines.node,
+  engines: require("/opt/wrangler/node_modules/wrangler/package.json").engines.node,
   count: subjects.length,
   trusted: trusted,
 }));
@@ -3249,8 +3249,7 @@ fi
 # and compared by scripts/npm_audit.py against contracts/toolchain.json ->
 # npmAudit: a high or critical advisory that is not accepted for its tree, or
 # that is accepted at a lower severity than it has now, FAILS. quartz and
-# tikz-engine and music-engine (#679) have lockfiles; wrangler is a global install with none, so one is
-# built next to a copy of the installed tree (no network needed); pagedjs,
+# tikz-engine, music-engine (#679) and wrangler (a project of its own, /opt/wrangler) have lockfiles; pagedjs,
 # function-plot, mermaid, vega, vega-lite and three are prebuilt files, so a lockfile is
 # built from their pins.
 # Only npm's STDOUT is read - offline npm prints its JSON there, an `npm error`
@@ -3276,36 +3275,31 @@ synthesise() {
 step_failed() {
   printf '{"plantoir":"lockfile-step-failed","message":"%s"}\n' "$(grep -m1 -i 'error' "$1/lock.err" | tr -d '"\\' | cut -c1-200)"
 }
-for tree in quartz:/opt/quartz tikz-engine:/opt/vendor/tikz-engine music-engine:/opt/vendor/music-engine; do
+for tree in quartz:/opt/quartz tikz-engine:/opt/vendor/tikz-engine music-engine:/opt/vendor/music-engine wrangler:/opt/wrangler; do
   echo "=====TREE ${tree%%:*}"
   if [ -f "${tree#*:}/package-lock.json" ]; then (cd "${tree#*:}" && audit_here); else echo '{"plantoir":"no-lockfile"}'; fi
 done
-echo "=====TREE wrangler"
-if [ -f /usr/lib/node_modules/wrangler/package.json ]; then
-  mkdir -p /tmp/a/w/node_modules && cp -a /usr/lib/node_modules/wrangler /tmp/a/w/node_modules/
-  if synthesise /tmp/a/w wrangler "$1"; then (cd /tmp/a/w && audit_here); else step_failed /tmp/a/w; fi
-else echo '{"plantoir":"no-lockfile"}'; fi
 echo "=====TREE pagedjs"
 mkdir -p /tmp/a/p
-if synthesise /tmp/a/p pagedjs "$2"; then (cd /tmp/a/p && audit_here); else step_failed /tmp/a/p; fi
+if synthesise /tmp/a/p pagedjs "$1"; then (cd /tmp/a/p && audit_here); else step_failed /tmp/a/p; fi
 echo "=====TREE function-plot"
 mkdir -p /tmp/a/f
-if synthesise /tmp/a/f function-plot "$3"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
+if synthesise /tmp/a/f function-plot "$2"; then (cd /tmp/a/f && audit_here); else step_failed /tmp/a/f; fi
 echo "=====TREE mermaid"
 mkdir -p /tmp/a/m
-if synthesise /tmp/a/m mermaid "$4"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
+if synthesise /tmp/a/m mermaid "$3"; then (cd /tmp/a/m && audit_here); else step_failed /tmp/a/m; fi
 echo "=====TREE vega"
 mkdir -p /tmp/a/v
-if synthesise /tmp/a/v vega "$5"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
+if synthesise /tmp/a/v vega "$4"; then (cd /tmp/a/v && audit_here); else step_failed /tmp/a/v; fi
 echo "=====TREE vega-lite"
 mkdir -p /tmp/a/vl
-if synthesise /tmp/a/vl vega-lite "$6"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
+if synthesise /tmp/a/vl vega-lite "$5"; then (cd /tmp/a/vl && audit_here); else step_failed /tmp/a/vl; fi
 echo "=====TREE three"
 mkdir -p /tmp/a/t
-if synthesise /tmp/a/t three "$7"; then (cd /tmp/a/t && audit_here); else step_failed /tmp/a/t; fi
+if synthesise /tmp/a/t three "$6"; then (cd /tmp/a/t && audit_here); else step_failed /tmp/a/t; fi
 """
 run = subprocess.run(["docker", "run", "--rm", sys.argv[1], "sh", "-c", inside, "sh",
-                      pins["wrangler"]["value"], pins["pagedjs"]["value"], pins["functionPlot"]["value"],
+                      pins["pagedjs"]["value"], pins["functionPlot"]["value"],
                       pins["mermaid"]["value"], pins["vega"]["value"], pins["vegaLite"]["value"], pins["three"]["value"]],
                      capture_output=True, text=True)
 out = Path("/tmp/verify_npm_audit")

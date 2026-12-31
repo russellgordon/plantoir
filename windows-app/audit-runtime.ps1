@@ -20,10 +20,9 @@ The ten trees, as npmAudit.trees[].windowsRuntime names them:
   quartz, tikz-engine,  their own lockfiles, `npm audit --package-lock-only`.
   music-engine          (music-engine since #679)
   wrangler              the lockfile npm wrote beside its prefix install
-                        (runtime\wrangler\package-lock.json). NOT verify.sh's
-                        copy-into-an-empty-project: in the image wrangler is
-                        a GLOBAL install, whose dependencies sit inside its
-                        own folder, so a copy carries them; here they are
+                        (runtime\wrangler\package-lock.json), as verify.sh
+                        reads /opt/wrangler's. NOT a copy of the package in
+                        an empty project: its dependencies are
                         hoisted into runtime\wrangler\node_modules beside it,
                         so a copy of the package alone would make npm resolve
                         its dependencies again from the registry, at whatever

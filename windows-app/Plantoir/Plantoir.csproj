@@ -246,9 +246,9 @@
       <_PlantoirRuntimePythonPackages>truststore 0.10.5</_PlantoirRuntimePythonPackages>
       <_PlantoirRuntimePythonPackagesPattern>&quot;pythonPackages&quot;\s*:\s*&quot;$(_PlantoirRuntimePythonPackages.Replace('.', '\.'))&quot;</_PlantoirRuntimePythonPackagesPattern>
       <!-- #1119: what fetch-runtime.ps1 records as $QuartzPackages and $TikzLockfileSha256, and (#679) $MusicLockfileSha256. -->
-      <_PlantoirRuntimeQuartzPackages>ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2.2</_PlantoirRuntimeQuartzPackages>
+      <_PlantoirRuntimeQuartzPackages>ws 8.23.4, js-yaml 4.3.3, cross-spawn 7.1.2, js-yaml 3.15.3, parse5 8.1.1, hast-util-raw 9.2.2</_PlantoirRuntimeQuartzPackages>
       <_PlantoirRuntimeQuartzPackagesPattern>&quot;quartzPackages&quot;\s*:\s*&quot;$(_PlantoirRuntimeQuartzPackages.Replace('.', '\.'))&quot;</_PlantoirRuntimeQuartzPackagesPattern>
-      <_PlantoirRuntimeTikzLockfile>8edc8d8c11739c34bd44b61a6778c6626d6a7b60b0840796c62744c5010303ce</_PlantoirRuntimeTikzLockfile>
+      <_PlantoirRuntimeTikzLockfile>2fe7c650d6f323e440d5551933ff94373050151057d2975d507b0cd2dcbb91ea</_PlantoirRuntimeTikzLockfile>
       <_PlantoirRuntimeTikzLockfilePattern>&quot;tikzLockfile&quot;\s*:\s*&quot;$(_PlantoirRuntimeTikzLockfile)&quot;</_PlantoirRuntimeTikzLockfilePattern>
       <_PlantoirRuntimeMusicLockfile>289560919429fff69b641763ecc1ee0fa7e4126d753c87ef37aee19a48ac923c</_PlantoirRuntimeMusicLockfile>
       <_PlantoirRuntimeMusicLockfilePattern>&quot;musicLockfile&quot;\s*:\s*&quot;$(_PlantoirRuntimeMusicLockfile)&quot;</_PlantoirRuntimeMusicLockfilePattern>

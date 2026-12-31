@@ -280,8 +280,11 @@ class MovedPackagesTests(unittest.TestCase):
     its own `npm ls`, and the figures lockfile holds its own two."""
 
     QUARTZ_MOVES = {
-        "dependencies.ws": "8.23.1",
+        "dependencies.ws": "8.23.4",
+        # In the tree twice (#667): Quartz's own 4, and gray-matter's 3.
+        "dependencies.js-yaml": "4.3.3",
         "overrides.cross-spawn": "7.1.2",
+        "overrides.gray-matter.js-yaml": "3.15.3",
         "overrides.parse5": "8.1.1",
         # The two only work as a pair: test_raw_html_pages.py builds pages.
         "overrides.hast-util-raw": "9.2.2",
@@ -302,9 +305,25 @@ class MovedPackagesTests(unittest.TestCase):
                 recipe = (npm_audit.REPOSITORY / path).read_text(encoding="utf-8-sig")
                 self.assertEqual(self.moves_in(recipe), self.QUARTZ_MOVES)
                 for name, version in self.QUARTZ_MOVES.items():
-                    package = name.split(".", 1)[1]
+                    package = name.rsplit(".", 1)[1]
                     guard = rf"(?m)^[^#\n]*npm(?:\.cmd\")? ls {re.escape(package)}@{re.escape(version)}(?=\s|$)"
                     self.assertRegex(recipe, guard)
+
+    def test_both_recipes_override_wranglers_ws_and_check_it(self) -> None:
+        # #667: wrangler's miniflare pins ws 8.23.1 exactly, and `npm install
+        # -g` reads no overrides, so both install it in a project of its own.
+        project = '\'{"name":"plantoir-wrangler","private":true,"overrides":{"ws":"8.23.4"}}\''
+        for path, folder, guard in [
+            ("Dockerfile", "cd /opt/wrangler", "npm ls ws@8.23.4"),
+            ("windows-app/Vendor/fetch-runtime.ps1", '$wranglerDir "package.json"', "ls --prefix $wranglerDir ws@8.23.4"),
+        ]:
+            with self.subTest(recipe=path):
+                recipe = (npm_audit.REPOSITORY / path).read_text(encoding="utf-8-sig")
+                self.assertIn(project, recipe)
+                before, after = recipe.split(project)
+                self.assertIn(folder, before[-200:])
+                self.assertIn(guard, after[:500])
+                self.assertNotRegex(recipe, r"(?m)^[^#\n]*npm(?:\.cmd\")? install -g wrangler")
 
     def test_the_figures_lockfile_holds_the_moved_packages(self) -> None:
         figures = npm_audit.REPOSITORY / "support" / "figures"
@@ -312,7 +331,8 @@ class MovedPackagesTests(unittest.TestCase):
         lock = json.loads((figures / "package-lock.json").read_text(encoding="utf-8"))
         moves = {"parse5": "8.1.1", "domutils": "4.1.2"}
         self.assertEqual(package.get("overrides"), moves)
-        for name, version in moves.items():
+        # Not an override: 8.23.4 is in the range jsdom asks for.
+        for name, version in {**moves, "ws": "8.23.4"}.items():
             found = []
             for place, entry in lock["packages"].items():
                 if place.endswith("node_modules/" + name):
@@ -340,7 +360,7 @@ class MovedPackagesTests(unittest.TestCase):
         # runtime fetched before the move read as current (1a review, M1).
         words = []
         for name, version in self.QUARTZ_MOVES.items():
-            words.append(f"{name.split('.', 1)[1]} {version}")
+            words.append(f"{name.rsplit('.', 1)[1]} {version}")
         packages = ", ".join(words)
         recipe = self.windows_text("Vendor", "fetch-runtime.ps1")
         self.assertIn(f'\n$QuartzPackages = "{packages}"\n', recipe)
