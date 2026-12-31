@@ -1157,6 +1157,17 @@ section "Edited".
 restoring a section, or putting a line back by hand makes a page what Plantoir
 wrote again, and it is known again with nothing more to do.
 
+**When Plantoir changes a page's text later** (Add Section, the word for a
+unit, a folder's rename, Make Room and Duplicate Class, Copy a Page), the app
+adds the new digest in the same step on the Undo list, if the page was as it
+came. A page the teacher changed is left out.
+
+**The form of the curriculum connections adds none.** Course Settings changes
+it outside Undo, so a record it wrote to would no longer be as an earlier Add
+Section or rename had left it, and Undo of that step would be greyed for good.
+Folding a page and listing it in full give the same bytes back, so the reader
+tries a page in both forms instead (`eitherForm`).
+
 **A course made before this has no record, and gets none.** There is nothing
 in `build_site.py`'s ALWAYS section for it: a build cannot tell which pages
 have been changed since, and taking them all as they are would call a
