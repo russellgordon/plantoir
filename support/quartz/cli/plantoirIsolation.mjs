@@ -27,7 +27,7 @@ export const PAGE_HEADERS = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 }
 export const ENGINE_HEADERS = { "Cross-Origin-Embedder-Policy": "require-corp" }
-export const ENGINE_FOLDERS = ["static/pyodide", "static/swift", "static/phet"]
+export const ENGINE_FOLDERS = ["static/pyodide", "static/swift", "static/phet", "static/circuitjs"]
 // Hosts whose files load on an isolated page. Plantoir's own pages ask no
 // other website for anything since #566 (Mermaid and the fonts are the site's
 // own files); cdnjs stays for a picture or a script a teacher's page names.

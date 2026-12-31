@@ -10886,6 +10886,41 @@ through the route.
 close); a limit on the wait (Obsidian may be asking the teacher something, and
 "however Obsidian comes to close" is the ruling).
 
+## Drawing a circuit in the preview (#487)
+
+**Section ▸ Draw a Circuit** (ruling 305.2, page forty 2a) loads
+`/plantoir/draw-a-circuit/` from the preview's own server into the preview's
+web view (`WebPreviewController.showTheDrawingPage`), on the Website tab. It
+is the simulator students get, and no file of it is in the site
+([documentation/06](06-quartz-customizations.md)). Live exactly while the
+section's preview is showing; no ellipsis, since it asks for nothing first.
+
+- **An ordinary step from the page showing**, so Back returns to it. Chosen
+  again while the drawing page is there, it loads nothing: a second load
+  would throw the circuit away.
+- **Never remembered.** `PreviewStartPage.rememberedPath` answers nil for it,
+  so Preview at Last Viewed (#504) never opens it and Open in Obsidian (#518)
+  is not told of it.
+- **Saving.** The simulator's File > Save As… clicks a link to a blob with a
+  `download` name. WebKit drops that unless a delegate takes it:
+  `PreviewNavigationWatcher` answers `.download` for the simulator's pages
+  only (`CircuitDrawing.isTheSimulator`), and `CircuitFilePanels` shows the
+  system's save panel, starting in the course's Media. The file goes to a
+  temporary place first, because WebKit refuses to write over a file.
+  Export As Text… downloads nothing: it shows the text, to copy.
+- **Opening.** File > Open File… does nothing in a web view until the app
+  shows a panel (`PreviewBrowserHandoff`, `runOpenPanelWith`), so it does.
+- **Not a step of Edit ▸ Undo.** A file named and placed in a save panel is
+  the teacher's own, as the problem report is.
+
+Tried on 2026-12-28 with the pinned simulator, the real drawing server and
+these four source files in a web view with no window: opened, drew, saved a
+file `circuits.py` accepts, opened another, went back. The panels themselves
+were stood in for.
+
+REJECTED: letting every download of the preview through. What a page's own
+download link does in the preview is another question than this one.
+
 ## Open in Obsidian opens the page the preview shows (#518)
 
 A section's Open in Obsidian — the section window's toolbar button, Section ▸

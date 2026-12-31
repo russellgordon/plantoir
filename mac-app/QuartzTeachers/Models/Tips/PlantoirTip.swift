@@ -234,8 +234,6 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
     /// is never ready, so it never comes.
     var waitsFor: String? {
         switch self {
-        case .letStudentsChangeACircuit:
-            return "#487"
         case .writeMusicStudentsCanHear:
             return "#679"
         default:

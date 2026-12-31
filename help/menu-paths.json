@@ -269,6 +269,10 @@
    "mac": "Section \u25b8 Stop Showing Deployed Folder",
    "windows": "Section \u25b8 Stop Showing Deployed Folder"
   },
+  "drawACircuit": {
+   "mac": "Section \u25b8 Draw a Circuit",
+   "windows": "Section \u25b8 Draw a Circuit"
+  },
   "courseReviseWith": {
    "mac": "Course \u25b8 Revise With",
    "windows": "Course \u25b8 Revise With"

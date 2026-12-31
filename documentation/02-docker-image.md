@@ -687,6 +687,20 @@ run in GWT's frame before any of our code); loading GeoGebra from geogebra.org
 deployggb (it calls geogebra.org); committing the zip; one download with no
 fallback (4 of 8 timed out).
 
+### `/opt/vendor/circuitjs` (#487, v2.0.0)
+
+The circuit simulator, 409 files and 4.9 MB, built in its own layer from
+CircuitJS1's source at one commit by `scripts/circuit_engine.py`, with the
+esbuild Quartz already carries, so the image gains no new tool. The source
+comes from GitHub, then plantoir.app's mirror, then a release of this
+repository. GitHub makes its file when asked and has never promised the same
+bytes for ever, which is what the other two are for. Those two hold Plantoir's
+own copy of the source, the author's less his icon font (ruling 315.1: four of
+its icons are Flaticon's), so the pin has two fingerprints, `sha256` for the
+first address and `copy.sha256` for the others; the simulator made from either
+is the same, byte for byte. The why of each change, and what is carried for its licence, are the
+pin's (`contracts/toolchain.json` → `circuitjs`).
+
 ### The Swift image (#493, v1.8.0)
 
 Runnable Swift blocks ([05 → Runnable Swift](05-build-pipeline.md#runnable-swift-what-the-launcher-and-the-build-do-493-v180))

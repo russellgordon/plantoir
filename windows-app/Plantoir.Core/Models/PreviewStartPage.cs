@@ -125,7 +125,7 @@ public static class PreviewStartPage
     /// fragment (so <c>#plantoir-print=</c> is never replayed), or "" for the
     /// front page. Null means ignore it and keep what was remembered — one of
     /// the app's own loads under way, no address, <c>about:blank</c>, another
-    /// site or another port.
+    /// site or another port, or the page a circuit is drawn on (#487).
     /// </summary>
     /// <remarks>The path is cut from the RAW string, not
     /// <see cref="Uri.AbsolutePath"/>, which unescapes some <c>%xx</c>
@@ -146,7 +146,8 @@ public static class PreviewStartPage
         int end = page.IndexOfAny(['?', '#'], authority + 3);
         if (pathStart < 0 || (end >= 0 && end < pathStart)) return "";
         string path = end < 0 ? page[pathStart..] : page[pathStart..end];
-        return path.TrimStart('/');
+        // The page a circuit is drawn on is no page of the site (circuitFences.drawingPage).
+        return CircuitDrawing.IsItsPath(path) ? null : path.TrimStart('/');
     }
 
     /// <summary><c>localhost</c> and <c>127.0.0.1</c> are the same PC: the launcher announces one and the pane may show either.</summary>

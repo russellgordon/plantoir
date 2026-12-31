@@ -46,6 +46,8 @@ export type QuizModel = {
   // A 3D model (a ```3d block, shown or not) inside an item of the first
   // boxed list (#691, modelFences.quizzes).
   modelInAChoice?: boolean
+  // A circuit inside an item of the first boxed list (#487).
+  circuitInAChoice?: boolean
 }
 
 export type QuizKind = "single" | "multiple" | "short" | "fill"
@@ -285,6 +287,9 @@ export function verdict(model: QuizModel): Verdict {
   }
   if (hasChoices && model.modelInAChoice) {
     return problem("modelInAChoice")
+  }
+  if (hasChoices && model.circuitInAChoice) {
+    return problem("circuitInAChoice")
   }
   if (hasChoices) {
     if (model.choices.length === 1) {

@@ -116,6 +116,18 @@ class ListTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], pin["sha256"])
         self.assertEqual(entry["source"], pin["urls"][0])
 
+    def test_the_circuit_simulators_source_is_plantoirs_copy_and_says_so(self):
+        """Ruling 315.1: never the author's file, whose icon font has Flaticon's icons."""
+        site = real_site()
+        pin = [pin for pin in real_pins() if pin["pin"] == "circuitjs"][0]
+        listed = {entry["file"]: entry for entry in mirror.entries(site)}
+        entry = listed[pin["urls"][1][len(site["base_url"] + "/mirror/"):]]
+        self.assertEqual((entry["sha256"], entry["bytes"]), (pin["copy"]["sha256"], pin["copy"]["bytes"]))
+        self.assertEqual(entry["source"], pin["urls"][2])
+        self.assertIn(pin["copy"]["leavesOut"], (REPO / entry["beside"]).read_text(encoding="utf-8"))
+        entry["sha256"] = pin["sha256"]
+        self.assertEqual(len(mirror.entry_problems(site, real_pins())), 1)
+
     def test_a_pin_bumped_without_mirroring_its_new_version_is_a_problem(self):
         pins = copy.deepcopy(real_pins())
         for pin in pins:
@@ -238,6 +250,18 @@ class RefusalTests(MirrorTestCase):
         self.assertIsNone(mirror.deploy_refusal(a_site(), self.output))
 
 
+    def test_a_text_that_belongs_beside_a_file_is_put_there_and_needed(self):
+        site = a_site()
+        site["mirror"]["files"][0]["beside"] = "support/circuits/spare-copy.txt"
+        beside = self.output / "mirror" / "geogebra" / "bundle.zip.txt"
+        for _ in range(2):
+            mirror.fill(site, self.output, cache=self.cache, fetch=Fetcher())
+            self.assertEqual(beside.read_bytes(), (REPO / "support" / "circuits" / "spare-copy.txt").read_bytes())
+        self.assertIsNone(mirror.deploy_refusal(site, self.output))
+        beside.unlink()
+        self.assertIn("bundle.zip.txt does not say", mirror.deploy_refusal(site, self.output))
+
+
 class DeployWiringTests(MirrorTestCase):
     """The refusal is reached on both ways of deploying, before anything is uploaded."""
 
@@ -299,6 +323,32 @@ class LiveTests(unittest.TestCase):
 
     def test_no_answer_is_unknown(self):
         self.assertEqual(self.check(urllib.error.URLError("offline")), "unknown")
+
+    def check_the_text(self, answer) -> str:
+        """The file is right; its text beside it answers `answer`."""
+        site = a_site()
+        site["mirror"]["files"][0]["beside"] = "support/circuits/spare-copy.txt"
+        self.asked = []
+
+        def fetch(url):
+            self.asked.append(url)
+            if not url.endswith(".txt"):
+                return 200, PAYLOAD
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        with mock.patch("builtins.print"):
+            outcome = mirror.verify_live(site, fetch=fetch)
+        self.assertEqual(self.asked, ["https://plantoir.app/mirror/geogebra/bundle.zip",
+                                      "https://plantoir.app/mirror/geogebra/bundle.zip.txt"])
+        return outcome
+
+    def test_the_text_beside_a_file_is_fetched_too(self):
+        text = (REPO / "support" / "circuits" / "spare-copy.txt").read_bytes()
+        self.assertEqual(self.check_the_text((200, text)), "match")
+        self.assertEqual(self.check_the_text((404, b"")), "mismatch")
+        self.assertEqual(self.check_the_text((200, b"another note")), "mismatch")
+        self.assertEqual(self.check_the_text(urllib.error.URLError("offline")), "unknown")
 
     def test_verify_deploy_counts_the_mirror(self):
         with mock.patch.object(netlify_deploy, "verify_live", return_value="match"), \

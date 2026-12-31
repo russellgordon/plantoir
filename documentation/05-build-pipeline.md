@@ -4860,6 +4860,50 @@ allowing `blob:` workers in the site's policy for packed files.
 
 **Known limits** are `modelFences.knownLimits`.
 
+## Circuits students can try (#487, v2.0.0)
+
+A teacher writes a ` ```circuit ` fence naming a circuit file, and students
+get a card whose button opens that circuit in a simulator the class website
+carries itself. `scripts/circuits.py` does everything that can fail; the
+contract is `contracts/shared-rules.json` → `circuitFences`.
+
+1. **Which pages, which fences**: GeoGebra's and PhET's rule, unchanged
+   (`figures.pages_students_see`, `markdown_code.fenced_blocks_the_site_shows`).
+2. **The file** is looked for beside the page, then from the top of the course
+   folder, then in Media (`geogebra.find_in_content`), and is put on the site
+   under a name made from what it holds, never the teacher's.
+3. **It is checked before it is published** (`circuit_problem`). The simulator
+   leaves out a part it does not know and says nothing, so each part is held
+   against `parts.json`, the list `scripts/circuit_engine.py` reads from the
+   simulator's own source. All of the simulator's own 1,173 example circuits
+   pass.
+4. **A block that cannot be shown** stays a code block and is a Circuit row on
+   the Problems tab, with ruling 306's parts apart (`problem_parts`): a short
+   name, a title, a place, a cause when there is one, and what to do. A
+   picture that cannot be used is a problem too, and the circuit still shows.
+5. **Nothing here stops a build** and nothing is downloaded.
+
+**The simulator** is made by `scripts/circuit_engine.py` from CircuitJS1's
+source at one commit, on both platforms: each change is made exactly once or
+the recipe refuses and writes nothing. It takes out the commands that sent a
+circuit off the class website, so those cannot come back unseen when the pin
+moves: a file still naming one of `NEVER_SERVED` is refused too. **To move the
+pin**: change `VERSION`, `TARBALL_SHA256`, `COPY_SHA256` and `CHANGED_ON`, the
+pin in `contracts/toolchain.json`, the Dockerfile, `fetch-runtime.ps1`,
+`website/site.json` and `support/circuits/spare-copy.txt` (the copy Plantoir
+hands on is made again: RELEASING.md), then run `test_circuit_engine.py` with
+`PLANTOIR_CIRCUITJS_SOURCE` and `PLANTOIR_CIRCUITJS_MODULES` set.
+
+**A circuit file is somebody else's text.** A circuit can bring parts of its
+own, and the simulator wrote their names into a menu as HTML: a file named so
+ran a script in the course's page at one right click (tried in Chromium and
+WebKit, 2026-12-28). The recipe makes the name text. When the pin moves, look
+again at every `innerHTML` in the source that takes a name from a file. The
+build cannot be the guard, since a student opens files of their own too.
+
+**Why TypeScript's version and not the older one:** the older is a 4.6 MB
+program that writes inline scripts, which a published site's policy refuses.
+
 ## Self-check quizzes: what the build does (#563, v1.8.0)
 
 A `> [!quiz]` callout at the left edge of a page becomes a question students

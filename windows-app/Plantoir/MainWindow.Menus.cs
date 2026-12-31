@@ -592,6 +592,7 @@ public sealed partial class MainWindow
                 ApplyMenuEnablement();
                 return;
             case Item.CheckWebsite: detail?.CheckTheWebsite(); return;
+            case Item.DrawACircuit: detail?.PressDrawACircuit(); return;
             case Item.Back: detail?.PreviewGoBack(); return;
             case Item.Forward: detail?.PreviewGoForward(); return;
             case Item.ReloadPage: detail?.PreviewReload(); return;

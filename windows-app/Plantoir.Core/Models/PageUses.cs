@@ -29,6 +29,7 @@ public static class PageUses
         ["addAScienceSimulation"] = page => HoldsABlock(page, "phet"),
         ["letStudentsRunAProgram"] = page => PagesAsTheyCame.IsOn("codeRunner", page) && CodeRunnerBlocks.AreOn(page),
         ["showA3DModel"] = page => HoldsABlock(page, "3d") || ModelEmbeds.AreOn(page),
+        ["letStudentsChangeACircuit"] = page => HoldsABlock(page, "circuit"),
         ["putAVideoOnAPage"] = VideoAddresses.AreOn,
         ["drawATimeline"] = HoldsATimeline,
     };

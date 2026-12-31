@@ -6250,6 +6250,49 @@ Safari's engine no finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 
+## X. Circuits students can try (#487, v2.0.0)
+
+What the build does is in `documentation/05-build-pipeline.md` → "Circuits
+students can try". The site's half, all in `support/quartz/`:
+
+- **`plugins/transformers/plantoirCircuits.ts`**, straight after the tunes'
+  and before the quizzes' (`_wire_circuits_transformer`). A `circuit` fence
+  the build's manifest knows by `keyOf(code.value)` becomes `<figure
+  class="pl-figure pl-circuit">`: the teacher's picture, the description, the
+  button, and the link to the simulator's licence and source. Any other stays
+  a code block.
+- **`components/scripts/circuits.inline.ts`** does nothing until a tap. The
+  PAGE fetches the circuit and checks that it is one, then hands its text to
+  the frame it makes. Reason: the simulator reads whatever it is given, so a
+  host's "not found" page, answered 200, opened as an empty circuit. The
+  simulator's `start.js` calls back when it is ready; a script that did not
+  arrive, a page that is not the simulator, or a minute with neither, says
+  `couldNotLoad`, and the button works again. Start over makes a new frame:
+  the simulator's own import would keep the student's speed and options.
+- **`components/styles/circuits.scss`**, every rule under `.pl-circuit`. The
+  simulator is white in a light theme and a dark one.
+- **`cli/plantoirDrawing.mjs`**, the page a teacher draws on
+  (`/plantoir/draw-a-circuit/`). Quartz's preview server asks it before it
+  looks for a file of the site (`_wire_drawing_serve`), and it answers from
+  the simulator Plantoir carries. NOTHING of the page is written into the
+  site, so no deploy can hold it. The copy a site does carry goes to its
+  licence page when it is opened by itself.
+
+**On paper** a frame prints blank or cropped, so each open circuit draws
+itself as an SVG on white (`getCircuitAsSVG`), at once, because `beforeprint`
+gives no time to wait.
+
+**Measured 2026-12-28** (this Mac, headless Chrome for Testing and WebKit,
+pages served with the isolation headers): opens in about 0.1 s, nothing asked
+of any other host, no console error. The rendered check's `circuit` row and
+its four sabotages (`circuit simulator`, `circuit file`, `circuit isolation`,
+`circuit licence`) each failed for its own reason in both engines.
+
+**Rejected:** the author's own site in a frame (ruling 289); handing the
+simulator an address to fetch (a missing file opened as an empty circuit);
+writing the drawing page into the preview's site and leaving it out of a
+deploy (a rule somebody can forget, where not writing it is not one).
+
 ## E. Summary: what is *not* customized
 
 Everything else is stock Quartz v4.5.0 — the explorer's STYLES included,

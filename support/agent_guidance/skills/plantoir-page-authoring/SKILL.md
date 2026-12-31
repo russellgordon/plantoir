@@ -671,8 +671,8 @@ and do not print:
 - **A site with no short form**: paste the `<iframe ...></iframe>` the
   site's own Share or Embed button gives, **on one line, with an empty line
   before and after**.
-- **GeoGebra and PhET are never an `<iframe>`**: write a ` ```geogebra `
-  or a ` ```phet ` block (below).
+- **GeoGebra, PhET and circuits are never an `<iframe>`**: write a
+  ` ```geogebra `, a ` ```phet ` or a ` ```circuit ` block (below).
 - A video file of the teacher's own goes in `Media` and is shown with
   `![[clip.mp4]]`. `![[clip.mp4|400]]` sets its width in pixels, as for a
   picture, and the height follows; without a number it fills the page's
@@ -892,6 +892,37 @@ plantoir: error: Unit 1/Scales.md: abc block 3, line 22: a line with %% is read 
 
 `abc block 1` is the first music block on that page, and the line is in
 the teacher's file. Fix the block and preview again.
+
+**Circuits** students can try are a ` ```circuit ` block naming a circuit
+file the teacher saved. The class website carries its own copy of the
+simulator, so a student needs nothing from any other website. A student taps
+a button to open the circuit, changes it, and can start over.
+
+````markdown
+```circuit
+file: RC charging.txt
+alt: A battery charges a capacitor through a resistor. Close the switch to begin.
+```
+````
+
+- The file goes beside the page or in `Media`. A teacher makes one with
+  Section > Draw a Circuit, then File > Save As… in the simulator. Circuits
+  saved from CircuitJS (falstad.com/circuit) work too. Never write or edit
+  the file by hand, and never name one that isn't in the folder: ask the
+  teacher for it.
+- `alt:` says what the circuit is and what to try. Students see it under the
+  circuit, and it is what prints; always write one.
+- Students can change the circuit. `editable: false` locks it: they can still
+  press its switches and move its sliders.
+- Current is shown as conventional current. `current: electron` shows
+  electron flow; use the one the course teaches.
+- `picture: RC charging.png` shows a picture of the teacher's own until the
+  circuit is opened, and on paper.
+- In a self-check question, a circuit works in the question and the
+  explanation, never inside a choice.
+
+A block that can't be shown stays a block of text, and the next Preview names
+it on the section's Problems tab, as a Circuit row.
 
 ## 17. Notes only the teacher sees
 
