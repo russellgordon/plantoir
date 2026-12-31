@@ -88,6 +88,23 @@ public sealed class SubjectTipsContractTests
     };
 
     /// <summary>
+    /// The control stays a tip's place while the tip may not come: Obsidian not
+    /// installed, or French chosen. MUST FAIL with the place gone once French is chosen.
+    /// </summary>
+    [Fact]
+    public void TheControlOfATipStaysItsPlace()
+    {
+        var french = new SubjectTipPlace("FSF1D", ClassPageScheme.UnitDay, false, "fr-FR", SubjectTipSelection.CourseSettings, true);
+        Assert.Null(SubjectTips.PlaceReady(french));
+        Assert.Equal(AtLanguageAndRegion, SubjectTips.WithItsControlHere(french));
+        Assert.Null(SubjectTips.WithItsControlHere(french with { Selected = SubjectTipSelection.CoursePlanning }));
+        var mathematics = new SubjectTipPlace("MPM2D", ClassPageScheme.UnitDay, false, "en-US", SubjectTipSelection.Section, false);
+        Assert.Null(SubjectTips.PlaceReady(mathematics));
+        Assert.Equal("addAGeoGebraSketch", SubjectTips.WithItsControlHere(mathematics));
+        Assert.Null(SubjectTips.WithItsControlHere(mathematics with { KeptForReference = true }));
+    }
+
+    /// <summary>
     /// The loop of <c>place.rule</c>: a tip that waits for its feature has no
     /// place ready, and has its own once it waits no longer, so the piece that
     /// finishes a feature changes nothing here. MUST FAIL with a waiting tip's

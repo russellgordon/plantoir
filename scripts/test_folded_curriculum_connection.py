@@ -28,6 +28,7 @@ if str(scripts_dir) not in sys.path:
 import build_site  # noqa: E402
 import contracts  # noqa: E402
 import markdown_code  # noqa: E402
+import pages_as_they_came  # noqa: E402
 import setup_course  # noqa: E402
 import toolchain_paths  # noqa: E402
 
@@ -157,6 +158,14 @@ class PageLines:
             end -= 1
         return end
 
+    def end_of_what_is_shown(self, index: int) -> int:
+        """Just past the last line under the heading at `index` that the website
+        shows anything of (file-formats.json -> pagesAsTheyCame.eitherForm)."""
+        end = self.end_of_section(index)
+        while end > index + 1 and not self.shown[end - 1]:
+            end -= 1
+        return end
+
     def end_of_box(self, index: int) -> int:
         end = index + 1
         while end < len(self.lines) and self.lines[end].startswith(">"):
@@ -208,8 +217,9 @@ def stands_under_a_quote(lines: list) -> bool:
     return index >= 0 and lines[index].startswith(">")
 
 
-def in_a_box(text: str) -> str:
-    """The page with every connection listed in full folded into a box."""
+def in_a_box(text: str, hidden_notes_stay_out: bool = False) -> str:
+    """The page with every connection listed in full folded into a box. With
+    hidden_notes_stay_out, only to know a page as it came, never to write one."""
     page = PageLines(text)
     result = []
     index = 0
@@ -223,7 +233,7 @@ def in_a_box(text: str) -> str:
         if stands_under_a_quote(result):
             result.append(" " + carriage_return)
         result.append(BOX_OPENING + line[len(HEADING_OPENING):])
-        end = page.end_of_section(index)
+        end = page.end_of_what_is_shown(index) if hidden_notes_stay_out else page.end_of_section(index)
         after = end + 1 if page.holds_the_mark(index, end) else end
         index += 1
         if index < end and page.lines[index].strip() != "":
@@ -517,6 +527,41 @@ class TheCourseSettingsRewriteTests(unittest.TestCase):
                 connections += boxed.count(BOX)
                 self.assertEqual(in_full(boxed), text, page)
         self.assertGreater(connections, 5000)
+
+
+class PagesAsTheyCameInEitherFormTests(unittest.TestCase):
+    """`file-formats.json` -> `pagesAsTheyCame.eitherForm`, over what Plantoir ships."""
+
+    def test_a_shipped_page_that_came_folded_is_known_once_listed_and_once_folded_again(self):
+        pages = 0
+        with_a_note_under_the_box = 0
+        for page in sorted((REPO / "support").rglob("*.md")):
+            marked = page.read_bytes().decode("utf-8")
+            if HEADING not in marked:
+                continue
+            came = setup_course.strip_curriculum_blocks(
+                setup_course.fold_curriculum_connections(marked), keep_content=True)
+            pages += 1
+            listed = in_full(came)
+            again = in_a_box(listed)
+            if came in (listed, again):
+                continue
+            with_a_note_under_the_box += 1
+            self.assertEqual(in_full(again), listed, page)
+            self.assertEqual(in_a_box(listed, hidden_notes_stay_out=True), came, page)
+        self.assertGreater(pages, 2500)
+        self.assertGreater(with_a_note_under_the_box, 300)
+
+    def test_every_case(self):
+        rules = contracts.section("file-formats", "pagesAsTheyCame")
+        for case in rules["eitherFormCases"]:
+            with self.subTest(case=case["name"]):
+                digests = {pages_as_they_came.digest_of(text.encode("utf-8")) for text in case["written"]}
+                page = case["page"]
+                listed = in_full(page)
+                texts = [page, listed, in_a_box(page), in_a_box(listed, hidden_notes_stay_out=True)]
+                known = any(pages_as_they_came.is_as_it_came(text.encode("utf-8"), digests) for text in texts)
+                self.assertEqual(known, case["expect"])
 
 
 class ChangingAWholeCourseTests(unittest.TestCase):

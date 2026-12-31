@@ -11,6 +11,8 @@ namespace Plantoir.Core.Models;
 /// <remarks>
 /// Nothing is ever taken out. A record that cannot be read or written stops
 /// nothing and is not said: all it costs is a tip that stays away.
+/// <para>Not for the form of the curriculum connections: that change is outside
+/// Undo, and is read instead (<c>pagesAsTheyCame.eitherForm</c>).</para>
 /// </remarks>
 internal sealed class PagesAsTheyCameInAStep
 {
@@ -21,6 +23,11 @@ internal sealed class PagesAsTheyCameInAStep
     private readonly IReadOnlySet<string> _known;
     private readonly bool _canBeWritten;
     private readonly List<string> _added = [];
+
+    // ---- Computed properties ---------------------------------------------------------
+
+    /// <summary>The record as the step will leave it; the same bytes when nothing new is in it.</summary>
+    internal byte[]? RecordAfter => PagesAsTheyCame.Adding(_added, _record);
 
     // ---- Initializer -----------------------------------------------------------------
 
@@ -60,7 +67,7 @@ internal sealed class PagesAsTheyCameInAStep
     internal void PlanInto(UndoActionStep step)
     {
         if (_added.Count == 0 || !_canBeWritten) return;
-        byte[]? after = PagesAsTheyCame.Adding(_added, _record);
+        byte[]? after = RecordAfter;
         if (after is null || ReferenceEquals(after, _record)) return;
         step.WriteBesideThePages(_path, after, plannedFrom: _record);
     }

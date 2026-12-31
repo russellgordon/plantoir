@@ -905,6 +905,7 @@ struct SectionDetailView: View {
                     .help("Edit this section's pages in Obsidian")
                     .accessibilityIdentifier("openInObsidianButton")
                     .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
+                    .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
 
                     // One stable item that changes face, not two swapped
                     // items — swapping rebuilds the toolbar (same glitch).

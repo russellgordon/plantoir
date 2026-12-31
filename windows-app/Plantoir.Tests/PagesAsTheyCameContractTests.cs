@@ -93,4 +93,26 @@ public sealed class PagesAsTheyCameContractTests
             Assert.True((bool)one["expect"]! == PagesAsTheyCame.IsAsItCame(PageOf(one), record), (string?)one["name"]);
         }
     }
+
+    /// <summary><c>eitherFormCases</c>, and every page of the rewrite's own cases, each form written and the other read. MUST FAIL with the other form not read.</summary>
+    [Fact]
+    public void APageIsAsItCameInEitherForm()
+    {
+        var cases = Contract["eitherFormCases"]!.AsArray();
+        Assert.True(cases.Count >= 11, $"{cases.Count} cases");
+        foreach (JsonNode? one in cases)
+        {
+            IReadOnlySet<string> record = PagesAsTheyCame.DigestsIn(PagesAsTheyCame.Adding(DigestsOf(one!["written"]), null));
+            Assert.True((bool)one["expect"]! == PagesAsTheyCame.IsAsItCame(PageOf(one), record), (string?)one["name"]);
+        }
+        foreach (JsonNode? one in ContractLoader.LoadJson("shared-rules.json")["curriculumRules"]!["connectionForms"]!["rewrite"]!["cases"]!.AsArray())
+        {
+            string listed = (string)one!["listed"]!, folded = (string)one["folded"]!;
+            foreach ((string written, string read) in new[] { (listed, folded), (folded, listed) })
+            {
+                var known = new HashSet<string>(StringComparer.Ordinal) { PagesAsTheyCame.DigestOf(Bytes(written))! };
+                Assert.True(PagesAsTheyCame.IsAsItCame(Bytes(read), known), (string?)one["name"]);
+            }
+        }
+    }
 }

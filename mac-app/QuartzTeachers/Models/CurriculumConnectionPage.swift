@@ -146,7 +146,12 @@ nonisolated struct CurriculumConnectionPage {
     /// empty lines at the end of it stay outside. The mark that listing in
     /// full put at the end of it is taken out, and a line of one space goes in
     /// its place when the box would take in the line below.
-    func foldedIntoABox() -> String {
+    ///
+    /// With `hiddenNotesStayOut`, a `%%` note at the end of what stands under
+    /// the heading is left below the box, where a page that came folded may
+    /// have had it. That is only for knowing such a page again
+    /// (`pagesAsTheyCame.eitherForm`), never for writing one.
+    func foldedIntoABox(hiddenNotesStayOut: Bool = false) -> String {
         var result: [[UInt16]] = []
         var index: Int = 0
         while index < lines.count {
@@ -164,7 +169,9 @@ nonisolated struct CurriculumConnectionPage {
                 result.append([CurriculumConnectionPage.space] + lineEnd)
             }
             result.append(CurriculumConnectionPage.boxOpening + wordsOfTheHeading(line))
-            let end: Int = endOfWhatStandsUnderTheHeading(at: index)
+            let end: Int = hiddenNotesStayOut
+                ? endOfWhatIsShownUnderTheHeading(at: index)
+                : endOfWhatStandsUnderTheHeading(at: index)
             let after: Int = holdsTheMark(at: end, ofTheHeadingAt: index) ? end + 1 : end
             index += 1
             if index < end && !isEmpty(lines[index]) {
@@ -402,6 +409,16 @@ nonisolated struct CurriculumConnectionPage {
             end += 1
         }
         while end > index + 1 && isEmpty(lines[end - 1]) {
+            end -= 1
+        }
+        return end
+    }
+
+    /// Just past the last line under the heading that the website shows
+    /// anything of.
+    private func endOfWhatIsShownUnderTheHeading(at index: Int) -> Int {
+        var end: Int = endOfWhatStandsUnderTheHeading(at: index)
+        while end > index + 1 && !isShown[end - 1] {
             end -= 1
         }
         return end

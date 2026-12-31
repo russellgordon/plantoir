@@ -85,10 +85,18 @@ public sealed partial class CourseSettingsView
         if (sender.SelectedItem is { } chosen) ShowTheTab(planning: ReferenceEquals(chosen, PlanningTabItem));
     }
 
-    /// <summary>Where this page's tip points (#851): the Planning tab, absent with no outside assistant installed.</summary>
+    /// <summary>
+    /// Where this page's tips point (#851): the Planning tab, absent with no
+    /// outside assistant installed, and Language and region for a French course
+    /// (#1194), under the Settings tab.
+    /// </summary>
     internal IEnumerable<TipPlace> TipPlaces()
     {
         yield return TipPlace.At("planYourUnits", PlanningTabItem);
+        if (_localeBox is not { } localeBox) yield break;
+        SubjectTipSelection selected = PlanningIsShowing ? SubjectTipSelection.CoursePlanning : SubjectTipSelection.CourseSettings;
+        var course = SubjectTips.PlaceOf(_course, selected, FolderActions.ObsidianIsInstalled);
+        foreach (TipPlace place in TipPlace.OfTheSubject(course, localeBox)) yield return place;
     }
 
     private void ShowTheTab(bool planning)

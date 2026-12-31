@@ -518,7 +518,7 @@ enum SpecialFolderRenamer {
             courseCode: courseDirectory.lastPathComponent, courseDirectory: courseDirectory,
             section: nil, maker: UndoStepMaker.sheet("renameFolder"), holds: "course"
         )
-        apply(planned, to: step)
+        apply(planned, to: step, courseDirectory: courseDirectory)
         let record: RenameRecordClaim = RenameRecordClaim(
             from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory,
             changesTheSettings: false
@@ -739,14 +739,18 @@ enum SpecialFolderRenamer {
 
     /// Plans a rename into `step`: each folder's move first, then each page
     /// at its place after the move, so a page inside a moved folder is an
-    /// edit the move carries (`undoJournal.opKinds.wholeOps`).
-    nonisolated static func apply(_ planned: FolderRenamePlan, to step: JournaledStep) {
+    /// edit the move carries (`undoJournal.opKinds.wholeOps`). A page as it
+    /// came is still as it came after (#1194).
+    nonisolated static func apply(_ planned: FolderRenamePlan, to step: JournaledStep, courseDirectory: URL) {
         for move in planned.moves {
             step.moveFolder(move.from, to: move.to, listingSha: move.listingSha)
         }
+        var asTheyCame: PagesAsTheyCameInAStep = PagesAsTheyCameInAStep(courseFolder: courseDirectory)
         for page in planned.pages {
             step.write(page.rewritten, to: page.url, plannedFrom: page.read)
+            asTheyCame.changed(from: page.read, to: page.rewritten)
         }
+        asTheyCame.plan(into: step)
     }
 
     /// Makes a planned rename's step OFF the main actor (U4b part four's

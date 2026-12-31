@@ -1254,6 +1254,11 @@
           "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 2,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [1,2]\n}",
           "before" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\"\n  ],\n  \"section_numbers\" : [\n    1\n  ]\n}",
           "path" : "courses/ICS3U/course_config.json"
+        },
+        {
+          "after" : "{\n  \"digests\": [\n    \"fdf0503df9064f2a8cba6bfe2cabc9236140635355214e705856caa4a66341ce\"\n  ]\n}\n",
+          "before" : null,
+          "path" : "courses/ICS3U/.internal/pages-as-they-came.json"
         }
       ],
       "madeBy" : "sheet",
@@ -1286,6 +1291,7 @@
         "editLine",
         "editJSON",
         "editJSON",
+        "writeFile",
         "createTree"
       ],
       "recomputes" : [
