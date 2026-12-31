@@ -140,14 +140,16 @@ public sealed class KeptDownloadsReportTests : IDisposable
             string name = row!["name"]!.GetValue<string>();
             string reason = row["reason"]!.GetValue<string>();
             JsonNode kind = kinds[row["kind"]!.GetValue<string>()]!;
-            JsonArray missing = row["missing"]!.AsArray();
+            // A page that uses one thing twice has one row for it.
+            List<(string Item, string Page)> missing = row["missing"]!.AsArray()
+                .Select(item => (item!["item"]!.GetValue<string>(), item["page"]!.GetValue<string>())).Distinct().ToList();
             formsSeen.Add(row["kind"]!.GetValue<string>() + " " + reason);
             // As Windows prints it, line endings and all, between other output.
             string printed = string.Join("\r\n", row["lines"]!.AsArray().Select(line => line!.GetValue<string>()));
             string output = "Building step 3 of 7\r\n" + printed + "\r\nPLANTOIR_DOWNLOADED: {}\r\nexit 1\r\n";
             KeptDownloadsStop read = KeptDownloadsStops.Read(output)!;
 
-            int distinct = missing.Select(item => item!["item"]!.GetValue<string>()).Distinct().Count();
+            int distinct = missing.Select(item => item.Item).Distinct().Count();
             string several = kind["several"]!.GetValue<string>();
             string what = distinct == 1 ? kind["one"]!.GetValue<string>() : $"{distinct} {several}";
             List<string> expected = new[] { stop["first"]![reason], stop["cause"]![reason], stop["whatToDo"]![reason] }
@@ -171,7 +173,7 @@ public sealed class KeptDownloadsReportTests : IDisposable
             }
             Assert.Equal(new[] { kind["column"]!.GetValue<string>(), stop["pageColumn"]!.GetValue<string>() }, read.Headings);
             for (int position = 0; position < read.Rows.Count; position++)
-                Assert.Equal(missing[position]!["item"]!.GetValue<string>(), read.Rows[position][0]);
+                Assert.Equal(missing[position].Item, read.Rows[position][0]);
             string leftOut = missing.Count > most
                 ? stop["andMore"]!.GetValue<string>().Replace("{count}", (missing.Count - most).ToString())
                 : "";

@@ -158,7 +158,13 @@ final class KeptDownloadsReportTests: XCTestCase {
             let reason: String = try XCTUnwrap(testCase["reason"] as? String)
             let kindName: String = try XCTUnwrap(testCase["kind"] as? String)
             let kind: [String: Any] = try XCTUnwrap(kinds[kindName])
-            let missing: [[String: String]] = try XCTUnwrap(testCase["missing"] as? [[String: String]])
+            // A page that uses one thing twice has one row for it.
+            var missing: [[String: String]] = []
+            for item in try XCTUnwrap(testCase["missing"] as? [[String: String]]) {
+                if !missing.contains(item) {
+                    missing.append(item)
+                }
+            }
             let lines: [String] = try XCTUnwrap(testCase["lines"] as? [String])
             formsSeen.insert(kindName + " " + reason)
 

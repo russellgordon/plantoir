@@ -513,10 +513,15 @@ def stop_lines(kind: str, course: str, section, missing: list, reason: str) -> l
     if not missing:
         return lines
     lines.append("      " + _filled(stop["row"], {"item": said["column"], "page": stop["pageColumn"]}))
+    # A page with two tunes in one sound uses that sound once: one row.
+    rows = []
+    for item in missing:
+        row = "      " + _filled(stop["row"], {
+            "item": item["item"], "page": site_health.page_as_the_teacher_knows_it(item["page"], section)})
+        if row not in rows:
+            rows.append(row)
     most = int(stop["listedAtMost"])
-    for item in missing[:most]:
-        lines.append("      " + _filled(stop["row"], {
-            "item": item["item"], "page": site_health.page_as_the_teacher_knows_it(item["page"], section)}))
-    if len(missing) > most:
-        lines.append("      " + _filled(stop["andMore"], {"count": len(missing) - most}))
+    lines.extend(rows[:most])
+    if len(rows) > most:
+        lines.append("      " + _filled(stop["andMore"], {"count": len(rows) - most}))
     return lines

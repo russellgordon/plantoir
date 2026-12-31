@@ -4346,7 +4346,8 @@ and `scripts/test_phet.py` runs every case.
    begins with the course code, so both apps' failure explanations lift it),
    then the likely cause, when there is one, and what to do, each on a line
    set in by three spaces; then a table set in by six: its headings
-   (`Simulation | Page`, or `Sound | Page`), one row per place it is used
+   (`Simulation | Page`, or `Sound | Page`), one row for each thing on
+   each page that uses it, however many times the page does
    (`gas-properties | Unit 3/Gas Laws`; the section's own front page is
    `Front page`, as in every other message, never `section1/index`, #1213),
    at most ten and then `and N more`, which counts the rows left out; then

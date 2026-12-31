@@ -34,7 +34,7 @@ When a deploy does not finish, the section's window says what went wrong and wha
 
 ## Read the sentence in the section's window
 
-Plantoir turns a failure it recognises into one sentence. Find yours here.
+Plantoir says a failure it recognises in plain words. Find yours here.
 
 - No internet connection:
   {{say:app-rules#failureExplanations.cases[17].expect ~ Your computer couldn't reach the}}

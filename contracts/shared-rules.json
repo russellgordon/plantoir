@@ -40064,7 +40064,7 @@
       }
     },
     "stop": {
-      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason (what went wrong), after the cross; then `cause` for the reason, when it has one, and `whatToDo`, each on a line of its own indented three spaces; then the table, every line of it indented six: `row` filled with the kind's column and pageColumn (the headings), one `row` per place it is used, at most listedAtMost, then andMore, which counts the rows left out. The sentences are filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it), {several} (the kind's several, never a number) and {source}. {page} is the page's place in the course folder without .md, but the section's own front page is undo.savesOfSeveralPages.wording.frontPage, as in every other message (ruling 221.6, #1213): a teacher knows no page called section1/index. An index inside a folder is not the front page and keeps its place. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); with nothing that can be named there is no table. The words are Russell's (rulings 318.7 and 325, page forty-six, 12a), the same on a Mac and on a PC: they say \"This computer\" on both.",
+      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason (what went wrong), after the cross; then `cause` for the reason, when it has one, and `whatToDo`, each on a line of its own indented three spaces; then the table, every line of it indented six: `row` filled with the kind's column and pageColumn (the headings), one `row` for each thing on each page that uses it, however many times the page does, at most listedAtMost, then andMore, which counts the rows left out. The sentences are filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it), {several} (the kind's several, never a number) and {source}. {page} is the page's place in the course folder without .md, but the section's own front page is undo.savesOfSeveralPages.wording.frontPage, as in every other message (ruling 221.6, #1213): a teacher knows no page called section1/index. An index inside a folder is not the front page and keeps its place. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); with nothing that can be named there is no table. The words are Russell's (rulings 318.7 and 325, page forty-six, 12a), the same on a Mac and on a PC: they say \"This computer\" on both.",
       "first": {
         "offline": "{course} Section {section} was not built, because {what} that its pages use could not be downloaded.",
         "damaged": "{course} Section {section} was not built, because {what} that its pages use did not arrive as expected.",
@@ -40453,6 +40453,133 @@
             "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
             "      Sound | Page",
             "      flute | Unit 1/Scales"
+          ]
+        },
+        {
+          "name": "one sound in two tunes on one page, and on another page, offline",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "flute",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 2/Rounds"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because 2 sounds that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block plantoir.app and GitHub.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Sound | Page",
+            "      acoustic grand piano | Unit 1/Scales",
+            "      flute | Unit 1/Scales",
+            "      acoustic grand piano | Unit 2/Rounds"
+          ]
+        },
+        {
+          "name": "one sound in twelve tunes on one page, and on another page, offline",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 2/Rounds"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because a sound that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block plantoir.app and GitHub.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Sound | Page",
+            "      acoustic grand piano | Unit 1/Scales",
+            "      acoustic grand piano | Unit 2/Rounds"
+          ]
+        },
+        {
+          "name": "one simulation twice on one page, offline",
+          "kind": "phet",
+          "course": "SPH3U",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "gas-properties",
+              "page": "Unit 3/Gas Laws"
+            },
+            {
+              "item": "gas-properties",
+              "page": "Unit 3/Gas Laws"
+            }
+          ],
+          "lines": [
+            "❌ SPH3U Section 1 was not built, because a science simulation that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block PhET.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Simulation | Page",
+            "      gas-properties | Unit 3/Gas Laws"
           ]
         }
       ],
