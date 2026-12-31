@@ -56,8 +56,10 @@ both overwritten; `deployArguments`, `configurationRules`, `previewPorts`,
 preserved. The pair
 `credentialRequests` / `credentialPrompts` shows the split at its clearest: the
 first is the WORDING, carried so the other app can show the same sentences
-rather than invent its own, and the second is the BEHAVIOUR — which launcher
-prompt is a request for which credential — which must fail when it drifts. The rule behind
+rather than invent its own, and the second is written by hand: which prompt is
+which question, for the scripts that answer questions typed by hand, and what
+each request must hold. (No app matches on a prompt's words since #1019: a
+script names its question, `scriptQuestions`.) The rule behind
 the split is worth stating once — **a readout of the code cannot fail when the
 code changes**, so anything that must catch a regression is written by hand and
 executed against the real function.

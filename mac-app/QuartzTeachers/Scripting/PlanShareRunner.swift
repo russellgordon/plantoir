@@ -65,8 +65,9 @@ final class PlanShareRunner {
     /// step away for a moment.
     var typedAnswer: String = ""
 
-    /// Which of the launcher's questions `typedAnswer` belongs to.
-    private var questionBeingAnswered: String = ""
+    /// Which of the launcher's questions `typedAnswer` belongs to: the asking,
+    /// so one asked again starts afresh. Nil for none.
+    private var questionBeingAnswered: NamedQuestion?
 
     /// Whether the sheet asks for the last name before it starts (#1019).
     private(set) var isAskingForTheLastName: Bool = false
@@ -219,11 +220,9 @@ final class PlanShareRunner {
     }
 
     /// Which of the plans' two questions the launcher waits at, nil for
-    /// neither. Known by its words too: a password that was typed and not
-    /// taken leaves its question standing, with its name already answered.
+    /// neither.
     private var plansQuestion: String? {
-        let asked: String? = runner.pendingNamedQuestion?.name ?? runner.pendingCredentialRequest?.name
-        if let asked, CredentialRequest.isForSharedUnitPlans(named: asked) {
+        if let asked = runner.pendingNamedQuestion?.name, CredentialRequest.isForSharedUnitPlans(named: asked) {
             return asked
         }
         return nil
@@ -652,20 +651,20 @@ final class PlanShareRunner {
     /// Begins the answer to the question the launcher asks now, unless it is
     /// the one being answered already.
     func beginTheAnswer() {
-        if !step.isAQuestionOfTheLauncher || questionBeingAnswered == runner.pendingQuestion {
+        guard step.isAQuestionOfTheLauncher, let asked = runner.pendingNamedQuestion, asked != questionBeingAnswered else {
             return
         }
-        questionBeingAnswered = runner.pendingQuestion
-        typedAnswer = runner.suggestedAnswer
+        questionBeingAnswered = asked
+        typedAnswer = asked.suggested
     }
 
-    /// Continue on a token or an Account ID, and Send on any other question.
+    /// Continue on a token or an Account ID.
     func sendTheAnswer(_ answer: String) {
         if !step.isAQuestionOfTheLauncher {
             return
         }
         typedAnswer = ""
-        questionBeingAnswered = ""
+        questionBeingAnswered = nil
         runner.send(line: answer)
     }
 
@@ -724,7 +723,7 @@ final class PlanShareRunner {
         isAskingAboutNewPassword = false
         choicesWereNotKept = false
         endedWithNothingToTell = false
-        questionBeingAnswered = ""
+        questionBeingAnswered = nil
         forgetWhatWasTyped()
     }
 

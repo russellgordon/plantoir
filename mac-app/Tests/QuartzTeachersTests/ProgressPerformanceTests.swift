@@ -32,7 +32,7 @@ final class ProgressPerformanceTests: XCTestCase {
             _ = runner.progressFraction
             _ = runner.currentMilestoneLabel
             _ = runner.stepDescription
-            _ = runner.mayBeWaitingForInput(asOf: Date())
+            _ = runner.isAwaitingInput
         }
         let elapsed: TimeInterval = Date().timeIntervalSince(started)
 

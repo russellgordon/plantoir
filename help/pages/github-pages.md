@@ -56,7 +56,7 @@ alt: The {{sheet}} for adding a GitHub token, with its steps, the link to GitHub
 
 4. Click the link. GitHub's form for a new token opens in your browser, mostly filled in. It has the token's name, which is Class websites, an end date, and what the token may do.
 5. Fill in the one thing the link cannot. The {{sheet}} says which:
-   {{say:app-rules#credentialRequests.requests[9].steps[1] ~ Under “Repository access”, choose}}
+   {{say:app-rules#credentialRequests.requests[6].steps[1] ~ Under “Repository access”, choose}}
 6. Make the token. GitHub shows it as a long code. Copy the code before you leave that page.
 7. Paste the code into the {{control:addGitHubTokenSheetTokenField}} field. {{control:deployTokensCheckAndSave}} is greyed while the field is empty.
 8. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with GitHub. When GitHub accepts it, the token is saved securely on this {{machine}} and the {{sheet}} closes.

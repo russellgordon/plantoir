@@ -77,11 +77,6 @@ nonisolated enum AccessibilityNames {
     /// Sheet").
     static let googleSheetAddress: String = "Google Sheet address"
 
-    /// The console's answer box and the question alert's field (#1012): the
-    /// words of the alert's own placeholder, which the console's placeholder
-    /// ends with ("type your answer here").
-    static let yourAnswer: String = "Your answer"
-
     /// The console's spinner while a task runs (#1012), the state that
     /// "Finished" replaces in the same place.
     static let running: String = "Running"

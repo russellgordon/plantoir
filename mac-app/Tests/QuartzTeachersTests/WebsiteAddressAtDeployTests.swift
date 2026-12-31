@@ -212,6 +212,34 @@ final class WebsiteAddressAtDeployTests: XCTestCase {
         XCTAssertFalse(runner.legs[0].runner.holdsAnAnswer(toQuestionNamed: NamedQuestion.siteName), "the address is Netlify's")
     }
 
+    /// A question no sheet asks stops the whole deploy: the place after it is
+    /// not deployed to, and the panel stays on the one that asked (#1019).
+    func testAQuestionWithNoSheetStopsTheWholeDeploy() async throws {
+        let made = try section(deployingTo: ["cloudflare_pages", "netlify"])
+        try write("""
+        #!/bin/bash
+        [ "$1" = "--token" ] && exit 0
+        echo "$*" >> "\(made.root.path)/reached"
+        echo 'PLANTOIR_QUESTION: somethingNew {}'
+        printf 'What now? '
+        read -r -t 10 answer
+        exit 0
+        """, at: "deploy.sh", in: made.root)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755], ofItemAtPath: made.root.appendingPathComponent("deploy.sh").path
+        )
+        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
+        await runner.run(
+            course: made.course, sectionNumber: 1, destinations: made.course.configuration.allDeployDestinations,
+            cloudflareAccountID: "0123456789abcdef0123456789abcdef", workingDirectory: made.root, buildReason: nil,
+            answers: AnswersAtDeploy()
+        )
+        let reached: String = try String(contentsOf: made.root.appendingPathComponent("reached"), encoding: .utf8)
+        XCTAssertEqual(reached.components(separatedBy: "\n").count, 2, reached)
+        XCTAssertTrue(runner.activeRunner.stoppedAtAQuestionWithNoSheet)
+        XCTAssertFalse(runner.legs[1].isFinished)
+    }
+
     // MARK: - Tests: the assistant's deploy
 
     func assistantsDeploy(

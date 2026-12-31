@@ -93,8 +93,6 @@ struct PlanShareSheet: View {
                         }
                     )
                 }
-            case .plainQuestion:
-                PlanSharePlainQuestionStep(planRunner: planRunner)
             case .newPasswordQuestion:
                 PlanShareQuestionStep(
                     question: PlanSharing.newPasswordQuestion(earlierYearShared: planRunner.earlierYearShared),
@@ -119,7 +117,7 @@ struct PlanShareSheet: View {
             minHeight: smallestSize.height, idealHeight: idealSize.height, maxHeight: .infinity
         )
         .interactiveDismissDisabled(hasItsOwnCancel)
-        .onChange(of: planRunner.runner.pendingQuestion, initial: true) {
+        .onChange(of: planRunner.runner.pendingNamedQuestion, initial: true) {
             planRunner.beginTheAnswer()
         }
         .onChange(of: planRunner.step, initial: true) {
@@ -148,8 +146,6 @@ struct PlanShareSheet: View {
             PlanShareAnnouncer.say(PlanSharingWording.listsSheetTitle)
         case .passwordQuestion:
             PlanShareAnnouncer.say(PlanSharingWording.crawlerWarningTitle)
-        case .plainQuestion:
-            PlanShareAnnouncer.say(planRunner.runner.pendingQuestion)
         case .newPasswordQuestion:
             PlanShareAnnouncer.say(PlanSharingWording.newPasswordSavedTitle)
         case .result:

@@ -62,9 +62,8 @@ final class ProgressViewSizeTests: XCTestCase {
         let runner: ScriptRunner = ScriptRunner()
         runner.milestones = TaskMilestones.deploy
         runner.isRunning = true
-        runner.receiveOutput("Enter Netlify site name [ics3u-s4-2026-gordon]: ")
-        runner.lastOutputAt = Date(timeIntervalSinceNow: -10)
-        XCTAssertTrue(runner.mayBeWaitingForInput(asOf: Date()), "The notice should be showing for this test to mean anything")
+        runner.receiveOutput("PLANTOIR_QUESTION: netlifyToken {}\r\nPaste Netlify token: ")
+        XCTAssertTrue(runner.isAwaitingInput, "The notice should be showing for this test to mean anything")
 
         let measured: CGFloat = measuredHeight(
             of: TaskProgressView(runner: runner, title: "Deploying ICS3U-S4"),
@@ -82,8 +81,7 @@ final class ProgressViewSizeTests: XCTestCase {
         let runner: ScriptRunner = ScriptRunner()
         runner.milestones = TaskMilestones.deploy
         runner.isRunning = true
-        runner.receiveOutput("Enter Netlify site name [ics3u-s4-2026-gordon]: ")
-        runner.lastOutputAt = Date(timeIntervalSinceNow: -10)
+        runner.receiveOutput("PLANTOIR_QUESTION: netlifyToken {}\r\nPaste Netlify token: ")
 
         let measured: CGFloat = measuredHeight(
             of: TaskProgressView(runner: runner, title: "Deploying ICS3U-S4"),

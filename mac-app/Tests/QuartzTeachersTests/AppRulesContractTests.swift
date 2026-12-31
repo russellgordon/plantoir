@@ -784,39 +784,6 @@ final class AppRulesContractTests: XCTestCase {
 
     // MARK: - Asking for a publishing credential
 
-    /// A prompt that stops being recognised does not crash anything: the
-    /// teacher just gets "Paste Netlify token:" back, with no idea what one
-    /// is or where it comes from. So the recognition is authored, and this
-    /// is what fails when it drifts.
-    func testTheCredentialPromptsAreRecognisedAsTheContractSays() throws {
-        let rules: [String: Any] = try AppRulesContractTests.readRules()
-        let section: [String: Any] = try XCTUnwrap(rules["credentialPrompts"] as? [String: Any])
-
-        for testCase in try XCTUnwrap(section["cases"] as? [[String: Any]]) {
-            let prompt: String = try XCTUnwrap(testCase["prompt"] as? String)
-            let expected: String = try XCTUnwrap(testCase["expectRequest"] as? String)
-            let matched: String = CredentialRequest.matching(prompt)?.name ?? ""
-            XCTAssertEqual(matched, expected, "Prompt \"\(prompt)\"")
-        }
-    }
-
-    /// Minor wording differences in prompts (e.g. personal access token, API token)
-    /// should still route to the correct credential sheet rather than falling back to
-    /// the plain alert.
-    func testPromptVariationsMatchAppropriateCredentialRequest() {
-        XCTAssertEqual(CredentialRequest.matching("Paste Netlify personal access token:")?.name, "netlifyToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste Netlify access token:")?.name, "netlifyToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste your Netlify token:")?.name, "netlifyToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare API token:")?.name, "cloudflareToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste your GitHub token:")?.name, "githubToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare token:")?.name, "cloudflareToken")
-        XCTAssertEqual(CredentialRequest.matching("Paste your Cloudflare Account ID:")?.name, "cloudflareAccountID")
-        XCTAssertEqual(CredentialRequest.matching("First time setup... what is your last name? (letters only):")?.name, "teacherSurname")
-        XCTAssertEqual(CredentialRequest.matching("Please enter letters only for your last name (e.g., 'Quillfeather'):")?.name, "teacherSurname")
-        XCTAssertEqual(CredentialRequest.matching("Enter Netlify site name:")?.name, "siteName")
-        XCTAssertEqual(CredentialRequest.matching("Choose a different Netlify site name (or 'q' to cancel):")?.name, "siteNameConflict")
-    }
-
     /// A token shown as it is typed is a live credential on a screen a
     /// class can see; an account ID hidden is a code the teacher cannot
     /// check they pasted right. Both directions are wrong, so both are
@@ -872,8 +839,9 @@ final class AppRulesContractTests: XCTestCase {
     /// resolves to — its twin's "the token you just made" would be a lie
     /// there, and this one's calm explanation would be wrong mid-publish.
     func testTheHelpVariantIsNeverWhatAPromptMatches() {
-        XCTAssertNotEqual(CredentialRequest.matching("Paste Cloudflare Account ID: ")?.name, "cloudflareAccountIDHelp")
-        XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare Account ID: ")?.name, "cloudflareAccountID")
+        let asked: NamedQuestion = NamedQuestion(name: "cloudflareAccountID", facts: [:])
+        XCTAssertEqual(CredentialRequest.asked(by: asked)?.name, "cloudflareAccountID")
+        XCTAssertNil(CredentialRequest.asked(by: NamedQuestion(name: "cloudflareAccountIDHelp", facts: [:])))
 
         // One list of steps between the two: the wording of where an
         // Account ID lives is the half that must not drift.
