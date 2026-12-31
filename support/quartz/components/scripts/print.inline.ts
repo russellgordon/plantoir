@@ -310,12 +310,18 @@ function listItemNumber(element: Element, article: Element): number | null {
   return (isNaN(start) ? 1 : start) + index
 }
 
-function nearestHeading(element: Element, article: Element): Element | null {
+// What an answer sits under: the nearest heading above it, or the open
+// question callout above or around it when that is nearer. `openQuestions`
+// holds those callouts as the numbered items they have become.
+function nearestAbove(element: Element, article: Element, openQuestions: Map<Element, number>): Element | null {
   let found: Element | null = null
-  for (const heading of article.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-    const position = heading.compareDocumentPosition(element)
+  for (const above of article.querySelectorAll("h1, h2, h3, h4, h5, h6, .plantoir-question")) {
+    if (headingLevel(above) === 0 && !openQuestions.has(above)) {
+      continue
+    }
+    const position = above.compareDocumentPosition(element)
     if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
-      found = heading
+      found = above
     }
   }
   return found
@@ -700,6 +706,7 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
 
   // The answers, lifted out with where they belong (labels).
   const entries: Entry[] = []
+  const openQuestions: Map<Element, number> = new Map()
   let answerNumber = 0
   for (const node of Array.from(article.querySelectorAll("blockquote.callout"))) {
     const callout = node as HTMLElement
@@ -739,13 +746,14 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     const calloutRole = callout.dataset.plantoirRole
     if (calloutRole === "answer") {
       answerNumber += 1
-      const heading = nearestHeading(callout, article)
+      const above = nearestAbove(callout, article, openQuestions)
+      const openQuestion = above !== null ? (openQuestions.get(above) ?? null) : null
       const place = answerPlace(
         titleText,
         callout.getAttribute("data-callout") ?? "",
         listItemNumber(callout, article),
-        heading !== null ? (heading.textContent ?? "").trim() : null,
-        heading !== null ? (numberOf.get(heading) ?? null) : null,
+        above !== null && openQuestion === null ? (above.textContent ?? "").trim() : null,
+        above !== null ? (openQuestion ?? numberOf.get(above) ?? null) : null,
         answerNumber,
         words,
         settings.answerTitleWords,
@@ -785,7 +793,9 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
         for (const child of contentsOf(callout)) {
           stem.push(child)
         }
-        callout.replaceWith(questionItem(fill(words.numberLabel, { n: number }), stem, ""))
+        const item = questionItem(fill(words.numberLabel, { n: number }), stem, "")
+        callout.replaceWith(item)
+        openQuestions.set(item, number)
       } else if (boxedOnPaper(callout.getAttribute("data-callout") ?? "")) {
         callout.classList.add("plantoir-boxed")
       }

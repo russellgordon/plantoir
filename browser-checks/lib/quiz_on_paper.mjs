@@ -3,7 +3,7 @@
 // 313.9, and 325): each quiz a numbered question with lettered choices, each one's
 // answer and explanation under its number in the key, and neither anywhere
 // in the questions. The questions are counted, so a typed "Question 2" after
-// two quizzes prints as 4, and an explanation's title ("Why") is nowhere. Read from the handout itself, in its frame, at the moment
+// two quizzes prints as 4, an open question box's answer has the box's number, and an explanation's title ("Why") is nowhere. Read from the handout itself, in its frame, at the moment
 // it prints (quiz_check.mjs).
 
 // Run in the page, with `doc` the handout's document: the numbered items of
@@ -62,12 +62,14 @@ export const HANDOUTS = [
   {
     page: "Quiz-Printable",
     mode: "withAnswersAtTheEnd",
-    questions: [/^1\. Simplify/, /^2\. Which is a factor of .*○ a\) x−3 ○ b\) x\+9$/, "3. Name the capital of Canada.", "4. Find the y-intercept.", "5. Expand each. a) 2(x+1) b) 3(x+1)"],
+    questions: [/^1\. Simplify/, /^2\. Which is a factor of .*○ a\) x−3 ○ b\) x\+9$/, "3. Name the capital of Canada.", "4. Find the y-intercept.", "5. Expand each. a) 2(x+1) b) 3(x+1)", "6. Is zero even?", "7. Is one prime? Say why."],
     key: [
       "2. a) x−3 printable-explain-7f3a: a difference of squares.",
       "3. Answer: printable-answer-7f3a (also accepted: Ottawa)",
       "4. It is 1.",
       "5. a) 2x+2 b) 3x+3",
+      "6. Zero is even.",
+      "7. One is not prime.",
     ],
   },
 ]

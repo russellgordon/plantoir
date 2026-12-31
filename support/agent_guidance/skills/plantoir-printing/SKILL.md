@@ -47,8 +47,8 @@ On paper the heading becomes a number in the margin, beside the question's
 words - write the question as the text under the heading, not in the
 heading. Plantoir counts the questions itself, 1., 2., 3., in the order they
 come on the page, and the answer key uses the same numbers. The number typed
-in a heading only says that the heading is a question (one with no number is
-an ordinary heading), and never decides what prints. So never renumber a
+in a heading only says that the heading is a question (one that says anything
+but `Question` and a number is an ordinary heading), and never decides what prints. So never renumber a
 page's headings for paper, and tell a teacher who asks that numbering is
 automatic. A numbered list directly under a question is its PARTS, lettered
 a), b), c); short parts print in two or three columns, as LaTeX's `tasks`
@@ -85,7 +85,9 @@ key "3. a) 7x - 2y  b) 7a - 11b".
 - **Always leave an empty `>` line after the callout's first line.** Without
   it, a callout inside a list puts its whole body into the title, so the
   answer shows on screen with the callout closed and prints as the label.
-- An answer under no question heading is labelled by where it sits: the
+- An answer straight after an open `question` callout (section 3) has that
+  question's number.
+- An answer under no question is labelled by where it sits: the
   number of its list item ("2."), after the heading above the list when that
   heading is not a question ("Practice · 2."), otherwise the nearest heading,
   otherwise "Answer 1", "Answer 2", ... An answer with a title of its own

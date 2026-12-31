@@ -4949,7 +4949,8 @@ printf -- '---\ntitle: Z1.1\n---\nA specific expectation planted by verify.sh un
 # a top-level [!answer] and [!explain], and quiz syntax shown in a fence -
 # none of them a quiz; Quiz Printable: a printable page with a folded answer
 # of its own and two quizzes between its typed Question 1 and Question 2,
-# which prints as 4 (ruling 325); Quiz Key (#511): a printable page whose only
+# which prints as 4 (ruling 325), and two open question boxes, one with its
+# answer after it and one with it inside; Quiz Key (#511): a printable page whose only
 # answers are its quizzes, one of each kind, for what the handout numbers,
 # letters and puts in its key (browser-checks/lib/quiz_on_paper.mjs); Quiz Hidden: a broken quiz students cannot
 # see (reported nowhere); Quiz Source and Quiz Host: a quiz transcluded onto
@@ -4990,7 +4991,9 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n\n"
     "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> It is 1.\n\n"
     "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n   > [!answer]-\n   >\n   > $2x + 2$\n"
-    "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n", encoding="utf-8")
+    "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n\n"
+    "> [!question] Is zero even?\n\n> [!answer]-\n> Zero is even.\n\n"
+    "> [!question] Is one prime?\n> Say why.\n>\n> > [!answer]-\n> >\n> > One is not prime.\n", encoding="utf-8")
 (course / "Quiz Key.md").write_text(
     "---\ntitle: Quiz Key\nprintable: true\n---\nA printable page whose only answers are its quizzes (plantoir-quiz-key-511).\n\n"
     "## Question 1\n\nSketch the line $y = 2x$.\n\n"

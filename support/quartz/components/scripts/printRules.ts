@@ -157,9 +157,10 @@ export function partLetter(n: number): string {
 // What an answer is called in the answers, and where it belongs: the label
 // printed, the question's number (null when it has none) and the part's
 // letter (null when it is not a part). Answers of one question's parts are
-// gathered under that question's number in the answers (review N1). A heading
-// that is a question label is known by its words, but its number is the one it
-// PRINTS with, `printedNumber` (numberQuestions), never the one typed in it.
+// gathered under that question's number in the answers (review N1).
+// `printedNumber` is the number the question it sits under PRINTS with
+// (numberQuestions), never one typed in a heading, and null under no question.
+// That question is the heading, or an open question callout (heading null).
 export type AnswerPlace = { label: string; question: number | null; part: string | null }
 
 export function answerPlace(
@@ -173,17 +174,15 @@ export function answerPlace(
   answerTitleWords: string[],
 ): AnswerPlace {
   const trimmed = heading !== null && heading !== undefined ? heading.trim() : ""
-  const headingNumber = questionNumber(trimmed, words.questionLabel) !== null ? printedNumber : null
   if (!isGenericTitle(title, kind, answerTitleWords)) {
     return { label: cleanTitle(title), question: null, part: null }
   }
   if (listItem !== null && listItem !== undefined) {
-    // Under a heading that is itself a question ("### Question 3" over a
-    // list), the items are its PARTS: "3. a)". It read "Question 3, part 1"
+    // Under a question ("### Question 3" over a list), the items are its PARTS: "3. a)". It read "Question 3, part 1"
     // until #499 and "Question 3 · Question 1" before the #454 fix review.
-    if (headingNumber !== null) {
+    if (printedNumber !== null) {
       const part = partLetter(listItem)
-      return { label: fill(words.partLabel, { n: headingNumber, part }), question: headingNumber, part }
+      return { label: fill(words.partLabel, { n: printedNumber, part }), question: printedNumber, part }
     }
     const item: string = fill(words.numberLabel, { n: listItem })
     // Under another heading the item's number alone repeats across lists
@@ -193,8 +192,8 @@ export function answerPlace(
     }
     return { label: item, question: listItem, part: null }
   }
-  if (headingNumber !== null) {
-    return { label: fill(words.numberLabel, { n: headingNumber }), question: headingNumber, part: null }
+  if (printedNumber !== null) {
+    return { label: fill(words.numberLabel, { n: printedNumber }), question: printedNumber, part: null }
   }
   if (trimmed !== "") {
     return { label: trimmed, question: null, part: null }

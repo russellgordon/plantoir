@@ -1149,9 +1149,8 @@ three lines (sized by digits, `nowrap`); the corners sat at the paper's edge
   631,940 bytes) would change the files, which the GUST Font License asks be
   renamed when changed.
 - Numbering an untitled `question` callout after the HIGHEST number so far —
-  page order is what the reader sees; a page that mixes "Question 3"
-  headings after an untitled self-check can show two 3s, and the agent
-  guidance tells authors to label questions.
+  page order is what the reader sees. Since ruling 325 every question is
+  counted in page order and a typed number is never read, so no two share one.
 
 **Safari, measured after the review (Safari 26.6, the scratch site, Safari driven
 on the Mac with `print()` intercepted, then once with the real
@@ -2874,7 +2873,9 @@ under the same number. `print.inline.ts`, in `buildHandout`:
 - `numberQuestions` counts every question in page order, 1, 2, 3, and never
   reads the number typed in a heading (ruling 325), so the `### Question 2`
   after a quiz prints as 3. Its folded answer follows it: `answerPlace` is
-  given the number the heading PRINTS with (`printedNumber`). Until then a
+  given the number the heading PRINTS with (`printedNumber`), or an open
+  `question` callout's own number when that is what the answer comes after or
+  sits inside (`nearestAbove`). Until then a
   heading kept its typed number, and that page printed 1, 2, 2 in the
   questions and in the key. A quiz with nothing between it and a
   `### Question 3` heading is that heading's own question and shares its
