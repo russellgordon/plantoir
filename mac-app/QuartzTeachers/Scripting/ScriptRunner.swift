@@ -920,6 +920,17 @@ class ScriptRunner {
         return failure
     }
 
+    /// A build stopped for a sound or a science simulation that could not be
+    /// downloaded, for the table that lists them (#679, #674); nil for any
+    /// other ending, and when another reason is the one being told.
+    var keptDownloadsStop: KeptDownloadsStop? {
+        let recent: String = transcript.recentText(maximumCharacters: 8000)
+        guard let stop = FailureExplainer.keptDownloadsStop(in: recent), stop.text == failureExplanation else {
+            return nil
+        }
+        return stop
+    }
+
     /// A plain-language reason the task failed, when its output shows a
     /// trouble the app recognises. Nil means show the output instead.
     var failureExplanation: String? {

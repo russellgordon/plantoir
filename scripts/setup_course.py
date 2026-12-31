@@ -9,6 +9,7 @@ from pathlib import Path
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import class_pages
+import contracts
 import course_names
 import machine_line
 import markdown_code
@@ -1171,8 +1172,8 @@ def prompt_font_pairing(previous_default: dict | None) -> tuple[str, str]:
                 # The website can carry any Google font by name (#566); the social sharing
                 # card can draw only the bundled ones (#766), so say it once here
                 # rather than leave the build's warning as the first word.
-                print("ℹ️  Your website carries its own copy of these fonts. The social sharing card")
-                print("   can draw only the fonts numbered above, so it uses Inter for any other.")
+                print(textwrap.fill(contracts.section("shared-rules", "siteFonts", "words", "typedPair"),
+                                    width=78, subsequent_indent="   "))
                 return hdr, body
 
         print("Please choose a number between 1 and 8.")

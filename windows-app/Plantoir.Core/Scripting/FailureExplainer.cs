@@ -11,7 +11,7 @@ public static class FailureExplainer
         PlansPutBackExplanation(output)
         ?? ReferenceCourseExplanation(output)
         ?? Plantoir.Core.Models.CourseFolderNotOpened.ExplanationIn(output)
-        ?? KeptDownloadsStopExplanation(output)
+        ?? KeptDownloadsStops.Read(output)?.Text
         ?? FollowLimitStopExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
         ?? AddressIsAnotherPreviewsExplanation(output)
@@ -68,40 +68,6 @@ public static class FailureExplainer
             {
                 return line.TrimEnd('-', '—', ' ') + " — " + lines[index + 1].Trim();
             }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// The words every first line of a build's stop for a file its pages use
-    /// and that could not be downloaded carries, whatever the reason (#936,
-    /// the mac's #674): <c>shared-rules.json</c> →
-    /// <c>keptDownloads.stop.markerWords</c> and <c>markerWordsAlso</c>.
-    /// </summary>
-    public static readonly IReadOnlyList<string> KeptDownloadsStopMarkers = new[] { "was not built: ", "that its pages use" };
-
-    /// <summary>
-    /// Such a stop explained (<c>keptDownloads.stop.explained</c>): the build's
-    /// first line LIFTED, then which page uses what, from the lines indented
-    /// under it. Asked early, because a warning printed above the stop can
-    /// carry words a broader matcher below would read.
-    /// </summary>
-    private static string? KeptDownloadsStopExplanation(string output)
-    {
-        string[] lines = output.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        for (int index = 0; index < lines.Length; index++)
-        {
-            string line = lines[index];
-            if (!KeptDownloadsStopMarkers.All(marker => line.Contains(marker, StringComparison.Ordinal))) continue;
-            var items = new List<string>();
-            for (int next = index + 1; next < lines.Length && lines[next].StartsWith("   ", StringComparison.Ordinal); next++)
-            {
-                string item = lines[next].Trim();
-                if (item.Length == 0) break;
-                items.Add(item);
-            }
-            string first = LiftedLine(line);
-            return items.Count == 0 ? first : $"{first} Not downloaded yet: {string.Join("; ", items)}.";
         }
         return null;
     }

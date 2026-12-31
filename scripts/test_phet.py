@@ -840,8 +840,9 @@ class PrepareTests(Scratch):
         self.assertEqual(outcome["stop"]["reason"], "offline")
         printed = phet.stop_lines(outcome, "SCH3U", 1)
         self.assertIn("a science simulation", printed[0])
-        self.assertEqual(printed[1].strip(), "“gas-properties” on “Unit 3/Gas Laws”")
-        self.assertEqual(printed[2].strip(), "“gas-properties” on “Unit 3/Review”")
+        self.assertEqual([line.strip().split(" | ") for line in printed[-4:-1]],
+                         [["Simulation", "Page"], ["gas-properties", "Unit 3/Gas Laws"],
+                          ["gas-properties", "Unit 3/Review"]])
         self.assertEqual(printed[-1], kept_downloads.marker_line("phet", "SCH3U", 1, failed={"count": 1, "reason": "offline"}))
 
 
@@ -860,7 +861,7 @@ class BuildStopTests(Scratch):
         self.assertEqual(stopped.exception.code, 1)
         lines = [line for line in printed.getvalue().split("\n") if line.strip()]
         self.assertEqual(lines, phet.stop_lines(outcome, "SCH3U", 1))
-        self.assertTrue(lines[0].startswith("❌ SCH3U Section 1 was not built: "))
+        self.assertTrue(lines[0].startswith("❌ SCH3U Section 1 "))
         self.assertTrue(lines[-1].startswith(kept_downloads.MARKER))
         # The stop comes before anything is said about the site's health,
         # before Quartz's files are wired and before Quartz is run.

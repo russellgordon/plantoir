@@ -490,11 +490,13 @@ def marker_line(kind: str, course: str, section, *, downloaded=None, failed=None
 
 def stop_lines(kind: str, course: str, section, missing: list, reason: str) -> list:
     """
-    What a build that STOPS prints (keptDownloads.stop): the first line, which
-    the apps lift into the sentence a teacher reads (app-rules.json ->
-    failureExplanations), then one line per item and page, at most
-    `listedAtMost`, then "and N more". `missing` is [{"item", "page"}] in the
-    order the pages were read; `reason` is offline, damaged or notReady.
+    What a build that STOPS prints (keptDownloads.stop, ruling 325.12): what
+    went wrong, the likely cause when there is one, and what to do, each a
+    line of its own; then a table of what is missing and the page that uses
+    it, at most `listedAtMost` rows, then "and N more". The apps lift the
+    lines and draw the table (app-rules.json -> failureExplanations).
+    `missing` is [{"item", "page"}] in the order the pages were read;
+    `reason` is offline, damaged or notReady.
     """
     stop = rules("stop")
     said = rules("kinds", kind)
@@ -502,14 +504,24 @@ def stop_lines(kind: str, course: str, section, missing: list, reason: str) -> l
     for item in missing:
         if item["item"] not in distinct:
             distinct.append(item["item"])
-    first = _filled(stop["first"][reason], {
-        "course": course, "section": section, "what": what(kind, len(distinct)), "source": said["source"]})
-    lines = ["❌ " + first]
+    values = {"course": course, "section": section, "what": what(kind, len(distinct)),
+              "several": said["several"], "source": said["source"]}
+    lines = ["❌ " + _filled(stop["first"][reason], values)]
+    if reason in stop["cause"]:
+        lines.append("   " + _filled(stop["cause"][reason], values))
+    lines.append("   " + _filled(stop["whatToDo"][reason], values))
+    if not missing:
+        return lines
+    lines.append("      " + _filled(stop["row"], {"item": said["column"], "page": stop["pageColumn"]}))
+    # A page with two tunes in one sound uses that sound once: one row.
+    rows = []
+    for item in missing:
+        row = "      " + _filled(stop["row"], {
+            "item": item["item"], "page": site_health.page_as_the_teacher_knows_it(item["page"], section)})
+        if row not in rows:
+            rows.append(row)
     most = int(stop["listedAtMost"])
-    for item in missing[:most]:
-        lines.append("   " + _filled(stop["item"], {
-            "item": item["item"], "page": site_health.page_as_the_teacher_knows_it(item["page"], section)}))
-    if len(missing) > most:
-        lines.append("   " + _filled(stop["andMore"], {"count": len(missing) - most}))
+    lines.extend(rows[:most])
+    if len(rows) > most:
+        lines.append("      " + _filled(stop["andMore"], {"count": len(rows) - most}))
     return lines
-

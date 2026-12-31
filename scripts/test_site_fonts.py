@@ -4,6 +4,7 @@ in support/webfonts/, and Head.tsx, against contracts/shared-rules.json ->
 siteFonts. Asks the network for nothing: Google is played by a function.
 """
 
+import contextlib
 import hashlib
 import io
 import json
@@ -26,6 +27,7 @@ os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY / "contracts"))
 
 import build_site  # noqa: E402
 import contracts  # noqa: E402
+import setup_course  # noqa: E402
 import site_fonts  # noqa: E402
 
 SUPPORT = REPOSITORY / "support"
@@ -350,6 +352,67 @@ class SiteFontsTests(unittest.TestCase):
         self.assertEqual(len(asked), 1)
         self.assertEqual(len(self.said), 3)
         self.assertNotIn("@font-face", self.sheet())
+
+    # ---- the six sentences, as the owner approved them (ruling 325)
+
+    def approved(self, word):
+        """(what the case is given, the sentence as a teacher reads it)."""
+        for case in site_fonts.rules("wordCases"):
+            if case["word"] == word:
+                return case["given"], case["says"]
+        self.fail(f"siteFonts.wordCases has no case for {word}")
+
+    def printed_by(self, action):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            action()
+        return printed.getvalue()
+
+    def test_every_sentence_has_its_case(self):
+        words = []
+        for case in site_fonts.rules("wordCases"):
+            words.append(case["word"])
+        self.assertEqual(words, list(site_fonts.rules("words")))
+
+    def test_a_downloaded_font_says_the_approved_sentence(self):
+        given, sentence = self.approved("downloaded")
+        self.install(given["font"], "Inter", "Fira Code",
+                     PretendGoogle([given["font"]], licence_file="ofl/pacifico/OFL.txt"))
+        self.assertEqual(self.said, [sentence])
+
+    def test_a_font_not_downloaded_says_the_approved_sentence(self):
+        given, sentence = self.approved("notDownloaded")
+        self.install(given["font"], "Inter", "Fira Code")
+        self.assertEqual(self.said, [sentence])
+
+    def test_a_font_google_does_not_have_says_the_approved_sentence(self):
+        given, sentence = self.approved("noSuchFont")
+        self.install(given["font"], "Inter", "Fira Code", PretendGoogle())
+        self.assertEqual(self.said, [sentence])
+
+    def test_a_font_missing_from_this_copy_says_the_approved_sentence(self):
+        given, sentence = self.approved("missing")
+        support = self.folder / "support"
+        (support / "webfonts").mkdir(parents=True)
+        shutil.copy(WEBFONTS / "webfonts.json", support / "webfonts" / "webfonts.json")
+        site_fonts.install(self.site, {"header": given["font"], "body": "", "code": ""}, self.cache,
+                           support_dir=support, ask_for=PretendGoogle(), printer=self.said.append)
+        self.assertEqual(self.said, [sentence])
+
+    def test_fonts_that_could_not_be_set_up_say_the_approved_sentence(self):
+        given, sentence = self.approved("notSetUp")
+        for reason in (given["reason"], given["reason"] + "."):
+            with self.subTest(reason=reason):
+                with mock.patch.object(build_site, "typography_in", side_effect=OSError(28, reason, "/a/place")):
+                    printed = self.printed_by(lambda: build_site.install_site_fonts(
+                        self.site, self.folder / "quartz.config.ts", self.folder))
+                self.assertEqual(printed, sentence + "\n")
+
+    def test_a_typed_pair_says_the_approved_sentence_in_the_set_up_script(self):
+        _, sentence = self.approved("typedPair")
+        with mock.patch.object(setup_course, "answer_to", side_effect=["8", "Pacifico", "Inter"]):
+            printed = self.printed_by(lambda: setup_course.prompt_font_pairing(None))
+        self.assertIn(sentence, " ".join(printed.split()))
 
     # ---- the page and the build
 

@@ -513,6 +513,8 @@ struct TaskProgressView: View {
                            exitCode != 0, let explanation = runner.failureExplanation {
                             if let tooLarge = runner.gitHubFilesTooLarge {
                                 GitHubPagesFailureView(failure: tooLarge)
+                            } else if let stop = runner.keptDownloadsStop {
+                                KeptDownloadsStopView(stop: stop)
                             } else {
                                 Text(explanation)
                                     .foregroundStyle(.secondary)

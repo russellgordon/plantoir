@@ -21,8 +21,8 @@ struct FailureExplainer {
         if let reason = CourseFolderNotOpened.explanation(in: output) {
             return reason
         }
-        if let reason = keptDownloadsStopExplanation(in: output) {
-            return reason
+        if let stop = keptDownloadsStop(in: output) {
+            return stop.text
         }
         // A share of unit plans never proved, and put back (#992, ruling 204):
         // `share_plan.py` says this only once it is so.
@@ -127,25 +127,21 @@ struct FailureExplainer {
     /// (#674): `shared-rules.json` → `keptDownloads.stop.markerWords` and
     /// `markerWordsAlso`. Pinned to the contract by
     /// `KeptDownloadsReportTests.testTheStopsMarkerWordsAreTheContracts`.
-    static let keptDownloadsStopMarkers: [String] = ["was not built: ", "that its pages use"]
-
-    /// `keptDownloads.stop.explained`: the lifted first line, then the place
-    /// lines that follow it, each trimmed, joined with "; ".
-    static let keptDownloadsStopExplained: String = "{first} Not downloaded yet: {items}."
+    static let keptDownloadsStopMarkers: [String] = ["was not built, because ", "that its pages use"]
 
     /// A build stopped because a page uses something this computer has not
-    /// downloaded and could not download now (a PhET simulation, #674): the
-    /// launcher's first line LIFTED, as #381's refusal is, then which page
-    /// uses what, from the indented lines under it. Pinned by the
-    /// `failureExplanations` cases.
-    static func keptDownloadsStopExplanation(in output: String) -> String? {
+    /// downloaded and could not download now (a sound, #679; a PhET
+    /// simulation, #674), read by `keptDownloads.stop.explainedRule`: the
+    /// first line LIFTED, as #381's refusal is, then the likely cause and
+    /// what to do, from the lines set in under it, then the table, from the
+    /// lines set in further. Pinned by the `failureExplanations` cases.
+    static func keptDownloadsStop(in output: String) -> KeptDownloadsStop? {
         let lines: [Substring] = output.split(separator: "\n", omittingEmptySubsequences: true)
         var index: Int = 0
         while index < lines.count {
-            let line: Substring = lines[index]
             var carriesEveryMarker: Bool = true
             for marker in keptDownloadsStopMarkers {
-                if !line.contains(marker) {
+                if !lines[index].contains(marker) {
                     carriesEveryMarker = false
                 }
             }
@@ -153,23 +149,21 @@ struct FailureExplainer {
                 index += 1
                 continue
             }
-            let first: String = liftedSentence(from: line)
-            var items: [String] = []
+            var stop: KeptDownloadsStop = KeptDownloadsStop(paragraphs: [liftedSentence(from: lines[index])])
             var next: Int = index + 1
             while next < lines.count && lines[next].hasPrefix("   ") {
-                let item: String = lines[next].trimmingCharacters(in: .whitespacesAndNewlines)
-                if item.isEmpty {
+                let words: String = lines[next].trimmingCharacters(in: .whitespacesAndNewlines)
+                if words.isEmpty {
                     break
                 }
-                items.append(item)
+                if lines[next].hasPrefix("      ") {
+                    stop.addTableLine(words)
+                } else {
+                    stop.paragraphs.append(words)
+                }
                 next += 1
             }
-            if items.isEmpty {
-                return first
-            }
-            return filledInOnePass(keptDownloadsStopExplained, values: [
-                "first": first, "items": items.joined(separator: "; ")
-            ])
+            return stop
         }
         return nil
     }
@@ -195,29 +189,6 @@ struct FailureExplainer {
             return liftedSentence(from: line)
         }
         return nil
-    }
-
-    /// `template` with each `{name}` in `values` replaced in ONE pass, so a
-    /// page name that holds braces is never filled again.
-    static func filledInOnePass(_ template: String, values: [String: String]) -> String {
-        var result: String = ""
-        var rest: Substring = Substring(template)
-        while let open = rest.firstIndex(of: "{") {
-            result += rest[rest.startIndex..<open]
-            guard let close = rest[open...].firstIndex(of: "}") else {
-                rest = rest[open...]
-                break
-            }
-            let name: String = String(rest[rest.index(after: open)..<close])
-            if let value = values[name] {
-                result += value
-            } else {
-                result += rest[open...close]
-            }
-            rest = rest[rest.index(after: close)...]
-        }
-        result += rest
-        return result
     }
 
     /// The words `preview.sh` refuses a preview with while that same section
