@@ -129,6 +129,28 @@ public sealed class WebsiteCheckPageTests : IDisposable
         Assert.DoesNotContain(printed, line => line.StartsWith("PAGE ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A check deletes the browser profile it made. WebView2 removes the folder as
+    /// its own process ends, a little after the probe that started it.
+    /// </summary>
+    [Fact]
+    public void ACheckLeavesNoProfileOnTheDisk()
+    {
+        const string name = "a diagram drawn";
+        Assert.Contains(name, Checked(new[] { Served(Cases.Single(saved => saved!["name"]!.ToString() == name)!, 0) }).Keys);
+        string browser = Path.Combine(_root, "browser");
+        Assert.NotEmpty(Directory.GetDirectories(browser));
+        var left = new List<string>();
+        bool isGone = SpinWait.SpinUntil(() =>
+        {
+            try { left = Directory.GetDirectories(browser, WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
+            catch (IOException) { return false; }   // a folder went while the list was read
+            catch (UnauthorizedAccessException) { return false; }   // one is being removed now
+            return left.Count == 0;
+        }, TimeSpan.FromSeconds(30));
+        Assert.True(isGone, "left on the disk: " + string.Join(", ", left));
+    }
+
     /// <summary>A page the website answers with an error is unknown, never broken; an address nothing answers was not reached.</summary>
     [Fact]
     public void APageThatIsNotThereCouldNotBeChecked()

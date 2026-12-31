@@ -177,20 +177,18 @@ public sealed class WebsiteCheckRunTests
         Assert.Equal(new[] { WebsiteCheckWording.NothingToCheck }, WebsiteCheckWording.Summary(ended.Checked, ended.Problems, ended.NotChecked));
     }
 
-    /// <summary>Two sections checked at once never have one browser profile between them, for each clears its own as it begins.</summary>
+    /// <summary>
+    /// No two tries ever have one browser profile between them: each clears its
+    /// own as it begins and deletes it as it ends, and a deleted one's name is
+    /// refused for as long as the browser runs.
+    /// </summary>
     [Fact]
     public void EachCheckHasAProfileToItself()
     {
-        string first = WebsiteCheckProfiles.Take(tries: 0), other = WebsiteCheckProfiles.Take(tries: 0), again = WebsiteCheckProfiles.Take(tries: 1);
-        try
-        {
-            Assert.Equal(3, new HashSet<string> { first, other, again }.Count);
-            WebsiteCheckProfiles.GiveBack(first);
-            Assert.Equal(first, WebsiteCheckProfiles.Take(tries: 0));   // a name given back is used again
-        }
-        finally
-        {
-            foreach (string name in new[] { first, other, again }) WebsiteCheckProfiles.GiveBack(name);
-        }
+        var names = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.For(0, 200, _ => names.Add(WebsiteCheckProfiles.Take()));
+        Assert.Equal(200, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        // WebView2's own rule for a profile's name.
+        Assert.All(names, name => Assert.Matches("^website-check-[0-9]{1,10}$", name));
     }
 }

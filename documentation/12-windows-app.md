@@ -20565,7 +20565,9 @@ heading, and the contract's `websiteCheck`. What is Windows' own:
   previews' environment, in an InPrivate profile of its own: no window, nothing
   drawn, silent, and unable to ask or open anything. Each try of each check has
   a profile to itself (`WebsiteCheckProfiles`), so a second try has nothing of
-  the first and two sections checked at once clear nothing of each other's.
+  the first and two sections checked at once clear nothing of each other's. The
+  try deletes it as it ends; WebView2 removes the folder when its own process
+  ends, and refuses the name until then, so no name is given twice.
   Making the browser ends with Cancel and has a page's limit. It is told that it is visible, since a
   hidden WebView2 has its timers slowed. A page's status is known only when its
   navigation completes; `ContentLoading` says that something answered.

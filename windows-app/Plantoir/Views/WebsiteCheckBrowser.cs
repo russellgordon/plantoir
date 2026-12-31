@@ -82,21 +82,20 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
     public async Task<IWebsiteCheckPages?> OpenAsync(int tries, CancellationToken stop)
     {
         if (_scripts is null) return null;
-        string profile = WebsiteCheckProfiles.Take(tries);
+        string profile = WebsiteCheckProfiles.Take();
         CoreWebView2Controller? keeper = null;
         try
         {
             var environment = await InTime(_environment(), stop);
             // Held open for as long as the pages are, so that they share what
             // they fetch; InPrivate, so nothing of them is kept on the disk.
-            keeper = await NewControllerAsync(environment, profile, stop);
+            keeper = await NewControllerAsync(environment, profile, DeleteTheProfile, stop);
             await InTime(Cleared(keeper.CoreWebView2.Profile), stop);
             return new Pages(this, _scripts, environment, profile, keeper);
         }
         catch (Exception)
         {
-            CloseQuietly(keeper);
-            WebsiteCheckProfiles.GiveBack(profile);
+            DeleteTheProfile(keeper);
             return null;   // no page can be opened: each is one that could not be checked
         }
     }
@@ -114,14 +113,16 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
         return true;
     }
 
-    /// <summary>A view that comes after nobody waits for it any longer is closed as it comes.</summary>
-    private static async Task CloseWhenItComes(Task<CoreWebView2Controller> coming)
+    /// <summary>A view that comes after nobody waits for it any longer is let go as it comes.</summary>
+    private static async Task LetGoWhenItComes(Task<CoreWebView2Controller> coming, Action<CoreWebView2Controller?> letGo)
     {
-        try { CloseQuietly(await coming); }
+        try { letGo(await coming); }
         catch (Exception) { }   // it never came
     }
 
-    private async Task<CoreWebView2Controller> NewControllerAsync(CoreWebView2Environment environment, string profile, CancellationToken stop)
+    /// <param name="letGo">What is done with a view that comes too late: a page's is closed, and the keeper's takes its profile with it.</param>
+    private async Task<CoreWebView2Controller> NewControllerAsync(CoreWebView2Environment environment, string profile,
+                                                                  Action<CoreWebView2Controller?> letGo, CancellationToken stop)
     {
         var options = environment.CreateCoreWebView2ControllerOptions();
         options.IsInPrivateModeEnabled = true;
@@ -131,7 +132,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
         try { controller = await InTime(coming, stop); }
         catch (Exception)
         {
-            _ = CloseWhenItComes(coming);
+            _ = LetGoWhenItComes(coming, letGo);
             throw;
         }
         controller.IsVisible = _arrangement.IsVisible;
@@ -168,6 +169,17 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
         catch (Exception) { }   // its browser has stopped already
     }
 
+    /// <summary>
+    /// The end of a try: its profile is deleted, which closes every view of it.
+    /// WebView2 removes the folder itself, when the browser's process ends.
+    /// </summary>
+    private static void DeleteTheProfile(CoreWebView2Controller? keeper)
+    {
+        try { keeper?.CoreWebView2.Profile.Delete(); }
+        catch (Exception) { }   // its browser has stopped already
+        CloseQuietly(keeper);
+    }
+
     // ---- One try's pages ------------------------------------------------------------------------------------
 
     private sealed class Pages(WebsiteCheckBrowser browser, WebsiteCheckScripts scripts, CoreWebView2Environment environment,
@@ -179,7 +191,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
             try
             {
-                controller = await browser.NewControllerAsync(environment, profile, stop);
+                controller = await browser.NewControllerAsync(environment, profile, CloseQuietly, stop);
                 over.CancelAfter(browser._arrangement.ForAPage);
                 return await new OnePage(controller.CoreWebView2, scripts, browser._reaching, browser._arrangement, over.Token).CheckAsync(page);
             }
@@ -195,11 +207,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             }
         }
 
-        public void Dispose()
-        {
-            CloseQuietly(keeper);
-            WebsiteCheckProfiles.GiveBack(profile);
-        }
+        public void Dispose() => DeleteTheProfile(keeper);
     }
 
     // ---- One page ----------------------------------------------------------------------------------------------

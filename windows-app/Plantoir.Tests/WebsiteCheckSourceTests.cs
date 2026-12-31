@@ -118,4 +118,15 @@ public sealed class WebsiteCheckSourceTests
         }) Assert.Contains(quiet, made);
         Assert.Contains("core.DownloadStarting += (_, asked) => { asked.Cancel = true;", made);
     }
+
+    /// <summary>Every view of a try is made in the profile that <see cref="WebsiteCheckProfiles"/> named for it, and in no other.</summary>
+    [Fact]
+    public void EachTryIsInTheProfileNamedForIt()
+    {
+        string browser = Source("Views", "WebsiteCheckBrowser.cs");
+        Assert.Contains("string profile = WebsiteCheckProfiles.Take();", Body(browser, "public async Task<IWebsiteCheckPages?> OpenAsync("));
+        Assert.Contains("options.ProfileName = profile;", Body(browser, "private async Task<CoreWebView2Controller> NewControllerAsync("));
+        Assert.Equal(1, browser.Split("ProfileName").Length - 1);
+        Assert.Equal(1, browser.Split("string profile = ").Length - 1);
+    }
 }
