@@ -501,6 +501,14 @@ struct StringListEditorView: View {
         let whyItWaits: String? = renameFailure == nil && courseIsBusy() ? problem : nil
         let cancelIsDisabled: Bool = !renameRun.canBeHalted
         VStack(alignment: .leading, spacing: 12) {
+            // Why the box is already filled in (#1204): the rename that
+            // stopped is finished by pressing Rename.
+            if let interruptedTarget {
+                StatusColour.warning.sentence(SpecialNames.renameFolderInterrupted(from: item, to: interruptedTarget))
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("renameInterrupted")
+            }
             TextField("New name", text: $proposedName)
                 .borderedTextField()
                 .refusedEntry(nameProblem)

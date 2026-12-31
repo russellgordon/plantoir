@@ -2110,6 +2110,10 @@ that has already passed is the exception, `ScheduledDeployPlan.timeHasPassed`:
 nothing done elsewhere puts it right and the picker wears no mark of its own, so
 its line is red after the red circle. A press that finds what the sheet's own
 line says by then is not said a second time under it.
+Two cautions in sheets have the triangle on both computers (#1204): the deploy a
+new schedule replaces, drawn apart from the plain plan around it
+(`ScheduledDeployPlan.whatItReplaces`), and a folder rename that stopped part
+way, above the box it filled in (`specialNames.renameFolder.interruptedRename`).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
 207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
@@ -2120,7 +2124,7 @@ in red with no symbol. It is drawn in one place, `RefusedEntry`
 leading edge, or the mark would cover it in a form. Trouble that no change to
 the box would put right marks no box; its sentence is
 `StatusColour.blocking.sentence`, or `FailedLine` where the words can be
-selected and copied.
+selected and copied (`MarkedLine` for a caution).
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
