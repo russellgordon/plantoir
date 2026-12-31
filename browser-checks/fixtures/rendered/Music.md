@@ -2,7 +2,7 @@
 title: Music
 codeRunner: true
 ---
-The rendered check's music page (plantoir-rendered-check-679). The first tune plays in flute with its chords on piano, so a press fetches two sounds from the site's own copy. The second has no Play button. The third is written on one long line, so the build draws it again broken into lines the page can show at its own size. The quiz's question holds a tune with Play, which works there; a tune in a choice is refused, and is a recognise case on verify.sh's Quiz Fixture. The program at the bottom reads a line, so the page is isolated for live input where the host allows it, and the tunes must play there too.
+The rendered check's music page (plantoir-rendered-check-679). The first tune plays in flute with its chords on piano, so a press fetches two sounds from the site's own copy. The second has no Play button. The third is written on one long line, so the build draws it again broken into lines the page can show at its own size. The quiz's question holds a tune with Play, which works there; a tune in a choice is refused, and is a recognise case on verify.sh's Quiz Fixture. The rhythm after it is on a percussion clef and names no sound, so it plays on a wood block. The program at the bottom reads a line, so the page is isolated for live input where the host allows it, and the tunes must play there too.
 
 ```abc
 % alt: Four bars in D for flute, with chords on piano (plantoir-rendered-music).
@@ -48,6 +48,17 @@ D E F G | A B c d | c B A G | F E D2 | D E F G | A B c d | c B A G | F E D2 | D 
 > ```
 > - [x] D major
 > - [ ] G major
+
+```abc
+% alt: Clap this rhythm: four quarter notes, then two half notes (plantoir-rendered-music-rhythm).
+X:5
+T:Clap this rhythm
+M:4/4
+L:1/4
+Q:1/4=160
+K:C clef=perc
+B B B B | B2 B2 |]
+```
 
 ```python run
 name = input("Who is there? ")

@@ -103,6 +103,7 @@ The other kinds have no button:
 - {{control:problemsTabKindRunnableCode}}
 - {{control:problemsTabKindGeoGebraSketch}}
 - {{control:problemsTabKindScienceSimulation}}
+- {{control:problemsTabKindMusic}}
 - {{control:problemsTabKind3DModel}}
 - {{control:problemsTabKindFileTooLarge}}
 
@@ -111,10 +112,11 @@ The other kinds have no button:
 
 A problem leaves the list when a preview or deploy no longer finds it. A link to a hidden page also leaves the list when you hide the page the link is on. It comes back if you undo that.
 
-Four kinds have more to say:
+Five kinds have more to say:
 
 - For {{control:problemsTabKindLinkToAHiddenPage}}, choose {{menu:publishPagesThatLinksLeadTo}}. See [Publish the pages a class page links to](page:links-checklist).
 - For {{control:problemsTabKindScienceSimulation}}, the row names the page, the block and the line. A misspelt name is the usual cause, and the row gives the closest names PhET has. Until the block is put right, students see its lines as you typed them. See [Science simulations](page:phet).
+- For {{control:problemsTabKindMusic}}, the row names the page, the tune and the line, and says what is wrong. See [Music notation students can hear](page:music-notation).
 - For {{control:problemsTabKind3DModel}}, the row says what is wrong and what to do about it. See [3D models students can turn](page:models-3d).
 - {{control:problemsTabKindFileTooLarge}} comes from a deploy to Cloudflare Pages, which refuses any single file bigger than 25 MB. The section was not deployed there. Shorten or compress the file, or deploy the section to Netlify, which allows larger files.
 

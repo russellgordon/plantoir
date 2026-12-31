@@ -29,7 +29,7 @@ function leftOut(where) {
   for (const one of ROWS.sabotages) if (allowedSkip(SKIPS, { ...where, kind: "sabotages", name: one.name })) names.push("sabotage " + one.name)
   return names.sort()
 }
-const ON_THE_PC = ["row music play", "row phet", "sabotage music engine", "sabotage music sound missing", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
+const ON_THE_PC = ["row music play", "row phet", "sabotage music engine", "sabotage music percussion missing", "sabotage music sound missing", "sabotage own host media", "sabotage phet cropped", "sabotage phet isolation", "sabotage phet tracking"]
 
 expect("in WebKit on a PC exactly the things ruled on are left out", JSON.stringify(leftOut(onThePC)) === JSON.stringify(ON_THE_PC), leftOut(onThePC).join(", "))
 expect("in Edge on a PC nothing is left out", leftOut({ ...onThePC, engine: "chromium" }).length === 0)

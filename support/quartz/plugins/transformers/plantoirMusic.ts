@@ -57,6 +57,8 @@ type Manifest = {
   options: Record<string, unknown>
   playable: boolean
   soundsFolder: string
+  // The program a percussion clef plays on (musicFences.sounds.percussion).
+  percussion: number
   engine: string
   // By page (its path in the site's content, NFC), then by fence key.
   pages: Record<string, Record<string, Entry>>
@@ -218,6 +220,7 @@ export const PlantoirMusic: QuartzTransformerPlugin = () => ({
                 // named here so a reader of the page alone (#901: a site
                 // carries only what its pages name) can tell which it needs.
                 soundNames: entry.sounds,
+                percussion: known.percussion,
                 play: words.play,
                 stop: words.stop,
                 playLabel: filled(words.playLabel, { title }),

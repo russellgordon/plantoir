@@ -2067,6 +2067,33 @@
    "windows": null,
    "raw": false
   },
+  "music-notation-1": {
+   "page": "music-notation",
+   "shows": "An abc block as typed in Obsidian",
+   "labels": [
+    "% sound:",
+    "The notes"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "A page of a ready-made course with the G major scale of the page's own example, in flute",
+   "windows": null,
+   "raw": false
+  },
+  "music-notation-2": {
+   "page": "music-notation",
+   "shows": "A tune on the class website while it plays",
+   "labels": [
+    "The note that is sounding",
+    "Stop",
+    "The sounds' credit line"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "The preview of that page, after Play is pressed (the Mac's sound off)",
+   "windows": null,
+   "raw": false
+  },
   "subject-science-1": {
    "page": "subject-science",
    "shows": "SCH3U's page Combustion on the class website, with its chemical equations typeset",

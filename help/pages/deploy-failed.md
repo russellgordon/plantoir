@@ -45,6 +45,8 @@ Plantoir turns a failure it recognises into one sentence. Find yours here.
 - Your Cloudflare account has no room for another website. The sentence names the section and says it was not deployed. Each section uses one website every year. On Cloudflare, delete a website you no longer need, such as one from an earlier year, then deploy again. {{menu:editUndo}} in Plantoir cannot bring a deleted website back. Do not delete one that a class still uses. The deleted website's address stops working.
 - A science simulation that a page uses has not been downloaded yet. The sentence names the section, the page and the simulation. See [Science simulations](page:phet). This is one:
   {{say:app-rules#failureExplanations.cases[2].expect ~ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation}}
+- A sound that a tune on a page plays has not been downloaded yet. The sentence names the section, the page and the sound. See [Music notation students can hear](page:music-notation). This is one:
+  {{say:app-rules#failureExplanations.cases[36].expect ~ AMU1O Section 1 was not built: this computer could not reach GitHub to download 2 sounds}}
 - The website has not been made yet:
   {{say:app-rules#failureExplanations.cases[25].expect ~ This website hasn't been built}}
 - The section has no front page:

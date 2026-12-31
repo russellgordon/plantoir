@@ -9,8 +9,8 @@ nothing.
     python3 browser-checks/lib/plant_sounds.py check
 
 The repository never carries a sound file. `fetch` downloads each sound
-rendered_rows.json -> soundsFixture names, from the address and commit
-contracts/toolchain.json -> fluidR3Sounds pins, into
+rendered_rows.json -> soundsFixture names, from the first of the places
+contracts/toolchain.json -> fluidR3Sounds names that has it, into
 `${PLANTOIR_SOUNDS_CACHE:-~/Library/Caches/Plantoir-dev/sounds}/<commit>/`,
 refusing any file whose SHA-256 is not the pinned one. `plant` keeps them in
 `<builds folder>/.downloaded/sounds/<name>/<version>/` through the build's
@@ -79,19 +79,20 @@ def fetch() -> int:
     kept_downloads, music = _scripts()
     pin = _pin()
     fetcher = kept_downloads.Fetcher(music.rules("download", "hosts"))
+    places = list(pin["bases"])
+    silent = []
     folder = cache_folder()
     folder.mkdir(parents=True, exist_ok=True)
     for name in FIXTURE["sounds"]:
         wanted = pin["files"][name]
-        try:
-            data = fetcher.get(pin["base"].rstrip("/") + "/" + wanted["file"])
-        except kept_downloads.DownloadFailed as failed:
-            print(f"plant_sounds: {name} could not be downloaded ({failed.reason})")
-            return 3
-        digest = hashlib.sha256(data).hexdigest()
-        if digest != wanted["sha256"]:
-            print(f"plant_sounds: {name} is not the pinned file (SHA-256 {digest[:12]}..., pinned {wanted['sha256'][:12]}...); nothing kept")
+        found = music.sound_file_from(wanted, places, silent, fetcher)
+        if not found["ok"] and found["reason"] == "damaged":
+            print(f"plant_sounds: no place has {name} as the pinned file (SHA-256 {wanted['sha256'][:12]}...); nothing kept")
             return 1
+        if not found["ok"]:
+            print(f"plant_sounds: {name} could not be downloaded ({found['reason']})")
+            return 3
+        data = found["data"]
         temporary = folder / (wanted["file"] + ".part")
         temporary.write_bytes(data)
         os.replace(temporary, folder / wanted["file"])

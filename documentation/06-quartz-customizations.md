@@ -5482,7 +5482,8 @@ build that fails is a FAIL, never a skip.
     not be played before it asks for the player or a sound (seen 2026-12-29 on
     both hosts, while Edge played it). The page's isolation, the `music` row and
     the rows every page carries are still judged there. The sabotages that need
-    the press (`music engine`, `music sound missing`) are left to Edge.
+    the press (`music engine`, `music sound missing`, `music percussion missing`) are left
+    to Edge.
   - *288.2, on a PC, in WebKit only:* the sabotage `own host media`. That
     WebKit fetches a sound past Playwright's router, so the own-host row cannot
     see one asked of another website there. Edge proves it on a PC, and Safari's
@@ -6171,7 +6172,8 @@ PhET's are:
   picture is the build's, `musicFences.drawing`), primes abcjs's synth with
   `soundFontUrl` the site's own `static/abcjs/sounds/` and the sound set's
   usual level (3.0, which abcjs gives its own address), and lights each note
-  through `TimingCallbacks`. A second press stops; a page change stops and
+  through `TimingCallbacks`. A percussion clef is given its sound first
+  (`percussionPlaysOn`, `musicFences.sounds.percussion`). A second press stops; a page change stops and
   frees it. Any failure says `words.site.couldNotPlay`.
 - **`components/styles/music.scss`**, every rule under `.pl-music`: the
   drawing in `var(--dark)`, the lit note in `var(--secondary)`; on paper the
@@ -6184,22 +6186,23 @@ PhET's are:
 (`browser-checks/fixtures/rendered/Music.md`: a flute tune with piano
 chords, of four bars written for the fixture; a `% play: no` tune; 24 bars
 written on one line; a quiz whose question holds a tune; a program that
-isolates the page): `music` (the drawing is in the page as served, in the
+isolates the page; a rhythm on a percussion clef): `music` (the drawing is in the page as served, in the
 page's colour, the long line broken into lines at least 0.6 times as tall as
 it is wide, Play only where it belongs, the credit, nothing of the player
 fetched before a press) and `music play` (a real press, the player and both
 sounds from the site's own host, each 200, the drawing unmoved, a note lit,
-Stop). Its sounds are planted from the dev cache
+Stop; then the rhythm, played from the wood block's files alone). Its sounds are planted from the dev cache
 (`browser-checks/lib/plant_sounds.py`). The check aborts every media request
 so nothing plays; a tune's notes are the one exception, and only as data
 (XMLHttpRequest) from the site's own `static/abcjs/sounds/`, decoded into
-the suspended audio context `SILENT_AUDIO` makes. Five sabotages: `music drawing gone`, `music credit`, `music engine` and
+the suspended audio context `SILENT_AUDIO` makes. Six sabotages: `music drawing gone`, `music credit`, `music engine` and
 `music sound missing`, each measured red for its own reason in both engines
 on 2026-11-14 against a standalone copy of the page, and `music long line`
 (the long tune's container cut to a tenth of its height, the sliver the
-first build drew), added after the implementation review and not yet run
-against a built folder: it is the director's `verify.sh` run that proves it
-red.
+first build drew), added after the implementation review, and `music
+percussion missing` (the wood block's files taken out, #679's ruling 305.8).
+All six were red for their own reasons in both engines on 2026-12-30 against a
+standalone copy of the page.
 
 ## X. 3D models a student can turn (#691, v2.0.0)
 

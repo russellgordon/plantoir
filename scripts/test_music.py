@@ -70,9 +70,10 @@ for line in sys.stdin:
     programs = sorted({int(n) for n in re.findall(r"(?m)^%%MIDI program (\d+)$", abc)} or {0})
     if '"' in abc and "%%MIDI chordprog" not in abc:
         programs = sorted(set(programs) | {0})
-    # The drum kit, as the real engine answers it (RealEngineTests).
-    if "clef=perc" in abc or "K:perc" in abc:
-        programs = [128]
+    # A percussion clef with no sound named, as the real helper answers it
+    # (RealEngineTests); a clef that changes part way stays on the drum kit.
+    if ("clef=perc" in abc or "K:perc" in abc) and "%%MIDI program" not in abc:
+        programs = [128] if "[K:" in abc else [int(sys.argv[sys.argv.index("--percussion") + 1])]
     warnings = []
     for number, text in enumerate(abc.split("\n"), start=1):
         if "[" in text and "]" not in text:
@@ -108,7 +109,7 @@ def a_sound_file(name: str) -> bytes:
 
 class FakeSounds:
     """A local server answering as the sound set's host does, in a mood:
-    answers, wrongFile, notFound."""
+    answers, wrongFile, notFound, busy."""
 
     def __init__(self, mood="answers"):
         self.mood = mood
@@ -124,6 +125,8 @@ class FakeSounds:
                 name = self.path.rsplit("/", 1)[-1][:-len("-mp3.js")]
                 if fake.mood == "notFound" or not self.path.endswith("-mp3.js"):
                     body, status = b"", 404
+                elif fake.mood == "busy":
+                    body, status = b"", 503
                 elif fake.mood == "wrongFile":
                     body, status = b"<html>Sign in to the school network</html>", 200
                 else:
@@ -142,7 +145,7 @@ class FakeSounds:
         self.server.server_close()
 
 
-def stand_in_pin(base: str) -> dict:
+def stand_in_pin(*bases) -> dict:
     """The real pin's names, files and spelling, with the stand-in files'
     hashes: what the test's own server answers."""
     real = music.sound_pin()
@@ -150,7 +153,7 @@ def stand_in_pin(base: str) -> dict:
     for name, entry in real["files"].items():
         data = a_sound_file(entry["file"][:-len("-mp3.js")])
         files[name] = {"file": entry["file"], "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
-    return dict(real, base=base, files=files)
+    return dict(real, bases=list(bases), files=files)
 
 
 def page(text, place="Unit 1/Scales"):
@@ -158,6 +161,7 @@ def page(text, place="Unit 1/Scales"):
 
 
 SCALE = "X:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n"
+RHYTHM = "X:1\nM:4/4\nL:1/4\nK:C clef=perc\nB B B B | B2 B2 |]\n"
 
 
 class Scratch(unittest.TestCase):
@@ -184,11 +188,17 @@ class Scratch(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def sounds(self, mood="answers"):
-        server = FakeSounds(mood)
-        self.servers.append(server)
-        pin = stand_in_pin(server.base)
+        return self.places(mood)[0]
+
+    def places(self, *moods) -> list:
+        """One stand-in server for each mood, asked in that order."""
+        servers = []
+        for mood in moods:
+            servers.append(FakeSounds(mood))
+        self.servers.extend(servers)
+        pin = stand_in_pin(*[server.base for server in servers])
         music.sound_pin = lambda: pin
-        return server
+        return servers
 
     def fetcher(self):
         return kept_downloads.Fetcher(["127.0.0.1"], schemes=("http",), timeout=5)
@@ -197,7 +207,8 @@ class Scratch(unittest.TestCase):
         lines = []
         outcome = music.prepare(pages, self.output, self.kept if kept is None else kept, course="AMU1O",
                                 section=1, fetcher=fetcher or self.fetcher(),
-                                command=[sys.executable, str(self.helper)], vendor_dir=self.vendor,
+                                command=[sys.executable, str(self.helper), "--percussion",
+                                         str(music.percussion_program())], vendor_dir=self.vendor,
                                 printer=lines.append, **more)
         return outcome, lines
 
@@ -361,9 +372,20 @@ class PinTests(unittest.TestCase):
             total += entry["bytes"]
         self.assertEqual(total, pin["bytes"])
         self.assertEqual(pin["files"]["lead_8_bass_lead"]["file"], "lead_8_bass__lead-mp3.js")
-        self.assertTrue(pin["base"].startswith("https://raw.githubusercontent.com/"))
-        self.assertIn(pin["value"], pin["base"])
-        self.assertEqual(rules("download", "hosts"), ["raw.githubusercontent.com"])
+        # Ruling 305.9: the sound set's own page, plantoir.app, then a
+        # release of Plantoir's own repository.
+        own, mirror, release = pin["bases"]
+        self.assertTrue(own.startswith("https://raw.githubusercontent.com/"))
+        self.assertIn(pin["value"], own)
+        self.assertTrue(mirror.startswith("https://plantoir.app/mirror/"))
+        self.assertTrue(release.startswith("https://github.com/russellgordon/plantoir/releases/download/mirror-"))
+        for copy in (mirror, release):
+            self.assertTrue(copy.endswith("-" + pin["version"]), copy)
+        # Every place is a host the download may ask, and so is the one a
+        # GitHub release's files are answered from.
+        fetcher = kept_downloads.Fetcher(rules("download", "hosts"))
+        for base in pin["bases"] + ["https://release-assets.githubusercontent.com"]:
+            self.assertTrue(fetcher.allowed(base + "/flute-mp3.js"), base)
         self.assertTrue(pin["value"].startswith(pin["version"]))
 
     def test_a_sound_file_decodes_into_the_notes_abcjs_asks_for(self):
@@ -452,14 +474,106 @@ class PrepareTests(Scratch):
                 workspace = self.output / "quartz" / music.WORKSPACE / "manifest.json"
                 self.assertEqual(workspace.is_file(), any(not about["hidden"] for about in case["pages"]))
 
-    def test_a_tune_on_a_percussion_clef_is_drawn_with_no_play_button(self):
-        self.sounds()
-        rhythm = "X:1\nL:1/4\nK:C clef=perc\nc c c c |]\n"
-        outcome, _ = self.prepare([page("```abc\n" + rhythm + "```\n")])
-        self.assertEqual((outcome["shown"], outcome["playable"], outcome["sounds"]), (1, 0, []))
+    def the_only_tune(self) -> dict:
         manifest = json.loads((self.output / "quartz" / music.WORKSPACE / "manifest.json").read_text(encoding="utf-8"))
-        self.assertIn('"play": false', json.dumps(manifest))
-        self.assertNotIn('"play": true', json.dumps(manifest))
+        entries = []
+        for tunes in manifest["pages"].values():
+            entries.extend(tunes.values())
+        self.assertEqual(len(entries), 1)
+        return entries[0]
+
+    def test_a_rhythm_on_a_percussion_clef_plays_on_a_wood_block(self):
+        self.sounds()
+        outcome, _ = self.prepare([page("```abc\n" + RHYTHM + "```\n")])
+        self.assertEqual((outcome["shown"], outcome["playable"], outcome["sounds"]), (1, 1, ["woodblock"]))
+        entry = self.the_only_tune()
+        self.assertEqual((entry["play"], entry["sounds"]), (True, ["woodblock"]))
+        self.assertTrue((self.site_folder() / "sounds" / "woodblock-mp3" / "A4.mp3").is_file())
+        # The loader is told which sound (plantoirMusic.ts -> data-music).
+        manifest = json.loads((self.output / "quartz" / music.WORKSPACE / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["percussion"], music.program_of(rules("sounds", "percussion", "sound")))
+
+    def test_a_rhythm_plays_on_the_sound_the_teacher_names(self):
+        self.sounds()
+        outcome, _ = self.prepare([page("```abc\n% sound: taiko drum\n" + RHYTHM + "```\n")])
+        self.assertEqual((outcome["playable"], outcome["sounds"]), (1, ["taiko_drum"]))
+
+    def test_a_clef_that_changes_part_way_is_drawn_with_no_play_button(self):
+        self.sounds()
+        tune = "X:1\nL:1/4\nK:C\nc d e f |\n[K:C clef=perc] c c c c |]\n"
+        outcome, _ = self.prepare([page("```abc\n" + tune + "```\n")])
+        self.assertEqual((outcome["shown"], outcome["playable"], outcome["sounds"]), (1, 0, []))
+        self.assertFalse(self.the_only_tune()["play"])
+
+    # ---- Ruling 305.9: three places for the sounds
+
+    def test_the_first_place_is_enough_when_it_answers(self):
+        first, second, third = self.places("answers", "answers", "answers")
+        outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
+        self.assertIsNone(outcome["stop"])
+        self.assertEqual((len(first.asked), second.asked, third.asked), (1, [], []))
+
+    def test_the_next_place_is_asked_whatever_the_first_did(self):
+        for mood in ("busy", "notFound", "wrongFile"):
+            with self.subTest(mood):
+                shutil.rmtree(self.kept, ignore_errors=True)
+                first, second, third = self.places(mood, "answers", "answers")
+                outcome, said = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n")])
+                self.assertIsNone(outcome["stop"])
+                self.assertEqual(outcome["downloaded"], ["flute"])
+                self.assertEqual((len(first.asked), len(second.asked), third.asked), (1, 1, []))
+                record = json.loads(next(self.kept.rglob("kept.json")).read_text(encoding="utf-8"))
+                self.assertEqual(list(record["from"].values()), [second.base + "/flute-mp3.js"])
+
+    def test_the_third_place_is_asked_when_two_fail(self):
+        places = self.places("busy", "notFound", "answers")
+        outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
+        self.assertIsNone(outcome["stop"])
+        self.assertEqual([len(place.asked) for place in places], [1, 1, 1])
+
+    def test_a_wrong_file_from_any_place_is_what_the_stop_says_when_none_has_it(self):
+        self.places("busy", "wrongFile", "busy")
+        outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
+        self.assertEqual(outcome["stop"]["reason"], "damaged")
+        self.assertFalse(self.site_folder().exists())
+
+    def test_a_place_that_does_not_answer_beside_copies_that_lack_the_file_is_offline(self):
+        # A school's filter on the first address while no copy is hosted:
+        # nothing arrived, so the stop never says something arrived wrong,
+        # and the silent place is waited for once, not once a sound.
+        places = self.places("busy", "notFound", "notFound")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["stop"]["reason"], "offline")
+        self.assertEqual([one["item"] for one in outcome["stop"]["missing"]], ["flute", "violin"])
+        self.assertEqual([len(place.asked) for place in places], [1, 1, 1])
+
+    def test_a_silent_place_is_waited_for_once_even_when_another_sends_a_wrong_file(self):
+        places = self.places("busy", "wrongFile", "notFound")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["stop"]["reason"], "damaged")
+        self.assertEqual(len(places[0].asked), 1)
+
+    def test_every_place_answering_without_the_file_is_not_offline(self):
+        self.places("notFound", "notFound", "notFound")
+        outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
+        self.assertEqual(outcome["stop"]["reason"], "damaged")
+
+    def test_a_place_that_does_not_answer_is_not_asked_for_the_next_sound(self):
+        first, second = self.places("busy", "answers")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["downloaded"], ["flute", "violin"])
+        self.assertEqual((len(first.asked), len(second.asked)), (1, 2))
+
+    def test_once_no_place_answers_the_other_sounds_are_not_waited_for(self):
+        first, second = self.places("busy", "busy")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["stop"]["reason"], "offline")
+        self.assertEqual([one["item"] for one in outcome["stop"]["missing"]], ["flute", "violin"])
+        self.assertEqual((len(first.asked), len(second.asked)), (1, 1))
 
     def test_a_flute_tune_with_chords_carries_flute_only(self):
         self.sounds()
@@ -489,7 +603,7 @@ class PrepareTests(Scratch):
 
     def test_offline_stops_naming_the_sound_and_every_page(self):
         self.sounds()
-        music.sound_pin = (lambda pin: (lambda: dict(pin, base="http://127.0.0.1:9/FluidR3_GM")))(music.sound_pin())
+        music.sound_pin = (lambda pin: (lambda: dict(pin, bases=["http://127.0.0.1:9/FluidR3_GM"])))(music.sound_pin())
         outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
                                    page("```abc\n% sound: flute\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
         self.assertEqual(outcome["stop"]["reason"], "offline")
@@ -579,7 +693,7 @@ class PrepareTests(Scratch):
 
     def test_a_tune_in_a_quiz_choice_has_no_play_and_downloads_nothing_even_offline(self):
         server = self.sounds()
-        music.sound_pin = (lambda pin: (lambda: dict(pin, base="http://127.0.0.1:9/FluidR3_GM")))(music.sound_pin())
+        music.sound_pin = (lambda pin: (lambda: dict(pin, bases=["http://127.0.0.1:9/FluidR3_GM"])))(music.sound_pin())
         quiz = ("> [!quiz] Which of these is a D major chord?\n> - [x] This one\n>   ```abc\n"
                 ">   % sound: trumpet\n>   X:1\n>   K:D\n>   [DFA]4 |]\n>   ```\n> - [ ] Not this one\n")
         outcome, _ = self.prepare([page(quiz)])
@@ -630,7 +744,7 @@ class BuildStopTests(Scratch):
         import io
         import build_site
         self.sounds()
-        music.sound_pin = (lambda pin: (lambda: dict(pin, base="http://127.0.0.1:9/FluidR3_GM")))(music.sound_pin())
+        music.sound_pin = (lambda pin: (lambda: dict(pin, bases=["http://127.0.0.1:9/FluidR3_GM"])))(music.sound_pin())
         outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit) as stopped:
@@ -726,6 +840,21 @@ class LoaderTests(unittest.TestCase):
         self.assertIn("closeMusicContext()", cleanup[:200])
         self.assertIn("context.close()", source)
 
+    def test_the_build_and_the_page_play_a_percussion_clef_with_the_same_code(self):
+        # musicFences.sounds.percussion: the build asks which sounds a tune
+        # needs, and the page plays it; were the two to differ, a press would
+        # ask for a sound the site does not carry.
+        bodies = []
+        for file in (REPO / "support" / "music" / "plantoir-music.mjs",
+                     REPO / "support" / "quartz" / "components" / "scripts" / "music.inline.ts"):
+            source = file.read_text(encoding="utf-8")
+            start = source.index("{\n", source.index("function percussionPlaysOn("))
+            bodies.append(source[start:source.index("\n}\n", start)])
+        self.assertIn('"perc"', bodies[0])
+        self.assertEqual(bodies[0], bodies[1])
+        loader = source[source.index("async function playTune"):]
+        self.assertLess(loader.index("percussionPlaysOn(tune, spec.percussion)"), loader.index("synth.init("))
+
 
 # ---- The real engine, where it is installed ------------------------------------------------
 
@@ -753,17 +882,15 @@ class RealEngineTests(unittest.TestCase):
                 self.assertTrue(answers[str(index)]["ok"], answers[str(index)])
                 self.assertEqual(answers[str(index)]["programs"], case["programs"])
 
-    def test_a_percussion_clef_plays_on_the_drum_kit_no_site_carries(self):
-        # Three ways of writing one, and one beside a voice that has a sound.
-        for tune in ("X:1\nL:1/4\nK:C clef=perc\nc c c c |]\n",
-                     "X:1\nL:1/4\nK:perc\nc c c c |]\n",
-                     "X:1\nL:1/4\nK:C\nV:1 clef=perc\nc c c c |]\n",
-                     "X:1\nL:1/4\nK:C\nV:1\nc d e f |]\nV:2 clef=perc\nc c c c |]\n"):
-            with self.subTest(tune):
-                answer = music.draw_all([{"id": "1", "abc": tune}], self.command)["1"]
-                self.assertTrue(answer["ok"])
-                self.assertIn(music.DRUM_KIT, answer["programs"])
-                self.assertFalse(music.can_play(answer["programs"]))
+    def test_without_the_line_of_its_own_a_percussion_clef_is_the_drum_kit(self):
+        # What the rule is for: abcjs's own answer, from a helper told to put
+        # the clef on the drum kit's own program.
+        command = list(self.command)
+        command[command.index("--percussion") + 1] = str(music.DRUM_KIT)
+        answer = music.draw_all([{"id": "1", "abc": RHYTHM}], command)["1"]
+        self.assertEqual(answer["programs"], [music.DRUM_KIT])
+        self.assertFalse(music.can_play(answer["programs"]))
+        self.assertTrue(music.can_play(music.draw_all([{"id": "1", "abc": RHYTHM}], self.command)["1"]["programs"]))
 
     def test_a_tune_is_drawn_with_every_note_classed(self):
         answer = music.draw_all([{"id": "1", "abc": SCALE}], self.command)["1"]
