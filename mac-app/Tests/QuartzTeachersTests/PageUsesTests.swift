@@ -5,6 +5,7 @@ import XCTest
 /// count (#1194): `contracts/shared-rules.json` → `tips.subjectTips.usedInPages`,
 /// `videoEmbeds`, `modelFences.embeds` and `codeRunnerBlocks`, and
 /// `contracts/file-formats.json` → `pagesAsTheyCame` and `pageOptIns`.
+@MainActor
 final class PageUsesTests: XCTestCase {
 
     // MARK: - Stored properties
