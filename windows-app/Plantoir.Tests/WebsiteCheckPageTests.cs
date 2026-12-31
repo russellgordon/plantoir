@@ -132,6 +132,7 @@ public sealed class WebsiteCheckPageTests : IDisposable
     /// <summary>
     /// A check deletes the browser profile it made. WebView2 removes the folder as
     /// its own process ends, a little after the probe that started it.
+    /// It puts a word of its own before the profile's name (WV2Profile_).
     /// </summary>
     [Fact]
     public void ACheckLeavesNoProfileOnTheDisk()
@@ -143,7 +144,7 @@ public sealed class WebsiteCheckPageTests : IDisposable
         var left = new List<string>();
         bool isGone = SpinWait.SpinUntil(() =>
         {
-            try { left = Directory.GetDirectories(browser, WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
+            try { left = Directory.GetDirectories(browser, "*" + WebsiteCheckProfiles.Beginning + "*", SearchOption.AllDirectories).ToList(); }
             catch (IOException) { return false; }   // a folder went while the list was read
             catch (UnauthorizedAccessException) { return false; }   // one is being removed now
             return left.Count == 0;
