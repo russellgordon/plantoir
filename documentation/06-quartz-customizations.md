@@ -2851,18 +2851,50 @@ and `![[Quiz Source]]`'s quiz 1) the two have distinct ids, labels and
 radio groups, and the transcluded one is scored as `Quiz-Source#1`. So it is
 interactive, not the not-ready fallback the ruling allowed.
 
-### J5. On paper (ruling Q8)
+### J5. On paper (rulings Q8 and 313.7 to 313.9)
 
-A quiz prints as its question: buttons, feedback, score, answer, explanation,
-marks and the not-ready line hidden; native boxes hidden and an empty ○ (one
-answer) or □ (select all) drawn; a blank an empty line. `print.inline.ts`
-gives callouts INSIDE a quiz no role (a folded `[!answer]` there would have
-been lifted into the handout's key, M10), and its handout copy removes what a
-quiz holds back, sorts the choices back and draws the boxes (a copy keeps
-what a student ticked or typed). Measured: `Quiz Printable`'s handout holds
-both quizzes' questions, the page's own folded answer in its key, and
-neither quiz's answer nor its explanation. The answer key for quizzes is
-#511's.
+**⌘P, and a page that is not printable:** a quiz prints as its question.
+Buttons, feedback, score, answer, explanation, marks and the not-ready line
+are hidden; native boxes hidden and an empty ○ (one answer) or □ (select all)
+drawn; a blank an empty line.
+
+**A printable page's handout (#511; contract: `printablePages.quizzes`).** A
+quiz is a numbered question like the page's others, its choices lettered
+after the box (`○ a)`), and the key has its answer and then its explanation
+under the same number. `print.inline.ts`, in `buildHandout`:
+
+- `quizzesOnPaper` runs first, on the copy: it takes each quiz's key out (the
+  right choices from `data-quiz`, lettered by `printRules.keyLetters`; the
+  answer block the build already wrote for a typed answer; the explanation),
+  then removes what a quiz holds back, sorts the choices back to Markdown
+  order, letters them and draws the empty boxes. Before the numbering, so a
+  heading inside an explanation is never a question of the page's.
+- `numberQuestions` numbers quizzes in page order with everything else. A quiz
+  with nothing between it and a `### Question 3` heading IS question 3
+  (`straightUnder`); one after other words under that heading takes the next
+  number, as the page the owner chose from drew it.
+- The quiz's item is lifted with the page's other answers, in page order. An
+  explanation's own title ("Why") prints in bold above it; the site's default
+  title (Explain) does not.
+- `stampRoles` still gives callouts INSIDE a quiz no role (M10).
+- The Print menu counts `.plantoir-quiz[data-quiz]` as an answer (313.9). A
+  quiz that cannot be checked has no `data-quiz`: a number, and no key.
+- An explanation nobody has opened is `hidden`, and Mermaid sizes a box by
+  measuring its words, so its diagram printed as one large empty box
+  (measured, 2026-12-30). `quiz.inline.ts` therefore adds a function to
+  `plantoirPrint.prepare` that lays each hidden explanation out unseen, draws
+  its diagrams again, and hides it.
+
+**Measured (2026-12-30, headless Chromium, the real transformer, scripts,
+styles and print layout, outside the image):** verify's `Quiz Key` (every
+kind, no other answers) in all three ways of printing, and `Quiz Printable`;
+the same check on the scripts from before #511 fails on every one. What a
+student ticked, typed or was shown changes nothing on the paper. **Verified**
+by `quiz_check.mjs` step 8b, which reads both handouts through
+`browser-checks/lib/quiz_on_paper.mjs`.
+
+**Rejected:** naming the right choice by shading or a tick (colour alone, and
+the choices printed twice); repeating the question in the key.
 
 **A blank on paper is about two lines tall, the room above it (#733,
 v1.9.1).** The house rule for anything printed (#715, 2026-11-01): a line

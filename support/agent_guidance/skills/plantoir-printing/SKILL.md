@@ -211,11 +211,15 @@ print as code and nothing else - no buttons, input box or output: the
 teacher's code, or the student's own if they changed it before pressing
 Print. How to write them is in the `plantoir-runnable-code` skill.
 
-Self-check quizzes (` > [!quiz] ` callouts) print as their questions only -
-empty circles or boxes for the choices, a line for each blank - and their
-answers and explanations are in neither the questions nor the answer key
-yet. Write the answers a handout's key needs as the answer callouts above;
-how to write quizzes is in the `plantoir-quizzes` skill.
+Self-check quizzes (` > [!quiz] ` callouts) are questions too. Each prints
+with the next number, its choices lettered beside an empty circle or box
+("○ a) ..."), and a line for each blank; a quiz straight under a
+`### Question 3` heading is question 3. The answer key gives its answer
+under that number ("2. b) ..."), then its explanation, so never write the
+same answer again in an answer callout. A quiz added in the middle of a page
+gives a later self-check or quiz a new number; a `### Question N` heading
+keeps the number it was typed with, so renumber the headings after it. How
+to write quizzes is in the `plantoir-quizzes` skill.
 
 ## 6. The Curriculum connection never prints
 

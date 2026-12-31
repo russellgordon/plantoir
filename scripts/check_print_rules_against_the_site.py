@@ -95,6 +95,18 @@ for (const c of items.numbering) {
   const got = rules.numberQuestions(c.titles, words.questionLabel)
   if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`questionItems.numbering ${JSON.stringify(c.titles)}: ${JSON.stringify(got)}`)
 }
+// #511 (rulings 313.7, 313.8): a self-check quiz among the page's questions,
+// and the letters its line in the answer key names.
+for (const c of pages.quizzes.numbering) {
+  const titles = c.items.map((item) => item.title)
+  const straightUnder = c.items.map((item) => item.straightUnder === true)
+  const got = rules.numberQuestions(titles, words.questionLabel, straightUnder)
+  if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`quizzes.numbering ${JSON.stringify(titles)}: ${JSON.stringify(got)}`)
+}
+for (const c of pages.quizzes.keyLetters) {
+  const got = rules.keyLetters ? rules.keyLetters(c.correct) : null
+  if (JSON.stringify(got) !== JSON.stringify(c.letters)) failures.push(`quizzes.keyLetters ${JSON.stringify(c.correct)}: ${JSON.stringify(got)}`)
+}
 for (const c of items.partLetters) {
   const got = rules.partLetter(c.n)
   if (got !== c.letter) failures.push(`questionItems.partLetters ${c.n}: ${got}`)
@@ -152,6 +164,7 @@ for (const c of pages.printRequest.cases) {
 const count = pages.answerCallouts.cases.length + pages.labels.cases.length +
   pages.titleCleaning.cases.length + pages.pageLabels.cases.length +
   curriculum.headings.length + curriculum.callouts.length + curriculum.sections.length +
+  pages.quizzes.numbering.length + pages.quizzes.keyLetters.length +
   items.numbering.length + items.partLetters.length + items.columns.length +
   1 + pages.paper.cases.length + pages.footer.cases.length + pages.paperLook.cases.length +
   pages.completeness.cases.length + pages.paperLook.formulas.cases.length + pages.paperLook.tables.cases.length +

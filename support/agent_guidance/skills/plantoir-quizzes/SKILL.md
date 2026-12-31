@@ -369,6 +369,9 @@ publishing.
 ## 10. On paper
 
 A printed page shows each quiz as its question with empty circles or boxes
-for the choices and lines for blanks; the answers and explanations never
-print (on a printable page they are in neither the questions nor the answer
-key). The `plantoir-printing` skill says more about printable pages.
+for the choices and lines for blanks. On a printable page the Print button
+also numbers each quiz with the page's other questions and letters its
+choices, and the answer key gives the answer with the explanation under it.
+Anyone who can open the page can print that key, students included, so say
+so when a teacher asks for a printable page with a quiz. The
+`plantoir-printing` skill says more about printable pages.

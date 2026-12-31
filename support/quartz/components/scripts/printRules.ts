@@ -117,17 +117,33 @@ export function questionNumber(text: string, template: string): number | null {
 // A question's number on paper (#499), for each question on the page in page
 // order: a question label keeps its own number; anything else - a self-check
 // titled in the teacher's own words - takes the number after the one before
-// it, so the worksheet reads 1., 2., 3. as the LaTeX handouts do.
-export function numberQuestions(titles: string[], template: string): number[] {
+// it, so the worksheet reads 1., 2., 3. as the LaTeX handouts do. A self-check
+// quiz straight under a question label's heading is that heading's question
+// and shares its number (#511, printablePages.quizzes).
+export function numberQuestions(titles: string[], template: string, straightUnder: boolean[] = []): number[] {
   const numbers: number[] = []
   let last = 0
-  for (const title of titles) {
+  titles.forEach((title, index) => {
     const own = questionNumber(title, template)
-    const number = own !== null ? own : last + 1
+    let number = own !== null ? own : last + 1
+    if (straightUnder[index] === true) {
+      number = last
+    }
     numbers.push(number)
     last = number
-  }
+  })
   return numbers
+}
+
+// The letters a quiz's line in the answer key names (#511, ruling 313.8): one
+// for each right choice, in the order the choices were written.
+export function keyLetters(correct: number[]): string[] {
+  const places = correct.slice().sort((one, other) => one - other)
+  const letters: string[] = []
+  for (const place of places) {
+    letters.push(partLetter(place + 1))
+  }
+  return letters
 }
 
 // A part's letter: 1 -> a, 26 -> z, 27 -> aa.

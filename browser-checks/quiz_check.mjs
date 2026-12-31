@@ -30,9 +30,11 @@
 //     under its own page's name (review S5);
 //  8. on paper (print media) nothing a quiz holds back, and no button,
 //     shows, and choices are drawn as empty circles; a printable page's
-//     handout holds a quiz's question and neither its answer nor its
-//     explanation (ruling Q8); on `Quiz Wrapped Blank`, and in that
-//     handout, a blank's line is drawn, about two lines tall with the room
+//     handout numbers each quiz, letters its choices, and holds its answer
+//     and explanation in the key and never among the questions, in each way
+//     of printing, on `Quiz Printable` and on `Quiz Key`, whose only answers
+//     are its quizzes (#511, rulings 313.7 to 313.9; lib/quiz_on_paper.mjs);
+//     on `Quiz Wrapped Blank`, and in that handout, a blank's line is drawn, about two lines tall with the room
 //     above the blank, and what was typed in it is not printed (#733);
 //  9. live input (#583): served with the isolation headers (the preview's
 //     own rule), code in a choice and in an explanation asks live, and
@@ -55,6 +57,7 @@ import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { headersFor } from "../support/quartz/cli/plantoirIsolation.mjs"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { HANDOUTS, READ_HANDOUT, handoutProblems } from "./lib/quiz_on_paper.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
@@ -600,16 +603,18 @@ async function connect(chunk) {
       await press(4, "check")
       expect("and a blank too", (await evaluate("window.__quiz.feedback(4)")) === said("right"))
 
-      // 8b. The printable page's handout (fresh target so storage works again).
-      const fresh = await (await fetch(`http://127.0.0.1:${devtools}/json/new?about:blank`, { method: "PUT" })).json()
-      notes.push(`handout check in a fresh tab ${fresh.id}`)
-      problems.push(...(await checkHandout(fresh.webSocketDebuggerUrl, base + "/Quiz-Printable.html#plantoir-print=withAnswersAtTheEnd&paper=portrait")))
+      // 8b. The printable pages' handouts (fresh targets so storage works again).
+      for (const handout of HANDOUTS) {
+        const fresh = await (await fetch(`http://127.0.0.1:${devtools}/json/new?about:blank`, { method: "PUT" })).json()
+        notes.push(`handout check in a fresh tab ${fresh.id}`)
+        problems.push(...(await checkHandout(fresh.webSocketDebuggerUrl, base, handout)))
+      }
 
       clearTimeout(timer)
       if (problems.length > 0) {
         return finish(1, "FAIL: " + problems.join("; "))
       }
-      finish(0, `OK: 9 quizzes, every kind wrong then right, the shuffle in ${orders.size} orders over 20 loads, the score kept and cleared, five page changes clean, a transcluded quiz on its own, Swift in a choice and an explanation (${swiftRuns.map((run) => JSON.stringify(run.output)).join(", ")}), paper and the handout questions only`)
+      finish(0, `OK: 9 quizzes, every kind wrong then right, the shuffle in ${orders.size} orders over 20 loads, the score kept and cleared, five page changes clean, a transcluded quiz on its own, Swift in a choice and an explanation (${swiftRuns.map((run) => JSON.stringify(run.output)).join(", ")}), paper questions only, and ${HANDOUTS.length} handouts with every quiz numbered, its choices lettered and its answer and explanation in the key alone`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }
@@ -662,7 +667,8 @@ const BLANKS_ON_PAPER = `(() => {
 
 // The handout as the page prints it: caught in its frame at the moment it
 // prints, the way print_handout.mjs catches it.
-async function checkHandout(url, pageUrl) {
+async function checkHandout(url, base, handout) {
+  const pageUrl = `${base}/${handout.page}.html#plantoir-print=${handout.mode}&paper=portrait`
   const socket = new WebSocket(url)
   let id = 0
   const waiting = new Map()
@@ -689,7 +695,7 @@ async function checkHandout(url, pageUrl) {
       // A real print sends these (#576): the page puts itself back only once it has seen one.
       if (node.tagName === "IFRAME") node.contentWindow.print = () => {
         node.contentWindow.dispatchEvent(new Event("beforeprint"))
-        window.__handout = node.contentDocument.body.innerText
+        window.__handout = ${READ_HANDOUT}(node.contentDocument)
         // #733: each blank as the handout prints it, in ems of its own text.
         window.__handoutBlanks = Array.from(node.contentDocument.querySelectorAll(".plantoir-quiz-paper-blank"), (blank) => {
           const style = node.contentWindow.getComputedStyle(blank)
@@ -701,24 +707,23 @@ async function checkHandout(url, pageUrl) {
       .observe(document, { childList: true, subtree: true })`,
   })
   await send("Page.navigate", { url: pageUrl })
-  let text = null
-  for (let tries = 0; tries < 240 && text === null; tries += 1) {
+  let read = null
+  for (let tries = 0; tries < 240 && read === null; tries += 1) {
     await pause(250)
-    text = (await evaluate("window.__handout ?? null")) ?? null
+    read = (await evaluate("window.__handout ?? null")) ?? null
   }
   const blanks = (await evaluate("window.__handoutBlanks ?? []")) ?? []
+  // Ruling 313.9: a page whose only answers are its quizzes offers all three
+  // ways of printing, to anyone who can open it.
+  const offered = await evaluate(`Array.from(document.querySelectorAll(".plantoir-print button[data-mode]")).filter((button) => !button.hidden).length`)
   socket.close()
-  const problems = []
-  if (text === null) {
-    problems.push("the printable page's handout was never printed")
-    return problems
+  const problems = handoutProblems(handout, read)
+  if (offered !== 3) problems.push(`${handout.page}: the Print menu offers ${offered} ways of printing, not 3`)
+  if (read === null) return problems
+  if (handout.page === "Quiz-Printable" && !/x\s*2\s*\+\s*x\s*−\s*6/.test(read.keyPages)) {
+    problems.push("the page's own folded answer is missing from the key")
   }
-  if (!/Which is a factor of/.test(text)) problems.push("the handout lost a quiz's question")
-  if (/printable-answer-7f3a/.test(text)) problems.push("a quiz's answer is in the handout")
-  if (/printable-explain-7f3a/.test(text)) problems.push("a quiz's explanation is in the handout")
-  if (/Show answer|\bCheck\b/.test(text)) problems.push("a quiz's buttons are in the handout: " + JSON.stringify(text.slice(0, 1500)))
-  if (!/x\^2 \+ x - 6|x2\+x−6|x\s*2\s*\+\s*x\s*−\s*6/.test(text)) problems.push("the page's own folded answer is missing from the key")
-  if (blanks.length === 0) problems.push("the handout drew no blank for the short-answer quiz")
+  if (handout.questions.length > 0 && blanks.length === 0) problems.push(`${handout.page}: the handout drew no blank`)
   for (const blank of blanks) {
     if (!(blank.ems >= 2.5 && blank.roomAbove > blank.roomBelow)) {
       problems.push("a blank in the handout is not about two lines tall with the room above it (#733): " + JSON.stringify(blank))
