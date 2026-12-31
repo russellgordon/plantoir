@@ -1,42 +1,30 @@
 import XCTest
 
-/// A first publish's two questions, through the real window (#125, folded
-/// into #154): the teacher's surname, then the website address.
+/// A first deploy to Netlify, through the real window (#125, #1019): one
+/// sheet asks for the last name and the website address before anything
+/// starts, and nothing is asked afterwards.
 ///
-/// **Stubbed, and the stub's words are the contract's.** `deploy.sh` is
-/// replaced by a script this test writes, whose prompts are read from
-/// `contracts/app-rules.json` → `credentialPrompts.cases` — the same strings
-/// the app's matcher is tested against — and printed in `deploy.py`'s
-/// `prompt()` shape (`text [default]: `, no newline). None of deploy.py's
-/// explanation prose is copied: the app matches none of it, and a copy would
-/// drift. The field labels asserted are the contract's
-/// `credentialRequests.requests[].fieldLabel`, found by the request's name.
+/// `deploy.sh` is replaced by a script this test writes. It asks as
+/// `deploy.py` does when the app runs it: the `PLANTOIR_QUESTION:` line, then
+/// the words, which are read from `contracts/app-rules.json` →
+/// `credentialPrompts.cases`.
 ///
-/// **What it proves**, one assertion each:
-/// 1. the surname is asked once, in the credential sheet, with the Surname
-///    field — and the next sheet is the website address, not a second surname;
-/// 2. the address arrives filled in with exactly the default the launcher
-///    offered;
-/// 3. what the teacher TYPED is what reaches the launcher, not the default;
-/// 4. a second section is asked only the address (see its comment for what
-///    that does and does not prove);
-/// 5. Cancel on a question with no cancel option stops the publish: the
-///    launcher's process is gone, the window says Cancelled, and nothing
-///    was answered for that section;
-/// 6. the trail names which questions were asked and never the answers.
+/// **What it proves:**
+/// 1. Deploy opens the sheet and starts no launcher;
+/// 2. the address follows the last name as it is typed;
+/// 3. what was typed in both boxes reaches the launcher, with no other sheet;
+/// 4. a second section is asked for its address only, with the saved last
+///    name in it;
+/// 5. Cancel there starts nothing;
+/// 6. the trail never holds an answer.
 ///
 /// Launched through `IsolatedLaunch`, so the trail read in 6 is the
-/// redirected one and nothing reaches the teacher's own. Not opt-in: it
-/// needs no model and takes under a minute.
+/// redirected one and nothing reaches the teacher's own.
 final class NewSiteDialogUITests: XCTestCase {
 
     // MARK: - Stored properties
 
     private var deployPIDFileURL: URL?
-
-    /// The sheet's answer button while a publish waits on it
-    /// (`CredentialRequestSheet.confirmTitle`'s default).
-    private let sendTitle: String = "Continue"
 
     /// The app under test, so a failure can print what was on screen.
     private var applicationUnderTest: XCUIApplication?
@@ -72,7 +60,7 @@ final class NewSiteDialogUITests: XCTestCase {
 
     // MARK: - The test
 
-    func testAFirstPublishAsksOnceFillsInTheAddressAndCancelStopsIt() throws {
+    func testAFirstDeployAsksBeforeItStartsAndCancelStartsNothing() throws {
         let contract: CredentialContract = try CredentialContract.read()
         let fixtureURL: URL = try UITestFolders.makeFixture()
         for section in [1, 2] {
@@ -96,126 +84,68 @@ final class NewSiteDialogUITests: XCTestCase {
         let application: XCUIApplication = launch.application
         applicationUnderTest = application
 
-        // 1 — Section 1: the surname, once.
+        // 1 — Section 1: the sheet, and no launcher yet.
         select(section: 1, in: application)
         application.buttons["deployButton"].click()
-        // Found by IDENTIFIER (#353). Until then the sheet's own
-        // `credentialSheet` identifier was applied to every element inside it
-        // (read off the real tree, 2026-09-26) and this test had to find the
-        // sheet's first text field instead; the sheet is now a container
-        // element, so the field and the Send button carry their own.
-        let field: XCUIElement = application.textFields["credentialField"]
-        let send: XCUIElement = application.buttons["credentialSendButton"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "No credential sheet: the surname question was not recognised.")
-        XCTAssertTrue(
-            text(contract.surnameFieldLabel, in: application).exists,
-            "The first sheet is not the \(contract.surnameFieldLabel) one."
-        )
-        field.click()
-        field.typeText("Testerson")
-        send.click()
+        let lastName: XCUIElement = application.textFields["websiteAddressLastNameField"]
+        let address: XCUIElement = application.textFields["websiteAddressField"]
+        let deploy: XCUIElement = application.buttons["websiteAddressDeployButton"]
+        XCTAssertTrue(lastName.waitForExistence(timeout: 20), "Deploy did not ask for the last name.")
+        XCTAssertTrue(address.exists, "The address is not in the same sheet.")
+        XCTAssertFalse(deploy.isEnabled, "Deploy can be pressed with no last name.")
+        XCTAssertFalse(stub.hasStarted(), "The launcher started before the sheet was answered.")
 
-        // The next sheet is the website address — not a second surname.
-        let addressLabel: XCUIElement = text(contract.siteNameFieldLabel, in: application)
-        XCTAssertTrue(
-            addressLabel.waitForExistence(timeout: 20),
-            "The website address was never asked for after the surname."
-        )
-        XCTAssertFalse(
-            text(contract.surnameFieldLabel, in: application).exists,
-            "The surname was asked a second time."
-        )
+        // 2 — the address follows the last name. The box has the keyboard.
+        application.typeText("Testerson")
+        XCTAssertEqual(lastName.value as? String, "Testerson", "The last name's box does not have the keyboard.")
+        XCTAssertEqual(address.value as? String, StubDeploy.expectedDefault(section: 1, surname: "testerson"))
 
-        // 2 — the address arrives filled in with exactly what was offered.
-        let offered: String = try stub.offeredDefault(forSection: 1)
-        XCTAssertEqual(offered, StubDeploy.expectedDefault(section: 1, surname: "testerson"))
-        let addressField: XCUIElement = application.textFields["credentialField"]
-        XCTAssertEqual(addressField.value as? String, offered, "The address was not filled in with the launcher's default.")
-
-        // 3 — what was typed reaches the launcher, not the default.
-        addressField.click()
-        addressField.typeKey("a", modifierFlags: .command)
-        addressField.typeKey(.delete, modifierFlags: [])
-        addressField.typeText("typed-address-154")
-        send.click()
-        let answered: Bool = StateDirectoryUITests.waitUntil(seconds: 10) {
+        // 3 — what was typed reaches the launcher, and nothing else is asked.
+        address.click()
+        address.typeKey("a", modifierFlags: .command)
+        address.typeKey(.delete, modifierFlags: [])
+        address.typeText("Typed-address-154")
+        XCTAssertEqual(address.value as? String, "typed-address-154")
+        address.typeKey(.return, modifierFlags: [])
+        let answered: Bool = StateDirectoryUITests.waitUntil(seconds: 20) {
             return stub.answers().contains("section1=typed-address-154")
         }
-        XCTAssertTrue(answered, "The launcher never received the typed address. It had: \(stub.answers())")
-        XCTAssertFalse(stub.answers().contains("section1=" + offered), "The launcher received the default instead.")
+        XCTAssertTrue(answered, "The launcher never received the address. It had: \(stub.answers())")
+        XCTAssertTrue(stub.answers().contains("lastName=Testerson"), "The launcher never received the last name.")
         let firstFinished: Bool = StateDirectoryUITests.waitUntil(seconds: 20) {
             return application.buttons["deployButton"].isEnabled
         }
-        XCTAssertTrue(firstFinished, "Section 1's publish never finished.")
+        XCTAssertTrue(firstFinished, "Section 1's deploy never finished.")
+        XCTAssertFalse(application.sheets.firstMatch.exists, "Something else was asked.")
 
-        // 4 — Section 2: the address only. Remembering the surname is
-        // deploy.py's (verify-deploy.sh covers it) and this stub's, which
-        // saved it; what THIS proves is that the app never asks for one on
-        // its own — the first sheet is whatever the launcher asked.
+        // 4 — Section 2: the address only.
+        let startsBefore: Int32 = try stub.recordedProcessID()
         select(section: 2, in: application)
         application.buttons["deployButton"].click()
-        XCTAssertTrue(
-            text(contract.siteNameFieldLabel, in: application).waitForExistence(timeout: 20),
-            "Section 2 was not asked for its website address."
-        )
-        XCTAssertFalse(
-            text(contract.surnameFieldLabel, in: application).exists,
-            "Section 2 was asked for the surname."
-        )
+        XCTAssertTrue(address.waitForExistence(timeout: 20), "Section 2 was not asked for its address.")
+        XCTAssertFalse(lastName.exists, "Section 2 was asked for the last name.")
+        XCTAssertEqual(address.value as? String, StubDeploy.expectedDefault(section: 2, surname: "testerson"))
 
-        // 5 — Cancel stops it. The address question offers no cancel option,
-        // so Cancel has to stop the task itself.
-        let deployPID: Int32 = try stub.recordedProcessID()
-        application.sheets.firstMatch.buttons["Cancel"].click()
-        XCTAssertTrue(
-            application.descendants(matching: .any).matching(identifier: "cancelledNotice").firstMatch
-                .waitForExistence(timeout: 10),
-            "The window never said the publish was cancelled."
-        )
-        let stubEnded: Bool = StateDirectoryUITests.waitUntil(seconds: 10) {
-            let name: String? = StubLaunchers.nameOfRunningProcess(deployPID)
-            return name == nil || !(name ?? "").lowercased().hasPrefix("bash")
-        }
-        XCTAssertTrue(stubEnded, "The launcher (pid \(deployPID)) was still running after Cancel.")
+        // 5 — Cancel starts nothing.
+        application.buttons["websiteAddressCancelButton"].click()
+        XCTAssertTrue(address.waitForNonExistence(timeout: 10), "Cancel left the sheet up.")
+        XCTAssertTrue(application.buttons["deployButton"].isEnabled, "Deploy is not available again after Cancel.")
+        XCTAssertEqual(try stub.recordedProcessID(), startsBefore, "Cancel started the launcher.")
         XCTAssertFalse(stub.answers().contains("section2="), "Section 2 was answered despite Cancel.")
 
-        // 6 — the trail names the questions, never the answers.
-        let trail: [String] = launch.trailLines()
-        var surnameLines: Int = 0
-        var namesSurname: Bool = false
-        var namesAddress: Bool = false
+        // 6 — the trail never holds an answer.
         var carriesAnAnswer: [String] = []
-        for line in trail {
-            if line.contains(contract.surnameFieldLabel) {
-                namesSurname = true
-                surnameLines += 1
-            }
-            if line.contains(contract.siteNameFieldLabel) {
-                namesAddress = true
-            }
-            if line.contains("Testerson") || line.contains("testerson") || line.contains("typed-address-154") {
+        for line in launch.trailLines() {
+            if line.lowercased().contains("testerson") || line.contains("typed-address-154") {
                 carriesAnAnswer.append(line)
             }
         }
-        XCTAssertTrue(namesSurname, "The trail never said the \(contract.surnameFieldLabel) was asked for.")
-        // Once: the surname was asked once, so it was published once. A
-        // question published twice is a second sheet over the first.
-        XCTAssertEqual(surnameLines, 1, "The surname question was published \(surnameLines) times.")
-        XCTAssertTrue(namesAddress, "The trail never said the \(contract.siteNameFieldLabel) was asked for.")
         XCTAssertEqual(carriesAnAnswer, [], "The trail recorded an answer.")
 
         application.typeKey("q", modifierFlags: .command)
     }
 
     // MARK: - Functions
-
-    /// A piece of text on screen, EXACTLY — SwiftUI exposes a `Text` as a
-    /// static text whose VALUE is the words, so matching on the label alone
-    /// finds nothing. Exact, so "Surname" is not the title "Teacher Surname".
-    private func text(_ words: String, in application: XCUIApplication) -> XCUIElement {
-        let exactly: NSPredicate = NSPredicate(format: "value == %@ OR label == %@", words, words)
-        return application.staticTexts.matching(exactly).firstMatch
-    }
 
     private func select(section: Int, in application: XCUIApplication) {
         let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
@@ -237,8 +167,6 @@ struct CredentialContract {
 
     let surnamePrompt: String
     let siteNamePrompt: String
-    let surnameFieldLabel: String
-    let siteNameFieldLabel: String
 
     // MARK: - Functions
 
@@ -252,13 +180,9 @@ struct CredentialContract {
         )
         let prompts: [String: Any] = try XCTUnwrap(parsed["credentialPrompts"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(prompts["cases"] as? [[String: Any]])
-        let requestsBlock: [String: Any] = try XCTUnwrap(parsed["credentialRequests"] as? [String: Any])
-        let requests: [[String: Any]] = try XCTUnwrap(requestsBlock["requests"] as? [[String: Any]])
         return CredentialContract(
             surnamePrompt: try firstPrompt(expecting: "teacherSurname", in: cases),
-            siteNamePrompt: try firstPrompt(expecting: "siteName", in: cases),
-            surnameFieldLabel: try fieldLabel(named: "teacherSurname", in: requests),
-            siteNameFieldLabel: try fieldLabel(named: "siteName", in: requests)
+            siteNamePrompt: try firstPrompt(expecting: "siteName", in: cases)
         )
     }
 
@@ -269,15 +193,6 @@ struct CredentialContract {
             }
         }
         throw XCTSkip("contracts/app-rules.json has no credentialPrompts case for \(name)")
-    }
-
-    static func fieldLabel(named name: String, in requests: [[String: Any]]) throws -> String {
-        for request in requests {
-            if request["name"] as? String == name, let label = request["fieldLabel"] as? String {
-                return label
-            }
-        }
-        throw XCTSkip("contracts/app-rules.json has no credentialRequests entry named \(name)")
     }
 }
 
@@ -301,6 +216,11 @@ struct StubDeploy {
         let pidFileURL: URL = fixtureURL.appendingPathComponent("stub-deploy.pid")
         let stateURL: URL = fixtureURL.appendingPathComponent("stub-state", isDirectory: true)
         try FileManager.default.createDirectory(at: stateURL, withIntermediateDirectories: true)
+        // Where deploy.py saves the last name, and where the app looks for it.
+        let profileURL: URL = fixtureURL.appendingPathComponent("courses/.internal/profile.json")
+        try FileManager.default.createDirectory(
+            at: profileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
 
         // deploy.py's `prompt()` writes `text [default]: `; the contract
         // holds the text with its colon, as a teacher's terminal shows it
@@ -325,14 +245,15 @@ struct StubDeploy {
         state=\(shellQuoted(stateURL.path))
         section="$2"
         echo "Getting this folder's website builder ready…"
-        if [ ! -f "$state/surname" ]; then
+        if [ ! -f \(shellQuoted(profileURL.path)) ]; then
+            echo 'PLANTOIR_QUESTION: teacherSurname {}'
             printf '%s ' \(shellQuoted(surnameQuestion))
             read -r surname
-            printf '%s' "$surname" > "$state/surname"
+            echo "lastName=${surname}" >> "$state/answers"
+            printf '{"teacher_last_name": "%s"}' "$(echo "$surname" | tr '[:upper:]' '[:lower:]')" > \(shellQuoted(profileURL.path))
         fi
-        surname="$(tr '[:upper:]' '[:lower:]' < "$state/surname")"
-        default="exc2o-s${section}-$(date +%Y)-${surname}"
-        printf '%s' "$default" > "$state/default-section${section}"
+        default="offered-by-the-launcher"
+        echo 'PLANTOIR_QUESTION: siteName {"suggested": "offered-by-the-launcher"}'
         printf '%s [%s]: ' \(shellQuoted(siteQuestion)) "$default"
         read -r site
         echo "section${section}=${site}" >> "$state/answers"
@@ -345,10 +266,8 @@ struct StubDeploy {
         return StubDeploy(pidFileURL: pidFileURL, stateURL: stateURL)
     }
 
-    func offeredDefault(forSection section: Int) throws -> String {
-        return try String(
-            contentsOf: stateURL.appendingPathComponent("default-section\(section)"), encoding: .utf8
-        )
+    func hasStarted() -> Bool {
+        return FileManager.default.fileExists(atPath: pidFileURL.path)
     }
 
     func answers() -> String {

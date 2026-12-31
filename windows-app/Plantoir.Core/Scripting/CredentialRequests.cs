@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Plantoir.Core.Scripting;
 
+/// <param name="GoOnButton">The main button's words, when they are not Continue.</param>
+/// <param name="StopButton">The other button's words, when it stops the whole deploy (#1019, ruling 316) and is not Cancel.</param>
 public sealed record CredentialRequest(
     string Name,
     string Title,
@@ -12,7 +14,9 @@ public sealed record CredentialRequest(
     string LinkAddress,
     string LinkTitle,
     IReadOnlyList<string> Steps,
-    string FieldPlaceholder = "");
+    string FieldPlaceholder = "",
+    string? GoOnButton = null,
+    string? StopButton = null);
 
 public static class CredentialRequests
 {
@@ -184,9 +188,11 @@ public static class CredentialRequests
         Steps:
         [
             "Add a number suffix (such as -2, pre-filled below).",
-            "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+            "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
             "Use only lowercase letters, numbers, and hyphens."
-        ]);
+        ],
+        GoOnButton: WebsiteAddress.UseButton,
+        StopButton: WebsiteAddress.StopButton);
 
     /// <summary>A protected share's username (#709, #824): the contract's words, with this computer's name filled in.</summary>
     public static readonly CredentialRequest UnitPlanUsername = new(

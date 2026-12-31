@@ -258,6 +258,13 @@ struct SectionDetailView: View {
     /// Deploy. One sheet at a time; see `SectionVerbSheetModel`.
     @State var verbSheet: SectionVerbSheetModel?
 
+    /// The sheet at Deploy that asks for the section's website address or the
+    /// last name (#1019), while it is up.
+    @State var addressQuestion: WebsiteAddressQuestionAtDeploy?
+
+    /// The same one, until the deploy that waits for it has its answer.
+    @State var addressQuestionToFinish: WebsiteAddressQuestionAtDeploy?
+
     /// A page another program changed at the same moment, said on the window
     /// (#1068): after a button of the banner.
     @State var anotherProgramsChange: StoppedChange?
@@ -1083,7 +1090,11 @@ struct SectionDetailView: View {
                         pressPreview: { return startPreview() },
                         howTheStartWent: { return await howTheLatestStartWent() },
                         stopPreview: { await stopPreviewAndWait() },
-                        deploy: { maker in await deployAndWait(maker: maker) },
+                        deploy: { maker, answers in await deployAndWait(maker: maker, answers: answers) },
+                        // #1019: the address or the last name, first.
+                        askForTheWebsiteAddress: {
+                            await askForTheWebsiteAddress(askedByTheAssistant: true)
+                        },
                         // #475: the in-app assistant's deploy asks HERE, before
                         // it stops anything, as the Deploy button does.
                         askAboutClassesDatedLater: {
@@ -1274,6 +1285,14 @@ struct SectionDetailView: View {
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
+            // The website address, or the last name, at Deploy (#1019).
+            .sheet(item: $addressQuestion, onDismiss: {
+                goOnOnceTheAddressSheetHasGone()
+            }, content: { question in
+                WebsiteAddressAtDeploySheet(question: question, close: {
+                    addressQuestion = nil
+                })
+            })
             // A deploy or a preview that stopped at a folder Plantoir could
             // not open (#870).
             .sheet(item: $folderNotOpened, onDismiss: {
@@ -1301,6 +1320,7 @@ struct SectionDetailView: View {
             // Any other sheet of the window gone: what waited for it shows.
             .onChange(of: workspace.sheetIsUp) { _, isUp in
                 if !isUp {
+                    goOnOnceTheAddressSheetHasGone()
                     showAVerbResultIfWaiting()
                 }
             }
@@ -1378,7 +1398,7 @@ struct SectionDetailView: View {
         // Waits while the Coverage tab shows (#793), and is asked again when
         // the teacher leaves it.
         if alertsWaitForCoverage || repairOutcomeIsUp || previewAlertIsUp || linksChecklist != nil || verbSheet != nil
-            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil {
+            || folderNotOpened != nil || anotherProgramsChange != nil || versionsKept != nil || addressQuestion != nil {
             return
         }
         if let waiting = pendingRepairOutcome {
@@ -2690,6 +2710,15 @@ struct SectionDetailView: View {
             return
         }
         Task {
+            // The section's website address, or the last name (#1019): first,
+            // because the question after it can hide pages.
+            var answersGiven: AnswersAtDeploy = AnswersAtDeploy.nothingAsked
+            switch await askForTheWebsiteAddress() {
+            case .goAhead(let answers):
+                answersGiven = answers
+            case .cancelled, .cannotAsk:
+                return
+            }
             // Classes dated after the next class (#475): asked AFTER the
             // deploy's own refusals — a refusal never follows a change — and
             // before anything is stopped or built (`askAboutClassesDatedLater`).
@@ -2697,7 +2726,7 @@ struct SectionDetailView: View {
             if answer == .cancelled || answer == .cannotAsk {
                 return
             }
-            let result: AssistSiteWorkResult = await deployAndWait()
+            let result: AssistSiteWorkResult = await deployAndWait(answers: answersGiven)
             // A refusal reaches the teacher as the alert this window has
             // always shown. The assistant's copy of the same sentence goes
             // into the conversation instead — see `deployAndWait()`.
@@ -2724,7 +2753,10 @@ struct SectionDetailView: View {
     ///
     /// `maker`: who the deploy's step is made by (#1071 D3a): the Deploy
     /// button's is a sheet's; the assistant pressing it passes its own.
-    func deployAndWait(maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)) async -> AssistSiteWorkResult {
+    ///
+    /// `answers`: what the teacher gave before the deploy (#1019), typed when
+    /// the launcher asks for it.
+    func deployAndWait(maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey), answers: AnswersAtDeploy = AnswersAtDeploy.nothingAsked) async -> AssistSiteWorkResult {
         // FIRST — before the busy check, before the destination check, before
         // any preview is stopped. A course kept for reference is never
         // deployed, and the teacher meets that as a missing button rather
@@ -2951,7 +2983,8 @@ struct SectionDetailView: View {
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
             workingDirectory: workspaceURL,
             buildReason: buildReason,
-            maker: maker
+            maker: maker,
+            answers: answers
         )
         // A deploy clears a token the service turned away, so what is saved
         // is read again (#1129): Deploy is greyed and the banner says why.

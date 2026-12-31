@@ -123,6 +123,23 @@ public class GitHubPagesContractTests
         Assert.Same(DialogHelpPages.SiteAddress, DialogHelpPages.ForCredential(asked.Name));
     }
 
+    /// <summary>Its two buttons are the contract's (ruling 316), and Stop Deploying sends the question's own way out.</summary>
+    [Fact]
+    public void ANameInUseOnGitHubHasTheContractsTwoButtons()
+    {
+        JsonNode sheet = Rules["nameTaken"]!["sheet"]!;
+        Assert.Equal((string)sheet["button"]!, CredentialRequests.RepositoryNameConflict.GoOnButton);
+        Assert.Equal((string)sheet["cancelButton"]!, CredentialRequests.RepositoryNameConflict.StopButton);
+        Assert.Equal("q", ScriptQuestion.WayOutOf(CredentialRequests.RepositoryNameConflict.Name));
+        // Every other request keeps Continue and Cancel.
+        Assert.Null(CredentialRequests.NetlifyToken.GoOnButton);
+        Assert.Null(CredentialRequests.TeacherSurname.StopButton);
+        string panel = View("TaskProgressView.xaml.cs");
+        Assert.Contains("if (req.GoOnButton is { } goOn) dialog.PrimaryButtonText = goOn;", panel);
+        Assert.Contains("if (req.StopButton is { } stop) dialog.CloseButtonText = stop;", panel);
+        Assert.Contains("case QuestionAskers.Answer.Cancel when req.StopButton is not null: StopDeploying(runner, req.Name); break;", panel);
+    }
+
     /// <summary>The files that are too large are the rows of a table (ruling 190), and the window draws it.</summary>
     [Fact]
     public void FilesTooLargeAreTheRowsOfATable()

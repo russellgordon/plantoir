@@ -2550,69 +2550,81 @@
     "none": "The steps fold down in the Deploying pane; no dialog opens."
    }
   },
-  "teacherSurnameSheetTitle": {
-   "label": "Teacher Surname",
+  "lastNameSheetTitle": {
+   "label": "Enter Your Last Name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[4].title"
+    "say": "shared-rules#websiteAddress.words.lastNameOnlyTitle"
    },
    "windows": {
-    "label": "Teacher Surname",
-    "say": "app-rules#credentialRequests.requests[4].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Enter Your Last Name",
+    "say": "shared-rules#websiteAddress.words.lastNameOnlyTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
-  "teacherSurnameSheetSurnameField": {
-   "label": "Surname",
+  "websiteAddressSheetLastNameField": {
+   "label": "Last name",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[4].fieldLabel"
+    "say": "shared-rules#websiteAddress.words.lastNameLabel"
    },
    "windows": {
-    "label": "Surname",
-    "say": "app-rules#credentialRequests.requests[4].fieldLabel",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
-   }
-  },
-  "websiteAddressSheetTitle": {
-   "label": "Choose a Website Address",
-   "mac": {
-    "say": "app-rules#credentialRequests.requests[5].title"
-   },
-   "windows": {
-    "label": "Choose a Website Address",
-    "say": "app-rules#credentialRequests.requests[5].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Last name",
+    "say": "shared-rules#websiteAddress.words.lastNameLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "websiteAddressSheetAddressField": {
    "label": "Website address",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[5].fieldLabel"
+    "say": "shared-rules#websiteAddress.words.addressLabel"
    },
    "windows": {
     "label": "Website address",
-    "say": "app-rules#credentialRequests.requests[5].fieldLabel",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "say": "shared-rules#websiteAddress.words.addressLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
+   }
+  },
+  "websiteAddressSheetDeployButton": {
+   "label": "Deploy",
+   "mac": {
+    "say": "shared-rules#websiteAddress.words.deployButton"
+   },
+   "windows": {
+    "label": "Deploy",
+    "say": "shared-rules#websiteAddress.words.deployButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "websiteAddressTakenSheetTitle": {
-   "label": "Website Address Already Taken",
+   "label": "Choose Another Website Address",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[6].title"
+    "say": "shared-rules#websiteAddress.words.takenTitle"
    },
    "windows": {
-    "label": "Website Address Already Taken",
-    "say": "app-rules#credentialRequests.requests[6].title",
-    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+    "label": "Choose Another Website Address",
+    "say": "shared-rules#websiteAddress.words.takenTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
-  "credentialSheetContinueButton": {
-   "label": "Continue",
+  "websiteAddressSheetUseButton": {
+   "label": "Use This Address",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift"
+    "say": "shared-rules#websiteAddress.words.useButton"
    },
    "windows": {
-    "label": "Continue",
-    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml.cs"
+    "label": "Use This Address",
+    "say": "shared-rules#websiteAddress.words.useButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
+   }
+  },
+  "websiteAddressSheetStopButton": {
+   "label": "Stop Deploying",
+   "mac": {
+    "say": "shared-rules#websiteAddress.words.stopButton"
+   },
+   "windows": {
+    "label": "Stop Deploying",
+    "say": "shared-rules#websiteAddress.words.stopButton",
+    "file": "windows-app/Plantoir.Core/Scripting/WebsiteAddress.cs"
    }
   },
   "keepACopySheetSchoolYearPopUp": {

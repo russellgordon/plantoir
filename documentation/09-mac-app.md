@@ -11601,6 +11601,20 @@ Plantoir never unlocks the folder. Windows has "in use" where the Mac has "locke
 ([12](12-windows-app.md), under the same heading). Tests:
 `CourseRenameStoppedTests`.
 
+## The website address, asked at Deploy (#1019)
+
+`WebsiteAddressAtDeploySheet` shows one of two sheets before a deploy starts;
+[07](07-deployment.md) says when. `WebsiteAddressEntry` is what it holds: the
+address follows the last name until the teacher CHANGES the address (the box
+saying the same address again as it takes the keyboard is no change).
+
+**The deploy goes on only when the sheet has left the window.** The question
+about classes dated later finds the window busy while a sheet is on it
+(`somethingIsUpOnThisWindow`) and would end the deploy in silence. SwiftUI's
+`onDismiss` and AppKit's `didEndSheet` (`workspace.sheetIsUp`) come in either
+order, so `goOnOnceTheAddressSheetHasGone()` is called at both and answers once
+both are true.
+
 ## "Did you mean ICS2O, with the letter O?": a slip in the code box (#1019)
 
 `CourseCodeSlip.found(in:province:)` compares the typed code with the courses of
@@ -26337,6 +26351,8 @@ repetitive animations".
   placeholder. #457 put the modifier there so the bordered rule had no
   exemptions; whether the alert loses it, or the question moves to a sheet
   whose field can be bordered and named, is Russell's, put to him in #1012's hand-back.
+  Ruled since (#1019): each question gets a sheet of its own and this alert goes.
+  A first deploy's address and last name are asked in such sheets now.
 - **Decorative icons are hidden.** An `info.circle` (or the token notice's
   triangle) beside a sentence that says everything is `accessibilityHidden`,
   so VoiceOver reads the sentence alone.

@@ -87,7 +87,7 @@ alt: The Deploying part of a course's settings, with Deploy to set to Cloudflare
 ## Deploy the section
 
 1. Select the section and press {{control:deployButton}}.
-2. If a {{sheet}} titled {{control:teacherSurnameSheetTitle}} opens, type your surname. Plantoir uses it to name the website. Cloudflare Pages does not ask you for a name for the website: Plantoir names it. [Your site's address](page:site-address) says how.
+2. If a {{sheet}} titled {{control:lastNameSheetTitle}} opens, type your last name and press {{control:websiteAddressSheetDeployButton}}. Plantoir uses it to name the website, and asks before the deploy starts. Cloudflare Pages does not ask you for a name for the website: Plantoir names it. [Your site's address](page:site-address) says how.
 3. Wait while Plantoir makes the website and sends it. When it has finished, the window says that your website is live, and shows the address as a link.
 
 {{picture:cloudflare-4}}

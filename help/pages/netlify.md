@@ -7,10 +7,12 @@ covers:
 - mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift
 - mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift
 - mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift
+- mac-app/QuartzTeachers/Views/Section/WebsiteAddressAtDeploySheet.swift
 - mac-app/QuartzTeachers/Scripting/CredentialRequest.swift
 - mac-app/QuartzTeachers/Models/PublishingDestinations.swift
 - scripts/deploy.py
 - contracts/app-rules.json
+- contracts/shared-rules.json
 - documentation/07-deployment.md
 keywords:
 - Netlify
@@ -24,6 +26,7 @@ keywords:
 - paused site
 - site not available
 - surname
+- last name
 - site name
 description: Deploy a course's sections to Netlify, and what to know about the monthly allowance on Netlify's free plan before you choose it.
 ---
@@ -66,15 +69,15 @@ The pane then says that Plantoir is connected to Netlify. [See, change or remove
 ## Deploy for the first time
 
 1. Select the section and press {{control:deployButton}}.
-2. If a {{sheet}} titled {{control:teacherSurnameSheetTitle}} opens, type your surname in the {{control:teacherSurnameSheetSurnameField}} field, using letters only. Plantoir asks once, and uses the surname in the names of your class websites.
+2. A {{sheet}} asks for the website's address, before anything is built or sent. For Section 2 its title is {{say:shared-rules#websiteAddress.words.chooseTitle ; section = 2}}. If Plantoir does not have your last name yet, type it in the {{control:websiteAddressSheetLastNameField}} field. Plantoir asks for it once, and puts it in the suggested address.
 
 {{picture:netlify-1}}
-alt: The Teacher Surname {{sheet}} at a first deploy to Netlify, with the Surname field.
+alt: The {{sheet}} at a first deploy to Netlify, with the Last name field and the Website address field.
 
-3. A {{sheet}} titled {{control:websiteAddressSheetTitle}} opens, with a suggested name already in the {{control:websiteAddressSheetAddressField}} field. Keep it or change it, and continue. If another Netlify site already has that name, a {{sheet}} titled {{control:websiteAddressTakenSheetTitle}} asks for a different one. [Your site's address](page:site-address) explains the name and both {{sheets}}.
+3. Read the name in the {{control:websiteAddressSheetAddressField}} field. Keep it or change it, and press {{control:websiteAddressSheetDeployButton}}. [Your site's address](page:site-address) explains the name.
 4. Wait while Plantoir makes the website and sends it. When it has finished, the window says that your website is live, and shows the address as a link. That address is the one to give your class.
 
-The questions always come in this order: your surname, then the name. Each section has a website of its own, so the first deploy of another section asks for that section's name. After that, a section's deploys ask nothing about the address. A deploy never asks for your token.
+If someone else on Netlify already uses the name, a {{sheet}} titled {{control:websiteAddressTakenSheetTitle}} opens during the deploy and asks for a different one. Each section has a website of its own, so the first deploy of another section asks for that section's address. After that, a section's deploys ask nothing about the address, unless its website is deleted at Netlify. A deploy never asks for your token.
 
 ## Scheduled deploys
 

@@ -4327,6 +4327,20 @@ final class AssistToolRunner {
             return AssistToolOutcome.refused(builtElsewhereSentence(for: located.course))
         }
 
+        // The section's website address, or the last name (#1019): asked
+        // first, in the section's window.
+        var answersGiven: AnswersAtDeploy = AnswersAtDeploy.nothingAsked
+        switch await askForTheWebsiteAddress(located) {
+        case .goAhead(let answers):
+            answersGiven = answers
+        case .cancelled:
+            return AssistToolOutcome.refused(AssistWording.deployWasCancelled)
+        case .cannotAsk:
+            return AssistToolOutcome.refused(AssistWording.deployWaitsForAnOpenQuestion(
+                course: located.course.code, section: String(located.sectionNumber)
+            ))
+        }
+
         // Classes dated after the next class (#475) — asked, or held back
         // for, BEFORE the preview is stopped, so a Cancel or a refusal leaves
         // the teacher's preview exactly as it was.
@@ -4351,7 +4365,7 @@ final class AssistToolRunner {
         // assistant; an outside assistant's deploy appends nothing.
         let deployMaker: UndoStepMaker = undoMaker(UndoDeployOffer.deployActionKey)
         if let window = sectionWindow(for: located.course, sectionNumber: located.sectionNumber) {
-            result = await window.deploy(deployMaker)
+            result = await window.deploy(deployMaker, answersGiven)
         } else {
             result = await siteWork.deploy(
                 course: located.course, sectionNumber: located.sectionNumber, maker: deployMaker
@@ -4392,6 +4406,27 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(said, detail: said)
         }
         return AssistToolOutcome.wrote(result.message, detail: result.message)
+    }
+
+    /// The in-app assistant's deploy asks for the website address in the
+    /// section's window, which is put on screen first when it is not there
+    /// (#1019). A deploy with no window asks nothing, and the launcher refuses
+    /// it (`deployNeedsAnAnswer`).
+    private func askForTheWebsiteAddress(_ located: Located) async -> WebsiteAddressAnswer {
+        if surface != .local {
+            return .goAhead(AnswersAtDeploy.nothingAsked)
+        }
+        if sectionWindow(for: located.course, sectionNumber: located.sectionNumber) == nil,
+           let workingFolder = workspace.workspaceURL, let saved = try? located.course.asSavedNow(),
+           WebsiteAddressAtDeploy.sheet(
+               for: saved, section: located.sectionNumber, workingFolder: workingFolder
+           ) != nil {
+            _ = await revealSectionOnScreen(course: located.course, sectionNumber: located.sectionNumber)
+        }
+        guard let window = sectionWindow(for: located.course, sectionNumber: located.sectionNumber) else {
+            return .goAhead(AnswersAtDeploy.nothingAsked)
+        }
+        return await window.askForTheWebsiteAddress()
     }
 
     /// #475 at the assistants' deploy (`shared-rules.json` →
