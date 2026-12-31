@@ -2163,9 +2163,8 @@ nonisolated enum AssistWording {
 
     /// No page in the section is called what the teacher asked about.
     ///
-    /// **Not `AssistToolRefusal.noSuchPage`**, which ends by telling the MODEL
-    /// to use `list_pages`. This sentence goes straight to the teacher, so it
-    /// names nothing of the machinery and says what they can do instead.
+    /// This sentence goes straight to the teacher, so it names nothing of the
+    /// machinery and says what they can do instead.
     static func noPageCalled(page: String, course: String, section: String) -> String {
         return "No page in \(course) Section \(section) is called “\(page)”. "
              + "Check the name as the sidebar shows it and ask again."

@@ -540,7 +540,7 @@ public sealed class DuplicateClassTests : IDisposable
         // The SAME sentence AssistWorkspace.Page gives everywhere else. A
         // second phrasing for one fact is how two wordings for one thing
         // start.
-        Assert.Contains("There’s no page called “Unit 9, Day 9”", refusal.Message);
+        Assert.Contains("No page in ICS3U Section 1 is called “Unit 9, Day 9”.", refusal.Message);
     }
 
     [Fact]
@@ -752,7 +752,7 @@ public sealed class DuplicateClassTests : IDisposable
             .PlanAddNextClass("ICS3U", 1, duplicate: "Unit 9, Day 9");
 
         Assert.Null(refused.Meta?[AssistToolAnswer.IsPlanKey]);
-        Assert.Contains("There’s no page called", refused.Summary());
+        Assert.Contains("No page in ICS3U Section 1 is called", refused.Summary());
     }
 
     [Fact]

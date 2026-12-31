@@ -3002,12 +3002,10 @@ final class AssistToolRunnerTests: XCTestCase {
             alreadyRight: [], noRoomForAKey: [page("Unit 4, Day 3")], kept: [],
             linkedClassesLeftAlone: [], dateMoves: []
         )
-        let mixed: String = AssistToolRunner.whatWasDone(plan, declinedNow: ["Unit 4, Day 2"]) { written in
-            return AssistWording.pagesAreNowHidden(written)
-        }
+        let mixed: String = AssistToolRunner.whatWasDone(plan, declinedNow: ["Unit 4, Day 2"])
         XCTAssertEqual(
             mixed,
-            "1 page is now hidden. "
+            "“Unit 4, Day 1” is now hidden. "
                 + AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: ["Unit 4, Day 3", "Unit 4, Day 2"])
         )
 

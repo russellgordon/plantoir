@@ -163,7 +163,8 @@ final class ClubNounTests: XCTestCase {
     func testAWriteTellsTheTeacherInTheCoursesNounAndTheModelInTheOrdinaryOne() async throws {
         let writes: [(String, [String: Any], String)] = [
             ("publish_class_on", ["course": "ICS3U", "section": 1, "date": "2026-09-09"],
-             AssistWording.publishedTheClassOn("2026-09-09", noun: .meeting)),
+             // One page is named, with no noun to say (ruling 321.1).
+             AssistWording.publishedThePage("Week 2")),
             ("make_room_for_classes", ["course": "ICS3U", "section": 1, "unit": 2],
              AssistWording.madeRoom(count: 1, at: "Week 2", noun: .meeting)),
             ("re_date_classes", ["course": "ICS3U", "section": 1], "meetings"),

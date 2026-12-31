@@ -68,8 +68,7 @@ struct AssistCurriculumMentionsPlan {
             if alreadyThere.isEmpty {
                 lines.append(AssistWording.nothingToAddToThePage(pageTitle))
             } else {
-                lines.append("Nothing to add — “\(pageTitle)” already points at "
-                             + AssistCurriculumMentionsPlan.listed(alreadyThere) + ".")
+                lines.append(AssistWording.alreadyPointsAt(page: pageTitle, codes: alreadyThere))
             }
             appendUnknown(to: &lines)
             return lines.joined(separator: "\n")
@@ -90,8 +89,7 @@ struct AssistCurriculumMentionsPlan {
 
         if !alreadyThere.isEmpty {
             lines.append("")
-            lines.append("Already there, left alone: "
-                         + AssistCurriculumMentionsPlan.listed(alreadyThere) + ".")
+            lines.append(AssistWording.expectationsAlreadyThere(alreadyThere))
         }
 
         appendUnknown(to: &lines)
@@ -413,11 +411,11 @@ enum AssistCurriculumMentions {
     }
 
     /// The codes that were added, said the way the teacher asked for them.
-    static func codeList(of expectations: [AssistCurriculumExpectation]) -> String {
+    static func codes(of expectations: [AssistCurriculumExpectation]) -> [String] {
         var codes: [String] = []
         for expectation in expectations {
             codes.append(expectation.code)
         }
-        return codes.joined(separator: ", ")
+        return codes
     }
 }

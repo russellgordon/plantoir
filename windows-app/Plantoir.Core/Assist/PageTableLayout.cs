@@ -91,6 +91,9 @@ public static class PageTableLayout
     /// <summary>The second column, wide enough for "Published" with Windows' text at 200%.</summary>
     public const double ListSecondColumn = 112;
 
+    /// <summary>The table of pages in the assistant's bubble (#1001). The bubble is at most 620 wide and the narrowest window's conversation is narrower, so it fits both.</summary>
+    public const double AssistantsTableWidth = 400;
+
     /// <summary>The Class column of the old websites (#723), wide enough for "AP CALC Section 1"; Address takes the rest.</summary>
     public const double OldWebsiteClass = 150;
 

@@ -502,7 +502,7 @@ public sealed class FrontPageStillShowsTests : IDisposable
         AssistToolAnswer answer = Read(result);
         Assert.EndsWith(both, answer.Summary.Replace("\r\n", "\n"));
         Assert.EndsWith(both, result.Detail().Replace("\r\n", "\n"));
-        if (way == "page") Assert.Equal("Published 1 page." + both, answer.Summary);
+        if (way == "page") Assert.Equal("Published “Unit 1, Day 3”." + both, answer.Summary);
         Assert.Null(answer.AnotherProgramChangedAPage);
         Assert.Null(answer.FrontPageStillShows);
         Assert.Contains("publish: true", File.ReadAllText(Class(3)));

@@ -569,8 +569,8 @@ enum AssistContract {
             "madeRoomByRenamingAndMovingNamingOneLink": AssistWording.madeRoomByRenamingAndMoving(renamed: 3, moved: 5, links: 1),
             "unitNumberStartsAtOne": AssistWording.unitNumberStartsAtOne,
             "dayNumberStartsAtOne": AssistWording.dayNumberStartsAtOne,
-            "pagesAlreadyThereLeftAlone": AssistWording.pagesAlreadyThereLeftAlone("{pages}", count: 2),
-            "pagesAlreadyThereLeftAloneNamingOne": AssistWording.pagesAlreadyThereLeftAlone("Unit 4, Day 1", count: 1),
+            "pagesAlreadyThereLeftAlone": AssistWording.pagesAlreadyThereLeftAlone(["Unit 4, Day 1", "Unit 4, Day 2"]),
+            "pagesAlreadyThereLeftAloneNamingOne": AssistWording.pagesAlreadyThereLeftAlone(["Unit 4, Day 1"]),
             "nothingToAddToThePage": AssistWording.nothingToAddToThePage(pagePlaceholder),
             "wouldAddExpectations": AssistWording.wouldAddExpectations(2, to: pagePlaceholder, in: place),
             "wouldAddExpectationsNamingOne": AssistWording.wouldAddExpectations(1, to: pagePlaceholder, in: place),
@@ -622,6 +622,30 @@ enum AssistContract {
             "doNotKnowWhenItMeets": AssistWording.doNotKnowWhenItMeets(place),
             "pageIsNowHidden": AssistWording.pagesAreNowHidden(1),
             "pagesAreNowHidden": AssistWording.pagesAreNowHidden(3),
+            // Rulings 304.9 and 304.11, and Restore Section (#1001).
+            // `AssistWordingOneEntry.swift`.
+            "thePageIsNowHidden": AssistWording.thePageIsNowHidden(pagePlaceholder),
+            "pagesArePublished": AssistWording.pagesArePublished(3),
+            "pagesArePublishedNamingOne": AssistWording.pagesArePublished(1),
+            "publishedThePage": AssistWording.publishedThePage(pagePlaceholder),
+            "noSuchSection": AssistWording.noSuchSection(course: course, section: 4, sections: [1, 2]),
+            "noSuchSectionNamingOne": AssistWording.noSuchSection(course: course, section: 4, sections: [1]),
+            "alreadyPointsAt": AssistWording.alreadyPointsAt(page: pagePlaceholder, codes: ["A1.1", "A2.2"]),
+            "expectationsAlreadyThere": AssistWording.expectationsAlreadyThere(["A1.1", "A2.2"]),
+            "addedExpectations": AssistWording.addedExpectations(["A1.1", "A2.2"], to: pagePlaceholder),
+            "addedExpectationsNamingOne": AssistWording.addedExpectations(["A1.1"], to: pagePlaceholder),
+            "createdClassPages": AssistWording.createdClassPages(
+                count: 3, in: "Unit 4 of \(place)", from: "2026-12-15", to: "2026-12-17"
+            ),
+            "createdClassPagesNamingOne": AssistWording.createdClassPages(
+                count: 1, in: "Unit 4 of \(place)", from: "2026-12-15", to: "2026-12-15"
+            ),
+            "sectionRestoreNothingToPutBack": AssistWording.sectionRestoreNothingToPutBack,
+            "sectionRestoreNoWorkingFolder": AssistWording.sectionRestoreNoWorkingFolder,
+            "sectionRestoreBannerTitle": AssistWording.sectionRestoreBannerTitle(section: section),
+            "sectionRestoreBannerDetail": AssistWording.sectionRestoreBannerDetail,
+            "sectionRestoreDone": AssistWording.sectionRestoreDone(course: course, section: section),
+            "sectionRestoreEditUndoTakesItBack": AssistWording.sectionRestoreEditUndoTakesItBack,
             // The How I Teach page (#209): shared-rules.json -> howITeachPage.
             "howITeachRead": AssistWording.howITeachRead(course: course, text: "{text}"),
             "howITeachMissing": AssistWording.howITeachMissing(course: course),
@@ -1334,8 +1358,7 @@ enum AssistContract {
                          + "assist-cases.json",
                 "pages": "two or more names that match no page, each in curly quotes, joined "
                        + "with commas and a final \"or\" — at most three named and the rest "
-                       + "counted: “Unit 9, Day 9” or “Unit 9, Day 10”; “a”, “b”, “c” or 2 others. In "
-                       + "pagesAlreadyThereLeftAlone, titles without quotes, joined as each app joins a list",
+                       + "counted: “Unit 9, Day 9” or “Unit 9, Day 10”; “a”, “b”, “c” or 2 others",
                 "moving": "how many later classes move, counted once each even when a page is "
                         + "both renamed and re-dated — here 2",
                 "renaming": "how many of those are also renamed, here 1 in the "
@@ -1378,6 +1401,8 @@ enum AssistContract {
         "madeRoomByRenamingAndMovingNamingOneLink": "read only by the model: a club's teacher reads "
             + "madeRoomForAMeeting",
         "instructionsSayMeeting": "read only by the model, in a club: the line that tells it to say meeting",
+        "createdClassPages": "the outcome of add_classes, whose words are the model's",
+        "createdClassPagesNamingOne": "the outcome of add_classes, whose words are the model's",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
             + "before arguments; the model asks again in a narrower way",
         "menuAddClassGreyedRenameHoldsANewUnit": "about a new unit: a club numbers its pages without units",
