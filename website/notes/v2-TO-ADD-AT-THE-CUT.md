@@ -9,13 +9,13 @@ The owner, 2026-12-24: "the website gets expanded to show more things once more 
 | Feature | Issue | Page | Place |
 |---|---|---|---|
 | Music notation | #679, #852 | `pages/index.html` | A carousel slide "Music", FIRST after the present trio (ruling 9): one `<div class="carousel-slide">` and a `hero-music` shot. |
-| | | `pages/visualizations.html` | A new section after `#phet`; a "Music" item in `#by-subject`. |
-| | | `pages/features.html` | One item in `#what-a-page-carries`. |
+| | | `pages/visualizations.html` | DONE 2026-12-30 (`#music`, after `#phet`; the "Music" item in `#by-subject`; the credit line in `#credits`). Its pictures are still owed. |
+| | | `pages/features.html` | DONE 2026-12-30 (one item in `#what-a-page-carries`). |
 | Circuits | #487 | `pages/index.html` | A carousel slide "Technological education", after Music and before Science: a `hero-technological-education` shot. |
 | | | `pages/visualizations.html` | A new section after `#phet`; the Science item of `#by-subject` now names only a circuit diagram drawn with `circuitikz`, which is in the tree: add the new feature beside it, and a "Technological education" item. |
 | | | `pages/features.html` | One item in `#what-a-page-carries`. |
-| #669, #511, #691, #1093 | as numbered | `pages/features.html` | A new `<section>` each, or one item in `#what-a-page-carries`, by what the issue turns out to be. Nothing on the site refers to them now. |
-| Tips | #851 | `pages/support.html` | A new section before `#report`, or a link from `#contact`. |
+| #511 | as numbered | `pages/features.html` | A new `<section>`, or one item in `#what-a-page-carries`, by what the issue turns out to be. Nothing on the site refers to it now. (#669, #691 and #1093 are DONE, 2026-12-30: Deployment `#github-pages`, Visualizations `#models` and `#plots`, and their items on Features.) |
+| Tips | #851 | `pages/support.html` | DONE 2026-12-30 (the common question `#tips`). |
 | Help on the site | #840 ruling 12 | `site/help/` | Built by every `build.py` run now; the release cut's build is the first to commit it under `site/`. `--deploy` refuses until Help's stubs, placeholder pictures and Windows words are finished. |
 | The carousel's order when all are in | #840 rulings 9 to 11 | `pages/index.html` | The present trio, Music, Technological education, Science, Physics, Mathematics, English, Computer science. |
 
