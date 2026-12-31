@@ -70,6 +70,19 @@ public static partial class AssistWording
     public const string SectionRestoreEditUndoTakesItBack =
         "To take this back, choose Edit > Undo.";
 
+    // ---- The one-item forms ----------
+
+    // The contract samples a counted sentence twice, and names the one that
+    // counts one; ContractTests walks the keys by member name.
+    public static string NoSuchSectionNamingOne(string course, int section, int onlySection) =>
+        NoSuchSection(course, section, [onlySection]);
+
+    public static string AddedExpectationsNamingOne(string code, string page) => AddedExpectations([code], page);
+
+    public static string CreatedClassPagesNamingOne(string place, string date) => CreatedClassPages(1, place, date, date);
+
+    public static string PagesArePublishedNamingOne() => PagesArePublished(1);
+
     // ---- A list as it is said ----------
 
     /// <summary>"A1.1", "A1.1 and A2.2", "A1.1, A2.2 and A3.1".</summary>
