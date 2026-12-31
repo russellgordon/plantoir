@@ -5225,22 +5225,22 @@
   "addGitHubTokenSheetLink": {
    "label": "Open GitHub’s token page, filled in",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[9].linkTitle"
+    "say": "app-rules#credentialRequests.requests[6].linkTitle"
    },
    "windows": {
     "label": "Open GitHub’s token page, filled in",
-    "say": "app-rules#credentialRequests.requests[9].linkTitle",
+    "say": "app-rules#credentialRequests.requests[6].linkTitle",
     "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   },
   "addGitHubTokenSheetTokenField": {
    "label": "GitHub token",
    "mac": {
-    "say": "app-rules#credentialRequests.requests[9].fieldLabel"
+    "say": "app-rules#credentialRequests.requests[6].fieldLabel"
    },
    "windows": {
     "label": "GitHub token",
-    "say": "app-rules#credentialRequests.requests[9].fieldLabel",
+    "say": "app-rules#credentialRequests.requests[6].fieldLabel",
     "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   }

@@ -16893,7 +16893,7 @@
         "mac": "Mac",
         "windows": "PC",
         "usedIn": [
-          "app-rules.json:credentialRequests.requests[7].explanation",
+          "app-rules.json:credentialRequests.requests[4].explanation",
           "app-rules.json:previewPorts.whenNoBlockIsFree.sentence[1]",
           "app-rules.json:previewPorts.whenThePreviewNeverAppears.cases[1].sentence",
           "assist-wording.json:wording.obsidianIsNotOnThisMachine",
@@ -70525,7 +70525,6 @@
       { "id": "shareCouldNotStart", "says": "Why a share of unit plans could not start: the course is busy", "couldBeLost": null, "critical": false },
       { "id": "courseSettingsNotSaved", "says": "shared-rules.json courseSettingsWording.couldNotBeSavedTitle", "couldBeLost": null, "critical": false },
       { "id": "stopADeployOrShare", "says": "shared-rules.json stopQuestions.questions", "couldBeLost": null, "critical": false },
-      { "id": "taskNeedsAnAnswer", "says": "Input required", "couldBeLost": null, "critical": false },
       { "id": "replaceStoppedByAFullDisk", "says": "shared-rules.json referenceCourses.importing.wording.diskIsFullTitle", "couldBeLost": null, "critical": false }
     ]
   },
