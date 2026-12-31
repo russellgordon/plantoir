@@ -14,7 +14,7 @@ final class AssistChangedPagesTests: XCTestCase {
     func testEveryCaseIsTheContracts() throws {
         let block: [String: Any] = try AssistChangedPagesTests.block()
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             var pages: [AssistChangedPages.Page] = []
@@ -27,7 +27,22 @@ final class AssistChangedPagesTests: XCTestCase {
             }
             let changed: AssistChangedPages = AssistChangedPages(pages)
             let publishing: Bool = testCase["change"] as? String == "published"
-            XCTAssertEqual(changed.sentence(publishing: publishing), testCase["expectSentence"] as? String, name)
+            var said: String = changed.sentence(publishing: publishing)
+            switch testCase["asked"] as? String {
+            case "unit":
+                said = changed.sentence(
+                    publishing: publishing,
+                    whenSeveral: publishing
+                        ? AssistWording.aWholeUnitWasPublished("Unit 4") : AssistWording.aWholeUnitWasHidden("Unit 4")
+                )
+            case "day":
+                said = changed.sentence(
+                    publishing: publishing, whenSeveral: AssistWording.publishedTheClassesOn("2026-09-14", count: 1)
+                )
+            default:
+                XCTAssertNil(testCase["asked"], name)
+            }
+            XCTAssertEqual(said, testCase["expectSentence"] as? String, name)
             XCTAssertEqual(AssistChangedPagesTests.cells(changed.rowsToShow), testCase["expectRows"] as? [[String]], name)
         }
     }
@@ -85,6 +100,29 @@ final class AssistChangedPagesTests: XCTestCase {
         let rows: [[String]] = AssistChangedPagesTests.cells(hidden.changedPages?.rowsToShow ?? [])
         XCTAssertEqual(rows.first, ["Unit 1, Day 1", "section1/All Classes"])
         XCTAssertTrue(rows.contains(["Unit 1, Day 2", "section1/All Classes"]))
+    }
+
+    /// A whole unit or a day's class that wrote one page names it (ruling
+    /// 321.1), by the pages written and never the classes. The Section menu
+    /// keeps its own sentence.
+    /// MUST FAIL with the unit named, or the date given, for one page.
+    func testAUnitOrADayWithOnePageNamesThePage() async throws {
+        let made: AssistFixture.Made = try AssistChangedPagesTests.aSection(for: self)
+        let steps: [(tool: String, arguments: [String: Any], said: String)] = [
+            ("publish_class_on", ["date": "2026-09-09"], "Published “Unit 1, Day 2”."),
+            ("unpublish_pages", ["pages": ["Unit 1"]], "“Unit 1, Day 2” is now hidden."),
+            ("publish_class_on", ["date": "2026-09-08"], "Published the class on 2026-09-08."),
+            ("publish_pages", ["pages": ["Unit 1"]], "Published “Unit 1, Day 2”."),
+        ]
+        for step in steps {
+            let outcome: AssistToolOutcome = await AssistFixture.run(step.tool, with: step.arguments, on: made.runner)
+            XCTAssertEqual(outcome.summary, step.said, "\(step.tool) \(step.arguments)")
+        }
+        let menu: AssistFixture.Made = try AssistChangedPagesTests.aSection(surface: .menu, for: self)
+        let fromTheMenu: AssistToolOutcome = await AssistFixture.run(
+            "publish_class_on", with: ["date": "2026-09-09"], on: menu.runner
+        )
+        XCTAssertEqual(fromTheMenu.summary, "Published the class on 2026-09-09.")
     }
 
     /// The menu showed its table before Go, and counts.

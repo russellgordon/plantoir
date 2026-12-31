@@ -1742,9 +1742,14 @@ final class AssistToolRunner {
         ))
 
         let unitName: String = "\(located.course.configuration.unitWord) \(unit)"
-        var said: String = publishing
+        let unitWasDone: String = publishing
             ? AssistWording.aWholeUnitWasPublished(unitName)
             : AssistWording.aWholeUnitWasHidden(unitName)
+        // An assistant names the one page (ruling 321.1); the menu keeps the
+        // unit's own sentence.
+        var said: String = surface == .menu
+            ? unitWasDone
+            : AssistChangedPages(changedPages).sentence(publishing: publishing, whenSeveral: unitWasDone)
         if !aboutTheLeftAlone.isEmpty {
             said += " " + aboutTheLeftAlone
         }
@@ -2800,7 +2805,8 @@ final class AssistToolRunner {
     ///
     /// With no `summary` it is the pages' own sentence: an assistant names one
     /// page and counts more, which its table names (ruling 304.11); the
-    /// menu, whose table came before Go, counts.
+    /// menu, whose table came before Go, counts. An assistant names the one
+    /// page with a `summary` too, so a day's class gives no date (ruling 321.1).
     static func whatWasDone(
         _ plan: AssistPublishPlan,
         declinedNow: [String],
@@ -2840,7 +2846,9 @@ final class AssistToolRunner {
         }
         var said: String = ""
         if !everyNamedPageDeclined {
-            said = summary?(toCount) ?? aboutThePages
+            // One page is named, whatever was asked for (ruling 321.1).
+            let namesTheOnePage: Bool = written == 1 && !fromTheMenu
+            said = namesTheOnePage ? aboutThePages : summary?(toCount) ?? aboutThePages
         } else if written > 0 {
             said = aboutThePages
         }

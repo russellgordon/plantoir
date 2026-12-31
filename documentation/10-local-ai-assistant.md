@@ -6721,9 +6721,9 @@ scenario "a plan card is cancelled", whose fixture pins the runner to
   day is diagnosable without it — after this change it is a function of the
   "assistant asked" line's own timestamp and the sentence it carries, where
   before it was a function of when the window opened, which the trail does not
-  record. The published date remains in what the teacher was told
-  ("Published the class on 2026-09-09."), which is why that sentence names the
-  day it settled on rather than the word it was sent.
+  record. What the teacher was told still says which: the page's name when one
+  page was published (ruling 321.1), else the date ("Published the class on
+  2026-09-09."), the day it settled on and never the word it was sent.
 
 ### Two things this deliberately did not fix
 
@@ -6746,10 +6746,11 @@ named a time and the app chose a day for it (#168, mac only so far) — and
 "it published the wrong day" cannot be diagnosed from the trail on either
 platform, and neither app changed that here: it would mean putting a value on
 the trail, against a rule `contracts/shared-rules.json` states with its
-reasoning. The published date is in what the teacher was told instead
-("Published the class on 2026-09-09."; "Published the 2 classes on 2026-09-09."
-when a day has two, ruling 223.13), which is why that sentence names the
-day it settled on rather than the word it was sent.
+reasoning. What the teacher was told says it instead: the page's name when one
+page was published ("Published “Unit 1, Day 2”.", ruling 321.1), else the date
+("Published the class on 2026-09-09." with a page it links to; "Published the 2
+classes on 2026-09-09.", ruling 223.13), the day it settled on and never the
+word it was sent.
 
 ### The Windows half: the same settling, and what the gate really tracks
 

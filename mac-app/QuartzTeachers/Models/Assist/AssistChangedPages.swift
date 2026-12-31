@@ -85,6 +85,12 @@ nonisolated struct AssistChangedPages: Sendable, Equatable {
         return publishing ? AssistWording.pagesArePublished(rows.count) : AssistWording.pagesAreNowHidden(rows.count)
     }
 
+    /// The answer when a whole unit or a day's class was asked for: the one
+    /// page by name, else that request's own sentence (ruling 321.1).
+    func sentence(publishing: Bool, whenSeveral sentenceForSeveral: String) -> String {
+        return rows.count == 1 ? sentence(publishing: publishing) : sentenceForSeveral
+    }
+
     /// The pages of a plan that were written.
     static func pages(
         of changes: [AssistPublishChange], courseDirectoryURL: URL, courseCode: String
