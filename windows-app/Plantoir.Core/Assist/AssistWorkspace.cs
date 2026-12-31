@@ -3552,7 +3552,7 @@ public sealed partial class AssistWorkspace
     };
 
     /// <summary>The legacy Netlify record's place in each of <see cref="LegacyMarkerHomes"/>, in their order.</summary>
-    private static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
+    internal static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
     {
         var records = new List<string>();
         foreach (string home in LegacyMarkerHomes(workingFolder, course, sectionNumber))

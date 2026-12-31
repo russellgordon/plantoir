@@ -23,6 +23,15 @@ public sealed class ScriptQuestion
     /// <summary>The teacher's GitHub account has a repository of that name.</summary>
     public const string RepositoryNameConflict = "repositoryNameConflict";
 
+    /// <summary>The last name, for a new website's address; asked for once, then saved by the script.</summary>
+    public const string TeacherSurname = "teacherSurname";
+
+    /// <summary>The username colleagues type before a share of unit plans opens.</summary>
+    public const string UnitPlanUsername = "unitPlanUsername";
+
+    /// <summary>The password that goes with it.</summary>
+    public const string UnitPlanPassword = "unitPlanPassword";
+
     public string Id { get; }
 
     private readonly Dictionary<string, string> _facts;
@@ -31,6 +40,9 @@ public sealed class ScriptQuestion
 
     /// <summary>Asked in a dialog of its own, chosen by its name. Every other question still waits for the words of its prompt.</summary>
     public bool OpensItsOwnDialog => Id is SiteName or SiteNameConflict;
+
+    /// <summary>Read without echo. An answer held for one is typed at its prompt, not at the line that names it: a program may throw away what was typed before it began to read a password.</summary>
+    public bool IsReadWithoutEcho => Id is UnitPlanPassword;
 
     // MARK: - Initializer
 

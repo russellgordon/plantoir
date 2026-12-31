@@ -5,11 +5,15 @@ namespace Plantoir.Core.Scripting;
 /// <summary>What the one dialog of a share, a Stop Sharing or a Change Password shows (#824).</summary>
 public enum PlanShareDialogStep
 {
+    /// <summary>The teacher's last name, before anything starts.</summary>
+    LastName,
     /// <summary>What is being done, and Cancel.</summary>
     Working,
     /// <summary>"Stop this share?"</summary>
     StopQuestion,
-    /// <summary>A username, a password or a token.</summary>
+    /// <summary>The username and the password colleagues type, together.</summary>
+    UsernameAndPassword,
+    /// <summary>A token.</summary>
     Credential,
     /// <summary>A question of the launcher's that has no form of its own.</summary>
     PlainQuestion,
@@ -38,11 +42,13 @@ public enum PlanShareDialogStep
 /// <param name="AsksWithoutPassword">Continue was pressed over the tables, in a share that owes the question.</param>
 public sealed record PlanShareDialogFacts(
     bool IsUnderWay, bool CancelIsGrey, string? Question, bool AsksToStop, bool AsksWithoutPassword,
-    PlanShareEnding? Ending = null, bool HasNothingToTell = false, bool IsStillOpen = false, bool OwesTheNewPasswordQuestion = false)
+    PlanShareEnding? Ending = null, bool HasNothingToTell = false, bool IsStillOpen = false, bool OwesTheNewPasswordQuestion = false,
+    bool AsksForTheLastName = false)
 {
     public static PlanShareDialogFacts Of(PlanShareRunner share, bool asksToStop, bool asksWithoutPassword) => new(
         share.IsUnderWay, share.CancelIsGrey, share.Runner.IsAwaitingInput ? share.Runner.PendingQuestion : null, asksToStop, asksWithoutPassword,
-        share.Ending, share.HasNothingToTell, share.StillOpen is not null, share.OwesTheNewPasswordQuestion);
+        share.Ending, share.HasNothingToTell, share.StillOpen is not null, share.OwesTheNewPasswordQuestion,
+        share.AsksForTheLastName);
 
     public PlanShareDialogStep Step
     {
@@ -57,8 +63,14 @@ public sealed record PlanShareDialogFacts(
                 if (Question is not { } question) return PlanShareDialogStep.Working;
                 if (PlanShareLists.IsTheListsQuestion(question))
                     return AsksWithoutPassword ? PlanShareDialogStep.WithoutPassword : PlanShareDialogStep.Files;
-                return CredentialRequests.MatchPrompt(question) is null ? PlanShareDialogStep.PlainQuestion : PlanShareDialogStep.Credential;
+                return CredentialRequests.MatchPrompt(question)?.Name switch
+                {
+                    null => PlanShareDialogStep.PlainQuestion,
+                    ScriptQuestion.UnitPlanUsername or ScriptQuestion.UnitPlanPassword => PlanShareDialogStep.UsernameAndPassword,
+                    _ => PlanShareDialogStep.Credential,
+                };
             }
+            if (AsksForTheLastName) return PlanShareDialogStep.LastName;
             if (HasNothingToTell) return PlanShareDialogStep.Closed;
             if (Ending == PlanShareEnding.NotPutBack) return PlanShareDialogStep.NotPutBack;
             if (IsStillOpen) return PlanShareDialogStep.StillOpen;

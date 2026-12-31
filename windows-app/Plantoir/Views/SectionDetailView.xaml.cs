@@ -3254,8 +3254,57 @@ public sealed partial class SectionDetailView : UserControl
         await ReadTheTokenStoreAsync();
         if (_deployRun.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
         if (DeployWillBeRefused()) return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
+        // The website's address first (#1019), before the question that can hide pages: Cancel changes nothing.
+        if (_window.Workspace.WorkspacePath is { } folder && SavedSettings.Read(_course) is { } saved)
+        {
+            LaterClassesAnswer address = await AskForTheWebsiteAddressAsync(_deployRun, folder, saved);
+            if (address is LaterClassesAnswer.Cancelled or LaterClassesAnswer.CannotAsk) return address;
+            // Something may stand in the deploy's way since the dialog went up.
+            if (DeployWillBeRefused())
+            {
+                _deployRun.GivenAtDeploy = null;
+                return new LaterClassesAtADeploy(LaterClassesAnswer.NothingToAsk, WillBeRefused: true);
+            }
+        }
         // The same answer, waited for as the Deploy button's is: a hide left part way and a front page left behind among it.
-        return await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        LaterClassesAnswer answer = await AskAboutClassesDatedLaterAsync(TheInAppAssistantsDeploy);
+        if (answer is LaterClassesAnswer.Cancelled or LaterClassesAnswer.CannotAsk) _deployRun.GivenAtDeploy = null;
+        return answer;
+    }
+
+    /// <summary>
+    /// A section's first deploy asks for its website's address, for the last
+    /// name when none is saved, or for the last name alone (#1019;
+    /// <c>shared-rules.json</c> → <c>websiteAddress.whenItIsAsked</c>): after
+    /// every refusal, before the question about classes dated later, and before
+    /// anything is stopped or built. The answers wait on <paramref name="run"/>
+    /// for the deploy to take. What was typed is on no trail and in no log.
+    /// </summary>
+    /// <param name="saved">The course as its file says now.</param>
+    private async Task<LaterClassesAnswer> AskForTheWebsiteAddressAsync(SectionDeployRun run, string folder, Course saved)
+    {
+        run.GivenAtDeploy = null;
+        if (WebsiteAddressAtDeploy.For(folder, saved, _sectionNumber) is not { } asks) return LaterClassesAnswer.NothingToAsk;
+        if (run.IsAsking || DialogGate.IsOpen(EffectiveXamlRoot)) return LaterClassesAnswer.CannotAsk;
+        var (dialog, given) = WebsiteAddressAtDeployDialog.Make(asks, _course.Code, _sectionNumber);
+        run.IsAsking = true;
+        RefreshChrome();
+        try
+        {
+            var pressed = await _window.UnlessItCloses(ShowDialogSafelyAsync(dialog), ContentDialogResult.None);
+            if (_window.IsClosed || pressed != ContentDialogResult.Primary) return LaterClassesAnswer.Cancelled;
+            // The folder may have been moved away, or the window to another folder, while it was up.
+            if (await _window.UnlessItCloses(_window.AskForTheFolderAsync(), WhereTheFolderIs.Away) == WhereTheFolderIs.Away
+                || _window.Workspace.WorkspacePath != folder)
+                return LaterClassesAnswer.Cancelled;
+            run.GivenAtDeploy = given();
+            return LaterClassesAnswer.GoAhead;
+        }
+        finally
+        {
+            run.IsAsking = false;
+            if (!_window.IsClosed) RefreshChrome();
+        }
     }
 
     /// <summary>
@@ -3659,6 +3708,20 @@ public sealed partial class SectionDetailView : UserControl
                 return outcomeMessage;
             }
 
+            // #1019: a first deploy's address, or the last name, before anything
+            // can be changed. The in-app assistant's deploy asked already; only
+            // where it could not (no window then) is it asked here.
+            HeldAnswers? givenAtDeploy = alreadyAsked ? run.TakeGivenAtDeploy() : null;
+            if (givenAtDeploy is null)
+            {
+                var address = await AskForTheWebsiteAddressAsync(run, workspacePath, saved);
+                if (address is LaterClassesAnswer.Cancelled or LaterClassesAnswer.CannotAsk)
+                    return AssistWording.DeployWasCancelled;
+                givenAtDeploy = run.TakeGivenAtDeploy();
+                // Another deploy may have begun while the dialog was up.
+                if (SectionDeployRun.UnderWay(run, workspacePath, _course.Code, _sectionNumber)) return outcomeMessage;
+            }
+
             // #475: AFTER every refusal above, so a refusal never follows a
             // change (hiding is one), and BEFORE the console is claimed or the
             // preview stopped, so Cancel leaves the preview the teacher was
@@ -3780,7 +3843,7 @@ public sealed partial class SectionDetailView : UserControl
             // never the previous one's stale outcome (row 318a's beat).
             ranTheRunner = true;
             var running = run.Runner.RunAsync(saved, _sectionNumber, destinations, cloudflareAccount,
-                workspacePath, buildReason);
+                workspacePath, buildReason, givenAtDeploy);
             run.IsPreparing = false;
             await running;
             // The single place that decides which sentence a teacher (or the

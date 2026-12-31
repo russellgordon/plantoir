@@ -32,8 +32,14 @@ public class PlanShareUiTests
 
     // MARK: - Functions
 
-    internal static DrivenApp Launch(string marker) => new(courses =>
+    /// <param name="lastName">Saved already, so that a share does not ask for it first; null for none.</param>
+    internal static DrivenApp Launch(string marker, string? lastName = "quillfeather") => new(courses =>
     {
+        if (lastName is not null)
+        {
+            Directory.CreateDirectory(Path.Combine(courses, ".internal"));
+            File.WriteAllText(Path.Combine(courses, ".internal", "profile.json"), "{\"teacher_last_name\": \"" + lastName + "\"}");
+        }
         string course = EndToEnd.WriteCourse(courses, Code, "Grade 10 Science", new[] { "Concepts" });
         PlanningTabUiTests.WriteAPlan(course, "unit-1-cells", "Unit 1", "Cells", "2001-02-05", "2001-02-16");
         int year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
@@ -186,6 +192,60 @@ public class PlanShareUiTests
         move.AsButton().Invoke();
         RowOf(app, "planShareNotSharedTable", "Cells.pdf");
     }
+
+    /// <summary>
+    /// #1019: the last name before anything starts, then the username and the
+    /// password in one step, each typed by Plantoir when the launcher asks.
+    /// The stand-in asks for all three, and reads the password without echo.
+    /// </summary>
+    [UiFact]
+    public void AProtectedShareAsksForTheLastNameThenForBothTogether() => PlanningTabUiTests.WithAnAssistant(() =>
+    {
+        using var app = Launch("{\"documents\": {}}", lastName: null);
+        string launcher =
+            "if ($args -notcontains '--plans') { exit 1 }\r\n" +
+            "Set-Content -LiteralPath \"$PSScriptRoot\\started.txt\" -Value 'started'\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: unitPlanUsername {}'\r\n" +
+            "$username = Read-Host 'Choose a username for these unit plans'\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: unitPlanPassword {}'\r\n" +
+            "$typed = Read-Host -AsSecureString 'Choose a password for these unit plans (8 to 64 characters)'\r\n" +
+            "$password = (New-Object Net.NetworkCredential('', $typed)).Password\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: teacherSurname {}'\r\n" +
+            "$name = Read-Host 'First time setup... what is your last name? (letters only)'\r\n" +
+            "Add-Content -LiteralPath \"$PSScriptRoot\\answers.txt\" -Value ($username + ':' + $password + '|' + $name)\r\n" +
+            "Write-Host 'Plantoir could not reach Cloudflare to check the saved token, so this section was not deployed there.'\r\nexit 1\r\n";
+        File.WriteAllText(Path.Combine(app.WorkspacePath, "deploy.ps1"), launcher, new UTF8Encoding(true));
+        ShowTheBar(app);
+        app.Find("planShareProtect", "Protect").AsCheckBox().Toggle();
+        app.Find("planShareButton", "Share Unit Plans").AsButton().Invoke();
+
+        AutomationElement lastName = StepAsking(app, PlanLastNameStep.Heading);
+        Assert.False(ButtonOf(lastName, "PrimaryButton").IsEnabled, "Continue waits for a last name");
+        WindowPicture.IfAsked(app.Window, "1019-g-last-name");
+        app.Find("planShareLastNameField", "the last name").AsTextBox().Text = "Quillfeather";
+        Assert.True(Retry.WhileFalse(() => ButtonOf(lastName, "PrimaryButton").IsEnabled, Patience).Result, "Continue stayed grey");
+        Assert.False(File.Exists(Path.Combine(app.WorkspacePath, "started.txt")), "the share had started already");
+        ButtonOf(lastName, "PrimaryButton").AsButton().Invoke();
+
+        AutomationElement both = StepAsking(app, PlanUsernameAndPassword.Heading);
+        Assert.Contains(PlanUsernameAndPassword.UsernameNote, DrivenApp.TextsUnder(both));
+        Assert.Contains(PlanUsernameAndPassword.PasswordNote, DrivenApp.TextsUnder(both));
+        app.Find("planShareUsernameField", "the username").AsTextBox().Text = "planner";
+        AutomationElement password = app.Find("planSharePasswordField", "the password");
+        password.Patterns.Value.Pattern.SetValue("short12");
+        Assert.False(ButtonOf(both, "PrimaryButton").IsEnabled, "Continue takes a password of seven characters");
+        password.Patterns.Value.Pattern.SetValue("motdepassé");
+        Assert.True(Retry.WhileFalse(() => DrivenApp.TextsUnder(both).Contains(PlanPasswordCheck.Words(PlanPasswordCheck.Problem.OtherCharacter)[0]), Patience).Result,
+                    "nothing says why the password cannot be used");
+        Assert.DoesNotContain(PlanUsernameAndPassword.PasswordNote, DrivenApp.TextsUnder(both));
+        password.Patterns.Value.Pattern.SetValue(" two spaces ");
+        Assert.True(Retry.WhileFalse(() => ButtonOf(both, "PrimaryButton").IsEnabled, Patience).Result, "Continue stayed grey");
+        WindowPicture.IfAsked(app.Window, "1019-g-username-and-password");
+        ButtonOf(both, "PrimaryButton").AsButton().Invoke();
+
+        StepAsking(app, PlanSharingWording.NotShared);
+        Assert.Equal(new[] { "planner: two spaces |Quillfeather" }, Answers(app));
+    });
 
     /// <summary><c>oneSheet</c>: Continue, Back to the tables as they were left, and Escape on the password question ends the whole share.</summary>
     [UiFact]

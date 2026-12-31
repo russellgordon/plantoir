@@ -117,11 +117,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>Goes up with every question put, so a dialog can tell its own from the next one.</summary>
     public int QuestionNumber { get; private set; }
 
-    /// <summary>The answers the teacher gave before this run (#1019); null when none was asked for. Set before the run, and kept from a build to its deploy.</summary>
+    /// <summary>The answers the teacher gave before this run (#1019); null when none was asked for. This runner's own, never shared with another place of the same deploy (<see cref="HeldAnswers.Copy"/>). Set before the run, and kept from a build to its deploy.</summary>
     public HeldAnswers? Answers { get; set; }
 
     /// <summary>A named question was just answered and its prompt's line is not finished: the prompt on it is no question any more.</summary>
     private bool _promptIsAnswered;
+
+    /// <summary>The question read without echo whose held answer waits for its prompt; null when none does.</summary>
+    private string? _waitsForItsPrompt;
 
     /// <summary>What is typed to the script, for a test that has no script.</summary>
     internal Action<string>? TypedForTests { get; set; }
@@ -350,6 +353,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         WhenAServedRunEndsByItself = null;
         NamedQuestion = null;
         _promptIsAnswered = false;
+        _waitsForItsPrompt = null;
         _runArguments = arguments.ToArray();
         _runFolder = workingDirectory;
         // IsBetweenPhases is cleared only once this run is running, or has
@@ -703,6 +707,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // Output means a busy script, but a named question's own prompt comes
         // after its line and takes nothing away (#1019).
         if (NamedQuestion is null) LetGoOfTheQuestion();
+        TypeWhatWaitedForThisPrompt();
         Notify(nameof(Transcript));
         if (checkForQuestion) SchedulePromptCheck();
     }
@@ -761,6 +766,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (NamedQuestion is not null || _promptIsAnswered) return;
         string line = Transcript.CurrentLine.Trim();
         if (line.Length == 0 || !QuestionParser.LooksLikeQuestion(line)) return;
+        _waitsForItsPrompt = null;   // the teacher answers this one
         var asked = QuestionParser.SeparateDefaultAnswer(line);
         PendingQuestion = asked.Question;
         SuggestedAnswer = asked.SuggestedAnswer;
@@ -776,25 +782,25 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// The script's line that names the question it is about to ask (#1019).
     /// An answer the teacher gave before the run is typed at once, and nothing
     /// is shown; it is used once, so the same question asked again is put to
-    /// the teacher. A question with a dialog of its own is put at once. Any
-    /// other is found by its words, as before.
+    /// the teacher. One read without echo waits for its prompt
+    /// (<see cref="TypeWhatWaitedForThisPrompt"/>). A question with a dialog of
+    /// its own is put at once. Any other is found by its words, as before.
     /// </summary>
     private void TakeTheNamedQuestion(ScriptQuestion question)
     {
         // A run that is over, or was told to stop, asks nothing more.
         if (Volatile.Read(ref _unfinishedRun) == 0 || WasCancelled || WasStoppedByUser) return;
         LetGoOfTheQuestion();
+        _waitsForItsPrompt = null;
+        if (question.IsReadWithoutEcho && Answers?.Holds(question.Id) == true)
+        {
+            _waitsForItsPrompt = question.Id;
+            return;
+        }
         if (Answers?.Take(question.Id) is { } held)
         {
             _promptIsAnswered = true;
-            try
-            {
-                SendLine(held);
-            }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or ObjectDisposedException)
-            {
-                // The script has gone already: its end is on its way.
-            }
+            TypeAHeldAnswer(held);
             return;
         }
         if (!question.OpensItsOwnDialog) return;
@@ -807,6 +813,36 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         Notify(nameof(PendingQuestion));
         Notify(nameof(SuggestedAnswer));
         Notify(nameof(IsAwaitingInput));
+    }
+
+    private void TypeAHeldAnswer(string held)
+    {
+        try
+        {
+            SendLine(held);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or ObjectDisposedException)
+        {
+            // The script has gone already: its end is on its way.
+        }
+    }
+
+    /// <summary>
+    /// Types the answer that waited for its prompt, once that prompt is on the
+    /// line being written. A password's prompt has no line end, so it is looked
+    /// for in each piece of output. The prompt is not marked as answered: if it
+    /// still stands bare after the silence that makes a question
+    /// (<see cref="LookForAQuestion"/>), the answer was not taken, and the
+    /// teacher is asked instead of the run waiting for ever.
+    /// </summary>
+    private void TypeWhatWaitedForThisPrompt()
+    {
+        if (_waitsForItsPrompt is not { } questionId) return;
+        if (Volatile.Read(ref _unfinishedRun) == 0 || WasCancelled || WasStoppedByUser) return;
+        string line = Transcript.CurrentLine.Trim();
+        if (!QuestionParser.LooksLikeQuestion(line) || CredentialRequests.MatchPrompt(line)?.Name != questionId) return;
+        _waitsForItsPrompt = null;
+        if (Answers?.Take(questionId) is { } held) TypeAHeldAnswer(held);
     }
 
     /// <summary>Nothing is asked any more: the question's dialog, if it is still up, goes.</summary>
