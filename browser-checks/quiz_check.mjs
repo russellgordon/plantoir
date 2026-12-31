@@ -614,7 +614,7 @@ async function connect(chunk) {
       if (problems.length > 0) {
         return finish(1, "FAIL: " + problems.join("; "))
       }
-      finish(0, `OK: 9 quizzes, every kind wrong then right, the shuffle in ${orders.size} orders over 20 loads, the score kept and cleared, five page changes clean, a transcluded quiz on its own, Swift in a choice and an explanation (${swiftRuns.map((run) => JSON.stringify(run.output)).join(", ")}), paper questions only, and ${HANDOUTS.length} handouts with every quiz numbered, its choices lettered and its answer and explanation in the key alone`)
+      finish(0, `OK: 9 quizzes, every kind wrong then right, the shuffle in ${orders.size} orders over 20 loads, the score kept and cleared, five page changes clean, a transcluded quiz on its own, Swift in a choice and an explanation (${swiftRuns.map((run) => JSON.stringify(run.output)).join(", ")}), paper questions only, and ${HANDOUTS.length} handouts with only the numbers the teacher typed, every quiz's choices lettered and its answer and explanation in the key alone`)
     } catch (error) {
       finish(1, "FAIL: " + (error?.stack ?? error))
     }
@@ -723,7 +723,7 @@ async function checkHandout(url, base, handout) {
   if (handout.page === "Quiz-Printable" && !/x\s*2\s*\+\s*x\s*−\s*6/.test(read.keyPages)) {
     problems.push("the page's own folded answer is missing from the key")
   }
-  if (handout.questions.length > 0 && blanks.length === 0) problems.push(`${handout.page}: the handout drew no blank`)
+  if (handout.questions.length > 0 && !handout.noBlanks && blanks.length === 0) problems.push(`${handout.page}: the handout drew no blank`)
   for (const blank of blanks) {
     if (!(blank.ems >= 2.5 && blank.roomAbove > blank.roomBelow)) {
       problems.push("a blank in the handout is not about two lines tall with the room above it (#733): " + JSON.stringify(blank))

@@ -55,7 +55,7 @@ for (const c of pages.answerCallouts.cases) {
   if (got !== c.role) failures.push(`answerCallouts ${JSON.stringify(c.title)}: ${got} != ${c.role}`)
 }
 for (const c of pages.labels.cases) {
-  const got = rules.label(c.title, c.kind, c.listItem, c.heading, c.printedNumber ?? null, c.answerNumber, words, titleWords)
+  const got = rules.label(c.title, c.kind, c.listItem, c.heading, c.printedNumber ?? null, c.answerNumber, words, titleWords, c.firstLine ?? null)
   if (got !== c.label) failures.push(`labels ${JSON.stringify(c.title)}: ${JSON.stringify(got)} != ${JSON.stringify(c.label)}`)
 }
 for (const c of pages.titleCleaning.cases) {
@@ -92,15 +92,19 @@ for (const c of curriculum.sections) {
 // which callouts keep a box, and when a laid-out handout may print.
 const items = pages.questionItems
 for (const c of items.numbering) {
-  const got = rules.numberQuestions(c.titles)
+  const got = rules.numberQuestions(c.titles, [], words.questionLabel)
   if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`questionItems.numbering ${JSON.stringify(c.titles)}: ${JSON.stringify(got)}`)
+}
+for (const c of items.noNumberTyped) {
+  const got = rules.noNumberTyped ? rules.noNumberTyped(c.heading, words.questionLabel) : null
+  if (got !== c.noNumberTyped) failures.push(`questionItems.noNumberTyped ${JSON.stringify(c.heading)}: ${got}`)
 }
 // #511 (rulings 313.7, 313.8): a self-check quiz among the page's questions,
 // and the letters its line in the answer key names.
 for (const c of pages.quizzes.numbering) {
   const titles = c.items.map((item) => item.title)
   const straightUnder = c.items.map((item) => item.straightUnder === true)
-  const got = rules.numberQuestions(titles, straightUnder)
+  const got = rules.numberQuestions(titles, straightUnder, words.questionLabel)
   if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`quizzes.numbering ${JSON.stringify(titles)}: ${JSON.stringify(got)}`)
 }
 for (const c of pages.quizzes.keyLetters) {
@@ -165,7 +169,7 @@ const count = pages.answerCallouts.cases.length + pages.labels.cases.length +
   pages.titleCleaning.cases.length + pages.pageLabels.cases.length +
   curriculum.headings.length + curriculum.callouts.length + curriculum.sections.length +
   pages.quizzes.numbering.length + pages.quizzes.keyLetters.length +
-  items.numbering.length + items.partLetters.length + items.columns.length +
+  items.numbering.length + items.noNumberTyped.length + items.partLetters.length + items.columns.length +
   1 + pages.paper.cases.length + pages.footer.cases.length + pages.paperLook.cases.length +
   pages.completeness.cases.length + pages.paperLook.formulas.cases.length + pages.paperLook.tables.cases.length +
   3 + pages.printRequest.cases.length + pages.printRequest.beforePrintCases.length
