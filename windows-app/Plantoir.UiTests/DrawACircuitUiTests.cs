@@ -74,11 +74,19 @@ public class DrawACircuitUiTests
         // The simulator's own Save As…, by its own Ctrl+S.
         var sheet = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Document)), DrivenApp.LongEnough).Result
                     ?? throw new Xunit.Sdk.XunitException("the drawing page is not in the window");
-        app.BringToFront();
-        app.ClickMiddleOf(sheet);
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_S);
-        var save = Retry.WhileNull(() => sheet.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName("OK"))), DrivenApp.LongEnough).Result
-                   ?? throw new Xunit.Sdk.XunitException("the simulator never asked for a file name");
+        // The page has loaded before the simulator, which reads its own files
+        // after that, listens for keys: pressed again until it answers.
+        AutomationElement? AskedForAName()
+        {
+            var asked = sheet.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName("OK")));
+            if (asked is not null) return asked;
+            app.BringToFront();
+            app.ClickMiddleOf(sheet);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_S);
+            return null;
+        }
+        var save = Retry.WhileNull(AskedForAName, DrivenApp.LongEnough, TimeSpan.FromSeconds(5)).Result;
+        if (save is null) throw new Xunit.Sdk.XunitException("the simulator never asked for a file name");
         save.AsButton().Invoke();
 
         // Windows' own dialog, which starts in Media: a name alone lands there.
@@ -86,12 +94,21 @@ public class DrawACircuitUiTests
         var name = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId("1001").And(cf.ByControlType(ControlType.Edit))), DrivenApp.LongEnough).Result
                    ?? throw new Xunit.Sdk.XunitException("the save dialog has no box for the name");
         name.Patterns.Value.Pattern.SetValue("RC charging.txt");
-        var button = dialog.FindFirstDescendant(cf => cf.ByAutomationId("1").And(cf.ByControlType(ControlType.Button)))
-                     ?? throw new Xunit.Sdk.XunitException("the save dialog has no Save button");
-        button.AsButton().Invoke();
+        Assert.Equal("RC charging.txt", name.Patterns.Value.Pattern.Value.ValueOrDefault);
+        // Pressed until the dialog closes, as EndToEnd.ChooseInFolderPicker does.
+        bool SavePressed()
+        {
+            if (EndToEnd.FolderPickerIsGone(app)) return true;
+            try { dialog.FindFirstDescendant(cf => cf.ByAutomationId("1").And(cf.ByControlType(ControlType.Button)))?.AsButton().Invoke(); }
+            catch { }
+            return false;
+        }
+        Assert.True(Retry.WhileFalse(SavePressed, DrivenApp.LongEnough, TimeSpan.FromSeconds(4)).Result,
+                    "the save dialog did not close when Save was pressed");
         string saved = Path.Combine(course, "Media", "RC charging.txt");
         Assert.True(Retry.WhileFalse(() => File.Exists(saved) && new FileInfo(saved).Length > 0, DrivenApp.LongEnough).Result,
-                    "the circuit was not saved in the course's Media");
+                    "the circuit was not saved in the course's Media; the course's text files are: "
+                    + string.Join(", ", Directory.GetFiles(course, "*.txt", SearchOption.AllDirectories)));
         string text = File.ReadAllText(saved);
         _output.WriteLine(text);
         Assert.StartsWith("<cir", text);   // the simulator's own form of a circuit
