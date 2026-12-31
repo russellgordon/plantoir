@@ -83,6 +83,7 @@ struct WindowRootView: View {
                 }
                 // The teacher is back at this window: a tip may be due.
                 TipsModel.shared.askSoon()
+                TipsModel.shared.readThePagesAgain(for: workspace)
                 if let path = workspace.workspaceURL?.path {
                     WorkspaceModel.mostRecentKeyFolderPath = path
                     // And for the next LAUNCH: the last working folder is

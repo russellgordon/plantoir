@@ -75,6 +75,8 @@ public sealed partial class SectionDetailView
     {
         yield return TipPlace.At("seeWhatYourCourseCovers", CoverageTabItem);
         yield return TipPlace.At("printAPageAsAHandout", ObsidianButton);
+        var course = SubjectTips.PlaceOf(_course, SubjectTipSelection.Section, FolderActions.ObsidianIsInstalled);
+        foreach (TipPlace place in TipPlace.OfTheSubject(course, ObsidianButton)) yield return place;
         yield return TipPlace.At("seeTheWebsiteInYourFolder", BrowserButton,
                                  stands: _previewUrl is null, canBeUsed: _offer?.Decision.Kind == DeployedFolderOffer.Kind.Offered);
     }

@@ -57,6 +57,12 @@ nonisolated enum FigureFenceScan {
 
         /// Opened after a second container on a list marker's line.
         var nested: Bool
+
+        /// The whole info string, everything after the fence.
+        var info: String
+
+        /// The lines inside the block, any quote's marks taken off.
+        var lines: [String] = []
     }
 
     /// The fence a line opens or closes with.
@@ -157,6 +163,8 @@ nonisolated enum FigureFenceScan {
                    run.length >= fence.length,
                    FigureFenceScan.isBlank(units, from: run.restStart, to: end) {
                     open = nil
+                } else {
+                    found[found.count - 1].lines.append(String(decoding: units[contentStart..<max(contentStart, end)], as: UTF16.self))
                 }
             } else {
                 var run: FenceRun? = FigureFenceScan.fenceRun(units, from: quote.bodyStart, to: end)
@@ -182,7 +190,8 @@ nonisolated enum FigureFenceScan {
                     found.append(Block(
                         lang: FigureFenceScan.firstWord(units, from: run.restStart, to: end),
                         line: FigureFenceScan.lineNumber(of: place, in: original),
-                        nested: nested
+                        nested: nested,
+                        info: String(decoding: units[run.restStart..<end], as: UTF16.self)
                     ))
                     open = OpenFence(character: run.character, length: run.length, depth: quote.depth + quotesAfterMarker)
                 }

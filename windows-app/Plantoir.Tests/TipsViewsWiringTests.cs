@@ -49,7 +49,48 @@ public sealed class TipsViewsWiringTests
         var told = Contract["tips"]!.AsArray()
             .Where(tip => tip!["usedWhen"] is not null && (string?)tip["id"] != readFromThePages)
             .Select(tip => (string)tip!["id"]!).Order(StringComparer.Ordinal);
-        Assert.Equal(told, noticed);
+        Assert.Equal(told, noticed.Where(id => id != French));
+    }
+
+    /// <summary>The one subject tip whose use a control tells (<c>frenchIsNotReadFromPages</c>).</summary>
+    private const string French = "showDatesInFrench";
+
+    /// <summary>
+    /// French chosen in the course's settings and French chosen for a new
+    /// course are each noticed (#1194), the first only as the teacher's own
+    /// choice: the box is listened to after its first choice is set. MUST FAIL
+    /// with either gone.
+    /// </summary>
+    [Fact]
+    public void ChoosingFrenchIsNoticedInSettingsAndForANewCourse()
+    {
+        Assert.Equal(2, Regex.Matches(EverySource(), $@"App\.Tips\.Used\(""{French}""\)").Count);
+        string settings = Source("Views", "CourseSettingsView.xaml.cs");
+        Assert.Contains("if (SubjectTips.IsFrench(Config.Locale)) App.Tips.Used(\"showDatesInFrench\");", settings);
+        int set = settings.IndexOf("localeBox.SelectedIndex = ", StringComparison.Ordinal);
+        int listened = settings.IndexOf("localeBox.SelectionChanged += ", StringComparison.Ordinal);
+        Assert.True(set > 0 && set < listened, "the box is listened to before its choice is set");
+        Assert.Equal(3, Regex.Matches(Source("Views", "NewCourseDialog.cs"), @"\bNoteFrenchWasChosen\(\)").Count);
+    }
+
+    /// <summary>
+    /// The subject tips' two places (#1194): Open in Obsidian while a section is
+    /// selected, and Language and region in a course's settings, whose box the
+    /// tip follows when the form is drawn again. MUST FAIL with either gone.
+    /// </summary>
+    [Fact]
+    public void TheSubjectTipsHaveTheirTwoPlaces()
+    {
+        string section = Source("Views", "SectionDetailView.Coverage.cs");
+        Assert.Contains("PlaceOf(_course, SubjectTipSelection.Section, FolderActions.ObsidianIsInstalled)", section);
+        Assert.Contains("TipPlace.OfTheSubject(course, ObsidianButton)", section);
+        string planning = Source("Views", "CourseSettingsView.Planning.cs");
+        Assert.Contains("PlanningIsShowing ? SubjectTipSelection.CoursePlanning : SubjectTipSelection.CourseSettings", planning);
+        Assert.Contains("TipPlace.OfTheSubject(course, localeBox)", planning);
+        Assert.Equal(2, Regex.Matches(EverySource(), @"TipPlace\.OfTheSubject\(").Count);
+        string settings = Source("Views", "CourseSettingsView.xaml.cs");
+        Assert.Contains("if (_localeBox is { } before) _window.TheTipsPlaceIsNow(before, localeBox);", settings);
+        Assert.Contains("earlier._localeBox is { } before && _localeBox is { } now) _window.TheTipsPlaceIsNow(before, now);", settings);
     }
 
     /// <summary>The switch is alone in General, and General is first. MUST FAIL with Assistant first again.</summary>

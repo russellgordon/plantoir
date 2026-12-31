@@ -278,6 +278,33 @@ public class TipsUiTests
     }, extraArguments: AskingForTips);
 
     /// <summary>
+    /// A French course's tip at Language and region in its settings (#1194).
+    /// Choosing French there is its use, so it goes, and the one about turning
+    /// tips off opens where it was.
+    /// </summary>
+    [UiFact]
+    public void TheFrenchTipIsAtLanguageAndRegionAndGoesWhenFrenchIsChosen()
+    {
+        const string code = "FSF1D";
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBoth(courses);
+            Directory.Move(Path.Combine(courses, CourseFixtures.NeverAsked), Path.Combine(courses, code));
+            string config = Path.Combine(courses, code, "course_config.json");
+            JsonNode settings = JsonNode.Parse(File.ReadAllText(config))!;
+            settings["course_code"] = code;
+            File.WriteAllText(config, settings.ToJsonString(), new UTF8Encoding(false));
+        }, beforeLaunch: workspace => UsedAnEarlierVersion(workspace, "planYourUnits", "findAnswersInHelp"), extraArguments: AskingForTips);
+        Tip french = SubjectTips.All.Single(tip => tip.Id == "showDatesInFrench");
+        app.SelectCourse(code);
+        WaitForTip(app, french);
+        TopOf(app, french);
+        app.Find("localePicker", "Language and region").AsComboBox().Select(Plantoir.Core.Catalogs.LocaleCatalog.DisplayName("fr-FR"));
+        WaitUntilGone(app, french);
+        WaitForTip(app, TipOf("tipsCanBeTurnedOff"));
+    }
+
+    /// <summary>
     /// Off in Settings takes the tip away and Help ▸ Show Tips Again brings it
     /// back at once, with the switch in the open Settings window on again.
     /// </summary>

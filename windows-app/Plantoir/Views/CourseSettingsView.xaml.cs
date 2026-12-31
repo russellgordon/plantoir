@@ -67,6 +67,7 @@ public sealed partial class CourseSettingsView : UserControl
         ShowTheChosenSection();
         TakeOverThePlanningTab(earlier);
         _window.TheTipsPlaceIsNow(earlier.PlanningTabItem, PlanningTabItem);
+        if (earlier._localeBox is { } before && _localeBox is { } now) _window.TheTipsPlaceIsNow(before, now);
     }
 
     /// <param name="section">The section to open on, when the custom domain banner sent the teacher here (ruling 209.4).</param>
@@ -1513,6 +1514,9 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>Clearing a club's short label does not take its box away while this page is open.</summary>
     private bool _showsTheShortLabel;
 
+    /// <summary>Language and region, as the form was last drawn: a tip points at it (#1194).</summary>
+    private ComboBox? _localeBox;
+
     private void BuildForm()
     {
         Form.Children.Clear();
@@ -1577,13 +1581,21 @@ public sealed partial class CourseSettingsView : UserControl
         }
 
         var localeBox = new ComboBox { MinWidth = 320 };
+        AutomationProperties.SetAutomationId(localeBox, "localePicker");
         foreach (string code in LocaleCatalog.Codes) localeBox.Items.Add(LocaleCatalog.DisplayName(code));
         int localeIndex = LocaleCatalog.Codes.ToList().IndexOf(Config.Locale);
         localeBox.SelectedIndex = localeIndex >= 0 ? localeIndex : LocaleCatalog.Codes.ToList().IndexOf("en-US");
         localeBox.SelectionChanged += (_, _) =>
         {
-            if (localeBox.SelectedIndex >= 0) { Config.Locale = LocaleCatalog.Codes[localeBox.SelectedIndex]; MarkChanged(); }
+            if (localeBox.SelectedIndex < 0) return;
+            Config.Locale = LocaleCatalog.Codes[localeBox.SelectedIndex];
+            MarkChanged();
+            // The teacher's choice: what an Undo brings back is set before this is listened to.
+            if (SubjectTips.IsFrench(Config.Locale)) App.Tips.Used("showDatesInFrench");
         };
+        // The form drawn again has another box: a tip at the one before stays.
+        if (_localeBox is { } before) _window.TheTipsPlaceIsNow(before, localeBox);
+        _localeBox = localeBox;
         var localeRow = FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, localeBox);
         localeRow.Children.Add(FormBuilders.ExampleCaption(CourseSettingsWording.LocaleCaption));
         Form.Children.Add(localeRow);
