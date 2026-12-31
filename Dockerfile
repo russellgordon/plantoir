@@ -298,18 +298,23 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
 # what was changed and the whole changed source beside the program (GNU GPL 2
 # or later). GitHub makes the source's file when it is asked for one, and has
 # never promised the same bytes for ever, so plantoir.app's mirror and a file
-# attached to a release of this repository are the second and third addresses,
-# one SHA-256 whichever answered, as GeoGebra's above.
+# attached to a release of this repository are the second and third addresses.
+# Those two hold Plantoir's own copy of the source, without the author's icon
+# font (ruling 315.1), so each address has its own SHA-256; the simulator made
+# from either file is the same.
 ARG CIRCUITJS_COMMIT=602b43ac2c3b17ca7afcd6a2649ead84bec6054f
+ARG CIRCUITJS_SHA256=95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400
+ARG CIRCUITJS_COPY_SHA256=fe66f6199574f8410808352061029d711f18d30bbc8c13eacab9584435e0dbd0
 ARG CIRCUITJS_URL=https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
-ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz
-ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz
+ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
+ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
 COPY scripts/circuit_engine.py /tmp/circuit_engine.py
 COPY support/circuits /tmp/circuits
 RUN test "$(python3 /tmp/circuit_engine.py version)" = "$CIRCUITJS_COMMIT" \
- && for address in "$CIRCUITJS_URL" "$CIRCUITJS_MIRROR" "$CIRCUITJS_GITHUB"; do \
+ && for source in "$CIRCUITJS_SHA256 $CIRCUITJS_URL" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_MIRROR" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_GITHUB"; do \
+      address="${source#* }"; \
       if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/circuitjs.tar.gz "$address" \
-         && echo "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400  /tmp/circuitjs.tar.gz" | sha256sum -c -; then break; fi; \
+         && echo "${source%% *}  /tmp/circuitjs.tar.gz" | sha256sum -c -; then break; fi; \
       echo "$address did not give the circuit simulator's pinned source"; \
       rm -f /tmp/circuitjs.tar.gz; \
     done \

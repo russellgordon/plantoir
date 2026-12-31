@@ -88,6 +88,18 @@ class ListTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], pin["sha256"])
         self.assertEqual(entry["source"], pin["urls"][0])
 
+    def test_the_circuit_simulators_source_is_plantoirs_copy_and_says_so(self):
+        """Ruling 315.1: never the author's file, whose icon font has Flaticon's icons."""
+        site = real_site()
+        pin = [pin for pin in real_pins() if pin["pin"] == "circuitjs"][0]
+        listed = {entry["file"]: entry for entry in mirror.entries(site)}
+        entry = listed[pin["urls"][1][len(site["base_url"] + "/mirror/"):]]
+        self.assertEqual((entry["sha256"], entry["bytes"]), (pin["copy"]["sha256"], pin["copy"]["bytes"]))
+        self.assertEqual(entry["source"], pin["urls"][2])
+        self.assertIn(pin["copy"]["leavesOut"], (REPO / entry["beside"]).read_text(encoding="utf-8"))
+        entry["sha256"] = pin["sha256"]
+        self.assertEqual(len(mirror.entry_problems(site, real_pins())), 1)
+
     def test_a_pin_bumped_without_mirroring_its_new_version_is_a_problem(self):
         pins = copy.deepcopy(real_pins())
         for pin in pins:
@@ -208,6 +220,18 @@ class RefusalTests(MirrorTestCase):
     def test_the_right_file_in_the_right_place_deploys(self):
         mirror.fill(a_site(), self.output, cache=self.cache, fetch=Fetcher())
         self.assertIsNone(mirror.deploy_refusal(a_site(), self.output))
+
+
+    def test_a_text_that_belongs_beside_a_file_is_put_there_and_needed(self):
+        site = a_site()
+        site["mirror"]["files"][0]["beside"] = "support/circuits/spare-copy.txt"
+        beside = self.output / "mirror" / "geogebra" / "bundle.zip.txt"
+        for _ in range(2):
+            mirror.fill(site, self.output, cache=self.cache, fetch=Fetcher())
+            self.assertEqual(beside.read_bytes(), (REPO / "support" / "circuits" / "spare-copy.txt").read_bytes())
+        self.assertIsNone(mirror.deploy_refusal(site, self.output))
+        beside.unlink()
+        self.assertIn("bundle.zip.txt does not say", mirror.deploy_refusal(site, self.output))
 
 
 class DeployWiringTests(MirrorTestCase):

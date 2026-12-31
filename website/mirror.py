@@ -42,6 +42,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parent.parent
 MIRROR_FOLDER = "mirror"
 ATTEMPTS = 6
 TIMEOUT_SECONDS = 60
@@ -103,6 +104,8 @@ def entry_problems(site: dict, pins: list) -> list:
         if name in listed:
             problems.append(f"site.json mirror: {name} is listed twice")
         listed[name] = digest
+        if entry.get("beside") and not (REPO / entry["beside"]).is_file():
+            problems.append(f"site.json mirror: {name} has no {entry['beside']} to put beside it")
     prefix = f"{base}/{MIRROR_FOLDER}/"
     for pin in pins:
         for url in pin.get("urls", []):
@@ -112,7 +115,8 @@ def entry_problems(site: dict, pins: list) -> list:
             if name not in listed:
                 problems.append(f"contracts/toolchain.json pin {pin.get('pin')} names {url}, "
                                 f"but site.json mirror does not list {name}")
-            elif listed[name] != pin.get("sha256"):
+            # A pin with a `copy` has Plantoir's own copy at Plantoir's addresses.
+            elif listed[name] != pin.get("copy", pin).get("sha256"):
                 problems.append(f"site.json mirror: {name}'s SHA-256 is not the {pin.get('pin')} pin's")
     return problems
 
@@ -176,13 +180,15 @@ def fill(site: dict, output: Path, cache: Path | None = None, fetch=None,
         def fetch(url, destination):
             download(url, destination, attempts=attempts)
     folder = Path(output) / MIRROR_FOLDER
-    said = []
+    said = put_the_texts_beside(site, folder)
     wanted = set()
     for entry in entries(site):
         name = entry.get("file", "")
         if not _is_safe_relative(name):
             continue
         wanted.add(name)
+        if entry.get("beside"):
+            wanted.add(name + ".txt")
         target = folder.joinpath(*name.split("/"))
         try:
             if target.is_file() and sha256_of(target) == entry["sha256"]:
@@ -205,6 +211,25 @@ def fill(site: dict, output: Path, cache: Path | None = None, fetch=None,
     return said
 
 
+def put_the_texts_beside(site: dict, folder: Path) -> list:
+    """
+    Copy the text each entry names in `beside` next to its file, with .txt
+    added to the file's name. Answers the lines to print when one could not be.
+    """
+    said = []
+    for entry in entries(site):
+        name = entry.get("file", "")
+        if not entry.get("beside") or not _is_safe_relative(name):
+            continue
+        target = folder.joinpath(*(name + ".txt").split("/"))
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / entry["beside"], target)
+        except OSError as error:
+            said.append(f"⚠️  Could not put {entry['beside']} beside {name}: {error}. The deploy will refuse until it is there.")
+    return said
+
+
 def deploy_refusal(site: dict, output: Path) -> str | None:
     """Why site/ must not be deployed, or None: a listed mirror file is missing or wrong."""
     folder = Path(output) / MIRROR_FOLDER
@@ -216,11 +241,15 @@ def deploy_refusal(site: dict, output: Path) -> str | None:
             wrong.append(f"site/{MIRROR_FOLDER}/{name} is missing")
         elif sha256_of(target) != entry.get("sha256"):
             wrong.append(f"site/{MIRROR_FOLDER}/{name} is not SHA-256 {entry.get('sha256')}")
+        if entry.get("beside") and target is not None:
+            text = target.with_name(target.name + ".txt")
+            if not text.is_file() or text.read_bytes() != (REPO / entry["beside"]).read_bytes():
+                wrong.append(f"site/{MIRROR_FOLDER}/{name}.txt does not say what {entry['beside']} says")
     if not wrong:
         return None
     listed = "\n  ".join(wrong)
     return ("Not deploying: plantoir.app's mirror would not serve what the website builder falls back to "
-            "when GeoGebra's own download does not answer, and a teacher's first build would then fail:\n  "
+            "when a file's own host does not answer, and a teacher's first build would then fail:\n  "
             + listed + "\nBuild again with the network (website/build.py fills site/mirror/ from "
             "$PLANTOIR_MIRROR_CACHE or ~/Library/Caches/Plantoir-dev/mirror), then deploy.")
 

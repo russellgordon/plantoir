@@ -19,11 +19,11 @@ public static class CircuitDrawing
     /// <summary>What the trail says, after the course and the section (<c>activityTrail.mustRecord</c>).</summary>
     public const string TrailWords = "opened the page for drawing a circuit";
 
-    /// <summary>PLACEHOLDER WORDS (<c>drawingPage.notSaved</c>): not shown to Russell.</summary>
+    /// <summary>What is said in bold when a circuit's file cannot be written (<c>drawingPage.notSaved</c>, ruling 313.18).</summary>
     public const string NotSavedTitle = "The circuit could not be saved.";
 
-    /// <summary>PLACEHOLDER WORDS (<c>drawingPage.notSaved</c>): not shown to Russell.</summary>
-    public const string NotSavedMessage = "Nothing was written. Try saving it somewhere else.";
+    /// <summary>The rest of it, in two paragraphs (<c>drawingPage.notSaved</c>, ruling 313.18).</summary>
+    public const string NotSavedMessage = "The disk may be full, or you may not be allowed to save in that folder.\n\nTry saving it somewhere else.";
 
     // ---- The page ----
 

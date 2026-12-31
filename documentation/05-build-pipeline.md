@@ -4793,9 +4793,10 @@ source at one commit, on both platforms: each change is made exactly once or
 the recipe refuses and writes nothing. It takes out the commands that sent a
 circuit off the class website, so those cannot come back unseen when the pin
 moves: a file still naming one of `NEVER_SERVED` is refused too. **To move the
-pin**: change `VERSION`, `TARBALL_SHA256` and `CHANGED_ON`, the pin in
-`contracts/toolchain.json`, the Dockerfile, `fetch-runtime.ps1` and
-`website/site.json`, then run `test_circuit_engine.py` with
+pin**: change `VERSION`, `TARBALL_SHA256`, `COPY_SHA256` and `CHANGED_ON`, the
+pin in `contracts/toolchain.json`, the Dockerfile, `fetch-runtime.ps1`,
+`website/site.json` and `support/circuits/spare-copy.txt` (the copy Plantoir
+hands on is made again: RELEASING.md), then run `test_circuit_engine.py` with
 `PLANTOIR_CIRCUITJS_SOURCE` and `PLANTOIR_CIRCUITJS_MODULES` set.
 
 **A circuit file is somebody else's text.** A circuit can bring parts of its

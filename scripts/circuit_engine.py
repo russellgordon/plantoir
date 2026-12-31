@@ -6,6 +6,8 @@ turns CircuitJS1's own source into the files a site serves.
     python3 circuit_engine.py adapt <circuitjs1.tar.gz> <out folder> <support/circuits> <node_modules>
     python3 circuit_engine.py version     # the pinned commit, which the
                                           # Dockerfile checks against its own
+    python3 circuit_engine.py spare-copy <the author's file> <new file> <support/circuits>
+                                          # the copy of the source Plantoir hands on
 
 Run by the Dockerfile into /opt/vendor/circuitjs, and by Windows'
 fetch-runtime.ps1 into runtime\\vendor\\circuitjs. Standard library only,
@@ -14,9 +16,11 @@ nothing is downloaded but the source itself.
 
 What it does, and refuses, following GeoGebra's recipe (geogebra_engine.py):
 
-1. checks the source's SHA-256 against TARBALL_SHA256 (the pin in
-   contracts/toolchain.json -> pins -> circuitjs; test_circuit_engine.py holds
-   the two together) and refuses any other file;
+1. checks the source's SHA-256 against TARBALL_SHA256 (the author's file) and
+   COPY_SHA256 (Plantoir's own copy of it, without the icon font: ruling
+   315.1), both in contracts/toolchain.json -> pins -> circuitjs, which
+   test_circuit_engine.py holds to these; and refuses any other file. The
+   simulator made from either is the same, byte for byte;
 2. keeps what the simulator is made from (`ts/`, `war/lz-string.min.js`, the
    licence and the read-me), and leaves out what a website never uses (LEFT_OUT);
 3. makes the exact changes in CHANGES, each of which must match EXACTLY ONCE:
@@ -37,7 +41,7 @@ WHY IT IS CHANGED AT ALL (read in the source, 2026-12-28): the simulator's own
 page loads a file from dropbox.com every time it opens, and a class website
 loads nothing from another website (ruling 289); its program installs a helper
 that stays in the reader's browser and answers for the site from then on; and
-its icon font holds shapes with no licence we could find.
+its icon font holds four icons from Flaticon, which may not be ours to pass on.
 REJECTED: the author's own build (Vite, some 90 packages more, for the same
 bundler underneath); his published copy (war/circuitjs1 is the older Java
 program, and holds no source beside it); a build with no changes and a policy
@@ -65,6 +69,13 @@ VERSION = "602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
 NAME = "5.0.6ts"
 TARBALL_SHA256 = "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400"
 CHANGED_ON = "2026-12-28"
+
+# What plantoir.app and Plantoir's page on GitHub hand on (ruling 315.1): the
+# author's file less this folder, whose Flaticon icons may not be ours to pass on.
+COPY_SHA256 = "fe66f6199574f8410808352061029d711f18d30bbc8c13eacab9584435e0dbd0"
+ICON_FONT = "ts/public/circuitjs/font/"
+COPY_NOTICE = "ICON-FONT-LEFT-OUT.txt"
+COPY_NOTICE_FROM = "spare-copy.txt"
 
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 40 * 1024 * 1024
@@ -190,6 +201,50 @@ def source_files(tarball: Path) -> dict:
                 raise Refusal("the source unpacks to more than what was measured.")
             files[relative] = bundle.extractfile(member).read()
     return files
+
+
+def spare_copy(source, copy, support_dir, expected_source: str = TARBALL_SHA256,
+               expected_copy: str | None = COPY_SHA256) -> dict:
+    """
+    Write Plantoir's copy of the source at `copy`: every file of the author's
+    but the icon font, and a note that says so. The same bytes each time, and
+    no file at all when they are not the pinned ones. Answers {"sha256",
+    "bytes", "leftOut"}.
+    """
+    source, copy = Path(source), Path(copy)
+    actual = sha256_of(source)
+    if actual != expected_source:
+        raise Refusal(f"{source.name} has SHA-256 {actual}, not the pinned {expected_source}.")
+    notice = (Path(support_dir) / COPY_NOTICE_FROM).read_bytes().replace(b"\r\n", b"\n")
+    held = io.BytesIO()
+    left_out = 0
+    # No date and no name in the outer file, so that two runs give one file.
+    with tarfile.open(source, "r:gz") as before, \
+            gzip.GzipFile(filename="", fileobj=held, mode="wb", compresslevel=9, mtime=0) as squeezed, \
+            tarfile.open(fileobj=squeezed, mode="w", format=tarfile.GNU_FORMAT) as after:
+        folder = ""
+        written = 0
+        for member in before:
+            parts = PurePosixPath(member.name).parts
+            folder = parts[0]
+            written = member.mtime
+            if ("/".join(parts[1:]) + "/").startswith(ICON_FONT):
+                left_out += member.isfile()
+                continue
+            member.pax_headers = {}
+            after.addfile(member, before.extractfile(member) if member.isfile() else None)
+        note = tarfile.TarInfo(f"{folder}/{COPY_NOTICE}")
+        note.size = len(notice)
+        note.mtime = written
+        after.addfile(note, io.BytesIO(notice))
+    if not left_out:
+        raise Refusal(f"{source.name} has no {ICON_FONT} to leave out.")
+    made = held.getvalue()
+    digest = hashlib.sha256(made).hexdigest()
+    if expected_copy is not None and digest != expected_copy:
+        raise Refusal(f"the copy made here has SHA-256 {digest}, not the pinned {expected_copy}.")
+    copy.write_bytes(made)
+    return {"sha256": digest, "bytes": len(made), "leftOut": left_out}
 
 
 def notice_for(file: str, purposes: list) -> str:
@@ -319,7 +374,8 @@ def readme_text() -> str:
         "- ts/circuitjs.html: replaced by index.html, which loads nothing from another",
         "  website, and start.js, which takes the circuit from the page that shows it",
         "- licence.html: added",
-        "- the icon font: replaced by icons.css (icons-licence.txt)",
+        "- the icon font: left out, four of its icons being Flaticon's, and replaced by",
+        "  icons.css (icons-licence.txt)",
         "",
         "Left out of the source, because this program is not made from them: the",
         "author's tests, his pages about embedding, the helper that stays in a",
@@ -369,7 +425,7 @@ def run_bundler(recipe: Path, source: Path, out: Path, modules: Path) -> None:
         raise Refusal("the program could not be built: " + (outcome.stderr or outcome.stdout).strip()[-2000:])
 
 
-def adapt(tarball, out_dir, support_dir, modules, expected_sha256: str = TARBALL_SHA256, build=run_bundler) -> dict:
+def adapt(tarball, out_dir, support_dir, modules, expected_sha256: str | None = None, build=run_bundler) -> dict:
     """
     Make the site's copy of the simulator at `out_dir`. Answers {"files",
     "bytes", "toOpen"}. Raises Refusal, and writes nothing, when the source or
@@ -377,8 +433,9 @@ def adapt(tarball, out_dir, support_dir, modules, expected_sha256: str = TARBALL
     """
     tarball, out_dir, support_dir = Path(tarball), Path(out_dir), Path(support_dir).resolve()
     actual = sha256_of(tarball)
-    if actual != expected_sha256:
-        raise Refusal(f"{tarball.name} has SHA-256 {actual}, not the pinned {expected_sha256}.")
+    expected = (TARBALL_SHA256, COPY_SHA256) if expected_sha256 is None else (expected_sha256,)
+    if actual not in expected:
+        raise Refusal(f"{tarball.name} has SHA-256 {actual}, not the pinned {' or '.join(expected)}.")
     files = apply_changes(source_files(tarball))
     files.pop("ts/circuitjs.html", None)
     for name in OWN_FILES + RECIPE_FILES:
@@ -453,6 +510,15 @@ def adapt(tarball, out_dir, support_dir, modules, expected_sha256: str = TARBALL
 def main(argv) -> int:
     if len(argv) == 2 and argv[1] == "version":
         print(VERSION)
+        return 0
+    if len(argv) == 5 and argv[1] == "spare-copy":
+        try:
+            made = spare_copy(argv[2], argv[3], argv[4])
+        except Refusal as refusal:
+            print(f"The copy was not made: {refusal}", file=sys.stderr)
+            return 1
+        print(f"{argv[3]}: {made['bytes']} bytes, SHA-256 {made['sha256']}, "
+              f"{made['leftOut']} files of the icon font left out.")
         return 0
     if len(argv) != 6 or argv[1] != "adapt":
         print("Usage: circuit_engine.py adapt <circuitjs1.tar.gz> <out folder> <support/circuits> <node_modules>",

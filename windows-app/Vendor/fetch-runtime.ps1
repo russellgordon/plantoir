@@ -166,13 +166,14 @@ $GeogebraMirrorUrl = "https://plantoir.app/mirror/geogebra/geogebra-math-apps-bu
 $GeogebraGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip"
 # The circuit simulator's source (#487): GitHub, then plantoir.app's mirror,
 # then a release of Plantoir's repository (pins -> circuitjs -> urls, in that order).
+# The last two hold Plantoir's own copy, without the author's icon font (ruling 315.1).
 $CircuitjsUrl       = "https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
-$CircuitjsMirrorUrl = "https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz"
-$CircuitjsGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f.tar.gz"
+$CircuitjsMirrorUrl = "https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
+$CircuitjsGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
 foreach ($pair in @(
         @($CircuitjsUrl, "/$CircuitjsVersion"),
-        @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion.tar.gz"),
-        @($CircuitjsGitHubUrl, "mirror-circuitjs-$CircuitjsVersion/circuitjs1-$CircuitjsVersion.tar.gz"),
+        @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
+        @($CircuitjsGitHubUrl, "mirror-circuitjs-$CircuitjsVersion/circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
         @($PagedjsUrl, "pagedjs-$PagedjsVersion.tgz"),
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
@@ -326,9 +327,12 @@ $PyodideTarLength = 6757104
 # scripts\geogebra_engine.py checks the same hash again before it adapts.
 $GeogebraZipSha256 = "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c"
 $GeogebraZipLength = 33461640
-# The circuit simulator's source (#487; pins -> circuitjs -> sha256).
+# The circuit simulator's source (#487; pins -> circuitjs -> sha256, the
+# author's own file, and -> copy, Plantoir's copy without his icon font).
 $CircuitjsSha256 = "95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400"
 $CircuitjsLength = 6990270
+$CircuitjsCopySha256 = "fe66f6199574f8410808352061029d711f18d30bbc8c13eacab9584435e0dbd0"
+$CircuitjsCopyLength = 6859139
 $PyodideFiles = [ordered]@{
     "pyodide.mjs"       = "6f1d60f7bf529beb300f0f47983c921d3982363640ba20af0e38efdddbc66109"
     "pyodide.asm.mjs"   = "f7cdc8ece80678ceb712f8e65ebe6d3a83203a180c399865f49612a051693635"
@@ -1192,9 +1196,14 @@ if missing:
     }
     $circuitTar = Join-Path $Temp "circuitjs1.tar.gz"
     $circuitFetched = $false
-    foreach ($circuitAddress in @($CircuitjsUrl, $CircuitjsMirrorUrl, $CircuitjsGitHubUrl)) {
+    foreach ($circuitSource in @(
+            @($CircuitjsUrl, $CircuitjsSha256, $CircuitjsLength),
+            @($CircuitjsMirrorUrl, $CircuitjsCopySha256, $CircuitjsCopyLength),
+            @($CircuitjsGitHubUrl, $CircuitjsCopySha256, $CircuitjsCopyLength))) {
+        $circuitAddress, $circuitSha256, $circuitLength = $circuitSource
         try {
-            Fetch $circuitAddress $circuitTar $CircuitjsSha256 $ggbCurl
+            Fetch $circuitAddress $circuitTar $circuitSha256 $ggbCurl
+            Assert-Sha256 $circuitTar $circuitSha256 $circuitLength
             $circuitFetched = $true
             break
         }
@@ -1204,7 +1213,6 @@ if missing:
         }
     }
     if (-not $circuitFetched) { throw "None of the circuit simulator's three addresses gave its pinned source." }
-    Assert-Sha256 $circuitTar $CircuitjsSha256 $CircuitjsLength
     # The recipe runs `node`: this runtime's own, for this one command.
     $pathBefore = $env:PATH
     try {

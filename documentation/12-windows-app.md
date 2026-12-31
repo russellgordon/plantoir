@@ -14391,7 +14391,8 @@ Mac 2026-12-28; not yet run on Windows.
 
 The circuit simulator (#487) is `runtime\vendor\circuitjs`: 409 files that
 `scripts\circuit_engine.py` makes from one commit's source, by the pin's
-SHA-256, with the esbuild Quartz already carries. The manifest records
+SHA-256 (the author's file, or Plantoir's copy without his icon font, each with
+its own), with the esbuild Quartz already carries. The manifest records
 `circuitjs`, and a runtime without it re-fetches `runtime\vendor` alone. It has
 no npm packages, so `audit-runtime.ps1` has no tree of it to audit.
 `NativeCircuitsTests` holds the files to the pin. Section > Draw a Circuit

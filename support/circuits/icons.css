@@ -1,12 +1,18 @@
 /*
-The simulator's icons, made for Plantoir on 2026-12-28 (#487) in place of the
-icon font it comes with, whose "custom" glyphs carry no licence.
+The simulator's icons, made for Plantoir on 2026-12-28 and 2026-12-30 (#487)
+in place of the icon font it comes with, four of whose icons are Flaticon's.
 
-select-all, zoom-11, lines and columns are drawn here for Plantoir and come
-under the simulator's own licence (COPYING.txt).
+select-all is drawn here for Plantoir and comes under the simulator's own
+licence (COPYING.txt).
 
-Every other shape is taken unchanged from these fonts, each under the SIL Open
-Font License 1.1, whose text is in icons-licence.txt:
+Three are made from Font Awesome's shapes, changed for Plantoir on 2026-12-30:
+  lines    its three bars, as they are
+  columns  its three bars, turned on their side
+  zoom-11  its magnifying glass, drawn again with a finer rim and 1:1 inside
+
+Every other shape is taken unchanged from these fonts. Those, and the three
+above, are under the SIL Open Font License 1.1, whose text is in
+icons-licence.txt:
   Font Awesome, Copyright (C) 2016 by Dave Gandy
   Entypo, Copyright (C) 2012 by Daniel Bruce
   Modern Pictograms, Copyright (c) 2012 by John Caserta
@@ -48,7 +54,7 @@ Font License 1.1, whose text is in icons-licence.txt:
 }
 
 .cirjsicon-columns {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath d='M180 80h100v840h-100zM450 80h100v840h-100zM720 80h100v840h-100z'/%3E%3C/svg%3E");
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1536 1536'%3E%3Cpath transform='rotate(90 768 768) matrix(1 0 0 -1 0 1408)' d='M1536 192v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45zM1536 704v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45zM1536 1216v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45z'/%3E%3C/svg%3E");
 }
 
 .cirjsicon-copy {
@@ -108,7 +114,7 @@ Font License 1.1, whose text is in icons-licence.txt:
 }
 
 .cirjsicon-lines {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath d='M80 180h840v100h-840zM80 450h840v100h-840zM80 720h840v100h-840z'/%3E%3C/svg%3E");
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1536 1536'%3E%3Cpath transform='matrix(1 0 0 -1 0 1408)' d='M1536 192v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45zM1536 704v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45zM1536 1216v-128q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45z'/%3E%3C/svg%3E");
 }
 
 .cirjsicon-magic {
@@ -164,7 +170,7 @@ Font License 1.1, whose text is in icons-licence.txt:
 }
 
 .cirjsicon-zoom-11 {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath fill='none' stroke='%23000' stroke-width='90' d='M95 95h810v810h-810z'/%3E%3Cpath d='M250 330l110-60h50v460h-90v-350l-70 30zM590 330l110-60h50v460h-90v-350l-70 30zM460 400h80v80h-80zM460 570h80v80h-80z'/%3E%3C/svg%3E");
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 928.6 1000'%3E%3Cg fill='none' stroke='%23000'%3E%3Ccircle cx='393' cy='464' r='346.5' stroke-width='93'/%3E%3Cpath stroke-width='142' stroke-linecap='round' d='M655 726l203 203'/%3E%3C/g%3E%3Cpath d='M246.0 318h64v292h-64v-205.6l-56 30.8v-60.8zM532.0 318h64v292h-64v-205.6l-56 30.8v-60.8zM358 388a35 35 0 1 0 70 0a35 35 0 1 0 -70 0zM358 540a35 35 0 1 0 70 0a35 35 0 1 0 -70 0z'/%3E%3C/svg%3E");
 }
 
 .cirjsicon-zoom-in {

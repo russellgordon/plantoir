@@ -25,6 +25,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 import circuit_engine
 
@@ -68,6 +70,8 @@ def a_source() -> dict:
     files["ts/Menus.test.ts"] = "// tests\n"
     files["COPYING.txt"] = "GNU GENERAL PUBLIC LICENSE\n"
     files["src/Old.java"] = "// not used\n"
+    files["ts/public/circuitjs/font/fontello.css"] = "/* the author's icon font */\n"
+    files["ts/public/circuitjs/font/webfontlicense.html"] = "Flaticon\n"
     return files
 
 
@@ -202,6 +206,115 @@ class AdaptTests(EngineTestCase):
         self.assertFalse(self.out.exists())
 
 
+class SpareCopyTests(EngineTestCase):
+    """Ruling 315.1: the copy of the source Plantoir hands on (plantoir.app
+    and the GitHub pre-release) is the author's, less his icon font, and says so."""
+
+    def make(self, source: Path, name: str = "copy.tar.gz") -> Path:
+        copy = self.root / name
+        circuit_engine.spare_copy(source, copy, SUPPORT, expected_source=circuit_engine.sha256_of(source),
+                                  expected_copy=None)
+        return copy
+
+    @staticmethod
+    def held(path: Path) -> dict:
+        files = {}
+        with tarfile.open(path, "r:gz") as bundle:
+            for member in bundle:
+                if member.isfile():
+                    files[member.name] = bundle.extractfile(member).read()
+        return files
+
+    def test_it_is_the_authors_file_less_the_icon_font_and_says_so(self):
+        source = self.tarball(a_source())
+        before, after = self.held(source), self.held(self.make(source))
+        said = after.pop("circuitjs1-x/" + circuit_engine.COPY_NOTICE)
+        self.assertEqual(said, (SUPPORT / "spare-copy.txt").read_bytes())
+        self.assertIn(circuit_engine.ICON_FONT.encode(), said)
+        self.assertIn(b"Flaticon", said)
+        fonts = [name for name in before if "/" + circuit_engine.ICON_FONT in name]
+        self.assertEqual(len(fonts), 2)
+        for name in fonts:
+            before.pop(name)
+        self.assertEqual(after, before)
+
+    def test_made_twice_it_is_the_same_file(self):
+        source = self.tarball(a_source())
+        self.assertEqual(self.make(source, "one.tar.gz").read_bytes(), self.make(source, "two.tar.gz").read_bytes())
+
+    def test_the_simulator_made_from_it_is_the_same_simulator(self):
+        source = self.tarball(a_source())
+        copy = self.make(source)
+        made = []
+        for tarball in (source, copy):
+            circuit_engine.adapt(tarball, self.out, SUPPORT, self.root, build=self.build,
+                                 expected_sha256=circuit_engine.sha256_of(tarball))
+            made.append({path.relative_to(self.out).as_posix(): path.read_bytes()
+                         for path in self.out.rglob("*") if path.is_file()})
+        self.assertEqual(made[0], made[1])
+
+    def test_a_source_without_the_font_or_a_result_that_is_not_the_pinned_one_leaves_no_file(self):
+        without = a_source()
+        for name in list(without):
+            if name.startswith(circuit_engine.ICON_FONT):
+                without.pop(name)
+        for files, expected_copy in ((without, None), (a_source(), "0" * 64)):
+            source = self.tarball(files)
+            copy = self.root / "copy.tar.gz"
+            with self.assertRaises(circuit_engine.Refusal):
+                circuit_engine.spare_copy(source, copy, SUPPORT, expected_copy=expected_copy,
+                                          expected_source=circuit_engine.sha256_of(source))
+            self.assertFalse(copy.exists())
+
+
+class IconTests(unittest.TestCase):
+    """Rulings 315.2 and 315.3: no icon from Flaticon, and the ones drawn
+    instead are the ones the owner chose."""
+
+    # Font Awesome 4's three bars (fontawesome-webfont.svg, U+F0C9).
+    BAR = "q0 -26 -19 -45t-45 -19h-1408q-26 0 -45 19t-19 45v128q0 26 19 45t45 19h1408q26 0 45 -19t19 -45z"
+
+    def setUp(self):
+        self.css = (SUPPORT / "icons.css").read_text(encoding="utf-8")
+        self.icons = {}
+        for name, drawing in re.findall(r'^\.cirjsicon-([\w-]+) \{\n  --icon: url\("data:image/svg\+xml,([^"]*)"\);\n\}',
+                                        self.css, re.M):
+            self.icons[name] = unquote(drawing)
+
+    def test_every_icon_is_drawn_and_is_a_whole_picture(self):
+        self.assertEqual(len(self.icons), 36)
+        for name, drawing in self.icons.items():
+            self.assertTrue(ElementTree.fromstring(drawing).tag.endswith("svg"), name)
+
+    def test_the_scopes_two_icons_are_font_awesomes_bars(self):
+        for name in ("lines", "columns"):
+            self.assertEqual(self.icons[name].count(self.BAR), 3, name)
+        self.assertNotIn("rotate(", self.icons["lines"])
+        self.assertIn("rotate(90 ", self.icons["columns"])
+
+    def test_zoom_100_is_a_magnifying_glass_with_one_to_one_inside(self):
+        root = ElementTree.fromstring(self.icons["zoom-11"])
+        space = "{http://www.w3.org/2000/svg}"
+        glass = root.find(f".//{space}circle")
+        self.assertIsNotNone(glass, "no glass")
+        self.assertIn("stroke-linecap='round'", self.icons["zoom-11"])
+        figures = root.findall(f"{space}path")
+        self.assertEqual(len(figures), 1)
+        # Two figures and two dots.
+        self.assertEqual(figures[0].get("d").count("z"), 4)
+
+    def test_the_licences_page_counts_them_as_they_are(self):
+        page = (REPO / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
+        row = [line for line in page.split("\n") if line.startswith("| **The simulator's icons**")][0]
+        self.assertIn("32 unchanged", row)
+        self.assertIn("three more made from Font Awesome's", row)
+        self.assertIn("one, Select All, is Plantoir's own", row)
+        self.assertIn("Font Awesome Free is free, open source, and GPL friendly.", row)
+        self.assertIn("https://fontawesome.com/license/free", row)
+        self.assertIn("Font Awesome, Copyright (C) 2016 by Dave Gandy",
+                      (SUPPORT / "icons-licence.txt").read_text(encoding="utf-8"))
+
+
 @unittest.skipUnless(os.environ.get("PLANTOIR_CIRCUITJS_SOURCE"), "PLANTOIR_CIRCUITJS_SOURCE names no copy of the source")
 class RealSourceTests(EngineTestCase):
     def test_the_pinned_source_gives_exactly_the_pinned_files(self):
@@ -211,6 +324,21 @@ class RealSourceTests(EngineTestCase):
         self.assertEqual(outcome["files"], pin["fileCount"])
         for name, digest in pin["files"].items():
             self.assertEqual(hashlib.sha256((self.out / name).read_bytes()).hexdigest(), digest, name)
+
+    def test_the_pinned_source_gives_the_pinned_spare_copy_and_the_same_simulator(self):
+        pin = the_pin()
+        copy = self.root / "copy.tar.gz"
+        circuit_engine.spare_copy(os.environ["PLANTOIR_CIRCUITJS_SOURCE"], copy, SUPPORT)
+        self.assertEqual(circuit_engine.sha256_of(copy), pin["copy"]["sha256"])
+        self.assertEqual(copy.stat().st_size, pin["copy"]["bytes"])
+        with tarfile.open(copy, "r:gz") as bundle:
+            for member in bundle:
+                self.assertNotIn("/circuitjs/font", member.name)
+                self.assertFalse(member.isfile() and b"flaticon.com" in bundle.extractfile(member).read(), member.name)
+        outcome = circuit_engine.adapt(copy, self.out, SUPPORT, os.environ["PLANTOIR_CIRCUITJS_MODULES"])
+        self.assertEqual(outcome["files"], pin["fileCount"])
+        for name, digest in pin["files"].items():
+            self.assertEqual(circuit_engine.sha256_of(self.out / name), digest, name)
 
 
 def the_layer() -> str:
@@ -237,8 +365,10 @@ class SourcesTests(unittest.TestCase):
             'for word in "$@"; do last="$word"; done', 'case "$last" in', *cases, "  *) exit 3 ;;", "esac",
             f'echo "$place" >> "{folder}/asked"', f'[ -f "{folder}/served/$place" ] || exit 28',
             f'cp "{folder}/served/$place" "{folder}/circuitjs.tar.gz"'])
+        # The author's own file has one fingerprint, Plantoir's copies another.
         self.stand_in(folder / "bin" / "sha256sum", [
-            "read -r digest file", f'[ "$digest" = "{pin["sha256"]}" ] && [ "$(cat "$file")" = "right" ]'])
+            "read -r digest file", 'case "$(cat "$file")" in', f'"the author\'s") [ "$digest" = "{pin["sha256"]}" ] ;;',
+            f'"the copy") [ "$digest" = "{pin["copy"]["sha256"]}" ] ;;', "*) exit 1 ;;", "esac"])
         self.stand_in(folder / "bin" / "python3", [
             f'if [ "$2" = version ]; then echo "{pin["value"]}"; exit 0; fi', f'cp "$3" "{folder}/adapted"'])
         layer = the_layer()
@@ -254,9 +384,14 @@ class SourcesTests(unittest.TestCase):
         path.chmod(0o755)
 
     def test_each_address_is_asked_only_when_the_ones_before_did_not_give_the_source(self):
-        self.assertEqual(self.run_the_layer({0: "right", 1: "right"}), (0, ["0"], True))
-        self.assertEqual(self.run_the_layer({1: "right"}), (0, ["0", "1"], True))
-        self.assertEqual(self.run_the_layer({0: "sign in", 1: "sign in", 2: "right"}), (0, ["0", "1", "2"], True))
+        self.assertEqual(self.run_the_layer({0: "the author's", 1: "the copy"}), (0, ["0"], True))
+        self.assertEqual(self.run_the_layer({1: "the copy"}), (0, ["0", "1"], True))
+        self.assertEqual(self.run_the_layer({0: "sign in", 1: "sign in", 2: "the copy"}), (0, ["0", "1", "2"], True))
+
+    def test_the_file_with_the_icon_font_is_never_taken_from_plantoirs_own_addresses(self):
+        code, asked, adapted = self.run_the_layer({1: "the author's", 2: "the author's"})
+        self.assertNotEqual(code, 0)
+        self.assertEqual((asked, adapted), (["0", "1", "2"], False))
 
     def test_another_file_from_every_address_stops_the_layer(self):
         code, asked, adapted = self.run_the_layer({0: "sign in", 1: "sign in", 2: "sign in"})
@@ -282,12 +417,18 @@ class PinTests(unittest.TestCase):
         pin = the_pin()
         self.assertEqual(circuit_engine.VERSION, pin["value"])
         self.assertEqual(circuit_engine.TARBALL_SHA256, pin["sha256"])
+        self.assertEqual(circuit_engine.COPY_SHA256, pin["copy"]["sha256"])
+        self.assertEqual(circuit_engine.ICON_FONT, pin["copy"]["leavesOut"])
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn(pin["dockerfileContains"], dockerfile)
         for name, url in zip(("CIRCUITJS_URL", "CIRCUITJS_MIRROR", "CIRCUITJS_GITHUB"), pin["urls"]):
             self.assertIn(f"ARG {name}={url}\n", dockerfile)
             self.assertIn(pin["value"], url)
         self.assertEqual(dockerfile.count(pin["sha256"]), 1)
+        self.assertEqual(dockerfile.count(pin["copy"]["sha256"]), 1)
+        # Ruling 315.1: what Plantoir hands on is its own copy, named so.
+        for url in pin["urls"][1:]:
+            self.assertTrue(url.endswith(f"/circuitjs1-{pin['value']}-no-icon-font.tar.gz"), url)
         # Its tag can never be taken for a version of Plantoir (#1231).
         self.assertIn("/releases/download/mirror-circuitjs-", pin["urls"][2])
         # An installed Windows app carries this file's folder without these two.
@@ -296,6 +437,11 @@ class PinTests(unittest.TestCase):
             text = runtime.read_text(encoding="utf-8-sig")
             self.assertIn(pin["windowsRuntimeContains"], text)
             self.assertIn(pin["sha256"], text)
+            self.assertIn(f'$CircuitjsCopySha256 = "{pin["copy"]["sha256"]}"', text)
+            self.assertIn(f'$CircuitjsCopyLength = {pin["copy"]["bytes"]}\n', text.replace("\r\n", "\n"))
+            for name, digest, length in (("Url", "Sha256", "Length"), ("MirrorUrl", "CopySha256", "CopyLength"),
+                                         ("GitHubUrl", "CopySha256", "CopyLength")):
+                self.assertIn(f"@($Circuitjs{name}, $Circuitjs{digest}, $Circuitjs{length})", text)
             for url in pin["urls"]:
                 self.assertIn(f'"{url}"', text)
 
