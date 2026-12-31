@@ -1064,8 +1064,9 @@ director's rulings 499-1 to 499-6 set the target: his LaTeX handouts
 `completeness`, `labels`, `modes.menu`).** Letter paper, 0.75 in margins and
 0.9 in at the bottom; Latin Modern Roman 10.95 pt, the title in LM Sans bold
 17.28 pt, section headings 12 pt, the page's `description` as a grey
-subtitle; questions numbered "1." in a 2.2 em margin (from `### Question n`
-headings and `question` callouts), an ordered list inside a question
+subtitle; questions numbered "1." in a 2.2 em margin (counted in page order,
+whatever is typed: `### Question n` headings, self-check quizzes and
+`question` callouts), an ordered list inside a question
 lettered a), b), c) in 3, 2 or 1 columns by length (a formula's characters
 count 1.5 — counted plainly, question 4's parts were squeezed into three
 columns and wrapped); answers in a key headed "Title — Answers" with the
@@ -2852,7 +2853,7 @@ and `![[Quiz Source]]`'s quiz 1) the two have distinct ids, labels and
 radio groups, and the transcluded one is scored as `Quiz-Source#1`. So it is
 interactive, not the not-ready fallback the ruling allowed.
 
-### J5. On paper (rulings Q8 and 313.7 to 313.9)
+### J5. On paper (rulings Q8, 313.7 to 313.9, and 325)
 
 **⌘P, and a page that is not printable:** a quiz prints as its question.
 Buttons, feedback, score, answer, explanation, marks and the not-ready line
@@ -2870,13 +2871,19 @@ under the same number. `print.inline.ts`, in `buildHandout`:
   then removes what a quiz holds back, sorts the choices back to Markdown
   order, letters them and draws the empty boxes. Before the numbering, so a
   heading inside an explanation is never a question of the page's.
-- `numberQuestions` numbers quizzes in page order with everything else. A quiz
-  with nothing between it and a `### Question 3` heading IS question 3
-  (`straightUnder`); one after other words under that heading takes the next
+- `numberQuestions` counts every question in page order, 1, 2, 3, and never
+  reads the number typed in a heading (ruling 325), so the `### Question 2`
+  after a quiz prints as 3. Its folded answer follows it: `answerPlace` is
+  given the number the heading PRINTS with (`printedNumber`). Until then a
+  heading kept its typed number, and that page printed 1, 2, 2 in the
+  questions and in the key. A quiz with nothing between it and a
+  `### Question 3` heading is that heading's own question and shares its
+  number (`straightUnder`); one after other words under that heading takes the next
   number, as the page the owner chose from drew it.
 - The quiz's item is lifted with the page's other answers, in page order. An
-  explanation's own title ("Why") prints in bold above it; the site's default
-  title (Explain) does not.
+  explanation's title is never printed, its own ("Why") or the site's default
+  (Explain): the answer, then the explanation alone (ruling 325). A folded
+  answer's own title still prints (`labels`).
 - `stampRoles` still gives callouts INSIDE a quiz no role (M10).
 - The Print menu counts `.plantoir-quiz[data-quiz]` as an answer (313.9). A
   quiz that cannot be checked has no `data-quiz`: a number, and no key.

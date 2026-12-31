@@ -1,8 +1,9 @@
 // What a printable page's handout says about its self-check quizzes (#511,
 // contracts/shared-rules.json -> printablePages.quizzes, rulings 313.7 to
-// 313.9): each quiz a numbered question with lettered choices, each one's
+// 313.9, and 325): each quiz a numbered question with lettered choices, each one's
 // answer and explanation under its number in the key, and neither anywhere
-// in the questions. Read from the handout itself, in its frame, at the moment
+// in the questions. The questions are counted, so a typed "Question 2" after
+// two quizzes prints as 4, and an explanation's title ("Why") is nowhere. Read from the handout itself, in its frame, at the moment
 // it prints (quiz_check.mjs).
 
 // Run in the page, with `doc` the handout's document: the numbered items of
@@ -48,7 +49,7 @@ const KEY_QUESTIONS = [
 const KEY_ANSWERS = [
   "2. b) y=5x The number in front of x is the slope, and 5 is the largest (key-explain-511).",
   "3. a) 2 c) 5",
-  "4. Answer: key-answer-511 (also accepted: Ottawa) Why Chosen in 1857. A town The capital",
+  "4. Answer: key-answer-511 (also accepted: Ottawa) Chosen in 1857. A town The capital",
   "5. Blank 1: nitrogen Blank 2: 78 (± 1)",
   "6. Answer: Paris",
 ]
@@ -61,10 +62,12 @@ export const HANDOUTS = [
   {
     page: "Quiz-Printable",
     mode: "withAnswersAtTheEnd",
-    questions: [/^1\. Simplify/, /^2\. Which is a factor of .*○ a\) x−3 ○ b\) x\+9$/, "3. Name the capital of Canada."],
+    questions: [/^1\. Simplify/, /^2\. Which is a factor of .*○ a\) x−3 ○ b\) x\+9$/, "3. Name the capital of Canada.", "4. Find the y-intercept.", "5. Expand each. a) 2(x+1) b) 3(x+1)"],
     key: [
-      "2. a) x−3 Why printable-explain-7f3a: a difference of squares.",
+      "2. a) x−3 printable-explain-7f3a: a difference of squares.",
       "3. Answer: printable-answer-7f3a (also accepted: Ottawa)",
+      "4. It is 1.",
+      "5. a) 2x+2 b) 3x+3",
     ],
   },
 ]

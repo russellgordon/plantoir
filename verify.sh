@@ -4948,7 +4948,8 @@ printf -- '---\ntitle: Z1.1\n---\nA specific expectation planted by verify.sh un
 # case on a page saved with CR LF (review S1); Quiz Lookalikes: [!question],
 # a top-level [!answer] and [!explain], and quiz syntax shown in a fence -
 # none of them a quiz; Quiz Printable: a printable page with a folded answer
-# of its own and two quizzes; Quiz Key (#511): a printable page whose only
+# of its own and two quizzes between its typed Question 1 and Question 2,
+# which prints as 4 (ruling 325); Quiz Key (#511): a printable page whose only
 # answers are its quizzes, one of each kind, for what the handout numbers,
 # letters and puts in its key (browser-checks/lib/quiz_on_paper.mjs); Quiz Hidden: a broken quiz students cannot
 # see (reported nowhere); Quiz Source and Quiz Host: a quiz transcluded onto
@@ -4986,19 +4987,22 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "## Question 1\n\nSimplify $(x + 3)(x - 2)$.\n\n> [!success]- Answer 1\n> $x^2 + x - 6$\n\n"
     "> [!quiz] Which is a factor of $x^2 - 9$?\n> - [x] $x - 3$\n> - [ ] $x + 9$\n>\n"
     "> > [!explain]- Why\n> > printable-explain-7f3a: a difference of squares.\n\n"
-    "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n", encoding="utf-8")
+    "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n\n"
+    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> It is 1.\n\n"
+    "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n   > [!answer]-\n   >\n   > $2x + 2$\n"
+    "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n", encoding="utf-8")
 (course / "Quiz Key.md").write_text(
     "---\ntitle: Quiz Key\nprintable: true\n---\nA printable page whose only answers are its quizzes (plantoir-quiz-key-511).\n\n"
     "## Question 1\n\nSketch the line $y = 2x$.\n\n"
     "> [!quiz|shuffle] Which line is steepest?\n> - [ ] $y = 2x$\n> - [x] $y = 5x$\n> - [ ] $y = x$\n>\n"
     "> > [!explain]\n> > The number in front of $x$ is the slope, and 5 is the largest (key-explain-511).\n\n"
     "> [!quiz] Which of these are prime?\n> - [x] 2\n> - [ ] 9\n> - [x] 5\n\n"
-    "## Question 4\n\n> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > key-answer-511 | Ottawa\n>\n"
+    "## Question 2\n\n> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > key-answer-511 | Ottawa\n>\n"
     "> > [!explain]- Why\n> > Chosen in 1857.\n> >\n> > " + F + "mermaid\n> > graph TD\n> >   A[A town] --> B[The capital]\n> > " + F + "\n\n"
     "> [!quiz]- Air is mostly `____`, about `____` percent of it.\n> 1. Think of the gas.\n> 2. Then of its share.\n>\n"
     "> > [!answer]-\n> > nitrogen\n> > 78 ± 1\n\n"
     "> [!quiz] The capital of France is `____`.\n> > [!answer]-\n> > Paris\n\n"
-    "## Question 7\n\nWhat did you find hardest?\n", encoding="utf-8")
+    "## Question 3\n\nWhat did you find hardest?\n", encoding="utf-8")
 (course / "Quiz Twice.md").write_text(
     "---\ntitle: Quiz Twice\n---\nOne quiz shown twice (plantoir-quiz-twice-7f3a).\n\n![[Quiz Source]]\n\n![[Quiz Source]]\n",
     encoding="utf-8")

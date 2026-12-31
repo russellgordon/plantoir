@@ -310,12 +310,12 @@ function listItemNumber(element: Element, article: Element): number | null {
   return (isNaN(start) ? 1 : start) + index
 }
 
-function nearestHeading(element: Element, article: Element): string | null {
-  let found: string | null = null
+function nearestHeading(element: Element, article: Element): Element | null {
+  let found: Element | null = null
   for (const heading of article.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
     const position = heading.compareDocumentPosition(element)
     if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
-      found = (heading.textContent ?? "").trim()
+      found = heading
     }
   }
   return found
@@ -512,22 +512,13 @@ function rightChoices(quiz: HTMLElement, choices: HTMLElement[], words: Record<s
   return parts.length > 0 ? partsGrid(parts, words) : null
 }
 
-// A quiz's explanation, for under its answer: opened, its own title in bold,
-// the site's default title left out (printablePages.quizzes).
+// A quiz's explanation, for under its answer: opened, and alone. Its title,
+// "Why" say, is never printed (ruling 325, printablePages.quizzes).
 function explanationOf(quiz: HTMLElement): Node[] {
   const explanation: Node[] = []
   for (const callout of quiz.querySelectorAll<HTMLElement>(".plantoir-quiz-explain > .callout")) {
     for (const inner of callout.querySelectorAll<HTMLElement>(".callout")) {
       unfold(inner)
-    }
-    const title = titleOf(callout)
-    if (!isGenericTitle(title, callout.getAttribute("data-callout") ?? "", [])) {
-      const named = paragraphOf("")
-      named.className = "plantoir-label"
-      for (const node of titleNodes(callout)) {
-        named.appendChild(node)
-      }
-      explanation.push(named)
     }
     explanation.push(...contentsOf(callout))
   }
@@ -703,7 +694,7 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
       straightUnder.push(false)
     }
   }
-  const numbers = numberQuestions(questionTitles, words.questionLabel, straightUnder)
+  const numbers = numberQuestions(questionTitles, straightUnder)
   const numberOf: Map<Element, number> = new Map()
   questions.forEach((element, index) => numberOf.set(element, numbers[index]))
 
@@ -748,11 +739,13 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     const calloutRole = callout.dataset.plantoirRole
     if (calloutRole === "answer") {
       answerNumber += 1
+      const heading = nearestHeading(callout, article)
       const place = answerPlace(
         titleText,
         callout.getAttribute("data-callout") ?? "",
         listItemNumber(callout, article),
-        nearestHeading(callout, article),
+        heading !== null ? (heading.textContent ?? "").trim() : null,
+        heading !== null ? (numberOf.get(heading) ?? null) : null,
         answerNumber,
         words,
         settings.answerTitleWords,
@@ -799,7 +792,7 @@ function buildHandout(mode: Mode, settings: Settings): HTMLElement {
     }
   }
 
-  // Question headings become numbered items: the heading's number, and what
+  // Question headings become numbered items: the question's number, and what
   // follows it up to the next heading of the same or a higher level.
   for (const heading of questions) {
     const level = headingLevel(heading)

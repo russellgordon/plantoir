@@ -55,7 +55,7 @@ for (const c of pages.answerCallouts.cases) {
   if (got !== c.role) failures.push(`answerCallouts ${JSON.stringify(c.title)}: ${got} != ${c.role}`)
 }
 for (const c of pages.labels.cases) {
-  const got = rules.label(c.title, c.kind, c.listItem, c.heading, c.answerNumber, words, titleWords)
+  const got = rules.label(c.title, c.kind, c.listItem, c.heading, c.printedNumber ?? null, c.answerNumber, words, titleWords)
   if (got !== c.label) failures.push(`labels ${JSON.stringify(c.title)}: ${JSON.stringify(got)} != ${JSON.stringify(c.label)}`)
 }
 for (const c of pages.titleCleaning.cases) {
@@ -92,7 +92,7 @@ for (const c of curriculum.sections) {
 // which callouts keep a box, and when a laid-out handout may print.
 const items = pages.questionItems
 for (const c of items.numbering) {
-  const got = rules.numberQuestions(c.titles, words.questionLabel)
+  const got = rules.numberQuestions(c.titles)
   if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`questionItems.numbering ${JSON.stringify(c.titles)}: ${JSON.stringify(got)}`)
 }
 // #511 (rulings 313.7, 313.8): a self-check quiz among the page's questions,
@@ -100,7 +100,7 @@ for (const c of items.numbering) {
 for (const c of pages.quizzes.numbering) {
   const titles = c.items.map((item) => item.title)
   const straightUnder = c.items.map((item) => item.straightUnder === true)
-  const got = rules.numberQuestions(titles, words.questionLabel, straightUnder)
+  const got = rules.numberQuestions(titles, straightUnder)
   if (JSON.stringify(got) !== JSON.stringify(c.numbers)) failures.push(`quizzes.numbering ${JSON.stringify(titles)}: ${JSON.stringify(got)}`)
 }
 for (const c of pages.quizzes.keyLetters) {

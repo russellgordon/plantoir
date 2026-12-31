@@ -115,23 +115,19 @@ export function questionNumber(text: string, template: string): number | null {
 }
 
 // A question's number on paper (#499), for each question on the page in page
-// order: a question label keeps its own number; anything else - a self-check
-// titled in the teacher's own words - takes the number after the one before
-// it, so the worksheet reads 1., 2., 3. as the LaTeX handouts do. A self-check
-// quiz straight under a question label's heading is that heading's question
-// and shares its number (#511, printablePages.quizzes).
-export function numberQuestions(titles: string[], template: string, straightUnder: boolean[] = []): number[] {
+// order: 1, 2, 3, counted here. What a title says is never read for it, so the
+// number a teacher typed in "### Question 2" never decides what prints (ruling
+// 325). A self-check quiz straight under a question label's heading is that
+// heading's question and shares its number (#511, printablePages.quizzes).
+export function numberQuestions(titles: string[], straightUnder: boolean[] = []): number[] {
   const numbers: number[] = []
   let last = 0
-  titles.forEach((title, index) => {
-    const own = questionNumber(title, template)
-    let number = own !== null ? own : last + 1
-    if (straightUnder[index] === true) {
-      number = last
+  for (let index = 0; index < titles.length; index += 1) {
+    if (straightUnder[index] !== true) {
+      last += 1
     }
-    numbers.push(number)
-    last = number
-  })
+    numbers.push(last)
+  }
   return numbers
 }
 
@@ -161,7 +157,9 @@ export function partLetter(n: number): string {
 // What an answer is called in the answers, and where it belongs: the label
 // printed, the question's number (null when it has none) and the part's
 // letter (null when it is not a part). Answers of one question's parts are
-// gathered under that question's number in the answers (review N1).
+// gathered under that question's number in the answers (review N1). A heading
+// that is a question label is known by its words, but its number is the one it
+// PRINTS with, `printedNumber` (numberQuestions), never the one typed in it.
 export type AnswerPlace = { label: string; question: number | null; part: string | null }
 
 export function answerPlace(
@@ -169,12 +167,13 @@ export function answerPlace(
   kind: string,
   listItem: number | null,
   heading: string | null,
+  printedNumber: number | null,
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
 ): AnswerPlace {
   const trimmed = heading !== null && heading !== undefined ? heading.trim() : ""
-  const headingNumber = trimmed !== "" ? questionNumber(trimmed, words.questionLabel) : null
+  const headingNumber = questionNumber(trimmed, words.questionLabel) !== null ? printedNumber : null
   if (!isGenericTitle(title, kind, answerTitleWords)) {
     return { label: cleanTitle(title), question: null, part: null }
   }
@@ -209,11 +208,12 @@ export function label(
   kind: string,
   listItem: number | null,
   heading: string | null,
+  printedNumber: number | null,
   answerNumber: number,
   words: Record<string, string>,
   answerTitleWords: string[],
 ): string {
-  return answerPlace(title, kind, listItem, heading, answerNumber, words, answerTitleWords).label
+  return answerPlace(title, kind, listItem, heading, printedNumber, answerNumber, words, answerTitleWords).label
 }
 
 // How many columns a question's lettered parts print in (#499, the LaTeX
