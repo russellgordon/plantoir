@@ -92,7 +92,7 @@ The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFo
 {{/windows}}
 
 {{assistant}}
-The menu also holds {{menu:courseReviseWith}}, which lists the assistants set up on this {{machine}}. It ends with {{menu:reviseWithSetUpAnAssistant}}, and holds only that item when none is set up. {{menu:courseReviseWith}} is not in the menu while Claude, Codex or GitHub Copilot is open on the course from Plantoir. It is also missing while the assistant that runs on this {{machine}} has its window open on the course. It comes back when that session is finished or that window is closed. {{menu:courseRename}} and {{menu:addSection}} cannot be used while Claude, Codex or GitHub Copilot is open on the course from Plantoir. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+The menu also holds {{menu:courseReviseWith}}, which lists the assistants set up on this {{machine}}. It ends with {{menu:reviseWithSetUpAnAssistant}}, and holds only that item when none is set up. {{menu:courseReviseWith}} is not in the menu while Claude, Codex or GitHub Copilot is open on the course from Plantoir. It is also missing while the assistant that runs on this {{machine}} has its window open on the course. It comes back when that session is finished or that window is closed. {{menu:courseRename}} and {{menu:addSection}} cannot be used while Claude, Codex or GitHub Copilot is open on the course from Plantoir. On a PC, they also cannot be used while the assistant that runs on this {{machine}} has its window open on the course. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
 {{/assistant}}
 
 ## A section
@@ -125,7 +125,7 @@ The menu also holds {{menu:sectionShowInFinder}} and {{menu:sectionNewTerminalAt
 {{/windows}}
 
 {{assistant}}
-The menu also holds {{menu:sectionReviseWith}}, as a course's menu does.
+The menu also holds {{menu:sectionReviseWith}}. As well as the assistants in a course's menu, it can list the assistant that runs on this {{machine}}.
 {{/assistant}}
 
 ## A course kept for reference
@@ -138,6 +138,14 @@ A reference course cannot be changed, so its menu is shorter:
 - {{menu:courseCopyAPageFromThisCourse}}.
 - {{menu:courseBackUpNow}}.
 - {{menu:removeCourse}}.
+
+{{mac}}
+The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFolder}}, which open the course's folder.
+{{/mac}}
+
+{{windows}}
+The menu also holds {{menu:courseShowInFinder}} and {{menu:courseNewTerminalAtFolder}}, which open the course's folder.
+{{/windows}}
 
 A section of a reference course offers {{menu:sectionOpenInObsidian}} and no command that changes it.
 
