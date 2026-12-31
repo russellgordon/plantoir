@@ -206,6 +206,30 @@ public sealed class PageUsesContractTests : IDisposable
         Assert.False(PageUses.Holds("showA3DModel", Bytes("---\ncover: \"![[phone-stand.stl]]\"\n---\nText.\n")));
     }
 
+    /// <summary>
+    /// A music course's tip comes at last (#679's page of Help is there), and
+    /// stays away once a page has a tune, under either name the site draws.
+    /// MUST FAIL with the tip waiting, and with either name not read.
+    /// </summary>
+    [Fact]
+    public void AMusicCourseGetsItsTipAndATuneOnAPageIsItsUse()
+    {
+        const string music = "writeMusicStudentsCanHear";
+        var place = new SubjectTipPlace("AMU1O", ClassPageScheme.UnitDay, false, "en-US", SubjectTipSelection.Section, true);
+        Assert.Equal(music, SubjectTips.PlaceReady(place));
+        Assert.True(PageUses.IsReadFromPages(music));
+
+        var languages = Rules["musicFences"]!["fences"]!["languages"]!.AsArray().Select(name => (string)name!).ToList();
+        Assert.Equal(new[] { "abc", "music-abc" }, languages);
+        foreach (string language in languages)
+        {
+            CourseWithAPage("AMU1O", $"```{language}\nX:1\nK:G\nG A B c|]\n```\n");
+            Assert.True(IsUsed(music), language);
+        }
+        CourseWithAPage("AMU1O", "Bring your flute.\n");
+        Assert.False(IsUsed(music));
+    }
+
     /// <summary>The website's own cases: which blocks run, and where on a page one may sit. MUST FAIL with the word run found inside another.</summary>
     [Fact]
     public void AProgramIsHeldWhereTheSiteRunsOne()

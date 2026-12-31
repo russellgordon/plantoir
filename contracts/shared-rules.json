@@ -73409,7 +73409,6 @@
           "buttonOpens": {
             "helpPage": "music-notation"
           },
-          "waitsFor": "#679",
           "pointsAt": "Open in Obsidian on the section's toolbar",
           "placeReadyWhen": "Only while a section of that course is selected, and only when Obsidian is installed (235.3).",
           "usedWhen": "put a tune on a page"
@@ -73955,6 +73954,14 @@
             },
             "expect": "letStudentsChangeACircuit",
             "why": "Circuits and their Help page are both there (#487)."
+          },
+          {
+            "name": "a section of a music course",
+            "given": {
+              "course_code": "AMU1O"
+            },
+            "expect": "writeMusicStudentsCanHear",
+            "why": "Music notation and its Help page are both there (#679)."
           },
           {
             "name": "Obsidian is not installed",
@@ -74526,6 +74533,26 @@
             "page": "[[RC charging.txt]]\n",
             "expect": [],
             "why": "Students cannot change it on the page."
+          },
+          {
+            "name": "a tune",
+            "page": "```abc\nX:1\nT:G major scale\nM:4/4\nL:1/4\nK:G\nG A B c | d e f g |]\n```\n",
+            "expect": [
+              "writeMusicStudentsCanHear"
+            ]
+          },
+          {
+            "name": "a tune under the block's other name",
+            "page": "~~~music-abc\nX:1\nK:G\nG A B c|]\n~~~\n",
+            "expect": [
+              "writeMusicStudentsCanHear"
+            ]
+          },
+          {
+            "name": "a tune's block named in capitals",
+            "page": "```ABC\nX:1\nK:G\nG A B c|]\n```\n",
+            "expect": [],
+            "why": "The site shows it as text: musicFences.fences."
           },
           {
             "name": "a program students can run",

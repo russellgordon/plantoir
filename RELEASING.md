@@ -573,9 +573,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    Safari's engine, then proves each row red on a sabotaged copy. Without the
    variable a missing engine is only a SKIP; with it, a FAILURE, so a cut
    never passes having checked one engine. The director's merge gate runs it
-   the same way (the `direct-release` skill's gate line). Without the network,
-   the row that still needs Google's fonts says SKIPPED by name and
-   the summary's last lines count every SKIP; a SKIP is never a pass. The variable covers the engines only, not the network, so run the cut's `verify.sh` with the network and read the summary's SKIP lines. Fetch
+   the same way (the `direct-release` skill's gate line). No row of it
+   needs Google's fonts any more: since #566 every font comes from the site
+   itself. The summary's last lines count every SKIP; a SKIP is never a pass. The variable covers the engines only, not the network, so run the cut's `verify.sh` with the network and read the summary's SKIP lines. Fetch
    Safari's engine once per Mac with `./browser-checks/fetch-browsers.sh`
    (Node 22, npm and the network once; 296 MB, outside the repository).
    Fetch PhET's simulation for the rendered check once per Mac too, with
@@ -679,10 +679,11 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > that printed none). Both are failures of the run. A row the check had to
    > run twice is named there as answered on retry (#762); read those. The
    > **expected failures** below them are what a deployed site still asks of
-   > other hosts (Google's fonts), counted, never a pass;
-   > #566 removes them, and a listed host that no page asks any more is a
-   > failure that says to shorten the list in
-   > `browser-checks/rendered_rows.json` → `thirdPartyHostsToday`. Each listed
+   > other hosts, counted, never a pass. Since #566 there are none: the list in
+   > `browser-checks/rendered_rows.json` → `thirdPartyHostsToday` is empty, and
+   > any other host a page asks is a failure. If a host is ever listed there
+   > again, one that no page asks any more is a failure that says to shorten
+   > the list. Each listed
    > host is pinned to its pages and paths there, and the count is compared
    > with a pinned number, so a new page or a new path asking one is a
    > failure too. After the rendered check, each host is deployed once more

@@ -2427,8 +2427,8 @@ function judgeOwnHost(record, siteHost, pageName) {
   const watched = `; scrolled to its end and watched ${Math.round((record.quiet ?? 0) / 100) / 10} s more until quiet. Not seen: anything asked for after that`
   const expectedText = sorted.expected.map((one) => one.host).sort().join(", ")
   if (strangers.length > 0) return { fail: strangers.slice(0, 4).join("; ") + (expectedText ? `; and the expected ${expectedText}` : ""), asked: Array.from(asked.keys()) }
-  if (sorted.expected.length > 0) return { expected: `asked ${expectedText}, each an expected failure until #566 (thirdPartyHostsToday)` + watched, hosts: sorted.expected.map((one) => one.host), asked: Array.from(asked.keys()) }
-  return { ok: (asked.size === 0 ? "nothing asked of any other host" : `asked only ${Array.from(asked.keys()).sort().join(", ")} (thirdPartyHostsToday, until #566)`) + watched, asked: Array.from(asked.keys()) }
+  if (sorted.expected.length > 0) return { expected: `asked ${expectedText}, each an expected failure (thirdPartyHostsToday)` + watched, hosts: sorted.expected.map((one) => one.host), asked: Array.from(asked.keys()) }
+  return { ok: (asked.size === 0 ? "nothing asked of any other host" : `asked only ${Array.from(asked.keys()).sort().join(", ")} (thirdPartyHostsToday)`) + watched, asked: Array.from(asked.keys()) }
 }
 
 // -------------------- the cold visit (#625) --------------------
@@ -2736,13 +2736,13 @@ async function plainRun(engines) {
         if (clean.length > 0) say("OK", `${row.name}, the other pages`, engineName, `${clean.length} pages - ${clean.map((one) => one.page).join(", ")}`)
       } else if (expected.length > 0) {
         // Never a pass: what the site still asks of other hosts, by host, with
-        // the pages that asked it (#597's second half; #566 removes them).
+        // the pages that asked it (#597's second half; none since #566).
         const byHost = new Map()
         for (const one of expected) {
           for (const host of one.hosts) byHost.set(host, [...(byHost.get(host) ?? []), one.page])
         }
         for (const [host, pages] of [...byHost].sort()) {
-          say("EXPECTED", row.name, engineName, `asked ${host} on ${pages.length} of ${mine.length} pages (${pages.join(", ")}): an expected failure until #566 removes it (rendered_rows.json -> thirdPartyHostsToday)`)
+          say("EXPECTED", row.name, engineName, `asked ${host} on ${pages.length} of ${mine.length} pages (${pages.join(", ")}): an expected failure (rendered_rows.json -> thirdPartyHostsToday)`)
         }
         const clean = mine.filter((one) => one.state === "OK")
         if (clean.length > 0) say("OK", `${row.name}, the other pages`, engineName, `${clean.length} pages asked no other host at all - ${clean.map((one) => one.page).join(", ")}`)

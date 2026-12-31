@@ -116,6 +116,25 @@ final class PageUsesTests: XCTestCase {
         }
     }
 
+    /// A music course's tip comes at last (#679's page of Help is there), and
+    /// stays away once a page has a tune, under either name the site draws.
+    func testAMusicCourseGetsItsTipAndATuneOnAPageIsItsUse() throws {
+        let window: SubjectTips.Window = try TipsContractTests.window(["course_code": "AMU1O"])
+        XCTAssertEqual(SubjectTips.tipWithItsPlaceReady(in: window), .writeMusicStudentsCanHear)
+        XCTAssertTrue(PageUses.isReadFromPages(.writeMusicStudentsCanHear))
+
+        let fences: [String: Any] = try block(["musicFences", "fences"])
+        let languages: [String] = try XCTUnwrap(fences["languages"] as? [String])
+        XCTAssertEqual(languages, ["abc", "music-abc"])
+        for language in languages {
+            let page: String = "```" + language + "\nX:1\nK:G\nG A B c|]\n```\n"
+            let withATune: URL = try course("AMU1O", page: page)
+            XCTAssertTrue(isUsed(.writeMusicStudentsCanHear, in: [withATune]), language)
+        }
+        let withoutATune: URL = try course("AMU1O", page: "Bring your flute.\n")
+        XCTAssertFalse(isUsed(.writeMusicStudentsCanHear, in: [withoutATune]))
+    }
+
     func testAProgramIsHeldWhereTheSiteRunsOne() throws {
         let rules: [String: Any] = try block(["codeRunnerBlocks"])
         var languages: [String] = []

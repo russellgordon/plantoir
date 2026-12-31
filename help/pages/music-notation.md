@@ -111,7 +111,7 @@ The first time a preview or a deploy meets a sound, Plantoir downloads it onto t
 - **One copy serves the whole working folder.** Every course and section in it shares the sound.
 - **The kept copies stay with this working folder on this {{machine}}.** After you move or rename the working folder, or copy it to another computer, preview each section once with the internet.
 
-With no connection, a preview or a deploy that needs a new sound stops. No website is made, and the last one you deployed is left as it was. Plantoir says the section was not built, and names the sound and the page.
+With no connection, a preview or a deploy that needs a new sound stops. No website is made, and the last one you deployed is left as it was. Plantoir says the section was not built, and lists each sound that was not downloaded in a table, with the page that uses it.
 
 A tune with `% play: no` needs no sound, so it downloads nothing.
 
