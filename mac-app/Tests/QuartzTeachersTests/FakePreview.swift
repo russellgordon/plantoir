@@ -23,6 +23,9 @@ final class FakePreview {
     static let deployedMessage: String = AssistWording.deployed(course: "ICS3U", section: "1")
 
     private(set) var events: [String] = []
+
+    /// What the window's Deploy was pressed with (#1019).
+    private(set) var answersDeployedWith: AnswersAtDeploy?
     private var state: SectionWindowControllers.PreviewState = .showing
     private var deployRefusal: String?
 
@@ -55,9 +58,11 @@ final class FakePreview {
                   showing: SectionWindowControllers.PreviewState? = nil,
                   refusingToDeploy refusal: String? = nil,
                   answeringLaterClasses laterClassesAnswer: LaterClassesAnswer = .nothingToAsk,
+                  answeringTheAddress addressAnswer: WebsiteAddressAnswer = .goAhead(AnswersAtDeploy.nothingAsked),
                   pressingObsidian obsidianPress: OpenInObsidianPress = .noWindow,
                   holdingALease: Bool = false) {
         events = []
+        answersDeployedWith = nil
         releaseTheLease()
         leaseKey = nil
         if holdingALease {
@@ -114,8 +119,9 @@ final class FakePreview {
                 // order is the whole question: deploying while the preview is
                 // still up is what the button in the window will not let a
                 // teacher do.
-                deploy: { [weak self] (maker: UndoStepMaker) in
+                deploy: { [weak self] (maker: UndoStepMaker, answers: AnswersAtDeploy) in
                     self?.events.append("deploy")
+                    self?.answersDeployedWith = answers
                     // A window that is already busy answers with a sentence
                     // rather than deploying. The event still fires: the
                     // assistant DID press the button — the window is what
@@ -126,6 +132,14 @@ final class FakePreview {
                     return AssistSiteWorkResult(
                         succeeded: true, message: FakePreview.deployedMessage
                     )
+                },
+                // #1019: the window's sheet for the address, recorded only
+                // when it is shown, as the question below is.
+                askForTheWebsiteAddress: { [weak self] in
+                    if addressAnswer != .goAhead(AnswersAtDeploy.nothingAsked) {
+                        self?.events.append("askForTheWebsiteAddress")
+                    }
+                    return addressAnswer
                 },
                 // #475: the window's question about classes dated after the
                 // next class. Recorded only when it is put — a window with

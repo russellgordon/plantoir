@@ -71,7 +71,7 @@ Until the account is set up, {{control:deployButton}} is greyed. A banner above 
 
 A course that deploys to a folder on this {{machine}} needs no account.
 
-The first deploy of a section may still ask you something about the website's name. It may ask for your surname, and Netlify also asks for a name for the website. Cloudflare Pages names the website for you. The window says it is waiting for your answer. [Your site's address](page:site-address) says what each question means.
+The first deploy of a section may ask you something about the website's address before it starts. It may ask for your last name, and for Netlify it asks for the address. Cloudflare Pages names the website for you. [Your site's address](page:site-address) says what each question means.
 
 [Choose where a section deploys](page:destinations) explains the three places a course can deploy to.
 

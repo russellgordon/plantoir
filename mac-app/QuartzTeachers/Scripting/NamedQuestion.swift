@@ -10,6 +10,10 @@ nonisolated struct NamedQuestion: Equatable, Identifiable {
 
     static let markerPrefix: String = "PLANTOIR_QUESTION:"
 
+    /// The question asked when no last name is saved and a website, or a
+    /// year's project, is about to be named.
+    static let teacherSurname: String = "teacherSurname"
+
     /// The question asked when Netlify has no website for the section.
     static let siteName: String = "siteName"
 

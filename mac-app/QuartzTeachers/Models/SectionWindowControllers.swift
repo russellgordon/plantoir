@@ -128,8 +128,16 @@ final class SectionWindowControllers {
         /// look at a site that is not there yet.
         ///
         /// Given who the deploy's step is made by (#1071 D3a): the asking
-        /// assistant's maker.
-        let deploy: (UndoStepMaker) async -> AssistSiteWorkResult
+        /// assistant's maker. The answers are what `askForTheWebsiteAddress`
+        /// came back with.
+        let deploy: (UndoStepMaker, AnswersAtDeploy) async -> AssistSiteWorkResult
+
+        /// Ask the teacher, in this window, for the section's website address
+        /// or last name (#1019), before the question below and before
+        /// anything is stopped. Defaults to nothing to ask.
+        var askForTheWebsiteAddress: () async -> WebsiteAddressAnswer = {
+            return .goAhead(AnswersAtDeploy.nothingAsked)
+        }
 
         /// Ask the teacher, in this window, about classes dated after the
         /// next class (#475) — before the in-app assistant's deploy stops

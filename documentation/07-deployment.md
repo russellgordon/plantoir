@@ -85,6 +85,8 @@ site name encodes everything a teacher needs to recognize it later:
 - Names are sanitized to Netlify's subdomain rules, and name collisions
   (Netlify site names are global) trigger a retry prompt with an
   auto-suggested `-02`, `-03`, … suffix.
+- In the app both are asked BEFORE the deploy, in one sheet (#1019, below);
+  the script still asks, and the app types what the teacher gave.
 
 **None of those questions may be asked of a publish that runs on its own**, and
 `--non-interactive` is how that is enforced. A scheduled publish runs at half
@@ -5208,6 +5210,19 @@ On the mac `ScriptRunner` reads the line (`NamedQuestion`). `siteName` and
 question is still recognised by its words after three quiet seconds. An answer
 given beforehand is typed when the question's WORDS arrive, not on its line:
 Python's `getpass` throws away anything typed before its prompt.
+
+**At Deploy on the mac (#1019).** `WebsiteAddressAtDeploy.sheet` says which sheet
+a deploy opens first: `atDeploy` when Netlify is among the saved destinations and
+`netlifyRecordADeployReads` finds no record; `lastNameOnly` when Cloudflare Pages
+or GitHub Pages is about to name a website and `profile.json` holds no last name;
+otherwise none. The order is the deploy's own refusals, this sheet, the question
+about classes dated later, then the preview is stopped. The Deploy button, the
+menu's Deploy and the in-app assistant's deploy ask it; an outside assistant's
+and a scheduled deploy never do. The answers (`AnswersAtDeploy`) are passed to
+`MultiDestinationDeployRunner.run`, which holds them on each place's own runner
+before its first run: the last name everywhere, the address for Netlify. Each
+place is a run of the script, so each types an answer once, and a second ask at
+the same place goes to the teacher. The app never writes `profile.json`.
 
 On Windows the line is `Write-QuestionName`, called by `Assert-CanAsk` in
 `deploy.ps1` and `preview.ps1` and directly in `setup.ps1`. `preview.ps1` has one
