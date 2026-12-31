@@ -354,11 +354,24 @@ final class UndoDeployStepTests: XCTestCase {
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Section/SectionDetailView.swift"),
             encoding: .utf8
         )
-        XCTAssertTrue(windowSource.contains("deployRun: deployRun\n"))
+        // Whatever else the deploy's own panel is given beside it.
+        let panelBegins: Range<String.Index> = try XCTUnwrap(windowSource.range(of: "runner: deployRunner.activeRunner,\n"))
+        let afterThePanelBegins: Substring = windowSource[panelBegins.upperBound...]
+        let panelEnds: Range<Substring.Index> = try XCTUnwrap(afterThePanelBegins.range(of: "\n                        )\n"))
+        let givenToThePanel: String = String(afterThePanelBegins[..<panelEnds.lowerBound]) + ",\n"
+        XCTAssertTrue(givenToThePanel.contains(" deployRun: deployRun,\n"))
         // Preview comes back with them.
         XCTAssertTrue(windowSource.contains("return previewRunner.isRunning || deployRun.isBusy\n"))
-        let claims: Range<String.Index> = try XCTUnwrap(windowSource.range(of: "run.holdsTheSection = true\n        defer {"))
-        let afterTheClaim: Substring = windowSource[claims.upperBound...]
+        let holds: Range<String.Index> = try XCTUnwrap(windowSource.range(of: "run.holdsTheSection = true\n"))
+        let afterTheHold: Substring = windowSource[holds.upperBound...]
+        let deferBegins: Range<Substring.Index> = try XCTUnwrap(afterTheHold.range(of: "\n        defer {"))
+        // Nothing between the hold and its `defer` may leave the function or
+        // wait: the section would then stay held (#1233 put a call there).
+        let beforeTheDefer: Substring = afterTheHold[..<deferBegins.lowerBound]
+        for wayOut in ["return", "throw", "try ", "await "] {
+            XCTAssertFalse(beforeTheDefer.contains(wayOut), "\(wayOut) before the section is sure to be given back")
+        }
+        let afterTheClaim: Substring = afterTheHold[deferBegins.upperBound...]
         let endOfTheDefer: Range<Substring.Index> = try XCTUnwrap(afterTheClaim.range(of: "\n        }\n"))
         let givesBack: Substring = afterTheClaim[..<endOfTheDefer.lowerBound]
         XCTAssertTrue(givesBack.contains("CourseActivity.endPublish("))
