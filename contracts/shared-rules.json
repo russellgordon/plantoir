@@ -39853,6 +39853,7 @@
       "phet": {
         "one": "a science simulation",
         "several": "science simulations",
+        "column": "Simulation",
         "source": "PhET",
         "issue": "#674",
         "fences": "phetFences"
@@ -39860,7 +39861,8 @@
       "sounds": {
         "one": "a sound",
         "several": "sounds",
-        "source": "GitHub",
+        "column": "Sound",
+        "source": "plantoir.app and GitHub",
         "issue": "#679",
         "fences": "musicFences"
       }
@@ -40062,18 +40064,27 @@
       }
     },
     "stop": {
-      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason, after the cross, filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it) and {source}; then one line per place it is used, `item`, indented three spaces, at most listedAtMost, then andMore. {page} is the page's place in the course folder without .md, but the section's own front page is undo.savesOfSeveralPages.wording.frontPage, as in every other message (ruling 221.6, #1213): a teacher knows no page called section1/index. An index inside a folder is not the front page and keeps its place. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); {what} is then the kind's several, with no number, when nothing can be named.",
+      "rule": "A build whose pages students can see use something of a kind that is not kept, and that cannot be downloaded now (asking: offline; or the kind's checks fail: damaged), STOPS before Quartz runs, exit 1, with nothing written to the site: `first` for the reason (what went wrong), after the cross; then `cause` for the reason, when it has one, and `whatToDo`, each on a line of its own indented three spaces; then the table, every line of it indented six: `row` filled with the kind's column and pageColumn (the headings), one `row` per place it is used, at most listedAtMost, then andMore, which counts the rows left out. The sentences are filled with {course}, {section}, {what} (kinds' one or several, counting each name once however many pages use it), {several} (the kind's several, never a number) and {source}. {page} is the page's place in the course folder without .md, but the section's own front page is undo.savesOfSeveralPages.wording.frontPage, as in every other message (ruling 221.6, #1213): a teacher knows no page called section1/index. An index inside a folder is not the front page and keeps its place. Then the marker. The previous site is left as it was. A preview stops, a deploy stops, and a scheduled deploy stops (scheduledPublishStopped's 'the pages could not be built' line is what the trail already says). A kind's other faults (a misspelt name) are folder problems and never stop. A fault in the kind's pass itself, not in a download, stops too when a page students can see uses the kind (notReady; phetFences.stop.passFails); with nothing that can be named there is no table. The words are Russell's (rulings 318.7 and 325, page forty-six, 12a), the same on a Mac and on a PC: they say \"This computer\" on both.",
       "first": {
-        "offline": "{course} Section {section} was not built: this computer could not reach {source} to download {what} that its pages use for the first time. Connect to the internet, then build again.",
-        "damaged": "{course} Section {section} was not built: {what} that its pages use for the first time did not arrive from {source} as expected, so nothing was kept. Build again while connected to the internet; a school network that sends a sign-in page in place of a download can cause this.",
-        "notReady": "{course} Section {section} was not built: {what} that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu."
+        "offline": "{course} Section {section} was not built, because {what} that its pages use could not be downloaded.",
+        "damaged": "{course} Section {section} was not built, because {what} that its pages use did not arrive as expected.",
+        "notReady": "{course} Section {section} was not built, because the {several} that its pages use could not be made ready on this computer."
       },
-      "item": "“{item}” on “{page}”",
+      "cause": {
+        "offline": "This computer may be offline, or your school’s network may block {source}.",
+        "damaged": "Your school’s network may have sent its sign-in page in place of the download."
+      },
+      "whatToDo": {
+        "offline": "Connect to the internet, then preview or deploy again.",
+        "damaged": "Open any website in your browser. If a sign-in page appears, sign in. Then preview or deploy again.",
+        "notReady": "Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu."
+      },
+      "pageColumn": "Page",
+      "row": "{item} | {page}",
       "andMore": "and {count} more",
       "listedAtMost": 10,
-      "explained": "{first} Not downloaded yet: {items}.",
-      "explainedRule": "What the apps' failure explanation makes of the lines (app-rules.json -> failureExplanations): the first line lifted (FailureExplainer.liftedSentence: everything before its first ASCII letter or digit taken off; it begins with the course code), then `explained` with {items} the item lines, each trimmed, joined with \"; \". The marker word every first line carries, whatever the reason, is `markerWords`.",
-      "markerWords": "was not built: ",
+      "explainedRule": "What the apps make of the lines (app-rules.json -> failureExplanations; FailureExplainer.keptDownloadsStop on the Mac, KeptDownloadsStops.Read on Windows): the first line lifted (everything before its first ASCII letter or digit taken off; it begins with the course code), then each line indented three spaces, as short paragraphs; then the lines indented six as a table, each split at the first ` | ` of `row`, the first its headings; a line with no ` | ` is what the table leaves out, shown under it. A window draws the table. A place that shows only text gets the paragraphs with an empty line between them, then the table's lines, one to a line. The words every first line carries, whatever the reason, are `markerWords` and `markerWordsAlso`.",
+      "markerWords": "was not built, because ",
       "markerWordsAlso": "that its pages use",
       "cases": [
         {
@@ -40089,8 +40100,11 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation that its pages use for the first time. Connect to the internet, then build again.",
-            "   “gas-properties” on “Unit 3/Gas Laws”"
+            "❌ SPH3U Section 1 was not built, because a science simulation that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block PhET.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Simulation | Page",
+            "      gas-properties | Unit 3/Gas Laws"
           ]
         },
         {
@@ -40110,9 +40124,12 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download a science simulation that its pages use for the first time. Connect to the internet, then build again.",
-            "   “ph-scale” on “Front page”",
-            "   “ph-scale” on “Unit 3/index”"
+            "❌ SPH3U Section 1 was not built, because a science simulation that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block PhET.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Simulation | Page",
+            "      ph-scale | Front page",
+            "      ph-scale | Unit 3/index"
           ]
         },
         {
@@ -40136,10 +40153,13 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download 2 science simulations that its pages use for the first time. Connect to the internet, then build again.",
-            "   “gas-properties” on “Unit 3/Gas Laws”",
-            "   “projectile-motion” on “Unit 1/Motion”",
-            "   “gas-properties” on “Unit 3/Review”"
+            "❌ SPH3U Section 1 was not built, because 2 science simulations that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block PhET.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Simulation | Page",
+            "      gas-properties | Unit 3/Gas Laws",
+            "      projectile-motion | Unit 1/Motion",
+            "      gas-properties | Unit 3/Review"
           ]
         },
         {
@@ -40195,18 +40215,21 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: this computer could not reach PhET to download 11 science simulations that its pages use for the first time. Connect to the internet, then build again.",
-            "   “sim-1” on “Unit 1/Lesson”",
-            "   “sim-2” on “Unit 2/Lesson”",
-            "   “sim-3” on “Unit 3/Lesson”",
-            "   “sim-4” on “Unit 4/Lesson”",
-            "   “sim-5” on “Unit 5/Lesson”",
-            "   “sim-6” on “Unit 6/Lesson”",
-            "   “sim-7” on “Unit 7/Lesson”",
-            "   “sim-8” on “Unit 8/Lesson”",
-            "   “sim-9” on “Unit 9/Lesson”",
-            "   “sim-10” on “Unit 10/Lesson”",
-            "   and 1 more"
+            "❌ SPH3U Section 1 was not built, because 11 science simulations that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block PhET.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Simulation | Page",
+            "      sim-1 | Unit 1/Lesson",
+            "      sim-2 | Unit 2/Lesson",
+            "      sim-3 | Unit 3/Lesson",
+            "      sim-4 | Unit 4/Lesson",
+            "      sim-5 | Unit 5/Lesson",
+            "      sim-6 | Unit 6/Lesson",
+            "      sim-7 | Unit 7/Lesson",
+            "      sim-8 | Unit 8/Lesson",
+            "      sim-9 | Unit 9/Lesson",
+            "      sim-10 | Unit 10/Lesson",
+            "      and 1 more"
           ]
         },
         {
@@ -40222,8 +40245,11 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: a science simulation that its pages use for the first time did not arrive from PhET as expected, so nothing was kept. Build again while connected to the internet; a school network that sends a sign-in page in place of a download can cause this.",
-            "   “gas-properties” on “Unit 3/Gas Laws”"
+            "❌ SPH3U Section 1 was not built, because a science simulation that its pages use did not arrive as expected.",
+            "   Your school’s network may have sent its sign-in page in place of the download.",
+            "   Open any website in your browser. If a sign-in page appears, sign in. Then preview or deploy again.",
+            "      Simulation | Page",
+            "      gas-properties | Unit 3/Gas Laws"
           ]
         },
         {
@@ -40239,8 +40265,10 @@
             }
           ],
           "lines": [
-            "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
-            "   “gas-properties” on “Unit 3/Gas Laws”"
+            "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
+            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+            "      Simulation | Page",
+            "      gas-properties | Unit 3/Gas Laws"
           ]
         },
         {
@@ -40251,19 +40279,191 @@
           "reason": "notReady",
           "missing": [],
           "lines": [
-            "❌ SPH3U Section 1 was not built: science simulations that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu."
+            "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
+            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu."
+          ]
+        },
+        {
+          "name": "one sound, offline",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "flute",
+              "page": "Unit 1/Scales"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because a sound that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block plantoir.app and GitHub.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Sound | Page",
+            "      flute | Unit 1/Scales"
+          ]
+        },
+        {
+          "name": "two sounds on two pages, offline",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "flute",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "flute",
+              "page": "Unit 2/Rounds"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because 2 sounds that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block plantoir.app and GitHub.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Sound | Page",
+            "      flute | Unit 1/Scales",
+            "      acoustic grand piano | Unit 1/Scales",
+            "      flute | Unit 2/Rounds"
+          ]
+        },
+        {
+          "name": "twelve sounds in thirteen places, offline: ten rows and three more",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "offline",
+          "missing": [
+            {
+              "item": "flute",
+              "page": "Unit 1/Lesson"
+            },
+            {
+              "item": "flute",
+              "page": "Unit 2/Lesson"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 3/Lesson"
+            },
+            {
+              "item": "violin",
+              "page": "Unit 4/Lesson"
+            },
+            {
+              "item": "cello",
+              "page": "Unit 5/Lesson"
+            },
+            {
+              "item": "trumpet",
+              "page": "Unit 6/Lesson"
+            },
+            {
+              "item": "clarinet",
+              "page": "Unit 7/Lesson"
+            },
+            {
+              "item": "oboe",
+              "page": "Unit 8/Lesson"
+            },
+            {
+              "item": "bassoon",
+              "page": "Unit 9/Lesson"
+            },
+            {
+              "item": "tuba",
+              "page": "Unit 10/Lesson"
+            },
+            {
+              "item": "harmonica",
+              "page": "Unit 11/Lesson"
+            },
+            {
+              "item": "banjo",
+              "page": "Unit 12/Lesson"
+            },
+            {
+              "item": "marimba",
+              "page": "Unit 13/Lesson"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because 12 sounds that its pages use could not be downloaded.",
+            "   This computer may be offline, or your school’s network may block plantoir.app and GitHub.",
+            "   Connect to the internet, then preview or deploy again.",
+            "      Sound | Page",
+            "      flute | Unit 1/Lesson",
+            "      flute | Unit 2/Lesson",
+            "      acoustic grand piano | Unit 3/Lesson",
+            "      violin | Unit 4/Lesson",
+            "      cello | Unit 5/Lesson",
+            "      trumpet | Unit 6/Lesson",
+            "      clarinet | Unit 7/Lesson",
+            "      oboe | Unit 8/Lesson",
+            "      bassoon | Unit 9/Lesson",
+            "      tuba | Unit 10/Lesson",
+            "      and 3 more"
+          ]
+        },
+        {
+          "name": "two sounds that arrived as something else",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "damaged",
+          "missing": [
+            {
+              "item": "flute",
+              "page": "Unit 1/Scales"
+            },
+            {
+              "item": "acoustic grand piano",
+              "page": "Unit 1/Scales"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because 2 sounds that its pages use did not arrive as expected.",
+            "   Your school’s network may have sent its sign-in page in place of the download.",
+            "   Open any website in your browser. If a sign-in page appears, sign in. Then preview or deploy again.",
+            "      Sound | Page",
+            "      flute | Unit 1/Scales",
+            "      acoustic grand piano | Unit 1/Scales"
+          ]
+        },
+        {
+          "name": "the sounds could not be made ready",
+          "kind": "sounds",
+          "course": "AMU1O",
+          "section": 1,
+          "reason": "notReady",
+          "missing": [
+            {
+              "item": "flute",
+              "page": "Unit 1/Scales"
+            }
+          ],
+          "lines": [
+            "❌ AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.",
+            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+            "      Sound | Page",
+            "      flute | Unit 1/Scales"
           ]
         }
       ],
       "why": "Russell's ruling on #674, 2026-11-13: a build with no internet and a simulation not yet downloaded stops, naming the page and the simulation; no stand-in card. A damaged download stops too, because the alternative is the same site with the simulation missing; a captive portal's sign-in page answered in place of the file is the likeliest cause, and the sentence says so in plain words."
     },
-    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation. Done by #679 (scripts/music.py, KeptDownloadsReport.kindWords) as written here.",
+    "forTheMusicPiece": "#679 adds a kind `sounds` here (its one, several, column and source), downloads each sound through kept_downloads.Fetcher and keeps it with kept_downloads.Store(root_for(course_dir), \"sounds\").put(name, version, files, expected=<its pinned SHA-256s from toolchain.json>), reads it back with .get(name, version, expected=...), calls .prune(now) before its pass, as phet.prepare does, and when a sound is missing and cannot be downloaded answers the same stop (kept_downloads.stop_lines(\"sounds\", ...), then kept_downloads.marker_line). One more table gains the kind: each app's words for a kind (KeptDownloadsReport.kindWords on the Mac, its counterpart on Windows), since a test holds that table's keys to keptDownloads.kinds. Nothing else changes: not the folder, not the sweep exception, not the trail events, not the failure explanation. Done by #679 (scripts/music.py, KeptDownloadsReport.kindWords) as written here.",
     "knownLimits": [
       "A newer PhET version reaches a site only after a Roll Over or a restore from Archived (newYearLook), or once the kept one's folder under .downloaded is removed by hand.",
       "One copy serves the working folder, so a newer version one course's look brought in is what every other course's next build uses.",
       "A scheduled deploy that meets a simulation for the first time with no internet stops at its hour with nobody there: preview once after adding a simulation, before scheduling.",
-      "The kept copies belong to one working folder on one computer: the builds folder is named by a hash of the working folder's path. A working folder moved or renamed, copied to a new computer, or opened on the other platform starts with nothing kept, so its next build that shows a simulation needs the internet, or stops (implementation review, 2026-11-13). Help says to preview once with the internet after moving a working folder or changing computers.",
-      "The stop's first line after a fault in the pass itself (notReady) is followed by the same `Not downloaded yet:` in the apps' sentence (stop.explained), though the copy may be kept and only the site's own files could not be written."
+      "The kept copies belong to one working folder on one computer: the builds folder is named by a hash of the working folder's path. A working folder moved or renamed, copied to a new computer, or opened on the other platform starts with nothing kept, so its next build that shows a simulation needs the internet, or stops (implementation review, 2026-11-13). Help says to preview once with the internet after moving a working folder or changing computers."
     ]
   },
   "pastedFrames": {
@@ -41007,8 +41207,10 @@
             "expect": {
               "stop": "notReady",
               "lines": [
-                "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
-                "   “gas-properties” on “Unit 3/Gas Laws”",
+                "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
+                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "      Simulation | Page",
+                "      gas-properties | Unit 3/Gas Laws",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
               ]
             }
@@ -41022,8 +41224,10 @@
             "expect": {
               "stop": "notReady",
               "lines": [
-                "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
-                "   “gas-properties” on “Front page”",
+                "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
+                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "      Simulation | Page",
+                "      gas-properties | Front page",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
               ]
             }
@@ -41047,8 +41251,10 @@
             "expect": {
               "stop": "notReady",
               "lines": [
-                "❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.",
-                "   “gas-properties” on “Unit 3/Gas Laws”",
+                "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
+                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "      Simulation | Page",
+                "      gas-properties | Unit 3/Gas Laws",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
               ]
             }
