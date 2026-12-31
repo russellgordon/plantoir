@@ -112,7 +112,10 @@ struct UndoMenuWindows {
 /// window comes to the front, when a window closes, when a window's working
 /// folder changes, and when anything this copy is doing to courses begins
 /// or ends (a preview stopped, a deploy finished: #899 M2, the sweep of
-/// tree 31, item 2), seen through Observation, never by polling.
+/// tree 31, item 2), seen through Observation, never by polling; and when
+/// the Edit menu opens (#1240), so a greyed item left by an earlier look is
+/// never what the teacher goes on seeing: the last answer is drawn first,
+/// and the open menu again with the new one.
 ///
 /// Which list is read (#899 M2, ruling Round 24): each working folder has
 /// its own, and the menu reads the list of the front window's folder only,
@@ -236,7 +239,9 @@ final class UndoMenuState {
         return judged.shown(front: front)
     }
 
-    /// Every refresh point that arrives as a notification.
+    /// Every refresh point that arrives as a notification. A menu beginning
+    /// to track is the Edit menu opening (#1240); another menu opening asks
+    /// too, which does no harm.
     nonisolated static var refreshPoints: [Notification.Name] {
         return [
             UndoMenuReading.listChanged,
@@ -245,7 +250,8 @@ final class UndoMenuState {
             UndoMenuReading.folderDriveChanged,
             NSApplication.didBecomeActiveNotification,
             NSWindow.didBecomeMainNotification,
-            NSWindow.willCloseNotification
+            NSWindow.willCloseNotification,
+            NSMenu.didBeginTrackingNotification
         ]
     }
 

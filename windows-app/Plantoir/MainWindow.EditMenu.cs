@@ -27,7 +27,8 @@ namespace Plantoir;
 /// given back in this process (<see cref="EditMenuUndo.ListGivenBack"/>), by
 /// events and never a timer. The last answer is drawn when a menu opens
 /// (<see cref="MenuIsOpening"/>, WinUI's MenuBarItem having no Opening event),
-/// " (CODE)" decided then from this window.
+/// " (CODE)" decided then from this window; and as the Edit menu opens the
+/// list is judged again and the open menu drawn with the answer (#1240).
 ///
 /// <para>A text box in focus keeps its own undo: with a <c>TextBox</c> or
 /// <c>RichEditBox</c> the menus took the keyboard from, or focused when the key
@@ -131,6 +132,9 @@ public sealed partial class MainWindow
             _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
+        // #1240: the first item is Loaded each time this menu opens, whatever
+        // opened it (measured, BuildMenus): the list is judged again then.
+        _editUndoItem.Loaded += (_, _) => JudgeTheEditMenuAgain();
         JudgeTheEditMenuAgain();
     }
 
