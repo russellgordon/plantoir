@@ -121,6 +121,8 @@ The item is greyed, and a line under it says why:
 - **Netlify no longer has the earlier website.** The line says:
   {{say:shared-rules#undo.deployStep.words.undoGreyedTooOld}}
 
+For GitHub Pages, the item is also greyed when files of the earlier website that Plantoir kept on this {{machine}} are gone. To change that website, deploy the section again.
+
 Plantoir may also answer with a message after you choose the item:
 
 - **The place the website is kept did not answer.** Nothing in your course is changed, and the message ends:

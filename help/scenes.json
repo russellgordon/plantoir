@@ -1961,7 +1961,7 @@
   },
   "deploy-tokens-1": {
    "page": "deploy-tokens",
-   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages part and its Netlify part, each with a Token row and a status line",
+   "shows": "The Deploying pane of Plantoir's settings, with its Cloudflare Pages, Netlify, and GitHub Pages parts, each with a Token row and a status line",
    "labels": [
     "Status line",
     "Change Token\u2026",
@@ -1970,7 +1970,7 @@
    ],
    "expectText": [],
    "awaiting_capture": true,
-   "setup": "Test tokens saved for both services; the Cloudflare token made with an end date more than 30 days away",
+   "setup": "Test tokens saved for all three services; the Cloudflare token made with an end date more than 30 days away",
    "windows": null,
    "raw": false
   },

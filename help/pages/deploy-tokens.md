@@ -40,7 +40,7 @@ A token is what lets Plantoir deploy to your Netlify, Cloudflare, or GitHub acco
 2. Choose {{menu:settings}} and open the {{control:plantoirSettingsDeployingPane}} pane.
 
 {{picture:deploy-tokens-1}}
-alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages part and the Netlify part each have a Token row and a status line.
+alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages, Netlify, and GitHub Pages parts each have a Token row and a status line.
 
 The pane has three parts: {{control:deployToCloudflarePages}}, {{control:deployTokensNetlifySection}}, and {{control:deployToGitHubPages}}. Each has a row named {{control:deployTokensTokenRow}}.
 
@@ -102,7 +102,7 @@ alt: The question asked when a new token cannot reach some class websites, with 
 - **{{control:deployTokensUseTheNewToken}}** saves the new token anyway. Choose it only when you mean those sections to go to new websites, for example because the old ones were deleted on purpose.
 {{/windows}}
 
-This is not so for GitHub Pages. A section already deployed there cannot be deployed with a token from another account.
+On GitHub Pages, {{control:deployTokensUseTheNewToken}} does not move a section to a new website. A section already deployed there cannot be deployed with a token from another account.
 
 ## A website that could not be checked
 

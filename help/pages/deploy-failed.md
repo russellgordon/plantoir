@@ -40,7 +40,7 @@ Plantoir turns a failure it recognises into one sentence. Find yours here.
   {{say:app-rules#failureExplanations.cases[17].expect ~ Your computer couldn't reach the}}
 - Netlify asks you to wait. The time it names can differ:
   {{say:app-rules#failureExplanations.cases[12].expect ~ Netlify is limiting how often websites can be deployed right now. Try deploying again in about a minute.}}
-- Plantoir could not reach Cloudflare to check the token. There is a sentence like it for Netlify:
+- Plantoir could not reach Cloudflare to check the token. There is a sentence like it for Netlify and one for GitHub:
   {{say:app-rules#failureExplanations.cases[21].expect ~ Plantoir could not reach Cloudflare}}
 - The service refused your saved token while the deploy was starting. The sentence says that Plantoir needs your token to deploy, and to add it in Settings. See the part on a refused token, below.
 - Your Cloudflare account has no room for another website. The sentence names the section and says it was not deployed. Each section uses one website every year. On Cloudflare, delete a website you no longer need, such as one from an earlier year, then deploy again. {{menu:editUndo}} in Plantoir cannot bring a deleted website back. Do not delete one that a class still uses. The deleted website's address stops working.
