@@ -148,7 +148,7 @@ Deploy is greyed until the scheduled deploy has finished.
 Plantoir says nothing about this beforehand, or while the deploy runs.
 {{/windows}}
 
-Afterwards, if the deploy took ten seconds or more longer, the sentence in the section's window says so at its end. For example:
+Afterwards, if the deploy went out and took ten seconds or more longer, the sentence in the section's window says so at its end. For example:
 
 {{say:shared-rules#firstScheduledDeployAfterAnUpdate.wording.afterwards ; time = 14 seconds}}
 
@@ -196,7 +196,7 @@ The assistant can change the time in one step. Ask it to schedule a section that
 
 {{mac}}
 - **A sentence takes the place of the plan, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
-- **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
+- **The scheduled deploy stopped, and said it needed an answer nobody was there to give.** A deploy that runs on its own cannot ask for anything. The answer it needed may be a token. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
 - **No notification came.** Notifications for Plantoir are turned off in macOS. The section's window still says how the deploy went.
 - **The line above the section's website says** {{say:shared-rules#firstScheduledDeployAfterAnUpdate.wording.couldNotFinish}} Check that this {{machine}} is online, then press {{say:shared-rules#firstScheduledDeployAfterAnUpdate.wording.tryAgainButton}}. The scheduled deploy still runs at its time.
 - **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
@@ -205,7 +205,7 @@ The assistant can change the time in one step. Ask it to schedule a section that
 
 {{windows}}
 - **A sentence shows under the time, and {{control:scheduleButton}} is greyed.** The text says why the deploy cannot be scheduled. The time may have passed, or a folder may need attention. Your account or token for the service may be missing from Plantoir's settings. Or the section may never have been deployed to that place.
-- **The scheduled deploy did not run, and said a token was the reason.** A deploy that runs on its own cannot ask for anything. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
+- **The scheduled deploy stopped, and said it needed an answer nobody was there to give.** A deploy that runs on its own cannot ask for anything. The answer it needed may be a token. Add or change the token in Plantoir's settings, then deploy. See [See, change or remove a deploy token](page:deploy-tokens).
 - **No notification came.** Notifications for Plantoir are turned off in Windows' own settings. The section's window still says how the deploy went.
 - **{{menu:scheduleDeploy}} is greyed.** The section already has a deploy scheduled. To move it, choose {{menu:changeDeployTime}} and pick the new time.
 - **{{menu:scheduleDeploy}} is greyed and the section has no clock beside it.** The course is kept for reference. Such a course is never deployed, and the menu that opens on a right-click does not offer the command.

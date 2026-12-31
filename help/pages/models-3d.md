@@ -122,7 +122,7 @@ When the model cannot be shown, the page shows the block's lines, and no button.
 | {{say:shared-rules#modelFences.words.reasons.emptyModel.name}} | The program that made the file saved an empty design. | {{say:shared-rules#modelFences.words.reasons.emptyModel.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.pointsOutside.name}} | A GLB that was saved in several pieces, and needs files that are not inside it. | {{say:shared-rules#modelFences.words.reasons.pointsOutside.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.packed.name}} | The file is compressed in a way the website cannot open. | {{say:shared-rules#modelFences.words.reasons.packed.whatToDo}} |
-| {{say:shared-rules#modelFences.words.reasons.nothingToShow.name}} | The block has no `file` line. | {{say:shared-rules#modelFences.words.reasons.nothingToShow.whatToDo}} |
+| {{say:shared-rules#modelFences.words.reasons.nothingToShow.name}} | The block does not name a model. | {{say:shared-rules#modelFences.words.reasons.nothingToShow.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.viewerMissing.name}} | {{say:shared-rules#modelFences.words.reasons.viewerMissing.likelyCause}} | {{say:shared-rules#modelFences.words.reasons.viewerMissing.whatToDo}} |
 
 When the model opens, but not as you asked, one of the settings could not be used. The model opens as if you had left that setting out. The row is one of these:

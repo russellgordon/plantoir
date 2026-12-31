@@ -78,8 +78,8 @@ The link {{control:progressViewWhyMightThisTakeAWhileLink}} is in the window whe
 {{/mac}}
 
 {{windows}}
-- **The first preview on a {{machine}}.** Nothing is got ready beforehand, so the wait comes when you first press Preview.
-- **After an update.** The first time Plantoir opens after an update, it copies what it needs into your working folder. A notice says so, and Preview and Deploy are greyed until the copy is done. That can take a minute or two.
+- **The first preview on a {{machine}}.** Plantoir does not start this work ahead of time on a PC, so the wait comes when you first press Preview.
+- **After an update.** The first time Plantoir opens after an update, it copies what it needs into your working folder. A notice says so, and Preview and Deploy are greyed until the copy is done. That usually takes less than a minute.
 {{/windows}}
 
 - **A course with Swift programs students can run.** The first time, Plantoir downloads what it needs to make them. The download is large. It takes a few minutes and needs the internet. See [Code students can run](page:code).

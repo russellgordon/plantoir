@@ -190,8 +190,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `netlify` | Choose Netlify for the course | Read the row named Account | ruling 154, batch/win-3d-5 | 7 |
 | `netlify` | Deploy for the first time | The questions always come in | batch/win-3d-5: no token question at a deploy | 7 |
 | `netlify` | If it does not work | Deploy is greyed. A banner | batch/win-3d-5 | 7 |
-| `schedule-deploy` | If it does not work | A sentence takes the place | batch/win-3d-5: a missing account or token refuses the schedule | 7 |
-| `schedule-deploy` | If it does not work | The scheduled deploy did not | batch/win-3d-5: a deploy that runs by itself stops with its own sentence | 7 |
 | `share-plan` | Before you start | Your Cloudflare Account ID. Choose |  | 4 |
 
 ## #1154
