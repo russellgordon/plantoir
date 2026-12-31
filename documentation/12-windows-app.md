@@ -17638,6 +17638,9 @@ contents page) does not arrive under a dialog ("Accelerators under a dialog").
 - **No label is cut for it.** It takes 44 from the others, and "Remember These
   Dates" already filled its button: in every dialog with Help the buttons'
   labels wrap onto a second line (`ChangeLeftPartWayDialog.WordsWhole`).
+  That line is height the dialog's body no longer has: `DialogScroller` counts
+  the title and the button row as they are laid out, not a fixed 170 epx, or
+  Class Dates at 900 × 600 loses the end of "Replaces" (#1234).
 - **No page of Help is on the web.** `DialogHelpPagesTests` allows the app
   three addresses of plantoir.app: About's link (written twice) and the feed.
 
