@@ -537,7 +537,30 @@ class PrepareTests(Scratch):
         self.assertEqual(outcome["stop"]["reason"], "damaged")
         self.assertFalse(self.site_folder().exists())
 
-    def test_a_place_that_does_not_answer_is_asked_last_for_the_next_sound(self):
+    def test_a_place_that_does_not_answer_beside_copies_that_lack_the_file_is_offline(self):
+        # A school's filter on the first address while no copy is hosted:
+        # nothing arrived, so the stop never says something arrived wrong,
+        # and the silent place is waited for once, not once a sound.
+        places = self.places("busy", "notFound", "notFound")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["stop"]["reason"], "offline")
+        self.assertEqual([one["item"] for one in outcome["stop"]["missing"]], ["flute", "violin"])
+        self.assertEqual([len(place.asked) for place in places], [1, 1, 1])
+
+    def test_a_silent_place_is_waited_for_once_even_when_another_sends_a_wrong_file(self):
+        places = self.places("busy", "wrongFile", "notFound")
+        outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
+                                   page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])
+        self.assertEqual(outcome["stop"]["reason"], "damaged")
+        self.assertEqual(len(places[0].asked), 1)
+
+    def test_every_place_answering_without_the_file_is_not_offline(self):
+        self.places("notFound", "notFound", "notFound")
+        outcome, _ = self.prepare([page("```abc\n" + SCALE + "```\n")])
+        self.assertEqual(outcome["stop"]["reason"], "damaged")
+
+    def test_a_place_that_does_not_answer_is_not_asked_for_the_next_sound(self):
         first, second = self.places("busy", "answers")
         outcome, _ = self.prepare([page("```abc\n% sound: flute\n" + SCALE + "```\n"),
                                    page("```abc\n% sound: violin\n" + SCALE + "```\n", place="Unit 2/Rhythm")])

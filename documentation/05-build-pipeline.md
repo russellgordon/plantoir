@@ -4625,8 +4625,8 @@ download one stops, by #674's pattern. The contract is
    differ, a press would ask for a sound the site does not carry. Every line
    of the staff plays the one sound. A tune whose `% sound:` is named plays
    its rhythm in that sound too; `% sound V:2:` gives the rhythm its own.
-   A voice that changes to the clef part of the way through stays on the drum
-   kit and is drawn with no Play button (`music.can_play`).
+   A voice with no sound named that changes to the clef part of the way through
+   stays on the drum kit and is drawn with no Play button (`music.can_play`).
    Rejected: writing `%%MIDI program 115` into the text, as `% sound:` does,
    which needs Python to read which voice has which clef and cannot serve
    voices named inside a line (`[V:2]`); abcjs's drum kit; and changing the
@@ -4662,9 +4662,13 @@ download one stops, by #674's pattern. The contract is
    refused unless its SHA-256 is the pin's, kept as it arrived in
    `.downloaded/sounds/<name>/<commit>/`, checked against the pin at every
    use, and decoded into `static/abcjs/sounds/<name>-mp3/<note>.mp3` as the
-   site is written. A place that does not answer is asked last for the next
-   sound, and once none answers the rest are not asked for, so a computer with
-   no internet does not wait 30 seconds, three times, for every sound. A sound not kept that cannot be downloaded STOPS the
+   site is written. A place that does not answer is not asked again in
+   that build, and after a sound that stops as `offline` the rest are not asked
+   for, so an address that cannot be reached costs one wait of 30 seconds, not
+   one for every sound. The stop is `damaged` only when a wrong file arrived,
+   or when every place answered that it has no such file; a place that could not
+   be reached beside copies that lack the file is `offline`, because nothing
+   arrived. A sound not kept that cannot be downloaded STOPS the
    build before Quartz runs (`keptDownloads.stop`, kind `sounds`, the sound
    in plain words on each page), and a fault in the pass itself stops it
    when a page has a tune with Play (`musicFences.stop.passFails`), so no

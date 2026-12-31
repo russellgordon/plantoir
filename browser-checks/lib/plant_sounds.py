@@ -80,11 +80,12 @@ def fetch() -> int:
     pin = _pin()
     fetcher = kept_downloads.Fetcher(music.rules("download", "hosts"))
     places = list(pin["bases"])
+    silent = []
     folder = cache_folder()
     folder.mkdir(parents=True, exist_ok=True)
     for name in FIXTURE["sounds"]:
         wanted = pin["files"][name]
-        found = music.sound_file_from(wanted, places, fetcher)
+        found = music.sound_file_from(wanted, places, silent, fetcher)
         if not found["ok"] and found["reason"] == "damaged":
             print(f"plant_sounds: no place has {name} as the pinned file (SHA-256 {wanted['sha256'][:12]}...); nothing kept")
             return 1

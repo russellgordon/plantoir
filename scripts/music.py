@@ -578,39 +578,38 @@ def _sound_file(name: str, pin: dict) -> dict:
     return entry
 
 
-def sound_file_from(wanted: dict, places: list, fetcher) -> dict:
+def sound_file_from(wanted: dict, places: list, silent: list, fetcher) -> dict:
     """One sound's file from the first of `places` that has it
     (musicFences.download.sources, ruling 305.9): {"ok": True, "data", "url"},
     or {"ok": False, "reason": offline | damaged} when none has. A place that
-    does not answer goes to the end of `places`, so the next sound asks the
-    others first."""
-    reason = "offline"
+    does not answer is moved from `places` to `silent`, so it is waited for
+    once in a build and not once a sound."""
+    wrong_file = False
     for place in list(places):
         url = place.rstrip("/") + "/" + wanted["file"]
         try:
             data = fetcher.get(url)
         except kept_downloads.DownloadFailed as failed:
-            if failed.reason == "notFound":
-                # A pinned file a place does not have is that place being
-                # wrong, never a misspelt name (those never reach here).
-                reason = "damaged"
-            else:
+            if failed.reason != "notFound":
                 places.remove(place)
-                places.append(place)
+                silent.append(place)
             continue
         if kept_downloads.sha256_of(data) != wanted["sha256"]:
-            reason = "damaged"
+            wrong_file = True
             continue
         return {"ok": True, "data": data, "url": url}
-    return {"ok": False, "reason": reason}
+    # `damaged` tells the teacher that what arrived was wrong. When nothing
+    # arrived and a place could not be reached, that is what is said, even if
+    # another place answered that it has no such file.
+    return {"ok": False, "reason": "damaged" if wrong_file or not silent else "offline"}
 
 
-def _download_sound(name: str, pin: dict, places: list, fetcher, store) -> dict:
+def _download_sound(name: str, pin: dict, places: list, silent: list, fetcher, store) -> dict:
     """One sound downloaded, its SHA-256 checked against the pin, and kept.
     Answers {"ok": True, "entry", "bytes"} or {"ok": False, "reason":
     offline | damaged | notKept, "data"?}."""
     wanted = _sound_file(name, pin)
-    found = sound_file_from(wanted, places, fetcher)
+    found = sound_file_from(wanted, places, silent, fetcher)
     if not found["ok"]:
         return found
     data, url = found["data"], found["url"]
@@ -868,6 +867,7 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
     stop_reason = None
     the_fetcher = fetcher
     places = list(pin["bases"])
+    silent = []
     nowhere_answers = False
     for name in needed:
         wanted = _sound_file(name, pin)
@@ -881,7 +881,7 @@ def prepare(pages: list, output_dir, kept_root, course="", section=None, fetcher
             if nowhere_answers:
                 answer = {"ok": False, "reason": "offline"}
             else:
-                answer = _download_sound(name, pin, places, the_fetcher, store)
+                answer = _download_sound(name, pin, places, silent, the_fetcher, store)
             if answer["ok"]:
                 entry = answer["entry"]
                 fresh = True

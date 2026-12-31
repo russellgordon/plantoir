@@ -77,7 +77,7 @@ The settings go at the very top of the block, before the `X:` line. Every one of
 | Setting | What it does |
 |---|---|
 | `% alt:` | What a screen reader says in place of the notation. Without it, the title, key and time signature are said. |
-| `% sound: flute` | The sound the tune plays in. Without it, the tune plays on a piano. |
+| `% sound: flute` | The sound the tune plays in. Without it, a melody plays on a piano and a rhythm on a wood block. |
 | `% sound V:2: cello` | The sound of one voice, in a tune that has `V:` lines |
 | `% chords: piano` | The sound of the chord symbols. Without it, they play in the tune's own sound. |
 | `% play: no` | Shows the notation with no Play button |
@@ -101,7 +101,7 @@ B B B B | B2 B2 |]
 
 - **To choose another sound**, name it as you would for a melody, such as `% sound: taiko drum`.
 - **Every line of the staff plays the one sound.** A part for bass drum, snare and cymbal is heard as one instrument.
-- **For a rhythm under a melody**, `% sound:` names the sound of both. To give each its own, use `% sound V:1:` and `% sound V:2:`.
+- **For a rhythm under a melody**, `% sound:` names the sound of both. To give each its own, use `% sound V:1:` and `% sound V:2:`. Put each `V:` line on a line of its own. A voice written as `[V:2]` within a line of notes ignores the sound named for it.
 
 ## The first preview downloads the sound
 
@@ -135,9 +135,9 @@ A tune works in the question, above the choices, and in the explanation. It is r
 
 Look for a row of the kind {{control:problemsTabKindMusic}} on the section's {{control:problemsTab}} tab. It names the page, the tune and the line. See [The Problems tab](page:problems).
 
-- **The tune plays on a piano, not the sound you named.** The name is misspelt. The row gives the closest names, when there are any.
+- **The tune plays on a piano or a wood block, not the sound you named.** The name is misspelt. The row gives the closest names, when there are any.
 - **Part of the tune is missing.** A line in the block has two percent signs together, as tunes copied from other websites often do. The website reads two percent signs as the start or end of a hidden note. Take that line out, and name the sound with `% sound:`.
 - **The notes are too small to read.** A long stretch has no bar line, so the website could not break it. Add bar lines, typed as `|`.
 - **The page shows the block's lines as you typed them.** The tune could not be drawn.
-- **There is no Play button.** The block says `% play: no`, or a voice changes to a percussion clef part of the way through the tune. Write that rhythm in a block of its own.
+- **There is no Play button.** The block says `% play: no`, or a voice with no sound named changes to a percussion clef part of the way through the tune. Name its sound, or write that rhythm in a block of its own.
 - **The preview stopped and Plantoir says the section was not built.** A sound has not been downloaded yet. Connect to the internet and preview again. A school network can send its sign-in page in place of the download, so sign in to the network first.
