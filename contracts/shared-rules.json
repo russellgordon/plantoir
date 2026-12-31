@@ -43085,11 +43085,9 @@
       "engineRule": "The engine's own folder carries COEP too, every file in it: Chrome checks the worker script, and Safari also every module the worker imports (#583 gotcha 2, measured: COEP on the two worker files alone failed in Safari, and none on the engine failed in Chrome). It costs nothing on a page that is not isolated (measured in both browsers). Written only for an engine the site carries; static/swift-wasm/ is fetched by the worker from the same site and needs nothing.",
       "notLive": "Read from the BUILT page (public/<page>.html), outside scripts' and styles' text and comments, tag and attribute names in any case: any iframe, frame, embed or object, from any site (reason `frame`); a cross-origin `src` on video, or on a source without srcset (`frame`); a cross-origin img src or srcset, source srcset, video poster, input type=image src or SVG image href (`picture`); a cross-origin audio or track src, script src, link href whose rel holds stylesheet, preload or modulepreload, or url(...) in a style attribute or a <style> (`other`). Several: frame, then picture, then other is named. CROSS-ORIGIN means an absolute http(s) URL, or a protocol-relative //host one, whose host is not exactly one of allowedHosts; relative, data: and blob: URLs are the site's own. Preconnect, dns-prefetch, alternate and icon links fetch nothing that COEP blocks and are not read.",
       "allowedHosts": [
-        "cdnjs.cloudflare.com",
-        "fonts.googleapis.com",
-        "fonts.gstatic.com"
+        "cdnjs.cloudflare.com"
       ],
-      "allowedRule": "They send Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and load under require-corp (measured in both browsers): Quartz's own Google Fonts stylesheet and faces, and cdnjs, for a picture or a script a teacher's page names there (twemoji). No page of Plantoir's own asks cdnjs for anything since #566; the host stays so that such a page keeps running live.",
+      "allowedRule": "It sends Cross-Origin-Resource-Policy: cross-origin (curl, 2026-10-17) and loads under require-corp (measured in both browsers). cdnjs stays for a picture or a script a teacher's page names there (twemoji), so that such a page keeps running live: no page of Plantoir's own asks another website for anything since #566, its fonts (siteFonts) and Mermaid being the site's own files, and Google's two font hosts left this list with them.",
       "markers": {
         "begin": "# Plantoir: lets runnable code ask for input while it runs. Rewritten on every publish; edit the lines outside this block, not these.",
         "end": "# Plantoir: end of the runnable-code block."
@@ -43248,28 +43246,34 @@
       ],
       "spa": "Quartz's router (spa.inline.ts, patched with the marker PLANTOIR-ISOLATION-NAV) loads a page WHOLE when the fetched page's Cross-Origin-Embedder-Policy (require-corp or not) disagrees with this document's crossOriginIsolated. A document's isolation is fixed when it is made, so morphing a runner page in from a plain page would leave it not isolated, and morphing a plain page in from a runner page would carry COEP to it and block its frames. Back and forward take the same path (location.assign to the address already shown replaces it and adds no history entry - review). Where no host sends the headers (a folder publish) it never fires. Cost: one load, from cache, only when crossing.",
       "cases": [
-        {"name": "a block that reads input beside a PhET simulation's card (#674)", "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div><figure class=\"pl-figure pl-phet\" data-phet-key=\"k1\" data-phet=\"{&quot;sim&quot;:&quot;gas-properties&quot;}\"><div class=\"pl-phet-card\"><img class=\"pl-phet-picture\" src=\"../static/phet/gas-properties/screenshot.png\" alt=\"\"/><button type=\"button\" class=\"pl-phet-open\">Open the simulation (about 1 MB)</button></div><p class=\"pl-phet-attribution\">Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\" rel=\"license\">CC BY-NC 4.0</a> (<a href=\"https://phet.colorado.edu\">https://phet.colorado.edu</a>).</p></figure>", "verdict": "live", "readsInput": true, "why": "The card is a picture of the site's own and a button; its frame is made only by a tap, from static/phet/ on the same site, which carries COEP too (engineFolders), so the page is still isolated and the simulation still opens (phetFences.isolation)."},
+        {"name": "a block that reads input beside a PhET simulation's card (#674)", "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div><figure class=\"pl-figure pl-phet\" data-phet-key=\"k1\" data-phet=\"{&quot;sim&quot;:&quot;gas-properties&quot;}\"><div class=\"pl-phet-card\"><img class=\"pl-phet-picture\" src=\"../static/phet/gas-properties/screenshot.png\" alt=\"\"/><button type=\"button\" class=\"pl-phet-open\">Open the simulation (about 1 MB)</button></div><p class=\"pl-phet-attribution\">Simulation by PhET Interactive Simulations, University of Colorado Boulder, licensed under <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\" rel=\"license\">CC BY-NC 4.0</a> (<a href=\"https://phet.colorado.edu\">https://phet.colorado.edu</a>).</p></figure>", "verdict": "live", "readsInput": true, "why": "The card is a picture of the site's own and a button; its frame is made only by a tap, from static/phet/ on the same site, which carries COEP too (engineFolders), so the page is still isolated and the simulation still opens (phetFences.isolation)."},
         {
           "name": "a page with no runnable block",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><p>Loops</p>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><p>Loops</p>",
           "verdict": "none",
           "readsInput": false
         },
         {
           "name": "Quartz's own head and a block a student can edit",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"edit\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"edit\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
           "verdict": "live",
           "readsInput": false
         },
         {
           "name": "a block that reads input",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"input()\"><pre><code>input()</code></pre></div>",
           "verdict": "live",
           "readsInput": true
         },
         {
+          "name": "a page's own link to Google's fonts, which a site no longer has (#566)",
+          "html": "<head><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Inter\"/></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-py-1\" data-runner-flags data-runner-language=\"python\" data-runner-runtime=\"pyodide\" data-runner-engine=\"pyodide\" data-runner-asks=\"input\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "verdict": "other",
+          "readsInput": true
+        },
+        {
           "name": "a Swift block that cannot ask",
-          "html": "<head><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM Plex Mono:wght@400;600&amp;display=swap\"/><link rel=\"preconnect\" href=\"https://cdnjs.cloudflare.com\" crossorigin=\"anonymous\"/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-swift-1\" data-runner-flags data-runner-language=\"swift\" data-runner-runtime=\"swift-wasm\" data-runner-engine=\"swift\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
+          "html": "<head><link rel=\"stylesheet\" href=\"../static/fonts/fonts.css\" spa-preserve/><link rel=\"icon\" href=\"../static/favicon.ico\" sizes=\"32x32\"/><link href=\"../index.css\" rel=\"stylesheet\" type=\"text/css\" spa-preserve/><script src=\"../prescript.js\" type=\"application/javascript\" spa-preserve></script><link rel=\"stylesheet\" href=\"../static/katex/katex.min.css\" spa-preserve/><link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS Feed\" href=\"https://ics3u-s1-2026-testing.netlify.app/index.xml\"/><script src=\"../postscript.js\" type=\"module\"></script></head><div class=\"plantoir-runner\" data-runner-id=\"Units/Loops-swift-1\" data-runner-flags data-runner-language=\"swift\" data-runner-runtime=\"swift-wasm\" data-runner-engine=\"swift\" data-original=\"print(1)\"><pre><code>print(1)</code></pre></div>",
           "verdict": "none",
           "readsInput": false
         },
@@ -56125,9 +56129,134 @@
       "baseGuide": "\\begin{document}\n\\catrow{K}{1}{Knowledge and Understanding}{A}{\\pid{A1}}\n\\catrow{T}{2}{Thinking}{B}{\\pid{B1.1}--\\pid{B1.2}}\n\\totalrow{3}\n\\end{document}\n"
     }
   },
+  "siteFonts": {
+    "note": "#566 (the owner, 2026-11-13 and ruling 313.22, 2026-12-30). A class website serves its own fonts: no page, stylesheet or script of a built site asks fonts.googleapis.com or fonts.gstatic.com for anything. Built by scripts/site_fonts.py on every build of either platform, linked by patches/Head.tsx, tested by scripts/test_site_fonts.py (Windows' PythonToolchainTests runs it too) and, on real pages in two engines, by browser-checks/rendered_features.mjs (own host and fonts rows). documentation/05-build-pipeline.md -> 'A site serves its own fonts (#566)'. No trail event: the words are build lines in the console, like the card's.",
+    "rule": "The section's three fonts are read from its own quartz.config.ts (typography header, body, code), which is what the page's font variables are made from. Each name, with the spaces at either end taken off: a stack (a comma), an empty name or one of `deviceFamilies` (any capitals) needs no file; one of `carried`, exactly as written, comes from support/webfonts/; any other name is downloaded from Google Fonts by the build, once, kept in `cacheFolder` beside the course's built sites and shared by its sections, and put in the site from there. Every build writes static/fonts/fonts.css (empty when all three are the device's own) with each font's faces and licence in a folder beside it, addresses relative to the stylesheet, and removes what an earlier choice left.",
+    "faces": "A face is the @font-face block Google's own stylesheet gives for the request Quartz made in that role (header 400 and 700; body 400 and 600, upright and italic; code 400 and 600), with only its address changed: the same family, weight, style, display and unicode-range as before #566. The files are the ones Google serves to Windows, which keep the hinting Windows draws small text with; a Mac, an iPad and a Chromebook ignore it. Each is named by the first 20 digits of its own SHA-256 and checked against its name before a site carries it.",
+    "carriedWhy": "The 18 fonts of socialCardFonts.fonts, which both apps and setup.sh offer, and Quartz's own two defaults, which a course whose settings name no fonts is set in.",
+    "cacheFolder": ".font-cache",
+    "stylesheet": "static/fonts/fonts.css",
+    "carried": [
+      "Archivo",
+      "Fira Code",
+      "IBM Plex Mono",
+      "Inconsolata",
+      "Inter",
+      "JetBrains Mono",
+      "Lora",
+      "Merriweather",
+      "Montserrat",
+      "Noto Sans",
+      "Playfair Display",
+      "Poppins",
+      "Raleway",
+      "Roboto",
+      "Schibsted Grotesk",
+      "Source Code Pro",
+      "Source Sans 3",
+      "Source Sans Pro",
+      "Source Serif 4",
+      "Ubuntu Mono"
+    ],
+    "deviceFamilies": [
+      "-apple-system",
+      "arial",
+      "consolas",
+      "courier",
+      "courier new",
+      "georgia",
+      "helvetica",
+      "helvetica neue",
+      "menlo",
+      "monaco",
+      "monospace",
+      "sans-serif",
+      "serif",
+      "sf mono",
+      "system-ui",
+      "times",
+      "times new roman",
+      "ui-monospace",
+      "verdana"
+    ],
+    "words": {
+      "downloaded": "ℹ️ Downloaded the font “{font}” and put it in this website.",
+      "notDownloaded": "⚠️ The font “{font}” could not be downloaded, so this website uses each device's own font until it is next built with an internet connection.",
+      "noSuchFont": "⚠️ Google Fonts has no font called “{font}”, so this website uses each device's own font instead.",
+      "missing": "⚠️ This copy of Plantoir is missing the font “{font}”, so this website uses each device's own font instead."
+    },
+    "cases": [
+      {
+        "name": "the wizard's defaults: only the code font has files",
+        "typography": {
+          "header": "Helvetica, Arial",
+          "body": "Helvetica, Arial",
+          "code": "IBM Plex Mono"
+        },
+        "carries": [
+          "IBM Plex Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "a pairing Plantoir offers",
+        "typography": {
+          "header": "Playfair Display",
+          "body": "Source Sans 3",
+          "code": "JetBrains Mono"
+        },
+        "carries": [
+          "Playfair Display",
+          "Source Sans 3",
+          "JetBrains Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "fonts of the device's own, in any capitals",
+        "typography": {
+          "header": "georgia",
+          "body": "Verdana",
+          "code": "Menlo"
+        },
+        "carries": [],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "Quartz's own defaults",
+        "typography": {
+          "header": "Schibsted Grotesk",
+          "body": "Source Sans Pro",
+          "code": "IBM Plex Mono"
+        },
+        "carries": [
+          "Schibsted Grotesk",
+          "Source Sans Pro",
+          "IBM Plex Mono"
+        ],
+        "asksGoogleAtBuild": []
+      },
+      {
+        "name": "a font a teacher typed",
+        "typography": {
+          "header": " DM Sans ",
+          "body": "Inter",
+          "code": "Fira Code"
+        },
+        "carries": [
+          "DM Sans",
+          "Inter",
+          "Fira Code"
+        ],
+        "asksGoogleAtBuild": [
+          "DM Sans"
+        ]
+      }
+    ]
+  },
   "socialCardFonts": {
     "note": "#766 (Russell, 2026-11-12). Which font names from a course's settings the social sharing card may open. Read by scripts/social_card.py on every build, and run by scripts/test_social_card_fonts.py, which Windows' PythonToolchainTests runs too, so both platforms test the build's own rule. documentation/05-build-pipeline.md -> 'The social sharing card opens only Plantoir's own fonts (#766)'. No trail event: the sentence is a build line in the console, like the card's other build lines.",
-    "rule": "The card's header and body fonts are read from fonts.sections.<sN>, else fonts.default, in course_config.json. A name is used only when, with the spaces at either end taken off, it is a key of `fonts`, exactly as written there (case and inner spaces included), and then only that entry's file in support/fonts/ is opened. No two keys differ only by case. A name in `silentNames` uses `fallbackFile` and says nothing. Any other value (a font Plantoir does not offer, a misspelling, an absolute path, a name with a separator or .., a value that is not text) is never joined into a path: the card uses `fallbackFile`, and the build prints wording.unknownFontName once per distinct value, header first, with {name} as `shownName` says (of the trimmed value). The card never fails the build over a name. Courses made at the command line can carry any name: setup.sh's font menu offers a custom pair (option 8) whose fonts the website loads from Google Fonts and the card cannot draw, so such a course is told on each build, and setup.sh says so when the pair is chosen.",
+    "rule": "The card's header and body fonts are read from fonts.sections.<sN>, else fonts.default, in course_config.json. A name is used only when, with the spaces at either end taken off, it is a key of `fonts`, exactly as written there (case and inner spaces included), and then only that entry's file in support/fonts/ is opened. No two keys differ only by case. A name in `silentNames` uses `fallbackFile` and says nothing. Any other value (a font Plantoir does not offer, a misspelling, an absolute path, a name with a separator or .., a value that is not text) is never joined into a path: the card uses `fallbackFile`, and the build prints wording.unknownFontName once per distinct value, header first, with {name} as `shownName` says (of the trimmed value). The card never fails the build over a name. Courses made at the command line can carry any name: setup.sh's font menu offers a custom pair (option 8) whose fonts the website carries (siteFonts) and the card cannot draw, so such a course is told on each build, and setup.sh says so when the pair is chosen.",
     "why": "Pillow 12.3.0's FreeType decodes WOFF2 fonts with Brotli 1.2.0, which CVE-2026-111497 affects, and no Pillow release carries a fixed Brotli yet (toolchain.json -> pins -> pillow). FreeType picks a font's format from its bytes, not its file name, and before #766 the card joined the name onto support/fonts/ unchecked: an absolute path or a ../ name could hand the decoder any file on the machine, and a course_config.json is not always the teacher's own (Import Courses for Reference, a restored archive). With the allowlist the decoder reads only the TrueType files listed here. Rejected: checking the joined path stays inside support/fonts/ (it still opens any file a later edit puts there, and says nothing to the teacher); matching case-insensitively or without spaces (neither app writes those forms, and one exact list is the one both apps' catalogs are pinned to).",
     "fallbackFile": "Inter.ttf",
     "silentNames": [
