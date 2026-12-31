@@ -119,6 +119,23 @@ public sealed class WebsiteCheckSourceTests
         Assert.Contains("core.DownloadStarting += (_, asked) => { asked.Cancel = true;", made);
     }
 
+    /// <summary>
+    /// What earlier checks left is removed on the first use of the browser in a
+    /// session: before it is made, off the interface thread, and in the one folder
+    /// the browser is given.
+    /// </summary>
+    [Fact]
+    public void WhatEarlierChecksLeftIsRemovedBeforeTheBrowserIsMade()
+    {
+        string make = Body(Source("Views", "PreviewBrowserEnvironment.cs"), "private static async Task<CoreWebView2Environment> MakeAsync(");
+        int removed = make.IndexOf("await Task.Run(() => WebsiteCheckProfiles.RemoveLeftovers(AppDataRoot.PreviewBrowserData));", StringComparison.Ordinal);
+        int made = make.IndexOf("CoreWebView2Environment.CreateWithOptionsAsync(", StringComparison.Ordinal);
+        Assert.True(removed > 0 && removed < made, "removed before the browser's environment is made");
+        string program = Source("Program.cs");
+        Assert.Contains("string webView2Dir = Plantoir.Core.Models.AppDataRoot.PreviewBrowserData;", program);
+        Assert.Contains("Environment.SetEnvironmentVariable(\"WEBVIEW2_USER_DATA_FOLDER\", webView2Dir);", program);
+    }
+
     /// <summary>Every view of a try is made in the profile that <see cref="WebsiteCheckProfiles"/> named for it, and in no other.</summary>
     [Fact]
     public void EachTryIsInTheProfileNamedForIt()
@@ -126,6 +143,7 @@ public sealed class WebsiteCheckSourceTests
         string browser = Source("Views", "WebsiteCheckBrowser.cs");
         Assert.Contains("string profile = WebsiteCheckProfiles.Take();", Body(browser, "public async Task<IWebsiteCheckPages?> OpenAsync("));
         Assert.Contains("options.ProfileName = profile;", Body(browser, "private async Task<CoreWebView2Controller> NewControllerAsync("));
+        Assert.Contains("when (WebsiteCheckProfiles.IsStillBeingDeleted(refusal))", Body(browser, "public async Task<IWebsiteCheckPages?> OpenAsync("));
         Assert.Equal(1, browser.Split("ProfileName").Length - 1);
         Assert.Equal(1, browser.Split("string profile = ").Length - 1);
     }

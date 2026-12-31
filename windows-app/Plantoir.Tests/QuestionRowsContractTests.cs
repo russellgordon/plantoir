@@ -23,6 +23,9 @@ public class QuestionRowsContractTests
     private const string SetUpAssistant = "app-rules.json:outsideAgents.setUp.removeQuestionRows";
     private const string StopSharing = "shared-rules.json:unitPlanning.share.stopSharing.questionRows";
 
+    /// <summary>Cases rather than one list; each is asked by <c>DeployTokenWordingContractTests.TheQuestionsSayTheContractsWordsForEachService</c>.</summary>
+    private const string OverSettings = "shared-rules.json:deployTokens.questionRows";
+
     private static JsonArray List(string entry)
     {
         int colon = entry.IndexOf(':');
@@ -151,7 +154,7 @@ public class QuestionRowsContractTests
         foreach (string path in Directory.GetFiles(Path.Combine(ContractLoader.RepositoryRoot, "contracts"), "*.json"))
             Walk(JsonNode.Parse(File.ReadAllText(path)), Path.GetFileName(path) + ":", lists);
         Assert.True(lists.Count >= 5, "the walk found only " + lists.Count);
-        string[] here = [WholeCourse, OneSection, DownloadedAssistant, StopSharing, SetUpAssistant];
+        string[] here = [WholeCourse, OneSection, DownloadedAssistant, StopSharing, SetUpAssistant, OverSettings];
         var held = NamedGapLedger.GapsIn(NamedGapLedger.QuestionRowLists, lists, here);
         Assert.Equal(lists.Order(StringComparer.Ordinal), here.Concat(held).Order(StringComparer.Ordinal));
     }

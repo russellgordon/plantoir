@@ -39,8 +39,10 @@ public class PreviewBrowserPrivacySourceTests
     {
         string code = WithoutComments(Read("PreviewBrowserEnvironment.cs"));
         string get = Body(code, "public static Task<CoreWebView2Environment> GetAsync(", "PreviewBrowserEnvironment.cs");
-        Assert.Matches(@"new\s+CoreWebView2EnvironmentOptions\s*\{[^}]*\bIsCustomCrashReportingEnabled\s*=\s*true\b[^}]*\}", get);
-        Assert.Matches(@"CoreWebView2Environment\.CreateWithOptionsAsync\([^;]*\boptions\b", get);
+        Assert.Contains("_creating = MakeAsync();", get);
+        string make = Body(code, "private static async Task<CoreWebView2Environment> MakeAsync(", "PreviewBrowserEnvironment.cs");
+        Assert.Matches(@"new\s+CoreWebView2EnvironmentOptions\s*\{[^}]*\bIsCustomCrashReportingEnabled\s*=\s*true\b[^}]*\}", make);
+        Assert.Matches(@"CoreWebView2Environment\.CreateWithOptionsAsync\([^;]*\boptions\b", make);
     }
 
     [Fact]

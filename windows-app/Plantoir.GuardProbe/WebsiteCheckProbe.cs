@@ -21,9 +21,15 @@ namespace Plantoir.GuardProbe;
 /// <c>videoHostAnswers</c> is a number, or null for no answer, or <c>"real"</c>
 /// to ask YouTube or Vimeo themselves. One with <c>stopped</c> true is asked
 /// for by a check that was cancelled already, and prints <c>STOPPED name</c>
-/// when no browser is opened for it.</para>
+/// when no browser is opened for it. <c>beingDeleted</c> names a profile that is
+/// made and deleted before the first page, and <c>askedForAgain</c> one that is
+/// asked for after the last; the browser is kept open throughout, and each
+/// prints <c>REFUSED name</c> when WebView2 is still deleting it, or
+/// <c>FREE name</c>. With <c>askedForAgain</c>, <c>FOLDER name</c> is printed for
+/// each profile's folder there is while a page is open.</para>
 /// <para>Printed for each page: <c>PAGE {name, reached, couldNotBeChecked,
-/// leftOut, seconds, items}</c>, as JSON on one line.</para>
+/// leftOut, seconds, items}</c>, as JSON on one line; and once
+/// <c>BROWSER-PROCESS id</c>, for whoever must wait until the browser has ended.</para>
 /// </remarks>
 internal static class WebsiteCheckProbe
 {
@@ -45,8 +51,18 @@ internal static class WebsiteCheckProbe
         }
         var environment = await CoreWebView2Environment.CreateAsync(null, list["udf"]!.GetValue<string>(),
             new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true });
+        string? beingDeleted = list["beingDeleted"]?.GetValue<string>(), askedForAgain = list["askedForAgain"]?.GetValue<string>();
+        // A deleted profile goes as the browser ends: one more view keeps it from ending.
+        var keepsItOpen = beingDeleted is null && askedForAgain is null ? null : await environment.CreateCoreWebView2ControllerAsync(form);
+        if (beingDeleted is not null)
+        {
+            var deleted = await environment.CreateCoreWebView2ControllerAsync(form, Named(environment, beingDeleted));
+            deleted.CoreWebView2.Profile.Delete();
+            await SayWhetherItIsRefusedAsync(environment, form, beingDeleted, say);
+        }
         nint parent = list["parent"]?.GetValue<string>() == "form" ? form : WebsiteCheckBrowser.Arrangement.MessageOnly;
         bool visible = list["visible"]?.GetValue<bool>() ?? true;
+        bool browserSaid = false;
         var waiting = new Queue<JsonObject>(list["pages"]!.AsArray().Select(page => page!.AsObject()));
 
         async Task CheckTheNextPages()
@@ -70,6 +86,14 @@ internal static class WebsiteCheckProbe
                     continue;
                 }
                 var result = await pages.CheckAsync(new WebsiteCheckPlan.Page(name, new Uri(page["address"]!.GetValue<string>())), CancellationToken.None);
+                if (askedForAgain is not null)
+                    foreach (string folder in Directory.GetDirectories(Path.Combine(list["udf"]!.GetValue<string>(), WebsiteCheckProfiles.BrowsersFolder)))
+                        say("FOLDER " + Path.GetFileName(folder));
+                if (!browserSaid && environment.GetProcessInfos().FirstOrDefault(process => process.Kind == CoreWebView2ProcessKind.Browser) is { } started)
+                {
+                    browserSaid = true;
+                    say("BROWSER-PROCESS " + started.ProcessId);
+                }
                 say("PAGE " + JsonSerializer.Serialize(new
                 {
                     name,
@@ -84,6 +108,38 @@ internal static class WebsiteCheckProbe
 
         int atOnce = list["atOnce"]?.GetValue<int>() ?? WebsiteCheckRules.PagesAtOnce;
         await Task.WhenAll(Enumerable.Range(0, atOnce).Select(_ => CheckTheNextPages()));
+        if (askedForAgain is not null) await SayWhetherItIsRefusedAsync(environment, form, askedForAgain, say);
+        keepsItOpen?.Close();
         return 0;
+    }
+
+    private static CoreWebView2ControllerOptions Named(CoreWebView2Environment environment, string profile)
+    {
+        var options = environment.CreateCoreWebView2ControllerOptions();
+        options.IsInPrivateModeEnabled = true;
+        options.ProfileName = profile;
+        return options;
+    }
+
+    /// <summary>
+    /// Asks for a profile by name until WebView2 refuses it as one still being
+    /// deleted, for five seconds at the most: a deletion is asked of another
+    /// process, which may not have heard of it yet.
+    /// </summary>
+    private static async Task SayWhetherItIsRefusedAsync(CoreWebView2Environment environment, nint form, string profile, Action<string> say)
+    {
+        var asking = Stopwatch.StartNew();
+        while (asking.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            try { (await environment.CreateCoreWebView2ControllerAsync(form, Named(environment, profile))).Close(); }
+            catch (Exception refusal) when (WebsiteCheckProfiles.IsStillBeingDeleted(refusal))
+            {
+                say("REFUSED " + profile);
+                return;
+            }
+            catch (Exception) { }   // closed under it by the deletion: asked for again
+            await Task.Delay(100);   // timed: how often it is asked for
+        }
+        say("FREE " + profile);
     }
 }

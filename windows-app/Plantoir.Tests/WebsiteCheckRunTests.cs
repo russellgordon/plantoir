@@ -191,4 +191,14 @@ public sealed class WebsiteCheckRunTests
         // WebView2's own rule for a profile's name.
         Assert.All(names, name => Assert.Matches("^website-check-[0-9]{1,10}$", name));
     }
+
+    /// <summary>Only WebView2's own "it is still being deleted" (ERROR_DELETE_PENDING, 303) passes a name over; any other failure ends the try.</summary>
+    [Fact]
+    public void ANameStillBeingDeletedIsToldFromEveryOtherFailure()
+    {
+        static Exception Refusal(int hresult) => new System.Runtime.InteropServices.COMException("refused", hresult);
+        Assert.True(WebsiteCheckProfiles.IsStillBeingDeleted(Refusal(unchecked((int)(0x80070000u | 303u)))));
+        Assert.False(WebsiteCheckProfiles.IsStillBeingDeleted(Refusal(unchecked((int)0x80004005u))));
+        Assert.False(WebsiteCheckProfiles.IsStillBeingDeleted(new OperationCanceledException()));
+    }
 }
