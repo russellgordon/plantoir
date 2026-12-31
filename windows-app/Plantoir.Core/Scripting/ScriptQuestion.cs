@@ -47,7 +47,7 @@ public sealed class ScriptQuestion
     public const string DeployWithNoDialog =
         "The deploy stopped at a question that Plantoir could not show you.\n\n" +
         "This is most likely a fault in Plantoir, not something you did.\n\n" +
-        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…";
+        "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu.";
 
     public string Id { get; }
 

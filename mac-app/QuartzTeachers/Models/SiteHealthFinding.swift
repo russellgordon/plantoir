@@ -61,6 +61,11 @@ struct SiteHealthFinding: Equatable, Identifiable {
     /// `contracts/shared-rules.json` → `siteHealth.marker.prefix`.
     nonisolated static let markerPrefix: String = "PLANTOIR_HEALTH:"
 
+    /// The checks whose detail is a line for each fault, so it goes under the
+    /// sentence where only text can be shown. Pinned by
+    /// `contracts/shared-rules.json` → `siteHealth.detailUnderItsSentence`.
+    nonisolated static let checksWithTheDetailUnderTheSentence: [String] = ["circuitsNotReady"]
+
     /// Every finding announced in a stretch of output.
     ///
     /// Callers feed this the text as it ARRIVES, not the finished transcript:
@@ -119,6 +124,11 @@ struct SiteHealthFinding: Equatable, Identifiable {
                 for: finding, from: runner, courseDirectory: courseDirectory
             ) {
                 parts.append(offered)
+                continue
+            }
+            if checksWithTheDetailUnderTheSentence.contains(finding.name) {
+                parts.append(finding.sentence)
+                parts.append(finding.detail)
                 continue
             }
             parts.append(finding.sentence + " " + finding.detail)

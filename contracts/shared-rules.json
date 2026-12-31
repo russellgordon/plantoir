@@ -1344,6 +1344,12 @@
         "why": "#457 batch B, the director's ruling on the plan review's blocker 2: the menu saves a copy of the course before EVERY change it makes, named for the menu rather than the assistant, so a teacher who declined the assistant never sees a copy said to be 'before an assistant chat'. The line answers 'where did this zip come from' and 'why did Publish take ten seconds' (9.7 s measured for a 487 MB course, #351)."
       },
       {
+        "event": "asked for the website address or a last name before deploying",
+        "carries": "the course and section, which of the two sheets a deploy showed before it started (websiteAddress.sheets, atDeploy or lastNameOnly), and the button pressed: Deploy or Cancel. One line, written when it is answered; any other way the sheet goes is Cancel. Never the address or the last name typed. The four lines are websiteAddress.trail.cases.",
+        "line": "{course}/{section} · asked for the website address before deploying — Deploy",
+        "why": "#1019, ruling 340 (page forty-seven, 1a). Cancel deploys nothing, so without this line \"I pressed Deploy and nothing happened\" cannot be answered from a report."
+      },
+      {
         "event": "asked about classes dated after the next class",
         "carries": "the course and section, where it was asked (Deploy - the button or Section > Deploy... -, or the in-app assistant's deploy; never Section > Publish Pages..., #694), how many classes were flagged, and the answer: how many were unticked and hidden, how many kept published, or Cancel. Counts and places, never a title or anything written on a page.",
         "line": "{course}/{section} · asked about classes dated after the next class at {route} — {N} flagged, {N} hidden, {N} kept published | cancelled",
@@ -10652,6 +10658,10 @@
         "why": "A view presents one alert at a time; asking for a second while the first is dismissing loses one of them, and the one lost would be the report the teacher just asked for. It is worse than a lost alert: on 2026-09-05 doing exactly this CRASHED the shipping app (GUI-IMPROVEMENTS.md row 391) — EXC_BAD_ACCESS in AppKitDialogBridge.updateExistingAlert, because AppKit tears the sheet down inside a layout pass and spins a nested runloop from inside a display-cycle callback already running."
       }
     },
+    "detailUnderItsSentence": {
+      "rule": "Ruling 340 (page forty-seven, 4a): where an assistant is told of a problem as text (the answer after a preview or a deploy), a check named here has its detail under its sentence, with an empty line between, because the detail is itself a line for each fault. Every other check's detail follows its sentence on the same line, after a space.",
+      "checks": ["circuitsNotReady"]
+    },
     "checks": [
       {
         "name": "curriculumCoverageFoundNothing",
@@ -11303,12 +11313,12 @@
         "name": "circuitsNotReady",
         "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
         "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
-        "detail": "A circuit that can’t be shown stays a block of text until it is fixed. {circuits}",
+        "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n{circuits}",
         "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
         "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
         "andMore": "And {count} more.",
         "fixable": false,
-        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, joined with a space, then `andMore`. Every value is filled in ONE pass. ONE finding per section build.",
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, each a paragraph of its own (ruling 340, page forty-seven, 4a; ruling 190), then `andMore` as another. Every value is filled in ONE pass. ONE finding per section build.",
         "why": "#487: a circuit that cannot be shown stays the code block it was, and the teacher, who previews in the app and never reads the build's console, is told where.",
         "cases": [
           {
@@ -11325,7 +11335,7 @@
               }
             ],
             "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
-            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+            "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
           },
           {
             "name": "two, one with no line",
@@ -11347,7 +11357,7 @@
               }
             ],
             "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
-            "detail": "A circuit that can’t be shown stays a block of text until it is fixed. “Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page. “Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+            "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
           }
         ]
       }
@@ -32538,7 +32548,7 @@
       "addressLabel": "Website address",
       "addressSuffix": ".netlify.app",
       "addressNote": "Students will open https://{address}.netlify.app",
-      "addressCannotBeUsed": "Use only lowercase letters, numbers and hyphens.",
+      "addressCannotBeUsed": "Use only lowercase letters, numbers, and hyphens.",
       "cancelButton": "Cancel",
       "deployButton": "Deploy",
       "stopButton": "Stop Deploying",
@@ -32605,6 +32615,32 @@
       "rule": "Ruling 318.1 (Russell, 2026-12-30): at Deploy, before anything starts, when the address sheet is not shown, no last name is saved (lastName.askedWhen), and Cloudflare Pages or GitHub Pages among the section's SAVED destinations is about to name a new website: it has no record of one for the section, nor a name Roll Over left (.cloudflare_sites or .github_sites, section<N>.address.json). When the address sheet is shown, its own Last name field asks.",
       "orderAndPlaces": "As whenItIsAsked.order, askedFrom and neverAskedFrom.",
       "replaces": "The sheet \"Teacher Surname\" part of the way through a deploy."
+    },
+    "trail": {
+      "rule": "Ruling 340 (page forty-seven, 1a): the activity trail's one line for a sheet shown before a deploy starts, written when it is answered, after the time and the section. `sheet` is the moment in `sheets` and `pressed` the button's key in `words`. Neither the address nor the last name typed is ever in it. The sheets shown during a deploy have the running task's own line, as before.",
+      "event": "asked for the website address or a last name before deploying",
+      "cases": [
+        {
+          "sheet": "atDeploy",
+          "pressed": "deployButton",
+          "line": "asked for the website address before deploying — Deploy"
+        },
+        {
+          "sheet": "atDeploy",
+          "pressed": "cancelButton",
+          "line": "asked for the website address before deploying — Cancel"
+        },
+        {
+          "sheet": "lastNameOnly",
+          "pressed": "deployButton",
+          "line": "asked for a last name before deploying — Deploy"
+        },
+        {
+          "sheet": "lastNameOnly",
+          "pressed": "cancelButton",
+          "line": "asked for a last name before deploying — Cancel"
+        }
+      ]
     },
     "suggested": "The course code, s and the section, this year and the last name, joined by hyphens and made fit for Netlify (deploy.py suggest_site_base). `lastName` is as typed; empty is the box before one is typed. The address follows the last name as it is typed until the teacher changes the address; from then on it is the teacher's.",
     "suggestedCases": [
@@ -40101,13 +40137,13 @@
       "whatToDo": {
         "offline": "Connect to the internet, then preview or deploy again.",
         "damaged": "Open any website in your browser. If a sign-in page appears, sign in. Then preview or deploy again.",
-        "notReady": "Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu."
+        "notReady": "Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
       },
       "pageColumn": "Page",
       "row": "{item} | {page}",
       "andMore": "and {count} more",
       "listedAtMost": 10,
-      "explainedRule": "What the apps make of the lines (app-rules.json -> failureExplanations; FailureExplainer.keptDownloadsStop on the Mac, KeptDownloadsStops.Read on Windows): the first line lifted (everything before its first ASCII letter or digit taken off; it begins with the course code), then each line indented three spaces, as short paragraphs; then the lines indented six as a table, each split at the first ` | ` of `row`, the first its headings; a line with no ` | ` is what the table leaves out, shown under it. A window draws the table. A place that shows only text gets the paragraphs with an empty line between them, then the table's lines, one to a line. The words every first line carries, whatever the reason, are `markerWords` and `markerWordsAlso`.",
+      "explainedRule": "What the apps make of the lines (app-rules.json -> failureExplanations; FailureExplainer.keptDownloadsStop on the Mac, KeptDownloadsStops.Read on Windows): the first line lifted (everything before its first ASCII letter or digit taken off; it begins with the course code), then each line indented three spaces, as short paragraphs; then the lines indented six as a table, each split at the first ` | ` of `row`, the first its headings; a line with no ` | ` is what the table leaves out, shown under it. A window draws the table. A place that shows only text gets the paragraphs with an empty line between them, then the table's lines, one to a line (a case's `text`, whole; ruling 340, page forty-seven, 7a). The words every first line carries, whatever the reason, are `markerWords` and `markerWordsAlso`.",
       "markerWords": "was not built, because ",
       "markerWordsAlso": "that its pages use",
       "cases": [
@@ -40290,7 +40326,7 @@
           ],
           "lines": [
             "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
-            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+            "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
             "      Simulation | Page",
             "      gas-properties | Unit 3/Gas Laws"
           ]
@@ -40304,7 +40340,7 @@
           "missing": [],
           "lines": [
             "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
-            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu."
+            "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu."
           ]
         },
         {
@@ -40355,7 +40391,8 @@
             "      flute | Unit 1/Scales",
             "      acoustic grand piano | Unit 1/Scales",
             "      flute | Unit 2/Rounds"
-          ]
+          ],
+          "text": "AMU1O Section 1 was not built, because 2 sounds that its pages use could not be downloaded.\n\nThis computer may be offline, or your school’s network may block plantoir.app and GitHub.\n\nConnect to the internet, then preview or deploy again.\n\nSound | Page\nflute | Unit 1/Scales\nacoustic grand piano | Unit 1/Scales\nflute | Unit 2/Rounds"
         },
         {
           "name": "twelve sounds in thirteen places, offline: ten rows and three more",
@@ -40474,7 +40511,7 @@
           ],
           "lines": [
             "❌ AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.",
-            "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+            "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
             "      Sound | Page",
             "      flute | Unit 1/Scales"
           ]
@@ -41359,7 +41396,7 @@
               "stop": "notReady",
               "lines": [
                 "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
-                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
                 "      Simulation | Page",
                 "      gas-properties | Unit 3/Gas Laws",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
@@ -41376,7 +41413,7 @@
               "stop": "notReady",
               "lines": [
                 "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
-                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
                 "      Simulation | Page",
                 "      gas-properties | Front page",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
@@ -41403,7 +41440,7 @@
               "stop": "notReady",
               "lines": [
                 "❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.",
-                "   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.",
+                "   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.",
                 "      Simulation | Page",
                 "      gas-properties | Unit 3/Gas Laws",
                 "PLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}"
@@ -43681,7 +43718,7 @@
       ]
     },
     "words": {
-      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, siteHealth's circuitsNotReady sentences, and quizCallouts' circuitInAChoice have not been shown to Russell. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
+      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, and siteHealth's circuitsNotReady sentences, are ruling 340's (page forty-seven, 3a and 4a). quizCallouts' circuitInAChoice is ruling 313.5's: reworded with the other Problems rows, not shown to him. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
       "site": {
         "open": "Open the circuit ({size})",
         "size": "about {megabytes} MB",

@@ -32,7 +32,7 @@ final class SiteHealthContractTests: XCTestCase {
     /// under the sentence. A check not named there keeps its one paragraph.
     func testACircuitsFaultsAreALineEachInAnAssistantsAnswer() throws {
         let rule: [String: Any] = try XCTUnwrap(siteHealth["detailUnderItsSentence"] as? [String: Any])
-        XCTAssertEqual(rule["checks"] as? [String], ["circuitsNotReady"])
+        XCTAssertEqual(rule["checks"] as? [String], SiteHealthFinding.checksWithTheDetailUnderTheSentence)
         var wasTried: Bool = false
         for check in try XCTUnwrap(siteHealth["checks"] as? [[String: Any]])
         where check["name"] as? String == "circuitsNotReady" {

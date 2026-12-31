@@ -48,6 +48,13 @@ public sealed record SiteHealthFinding(
     public static readonly IReadOnlyList<string> RepairableChecks =
         new[] { "mediaFolderMissing", "sectionIndexMissing" };
 
+    /// <summary>
+    /// The checks whose detail is a line for each fault, so it goes under the
+    /// sentence where only text can be shown. Pinned by
+    /// <c>siteHealth.detailUnderItsSentence</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ChecksWithTheDetailUnderTheSentence = new[] { "circuitsNotReady" };
+
     /// <summary>Whether a Fix button may be offered for this finding.</summary>
     public bool CanBeRepaired => RepairableChecks.Contains(Name, StringComparer.Ordinal);
 
@@ -169,7 +176,11 @@ public sealed record SiteHealthFinding(
     {
         if (findings is null || findings.Count == 0) return message;
         var parts = new List<string> { message };
-        foreach (var finding in findings) parts.Add(finding.Sentence + " " + finding.Detail);
+        foreach (var finding in findings)
+        {
+            bool isUnder = ChecksWithTheDetailUnderTheSentence.Contains(finding.Name, StringComparer.Ordinal);
+            parts.Add(finding.Sentence + (isUnder ? "\n\n" : " ") + finding.Detail);
+        }
         return string.Join("\n\n", parts);
     }
 }

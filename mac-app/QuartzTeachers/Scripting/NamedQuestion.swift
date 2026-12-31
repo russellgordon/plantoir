@@ -155,6 +155,6 @@ nonisolated enum DeployWithNoSheetWording {
     static let says: [String] = [
         "The deploy stopped at a question that Plantoir could not show you.",
         "This is most likely a fault in Plantoir, not something you did.",
-        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…",
+        "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu.",
     ]
 }

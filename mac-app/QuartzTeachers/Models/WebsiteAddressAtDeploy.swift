@@ -74,6 +74,20 @@ enum WebsiteAddressAtDeploy {
         return WebsiteAddress.lettersKept(ofLastName: lastName)
     }
 
+    /// The trail's one line for a sheet, answered (`websiteAddress.trail`).
+    /// Nothing that was typed is in it.
+    static func answeredLine(for sheet: Sheet, deployWasPressed: Bool) -> String {
+        var askedFor: String = "the website address"
+        if sheet == .lastNameOnly {
+            askedFor = "a last name"
+        }
+        var button: String = WebsiteAddressWording.cancelButton
+        if deployWasPressed {
+            button = WebsiteAddressWording.deployButton
+        }
+        return "asked for \(askedFor) before deploying — \(button)"
+    }
+
     /// This year as `deploy.py` counts it.
     static func thisYear() -> Int {
         return Calendar(identifier: .gregorian).component(.year, from: Date())
@@ -233,9 +247,18 @@ final class WebsiteAddressQuestionAtDeploy: Identifiable {
         return true
     }
 
-    /// The sheet has gone: the deploy goes on, or is over. Once only.
+    /// The sheet has gone: the trail says which button was pressed, and the
+    /// deploy goes on, or is over. Once only.
     func finish() {
-        continuation?.resume(returning: answer)
+        guard let waiting = continuation else {
+            return
+        }
         continuation = nil
+        ActivityTrail.note(
+            .websiteAddressAskedAtDeploy,
+            WebsiteAddressAtDeploy.answeredLine(for: entry.sheet, deployWasPressed: answer != .cancelled),
+            course: entry.course, section: Int(entry.section) ?? 0
+        )
+        waiting.resume(returning: answer)
     }
 }

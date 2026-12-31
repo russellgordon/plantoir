@@ -868,6 +868,13 @@ public static class ActivityTrail
         /// </summary>
         LaterClassesAsked,
         /// <summary>
+        /// The dialog a deploy shows before it starts, for the website address
+        /// or a last name (#1019), was answered: which, and Deploy or Cancel.
+        /// Never the address or the name typed. "I pressed Deploy and nothing
+        /// happened" is answered here.
+        /// </summary>
+        WebsiteAddressAskedAtDeploy,
+        /// <summary>
         /// Cancel at Deploy took back the hide of the classes unticked there
         /// (#1068, ruling 240.3): how many were published again, or how many
         /// could not be, and their PLACES. Without it the trail says that they
@@ -1395,6 +1402,7 @@ public static class ActivityTrail
         Event.RanFromAMenu => "ran from a menu",
         Event.SectionMenuBackedUpACourse => "section menu backed up a course",
         Event.LaterClassesAsked => "asked about classes dated after the next class",
+        Event.WebsiteAddressAskedAtDeploy => "asked for the website address or a last name before deploying",
         Event.UntickedClassesAfterCancel => "unticked classes after Cancel at Deploy",
         Event.LaterClassesWentOut => "deployed with classes dated after the next class",
         Event.LaterClassesHeldADeployBack => "a deploy was held back for classes dated after the next class",

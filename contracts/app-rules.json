@@ -1671,8 +1671,8 @@
         "why": "GitHub #723: Cloudflare refuses another Pages project (its error code 8000027), and scripts/deploy.py prints these lines, which the app lifts, one paragraph each. No number: accounts differ (ruling 142, 2026-12-23). The second paragraph does not say On Cloudflare, because the message has a button that deletes one from here (ruling 244.1; shared-rules.json -> fullCloudflareAccount). The code is known from the titles of Cloudflare's community forum only; no real refusal has been seen. scripts/test_deploy_cloudflare_project.py pins the printed lines to this output."
       },
       {
-        "expect" : "SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.\n\nPreview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.\n\nSimulation | Page\ngas-properties | Unit 3/Gas Laws",
-        "output" : "⚠️ Could not prepare the science simulations (No space left on device).\n\n❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.\n   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.\n      Simulation | Page\n      gas-properties | Unit 3/Gas Laws\nPLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
+        "expect" : "SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.\n\nPreview or deploy again. If it happens again, choose Report a Problem… from the Help menu.\n\nSimulation | Page\ngas-properties | Unit 3/Gas Laws",
+        "output" : "⚠️ Could not prepare the science simulations (No space left on device).\n\n❌ SPH3U Section 1 was not built, because the science simulations that its pages use could not be made ready on this computer.\n   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.\n      Simulation | Page\n      gas-properties | Unit 3/Gas Laws\nPLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
         "why" : "#674 keptDownloads.stop, notReady (phetFences.stop.passFails): the PhET pass itself failed (here a full disk) on a section whose pages show a simulation, so the build stopped rather than make a site with the simulation missing. The first line LIFTED, then what to do and the table; the warning line above it is not the stop and is never read here."
       },
       {
@@ -1866,8 +1866,8 @@
         "why" : "#679, ruling 325 (page forty-six, 12a): two sounds that arrived as something else. keptDownloads.stop, kind sounds, damaged; the output is what scripts/music.stop_lines prints."
       },
       {
-        "expect" : "AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.\n\nPreview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.\n\nSound | Page\nflute | Unit 1/Scales",
-        "output" : "❌ AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.\n   Preview or deploy again. If it stops the same way, choose Report a Problem… from the Help menu.\n      Sound | Page\n      flute | Unit 1/Scales\nPLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
+        "expect" : "AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.\n\nPreview or deploy again. If it happens again, choose Report a Problem… from the Help menu.\n\nSound | Page\nflute | Unit 1/Scales",
+        "output" : "❌ AMU1O Section 1 was not built, because the sounds that its pages use could not be made ready on this computer.\n   Preview or deploy again. If it happens again, choose Report a Problem… from the Help menu.\n      Sound | Page\n      flute | Unit 1/Scales\nPLANTOIR_DOWNLOADED: {\"kind\":\"sounds\",\"course\":\"AMU1O\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
         "why" : "#679, ruling 325 (page forty-six, 12a): the sounds could not be made ready. keptDownloads.stop, kind sounds, notReady; the output is what scripts/music.stop_lines prints."
       },
       {
@@ -10345,7 +10345,7 @@
       "says" : [
         "The deploy stopped at a question that Plantoir could not show you.",
         "This is most likely a fault in Plantoir, not something you did.",
-        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"
+        "Choose Deploy again. If it happens again, choose Report a Problem… from the Help menu."
       ]
     },
     "withNonInteractive" : "--non-interactive decides first, as launcherFlags.nonInteractive says: every question refuses, whoever answers it. With the variable set too, the line is printed before the launcher's refusal; deploy.py's own refusals print no line.",

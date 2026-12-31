@@ -4890,6 +4890,9 @@ contract is `contracts/shared-rules.json` → `circuitFences`.
    the Problems tab, with ruling 306's parts apart (`problem_parts`): a short
    name, a title, a place, a cause when there is one, and what to do. A
    picture that cannot be used is a problem too, and the circuit still shows.
+   What an assistant is told (`circuitsNotReady`) says first what students see,
+   then each fault as a paragraph of its own
+   (`siteHealth.detailUnderItsSentence`; ruling 340).
 5. **Nothing here stops a build** and nothing is downloaded.
 
 **The simulator** is made by `scripts/circuit_engine.py` from CircuitJS1's

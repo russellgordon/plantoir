@@ -434,7 +434,7 @@ class KindTests(unittest.TestCase):
         self.assertEqual(blocks[-1].split("\n")[0], "Sound | Page")
         printed = music.stop_lines({"stop": {"reason": form["reason"], "missing": form["missing"]}},
                                    form["course"], form["section"])
-        self.assertEqual([line.strip() for line in printed],
+        self.assertEqual([line.strip() for line in printed if not line.startswith("PLANTOIR_")],
                          ["❌ " + blocks[0]] + blocks[1:-1] + blocks[-1].split("\n"))
 
     def test_the_credit_links_the_licence_the_sound_set_names(self):
