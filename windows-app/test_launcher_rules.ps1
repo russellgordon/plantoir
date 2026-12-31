@@ -139,7 +139,17 @@ $ledgerHeld = Read-LedgeredRows $env:PLANTOIR_LEDGERED_LAUNCHER_CASES
 $ledgerSeen = @{}
 Write-Host ("ledger: {0} held pairs read" -f $ledgerHeld.Count)
 
+# After each row, the seconds since the row before it was reported, on a line
+# LauncherRulesContractTests shows when the run fails. That line also ends the
+# row's own words, which run over many lines when they are a launcher's.
+$rowClock = [Diagnostics.Stopwatch]::StartNew()
+
 function Report([string]$List, [string]$Name, [bool]$Ok, [string]$Detail, [bool]$HeldShape = $true) {
+    Write-RowVerdict $List $Name $Ok $Detail $HeldShape
+    Write-Host ("time [{0}] {1}: {2:0.0} s" -f $List, $Name, $script:rowClock.Elapsed.TotalSeconds)
+    $script:rowClock.Restart()
+}
+function Write-RowVerdict([string]$List, [string]$Name, [bool]$Ok, [string]$Detail, [bool]$HeldShape) {
     $key = $List + "`t" + $Name
     if ($script:ledgerHeld.ContainsKey($key)) {
         $script:ledgerSeen[$key] = $true

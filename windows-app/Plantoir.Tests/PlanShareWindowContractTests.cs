@@ -214,8 +214,13 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(lists["markers"]!["begin"]!.ToString(), PlanShareLists.BeginMarker);
         Assert.Equal(lists["markers"]!["document"]!.ToString(), PlanShareLists.DocumentMarker);
         Assert.Equal(lists["markers"]!["end"]!.ToString(), PlanShareLists.EndMarker);
-        Assert.Equal(lists["question"]!.ToString(), PlanShareLists.Question);
-        Assert.Equal(lists["questionProtected"]!.ToString(), PlanShareLists.QuestionProtected);
+        // The contract's hold the answers typed at a terminal as well.
+        Assert.Equal(lists["question"]!.ToString(), PlanShareLists.Question + " [y/N]: ");
+        Assert.Equal(lists["questionProtected"]!.ToString(), PlanShareLists.QuestionProtected + " [y/N]: ");
+        // Known by its name: a share has the tables for it, a deploy has nothing.
+        var asked = new ScriptQuestion(ScriptQuestion.UnitPlanLists, new Dictionary<string, string>());
+        Assert.True(asked.HasADialogInAShare);
+        Assert.False(asked.HasADialogInATask);
         PlanShareTables tables = Tables(new[] { Document("u/pdfs/A.pdf") }, isProtected: true);
         Assert.Equal((2026, true, 7), (tables.Lists.Year, tables.Lists.IsProtected, tables.Lists.OwnFiles));
     }

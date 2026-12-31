@@ -229,7 +229,10 @@ class SpareCopyTests(EngineTestCase):
         source = self.tarball(a_source())
         before, after = self.held(source), self.held(self.make(source))
         said = after.pop("circuitjs1-x/" + circuit_engine.COPY_NOTICE)
-        self.assertEqual(said, (SUPPORT / "spare-copy.txt").read_bytes())
+        # A Windows checkout may hold the notice with CR LF; the copy is one pinned
+        # file wherever it is made, so what goes in it has LF alone.
+        self.assertEqual(said, (SUPPORT / "spare-copy.txt").read_bytes().replace(b"\r\n", b"\n"))
+        self.assertNotIn(b"\r", said)
         self.assertIn(circuit_engine.ICON_FONT.encode(), said)
         self.assertIn(b"Flaticon", said)
         fonts = [name for name in before if "/" + circuit_engine.ICON_FONT in name]

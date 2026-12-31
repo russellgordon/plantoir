@@ -6332,6 +6332,13 @@ of any other host, no console error. The rendered check's `circuit` row and
 its four sabotages (`circuit simulator`, `circuit file`, `circuit isolation`,
 `circuit licence`) each failed for its own reason in both engines.
 
+**The licence link is judged by where it leads (2026-12-31).** Netlify rewrites
+`../static/circuitjs/licence.html` to `/static/circuitjs/licence` as it
+publishes, and answers both. The row compared the address's spelling, so it
+failed on Netlify with the link there and working. It now follows the link and
+looks for the licence page's own title; a fifth sabotage, `circuit licence
+page`, answers that address with a not-found page.
+
 **Rejected:** the author's own site in a frame (ruling 289); handing the
 simulator an address to fetch (a missing file opened as an empty circuit);
 writing the drawing page into the preview's site and leaving it out of a

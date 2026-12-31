@@ -44,6 +44,19 @@ public sealed class NamedQuestionTests : IDisposable
         return runner;
     }
 
+    /// <summary>A run of a share of unit plans, whose own dialog asks for the password (<see cref="PlanShareRunner"/> makes its runner so); a deploy has no dialog for it.</summary>
+    private ScriptRunner Sharing(HeldAnswers answers)
+    {
+        var runner = new ScriptRunner
+        {
+            Answers = answers,
+            TypedForTests = text => _typed.Add(text),
+            HasADialogFor = question => question.HasADialogInAShare,
+        };
+        runner.StageARunForTests(null);
+        return runner;
+    }
+
     private static string Panel() =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "TaskProgressView.xaml.cs"));
 
@@ -160,11 +173,13 @@ public sealed class NamedQuestionTests : IDisposable
     [Fact]
     public void APasswordAskedForAgainIsPutToTheTeacher()
     {
-        ScriptRunner runner = Running(HoldingAPassword());
+        ScriptRunner runner = Sharing(HoldingAPassword());
         runner.ReceiveOutput(AsksForThePassword + PasswordPrompt);
         runner.ReceiveOutput("************\r\n" + AsksForThePassword + "Please choose a password of 8 to 64 letters, digits, spaces or symbols: ");
         Assert.Single(_typed);
         Assert.True(runner.IsAwaitingInput);
+        Assert.Equal(ScriptQuestion.UnitPlanPassword, runner.NamedQuestion?.Id);
+        Assert.Null(runner.QuestionWithNoDialog);
     }
 
     /// <summary>The words of its prompt may change; its name does not.</summary>
