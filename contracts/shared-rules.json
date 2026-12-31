@@ -32476,7 +32476,7 @@
       "stopButton": "Stop Deploying",
       "useButton": "Use This Address"
     },
-    "wordsHow": "{address} is the name alone, without .netlify.app, as the script's facts `taken` and `suggested` are. addressSuffix is fixed text after the box, never part of what is typed. addressNote stands under the box and follows it; addressCannotBeUsed takes its place while typedCases says cannotBeUsed, and the box is marked.",
+    "wordsHow": "{address} is the name alone, without .netlify.app, as the script's facts `taken` and `suggested` are. addressSuffix is fixed text after the box, never part of what is typed. What stands under the box is each typedCases row's `under`: addressNote, which follows what the box holds; addressCannotBeUsed in its place, with the box marked, while the state is cannotBeUsed; nothing while the box is empty.",
     "sheets": [
       {
         "moment": "atDeploy",
@@ -32530,7 +32530,7 @@
     },
     "lastName": {
       "askedWhen": "No last name is saved: courses/.internal/profile.json has no teacher_last_name with a letter left in it.",
-      "rule": "Accents are folded, capitals become small letters, and only letters are kept (deploy.py sanitize_last_name); with none left the default button is grey and nothing is said.",
+      "rule": "Accents are folded, capitals become small letters, and only the letters a to z are kept (deploy.py sanitize_last_name): a hyphen goes, and so does a letter that is not a plain one with an accent, such as Ł or ø (suggestedCases); with none left the default button is grey and nothing is said.",
       "savedBy": "deploy.py, when it asks teacherSurname and the app types what was in the box. The app never writes that file."
     },
     "lastNameOnly": {
@@ -32583,6 +32583,27 @@
         "expect": "mpm2d-s3-2026-obrien"
       },
       {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Smith-Jones",
+        "expect": "mpm2d-s3-2026-smithjones"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Łukasz",
+        "expect": "mpm2d-s3-2026-ukasz"
+      },
+      {
+        "course": "MPM2D",
+        "section": "3",
+        "year": 2026,
+        "lastName": "Sørensen",
+        "expect": "mpm2d-s3-2026-srensen"
+      },
+      {
         "course": "ICS 3U",
         "section": "2",
         "year": 2026,
@@ -32595,62 +32616,74 @@
       {
         "typed": "ics3u-s2-2026-quillfeather",
         "holds": "ics3u-s2-2026-quillfeather",
-        "state": "canBeUsed"
+        "state": "canBeUsed",
+        "under": "addressNote"
       },
       {
         "typed": "ICS3U-Quillfeather",
         "holds": "ics3u-quillfeather",
-        "state": "canBeUsed"
+        "state": "canBeUsed",
+        "under": "addressNote"
       },
       {
         "typed": "ics3u--s2",
         "holds": "ics3u-s2",
-        "state": "canBeUsed"
+        "state": "canBeUsed",
+        "under": "addressNote"
       },
       {
         "typed": "",
         "holds": "",
-        "state": "unfinished"
+        "state": "unfinished",
+        "under": "nothing"
       },
       {
         "typed": "-ics3u",
         "holds": "-ics3u",
-        "state": "unfinished"
+        "state": "unfinished",
+        "under": "addressNote"
       },
       {
         "typed": "ics3u-",
         "holds": "ics3u-",
-        "state": "unfinished"
+        "state": "unfinished",
+        "under": "addressNote"
       },
       {
         "typed": "ics3u--",
         "holds": "ics3u-",
-        "state": "unfinished"
+        "state": "unfinished",
+        "under": "addressNote"
       },
       {
         "typed": "ics3u s2",
         "holds": "ics3u s2",
-        "state": "cannotBeUsed"
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
       },
       {
         "typed": "ics3u!",
         "holds": "ics3u!",
-        "state": "cannotBeUsed"
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
       },
       {
         "typed": "ics3u_s2",
         "holds": "ics3u_s2",
-        "state": "cannotBeUsed"
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
       },
       {
         "typed": "théâtre",
         "holds": "théâtre",
-        "state": "cannotBeUsed"
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
       },
       {
         "typed": "ICS3U s2-",
         "holds": "ics3u s2-",
-        "state": "cannotBeUsed"
+        "state": "cannotBeUsed",
+        "under": "addressCannotBeUsed"
       }
     ],
     "nameAlreadyInUse": {
@@ -32673,7 +32706,7 @@
       "held": "The last name and the address given at Deploy, in either sheet, are typed when the script asks teacherSurname, whichever destination asks it, and siteName. Neither is ever on the activity trail or in a log.",
       "websiteDeleted": "siteName when no address was chosen at Deploy: the website on record was deleted at Netlify. The box holds the line's `suggested`.",
       "addressTaken": "siteNameConflict, each time it is asked. {address} in takenExplanation is the line's `taken`; the box holds its `suggested`.",
-      "stopDeploying": "addressTaken sends q, the script's own way out. siteName has none (q would be taken as the address), so websiteDeleted stops the task, as Stop does."
+      "stopDeploying": "Stop Deploying is the teacher's own stop of the whole run, on websiteDeleted, addressTaken and GitHub's sheet (githubPages.nameTaken.sheet) alike: the run is marked as stopped by the teacher, no later place is deployed to, and it ends as a cancelled deploy (stopQuestions.aStoppedDeploy), never as a failed one. \"Stop the deploy?\" (stopQuestions.questions.deploy) is not asked over it, whatever its setting. To end the script, siteNameConflict and repositoryNameConflict are sent q, their own way out; siteName has none (q would be taken as the address), so nothing is sent there and the task is stopped."
     }
   },
   "deployTokens": {
@@ -34345,7 +34378,7 @@
     "note": "#475 (Russell, 2026-10-07): a class page published with a date in the future is caught at Deploy, and the teacher is offered a checklist of them, every one ticked to go out, to untick any that should not go yet (#694). WHICH pages are flagged is class-planning.json -> futureDatedClasses (the next class day after today is never flagged, so tomorrow's class published the evening before goes out as intended); this key is WHERE the teacher is asked, in what ORDER, what each answer does, and where nobody can be asked. The sentences are wording.laterClasses*, wording.deployTickedButton, wording.deployHasClassesDatedLater (and ...NamingSeveral, ...AndNoWindow) and wording.deployWaitsForAnOpenQuestion in assist-wording.json. (#694 renamed wording.hideTickedAndDeployButton to wording.deployTickedButton, and retired wording.keepAllAndDeployButton, wording.leaveOutAndContinueButton, wording.publishThemAllButton and wording.laterClassesAtPublish with the second button and the Publish Pages... question.)",
     "askedFrom": "The section window's Deploy - its toolbar button and, on the mac, Section > Deploy... (the menu item IS the button). The in-app assistant's deploy_section, in that section's window, BEFORE it stops the preview (the director's ruling on #457 batch B's plan review).",
     "neverAskedFrom": "A scheduled deploy: it goes out as it is - nobody is awake to answer at half six, and holding it would fail the teacher worse - and the trail records the places (laterClassesWentOut). Section > Publish Pages...: publishing changes only the local preview, where a teacher publishes next week's classes precisely to check them before anyone sees them, and students see nothing until a deploy; a Deploy from the window or the in-app assistant asks, and a scheduled deploy goes out as it is and records the places (laterClassesWentOut), so a class published for a preview check before a scheduled deploy goes online at it unasked (measured 2026-11-01 for #694: the launcher a scheduled run calls reads nothing of this rule). Nothing is recorded as kept (laterClassesKept) either, or a class published for a preview check would silently skip the Deploy question (#694, Russell 2026-10-25). An assistant working from another app (MCP): refused before anything is stopped, wording.deployHasClassesDatedLater, trail laterClassesHeldADeployBack; once the question has been answered in the window (laterClassesKept, or the classes hidden) it deploys. The in-app assistant with NO window showing the section: the same refusal in the teacher's words, wording.deployHasClassesDatedLaterAndNoWindow. A terminal deploy.sh: as it is. The links checklist (#379): a class the teacher publishes from it is one they chose, so it is recorded as kept at its date, as Publish Class for a Date... records one. Section > Publish Class for a Date... and the assistants' publish_class_on: the teacher NAMED the date, so the class they publish is recorded as kept (file-formats.json -> laterClassesKept) and never asked about at that date. Section > Hide Pages...: hiding is the answer, not the question. A course kept for reference: never deployed.",
-    "order": "At Deploy: deployAndWait's own refusals FIRST (a course kept for reference, a deploy already preparing or running, a copy being zipped, a destination that cannot be deployed to, another program building the course) - read without claiming anything, so a deploy that will be refused is refused with no question and nothing hidden, because a refusal never follows a change; THEN the website's address, when it has to be chosen (websiteAddress.whenItIsAsked, #1019); THEN the question; THEN the deploy, whose build may offer the links checklist (#379) afterwards - hiding changes which links exist, so the checklist must see the hidden classes as hidden. In the in-app assistant's deploy: its own refusals (reference course, another program building) and then the question, before the preview is stopped, so Cancel leaves the preview exactly as it was.",
+    "order": "At Deploy: deployAndWait's own refusals FIRST (a course kept for reference, a deploy already preparing or running, a copy being zipped, a destination that cannot be deployed to, another program building the course) - read without claiming anything, so a deploy that will be refused is refused with no question and nothing hidden, because a refusal never follows a change; THEN the website's address, or the last name alone, when one has to be asked (websiteAddress.whenItIsAsked and lastNameOnly, #1019); THEN the question; THEN the deploy, whose build may offer the links checklist (#379) afterwards - hiding changes which links exist, so the checklist must see the hidden classes as hidden. In the in-app assistant's deploy: its own refusals (reference course, another program building), then the same address or last-name sheet, and then the question, all before the preview is stopped, so Cancel leaves the preview exactly as it was.",
     "answers": "The rows are the flagged classes by date then title, every one TICKED to go out: a ticked box always means included, in this sheet and in every checklist in the app (Russell's ruling 1 on #694, 2026-10-25). One button beside Cancel: Deploy Ticked (wording.deployTickedButton, the default, Return): the ticked classes are recorded as kept at their dates (laterClassesKept), once the hide has worked and never after a Cancel; the UNTICKED ones are hidden first, with the SAME call Section > Hide Pages... makes (unpublish_pages: a copy of the course first, Edit > Undo takes it back, and pages only those classes link to are hidden with them), with no preview first - the deploy builds the site straight after - so the local preview is left in the same state as the deployed site (Russell's ruling 2); then the deploy. When the hide was stopped with nothing changed, the backup made first could not be made (course-management.json -> backups.stoppedByTheBackup, hidePages) or a page could not be saved, or another change is still being made (undo.savesOfSeveralPages), the deploy WAITS and the teacher reads the message Hide Pages has, with Cancel and Try Again (ruling 225.10): on a Mac the system's alert over the question, which stays as it was behind it, on Windows the dialog. Its title when classes were unticked is undo.savesOfSeveralPages.wording.classesYouUnticked's, never ticked (ruling 226.1). Try Again hides the same classes, those unticked when Deploy Ticked was pressed, never a list worked out afresh, and then goes on with the deploy; a try that is stopped again says so again. Cancel, or Escape, closes the question as well: nothing is hidden, nothing kept, nothing deployed. The activity line is written once, at the last answer, never at each try. A hide left part way is undo.savesOfSeveralPages.whenPuttingBackFails, its words unchanged, and the deploy WAITS for its answer (ruling 228.2, Russell, 2026-12-25): Finish hides the rest, and then the deploy goes on, the ticked classes recorded as kept only then; Put Everything Back publishes again what was hidden and deploys nothing; Not Now, Escape, and the window closing under it deploy nothing. Finish that is stopped again shows the same message again and the deploy still waits. When Finish kept another program's version of a page, that is said first (undo.savesOfSeveralPages.whenAnotherProgramChangedAPage) and the deploy goes on after it. When Finish there finds the pages put back already by another window, Try Again hides the same classes again, still called unticked, and the deploy goes on. When every class was hidden and the section's front page could not follow, the deploy waits for class-planning.json -> sectionIndexPointer.whenItCannotFollow.atDeploy (ruling 227.2). What another program did in the same moment is said first, then a class that can still be seen, then the front page: messagesInOrder. If for any other reason an unticked class is still visible after the hide, nothing is deployed and the sheet says what the hide said; one that can be seen again after Finish or Try Again is seenAgain. Return with every row left ticked keeps every listed class at its date and hides nothing, so a course that publishes its whole term ahead is asked ONCE, and never again until a date changes - every pre-populated course ships every class published, dated across the semester (61 classes flagged in 33 of the 39 payloads on 2026-10-08, measured by #457 batch B's implementation review). Unticking every row hides them all and still deploys. Cancel, Escape, or the window closing under the question: nothing is written, nothing deployed; to the in-app assistant it is wording.deployWasCancelled.",
     "leftPartWay": {
       "note": "Ruling 228.2: what each button of undo.savesOfSeveralPages.whenPuttingBackFails does when the hide was the one made at Deploy. `unticked` is what the classes the teacher unticked are afterwards. To the in-app assistant's deploy, Put Everything Back and Not Now are assist-wording.json wording.deployWasCancelled, as Cancel is.",
@@ -54334,11 +54367,12 @@
         }
       },
       "usernameAndPassword": {
-        "rule": "#1019, ruling 127 (drawing 16 of page four): the username and the password are asked in ONE step of the share's sheet (oneSheet), in place of two one after the other. The script's unitPlanUsername opens it, before anything is sent; the password is held and typed when the script asks unitPlanPassword. Continue is grey until both can be used (credential.usernamePattern, credential.passwordCheck). passwordNote stands under the password; while passwordCheck has a problem, its words take that place. Escape is Cancel, Return is Continue.",
+        "rule": "#1019, ruling 127 (drawing 16 of page four): the username and the password are asked in ONE step of the share's sheet (oneSheet), in place of two one after the other. The script's unitPlanUsername opens it, before anything is sent; the password is held and typed when the script asks unitPlanPassword. Continue is grey until both can be used (credential.usernamePattern, credential.passwordCheck). usernameNote stands under the username from the start (ruling 321.3, Russell, 2026-12-30), and a username that cannot be used adds no second sentence. passwordNote stands under the password; while passwordCheck has a problem, its words take that place. Escape is Cancel, Return is Continue.",
         "words": {
           "heading": "Choose a Username and Password for These Plans",
           "explanation": "Colleagues will be asked for these before the unit plans open. Do not use a password from one of your own accounts.",
           "usernameLabel": "Username",
+          "usernameNote": "Type a username of 1 to 32 letters, digits, dots, dashes or underscores.",
           "passwordLabel": "Password",
           "passwordNote": "Use 8 to 64 letters, digits, spaces or symbols.",
           "cancelButton": "Cancel",
@@ -54346,7 +54380,7 @@
         }
       },
       "lastNameStep": {
-        "rule": "Ruling 318.2 (Russell, 2026-12-30): one step of the share's sheet (oneSheet), before anything starts, when no last name is saved (websiteAddress.lastName) and the share will make the year's project: the year's marker names none. The app types the answer when the script asks teacherSurname, and the script saves it. Continue is grey until a letter is left of the name. Escape is Cancel, Return is Continue. It replaces \"Teacher Surname\" here.",
+        "rule": "Ruling 318.2 (Russell, 2026-12-30): one step of the share's sheet (oneSheet), before anything starts and so before usernameAndPassword, which the script's first question opens, when no last name is saved (websiteAddress.lastName) and the share will make the year's project: the year's marker names none. The app types the answer when the script asks teacherSurname, and the script saves it. Continue is grey until a letter is left of the name. Escape is Cancel, Return is Continue. It replaces \"Teacher Surname\" here.",
         "words": {
           "heading": "Enter Your Last Name",
           "explanation": "Plantoir puts it in the address of your unit plans.",
@@ -69694,7 +69728,7 @@
   },
   "stopQuestions": {
     "note": "#988 (mac, landed in dev at 2125f5f5e) and #1009 (Windows): the two questions asked before a running task is stopped, their Don't ask again boxes, the two settings that turn them back on, and what each answer remembers. Every sentence is copied from the mac's DeployStopWording, ShareStopWording and StopQuestionSettingsWording (Russell's rulings on #988, 2026-11-19); this block was added from Windows with #1009 so both apps read one copy. Both apps run it: each pins its own words to `questions`, `wording` and `trail` and plays every one of `cases` and of `aStoppedDeploy.cases` (Windows: `Plantoir.Tests/StopQuestionsContractTests.cs`; the mac: `QuartzTeachersTests/StopQuestionsContractTests.swift`).",
-    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
+    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing. Stop Deploying, in a sheet that asks for a website's address during a deploy, asks nothing first (websiteAddress.duringADeploy.stopDeploying).",
     "questions": {
       "deploy": {
         "title": "Stop the deploy?",
@@ -73109,7 +73143,7 @@
         "fieldHolds": "the `suggested` of the line",
         "button": "Use This Address",
         "cancelButton": "Stop Deploying",
-        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying sends q."
+        "approved": "title, explanation and fieldLabel are page forty-one's drawing 7c; the steps are ruling 313.20, but for the apostrophe in school's, which is curly there and changes here together with both apps' code; both buttons are ruling 316, the same on every service (websiteAddress.nameAlreadyInUse). Stop Deploying is websiteAddress.duringADeploy.stopDeploying: it sends q and stops the whole run."
       }
     },
     "undoDeploy": {

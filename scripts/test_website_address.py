@@ -24,6 +24,44 @@ os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(Path(__file__).resolve().par
 import contracts  # noqa: E402
 import deploy  # noqa: E402
 
+# Every sentence a teacher reads in these sheets, whole, as it was ruled: the
+# drawings 13 to 15 of ruling 127, the steps of 316 (with 313.20), and 318.1.
+WORDS = {
+    "chooseTitle": "Choose a Website Address for Section {section}",
+    "chooseExplanation": "Students and families will open {course} Section {section} at this address. "
+                         "Nobody else on Netlify can have the same one.",
+    "chooseNewTitle": "Choose a New Website Address for Section {section}",
+    "takenTitle": "Choose Another Website Address",
+    "takenExplanation": "Someone else on Netlify already uses {address}.netlify.app. "
+                        "Adding your school’s initials usually makes it unique.",
+    "takenSteps": ["Add a number suffix (such as -01, pre-filled below).",
+                   "Or add your school’s initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                   "Use only lowercase letters, numbers, and hyphens."],
+    "lastNameOnlyTitle": "Enter Your Last Name",
+    "lastNameOnlyExplanation": "Plantoir puts it in the addresses of your class websites, "
+                               "such as ics3u-s2-2026-quillfeather.",
+    "lastNameLabel": "Last name",
+    "lastNameNote": "Asked once, then remembered.",
+    "addressLabel": "Website address",
+    "addressSuffix": ".netlify.app",
+    "addressNote": "Students will open https://{address}.netlify.app",
+    "addressCannotBeUsed": "Use only lowercase letters, numbers and hyphens.",
+    "cancelButton": "Cancel",
+    "deployButton": "Deploy",
+    "stopButton": "Stop Deploying",
+    "useButton": "Use This Address",
+}
+
+# What each moment shows: title, explanation, steps, fields, left button, right button.
+MOMENTS = {
+    "atDeploy": ("chooseTitle", "chooseExplanation", None, ["lastName", "address"],
+                 "cancelButton", "deployButton"),
+    "lastNameOnly": ("lastNameOnlyTitle", "lastNameOnlyExplanation", None, ["lastName"],
+                     "cancelButton", "deployButton"),
+    "websiteDeleted": ("chooseNewTitle", "chooseExplanation", None, ["address"], "stopButton", "useButton"),
+    "addressTaken": ("takenTitle", "takenExplanation", "takenSteps", ["address"], "stopButton", "useButton"),
+}
+
 RULES = contracts.section("shared-rules", "websiteAddress")
 PLANS = contracts.section("shared-rules", "unitPlanning", "share", "usernameAndPassword")
 QUESTIONS = {row["id"]: row for row in contracts.section("app-rules", "scriptQuestions")["questions"]}
@@ -75,7 +113,12 @@ class TheTypedAddress(unittest.TestCase):
                     state = "unfinished"
                 else:
                     state = "canBeUsed"
-                self.assertEqual((case["holds"], case["state"]), (holds, state))
+                under = "addressNote"
+                if state == "cannotBeUsed":
+                    under = "addressCannotBeUsed"
+                elif holds == "":
+                    under = "nothing"
+                self.assertEqual((case["holds"], case["state"], case["under"]), (holds, state, under))
 
 
 class TheSheets(unittest.TestCase):
@@ -92,6 +135,30 @@ class TheSheets(unittest.TestCase):
                 self.assertIn(sheet["steps"], words, sheet["moment"])
                 used.add(sheet["steps"])
         self.assertEqual(words, used)
+
+    def test_every_sentence_is_the_one_ruled(self):
+        self.assertEqual(WORDS, RULES["words"])
+
+    def test_every_moment_shows_what_was_ruled(self):
+        shown = {sheet["moment"]: (sheet["title"], sheet["explanation"], sheet.get("steps"), sheet["fields"],
+                                   sheet["cancelButton"], sheet["defaultButton"])
+                 for sheet in RULES["sheets"]}
+        self.assertEqual(MOMENTS, shown)
+        self.assertEqual(len(MOMENTS), len(RULES["sheets"]))
+
+    def test_githubs_sheet_is_the_one_ruled(self):
+        """Page forty-one's 7c, ruling 313.20's steps, ruling 316's buttons. The
+        apostrophe is straight until both apps' code has the curly one."""
+        github = dict(contracts.section("shared-rules", "githubPages", "nameTaken", "sheet"))
+        github.pop("approved")
+        self.assertEqual(
+            {"title": "Website Address Already Taken",
+             "explanation": "You already have a repository with that name on GitHub.",
+             "steps": ["Add a number suffix (such as -2, pre-filled below).",
+                       "Or add your school's initials (e.g. jhc-mcv4u-s1-2026-quillfeather).",
+                       "Use only lowercase letters, numbers, and hyphens."],
+             "fieldLabel": "Website address", "fieldHolds": "the `suggested` of the line",
+             "button": "Use This Address", "cancelButton": "Stop Deploying"}, github)
 
     def test_a_name_in_use_has_the_same_sheet_on_every_service(self):
         """Ruling 316: three suggestions, Stop Deploying and Use This Address,
@@ -134,6 +201,8 @@ class TheSheets(unittest.TestCase):
             ["The deploy stopped at a question that Plantoir could not show you.",
              "This is most likely a fault in Plantoir, not something you did.",
              "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…"], stopped["says"])
+        self.assertIn("teacherSurname with nothing held", stopped["rule"])
+        self.assertIn("deployWithNoSheet", QUESTIONS["teacherSurname"]["alreadyHeld"])
 
     def test_the_rows_whose_answer_may_be_held(self):
         held = {name for name, row in QUESTIONS.items() if "alreadyHeld" in row}
@@ -142,13 +211,29 @@ class TheSheets(unittest.TestCase):
             self.assertEqual("sheet", QUESTIONS[name]["answeredBy"], name)
 
     def test_the_plans_step_has_its_words(self):
-        self.assertEqual({"heading", "explanation", "usernameLabel", "passwordLabel", "passwordNote",
-                          "cancelButton", "continueButton"}, set(PLANS["words"]))
+        """Drawing 16 of ruling 127, with ruling 321.3's line under Username."""
+        self.assertEqual(
+            {"heading": "Choose a Username and Password for These Plans",
+             "explanation": "Colleagues will be asked for these before the unit plans open. "
+                            "Do not use a password from one of your own accounts.",
+             "usernameLabel": "Username",
+             "usernameNote": "Type a username of 1 to 32 letters, digits, dots, dashes or underscores.",
+             "passwordLabel": "Password",
+             "passwordNote": "Use 8 to 64 letters, digits, spaces or symbols.",
+             "cancelButton": "Cancel", "continueButton": "Continue"}, PLANS["words"])
+        self.assertIn("usernameNote stands under the username from the start", PLANS["rule"])
 
 
 class StoppingADeploy(unittest.TestCase):
     """duringADeploy.stopDeploying: q ends the question about a taken address,
     and is an address like any other at the first question."""
+
+    def test_it_is_the_teachers_stop_of_the_whole_run(self):
+        rule = RULES["duringADeploy"]["stopDeploying"]
+        for part in ("the teacher's own stop of the whole run", "no later place is deployed to",
+                     "ends as a cancelled deploy", '"Stop the deploy?" (stopQuestions.questions.deploy) is not asked',
+                     "siteNameConflict and repositoryNameConflict are sent q", "nothing is sent there"):
+            self.assertIn(part, rule)
 
     def names_sent(self, answers: list, taken: int) -> list:
         sent: list = []
