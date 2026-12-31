@@ -123,36 +123,82 @@ public sealed class KeptDownloadsReportTests : IDisposable
 
     // ---- The stop, explained ----------------------------------------------
 
-    /// <summary>Every <c>keptDownloads.stop</c> case, put through <c>explained</c> and compared with what a teacher reads.</summary>
+    /// <summary>
+    /// Every form of the stop (ruling 325, 12a), for sounds and for science
+    /// simulations: the contract's sentences as short paragraphs, then the
+    /// table's headings, its rows and how many are left out.
+    /// </summary>
     [Fact]
-    public void EveryStopIsExplainedByItsFirstLineAndItsPlaces()
+    public void EveryStopIsReadIntoItsParagraphsAndItsTable()
     {
         JsonNode stop = Rule["stop"]!;
-        Assert.Equal(new[] { stop["markerWords"]!.GetValue<string>(), stop["markerWordsAlso"]!.GetValue<string>() },
-                     FailureExplainer.KeptDownloadsStopMarkers);
-        JsonArray cases = stop["cases"]!.AsArray();
-        Assert.NotEmpty(cases);
-        foreach (JsonNode? row in cases)
+        JsonNode kinds = Rule["kinds"]!;
+        int most = stop["listedAtMost"]!.GetValue<int>();
+        var formsSeen = new HashSet<string>();
+        foreach (JsonNode? row in stop["cases"]!.AsArray())
         {
-            List<string> lines = row!["lines"]!.AsArray().Select(line => line!.GetValue<string>()).ToList();
-            string first = lines[0].TrimStart('❌', ' ');
-            // A stop that cannot say where has no places to list: its first line is all of it, as on the mac.
-            string expected = lines.Count == 1 ? first : stop["explained"]!.GetValue<string>()
-                .Replace("{items}", string.Join("; ", lines.Skip(1).Select(line => line.Trim())))
-                .Replace("{first}", first);
+            string name = row!["name"]!.GetValue<string>();
+            string reason = row["reason"]!.GetValue<string>();
+            JsonNode kind = kinds[row["kind"]!.GetValue<string>()]!;
+            JsonArray missing = row["missing"]!.AsArray();
+            formsSeen.Add(row["kind"]!.GetValue<string>() + " " + reason);
             // As Windows prints it, line endings and all, between other output.
-            string output = "Building step 3 of 7\r\n" + string.Join("\r\n", lines) + "\r\nPLANTOIR_DOWNLOADED: {}\r\nexit 1\r\n";
-            Assert.Equal(expected, FailureExplainer.Explanation(output));
+            string printed = string.Join("\r\n", row["lines"]!.AsArray().Select(line => line!.GetValue<string>()));
+            string output = "Building step 3 of 7\r\n" + printed + "\r\nPLANTOIR_DOWNLOADED: {}\r\nexit 1\r\n";
+            KeptDownloadsStop read = KeptDownloadsStops.Read(output)!;
+
+            int distinct = missing.Select(item => item!["item"]!.GetValue<string>()).Distinct().Count();
+            string several = kind["several"]!.GetValue<string>();
+            string what = distinct == 1 ? kind["one"]!.GetValue<string>() : $"{distinct} {several}";
+            List<string> expected = new[] { stop["first"]![reason], stop["cause"]![reason], stop["whatToDo"]![reason] }
+                .Where(sentence => sentence is not null)
+                .Select(sentence => sentence!.GetValue<string>()
+                    .Replace("{course}", row["course"]!.GetValue<string>())
+                    .Replace("{section}", row["section"]!.ToString())
+                    .Replace("{what}", what)
+                    .Replace("{several}", several)
+                    .Replace("{source}", kind["source"]!.GetValue<string>()))
+                .ToList();
+            Assert.True(expected.SequenceEqual(read.Paragraphs), $"{name}: {string.Join(" / ", read.Paragraphs)}");
+            Assert.Equal(read.Text, FailureExplainer.Explanation(output));
+
+            Assert.Equal(Math.Min(missing.Count, most), read.Rows.Count);
+            if (missing.Count == 0)
+            {
+                Assert.Empty(read.Headings);
+                Assert.Equal(string.Join("\n\n", expected), read.Text);
+                continue;
+            }
+            Assert.Equal(new[] { kind["column"]!.GetValue<string>(), stop["pageColumn"]!.GetValue<string>() }, read.Headings);
+            for (int position = 0; position < read.Rows.Count; position++)
+                Assert.Equal(missing[position]!["item"]!.GetValue<string>(), read.Rows[position][0]);
+            string leftOut = missing.Count > most
+                ? stop["andMore"]!.GetValue<string>().Replace("{count}", (missing.Count - most).ToString())
+                : "";
+            Assert.Equal(leftOut, read.RowsNotListed);
         }
+        Assert.Equal(kinds.AsObject().Count * stop["first"]!.AsObject().Count, formsSeen.Count);
     }
 
     /// <summary>The first line in each reason's words carries both markers, so none falls to the raw output.</summary>
     [Fact]
     public void EveryReasonsFirstLineCarriesTheMarkers()
     {
-        foreach (var (reason, sentence) in Rule["stop"]!["first"]!.AsObject())
-            foreach (string marker in FailureExplainer.KeptDownloadsStopMarkers)
+        JsonNode stop = Rule["stop"]!;
+        Assert.Equal(new[] { stop["markerWords"]!.GetValue<string>(), stop["markerWordsAlso"]!.GetValue<string>() },
+                     KeptDownloadsStops.Markers);
+        foreach (var (reason, sentence) in stop["first"]!.AsObject())
+            foreach (string marker in KeptDownloadsStops.Markers)
                 Assert.True(sentence!.GetValue<string>().Contains(marker, StringComparison.Ordinal), $"{reason}: {marker}");
+    }
+
+    /// <summary>The window draws what is missing as the rows of a table (ruling 190), with the build's own headings.</summary>
+    [Fact]
+    public void TheWindowDrawsTheTable()
+    {
+        string view = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "TaskProgressView.xaml.cs"));
+        Assert.Contains("        ShowWhatWasNotDownloaded(_runner);", view);
+        Assert.Contains("new PageListTable(\"notDownloaded\", stop.Headings, stop.Rows,", view);
     }
 
     // ---- What was downloaded stays ----------------------------------------
