@@ -210,7 +210,22 @@ public static class SubjectTips
         return isReady ? id : null;
     }
 
-    private static bool IsFrench(string locale) => locale.StartsWith("fr", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// The id of the subject tip whose control is in this window, ready or not;
+    /// null for none. Not asked: whether Obsidian is installed, and whether the
+    /// course is in French already, since choosing French is using that tip's
+    /// feature and does not take its place away.
+    /// </summary>
+    public static string? WithItsControlHere(SubjectTipPlace place, IReadOnlyList<Tip>? tips = null) =>
+        PlaceReady(place with { ObsidianIsInstalled = true, Locale = "en-US" }, tips);
+
+    /// <summary>What the course <paramref name="course"/> gives a window that has it selected so.</summary>
+    public static SubjectTipPlace PlaceOf(Course course, SubjectTipSelection selected, bool obsidianIsInstalled) =>
+        new(course.Configuration.CourseCode, course.Configuration.Naming.Scheme, ReferenceCourse.IsKeptForReference(course),
+            course.Configuration.Locale, selected, obsidianIsInstalled);
+
+    /// <summary>Whether this Language and region is French.</summary>
+    public static bool IsFrench(string locale) => locale.StartsWith("fr", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A code of Ontario's list, or one with a school's ending: ONE letter or number after it (ruling 127).</summary>
     private static bool IsOntarioCourse(string code)
