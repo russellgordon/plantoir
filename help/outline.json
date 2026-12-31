@@ -3139,7 +3139,26 @@
       "music-notation-1",
       "music-notation-2"
      ],
-     "indexed": true
+     "indexed": true,
+     "pictures": [
+      {
+       "shows": "An abc block as typed in Obsidian",
+       "labels": [
+        "% sound:",
+        "The notes"
+       ],
+       "scene": "music-notation-1"
+      },
+      {
+       "shows": "A tune on the class website while it plays",
+       "labels": [
+        "The note that is sounding",
+        "Stop",
+        "The sounds' credit line"
+       ],
+       "scene": "music-notation-2"
+      }
+     ]
     },
     {
      "anchor": "phet",
