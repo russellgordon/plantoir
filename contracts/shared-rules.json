@@ -41187,6 +41187,13 @@
             ]
           },
           {
+            "name": "a voice whose sound is named keeps it when its clef changes",
+            "abc": "X:1\nM:4/4\nL:1/4\nK:C\nV:1\n%%MIDI program 73\nc d e f |\n[K:C clef=perc] B B B B |]\n",
+            "programs": [
+              73
+            ]
+          },
+          {
             "name": "a clef that changes part of the way through is left on the drum kit",
             "abc": "X:1\nM:4/4\nL:1/4\nK:C\nc d e f |\n[K:C clef=perc] B B B B |]\n",
             "programs": [
