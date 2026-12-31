@@ -1,8 +1,9 @@
 // Where a 3D model stands in the picture its canvas shows (#1237), read from
-// the picture itself, so the rendered check can tell a model that was MOVED
-// (the same shape and size, somewhere else) from one that was turned (the
-// same place, another shape) or zoomed (the same place, another size) without
-// asking the viewer. Reads the PNG a browser's screenshot is; no packages.
+// the picture itself (the canvas's own pixels, or a screenshot of it), so the
+// rendered check can tell a model that was MOVED (the same shape and size,
+// somewhere else) from one that was turned (the same place, another shape) or
+// zoomed (the same place, another size) without asking the viewer. Reads the
+// PNG a browser's screenshot is, or its toDataURL; no packages.
 
 import { inflateSync } from "node:zlib"
 
@@ -19,7 +20,9 @@ const STANDS_OUT = 60
 const EDGE = 3
 
 // { width, height, channels, pixels } of an 8-bit RGB or RGBA PNG that is not
-// interlaced, which is what both engines' screenshots are.
+// interlaced, which is what both engines' screenshots are, and their canvas's
+// own picture. That one is see-through where nothing is drawn: it is laid on
+// white, so both kinds are read by the same numbers.
 export function readPng(bytes) {
   let at = 8
   let width = 0
@@ -62,6 +65,10 @@ export function readPng(bytes) {
       }
       pixels[here] = (raw[row * (across + 1) + 1 + index] + guess) & 255
     }
+  }
+  for (let here = 0; channels === 4 && here < pixels.length; here += 4) {
+    const solid = pixels[here + 3] / 255
+    for (let colour = here; colour < here + 3; colour += 1) pixels[colour] = Math.round(pixels[colour] * solid + 255 * (1 - solid))
   }
   return { width, height, channels, pixels }
 }

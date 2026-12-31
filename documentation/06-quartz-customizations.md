@@ -6284,13 +6284,37 @@ PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
 a scale of 1.5. No row judges one look: a drawing reaches the screen when the
 machine gets to it, and on a PC on 2026-12-31 the rows below, which then
 looked once, saw an empty picture in WebKit while `model`, which looks again,
-saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
+saw the model. Looking again did not cure those rows on the PC (the same
+day): the drawing's context was alive and the viewer could draw the model,
+but the screenshot stayed empty. An empty picture is
+never taken for a change, and a row that finds nothing says why: how often the
+viewer drew since the last press, whether the browser has taken the drawing's
+context away, and whether the model is in the viewer's picture for paper. Five more rows turn, zoom and move the first model by
 real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
-`model move`, `model moved reset`, `model fingers`, with eleven sabotages).
+`model move`, `model moved reset`, `model fingers`, with fourteen sabotages).
 `browser-checks/lib/model_picture.mjs` reads where the model stands from the
 picture of its canvas, so a moved model is told from a turned one without
-asking the viewer. Fingers are proven in Chromium only: Playwright gives
-Safari's engine no finger but a tap. The two cubes the check
+asking the viewer.
+
+Those five judge the canvas's OWN pixels, in every engine: `keepWhatIsDrawn`
+reads them in the task in which the viewer drew them, before the browser
+empties the drawing. It never asks for a drawing: the picture for paper is
+drawn anew when asked for, so it would hide a Reset that draws nothing. Each
+button press first lets go of the picture before it, and Reset must leave the
+model as the screenshot showed it when it opened, to within 4 px. The
+screenshot is still taken at every look and must show the model where the
+canvas holds it, to within 4 px, which sees a canvas that is covered, hidden
+or not shown. One exception: in Playwright's WebKit on Windows the screenshot
+may be EMPTY (never different). There the canvas must be visible and the
+topmost thing at its middle instead, and the row's line counts those looks;
+a canvas the browser never puts on the screen, or a cover that leaves its
+middle free, is not seen there. Three sabotages break Reset (the canvas left
+empty, the model off the middle, the model too small); they and `model reset`
+name in `mustRed` the rows that MUST go red with the one they aim at, in each
+engine.
+
+Fingers are proven in Chromium only: Playwright gives Safari's engine no
+finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 

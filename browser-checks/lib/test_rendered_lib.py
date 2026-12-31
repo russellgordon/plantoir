@@ -207,9 +207,43 @@ class ModelRowsLookAgain(unittest.TestCase):
         code = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
         start = code.index("async function lookUntil(")
         end = code.index("\n}\n", start)
-        self.assertEqual(code[start:end].count("await lookAt("), 2)
-        elsewhere = (code[:start] + code[end:]).replace("async function lookAt(", "")
-        self.assertNotIn("lookAt(", elsewhere, "a row looks once: use lookUntil, or hand.lookFor and hand.still")
+        self.assertEqual(code[start:end].count("await look(canvas)"), 2)
+        elsewhere = code[:start] + code[end:]
+        self.assertNotIn("await look(", elsewhere, "a row looks once: use lookUntil, or hand.lookFor and hand.still")
+        # Each kind of look is taken in one place: a screenshot by the look at
+        # a model in hand, and that one by what modelInHand gives lookUntil.
+        for name, taken in (("lookAt(", "  const screen = await lookAt(canvas)"),
+                            ("lookInHand(", "    const seen = await lookInHand(canvas, engine)")):
+            uses = [line for line in elsewhere.splitlines() if name in line and not line.startswith(("async function", "//"))]
+            self.assertEqual(uses, [taken], "a row looks once: use lookUntil, or hand.lookFor and hand.still")
+
+
+class ABrokenResetIsSeen(unittest.TestCase):
+    """#1237: the rows that take the model in hand judge the canvas's own
+    pixels, so every way Reset can break must turn all four red."""
+
+    FOUR = {"model turn", "model zoom", "model move", "model moved reset"}
+    BREAKS = ("model reset", "model reset empty", "model reset aside", "model reset size")
+
+    def test_every_broken_reset_must_turn_all_four_rows_red(self):
+        by_name = {one["name"]: one for one in ROWS["sabotages"]}
+        for name in self.BREAKS:
+            one = by_name[name]
+            self.assertLessEqual(self.FOUR, {one["aims"], *one["mustRed"]}, name)
+        for one in ROWS["sabotages"]:
+            self.assertLessEqual(set(one.get("mustRed", [])), set(one["alsoRed"]), one["name"])
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        self.assertIn("of sabotage.mustRed ?? []", checks)
+
+    def test_each_break_finds_its_line_in_the_viewer(self):
+        viewer = HERE.parent.parent / "support" / "gated" / "three" / sabotage.VIEWER
+        for name in self.BREAKS:
+            with tempfile.TemporaryDirectory(prefix="plantoir-rendered-test-") as root:
+                copy = Path(root) / "static" / "three" / sabotage.VIEWER
+                copy.parent.mkdir(parents=True)
+                shutil.copyfile(viewer, copy)
+                sabotage.DOERS[name](Path(root))
+                self.assertNotEqual(copy.read_text(encoding="utf-8"), viewer.read_text(encoding="utf-8"), name)
 
 
 if __name__ == "__main__":

@@ -785,6 +785,25 @@ def model_reset(site: Path) -> str:
     return change_three(site, VIEWER, "    reset() {\n      standAt(spec.view)\n", "    reset() {\n", "Reset does nothing")
 
 
+RESET = "    reset() {\n      standAt(spec.view)\n"
+
+
+def model_reset_empty(site: Path) -> str:
+    """The drawing emptied as Reset ends. The viewer still draws the model for
+    paper, so a row that asked for that picture would pass."""
+    return change_three(site, VIEWER, RESET, RESET + "      renderer.clear()\n", "Reset leaves the canvas empty")
+
+
+def model_reset_aside(site: Path) -> str:
+    return change_three(site, VIEWER, RESET, RESET + "      model.position.x = radius / 2 - ball.center.x\n      draw()\n",
+                        "Reset leaves the model off the middle")
+
+
+def model_reset_size(site: Path) -> str:
+    return change_three(site, VIEWER, RESET, RESET + "      camera.position.multiplyScalar(1.5)\n      controls.update()\n      draw()\n",
+                        "Reset leaves the model too far off, so too small")
+
+
 def model_paper(site: Path) -> str:
     add_style(site, "Models", "@media print { .pl-figure.pl-model .pl-model-print { display: none !important; } }")
     return "the picture of an open model hidden on paper"
@@ -901,6 +920,9 @@ DOERS = {
     "model viewer": model_viewer,
     "model stuck": model_stuck,
     "model reset": model_reset,
+    "model reset empty": model_reset_empty,
+    "model reset aside": model_reset_aside,
+    "model reset size": model_reset_size,
     "model paper": model_paper,
     "model download": model_download,
     "model turn": model_turn,
