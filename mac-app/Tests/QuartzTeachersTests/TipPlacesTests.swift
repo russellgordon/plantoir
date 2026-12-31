@@ -165,6 +165,46 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// Which course's section a window shows.
+    @Observable
+    final class ShownCourse {
+
+        // MARK: - Stored properties
+
+        var window: SubjectTips.Window
+
+        // MARK: - Initializer
+
+        init(code: String) {
+            window = SubjectTips.Window(
+                courseCode: code, classPageScheme: .unitDay, isKeptForReference: false,
+                locale: "en-US", selected: .section, obsidianIsInstalled: true
+            )
+        }
+    }
+
+    /// Open in Obsidian as the section's toolbar has it: the handout tip's
+    /// place, and the place of the course's own tip.
+    struct ObsidianButtonPage: View {
+
+        // MARK: - Stored properties
+
+        let shown: ShownCourse
+
+        // MARK: - Body
+
+        var body: some View {
+            Color.white
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Open in Obsidian", systemImage: "square.and.pencil") {}
+                            .tipPlace(.printAPageAsAHandout)
+                            .subjectTipPlace(in: shown.window)
+                    }
+                }
+        }
+    }
+
     // MARK: - Stored properties
 
     let suiteName: String = "TipPlacesTests-" + UUID().uuidString
@@ -197,7 +237,10 @@ final class TipPlacesTests: XCTestCase {
 
     /// A model for which `tip` alone is left to see, or for which nothing is
     /// seen.
-    func model(leaving tip: PlantoirTip?, newTeacher: Bool = false) throws -> TipsModel {
+    func model(
+        leaving tip: PlantoirTip?, newTeacher: Bool = false,
+        isUsedInPages: @escaping @Sendable (PageUses.Reading) async -> Bool = PageUses.isUsedReadOffTheMainThread
+    ) throws -> TipsModel {
         let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.set(newTeacher ? "2.0.0" : "1.9.0", forKey: TipsModel.firstReleaseKey)
         defaults.removeObject(forKey: TipsModel.lastShownKey)
@@ -217,7 +260,8 @@ final class TipPlacesTests: XCTestCase {
                     return self?.isAScreen(window) ?? false
                 }
                 return window === front
-            }
+            },
+            isUsedInPages: isUsedInPages
         )
     }
 
@@ -701,6 +745,266 @@ final class TipPlacesTests: XCTestCase {
         XCTAssertFalse(isDrawn(.findAnswersInHelp, on: second.screen))
     }
 
+    // MARK: - Tests: the subject tips (#1194)
+
+    /// Two places on one button, and the one not showing does not stop the
+    /// other.
+    func testASubjectTipIsAtTheSameButtonAsTheHandoutTip() throws {
+        for tip in [PlantoirTip.printAPageAsAHandout, PlantoirTip.addAGeoGebraSketch] {
+            let model: TipsModel = try model(leaving: tip)
+            let page: ObsidianButtonPage = ObsidianButtonPage(shown: ShownCourse(code: "MPM2D"))
+            let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
+            assertDrawnAndRead(tip, on: screen)
+        }
+    }
+
+    /// A mathematics tip does not stand at a drama section, and the drama
+    /// course's own tip comes there.
+    func testAnotherCourseBringsItsOwnTip() throws {
+        let mathematics: TipsModel = try model(leaving: .addAGeoGebraSketch)
+        let first: ShownCourse = ShownCourse(code: "MPM2D")
+        let firstScreen: ScreenUnderTest = show(ObsidianButtonPage(shown: first), workspace: emptyWorkspace(), model: mathematics)
+        assertDrawnAndRead(.addAGeoGebraSketch, on: firstScreen)
+        first.window.courseCode = "ADA1O"
+        firstScreen.wait("the tip goes with its course") {
+            return mathematics.showing == nil && !isDrawn(.addAGeoGebraSketch, on: firstScreen)
+        }
+
+        let drama: TipsModel = try model(leaving: .putAVideoOnAPage)
+        let second: ShownCourse = ShownCourse(code: "MPM2D")
+        let secondScreen: ScreenUnderTest = show(ObsidianButtonPage(shown: second), workspace: emptyWorkspace(), model: drama)
+        settle()
+        XCTAssertNil(drama.showing, "a mathematics course has no such tip")
+        second.window.courseCode = "ADA1O"
+        assertDrawnAndRead(.putAVideoOnAPage, on: secondScreen)
+    }
+
+    /// The control stays a tip's place while it cannot be used: only whether
+    /// the tip may come changes.
+    func testTheControlOfATipStaysItsPlace() throws {
+        var french: SubjectTips.Window = ShownCourse(code: "FSF1D").window
+        french.selected = .courseSettings
+        XCTAssertEqual(SubjectTips.tipWithItsPlaceReady(in: french), .showDatesInFrench)
+        french.locale = "fr-FR"
+        XCTAssertNil(SubjectTips.tipWithItsPlaceReady(in: french))
+        XCTAssertEqual(SubjectTips.tipWithItsControlHere(in: french), .showDatesInFrench)
+        var mathematics: SubjectTips.Window = ShownCourse(code: "MPM2D").window
+        mathematics.obsidianIsInstalled = false
+        XCTAssertNil(SubjectTips.tipWithItsPlaceReady(in: mathematics))
+        XCTAssertEqual(SubjectTips.tipWithItsControlHere(in: mathematics), .addAGeoGebraSketch)
+        mathematics.isKeptForReference = true
+        XCTAssertNil(SubjectTips.tipWithItsControlHere(in: mathematics))
+    }
+
+    /// In the course's own settings, over the real form. Choosing French is
+    /// its use, and what follows opens in the same place.
+    func testShowDatesInFrenchIsAtLanguageAndRegionAndGoesWhenFrenchIsChosen() throws {
+        let made = try AssistFixture.makeRunner()
+        let course: Course = made.course
+        course.configuration.values["course_code"] = "FSF1D"
+        let model: TipsModel = try model(leaving: .showDatesInFrench)
+        let screen: ScreenUnderTest = show(CourseSettingsView(course: course), workspace: emptyWorkspace(), model: model)
+        assertDrawnAndRead(.showDatesInFrench, on: screen)
+        let picker: Binding<String> = CourseSettingsView.chosenLocale(of: course.configuration, tips: model)
+        picker.wrappedValue = "de-DE"
+        XCTAssertEqual(model.showing, .showDatesInFrench, "German is not what it is about")
+        picker.wrappedValue = "fr-CA"
+        XCTAssertEqual(course.configuration.locale, "fr-CA")
+        XCTAssertEqual(model.used, [PlantoirTip.showDatesInFrench.rawValue])
+        screen.wait("the tip goes") {
+            return model.showing == nil && !isDrawn(.showDatesInFrench, on: screen)
+        }
+    }
+
+    /// 237.1 in the French tip's place, which stays when French is chosen.
+    func testWhatFollowsTheFrenchTipOpensWhereItWas() throws {
+        let made = try AssistFixture.makeRunner()
+        let course: Course = made.course
+        course.configuration.values["course_code"] = "FSF1D"
+        _ = try model(leaving: .showDatesInFrench)
+        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        var seen: [String] = defaults.stringArray(forKey: TipsModel.seenKey) ?? []
+        seen.removeAll { (id: String) in id == PlantoirTip.tipsCanBeTurnedOff.rawValue }
+        defaults.set(seen, forKey: TipsModel.seenKey)
+        let store: PreferenceStore = .suite(name: suiteName)
+        let model: TipsModel = TipsModel(
+            store: store, settings: AppSettings(store: store, windows: { UndoMenuWindows.none }),
+            runningRelease: "2.0.0", heldForThisRun: false, isInFront: { [weak self] (window: NSWindow) in
+                return self?.isAScreen(window) ?? false
+            }
+        )
+        let screen: ScreenUnderTest = show(CourseSettingsView(course: course), workspace: emptyWorkspace(), model: model)
+        assertDrawnAndRead(.showDatesInFrench, on: screen)
+        CourseSettingsView.chosenLocale(of: course.configuration, tips: model).wrappedValue = "fr-FR"
+        assertDrawnAndRead(.tipsCanBeTurnedOff, on: screen)
+        settle()
+        XCTAssertEqual(model.showing, .tipsCanBeTurnedOff)
+    }
+
+    // MARK: - Tests: used, read from the pages (#1194)
+
+    /// Answers a reading of the pages as the test says, and counts them.
+    actor Pages {
+
+        // MARK: - Stored properties
+
+        private(set) var readings: [PageUses.Reading] = []
+        private var isUsed: Bool
+        private var waiting: CheckedContinuation<Void, Never>?
+        private var holdsTheNext: Bool = false
+
+        // MARK: - Initializer
+
+        init(isUsed: Bool) {
+            self.isUsed = isUsed
+        }
+
+        // MARK: - Functions
+
+        func answer(_ used: Bool) {
+            isUsed = used
+        }
+
+        func holdTheNext() {
+            holdsTheNext = true
+        }
+
+        func letGo() {
+            waiting?.resume()
+            waiting = nil
+        }
+
+        func read(_ reading: PageUses.Reading) async -> Bool {
+            readings.append(reading)
+            let answer: Bool = isUsed
+            if holdsTheNext {
+                holdsTheNext = false
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    waiting = continuation
+                }
+            }
+            return answer
+        }
+    }
+
+    /// A window over a real working folder, with the button.
+    func buttonOverAWorkingFolder(
+        _ model: TipsModel, itsCourseIsKeptForReference: Bool = false
+    ) throws -> (screen: ScreenUnderTest, workspace: WorkspaceModel, root: URL) {
+        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(Date(timeIntervalSinceNow: -3600), forKey: TipsModel.countingBeganKey)
+        let made = try AssistFixture.makeRunner()
+        if itsCourseIsKeptForReference {
+            made.course.configuration.values["kept_for_reference"] = true
+            let settings: Data = try JSONSerialization.data(withJSONObject: made.course.configuration.values)
+            try settings.write(to: made.course.configFileURL)
+        }
+        let workspace: WorkspaceModel = emptyWorkspace()
+        workspace.chooseWorkspace(at: made.root)
+        XCTAssertEqual(workspace.courses.count, 1)
+        let page: ObsidianButtonPage = ObsidianButtonPage(shown: ShownCourse(code: "MPM2D"))
+        return (screen: show(page, workspace: workspace, model: model), workspace: workspace, root: made.root)
+    }
+
+    /// Waits for work that is not on the main thread.
+    func waitFor(_ what: String, _ isSo: @MainActor () async -> Bool) async {
+        let end: Date = Date(timeIntervalSinceNow: 10)
+        while Date() < end {
+            if await isSo() {
+                return
+            }
+            await Task.yield()
+        }
+        XCTFail("never: " + what)
+    }
+
+    /// The real reader over a real page: a sketch on a page keeps its tip
+    /// away, and is kept as used.
+    func testATipWhoseFeatureIsOnAPageDoesNotCome() throws {
+        let model: TipsModel = try model(leaving: .addAGeoGebraSketch)
+        let made = try buttonOverAWorkingFolder(model)
+        let page: URL = made.root.appendingPathComponent("courses/ICS3U/Concepts/Sketch.md")
+        try "```geogebra\nmaterial_id: abc\n```\n".write(to: page, atomically: true, encoding: .utf8)
+        made.screen.wait("the pages are read") {
+            return model.used == [PlantoirTip.addAGeoGebraSketch.rawValue]
+        }
+        settle()
+        XCTAssertNil(model.showing)
+        XCTAssertFalse(model.seen.contains(PlantoirTip.addAGeoGebraSketch.rawValue), "it never came")
+    }
+
+    /// Read once, then it comes; back at the window with the sketch made, it
+    /// goes (237.3).
+    func testATipNotUsedComesAndGoesWhenTheTeacherComesBackHavingUsedIt() async throws {
+        let pages: Pages = Pages(isUsed: false)
+        let model: TipsModel = try model(leaving: .addAGeoGebraSketch) { (reading: PageUses.Reading) in
+            return await pages.read(reading)
+        }
+        let made = try buttonOverAWorkingFolder(model)
+        await waitFor("the tip comes") { return model.showing == .addAGeoGebraSketch }
+        let readings: [PageUses.Reading] = await pages.readings
+        XCTAssertEqual(readings.count, 1, "read once before it comes")
+        XCTAssertEqual(readings.first?.tip, .addAGeoGebraSketch)
+
+        model.readThePagesAgain(for: emptyWorkspace())
+        model.readThePagesAgain(for: made.workspace)
+        await waitFor("the pages are read again") { return await pages.readings.count == 2 }
+        XCTAssertEqual(model.showing, .addAGeoGebraSketch, "not used yet, so it stays")
+
+        await pages.answer(true)
+        await waitFor("the tip goes") {
+            model.readThePagesAgain(for: made.workspace)
+            return model.showing == nil
+        }
+        XCTAssertEqual(model.used, [PlantoirTip.addAGeoGebraSketch.rawValue])
+    }
+
+    /// What was read before Show Tips Again says nothing after it.
+    func testAReadingBegunBeforeShowTipsAgainSaysNothing() async throws {
+        let pages: Pages = Pages(isUsed: true)
+        await pages.holdTheNext()
+        let model: TipsModel = try model(leaving: .addAGeoGebraSketch) { (reading: PageUses.Reading) in
+            return await pages.read(reading)
+        }
+        _ = try buttonOverAWorkingFolder(model)
+        await waitFor("the pages are being read") { return await pages.readings.count == 1 }
+        model.showTipsAgain()
+        await pages.answer(false)
+        await pages.letGo()
+        await waitFor("the next is asked about") { return model.showing != nil }
+        XCTAssertEqual(model.used, [])
+        let readings: [PageUses.Reading] = await pages.readings
+        XCTAssertGreaterThan(readings.count, 1)
+        XCTAssertGreaterThan(readings[1].countingBegan, readings[0].countingBegan, "counting begins again")
+    }
+
+    /// `countsCases`: the pages of a course kept for reference do not count,
+    /// so they are not read.
+    func testACourseKeptForReferenceIsNotRead() async throws {
+        let pages: Pages = Pages(isUsed: true)
+        let model: TipsModel = try model(leaving: .addAGeoGebraSketch) { (reading: PageUses.Reading) in
+            return await pages.read(reading)
+        }
+        _ = try buttonOverAWorkingFolder(model, itsCourseIsKeptForReference: true)
+        await waitFor("the tip comes") { return model.showing == .addAGeoGebraSketch }
+        let readings: [PageUses.Reading] = await pages.readings
+        XCTAssertEqual(readings.count, 0)
+    }
+
+    /// With tips off nothing is read, and French is not read from pages.
+    func testNothingIsReadWithTipsOff() async throws {
+        let pages: Pages = Pages(isUsed: false)
+        let model: TipsModel = try model(leaving: .addAGeoGebraSketch) { (reading: PageUses.Reading) in
+            return await pages.read(reading)
+        }
+        model.changeTheSwitch(to: false)
+        _ = try buttonOverAWorkingFolder(model)
+        settle()
+        let readings: [PageUses.Reading] = await pages.readings
+        XCTAssertEqual(readings.count, 0)
+        XCTAssertFalse(PageUses.isReadFromPages(.showDatesInFrench))
+    }
+
     // MARK: - Tests: the wiring
 
     func source(_ path: String) throws -> String {
@@ -712,8 +1016,8 @@ final class TipPlacesTests: XCTestCase {
     /// Read from the source, because neither Obsidian, an assistant nor a
     /// deployed folder is on every Mac that runs this: each tip is at the
     /// place the contract names, and each feature's use is noticed where the
-    /// teacher uses it. The printable page's is read from the
-    /// pages, which is not built.
+    /// teacher uses it. What is written on a page is read from the
+    /// pages, when a window comes to the front.
     func testEachPlaceAndEachUseIsWhereTheContractSays() throws {
         let places: [(path: String, words: String)] = [
             ("Views/SidebarView.swift", ".tipPlace(.newToPlantoir"),
@@ -724,7 +1028,14 @@ final class TipPlacesTests: XCTestCase {
             ("Views/Section/SectionDetailView.swift", """
                 .accessibilityIdentifier("openInObsidianButton")
                                     .tipPlace(.printAPageAsAHandout, isReady: FolderActions.obsidianIsInstalled)
+                                    .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
                 """),
+            ("Views/CourseSettings/CourseSettingsView.swift", """
+                .accessibilityIdentifier("localePicker")
+                                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
+                """),
+            ("Views/CourseSettings/CourseSettingsView.swift", "selection: CourseSettingsView.chosenLocale("),
+            ("App/WindowRootView.swift", "TipsModel.shared.readThePagesAgain(for: workspace)"),
             ("Views/Section/SectionDetailView.swift", ".tipPlace(.seeTheWebsiteInYourFolder, isHere: previewURL == nil && deployedFolderIsReady)"),
         ]
         for place in places {
@@ -737,6 +1048,8 @@ final class TipPlacesTests: XCTestCase {
             ("App/PlantoirHelpCommand.swift", .findAnswersInHelp, 1),
             ("Views/SidebarView.swift", .revisePagesWithAnAssistant, 4),
             ("Views/Section/SectionDetailDeployedFolder.swift", .seeTheWebsiteInYourFolder, 2),
+            ("Views/CourseSettings/CourseSettingsView.swift", .showDatesInFrench, 1),
+            ("Views/Wizard/NewCourseWizardView.swift", .showDatesInFrench, 1),
         ]
         for use in uses {
             let words: String = "noteUse(ofTheFeatureOf: .\(use.tip.rawValue))"

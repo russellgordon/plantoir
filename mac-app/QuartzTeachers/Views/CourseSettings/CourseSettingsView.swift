@@ -51,6 +51,9 @@ struct CourseSettingsView: View {
     /// environment object stops the process; in a window there always is one.
     @Environment(WorkspaceModel.self) var workspace: WorkspaceModel?
 
+    /// A test's own tips; nil for the app's.
+    @Environment(TipsModel.self) var givenTips: TipsModel?
+
 
     // MARK: - Body
 
@@ -96,13 +99,14 @@ struct CourseSettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Picker(CourseSettingsWording.localeLabel, selection: $configuration.locale) {
+                        Picker(CourseSettingsWording.localeLabel, selection: CourseSettingsView.chosenLocale(of: configuration, tips: givenTips ?? TipsModel.shared)) {
                             ForEach(LocaleCatalog.codes, id: \.self) { code in
                                 Text(LocaleCatalog.displayName(forCode: code))
                                     .tag(code)
                             }
                         }
                         .accessibilityIdentifier("localePicker")
+                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
                         ExampleCaption(CourseSettingsWording.localeCaption)
                             .accessibilityIdentifier("localeCaption")
                     }
@@ -521,6 +525,21 @@ struct CourseSettingsView: View {
     }
 
     // MARK: - Computed properties
+
+    /// Language and region, as the teacher chooses it here. Choosing French is
+    /// using what the tip Show dates in French is about (#1194); an Undo that
+    /// brings it back sets the course's own value and is not.
+    static func chosenLocale(of configuration: CourseConfiguration, tips: TipsModel) -> Binding<String> {
+        return Binding(
+            get: { return configuration.locale },
+            set: { (chosen: String) in
+                configuration.locale = chosen
+                if SubjectTips.isFrench(chosen) {
+                    tips.noteUse(ofTheFeatureOf: .showDatesInFrench)
+                }
+            }
+        )
+    }
 
     /// The session this form reads and writes: the page's, or its own.
     var settingsSession: CourseSettingsSession {
