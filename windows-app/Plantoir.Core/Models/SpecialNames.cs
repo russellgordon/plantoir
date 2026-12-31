@@ -347,7 +347,7 @@ public static class SpecialNames
     /// after the folders moved: the field is filled with the name it was
     /// heading for, and this says why. Proposed to the contract from Windows
     /// 2026-09-07 (<c>specialNames.renameFolder.interruptedRename</c>); the mac
-    /// pre-fills silently.
+    /// says it too since #1204.
     /// </summary>
     public const string RenameInterrupted =
         "Plantoir started renaming “{old}” to “{new}” and did not finish — the folder has its new name, but this course’s settings still use the old one. Press Rename to finish.";
