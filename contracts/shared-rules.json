@@ -41772,8 +41772,8 @@
       "saving": "The simulator's own File > Save As… asks for a name, then downloads the circuit. The app's web view lets that download through to the system's own save dialog, which starts in the course's Media folder (the course folder when there is no Media) with the simulator's name for the file. Its other files (Export As Image…, As SVG…, KiCad, SPICE) go the same way, and so do those of a circuit opened on a page of the preview. File > Export As Text… downloads nothing: it shows the text, to copy. File > Open File… opens the system's own open dialog, in the same folder on a Mac; on a PC, where Windows last was, since WebView2 gives no way to set it. A file saved there is the teacher's own, as one saved from any program is: not a step of Edit > Undo.",
       "notSaved": {
         "title": "The circuit could not be saved.",
-        "message": "Nothing was written. Try saving it somewhere else.",
-        "placeholder": "PLACEHOLDER WORDS (#487): when the file cannot be written. Not shown to Russell."
+        "message": "The disk may be full, or you may not be allowed to save in that folder.\n\nTry saving it somewhere else.",
+        "rule": "Ruling 313.18: when the file cannot be written. The title in bold, then a paragraph for each part of `message` (an empty line between them), and one button, OK. The same on both computers."
       },
       "missing": "The circuit simulator is missing from this copy of Plantoir. Choose Report a Problem… from the Help menu.",
       "cases": [
@@ -41812,7 +41812,7 @@
       ]
     },
     "words": {
-      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, siteHealth's circuitsNotReady sentences, drawingPage.missing and quizCallouts' circuitInAChoice have not been shown to Russell. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
+      "note": "English, as data. site: what a student reads, page forty's words except loading, couldNotLoad and untitled. Those three, siteHealth's circuitsNotReady sentences, and quizCallouts' circuitInAChoice have not been shown to Russell. problems: `problems.rule`. notes: only on `plantoir: note:` lines. {file} is the name as the fence gives it, {name} a setting, {value} what it was given, {megabytes} and {limit} sizes, {size} site.size filled.",
       "site": {
         "open": "Open the circuit ({size})",
         "size": "about {megabytes} MB",
@@ -41824,7 +41824,7 @@
         "printNote": "On the class website, this circuit can be opened and used."
       },
       "problems": {
-        "rule": "Ruling 306: each problem is a `name` of a few words for its row (no page in it, since Page has its own column), then a bold `title`, then paragraphs of their own: `cause` (left out when there is none) and `fix`. `row` is the row's words and `place` the grey line under the title; the NoLine forms are used when the line cannot be found. circuits.problem_parts answers {row, title, place, paragraphs}. TODAY'S one cell (siteHealth.checks -> circuitsNotReady, {reason}) and the `plantoir: error:` line are title, cause and fix joined with one space (`oneCell`). fileNotFound is page forty-two's own drawing, word for word; the other nine are written in its shape and have not been shown to Russell.",
+        "rule": "Ruling 306: each problem is a `name` of a few words for its row (no page in it, since Page has its own column), then a bold `title`, then paragraphs of their own: `cause` (left out when there is none) and `fix`. `row` is the row's words and `place` the grey line under the title; the NoLine forms are used when the line cannot be found. circuits.problem_parts answers {row, title, place, paragraphs}. TODAY'S one cell (siteHealth.checks -> circuitsNotReady, {reason}) and the `plantoir: error:` line are title, cause and fix joined with one space (`oneCell`). fileNotFound is page forty-two's own drawing, word for word; the other nine are ruling 313.6's.",
         "oneCell": " ",
         "row": "{name}, line {line}",
         "rowNoLine": "{name}",
@@ -41846,7 +41846,7 @@
             "name": "Not a circuit",
             "title": "“{file}” can’t be read as a circuit.",
             "cause": "It may be another kind of file, or part of it may be missing.",
-            "fix": "Open the circuit in the simulator, choose File > Export As Text…, and save it again."
+            "fix": "Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
           },
           "fileTooLarge": {
             "name": "File too large",
@@ -41858,7 +41858,7 @@
             "name": "Part not known",
             "title": "“{file}” uses a part the simulator doesn’t have: {value}.",
             "cause": "It may have been drawn in a newer simulator.",
-            "fix": "Choose Section > Draw a Circuit, and draw the circuit without that part."
+            "fix": "Choose Section ▸ Draw a Circuit, and draw the circuit without that part."
           },
           "trueOrFalseExpected": {
             "name": "Setting not understood",
@@ -41906,6 +41906,24 @@
               "Put it in Media, or correct its name on the page."
             ],
             "oneCell": "“RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "ruling 313.6: a file that is not a circuit",
+            "problem": {
+              "page": "Unit 2/Capacitors",
+              "block": 1,
+              "line": 12,
+              "reason": "notACircuit",
+              "file": "RC charging.txt"
+            },
+            "row": "Not a circuit, line 12",
+            "title": "“RC charging.txt” can’t be read as a circuit.",
+            "place": "Unit 2/Capacitors, circuit 1, line 12",
+            "paragraphs": [
+              "It may be another kind of file, or part of it may be missing.",
+              "Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
+            ],
+            "oneCell": "“RC charging.txt” can’t be read as a circuit. It may be another kind of file, or part of it may be missing. Open the circuit in the simulator, choose File ▸ Save As…, and save it again."
           },
           {
             "name": "no cause, and no line",
