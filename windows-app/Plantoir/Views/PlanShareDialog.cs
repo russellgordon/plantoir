@@ -47,7 +47,7 @@ public sealed class PlanShareDialog
 
     /// <summary>What is typed for the question now, and which question that is: kept until it is sent, however often its step is made again.</summary>
     private string? _typed;
-    private string? _typedFor;
+    private int _typedFor;
 
     /// <summary>What is in the boxes of the steps that ask for more than one thing, or before anything starts: kept however often a step is made again. The password goes once it is sent.</summary>
     private string _username = "";
@@ -249,7 +249,6 @@ public sealed class PlanShareDialog
             case PlanShareDialogStep.StopQuestion: MakeStopQuestion(); break;
             case PlanShareDialogStep.UsernameAndPassword: MakeUsernameAndPassword(); break;
             case PlanShareDialogStep.Credential: MakeCredential(); break;
-            case PlanShareDialogStep.PlainQuestion: MakePlainQuestion(); break;
             case PlanShareDialogStep.Files: MakeFiles(); break;
             case PlanShareDialogStep.WithoutPassword: MakeWithoutPassword(); break;
             case PlanShareDialogStep.NewPassword: MakeNewPassword(); break;
@@ -501,7 +500,7 @@ public sealed class PlanShareDialog
     /// <summary>A token, in the shape every credential is asked for in.</summary>
     private void MakeCredential()
     {
-        CredentialRequest request = CredentialRequests.MatchPrompt(_share.Runner.PendingQuestion)!;
+        if (CredentialRequests.For(_share.Runner.NamedQuestion?.Id) is not { } request) return;   // answered as it was drawn
         ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {request.FieldLabel}");
         StackPanel content = CredentialRequestPanel.Build(request);
         content.HorizontalAlignment = HorizontalAlignment.Left;   // under its question's first letter
@@ -544,33 +543,18 @@ public sealed class PlanShareDialog
         Check();
     }
 
-    private void MakePlainQuestion()
-    {
-        var answer = new TextBox { Text = TypedOr(_share.Runner.SuggestedAnswer), PlaceholderText = "Your answer" };
-        AutomationProperties.SetName(answer, "Your answer");
-        answer.Loaded += (_, _) => { answer.Focus(FocusState.Programmatic); answer.SelectAll(); };
-        var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
-        content.Children.Add(Paragraph(_share.Runner.PendingQuestion, "planShareQuestion"));
-        content.Children.Add(answer);
-        answer.TextChanged += (_, _) => KeepWhatIsTyped(answer.Text);
-        _primary = () => SendWhatWasTyped(answer.Text);
-        _close = CancelTheQuestion;
-        Put("Input required", content, "Send", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
-    }
-
     private string TypedOr(string suggested) =>
-        _typed is { } typed && _typedFor == _share.Runner.PendingQuestion ? typed : suggested;
+        _typed is { } typed && _typedFor == _share.Runner.QuestionNumber ? typed : suggested;
 
     private void KeepWhatIsTyped(string text)
     {
         _typed = text;
-        _typedFor = _share.Runner.PendingQuestion;
+        _typedFor = _share.Runner.QuestionNumber;
     }
 
     private void ForgetWhatWasTyped()
     {
         _typed = null;
-        _typedFor = null;
         _passwordBox = null;
         _password = "";
     }

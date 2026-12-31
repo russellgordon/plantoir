@@ -32,14 +32,33 @@ public sealed class ScriptQuestion
     /// <summary>The password that goes with it.</summary>
     public const string UnitPlanPassword = "unitPlanPassword";
 
+    public const string NetlifyToken = "netlifyToken";
+    public const string CloudflareToken = "cloudflareToken";
+    public const string GitHubToken = "githubToken";
+    public const string CloudflareAccountID = "cloudflareAccountID";
+
+    /// <summary>Whether to share the files in the two tables of a share of unit plans.</summary>
+    public const string UnitPlanLists = "unitPlanLists";
+
+    /// <summary>What a deploy says that ended at a question with no dialog (<c>scriptQuestions.deployWithNoSheet.says</c>), under "Something went wrong".</summary>
+    public const string DeployWithNoDialog =
+        "The deploy stopped at a question that Plantoir could not show you.\n\n" +
+        "This is most likely a fault in Plantoir, not something you did.\n\n" +
+        "Choose Deploy again. If it stops again, choose Help ▸ Report a Problem…";
+
     public string Id { get; }
 
     private readonly Dictionary<string, string> _facts;
 
     // MARK: - Computed properties
 
-    /// <summary>Asked in a dialog of its own, chosen by its name. Every other question still waits for the words of its prompt.</summary>
-    public bool OpensItsOwnDialog => Id is SiteName or SiteNameConflict;
+    /// <summary>Whether the task panel, which shows a deploy or a preview, has a dialog for it. The last name has none: it is asked for before a run starts.</summary>
+    public bool HasADialogInATask => Id is SiteName or SiteNameConflict or RepositoryNameConflict || IsOfAnAccount;
+
+    /// <summary>Whether the one dialog of a share of unit plans has a step for it.</summary>
+    public bool HasADialogInAShare => Id is UnitPlanUsername or UnitPlanPassword or UnitPlanLists || IsOfAnAccount;
+
+    private bool IsOfAnAccount => Id is NetlifyToken or CloudflareToken or GitHubToken or CloudflareAccountID;
 
     /// <summary>Read without echo. An answer held for one is typed at its prompt, not at the line that names it: a program may throw away what was typed before it began to read a password.</summary>
     public bool IsReadWithoutEcho => Id is UnitPlanPassword;

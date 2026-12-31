@@ -147,6 +147,7 @@ public class PlanShareUiTests
             "Write-Host '" + PlanShareLists.BeginMarker + " " + year + " protected:no tick:no ownFiles:3'\r\n" +
             Listed("Cells.pdf") + Listed("Tissues.pdf") +
             "Write-Host '" + PlanShareLists.EndMarker + "'\r\n" +
+            "Write-Host 'PLANTOIR_QUESTION: unitPlanLists {\"protected\": false}'\r\n" +
             "$answer = Read-Host '" + PlanShareLists.Question + " [y/N]'\r\n" +
             "Add-Content -LiteralPath \"$PSScriptRoot\\answers.txt\" -Value $answer\r\n" +
             "if ($answer -ne 'y') { Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'; exit 0 }\r\n" +

@@ -361,8 +361,7 @@ most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
 measured behaviour and stays).
 
 Kept, with the reason: cadences that ARE the behaviour (the progress
-counter, output coalescing, the question's three seconds of silence,
-Control-C's grace, the daily update clock, the "Saved" fade, the next whole
+counter, output coalescing, Control-C's grace, the daily update clock, the "Saved" fade, the next whole
 second for a backup's name); bounded waits on what nothing announces (another
 program's windows, HTTP, files another program holds, leases held by other
 processes); and the marketing captures, which never run for a teacher.
@@ -702,7 +701,7 @@ the same `TranscriptBuilder`) and logs every read:
   lines with no blank line and no join.
 - **Questions.** A stub printing `"\nGot x.\n"` and then asking
   `input("Continue anyway? [y/N] ")` left `Transcript.CurrentLine` — what the
-  question box and `MayBeWaitingForInput` read — as "Got x.Continue anyway?
+  question box of the day read — as "Got x.Continue anyway?
   [y/N] ". A real first publish to Netlify (`deploy.ps1 ICS3U 1`, no site
   record) left "This name is shared globally with all users across the
   world.Enter Netlify site name [ics3u-s1-2026-…]: ". Through the stage, each
@@ -4094,6 +4093,9 @@ Since #1019 the address dialogs are no longer those requests: the run knows the
 question by the name its script prints (`ScriptRunner.NamedQuestion`), and
 `WebsiteAddressDialog` shows `shared-rules.json` → `websiteAddress`
 (`windows-app/notes/win-1019-d-address-during-a-deploy.md`).
+Nor does any task guess a question from its words, or show a box to type an
+answer to a script in: a question opens the dialog its name has, and one with
+none ends the task (`windows-app/notes/win-1019-i-no-input-box.md`).
 Check the five things nothing pins:
 
 1. "Choose a Website Address for Section N" comes at the press, before anything

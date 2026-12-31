@@ -11,7 +11,7 @@ namespace Plantoir.UiTests;
 /// reader and a keyboard for the boxes the mac named in #1012, the class-dates
 /// box's keys (the mac's #997 ruling Q-C), and the whole course code on a row
 /// that cuts it short (the mac's #997 D44). The boxes that need a running task
-/// or the assistant (the console's and a question's answer box, the credential
+/// or the assistant (the credential
 /// field, the assistant's own box) are pinned by
 /// <c>PlaceholderFieldNamesSourceTests</c> instead.
 /// </summary>

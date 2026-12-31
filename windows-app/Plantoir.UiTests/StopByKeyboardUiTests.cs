@@ -351,17 +351,16 @@ public class StopByKeyboardUiTests
         // The deploy itself has begun, and cannot finish while the folder is held.
         Assert.True(Retry.WhileFalse(() => DeployStarts(app) >= 1, TimeSpan.FromMinutes(10), TimeSpan.FromMilliseconds(200)).Result,
                     $"the deploy never reached its destination (phase \"{Phase(app)}\")");
-        app.Find("taskDetailsDisclosure", TaskDetailsWording.Show).AsButton().Invoke();
-        var answerBox = app.Find("consoleInputField", "the console's answer box");
-        app.ClickMiddleOf(answerBox);
-        Assert.True(Retry.WhileFalse(() => answerBox.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
-                    "the console's answer box did not take the focus");
+        var filter = app.Find("courseFilterField", "the sidebar's filter");
+        app.ClickMiddleOf(filter);
+        Assert.True(Retry.WhileFalse(() => filter.Properties.HasKeyboardFocus.ValueOrDefault, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result,
+                    "the sidebar's filter did not take the focus");
         Assert.True(CancelShows(app), $"the deploy is not shown running before Escape (phase \"{Phase(app)}\")");
         Press(app, VirtualKeyShort.ESCAPE);
         AssertStillDeploying(app, "Escape in a focused text box");
         Assert.Null(app.OpenDialog());
 
-        Assert.True(answerBox.Properties.HasKeyboardFocus.ValueOrDefault, "the answer box lost the focus before the Invoke");
+        Assert.True(filter.Properties.HasKeyboardFocus.ValueOrDefault, "the filter lost the focus before the Invoke");
         app.Find("taskCancelButton", "the panel's Cancel").AsButton().Invoke();
         Asked(app, "Invoke on Cancel with a text box focused")
             .FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
@@ -378,7 +377,7 @@ public class StopByKeyboardUiTests
         Assert.False(File.Exists(Path.Combine(published, "section1", "index.html")), $"{after}: the deploy finished, so it was never stopped");
 
     /// <summary>
-    /// The console's own Stop, beside its answer box, asks as Cancel does, and
+    /// The console's own Stop, under its text, asks as Cancel does, and
     /// Stop Deploy then ends the deploy "Cancelled" (the section's sweep, as
     /// Cancel's). Before the change it killed the deploy with no question.
     /// </summary>
