@@ -1388,15 +1388,17 @@ async function openModelNumber(page, index) {
 async function lookAt(canvas) {
   await canvas.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(() => shown(true)))))
   const bytes = await canvas.screenshot()
-  return { bytes, picture: bytes.toString("base64"), model: modelIn(bytes) }
+  return { bytes, picture: bytes.toString("base64"), model: modelIn(bytes), apart: null }
 }
 
 // Looks until a picture is what `wanted` asks, at most 10 s, and answers the
 // last one: what was drawn is on the screen when the machine gets to it.
-async function lookUntil(canvas, wanted) {
+// `look` takes one look; a look whose `apart` is not null is not over yet.
+async function lookUntil(canvas, wanted, look = lookAt) {
   const until = Date.now() + 10000
-  let seen = await lookAt(canvas)
-  while (!wanted(seen) && Date.now() < until) seen = await lookAt(canvas)
+  const done = (seen) => seen.apart === null && wanted(seen)
+  let seen = await look(canvas)
+  while (!done(seen) && Date.now() < until) seen = await look(canvas)
   return seen
 }
 
@@ -1405,27 +1407,97 @@ async function lookUntil(canvas, wanted) {
 const sameView = (one, other) => one.picture === other.picture || (sameStanding(one, other) && shareApart(one.bytes, other.bytes) <= SAME_VIEW_AT_MOST)
 
 // The model as it opened: in the picture, and the same in two looks running.
-async function lookOnceStill(canvas) {
+async function lookOnceStill(canvas, look = lookAt) {
   let last = null
   return lookUntil(canvas, (seen) => {
     const still = last !== null && seen.model !== null && sameView(seen, last)
     last = seen
     return still
+  }, look)
+}
+
+// How the first model stood when it opened, by page: what Reset must bring
+// back. From the screenshot, before any press, so a Reset that is wrong the
+// same way every time cannot be its own measure.
+const openedStanding = new WeakMap()
+
+// Keeps, on the canvas itself, a picture of what the VIEWER last drew there
+// (#1237). A browser empties the drawing once it is shown, so it is read in
+// the task that drew it: every drawing begins by clearing the canvas, and what
+// is queued at that clear runs when the viewer's own work is over and before
+// anything is shown. Nothing here asks the viewer to draw: a Reset that draws
+// nothing leaves no picture, where the picture for paper would draw it anew.
+function keepWhatIsDrawn(canvas) {
+  if (canvas.plantoirKept) return
+  const gl = canvas.getContext("webgl2")
+  const kept = { png: null, times: 0 }
+  canvas.plantoirKept = kept
+  const clear = gl.clear.bind(gl)
+  let queued = false
+  gl.clear = (mask) => {
+    clear(mask)
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      kept.times += 1
+      kept.png = canvas.toDataURL("image/png")
+    })
+  }
+}
+
+// How far apart, in px, the model may stand in the canvas's own pixels and in
+// the screenshot and still be the same: the canvas may stand between two
+// pixels of the page, and its edges are blended with the page's own paper.
+const SAME_ON_SCREEN = 4
+const standsWith = (one, other) => ["wide", "tall", "right", "down"].every((name) => Math.abs(one[name] - other[name]) <= SAME_ON_SCREEN)
+
+// Playwright's WebKit on Windows took an EMPTY screenshot of a model in every
+// one of these rows, on both hosts, while the drawing's context was alive and
+// the canvas, drawn and read in one go, held the model (measured 2026-12-31;
+// why is not known). Only there may a screenshot be empty; one that shows a
+// model must still agree with the canvas.
+const screenshotMayBeEmpty = (engine) => engine === "webkit" && process.platform === "win32"
+
+// Why the page does not show the model the canvas holds, or null.
+function notOnThePage(held, screen, engine) {
+  if (held.model === null) return null
+  if (screen.model !== null) return standsWith(held.model, screen.model) ? null : `the canvas holds it ${standing(held.model)}, and the screenshot shows it ${standing(screen.model)}`
+  if (!screenshotMayBeEmpty(engine)) return `the canvas holds it ${standing(held.model)}, and the screenshot shows nothing of it`
+  return held.uncovered ? null : `the canvas holds it ${standing(held.model)}, and the canvas is hidden, or something covers its middle`
+}
+
+// One look at a model in hand: judged from the canvas's own pixels, as the
+// viewer last drew them, and held against the screenshot (`apart`).
+async function lookInHand(canvas, engine) {
+  const screen = await lookAt(canvas)
+  const held = await canvas.evaluate((canvas) => {
+    const box = canvas.getBoundingClientRect()
+    return {
+      png: canvas.getContext("webgl2").isContextLost() ? null : canvas.plantoirKept?.png ?? null,
+      uncovered: canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === canvas,
+    }
   })
+  const bytes = held.png === null ? null : Buffer.from(held.png.split(",")[1], "base64")
+  const model = bytes === null ? null : modelIn(bytes)
+  return { bytes, picture: held.png, model, apart: notOnThePage({ model, uncovered: held.uncovered }, screen, engine), screenEmpty: model !== null && screen.model === null }
 }
 
 // Why a picture of an open model is empty, in facts, for the row's failure
 // (the stand-in for Safari on a PC, 2026-12-31, whose log could not say):
 // whether the browser has taken the drawing's context away, and whether the
 // model is in the viewer's own picture for paper, which is drawn and read in
-// one go. There but not in the screenshot, the drawing is right and does not
-// reach the screen or the screenshot; in neither, the viewer drew nothing.
+// one go. There but not in the row's own picture, the viewer CAN draw it and
+// did not (a model in hand: with how often it drew since the last press), or
+// the drawing does not reach the screenshot (the `model` row).
 async function whyEmpty(canvas) {
   const facts = await canvas.evaluate((canvas) => {
+    const times = canvas.plantoirKept?.times ?? null
     window.dispatchEvent(new Event("beforeprint"))
     const gl = canvas.getContext("webgl2")
     const box = canvas.getBoundingClientRect()
     return {
+      times,
       lost: gl === null ? null : gl.isContextLost(),
       canvas: `${canvas.width} by ${canvas.height}`,
       box: `${Math.round(box.width)} by ${Math.round(box.height)}`,
@@ -1435,7 +1507,8 @@ async function whyEmpty(canvas) {
   if (facts.error) return ` (why could not be asked: ${facts.error})`
   const told = facts.paper.startsWith("data:image/png;base64,") ? standing(modelIn(Buffer.from(facts.paper.split(",")[1], "base64"))) : "no picture"
   const context = facts.lost === null ? "gone" : facts.lost ? "LOST" : "alive"
-  return ` (the drawing's context is ${context}; drawn and read in one go, as for paper: ${told}; the canvas is ${facts.canvas}, shown at ${facts.box})`
+  const drew = facts.times === null ? "" : `the viewer drew ${facts.times} times since the last press; `
+  return ` (${drew}the drawing's context is ${context}; drawn and read in one go, as for paper: ${told}; the canvas is ${facts.canvas}, shown at ${facts.box})`
 }
 
 // 3D models (#691): opened by a real press, from the site's own files, turned
@@ -1455,6 +1528,7 @@ ROW_CHECKS.model = async ({ page, record }) => {
   const canvas = first.locator(".pl-model-view canvas")
   const opened = await lookOnceStill(canvas)
   if (opened.model === null) return { fail: "did not open: nothing of the model is in its picture" }
+  openedStanding.set(page, opened.model)
   // Zoom out undoes Zoom in, so each is judged against the press before it;
   // one more turn, seen, keeps Reset from having nothing to do.
   const turns = MODELS.page.controls.filter((name) => name !== "reset")
@@ -1510,22 +1584,27 @@ ROW_CHECKS.model = async ({ page, record }) => {
 }
 
 // The first model turned, zoomed and moved by hand (#1237): real pointer,
-// wheel and key input, judged by where the model stands in the picture of
-// its canvas (lib/model_picture.mjs), never by asking the viewer.
+// wheel and key input, judged by where the model stands in the canvas's own
+// pixels as the viewer last drew them (lookInHand, lib/model_picture.mjs),
+// never by asking the viewer, and held against the screenshot of the page.
 // Seen from above, a cube's outline is a little below its middle: how far off
 // the canvas's middle it may be and still not have been moved, against its size.
 const nearTheMiddle = (model) => Math.hypot(model.right, model.down) < 0.1 * Math.max(model.wide, model.tall)
 
 // The first model, open (the `model` row opens it, and a row run without that
 // one opens it itself), with what a row does to it.
-async function modelInHand(page) {
+async function modelInHand(page, engine) {
   const figure = page.locator("figure.pl-model[data-model]").first()
   const canvas = figure.locator(".pl-model-view canvas")
   if (await figure.count() === 0) throw new Error("no model on the page to turn, zoom or move")
   if (await canvas.count() === 0) {
     const outcome = await openModelNumber(page, 0)
     if (!outcome?.open) throw new Error(`there is no open model to turn, zoom or move: it said "${outcome?.said ?? "nothing"}"`)
+    openedStanding.set(page, (await lookOnceStill(canvas)).model)
   }
+  const asOpened = openedStanding.get(page) ?? null
+  if (asOpened === null) throw new Error("there is no picture of the model as it opened, so nothing to judge Reset by")
+  await canvas.evaluate(keepWhatIsDrawn)
   // Every input is counted as the page hears it, before anything else does,
   // so a picture taken after the count is a picture of what the input did.
   await page.evaluate(() => {
@@ -1546,23 +1625,42 @@ async function modelInHand(page) {
     const box = await canvas.boundingBox()
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
   }
-  const press = (name) => figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
+  // Every button draws, so what was drawn before a press is let go first: a
+  // press that draws nothing leaves nothing to judge, never the old picture.
+  const press = async (name) => {
+    await canvas.evaluate((canvas) => { Object.assign(canvas.plantoirKept, { png: null, times: 0 }) })
+    await figure.getByRole("button", { name: MODELS.words.site[name], exact: true }).click({ timeout: 15000 })
+  }
   // Never one look: a drawing reaches the screen when the machine gets to it,
   // and until then the picture is empty or the one before it (the stand-in
   // for Safari on a PC, 2026-12-31: the `model` row, which looks again, saw
   // the model there, and every row that looked once saw nothing). lookFor
   // looks until the picture is what the row asks, still until two looks
   // running agree; both give up after 10 s, and the row judges the last look.
-  const lookFor = (wanted) => lookUntil(canvas, wanted)
-  const still = () => lookOnceStill(canvas)
+  // A model the canvas holds and the page does not show is no pass either.
+  let emptyScreenshots = 0
+  const look = async (canvas) => {
+    const seen = await lookInHand(canvas, engine)
+    if (seen.screenEmpty && seen.apart === null) emptyScreenshots += 1
+    return seen
+  }
+  const onThePage = (seen) => {
+    if (seen.apart !== null) throw new Error(`the page does not show the model as it was drawn, looked at for 10 s: ${seen.apart}`)
+    return seen
+  }
+  const lookFor = async (wanted) => onThePage(await lookUntil(canvas, wanted, look))
+  const still = async () => onThePage(await lookOnceStill(canvas, look))
   return {
-    canvas, middle, press, lookFor, still, heard, untilHeard,
+    middle, press, lookFor, still, heard, untilHeard,
+    // Said on the row's own line, so it is never out of sight.
+    told: () => emptyScreenshots === 0 ? "" : ` (${emptyScreenshots} looks judged from the canvas alone: this engine's screenshot was empty)`,
     // As it opened, then two presses farther off, so there is room to move it
     // in; the reason it cannot start from there, or its picture.
     async start() {
       await press("reset")
       const opened = await still()
       if (opened.model === null) return { fail: `nothing of the model is in the picture after Reset, looked at for 10 s${await whyEmpty(canvas)}` }
+      if (!standsWith(opened.model, asOpened)) return { fail: `Reset did not leave the model as it opened: ${standing(opened.model)}, not ${standing(asOpened)}` }
       await press("zoomOut")
       await press("zoomOut")
       let last = null
@@ -1642,8 +1740,8 @@ function notTurned(before, after) {
   return null
 }
 
-ROW_CHECKS["model turn"] = async ({ page }) => {
-  const hand = await modelInHand(page)
+ROW_CHECKS["model turn"] = async ({ page, engine }) => {
+  const hand = await modelInHand(page, engine)
   for (const [words, right, down] of [["across", 60, 0], ["down", 0, 40]]) {
     const before = await hand.start()
     if (before.fail) return before
@@ -1651,13 +1749,13 @@ ROW_CHECKS["model turn"] = async ({ page }) => {
     const why = notTurned(before, await hand.lookFor((seen) => notTurned(before, seen) === null))
     if (why !== null) return { fail: `a drag ${words} did not turn the model: ${why}` }
   }
-  return { ok: "a real drag across, and one down, each turn the model where it stands" }
+  return { ok: "a real drag across, and one down, each turn the model where it stands" + hand.told() }
 }
 
 // Control and a wheel zoom the model, no nearer and no farther than the
 // buttons go; a wheel alone is the page's.
-ROW_CHECKS["model zoom"] = async ({ page }) => {
-  const hand = await modelInHand(page)
+ROW_CHECKS["model zoom"] = async ({ page, engine }) => {
+  const hand = await modelInHand(page, engine)
   const start = await hand.start()
   if (start.fail) return start
   await hand.wheel(-200, { key: "Control" })
@@ -1690,7 +1788,7 @@ ROW_CHECKS["model zoom"] = async ({ page }) => {
   await hand.wheel(from > 100 ? -100 : 100)
   if (!await waitInPage(page, (from) => window.scrollY !== from, 5000, from)) return { fail: "a wheel over the model did not scroll the page" }
   if (!sameStanding(await hand.still(), still)) return { fail: "a wheel over the model changed the model as it scrolled the page" }
-  return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" }
+  return { ok: "Control and a real wheel zoom the model both ways and stop where the buttons stop; a wheel alone scrolls the page and leaves the model as it was" + hand.told() }
 }
 
 const MOVES = [
@@ -1700,8 +1798,8 @@ const MOVES = [
   ["Command", { key: "Meta" }],
 ]
 
-ROW_CHECKS["model move"] = async ({ page }) => {
-  const hand = await modelInHand(page)
+ROW_CHECKS["model move"] = async ({ page, engine }) => {
+  const hand = await modelInHand(page, engine)
   for (const [words, how] of MOVES) {
     const before = await hand.start()
     if (before.fail) return before
@@ -1709,11 +1807,11 @@ ROW_CHECKS["model move"] = async ({ page }) => {
     const why = notMoved(before, await hand.lookFor((seen) => notMoved(before, seen, 90, 40) === null), 90, 40)
     if (why !== null) return { fail: `a drag with ${words} did not move the model: ${why}` }
   }
-  return { ok: `a real drag with ${MOVES.map(([words]) => words).join(", ")} each move the model with the pointer, without turning it` }
+  return { ok: `a real drag with ${MOVES.map(([words]) => words).join(", ")} each move the model with the pointer, without turning it` + hand.told() }
 }
 
-ROW_CHECKS["model moved reset"] = async ({ page }) => {
-  const hand = await modelInHand(page)
+ROW_CHECKS["model moved reset"] = async ({ page, engine }) => {
+  const hand = await modelInHand(page, engine)
   await hand.press("reset")
   const opened = await hand.still()
   const before = await hand.start()
@@ -1725,13 +1823,13 @@ ROW_CHECKS["model moved reset"] = async ({ page }) => {
   await hand.press("reset")
   const back = await hand.lookFor((seen) => sameStanding(seen, opened))
   if (!sameStanding(back, opened) || back.model === null || !nearTheMiddle(back.model)) return { fail: `Reset did not put a moved model back in the middle: ${standing(back.model)}, not ${standing(opened.model)}` }
-  return { ok: "Reset puts a model that was moved back in the middle, as it opened" }
+  return { ok: "Reset puts a model that was moved back in the middle, as it opened" + hand.told() }
 }
 
 // Chromium only: its own input channel takes fingers; Playwright gives
 // Safari's engine nothing but a tap.
-ROW_CHECKS["model fingers"] = async ({ page, context }) => {
-  const hand = await modelInHand(page)
+ROW_CHECKS["model fingers"] = async ({ page, context, engine }) => {
+  const hand = await modelInHand(page, engine)
   const input = await context.newCDPSession(page)
   // Each finger goes from its first place to its last, in steps.
   const fingers = async (paths) => {
@@ -2942,6 +3040,10 @@ async function redRun(engines) {
           if (!target) problems.push(`${sabotage.aims} did not run`)
           else if (target.state !== "FAIL") problems.push(`${sabotage.aims} ${target.state === "OK" ? "PASSED" : "was " + target.state} on its sabotage (${target.detail})`)
           else if (!target.detail.includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
+          for (const name of sabotage.mustRed ?? []) {
+            const one = outcomes.find((outcome) => outcome.row === name)
+            if (one?.state !== "FAIL") problems.push(`${name} ${one ? "was " + one.state : "did not run"}, and this sabotage must turn it red (${one?.detail ?? "no answer"})`)
+          }
           const others = []
           for (const one of outcomes) {
             if (one.row === sabotage.aims) continue
