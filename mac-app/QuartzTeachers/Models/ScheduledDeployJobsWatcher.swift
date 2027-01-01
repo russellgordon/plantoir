@@ -3,7 +3,8 @@ import Observation
 
 /// Moves a counter when a scheduled deploy is set, changed or cancelled, from
 /// any window, by the assistant, by an Undo, or by another program (#836).
-/// The jobs are files in one folder, so that folder is what is watched.
+/// The waiting deploys are files in one folder, and any a released version
+/// set are in another (#1062), so those two folders are what is watched.
 @MainActor
 @Observable
 final class ScheduledDeployJobsWatcher {
@@ -17,20 +18,24 @@ final class ScheduledDeployJobsWatcher {
     /// again when it moves.
     private(set) var generation: Int = 0
 
-    /// The watch itself.
-    @ObservationIgnored private var changes: FolderChanges?
+    /// The watches themselves, one for each folder.
+    @ObservationIgnored private var watches: [FolderChanges] = []
 
     // MARK: - Functions
 
-    /// Begin watching the folder the jobs are kept in.
-    func start(folder: URL = ScheduledDeploy.launchAgentsDirectoryURL()) {
-        if changes != nil {
+    /// Begin watching the folders the scheduled deploys are kept in.
+    func start(
+        folders: [URL] = [ScheduledDeploy.waitingDeploysDirectoryURL(), ScheduledDeploy.launchAgentsDirectoryURL()]
+    ) {
+        if !watches.isEmpty {
             return
         }
-        let watch: FolderChanges = FolderChanges(folder: folder)
-        watch.start { [weak self] in
-            self?.generation += 1
+        for folder in folders {
+            let watch: FolderChanges = FolderChanges(folder: folder)
+            watch.start { [weak self] in
+                self?.generation += 1
+            }
+            watches.append(watch)
         }
-        changes = watch
     }
 }

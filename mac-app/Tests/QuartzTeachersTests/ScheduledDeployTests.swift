@@ -1044,9 +1044,9 @@ final class ScheduledDeployTests: XCTestCase {
         XCTAssertFalse(text.contains("• On battery"), "its own line, not a bullet: \(text)")
         XCTAssertTrue(text.contains("lid open"))
         XCTAssertTrue(text.contains("Plantoir does not wake this Mac up"))
-        // launchd really does run a missed calendar job at the next wake,
-        // so the plan says that rather than promising nothing happens.
-        XCTAssertTrue(text.contains("at the next wake"))
+        // A deploy missed while the Mac was asleep or off runs later
+        // (ruling 367.2), so the plan says that.
+        XCTAssertTrue(text.contains("the next time the Mac is awake and you are logged in"))
         // The agent rebuilds when something changed and then deploys,
         // which is what the Deploy button does — so work done after the
         // alarm is set does go out, and the teacher is told that rather

@@ -13,7 +13,7 @@ import Foundation
 /// store it, and clears it locally about a second after an upload starts. A
 /// restored backup comes back unlocked too, because a zip round trip carries
 /// the mode and not the flag. And a course can be marked by hand, in an editor,
-/// while an alarm it set last term is still sitting in `~/Library/LaunchAgents`.
+/// while an alarm it set last term is still waiting.
 ///
 /// So this runs whenever a working folder is read, and again whenever a
 /// reference course is made. It is quiet when there is nothing to do, which is

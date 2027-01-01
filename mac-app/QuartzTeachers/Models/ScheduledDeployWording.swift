@@ -30,7 +30,7 @@ enum ScheduledDeployWording {
     /// the time: `scheduledDeployRefusals.planClosing.whenAsleepThenOnTheMac`.
     static func whenAsleepThen(noun: ClassNoun = .class) -> String {
         return "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, "
-            + "macOS runs the deploy at the next wake instead — "
+            + "the deploy runs the next time the Mac is awake and you are logged in — "
             + AssistWording.couldBeWellAfterTheClass(noun: noun)
     }
 

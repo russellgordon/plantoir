@@ -125,7 +125,7 @@ public class PublishAUnitUiTests
                 box.Toggle();
                 Until(() => told.Contains(now), $"UI Automation was not told \"{now}\"");
                 // A second telling would come at once behind the first: give it the chance to be seen.
-                Assert.False(Retry.WhileFalse(() => told.Count > 1, TimeSpan.FromSeconds(1)).Result, $"told more than once: {string.Join(" / ", told)}");
+                DrivenApp.StaysSo(() => told.Count <= 1, $"told more than once when {ticked} ticked");
                 SaysTheCountItShows(WaitFor(app, $"sectionVerbGroupRow-{key}"), name, ticked, of, $"{ticked} ticked");
             }
         }
