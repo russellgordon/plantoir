@@ -936,6 +936,24 @@ that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
 backgrounds dropped) — before and after.
 
+**The faces are on the page before a print can be asked for (#577).** They were
+declared with `font-display: block` in the page's own print sheet and first
+fetched when the print styles came on. Under `block` a word has no ink until its
+face is here, and a browser WINDOW prints without waiting, where a headless
+browser waits: in Edge on Windows the first print was blank but for a formula.
+A second print was no better off, because the sheet names paper: Chrome reads it
+again as a print begins and drops every face declared in it. Now a page with the
+Print menu fetches the six files as it opens (`print.inline.ts` → `addPaperFaces`,
+at low priority) and adds each `FontFace` once its bytes are here. So the faces
+outlive the change of styles, a word printed before they come has the next family
+in its list, and `document.fonts.ready`, which Mermaid waits for before it draws,
+never waits for paper (loading them with `document.fonts.load` held the diagram
+back: tried, and rejected). The price is the six files, 631,940 bytes, on the first
+printable page a visitor opens. A page that hands out its own PDF declares them as
+before, now with `swap`, since the site may not carry them. The rendered row
+`handout words` holds the files back and looks for ink; the window's own print
+was looked at by hand on the PC.
+
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
 of the code font, left of its middle, in Chrome and WebKit, with the image's
@@ -5271,7 +5289,8 @@ on: mermaid (drawn, and drawn again after the site's own dark-mode button),
 diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
-page and a dark one),
+page and a dark one), handout words (#577: the faces of a printable page are there
+as a print begins, and every word has ink before they come),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an

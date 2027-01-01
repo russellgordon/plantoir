@@ -539,6 +539,21 @@ def handout_diagram_dark(site: Path) -> str:
     return "a dark diagram's words printed from black"
 
 
+def handout_words_blank(site: Path) -> str:
+    faces = [("Roman", "lmroman10-regular", "normal"), ("Roman", "lmroman10-bold", "bold"), ("Sans", "lmsans10-bold", "bold"), ("Mono", "lmmono10-regular", "normal")]
+    add_style(site, "Handout", " ".join(
+        f'@font-face {{ font-family: "Plantoir LM {family}"; src: url("../static/pagedjs/fonts/{name}.otf"); font-weight: {weight}; font-display: block; }}'
+        for family, name, weight in faces))
+    return "the paper's words without ink until their faces come"
+
+
+def handout_words_late(site: Path) -> str:
+    add_script(site, "Handout", "no-faces-ahead.js",
+               "const add = document.fonts.add.bind(document.fonts)\n"
+               "document.fonts.add = (face) => (/Plantoir LM/.test(face.family) ? document.fonts : add(face))\n")
+    return "the paper's faces not there before a print"
+
+
 def print_diagram_words(site: Path) -> str:
     add_style(site, "Handout", "html.plantoir-print-frame code.mermaid p { font-size: 11px !important; }")
     return "a diagram's words smaller in the handout than they were measured"
@@ -930,6 +945,8 @@ DOERS = {
     "mermaid engine": mermaid_engine,
     "handout diagram words": handout_diagram_words,
     "handout diagram dark": handout_diagram_dark,
+    "handout words blank": handout_words_blank,
+    "handout words late": handout_words_late,
     "print diagram words": print_diagram_words,
     "diagram cut on paper": diagram_cut_on_paper,
     "diagram buttons on paper": diagram_buttons_on_paper,

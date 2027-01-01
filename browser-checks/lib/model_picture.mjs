@@ -73,6 +73,19 @@ export function readPng(bytes) {
   return { width, height, channels, pixels }
 }
 
+// Whether anything dark is drawn in a part of a picture ({ left, top, right,
+// bottom } in its pixels): a word with ink, against one drawn with none (#577).
+export function hasInk({ width, height, channels, pixels }, part) {
+  const DARK = 128
+  for (let y = Math.max(0, Math.floor(part.top)); y < Math.min(height, Math.ceil(part.bottom)); y += 1) {
+    for (let x = Math.max(0, Math.floor(part.left)); x < Math.min(width, Math.ceil(part.right)); x += 1) {
+      const here = (y * width + x) * channels
+      if (pixels[here] < DARK && pixels[here + 1] < DARK && pixels[here + 2] < DARK) return true
+    }
+  }
+  return false
+}
+
 // The model in a screenshot of its canvas: how wide and tall it is, and how
 // far its middle is from the canvas's (right and down are above 0); null
 // when nothing of it is in the picture.

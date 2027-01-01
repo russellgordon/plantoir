@@ -24,7 +24,9 @@ import {
   cssPlainString,
   cssString,
   fitFormula,
+  FONT_FACES,
   fontFaceRules,
+  fontFile,
   footerLeft,
   isCurriculumHeading,
   isGenericTitle,
@@ -1228,6 +1230,39 @@ function stylesheetsLoaded(doc: Document): Promise<void> {
   return Promise.all(waits).then(() => undefined)
 }
 
+// ⌘P's faces, put on the page when it opens (#577). A browser window prints
+// what it has the moment it is asked, so a face first asked for by the print
+// styles is too late: its words printed blank. A face is added only once its
+// file is here, so until then a word has the next family in its list, and the
+// page's own `fonts.ready`, which a diagram waits for before it is drawn, never
+// waits for paper. Added by script, they last from page to page, and through the
+// change to the print styles. What cannot be had prints in the next family.
+let paperFacesAskedFor = false
+function addPaperFaces(root: string) {
+  if (paperFacesAskedFor) {
+    return
+  }
+  paperFacesAskedFor = true
+  for (const face of FONT_FACES) {
+    void addPaperFace(face, new URL(fontFile(root, face.file), location.href).href)
+  }
+}
+
+async function addPaperFace(face: (typeof FONT_FACES)[number], address: string) {
+  try {
+    // After what the screen needs.
+    const answer = await fetch(address, { priority: "low" } as RequestInit)
+    if (!answer.ok) {
+      return
+    }
+    const loaded = new FontFace(face.family, await answer.arrayBuffer(), { weight: face.weight, style: face.style })
+    await loaded.load()
+    document.fonts.add(loaded)
+  } catch {
+    // Not to be had: the next family is printed.
+  }
+}
+
 // The handout's faces, loaded before anything is measured (a line set in a
 // fallback face and printed in Latin Modern would not fit where it was put).
 // A face that cannot be had in 4 s is printed in the fallback.
@@ -1857,6 +1892,12 @@ document.addEventListener("nav", () => {
     }
   }
   html.classList.add(PRINTABLE)
+  // Not on a page that hands out a PDF of its own: the site may carry no faces
+  // then (page_features.install_gated_assets), so that page declares them instead
+  // (PlantoirMetaLine.pageRules).
+  if (box) {
+    addPaperFaces(box.dataset.root ?? "./")
+  }
 
   if (box) {
     const menu = box.querySelector("details.plantoir-print-menu-box") as HTMLDetailsElement | null

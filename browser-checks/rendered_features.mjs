@@ -66,7 +66,7 @@ import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
 import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
-import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
+import { hasInk, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { answersFrom, pathAsked } from "./lib/site_path.mjs"
@@ -2295,6 +2295,89 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
   await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
+}
+
+// What a printable page is set in on paper, by the browser's own Print (#577).
+// A headless browser waits for a face before it prints, and a window does not,
+// so the row judges what the window met, not the print itself: with nothing
+// printed yet, every face is there and stays there as the print styles come on;
+// and with the faces' files held back, as on a slow network, every word still
+// has ink, and the screen waits for none of them. The print from a window was
+// looked at by hand, in Edge.
+const PAPER_FACES = ["Plantoir LM Roman normal normal", "Plantoir LM Roman bold normal", "Plantoir LM Roman normal italic", "Plantoir LM Roman bold italic", "Plantoir LM Sans bold normal", "Plantoir LM Mono normal normal"]
+const PAPER_FACES_THERE = () => Array.from(document.fonts).filter((face) => face.status === "loaded").map((face) => `${face.family.replaceAll('"', "")} ${{ 400: "normal", 700: "bold" }[face.weight] ?? face.weight} ${face.style}`).filter((name) => name.startsWith("Plantoir LM "))
+ROW_CHECKS["handout words"] = async ({ page, record }) => {
+  const drawn = () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0
+  await untilTheIndexHasArrived(page, record)
+  await page.reload({ waitUntil: "load", timeout: 60000 })
+  const problems = []
+  for (let tries = 0; tries < 100 && (await page.evaluate(PAPER_FACES_THERE)).length < PAPER_FACES.length; tries += 1) await pause(150)
+  try {
+    await page.emulateMedia({ media: "print" })
+    // Read at once: a window prints what is there as the styles change.
+    const there = await page.evaluate(PAPER_FACES_THERE)
+    const missing = PAPER_FACES.filter((face) => !there.includes(face))
+    if (missing.length > 0) problems.push(`as a print begins, a face the paper needs is not there: ${missing.join(", ")}`)
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+
+  let release
+  const released = new Promise((resolve) => { release = resolve })
+  // Each file's first asking, above, went through the context's own router.
+  const answers = []
+  const held = async (route) => {
+    await released
+    answers.push(route.request().response().catch(() => null))
+    await route.continue()
+  }
+  const faceFiles = "**/static/pagedjs/fonts/*"
+  const fontsReady = process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY
+  let words
+  let picture
+  let faces
+  await untilTheIndexHasArrived(page, record)
+  await page.route(faceFiles, held)
+  try {
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 })
+    if (!(await waitInPage(page, drawn, 30000))) return { fail: "the screen waits for the paper's faces: with them held back, no diagram was drawn" }
+    await page.emulateMedia({ media: "print" })
+    words = await page.evaluate(() => {
+      const found = []
+      const walker = document.createTreeWalker(document.querySelector(".center"), NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        const within = node.parentElement
+        const text = node.textContent.trim()
+        // Said to a screen reader only: KaTeX's MathML.
+        if (text === "" || within.closest("style, script, .katex-mathml")) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const box = range.getBoundingClientRect()
+        if (box.width < 1 || box.height < 1) continue
+        found.push({ text, left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
+      }
+      return found
+    })
+    // Playwright itself waits for every face before it takes a picture.
+    process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1"
+    picture = readPng(await page.screenshot({ fullPage: true, scale: "css", timeout: 30000 }))
+    faces = await page.evaluate(PAPER_FACES_THERE)
+  } finally {
+    if (fontsReady === undefined) delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY
+    else process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = fontsReady
+    await page.emulateMedia({ media: null })
+    release()
+    await page.waitForLoadState("load", { timeout: 30000 })
+    await page.unroute(faceFiles, held, { behavior: "wait" })
+    await Promise.all(answers)
+  }
+  if (faces.length > 0) return { fail: "a face arrived though its file was held back, so the row would prove nothing" }
+  if (words.length === 0) return { fail: "no words on the paper, so the row would prove nothing" }
+  const blank = words.filter((one) => !hasInk(picture, one)).map((one) => `"${one.text.slice(0, 40)}"`)
+  if (blank.length > 0) problems.push(`while the paper's faces are on their way, ${blank.length} of ${words.length} pieces of text print blank: ${blank.slice(0, 5).join(", ")}`)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `the paper's ${PAPER_FACES.length} faces are there as a print begins, and all ${words.length} pieces of text have ink before they come` }
 }
 
 ROW_CHECKS.print = async ({ page }) => {
