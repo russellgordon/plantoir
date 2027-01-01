@@ -1537,6 +1537,7 @@ struct SectionVerbSheet: View {
                 SectionVerbSheet.pickerDateColumnWidth,
             ]
         ))
+        .background(KeepsTheKeyLoopWhole(rows: PickerRows(rows: model.tickRows, openGroups: model.openGroups)))
         .accessibilityLabel(Text(AccessibilityNames.pagesTable))
         .accessibilityIdentifier("sectionVerbSheetPickerTable")
     }
@@ -1599,6 +1600,7 @@ struct SectionVerbSheet: View {
             model.flipLaterTick(ofClassWithID: pickedLaterClassID)
             return .handled
         }
+        .background(KeepsTheKeyLoopWhole(rows: model.laterClasses))
         .accessibilityIdentifier("laterClassesTable")
         Text(AssistWording.laterClassesKeptNote(noun: model.noun))
             .foregroundStyle(.secondary)
@@ -1916,4 +1918,13 @@ struct GroupTickBox: NSViewRepresentable {
             sender.state = GroupTickBox.controlState(for: after)
         }
     }
+}
+
+/// What the pages list shows: its rows, and which groups are open.
+struct PickerRows: Equatable {
+
+    // MARK: - Stored properties
+
+    let rows: [PageTickTree.Row]
+    let openGroups: Set<PageTickTree.RowID>
 }

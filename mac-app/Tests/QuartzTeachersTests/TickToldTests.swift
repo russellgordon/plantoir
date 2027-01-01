@@ -53,6 +53,9 @@ final class TickToldTests: XCTestCase {
             "problemTick-a": ["Include: GeoGebra sketch, Unit 1/Circles, sketch 1, Did not open on the website"],
             "problemTick-b": ["Include: GeoGebra sketch, Unit 1/Circles, sketch 2, Did not open on the website"],
             "problemTick-c": ["Include: Self-check question, Unit 1/Quiz"],
+            // Two kinds with one label, on one page.
+            "problemTick-d": ["Include: Self-check question, Unit 2/Quiz, line 3, No right answer marked, line 3"],
+            "problemTick-e": ["Include: Self-check question, Unit 2/Quiz, line 9, Reads differently, line 9"],
         ]
         let window: NSWindow = try XCTUnwrap(host?.window)
         let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
@@ -61,6 +64,55 @@ final class TickToldTests: XCTestCase {
             XCTAssertEqual(box.role, "AXCheckBox")
             XCTAssertEqual(box.names, names, identifier)
         }
+    }
+
+    /// A refusal by the system stops the test: it is never read as "nobody
+    /// was told". Here the element is another program's.
+    func testARefusedWatcherThrows() {
+        XCTAssertThrowsError(try ToldWatcher(AXUIElementCreateApplication(1)))
+    }
+
+    /// A row's cells are given in the order the columns stand: the box, the
+    /// kind, the page, the problem, and when it was first found.
+    func testAProblemsRowIsGivenInOrder() throws {
+        try showProblems()
+        let box: ToldWatcher = try watch("problemTick-c")
+        let found: Date = try XCTUnwrap(try TickToldTests.record().rows.first?.firstSeen)
+        XCTAssertEqual(try ToldWatcher.contents(ofTheRowOf: box.element), [
+            "AXCheckBox", "Self-check question", "Unit 1/Quiz", "No right answer marked, line 2",
+            ProblemsTableView.dateText(found),
+        ])
+    }
+
+    /// Space on the chosen row ticks and unticks it (ruling 365.4), as in
+    /// Publish Pages… and on a PC: told each time, through the row's own box.
+    func testSpaceOnAProblemsRowIsTold() throws {
+        try showProblems()
+        let table: NSTableView = try XCTUnwrap(host?.tables().first)
+        for row in [1, 0] {
+            host?.select(row: row, in: table)
+            let box: ToldWatcher = try watch(theBoxInTheRow: row)
+            XCTAssertEqual(box.value, "1")
+            XCTAssertTrue(box.isTold { host?.pressSpace() }, "Space on row \(row) unticked nothing, or told nobody")
+            XCTAssertEqual(box.value, "0")
+            XCTAssertTrue(box.isTold { host?.pressSpace() }, "Space on row \(row) ticked nothing, or told nobody")
+            XCTAssertEqual(box.value, "1")
+        }
+    }
+
+    /// With the keyboard on the row's box, Space is the box's own: it ticks
+    /// or unticks once, and the list does not take it back again.
+    func testSpaceOnTheBoxItselfTicksOnce() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        try showProblems()
+        let table: NSTableView = try XCTUnwrap(host?.tables().first)
+        host?.select(row: 0, in: table)
+        host?.press(keyCode: 48, characters: "\t")
+        let focused: NSView = try XCTUnwrap(host?.window.firstResponder as? NSView)
+        XCTAssertTrue(focused !== table && focused.isDescendant(of: table), "the box has the keyboard")
+        let box: ToldWatcher = try watch(theBoxInTheRow: 0)
+        XCTAssertTrue(box.isTold { host?.pressSpace() })
+        XCTAssertEqual(box.value, "0")
     }
 
     /// A problem's box unticked and ticked again: told each time, and the
@@ -77,7 +129,8 @@ final class TickToldTests: XCTestCase {
 
     /// The watcher itself: a box nothing touches tells nobody, so "told" in
     /// the other tests means the change was. Says too whether this program
-    /// had Accessibility permission, which the watcher does not need.
+    /// had Accessibility permission: whether the watcher needs it is not yet
+    /// known, since every run so far had it.
     func testAnUntouchedBoxTellsNobody() throws {
         print("TickToldTests: Accessibility permission \(AXIsProcessTrusted()), VoiceOver running \(NSWorkspace.shared.isVoiceOverEnabled)")
         try showProblems()
@@ -168,6 +221,8 @@ final class TickToldTests: XCTestCase {
             let page: ToldWatcher = try watch("sectionVerbRow-" + TickToldTests.dayTwo)
             let texts: [AXUIElement] = try ToldWatcher.texts(inTheRowOf: unit.element)
             XCTAssertEqual(ToldWatcher.words(of: texts), ["0 of 3 ticked"], "the unit's row does not hold its count")
+            XCTAssertEqual(tree.element(identifiedAs: TickToldTests.unitBox)?.role, "AXCheckBox")
+            XCTAssertEqual(tree.element(identifiedAs: "sectionVerbRow-" + TickToldTests.dayTwo)?.role, "AXCheckBox")
             let count: ToldWatcher = try watch(XCTUnwrap(texts.first))
             XCTAssertTrue(count.isTold { press(page) }, "nobody was told the count changed, publishing \(publishing)")
             XCTAssertEqual(count.value, "1 of 3 ticked")
@@ -195,11 +250,15 @@ final class TickToldTests: XCTestCase {
     static func record() throws -> SectionProblemsRecord {
         let rows: [[String: Any]] = [
             ["id": "a", "kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website",
-             "place": "Unit 1/Circles, sketch 1", "whatWentWrong": "Wrong a.", "whatToDo": "Do a."],
+             "place": "Unit 1/Circles, sketch 1", "whatWentWrong": "Wrong a.", "whatToDo": "Do a.", "firstSeen": "2026-11-01T13:00:00Z"],
             ["id": "b", "kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website",
-             "place": "Unit 1/Circles, sketch 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b."],
+             "place": "Unit 1/Circles, sketch 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b.", "firstSeen": "2026-11-01T13:00:00Z"],
             ["id": "c", "kind": "quizzesNotReady", "page": "Unit 1/Quiz", "name": "No right answer marked, line 2",
-             "place": "Unit 1/Quiz, line 2", "whatWentWrong": "Wrong c.", "whatToDo": "Do c."],
+             "place": "Unit 1/Quiz, line 2", "whatWentWrong": "Wrong c.", "whatToDo": "Do c.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "d", "kind": "quizzesNotReady", "page": "Unit 2/Quiz", "name": "No right answer marked, line 3",
+             "place": "Unit 2/Quiz, line 3", "whatWentWrong": "Wrong d.", "whatToDo": "Do d.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "e", "kind": "quizzesReadDifferently", "page": "Unit 2/Quiz", "name": "Reads differently, line 9",
+             "place": "Unit 2/Quiz, line 9", "whatWentWrong": "Wrong e.", "whatToDo": "Do e.", "firstSeen": "2026-11-01T13:00:00Z"],
         ]
         let written: [String: Any] = [
             "version": 1, "course": "ICS3U", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
@@ -213,14 +272,30 @@ final class TickToldTests: XCTestCase {
     func showPages(publishing: Bool) throws -> SectionVerbSheetModel {
         let made = try AssistFixture.makeRunner(surface: .menu)
         roots.append(made.root)
-        let model: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: publishing ? .publishPages : .hidePages, course: made.course, sectionNumber: 1,
-            title: publishing ? "Publish" : "Hide", item: publishing ? .publishPages : .hidePages
-        )
-        model.pageRows = PageTickTreeTests.unitModel(course: made.course, classes: 3, pages: 2).pageRows
+        let model: SectionVerbSheetModel = TickToldTests.pagesModel(course: made.course, publishing: publishing)
         let sheet: SectionVerbSheet = SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
         show(sheet, size: PageTablesSheetTests.fittingSize(of: sheet))
         return model
+    }
+
+    static func pagesModel(course: Course, publishing: Bool) -> SectionVerbSheetModel {
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: publishing ? .publishPages : .hidePages, course: course, sectionNumber: 1,
+            title: publishing ? "Publish" : "Hide", item: publishing ? .publishPages : .hidePages
+        )
+        model.pageRows = PageTickTreeTests.unitModel(course: course, classes: 3, pages: 2).pageRows
+        return model
+    }
+
+    /// The box in the Problems list's row at `row`, as the list is sorted now.
+    func watch(theBoxInTheRow row: Int) throws -> ToldWatcher {
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+        var identifiers: [String] = []
+        for element in tree.elements where element.identifier.hasPrefix("problemTick-") {
+            identifiers.append(element.identifier)
+        }
+        return try watch(identifiers[row])
     }
 
     func show(_ view: some View, size: NSSize) {

@@ -91,6 +91,7 @@ struct MembershipToggleListView: View {
                     toggleMembership(of: item)
                     return .handled
                 }
+                .background(KeepsTheKeyLoopWhole(rows: rows))
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("table-\(title)")
             }

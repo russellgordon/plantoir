@@ -1,28 +1,55 @@
 import AppKit
 import SwiftUI
 
-/// Put behind a `Table` that always has a row chosen: the Tab key goes into
-/// the chosen row and out again (#1235).
+/// Put behind a `Table` with a control in its rows: the Tab key goes into the
+/// chosen row and on, and Shift+Tab goes back, as anywhere else (#1235, #1260).
 ///
 /// When the chosen row changes, AppKit links that row's views in a ring of
-/// their own, and nothing links them to the rest of the window again, so the
-/// Tab key went from the row's box back to the row's box for ever (measured
-/// in `ProblemExplanationPaneTests`). The window works its key loop out again
-/// each time something else gets the keyboard, so the loop is whole by the
-/// next press of Tab. That mends the way forward only: the row's first view
-/// still pointed back at its last, so Shift+Tab stayed in the row
-/// (`testShiftTabLeavesTheChosenRow`), and the row is linked to its table too.
+/// their own, so the Tab key went round inside the row for ever, one way or
+/// both (walked in `KeyboardLeavesTheRowTests`). Each time something else gets
+/// the keyboard, or the rows change, the window works its key loop out again
+/// and the row is put in its place: after its table, before what follows it.
+/// The first alone leaves the ring closed in one direction (measured,
+/// 2027-01-01).
 /// HIG, Focus and selection: "Ensure that focus moves
 /// through your custom views in ways that make sense."
-struct KeepsTheKeyLoopWhole: NSViewRepresentable {
+struct KeepsTheKeyLoopWhole<Rows: Equatable>: NSViewRepresentable {
+
+    // MARK: - Stored properties
+
+    /// What the list's rows are. When it changes, AppKit may have linked the
+    /// chosen row's views in a ring again while the keyboard stood in it.
+    let rows: Rows
+
+    /// Told which window the list is in, for a list that asks.
+    var keyboard: ListKeyboard? = nil
 
     // MARK: - Functions
 
     func makeNSView(context: Context) -> KeyLoopPlace {
-        return KeyLoopPlace()
+        let place: KeyLoopPlace = KeyLoopPlace()
+        place.keyboard = keyboard
+        return place
     }
 
     func updateNSView(_ place: KeyLoopPlace, context: Context) {
+        place.rowsChanged()
+    }
+}
+
+/// What has the keyboard in a list's window, for the list's own Space key: a
+/// button in a row takes Space itself, and the list must leave it to it.
+@MainActor
+final class ListKeyboard {
+
+    // MARK: - Stored properties
+
+    weak var window: NSWindow? = nil
+
+    // MARK: - Computed properties
+
+    var isOnAButton: Bool {
+        return window?.firstResponder is NSButton
     }
 }
 
@@ -33,37 +60,68 @@ final class KeyLoopPlace: NSView {
 
     private var watch: NSKeyValueObservation? = nil
 
+    var keyboard: ListKeyboard? = nil
+
     // MARK: - Functions
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        keyboard?.window = window
         watch = window?.observe(\.firstResponder) { [weak self] (_: NSWindow, _: NSKeyValueObservedChange<NSResponder?>) in
             // AppKit changes the first responder on the main thread only.
             MainActor.assumeIsolated {
-                self?.window?.recalculateKeyViewLoop()
-                self?.linkTheRowBackToItsTable()
+                self?.makeTheLoopWhole()
             }
         }
     }
 
-    /// While something in a table's row has the keyboard: the table comes
-    /// before the row's first view, so Shift+Tab goes from the row to the table.
-    private func linkTheRowBackToItsTable() {
+    /// Once the table has drawn its new rows, which it does in this turn of
+    /// the run loop.
+    func rowsChanged() {
+        RunLoop.main.perform(inModes: [.default]) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.makeTheLoopWhole()
+            }
+        }
+    }
+
+    private func makeTheLoopWhole() {
+        window?.recalculateKeyViewLoop()
+        putTheRowInItsPlace()
+    }
+
+    /// The row with the keyboard comes after its table and before what follows
+    /// it, both ways.
+    private func putTheRowInItsPlace() {
         guard let focused = window?.firstResponder as? NSView else {
             return
         }
         // Asking for a next view makes the window work its loop out now, so
-        // that doing it later does not undo the link made here.
+        // that doing it later does not undo the links made here.
         _ = focused.nextValidKeyView
-        var place: NSView? = focused
-        while let view = place, !(view is NSTableRowView) {
-            place = view.superview
-        }
-        guard let rowView = place, let table = rowView.superview as? NSTableView else {
+        guard let row = KeyLoopPlace.row(holding: focused), let table = row.superview as? NSTableView,
+              let lastInRow = row.previousKeyView, lastInRow !== table else {
             return
         }
-        if rowView.previousKeyView !== table {
-            table.nextKeyView = rowView
+        var following: NSView? = lastInRow.nextKeyView
+        if following == nil || following === row {
+            following = table.nextKeyView
         }
+        table.nextKeyView = row
+        if let following, !following.isDescendant(of: table) {
+            lastInRow.nextKeyView = following
+        }
+    }
+
+    /// The table row `view` is in.
+    private static func row(holding view: NSView) -> NSTableRowView? {
+        var place: NSView? = view
+        while let here = place {
+            if let row = here as? NSTableRowView {
+                return row
+            }
+            place = here.superview
+        }
+        return nil
     }
 }

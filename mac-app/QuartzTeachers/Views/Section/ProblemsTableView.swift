@@ -96,6 +96,7 @@ struct ProblemsTableView: View {
     @State var chosenID: String?
 
     @Environment(WorkspaceModel.self) var workspace
+    @State var keyboard: ListKeyboard = ListKeyboard()
 
     /// Why a Fix button's door did not open, for its alert.
     @State var doorProblem: String?
@@ -149,21 +150,23 @@ struct ProblemsTableView: View {
 
     /// Every row, in the order the teacher sorted them.
     var tableRows: [ProblemsTableRow] {
+        // Counted by the kind's words: several kinds are called the same.
         var rowsOfAKindOnAPage: [[String]: Int] = [:]
         for row in record.rows {
             let page: String = SectionProblemsWording.pageColumn(for: row, section: sectionNumber)
-            rowsOfAKindOnAPage[[row.kind, page], default: 0] += 1
+            rowsOfAKindOnAPage[[SectionProblemsWording.label(ofKind: row.kind), page], default: 0] += 1
         }
         var made: [ProblemsTableRow] = []
         for row in record.rows {
             let page: String = SectionProblemsWording.pageColumn(for: row, section: sectionNumber)
+            let kindLabel: String = SectionProblemsWording.label(ofKind: row.kind)
             made.append(ProblemsTableRow(
                 row: row,
                 state: SectionProblemsRules.state(of: row, in: record, others: others),
-                kindLabel: SectionProblemsWording.label(ofKind: row.kind),
+                kindLabel: kindLabel,
                 page: page,
                 firstFound: row.firstSeen ?? .distantPast,
-                sharesItsKindAndPage: rowsOfAKindOnAPage[[row.kind, page], default: 0] > 1
+                sharesItsKindAndPage: rowsOfAKindOnAPage[[kindLabel, page], default: 0] > 1
             ))
         }
         return made.sorted(using: sortOrder)
@@ -214,7 +217,7 @@ struct ProblemsTableView: View {
                         .frame(maxWidth: .infinity, minHeight: least.explanation, maxHeight: .infinity)
                 }
             }
-            .background(KeepsTheKeyLoopWhole())
+            .background(KeepsTheKeyLoopWhole(rows: listedIDs, keyboard: keyboard))
             .background(CopiesWhileShown(text: explanation?.copied))
             if showsFixButtons {
                 fixButtons
@@ -296,6 +299,15 @@ struct ProblemsTableView: View {
             }
             // Wide enough for the longest date, which says nothing when cut.
             .width(ProblemsTableView.dateColumnWidth)
+        }
+        // Space ticks the chosen row, as in Publish Pages… (ruling 365.4),
+        // but on a row's repair button it presses the button.
+        .onKeyPress(.space) {
+            guard let chosenID, !keyboard.isOnAButton else {
+                return .ignored
+            }
+            tickBinding(for: chosenID).wrappedValue.toggle()
+            return .handled
         }
         .accessibilityIdentifier("problemsTable")
     }

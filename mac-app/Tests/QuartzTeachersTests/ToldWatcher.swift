@@ -55,6 +55,16 @@ nonisolated func makeValueObserver() -> AXObserver? {
 @MainActor
 final class ToldWatcher {
 
+    // MARK: - Types
+
+    /// The system would not watch an element.
+    struct Refused: Error, CustomStringConvertible {
+
+        // MARK: - Stored properties
+
+        let description: String
+    }
+
     // MARK: - Stored properties
 
     let element: AXUIElement
@@ -79,7 +89,9 @@ final class ToldWatcher {
         let added: AXError = AXObserverAddNotification(
             observer, element, kAXValueChangedNotification as CFString, Unmanaged.passUnretained(count).toOpaque()
         )
-        XCTAssertEqual(added, .success, "the system refused to watch the element")
+        if added != .success {
+            throw Refused(description: "the system refused to watch the element: \(added.rawValue)")
+        }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
@@ -126,19 +138,50 @@ final class ToldWatcher {
     /// The printed words in the same table row as `element`, left to right,
     /// each as the element that holds them.
     static func texts(inTheRowOf element: AXUIElement) throws -> [AXUIElement] {
+        guard let row = try row(of: element) else {
+            return []
+        }
+        var found: [AXUIElement] = []
+        collectTexts(under: row, into: &found)
+        return found
+    }
+
+    /// What the row holds, in the order it is given: a text's words, and a
+    /// checkbox's role.
+    static func contents(ofTheRowOf element: AXUIElement) throws -> [String] {
+        guard let row = try row(of: element) else {
+            return []
+        }
+        var found: [String] = []
+        collectContents(under: row, into: &found)
+        return found
+    }
+
+    static func collectContents(under node: AXUIElement, into found: inout [String]) {
+        let role: String = AccessibilityTree.text(of: node, attribute: kAXRoleAttribute)
+        if role == kAXStaticTextRole {
+            found.append(AccessibilityTree.text(of: node, attribute: kAXValueAttribute))
+        } else if role == kAXCheckBoxRole {
+            found.append(role)
+        }
+        for child in AccessibilityTree.elementList(of: node, attribute: kAXChildrenAttribute) {
+            collectContents(under: child, into: &found)
+        }
+    }
+
+    /// The table row `element` is in.
+    static func row(of element: AXUIElement) throws -> AXUIElement? {
         var node: AXUIElement = element
         while AccessibilityTree.text(of: node, attribute: kAXRoleAttribute) != kAXRowRole {
             var parent: CFTypeRef?
             let result: AXError = AXUIElementCopyAttributeValue(node, kAXParentAttribute as CFString, &parent)
             guard result == .success, let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else {
                 XCTFail("the element is in no table row")
-                return []
+                return nil
             }
             node = parent as! AXUIElement
         }
-        var found: [AXUIElement] = []
-        collectTexts(under: node, into: &found)
-        return found
+        return node
     }
 
     static func collectTexts(under node: AXUIElement, into found: inout [AXUIElement]) {

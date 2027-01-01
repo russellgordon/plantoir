@@ -104,6 +104,7 @@ struct SidebarVisibilityTableView: View {
                 toggleHidden(item)
                 return .handled
             }
+            .background(KeepsTheKeyLoopWhole(rows: rows))
             .accessibilityLabel(Text("Sidebar Visibility"))
             .accessibilityIdentifier("sidebarVisibilityTable")
         }

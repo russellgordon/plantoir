@@ -1196,8 +1196,16 @@ and End keys scroll a long one (`ProblemExplanationPane`; a SwiftUI scroll view
 given the keyboard does not move for them by itself). **The Tab key must leave
 the row again:** when the chosen row changes, AppKit links that row's views in
 a ring of their own, and Tab went from the row's box back to it for ever. It
-shows only where a row is always chosen. `KeepsTheKeyLoopWhole` has the window
-work its key loop out again each time something else gets the keyboard.
+shows in every list with a control in its rows, so `KeepsTheKeyLoopWhole` stands
+behind each of them (the pages and the later classes in the Publish, Hide and
+Deploy sheets, Sidebar Visibility, the folders that count, the folder and file
+lists, My Progress's headings; #1260). It has the window work its key loop out
+again each time something else gets the keyboard or the rows change, and links
+the row back to its table, which that alone does not do: without it Shift+Tab
+stayed in the row. `KeyboardLeavesTheRowTests` walks each list; a new list with
+a control in its rows needs the same line and a walk. **Space** ticks the chosen
+row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
+on the row's box or its repair button Space is that control's own.
 **Sizes:** the columns open at their least, which fits the smallest window with
 the widest sidebar, and share out any more room. First found is as wide as the
 longest date of a year, because a date cut short says nothing. The two panes
