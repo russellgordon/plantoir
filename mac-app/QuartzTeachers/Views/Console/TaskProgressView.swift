@@ -220,6 +220,12 @@ struct TaskProgressView: View {
         return deployRun.runner.everyPlaceHasTheNewWebsite
     }
 
+    /// Whether a Cancel would still stop anything: what lets the button hold
+    /// its keys, and a press through.
+    var canStillBeStopped: Bool {
+        return runIsUnderWay && !cancelIsGrey
+    }
+
     /// Whether the task was cancelled before it had done its work. A Cancel
     /// that landed when the website was already out everywhere stopped
     /// nothing, and that deploy ends as any other does (#1136).
@@ -257,7 +263,7 @@ struct TaskProgressView: View {
         return TaskProgressView.cancelHoldsTheKeys(
             takesTheCancelKeys: takesTheCancelKeys,
             cancelIsShowing: cancelIsShowing,
-            runIsUnderWay: runIsUnderWay && !cancelIsGrey,
+            runIsUnderWay: canStillBeStopped,
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
         )
@@ -365,7 +371,7 @@ struct TaskProgressView: View {
     /// task. (The fifth #988 review: reading `NSApp.currentEvent` here took
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
-        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        let taskCanStillBeStopped: Bool = canStillBeStopped && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
         asking.question = stopQuestion
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
@@ -386,7 +392,7 @@ struct TaskProgressView: View {
     /// has already ended, or got its website out everywhere, while the
     /// question was open.
     func stopTheTask() {
-        if !runIsUnderWay || cancelIsGrey {
+        if !canStillBeStopped {
             return
         }
         if !cancelOnce.pressOnce(forRunStartedAt: runner.startedAt) {

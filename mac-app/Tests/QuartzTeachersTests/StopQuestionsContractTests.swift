@@ -245,7 +245,8 @@ final class StopQuestionsContractTests: XCTestCase {
     /// The section window's panel for a deploy with these legs, `current`
     /// (counted from 0) the one shown.
     func deployPanel(
-        legs: [MultiDestinationDeployRunner.Leg], current: Int, settings: AppSettings
+        legs: [MultiDestinationDeployRunner.Leg], current: Int, settings: AppSettings,
+        takesTheCancelKeys: Bool = false
     ) -> (panel: TaskProgressView, run: SectionDeployRun) {
         let run: SectionDeployRun = SectionDeployRun()
         run.runner.legs = legs
@@ -254,7 +255,7 @@ final class StopQuestionsContractTests: XCTestCase {
         let panel: TaskProgressView = TaskProgressView(
             runner: run.runner.activeRunner,
             title: "Deploying ICS3U Section 1",
-            takesTheCancelKeys: false,
+            takesTheCancelKeys: takesTheCancelKeys,
             stopQuestion: .deploy,
             settings: settings,
             onCancel: {
@@ -312,9 +313,12 @@ final class StopQuestionsContractTests: XCTestCase {
         let made = deployPanel(legs: legs, current: current, settings: try freshSettings())
         let cancelIsGrey: Bool = try XCTUnwrap(testCase["cancelIsGrey"] as? Bool, name)
         XCTAssertEqual(made.panel.cancelIsGrey, cancelIsGrey, "\(name): Cancel is grey")
+        if !cancelIsGrey && made.panel.runIsUnderWay {
+            XCTAssertTrue(made.panel.canStillBeStopped, "\(name): Cancel still works")
+        }
         if cancelIsGrey {
             XCTAssertTrue(made.panel.cancelIsShowing, "\(name): grey, not gone")
-            XCTAssertFalse(made.panel.cancelKeysAreLive, "\(name): the keys")
+            XCTAssertFalse(made.panel.canStillBeStopped, "\(name): the key and a press do nothing")
             made.run.runner.cancel()
             XCTAssertFalse(made.run.runner.wasCancelled, "\(name): there was nothing left to cancel")
         }
@@ -343,10 +347,17 @@ final class StopQuestionsContractTests: XCTestCase {
         )
         leg.runner.milestones = TaskMilestones.deployToCloudflare
         leg.runner.isRunning = true
-        let made = deployPanel(legs: [leg], current: 0, settings: try freshSettings())
-        let screen: ScreenUnderTest = ScreenUnderTest(showing: made.panel)
+        let made = deployPanel(legs: [leg], current: 0, settings: try freshSettings(), takesTheCancelKeys: true)
+        // Said to be the key window, as the keys are held only there.
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: made.panel.environment(\.controlActiveState, .key))
         defer {
             screen.close()
+        }
+        screen.wait("Cancel holds its keys") {
+            guard let button = StopQuestionsContractTests.cancelButton(in: screen.window) else {
+                return false
+            }
+            return button.holdsTheCancelKeys
         }
         screen.press("taskCancelButton")
         screen.wait("the question opens") {
@@ -360,7 +371,7 @@ final class StopQuestionsContractTests: XCTestCase {
             guard let button = StopQuestionsContractTests.cancelButton(in: screen.window) else {
                 return false
             }
-            return !button.isEnabled
+            return !button.isEnabled && !button.holdsTheCancelKeys
         }
         XCTAssertTrue(leg.runner.isRunning)
         XCTAssertFalse(made.run.runner.wasCancelled)

@@ -889,6 +889,50 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
     }
 
+    /// <summary>
+    /// #1136: a folder's run ending well is when it has the website. The panel
+    /// draws at that announcement, so Cancel is grey from it and never gone first.
+    /// </summary>
+    [Fact]
+    public async Task AFolderHasTheWebsiteFromTheMomentItsRunIsSaidToHaveEnded()
+    {
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName), "Write-Output 'Copied'\r\nexit 0\r\n");
+        Course? course = null;
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        Assert.NotNull(course);
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context) { UndoListsOfATest = new UndoLists(Path.Combine(_folder, "lists"), null) };
+        bool hooked = false;
+        bool? whileItRan = null, atItsEnding = null, drawnAsWorking = null;
+        run.PropertyChanged += (_, changed) =>
+        {
+            if (hooked || changed.PropertyName != nameof(MultiDestinationDeployRunner.IsRunning) || !run.IsRunning) return;
+            hooked = true;
+            ScriptRunner first = run.Legs[0].Runner;
+            first.PropertyChanged += (_, firstChanged) =>
+            {
+                if (firstChanged.PropertyName != nameof(ScriptRunner.IsRunning)) return;
+                if (first.IsRunning)
+                {
+                    whileItRan = run.EveryPlaceHasTheNewWebsite;
+                    return;
+                }
+                atItsEnding = run.EveryPlaceHasTheNewWebsite;
+                drawnAsWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(first, run);
+            };
+        };
+        await RunOn(context, () => run.RunAsync(course!, 1,
+            [new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "site"))], "", _folder, buildReason: null));
+
+        Assert.True(whileItRan == false, "the folder had the website before its run ended");
+        Assert.True(atItsEnding == true, "the run was said to have ended, and the folder did not have the website yet");
+        Assert.True(drawnAsWorking == true, "the panel had already said how the deploy ended");
+        Assert.True(run.Legs[0].Succeeded);
+    }
+
     /// <summary>(21) The run is still a cancelled one: no later destination starts, the first one's step is kept, and there is no stamp.</summary>
     [Fact]
     public async Task ACancelOnceTheFirstWebsiteHasGoneOutStartsNoOther()
