@@ -293,6 +293,24 @@ public sealed class Narrator : IDisposable
         if (wrong.Length > 0) throw new Xunit.Sdk.XunitException(wrong);
     }
 
+    /// <summary>
+    /// The step just done made Narrator say these words no more than once. A second
+    /// saying can come behind the words the step waited for, so this watches for it
+    /// (<see cref="DrivenApp.StaysSo"/>). False when Narrator was asked in this step
+    /// or the one before: then its answers are among the words, and only one string
+    /// that holds them twice is a fault.
+    /// </summary>
+    public bool SaidNoMoreThanOnce(string words)
+    {
+        bool isAsked = _steps[^1].IsAsked || (_steps.Count > 1 && _steps[^2].IsAsked);
+        try { DrivenApp.StaysSo(() => SpokenWords.TimesSaid(words, SaidSince(_from), isAsked) <= 1, $"Narrator said \"{words}\" more than once"); }
+        catch (InvalidOperationException error)
+        {
+            throw new Xunit.Sdk.XunitException($"{error.Message}. Heard: {string.Join(" / ", SaidSince(_from))}");
+        }
+        return !isAsked;
+    }
+
     private static string WhatIsWrongInTheApp(AutomationElement? element, string name, SpokenTick? tick, bool? open)
     {
         if (element is null) return $"\"{name}\" is not on screen";

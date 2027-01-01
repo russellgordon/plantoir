@@ -13,10 +13,11 @@ namespace Plantoir.UiTests;
 /// <remarks>
 /// The words asked for are the name and the count together, so the row's place in
 /// the list ("2 of 4") is never taken for the count, nor an older count for this
-/// one. What is said as Space changes the count under the keyboard is in the
-/// step's text and not asked for: there a step owes the tick. Whether the count
-/// is ever said twice is for the reader of the texts. The rest of what a row says
-/// is <see cref="SpokenPageTreeUiTests"/>'s.
+/// one. As Space changes the count under the keyboard a step owes the tick, not
+/// the count. Windows is then told of the tick and of the new name, so the count
+/// could be heard twice: <see cref="SpaceSaysTheCountNoMoreThanOnce"/>, a test of
+/// its own, so that such a fault does not hide what is said on arriving. The rest
+/// of what a row says is <see cref="SpokenPageTreeUiTests"/>'s.
 /// </remarks>
 [Collection("drives the real app")]
 public class SpokenUnitCountUiTests
@@ -100,6 +101,44 @@ public class SpokenUnitCountUiTests
         Reaches("Up arrow, to Unit 2, closed", VirtualKeyShort.UP, Two, Called("Unit 2", 0, 2), SpokenTick.Off, open: false);
         Reaches("Down arrow, back to the folder, ticked", VirtualKeyShort.DOWN, Concepts, Called("Concepts", 1, 1), SpokenTick.On, open: false);
         narrator.SaidByItself();
+        MenuBar.CloseDialog(app);
+    }
+
+    /// <summary>
+    /// Space on a unit's own row, and on a folder's: the new count is said once at
+    /// most. Seen on 2027-01-01, while the count was the row's status: once in many
+    /// runs, "Unit 1, 1 of 4, selected, on, collapsed" and then "Unit 1 3 of 3 ticked".
+    /// </summary>
+    [NarratorFact]
+    public void SpaceSaysTheCountNoMoreThanOnce()
+    {
+        using var narrator = Narrator.Started(nameof(SpaceSaysTheCountNoMoreThanOnce));
+        using var app = new DrivenApp(courses => WriteCourse(courses, published: false));
+        AutomationElement? One() => Row(app, "unit 1");
+        AutomationElement? Two() => Row(app, "unit 2");
+        AutomationElement? Concepts() => Row(app, "folder Concepts");
+        int heardAlone = 0;
+        void Space(string what, Func<AutomationElement?> row, string name, SpokenTick tick, int ticked, int of)
+        {
+            narrator.Step(what, SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), row, name, tick, open: false);
+            if (narrator.SaidNoMoreThanOnce(AssistWording.MenuPageGroupTickedCount(ticked, of))) heardAlone++;
+        }
+
+        narrator.GivesTheFrontTo(app);
+        app.SelectSection(Code, 1);
+        narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.ViewOpened, () => EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages"),
+                      () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
+        DrivenApp.Until(() => Concepts() is not null, "the tree of pages never appeared");
+        narrator.Step("Tab, to Unit 1", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), One, "Unit 1", SpokenTick.Off, open: false);
+        Space("Space ticks Unit 1", One, "Unit 1", SpokenTick.On, 3, 3);
+        Space("Space clears Unit 1", One, "Unit 1", SpokenTick.Off, 0, 3);
+        Space("Space ticks Unit 1 again", One, "Unit 1", SpokenTick.On, 3, 3);
+
+        narrator.Step("Down arrow, to Unit 2", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Two, "Unit 2", SpokenTick.Off, open: true);
+        narrator.Step("Left arrow closes Unit 2", SpokenChange.Opened, () => narrator.Press(app, VirtualKeyShort.LEFT), Two, "Unit 2", SpokenTick.Off, open: false);
+        narrator.Step("Down arrow, to the folder Concepts", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Concepts, "Concepts", SpokenTick.Off, open: false);
+        Space("Space ticks the folder", Concepts, "Concepts", SpokenTick.On, 1, 1);
+        Assert.True(heardAlone > 0, "Narrator was asked at every Space, so how often it says the count by itself was not seen");
         MenuBar.CloseDialog(app);
     }
 }

@@ -173,6 +173,22 @@ public static class SpokenWords
         return "";
     }
 
+    /// <summary>
+    /// How often these words were said of one change. When Narrator was asked, its
+    /// answers say them again, so then only one string that holds them twice counts.
+    /// </summary>
+    public static int TimesSaid(string words, IEnumerable<string> said, bool isAsked)
+    {
+        var whole = new Regex(@"(?<!\w)" + Regex.Escape(words) + @"(?!\w)", RegexOptions.CultureInvariant);
+        int times = 0;
+        foreach (string one in said)
+        {
+            int here = whole.Matches(one).Count;
+            times = isAsked ? Math.Max(times, here) : times + here;
+        }
+        return times;
+    }
+
     /// <summary>The words that would be right, for a failure's message.</summary>
     public static string Expected(SpokenTick tick)
     {

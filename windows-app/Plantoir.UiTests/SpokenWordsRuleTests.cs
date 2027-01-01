@@ -37,6 +37,19 @@ public class SpokenWordsRuleTests
         Assert.Equal(SpokenTick.On, SpokenWords.LastTick(Row, Said(Unticked, Landed)));
     }
 
+    /// <summary>A count said with the row and again by itself is said twice; Narrator's own answers, when it was asked, are not.</summary>
+    [Fact]
+    public void ACountSaidAgainIsSaidTwice()
+    {
+        List<string> once = Said("x\tSpace", "x\tUnit 1, 3 of 3 ticked, 1 of 5, selected, on, collapsed, ");
+        List<string> twice = Said("x\tUnit 1, 3 of 3 ticked, 1 of 5, selected, on, collapsed, ", "x\tUnit 1 3 of 3 ticked");
+        Assert.Equal(1, SpokenWords.TimesSaid("3 of 3 ticked", once, isAsked: false));
+        Assert.Equal(2, SpokenWords.TimesSaid("3 of 3 ticked", twice, isAsked: false));
+        Assert.Equal(1, SpokenWords.TimesSaid("3 of 3 ticked", twice, isAsked: true));
+        Assert.Equal(2, SpokenWords.TimesSaid("3 of 3 ticked", Said("x\tUnit 1, 3 of 3 ticked, 3 of 3 ticked, on, "), isAsked: true));
+        Assert.Equal(0, SpokenWords.TimesSaid("3 of 3 ticked", Said("x\tUnit 1, 13 of 3 ticked, 3 of 3, on, "), isAsked: false));
+    }
+
     [Fact]
     public void AnotherControlsStateIsNotThisOnes()
     {
