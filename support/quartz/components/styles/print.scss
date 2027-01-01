@@ -668,7 +668,7 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
   // paper (review S5).
   // `exact`: a browser darkens light words as it prints, for white paper, and
   // these are then inverted, so they came out a pale grey (#577).
-  html.plantoir-printable.plantoir-printing-from-dark pre:has(> code.mermaid) svg {
+  html.plantoir-printing-from-dark pre:has(> code.mermaid) svg {
     filter: invert(1) hue-rotate(180deg);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -676,7 +676,7 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
 
   // ...and its words with it: in the black of a handout's paragraphs they came
   // out white on light boxes.
-  html.plantoir-printable.plantoir-printing-from-dark code.mermaid :is(p, li) {
+  html.plantoir-printing-from-dark code.mermaid :is(p, li) {
     color: inherit;
   }
 }

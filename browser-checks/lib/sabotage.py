@@ -558,6 +558,14 @@ def handout_words_by_link_early(site: Path) -> str:
     return "a face for paper asked for as a link opens the handout"
 
 
+def print_theme_taken(site: Path) -> str:
+    add_script(site, "Handout", "every-look-is-a-choice.js",
+               "matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { const theme = e.matches ? 'dark' : 'light'\n"
+               "  document.documentElement.setAttribute('saved-theme', theme); localStorage.setItem('theme', theme)\n"
+               "  document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } })) })\n")
+    return "a print taken for the visitor's own choice of light or dark"
+
+
 def handout_words_late(site: Path) -> str:
     add_script(site, "Handout", "no-faces-ahead.js",
                "const add = document.fonts.add.bind(document.fonts)\n"
@@ -958,6 +966,7 @@ DOERS = {
     "handout diagram dark": handout_diagram_dark,
     "handout words blank": handout_words_blank,
     "handout words early": handout_words_early,
+    "print theme taken": print_theme_taken,
     "handout words late": handout_words_late,
     "handout words by link early": handout_words_by_link_early,
     "print diagram words": print_diagram_words,

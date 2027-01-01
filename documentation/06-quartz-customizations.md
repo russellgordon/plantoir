@@ -923,10 +923,26 @@ writes margins and NO `size`, so the browser's own dialog chooses portrait or
 landscape in every browser — measured with Chrome's printer asked for
 landscape: 792 × 612 now, 612 × 792 before (the page's `size: letter` won).
 Not restructured: no numbered items or lettered parts, which the handout
-builds from a copy. A dark page prints light; Mermaid diagrams already drawn
+builds from a copy. A dark page prints light, since #1261 on EVERY page
+(`print.inline.ts` → `darkPageForPaper`); Mermaid diagrams already drawn
 dark cannot be redrawn between `beforeprint` and the print, so they keep the
 dark colours they were drawn with and are inverted as a whole (review S5).
 Measured: flipping only the page's colours left light words on light shapes.
+
+**A print is not a change of the computer's look (#1261, #577).** On a computer in
+dark mode a browser says `prefers-color-scheme` is light while it prints and dark
+again afterwards: Safari before `afterprint`, Chrome and Edge after it. Quartz's
+`darkmode.inline.ts` took both for the computer changing, so after a print a page
+switched to light was dark, and dark was kept as the visitor's choice; and the first
+word drew every diagram again IN the print. There Chrome and Edge measure words at
+the screen's zoom and lay them out without it, so at 125% or 200% the words were cut
+off ("Read the q"), and a dark page's diagram, drawn light and then inverted, came
+out black. `build_site._wire_print_theme` makes that script answer nothing between
+`beforeprint` and `afterprint`, nor when the computer is as it was all along. So no
+diagram is ever drawn during a print. `window.print()` from a script showed none of
+this in Edge: try the real keys, or headless Chrome's `Page.printToPDF` with
+`--force-dark-mode --force-device-scale-factor=2`. Row `print theme`.
+
 **Safari limit, measured:** Safari lays a printed page out at the WINDOW's
 width (`innerWidth` 1512 while printing from a 1512 px window) and shrinks it
 onto the paper, so ⌘P in Safari prints the column at roughly half size — on
@@ -934,7 +950,7 @@ EVERY Quartz page, before #454 too. Scaling the page up by the window's width
 was tried and REJECTED (it clipped both edges). The Print button is the path
 that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
-backgrounds dropped) — before and after.
+backgrounds dropped) — before and after. Since #1261 such a page prints light.
 
 **The faces are fetched before a print asks for them (#577).** They were
 declared with `font-display: block` in the page's own print sheet and first
@@ -5310,7 +5326,8 @@ on: mermaid (drawn, and drawn again after the site's own dark-mode button),
 diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
-page and a dark one), handout words (#577: the faces of a printable page are there
+page and a dark one), print theme (#1261: a print leaves a
+page's light or dark look as it was), handout words (#577: the faces of a printable page are there
 as a print begins, and every word has ink before they come), handout words by link
 (the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a

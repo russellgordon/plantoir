@@ -2301,6 +2301,57 @@ def _wire_served_case(script_ts: Path) -> None:
     script_ts.write_text(text, encoding="utf-8")
 
 
+# A print is not a change of the computer's own look (#1261). On a computer in
+# dark mode a browser tells the page the computer is light while it prints, and
+# dark again when it is done. Quartz took both for the computer changing: the
+# second was kept as the visitor's own choice, so a page they had switched to
+# light went dark after a print; and the first drew the diagrams again in the
+# middle of the print, where Chrome and Edge measure words wrongly (#577: cut
+# off) and a dark page's came out black under the rule that turns them to light.
+# What a dark page looks like on paper is print.inline.ts's (darkPageForPaper).
+PRINT_THEME_MARKER = "PLANTOIR-PRINT-THEME"
+_PRINT_THEME_EDITS = (
+    (
+        'document.addEventListener("nav", () => {\n  const switchTheme = () => {\n',
+        "// " + PRINT_THEME_MARKER + " (#1261): while it prints, a browser says a dark computer is light, and\n"
+        "// dark again afterwards: Safari before `afterprint`, Chrome and Edge after it.\n"
+        "const computerDark = window.matchMedia(\"(prefers-color-scheme: dark)\")\n"
+        "let computerIsDark = computerDark.matches\n"
+        "let printing = false\n"
+        "window.addEventListener(\"beforeprint\", () => {\n"
+        "  printing = true\n"
+        "})\n"
+        "window.addEventListener(\"afterprint\", () => {\n"
+        "  printing = false\n"
+        "})\n"
+        "\n"
+        'document.addEventListener("nav", () => {\n  const switchTheme = () => {\n',
+    ),
+    (
+        "  const themeChange = (e: MediaQueryListEvent) => {\n",
+        "  const themeChange = (e: MediaQueryListEvent) => {\n"
+        "    if (printing || computerDark.matches === computerIsDark) return\n"
+        "    computerIsDark = computerDark.matches\n",
+    ),
+)
+
+
+def _wire_print_theme(script_ts: Path) -> None:
+    """The site's dark-mode script (darkmode.inline.ts) tells a print from a
+    change of the computer's own look (#1261). Idempotent; both edits or
+    none: an anchor that has moved warns and leaves the file as it was."""
+    text = script_ts.read_text(encoding="utf-8")
+    if PRINT_THEME_MARKER in text:
+        return
+    for old, _ in _PRINT_THEME_EDITS:
+        if text.count(old) != 1:
+            print("⚠️ Could not keep a page's light or dark look through a print: the site's dark-mode script has changed shape.")
+            return
+    for old, new in _PRINT_THEME_EDITS:
+        text = text.replace(old, new)
+    script_ts.write_text(text, encoding="utf-8")
+
+
 # Plantoir's emitters, each exported beside Quartz's own once: My Progress's
 # (#545), then the one that says what the site found (#567). Each has its own
 # check, so a section wired before #567 - which already exports the first -
@@ -2583,7 +2634,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
     headers, and Quartz's router loads a page whole across the isolation
     line), and the served case's three (#628: the router, the link
     previews and search's result previews ask Netlify for a page's lower-case address, only on a page a
-    Netlify publish marked).
+    Netlify publish marked), and darkmode.inline.ts (#1261: a print is no change of the computer's look).
     Idempotent; an anchor that has moved warns and leaves the file alone.
 
     Deliberately NOT a third edit to mermaid.inline.ts (an event saying the
@@ -2617,6 +2668,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz" / "components" / "scripts" / "spa.inline.ts", _wire_served_case),
         (output_dir / "quartz" / "components" / "scripts" / "popover.inline.ts", _wire_served_case),
         (output_dir / "quartz" / "components" / "scripts" / "search.inline.ts", _wire_served_case),
+        (output_dir / "quartz" / "components" / "scripts" / "darkmode.inline.ts", _wire_print_theme),
     ):
         try:
             wire(path)

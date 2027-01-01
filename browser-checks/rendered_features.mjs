@@ -2301,6 +2301,74 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
   return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
 }
 
+// A page's look through a print (#1261, #577). On a computer in dark mode a
+// browser says the computer is light while it prints, and dark again afterwards:
+// Safari before `afterprint`, Chrome and Edge after it (both measured). The row
+// says the same things in the same order, since a headless browser told what look
+// the computer has says nothing of its own as it prints.
+async function theComputerSays(page, look, media) {
+  // Until the page has heard it, so that it answers nothing later on.
+  await page.evaluate((wanted) => {
+    const dark = matchMedia("(prefers-color-scheme: dark)")
+    window.__plantoirRenderedLook = dark.matches === (wanted === "dark") ? true : new Promise((resolve) => dark.addEventListener("change", () => resolve(true), { once: true }))
+  }, look)
+  await page.emulateMedia({ media, colorScheme: look })
+  await page.evaluate(() => window.__plantoirRenderedLook)
+}
+const LOOK = () => ({ shown: document.documentElement.getAttribute("saved-theme"), kept: localStorage.getItem("theme"), turned: window.__plantoirRenderedTurned })
+ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
+  const problems = []
+  const drawn = () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0
+  const open = async (name, chosen) => {
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate((theme) => (theme === null ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme)), chosen)
+    await page.goto(pageUrl(base, name), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, drawn, 30000))) throw new Error(`no diagram drawn on the ${name} page`)
+    await page.evaluate(() => {
+      window.__plantoirRenderedTurned = 0
+      document.addEventListener("themechange", () => { window.__plantoirRenderedTurned += 1 })
+    })
+  }
+  try {
+    await theComputerSays(page, "dark", null)
+    for (const name of ["Handout", "Diagrams"]) for (const chosen of ["light", "dark", null]) for (const told of ["before", "after"]) {
+      const what = `the ${name} page, ${chosen === null ? "no look chosen" : `${chosen} chosen`}, told the computer is dark again ${told} the print's end`
+      await open(name, chosen)
+      const was = await page.evaluate(LOOK)
+      if (was.shown !== (chosen ?? "dark")) return { fail: `${what}: it opened ${was.shown}, so the row would prove nothing` }
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      await theComputerSays(page, "light", "print")
+      const paper = await page.evaluate(LOOK)
+      if (paper.shown !== "light") problems.push(`${what}: it prints ${paper.shown}`)
+      if (paper.turned > 0) problems.push(`${what}: its diagram is drawn again while it prints`)
+      else {
+        const words = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+        if (words.words === 0 || words.contrast < 4.5) problems.push(`${what}: a diagram's words are only ${words.contrast} to 1 from their box`)
+        const filter = await page.evaluate(() => getComputedStyle(document.querySelector("article code.mermaid > svg")).filter)
+        if ((filter !== "none") !== (was.shown === "dark")) problems.push(`${what}: a diagram drawn ${was.shown} is ${filter === "none" ? "not " : ""}turned for the paper`)
+      }
+      if (told === "after") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await theComputerSays(page, "dark", null)
+      if (told === "before") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      const now = await page.evaluate(LOOK)
+      if (now.shown !== was.shown) problems.push(`${what}: it is ${now.shown} after the print`)
+      if (now.kept !== was.kept) problems.push(`${what}: ${now.kept} is kept as the visitor's choice after the print`)
+    }
+    // A change of the computer's own look is still followed, also after a print.
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const followed = await page.evaluate(LOOK)
+      if (followed.shown !== look || followed.kept !== look) problems.push(`the computer's own change to ${look} is not followed`)
+    }
+  } finally {
+    // The page as the rows after this one expect it.
+    await theComputerSays(page, "light", null)
+    await open("Handout", null)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "on a dark computer a page prints light without drawing its diagram again, and is afterwards as the visitor left it; the computer's own change is still followed" }
+}
+
 // What a printable page is set in on paper, by the browser's own Print (#577).
 // A headless browser waits for a face before it prints, and a window does not,
 // so the row judges what the window met, not the print itself: with nothing

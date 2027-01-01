@@ -1875,6 +1875,46 @@ async function printHandout(mode: Mode, paper: Paper, box: HTMLElement, settings
   }
 }
 
+// ⌘P on every page, printable or not: a dark page prints in light colours. Its
+// diagrams cannot be drawn again in time, and drawn while it prints their words
+// are measured wrongly and cut off (#577), so the stylesheet inverts them
+// (review S5). Nobody is told of a change of theme: a diagram would answer it.
+function darkPageForPaper() {
+  const html = document.documentElement
+  if (busy || html.getAttribute("saved-theme") !== "dark") {
+    return
+  }
+  // A diagram drawn dark keeps the dark colours it was drawn with, so
+  // that inverting it as a whole gives dark lines and words on light
+  // shapes; flipping only the page's colours left light words on light
+  // shapes (measured in Chrome).
+  const page = getComputedStyle(html)
+  for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
+    for (const name of DIAGRAM_COLOURS) {
+      ;(diagram as HTMLElement).style.setProperty(name, page.getPropertyValue(name))
+    }
+  }
+  html.classList.add(FROM_DARK)
+  html.setAttribute("saved-theme", "light")
+}
+
+function darkPageBack() {
+  const html = document.documentElement
+  if (!html.classList.contains(FROM_DARK)) {
+    return
+  }
+  for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
+    for (const name of DIAGRAM_COLOURS) {
+      ;(diagram as HTMLElement).style.removeProperty(name)
+    }
+  }
+  html.classList.remove(FROM_DARK)
+  html.setAttribute("saved-theme", "dark")
+}
+
+window.addEventListener("beforeprint", darkPageForPaper)
+window.addEventListener("afterprint", darkPageBack)
+
 document.addEventListener("nav", () => {
   const html = document.documentElement
   html.classList.remove(PRINTABLE, FROM_DARK)
@@ -1995,10 +2035,7 @@ document.addEventListener("nav", () => {
     }
   }
 
-  // ⌘P: questions only, laid out by the browser (decision 7), in light
-  // colours. Diagrams already drawn dark cannot be re-drawn in time, so the
-  // stylesheet inverts them while printing (review S5).
-  let wasDark = false
+  // ⌘P: questions only, laid out by the browser (decision 7).
   // Titles lose "(click to expand)" on paper too (decision 5), and get their
   // own words back afterwards.
   const titlesBefore: Map<Element, string> = new Map()
@@ -2014,37 +2051,12 @@ document.addEventListener("nav", () => {
         inner.textContent = cleaned
       }
     }
-    wasDark = html.getAttribute("saved-theme") === "dark"
-    if (wasDark) {
-      // A diagram drawn dark keeps the dark colours it was drawn with, so
-      // that inverting it as a whole gives dark lines and words on light
-      // shapes; flipping only the page's colours left light words on light
-      // shapes (measured in Chrome).
-      const page = getComputedStyle(html)
-      for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
-        for (const name of DIAGRAM_COLOURS) {
-          ;(diagram as HTMLElement).style.setProperty(name, page.getPropertyValue(name))
-        }
-      }
-      html.classList.add(FROM_DARK)
-      html.setAttribute("saved-theme", "light")
-    }
   }
   const afterPrint = () => {
     for (const [inner, markup] of titlesBefore) {
       inner.innerHTML = markup
     }
     titlesBefore.clear()
-    if (wasDark) {
-      for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
-        for (const name of DIAGRAM_COLOURS) {
-          ;(diagram as HTMLElement).style.removeProperty(name)
-        }
-      }
-      html.classList.remove(FROM_DARK)
-      html.setAttribute("saved-theme", "dark")
-      wasDark = false
-    }
   }
   window.addEventListener("beforeprint", beforePrint)
   window.addEventListener("afterprint", afterPrint)
