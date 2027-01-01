@@ -182,6 +182,13 @@ What it catches, what it cannot (a child process takes `HOME` from its
 environment), and the probes that were measured and rejected are in
 `documentation/09-mac-app.md` → "Testing: the real-home tripwire (#264)".
 
+**A test's settings store comes from the helper, which removes it; never the
+standard defaults (#1270).** Use `TestDefaults` (`make()`, `makeStore()` or
+`makeStoreName()`), from `setUp` or later. The unit host runs under the app's
+own identifier, so the standard defaults are the settings of the Plantoir
+installed on your Mac. `PreferencesSeamTripwireTests` fails, naming the file
+and line, on a test that names them or makes a store anywhere else.
+
 There is also a conventional **XCUITest** suite (`QuartzTeachersUITests`)
 that drives the app with synthesized clicks. Running it requires a one-time
 macOS approval: the first run fails with "Timed out while enabling automation
