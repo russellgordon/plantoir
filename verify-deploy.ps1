@@ -2258,14 +2258,16 @@ server.serve_forever()
         Stop-Stub
 
         # Three fetches of the page (its block, its isolation, its CSP) are
-        # each asked again until $NsWait: three lines, never fewer.
+        # each asked again until $NsWait: three lines, never fewer, and three
+        # that the last answer says nothing about the page (#669's review).
         $script:NsWait = 4
         Start-WholeStub '522:inf' good good
         $case = Measure-EngineOnItsOwnTime
         $failed = $case.Failures -join ' | '
         $asked = @($script:NsSaid | Where-Object { $_ -like '*Runner-Deploy-Check needed 4 retries over 4 s (never answered as wanted)*' }).Count
+        $unjudged = @($script:NsSaid | Where-Object { $_ -like "*Runner-Deploy-Check could not be judged, since the host's last answer says nothing about it (HTTP 522)*" }).Count
         if ($failed -like '*page of runnable code answered HTTP 522 or carries no runnable block*' -and
-            $failed -like '*page of runnable code carries no Swift program*' -and $asked -eq 3 -and $script:NsSaid.Count -eq 3) {
+            $failed -like '*page of runnable code carries no Swift program*' -and $asked -eq 3 -and $unjudged -eq 3 -and $script:NsSaid.Count -eq 6) {
             Ok "a brand-new site's page that never comes is still the checks' failure, judged on the last answer (HTTP 522, each of its three fetches asked again)"
         } else { No "a brand-new site's page that never comes: $asked fetches asked again to the end, $(Get-CaseWords $case)" }
         # A negative check passes only on a real answer.
