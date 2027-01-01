@@ -233,7 +233,7 @@ nonisolated enum SubjectMenuRules {
         var deployedFolderReady: Bool = false
         /// This app is showing the selected section's deployed folder.
         var deployedFolderShown: Bool = false
-        /// The selected section has a website on Netlify or Cloudflare Pages
+        /// The selected section has a website on Netlify, Cloudflare Pages or GitHub Pages
         /// whose address is known (`websiteCheck.website`, #1233).
         var hasWebsiteToCheck: Bool = false
         /// That website is being checked now.

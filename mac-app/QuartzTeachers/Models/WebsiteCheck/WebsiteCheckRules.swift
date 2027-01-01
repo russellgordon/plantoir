@@ -31,6 +31,7 @@ nonisolated enum WebsiteCheckRules {
     static let drawingClockMilliseconds: Int = 16
     static let secondsBeforeAskingForFiles: Int = 5
     static let secondsBetweenAsksForTheNewVersion: Int = 3
+    static let secondsGitHubMayShowTheOldVersion: Int = 600
     static let secondsAPageGivesUpAfter: Int = 50
     static let triesBeforeAProblem: Int = 2
 
@@ -41,7 +42,7 @@ nonisolated enum WebsiteCheckRules {
     ]
 
     /// The destinations that are a website to open.
-    static let destinations: [String] = ["netlify", "cloudflare_pages"]
+    static let destinations: [String] = ["netlify", "cloudflare_pages", "github_pages"]
 
     // MARK: - Functions: when and what
 
@@ -82,6 +83,10 @@ nonisolated enum WebsiteCheckRules {
         if host.isEmpty && destination == "cloudflare_pages" {
             host = tidied(record["subdomain"] as? String ?? "")
         }
+        if host.isEmpty && destination == "github_pages" {
+            // The repository comes after a slash: the website is a folder.
+            host = tidied(record["address"] as? String ?? "")
+        }
         if host.isEmpty {
             return nil
         }
@@ -116,6 +121,28 @@ nonisolated enum WebsiteCheckRules {
     }
 
     // MARK: - Functions: the version just deployed
+
+    /// `websiteCheck.newVersion.asks`: whether each page is compared with the
+    /// built one before it is judged. GitHub may show a page's old version for
+    /// ten minutes after a deploy, whatever began the check.
+    static func asksForTheNewVersion(why: WebsiteCheckReason, deploy: String, now: Date) -> Bool {
+        if why == .deploy {
+            return true
+        }
+        guard deploy.hasSuffix("-github_pages"), let deployedAt = time(ofDeploy: deploy) else {
+            return false
+        }
+        return now.timeIntervalSince(deployedAt) < Double(secondsGitHubMayShowTheOldVersion)
+    }
+
+    /// When a deploy finished, from its fragment's name, `<time>-<destination>`.
+    private static func time(ofDeploy deploy: String) -> Date? {
+        let formatter: DateFormatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        return formatter.date(from: String(deploy.prefix("20261228T140000Z".count)))
+    }
 
     /// `websiteCheck.newVersion`: whether the page the website serves is the
     /// one that was built, by its article without the links' addresses.

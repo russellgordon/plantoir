@@ -68,6 +68,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
             "drawingClockMilliseconds": WebsiteCheckRules.drawingClockMilliseconds,
             "secondsBeforeAskingForFiles": WebsiteCheckRules.secondsBeforeAskingForFiles,
             "secondsBetweenAsksForTheNewVersion": WebsiteCheckRules.secondsBetweenAsksForTheNewVersion,
+            "secondsGitHubMayShowTheOldVersion": WebsiteCheckRules.secondsGitHubMayShowTheOldVersion,
             "secondsAPageGivesUpAfter": WebsiteCheckRules.secondsAPageGivesUpAfter,
             "triesBeforeAProblem": WebsiteCheckRules.triesBeforeAProblem,
         ]
@@ -203,6 +204,26 @@ final class WebsiteCheckRulesTests: XCTestCase {
                     built: try XCTUnwrap(testCase["built"] as? String), served: try XCTUnwrap(testCase["served"] as? String)
                 ),
                 testCase["same"] as? Bool, "\(testCase["name"] ?? "")"
+            )
+        }
+    }
+
+    /// GitHub may show a page's old version for ten minutes (ruling 318.5), so
+    /// a check within that time compares each page, whatever began it.
+    func testAPageIsComparedWhileTheOldVersionMayBeShown() throws {
+        let reasons: [String: WebsiteCheckReason] = ["deploy": .deploy, "owed": .owed, "command": .command]
+        let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withYear, .withMonth, .withDay, .withTime, .withTimeZone]
+        let asks: [String: Any] = try XCTUnwrap(try part("newVersion")["asks"] as? [String: Any])
+        for testCase in try cases(asks) {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            XCTAssertEqual(
+                WebsiteCheckRules.asksForTheNewVersion(
+                    why: try XCTUnwrap(reasons[try XCTUnwrap(testCase["why"] as? String)]),
+                    deploy: try XCTUnwrap(testCase["deploy"] as? String),
+                    now: try XCTUnwrap(formatter.date(from: try XCTUnwrap(testCase["now"] as? String)), name)
+                ),
+                testCase["asks"] as? Bool, name
             )
         }
     }

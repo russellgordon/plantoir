@@ -132,7 +132,8 @@ final class WebsiteCheckPageTests: XCTestCase {
     /// A course whose last deploy showed `pages`, by place and body, with its
     /// built site served from this Mac.
     func makeRequest(
-        pages: [String: String], files: [String: Data] = [:], why: WebsiteCheckReason = .command
+        pages: [String: String], files: [String: Data] = [:], why: WebsiteCheckReason = .command,
+        deploy: String = "20261228T140000Z-netlify"
     ) async throws -> WebsiteCheckRun.Request {
         let course: URL = try makeFolder()
         let site: String = ".merged_output/section1/public/"
@@ -150,7 +151,6 @@ final class WebsiteCheckPageTests: XCTestCase {
             try JSONSerialization.data(withJSONObject: ["pages": sources]),
             to: ".merged_output/section1/" + PreviewedPageSource.listFileName, in: course
         )
-        let deploy: String = "20261228T140000Z-netlify"
         try write(
             try JSONSerialization.data(withJSONObject: ["places": pages.keys.sorted()]),
             to: ".publish_state/section1.published-pages/\(deploy).json", in: course
@@ -299,6 +299,26 @@ final class WebsiteCheckPageTests: XCTestCase {
     func testTheVersionBeforeTheDeployIsNeverJudged() async throws {
         let request: WebsiteCheckRun.Request = try await makeRequest(
             pages: ["Rocks": WebsiteCheckPageTests.pictureGone], why: .deploy
+        )
+        var tools: WebsiteCheckRun.Tools = try tools(seconds: 1)
+        tools.servedPage = ServedPageStandIn([WebsiteCheckPageTests.page("<p>The version before</p>")])
+        let run: WebsiteCheckRun = WebsiteCheckRun()
+        run.start(request, tools: tools) {}
+        await run.waitUntilEnded()
+        var count: WebsiteCheckEnding.Count = WebsiteCheckEnding.Count()
+        count.notChecked = 1
+        XCTAssertEqual(run.state, .ended(.finished(count)))
+        XCTAssertEqual(WebsiteCheckRecord.read(recordURL(request))?.rows, [])
+    }
+
+    /// Nor when the teacher asks for the check, in the ten minutes after a
+    /// deploy to GitHub Pages (ruling 318.5): the page could not be checked.
+    func testTheOldVersionGitHubShowsIsNeverJudged() async throws {
+        let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withYear, .withMonth, .withDay, .withTime, .withTimeZone]
+        let request: WebsiteCheckRun.Request = try await makeRequest(
+            pages: ["Rocks": WebsiteCheckPageTests.pictureGone], why: .command,
+            deploy: formatter.string(from: Date()) + "-github_pages"
         )
         var tools: WebsiteCheckRun.Tools = try tools(seconds: 1)
         tools.servedPage = ServedPageStandIn([WebsiteCheckPageTests.page("<p>The version before</p>")])

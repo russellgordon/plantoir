@@ -82,6 +82,19 @@ public class WebsiteCheckContractTests
             Assert.True(one["same"]!.GetValue<bool>() == WebsiteCheckRules.IsTheSameVersion(Text(one, "built")!, Text(one, "served")!), Text(one, "name"));
     }
 
+    /// <summary>GitHub may show a page's old version for ten minutes (ruling 318.5), so a check within that time compares each page, whatever began it.</summary>
+    [Fact]
+    public void APageIsComparedWhileTheOldVersionMayBeShown()
+    {
+        foreach (var one in Cases(Section["newVersion"]!["asks"]!))
+        {
+            var now = DateTimeOffset.ParseExact(Text(one, "now")!, "yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture,
+                                                System.Globalization.DateTimeStyles.AssumeUniversal);
+            var why = Enum.Parse<WebsiteCheckReason>(Text(one, "why")!, ignoreCase: true);
+            Assert.True(one["asks"]!.GetValue<bool>() == WebsiteCheckRules.AsksForTheNewVersion(why, Text(one, "deploy")!, now), Text(one, "name"));
+        }
+    }
+
     // ---- What an answer means -----------------------------------------------------------
 
     [Fact]

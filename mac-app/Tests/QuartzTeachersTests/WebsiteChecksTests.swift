@@ -73,6 +73,24 @@ final class WebsiteChecksTests: XCTestCase {
         XCTAssertEqual(website?.deploy, "20261228T130000Z-netlify")
     }
 
+    /// A section only on GitHub Pages has a website to check (ruling 318.5), so
+    /// Check Website is not greyed for it.
+    func testASectionOnlyOnGitHubPagesHasAWebsiteToCheck() throws {
+        let (folder, course) = try makeCourse()
+        try FileManager.default.removeItem(at: course.directoryURL.appendingPathComponent(".netlify_sites"))
+        try write(
+            ["name": "mpm2d-s1", "owner": "quill", "id": 1, "address": "quill.github.io/mpm2d-s1"],
+            to: ".github_sites/section1.json", in: course
+        )
+        try deploy("20261228T140000Z-github_pages", in: course)
+        WebsiteChecks.shared.lookForTheWebsite(folder: folder, course: course, sectionNumber: 1)
+        let website: WebsiteCheckPlan.Website? = WebsiteChecks.shared.run(
+            folder: folder, courseCode: "MPM2D", sectionNumber: 1
+        ).website
+        XCTAssertEqual(website?.address.absoluteString, "https://quill.github.io/mpm2d-s1/")
+        XCTAssertEqual(website?.deploy, "20261228T140000Z-github_pages")
+    }
+
     func testADeployThatReachedAWebsiteIsChecked() async throws {
         let (folder, course) = try makeCourse()
         let run: WebsiteCheckRun = WebsiteChecks.shared.run(folder: folder, courseCode: "MPM2D", sectionNumber: 1)

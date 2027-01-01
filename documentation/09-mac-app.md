@@ -1488,7 +1488,11 @@ nothing kept from the first, and only what is broken both times is a row.
 **The version just deployed.** A host may serve the version before for a while.
 After a deploy a page is judged only once its `<article>`, asked for as plain
 text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
-because Plantoir lower-cases them for Netlify). No marker inside the website
+because Plantoir lower-cases them for Netlify). GitHub may show a page's old
+version for ten minutes (ruling 318.5), so for that long after a deploy to
+GitHub Pages every check compares, the menu's and an owed one too; the deploy's
+time is in its fragment's name. Rejected: waiting the ten minutes out, since a
+check would stand still for a page that could simply not be checked. No marker inside the website
 says which build it is: the build's id stays outside `public/`.
 
 **3D models and tunes** (ruling 318.6). The judgements press a model's button,

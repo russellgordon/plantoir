@@ -130,7 +130,7 @@ Six kinds have more to say:
 
 ## Problems on the website
 
-After a deploy to Cloudflare Pages or Netlify, Plantoir checks the website. These rows can come from that check:
+After a deploy to Cloudflare Pages, Netlify, or GitHub Pages, Plantoir checks the website. These rows can come from that check:
 
 | Kind | What the check found on the website |
 |---|---|

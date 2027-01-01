@@ -31,6 +31,7 @@ public static class WebsiteCheckRules
     public const int DrawingClockMilliseconds = 16;
     public const int SecondsBeforeAskingForFiles = 5;
     public const int SecondsBetweenAsksForTheNewVersion = 3;
+    public const int SecondsGitHubMayShowTheOldVersion = 600;
     public const int SecondsAPageGivesUpAfter = 50;
     public const int TriesBeforeAProblem = 2;
 
@@ -42,7 +43,7 @@ public static class WebsiteCheckRules
     };
 
     /// <summary>The destinations that are a website to open.</summary>
-    public static readonly IReadOnlyList<string> Destinations = new[] { "netlify", "cloudflare_pages" };
+    public static readonly IReadOnlyList<string> Destinations = new[] { "netlify", "cloudflare_pages", "github_pages" };
 
     // ---- When, and what -------------------------------------------------------------
 
@@ -76,6 +77,8 @@ public static class WebsiteCheckRules
             if (host.Length == 0) host = On("url");
         }
         if (host.Length == 0 && destination == "cloudflare_pages") host = On("subdomain");
+        // The repository comes after a slash: the website is a folder.
+        if (host.Length == 0 && destination == "github_pages") host = On("address");
         return host.Length > 0 && Uri.TryCreate("https://" + host + "/", UriKind.Absolute, out var address) ? address : null;
     }
 
@@ -97,6 +100,22 @@ public static class WebsiteCheckRules
     }
 
     // ---- The version just deployed ----------------------------------------------------
+
+    /// <summary>
+    /// <c>websiteCheck.newVersion.asks</c>: whether each page is compared with
+    /// the built one before it is judged. GitHub may show a page's old version
+    /// for ten minutes after a deploy, whatever began the check.
+    /// </summary>
+    /// <param name="deploy">The newest fragment's name, <c>&lt;time&gt;-&lt;destination&gt;</c>: the time that deploy finished.</param>
+    public static bool AsksForTheNewVersion(WebsiteCheckReason why, string deploy, DateTimeOffset now)
+    {
+        if (why == WebsiteCheckReason.Deploy) return true;
+        const string time = "yyyyMMdd'T'HHmmss'Z'";
+        int length = "20261228T140000Z".Length;
+        return deploy.EndsWith("-github_pages", StringComparison.Ordinal) && deploy.Length > length
+            && DateTimeOffset.TryParseExact(deploy[..length], time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var deployedAt)
+            && (now - deployedAt).TotalSeconds < SecondsGitHubMayShowTheOldVersion;
+    }
 
     private static readonly Regex Links = new(" href=(\"[^\"]*\"|'[^']*')", RegexOptions.CultureInvariant);
 

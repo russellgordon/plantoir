@@ -51,7 +51,7 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
         guard let newest = newestDeploy(courseFolder: courseFolder, sectionNumber: sectionNumber) else {
             return nil
         }
-        let records: String = newest.destination == "cloudflare_pages" ? ".cloudflare_sites" : ".netlify_sites"
+        let records: String = DeployCommand.markerFolderName(destinationType: newest.destination)
         let record: [String: Any] = object(
             at: courseFolder.appendingPathComponent(records).appendingPathComponent("section\(sectionNumber).json")
         ) ?? [:]
@@ -65,11 +65,12 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
 
     /// The pages to open: the ones the last deploy showed students whose
     /// built page holds something that runs, in the order of their places.
-    /// Reads every built page, so never on the main actor. Right after a
-    /// deploy (`isJustDeployed`) the built page goes with it, to be compared.
+    /// Reads every built page, so never on the main actor. When the host may
+    /// still show the version before (`mayShowTheOldVersion`) the built page goes
+    /// with it, to be compared.
     @concurrent
     static func pages(
-        courseFolder: URL, sectionNumber: Int, website: Website, isJustDeployed: Bool = false
+        courseFolder: URL, sectionNumber: Int, website: Website, mayShowTheOldVersion: Bool = false
     ) async -> [Page] {
         let fragment: URL = UndoDeployRecord.fragmentFolder(courseDirectory: courseFolder, section: sectionNumber)
             .appendingPathComponent(website.deploy + ".json")
@@ -98,7 +99,7 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
             if WebsiteCheckRules.isOpened(html: html) {
                 pages.append(Page(
                     place: place, address: WebsiteCheckRules.pageAddress(slug: slug, website: website.address),
-                    built: isJustDeployed ? html : nil
+                    built: mayShowTheOldVersion ? html : nil
                 ))
             }
         }

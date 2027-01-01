@@ -51,7 +51,7 @@ public static class WebsiteCheckPlan
     public static Website? WebsiteOf(string courseFolder, int section, Func<string, string> ownDomain)
     {
         if (NewestDeploy(courseFolder, section) is not { } newest) return null;
-        string records = newest.Destination == "cloudflare_pages" ? ".cloudflare_sites" : ".netlify_sites";
+        string records = DeployCommand.MarkerFolderName(newest.Destination);
         var record = ObjectAt(Path.Combine(courseFolder, records, $"section{section}.json"));
         return WebsiteCheckRules.Address(newest.Destination, ownDomain(newest.Destination), record) is { } address
             ? new Website(newest.Name, address) : null;
@@ -63,9 +63,9 @@ public static class WebsiteCheckPlan
     /// every built page, so never on the interface thread.
     /// </summary>
     /// <param name="sectionOutput">The section's built output, which holds <c>public</c> and the list of its pages' sources.</param>
-    /// <param name="isJustDeployed">The built page goes with each, to be compared.</param>
+    /// <param name="mayShowTheOldVersion">The host may still show the version before: the built page goes with each, to be compared.</param>
     public static IReadOnlyList<Page> Pages(string courseFolder, int section, string sectionOutput, Website website,
-                                            bool isJustDeployed, CancellationToken stop)
+                                            bool mayShowTheOldVersion, CancellationToken stop)
     {
         var fragment = ObjectAt(Path.Combine(FragmentFolder(courseFolder, section), website.Deploy + ".json"));
         var slugs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -81,7 +81,7 @@ public static class WebsiteCheckPlan
             if (!slugs.TryGetValue(place, out string? slug)) continue;
             if (TextAt(Path.Combine(sectionOutput, "public", slug.Replace('/', Path.DirectorySeparatorChar) + ".html")) is not { } html) continue;
             if (WebsiteCheckRules.IsOpened(html))
-                pages.Add(new Page(place, WebsiteCheckRules.PageAddress(slug, website.Address), isJustDeployed ? html : null));
+                pages.Add(new Page(place, WebsiteCheckRules.PageAddress(slug, website.Address), mayShowTheOldVersion ? html : null));
         }
         return pages;
     }

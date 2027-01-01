@@ -153,7 +153,7 @@ public sealed class WebsiteCheckRun
         // version before costs the wait once and not once a page.
         var sinceTheStart = Stopwatch.StartNew();
         var pages = await Task.Run(() => WebsiteCheckPlan.Pages(request.CourseFolder, request.Section, request.SectionOutput, request.Website,
-                                                                request.Why == WebsiteCheckReason.Deploy, stop), stop);
+                                                                WebsiteCheckRules.AsksForTheNewVersion(request.Why, request.Website.Deploy, DateTimeOffset.UtcNow), stop), stop);
         if (pages.Count > 0 && !await tools.Reaching.AnswersAsync(request.Website.Address, stop))
         {
             stop.ThrowIfCancellationRequested();

@@ -193,7 +193,9 @@ final class WebsiteCheckRun {
         }
         let pages: [WebsiteCheckPlan.Page] = await WebsiteCheckPlan.pages(
             courseFolder: request.courseFolder, sectionNumber: request.sectionNumber, website: request.website,
-            isJustDeployed: request.why == .deploy
+            mayShowTheOldVersion: WebsiteCheckRules.asksForTheNewVersion(
+                why: request.why, deploy: request.website.deploy, now: Date()
+            )
         )
         if Task.isCancelled {
             return .cancelled

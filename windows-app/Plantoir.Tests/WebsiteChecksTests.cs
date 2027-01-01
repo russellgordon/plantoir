@@ -52,6 +52,18 @@ public sealed class WebsiteChecksTests : IDisposable
         Assert.Null(Run(2).Website);
     });
 
+    /// <summary>A section only on GitHub Pages has a website to check (ruling 318.5), so Check Website is not greyed for it.</summary>
+    [Fact]
+    public Task ASectionOnlyOnGitHubPagesHasAWebsiteToCheck() => OnTheWindowsThread(async () =>
+    {
+        Directory.Delete(Path.Combine(_made.CourseFolder, ".netlify_sites"), true);
+        WebsiteCheckCourse.Write(Path.Combine(_made.CourseFolder, ".github_sites", "section1.json"),
+            """{"name": "mpm2d-s1", "owner": "quill", "id": 1, "address": "quill.github.io/mpm2d-s1"}""");
+        _made.Deployed("20261228T140000Z-github_pages", 1, "Rocks");
+        await _checks.StartTheOwedAsync(_made.Folder, new[] { _made.Course });
+        Assert.Equal(new WebsiteCheckPlan.Website("20261228T140000Z-github_pages", new Uri("https://quill.github.io/mpm2d-s1/")), Run().Website);
+    });
+
     [Fact]
     public Task ADeployThatReachedAWebsiteIsCheckedOnce() => OnTheWindowsThread(async () =>
     {

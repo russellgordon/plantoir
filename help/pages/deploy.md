@@ -99,7 +99,7 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 
 ## Plantoir checks the website
 
-When a deploy to Cloudflare Pages or Netlify has finished, Plantoir checks that the things on the website work. It opens pages out of sight, and only the ones that hold something that runs:
+When a deploy to Cloudflare Pages, Netlify, or GitHub Pages has finished, Plantoir checks that the things on the website work. It opens pages out of sight, and only the ones that hold something that runs:
 
 - a diagram Plantoir draws from text ([Flowcharts and other diagrams from text](page:diagrams-from-text)), or a graph students can move ([Diagrams and graphs](page:figures));
 - a GeoGebra sketch or a science simulation;
@@ -149,8 +149,8 @@ A banner is a line above the website in the section's window, with a button that
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
 - **A {{sheet}} says the section was not deployed, and names a folder.** Plantoir could not open that folder of the course, so the website was left as it was. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then deploy again.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
-- **A line counts pages that could not be checked.** That does not mean something is wrong with those pages. Often the website was slow to answer. Choose {{menu:checkWebsite}} to try again.
+- **A line counts pages that could not be checked.** That does not mean something is wrong with those pages. Often the website was slow to answer. GitHub Pages may also show the old version of a page for up to 10 minutes after a deploy. Choose {{menu:checkWebsite}} to try again.
 - **Plantoir could not reach the website to check it.** It says:
   {{say:shared-rules#websiteCheck.words.websiteNotReached}}
-- **{{menu:checkWebsite}} is greyed.** The section has no website on Cloudflare Pages or Netlify yet, it is being deployed, or its website is being checked now. It is also greyed for a course kept for reference.
+- **{{menu:checkWebsite}} is greyed.** The section has no website on Cloudflare Pages, Netlify, or GitHub Pages yet, it is being deployed, or its website is being checked now. It is also greyed for a course kept for reference.
 - **A change to the course's settings did not go out.** A deploy uses the settings as they are when it starts. Deploy again.

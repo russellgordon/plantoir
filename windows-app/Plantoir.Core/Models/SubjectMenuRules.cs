@@ -175,7 +175,7 @@ public static class SubjectMenuRules
         public bool DeployedFolderReady { get; init; }
         /// <summary>This app is showing the selected section's deployed folder in the browser (#889).</summary>
         public bool DeployedFolderShown { get; init; }
-        /// <summary>The selected section has a website on Netlify or Cloudflare Pages whose address is known (<c>websiteCheck.website</c>, #1233).</summary>
+        /// <summary>The selected section has a website on Netlify, Cloudflare Pages or GitHub Pages whose address is known (<c>websiteCheck.website</c>, #1233).</summary>
         public bool HasWebsiteToCheck { get; init; }
         /// <summary>That website is being checked now (#1233).</summary>
         public bool WebsiteCheckIsRunning { get; init; }
