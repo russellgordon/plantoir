@@ -15,8 +15,8 @@ So a folder deploy copies a second form of the built site, made from
     `Concepts/Functions/index.html`, which every one of those hosts serves at
     `Concepts/Functions/`, and every link to it is written with that slash;
   * a moved page is one folder deeper, so every relative address in it
-    (links, pictures, styles, the roots its figures and sketches keep in
-    `data-` attributes, the search list its own script fetches) is written
+    (links, pictures, styles, the roots its figures and sketches keep in the
+    `data-` attributes named below, the search list its own script fetches) is written
     again from there; an address written from the site's root (`/Key-Links`)
     becomes a relative one, so the site also works inside a folder of a host;
   * the addresses the page's scripts make (the sidebar, search, My Progress,
@@ -66,8 +66,26 @@ _ADDRESS_ATTRIBUTES = {
     "href", "src", "poster", "data", "action", "formaction", "xlink:href",
 }
 _ADDRESS_LISTS = {"srcset", "imagesrcset"}
-# A relative address inside JSON kept in an attribute, or inside a page's own
-# script: a whole quoted string that starts with a dot.
+# One choice of a srcset: an address (which may hold a comma), then its size.
+_A_CHOICE = re.compile(r"([\s,]*)(\S+)([^,]*)")
+# The only data- attributes, and the only keys of the JSON in them, that hold
+# addresses (folderPageAddresses.addressesInData). Any other may hold a
+# teacher's own words - a quiz's answers, a program - and is never read.
+ADDRESS_DATA = {"data-figure-root", "data-root"}
+ADDRESS_KEYS = {
+    "data-circuit": ("circuit", "url"),
+    "data-geogebra": ("root",),
+    "data-model": ("root",),
+    "data-music": ("engine", "sounds"),
+    "data-phet": ("url",),
+}
+# A key and its text, as JSON writes them. Inside a string the quotes are
+# escaped, so a teacher's own text is never taken for a key.
+_KEY_AND_TEXT = re.compile(r'("([^"\\]+)"\s*:\s*")((?:[^"\\]|\\.)*)(")|"(?:[^"\\]|\\.)*"')
+# The <meta> names whose content is an address.
+_ADDRESS_METAS = {"og:image", "og:image:url", "og:url", "twitter:image", "msapplication-tileimage"}
+# A relative address inside a page's own script: a whole quoted string that
+# starts with a dot.
 _QUOTED_RELATIVE = re.compile(r'"(\.\.?(?:/[^"\\\s]*)?)"')
 _INLINE_SCRIPT = re.compile(r"(?is)(<script\b(?![^>]*\ssrc\s*=)[^>]*>)(.*?)(</script>)")
 _FEED_ADDRESS = re.compile(r"(<(loc|link)>)([^<]*)(</\2>)")
@@ -163,8 +181,8 @@ def served_address(raw: str, page: str, site: Site, is_link: bool = True) -> str
     """One address as written in the built page `page` (its file name in the
     site), written again for the folder form. Anything that leads to another
     site, or only to a place on the same page, comes back as it went in.
-    `is_link` False is for text that is an address only if it leads somewhere
-    in the site (a `data-` attribute)."""
+    `is_link` False is for the site's own roots and files: an address that
+    leads nowhere in the site stays as it is, and a page is not looked for."""
     address = raw.strip()
     if address == "" or address[0] in "#?\\" or address.startswith("//") or _SCHEME.match(address):
         return raw
@@ -217,15 +235,39 @@ def _escaped(value: str, raw_value: str) -> str:
     return html.escape(value, quote=True).replace("&#x27;", "&#39;")
 
 
-def _quoted_addresses(text: str, page: str, site: Site, files_only: bool) -> str:
+def _quoted_files(text: str, page: str, site: Site) -> str:
+    """A script of the page's own, with each quoted address of a file of the
+    site written again."""
     def served(match: re.Match) -> str:
         value = match.group(1)
-        if files_only:
-            names = _steps(value, page.split("/")[:-1])
-            if "/".join(unquote(name) for name in names) not in site.files:
-                return match.group(0)
+        names = _steps(value, page.split("/")[:-1])
+        if "/".join(unquote(name) for name in names) not in site.files:
+            return match.group(0)
         return '"' + served_address(value, page, site, is_link=False) + '"'
     return _QUOTED_RELATIVE.sub(served, text)
+
+
+def _named_addresses(text: str, keys: tuple, page: str, site: Site) -> str:
+    """JSON with the addresses under `keys` written again, and no other byte."""
+    def served(match: re.Match) -> str:
+        if match.group(2) not in keys or "\\" in match.group(3):
+            return match.group(0)
+        return match.group(1) + served_address(match.group(3), page, site, is_link=False) + match.group(4)
+    return _KEY_AND_TEXT.sub(served, text)
+
+
+def _choices(value: str, page: str, site: Site) -> str:
+    """A srcset: each choice is an address up to a space, and its size up to
+    a comma. A comma inside an address belongs to it; one at its end does not."""
+    def served(match: re.Match) -> str:
+        address = match.group(2)
+        bare = address.rstrip(",")
+        if bare != address:
+            # No size was given, so what follows is the next choice.
+            return (match.group(1) + served_address(bare, page, site) + address[len(bare):]
+                    + _choices(match.group(3), page, site))
+        return match.group(1) + served_address(address, page, site) + match.group(3)
+    return _A_CHOICE.sub(served, value)
 
 
 def _served_attribute(tag: str, name: str, decoded: dict, page: str, site: Site) -> str | None:
@@ -234,14 +276,7 @@ def _served_attribute(tag: str, name: str, decoded: dict, page: str, site: Site)
     if name in _ADDRESS_ATTRIBUTES:
         return served_address(value, page, site)
     if name in _ADDRESS_LISTS:
-        choices = []
-        for choice in value.split(","):
-            parts = choice.split()
-            if not parts:
-                continue
-            parts[0] = served_address(parts[0], page, site)
-            choices.append(" ".join(parts))
-        return ", ".join(choices)
+        return _choices(value, page, site)
     if tag == "meta" and name == "content":
         if (decoded.get("http-equiv") or "").strip().lower() == "refresh":
             parts = _REFRESH_URL.match(value)
@@ -251,14 +286,14 @@ def _served_attribute(tag: str, name: str, decoded: dict, page: str, site: Site)
             if parts.group(2) and address.endswith(parts.group(2)):
                 address, tail = address[:-1], parts.group(2)
             return parts.group(1) + parts.group(2) + served_address(address, page, site) + tail
-        if value.startswith(("./", "../", "/")):
+        named = (decoded.get("property") or decoded.get("name") or "").strip().lower()
+        if named in _ADDRESS_METAS:
             return served_address(value, page, site, is_link=False)
         return None
-    if name.startswith("data-") and name != "data-clipboard":
-        if value.startswith("{"):
-            return _quoted_addresses(value, page, site, files_only=False)
-        if value in (".", "..") or value.startswith(("./", "../")):
-            return served_address(value, page, site, is_link=False)
+    if name in ADDRESS_DATA:
+        return served_address(value, page, site, is_link=False)
+    if name in ADDRESS_KEYS:
+        return _named_addresses(value, ADDRESS_KEYS[name], page, site)
     return None
 
 
@@ -289,7 +324,7 @@ def served_page(text: str, page: str, site: Site) -> str:
                 edits.append((offset + start, offset + end, written))
     for script in _INLINE_SCRIPT.finditer(text):
         body = script.group(2)
-        served_body = _quoted_addresses(body, page, site, files_only=True)
+        served_body = _quoted_files(body, page, site)
         # Quartz's own script for a diagram is written into every page, and
         # finds the site's root as the others do. A teacher's own script never
         # reads the page's slug, and is left alone.
@@ -456,6 +491,20 @@ def make(public: Path, target: Path, linked_from: Path | None = None) -> Site:
         if Path(folder) != target and not os.listdir(folder):
             os.rmdir(folder)
     return site
+
+
+def is_a_destination(config) -> bool:
+    """Whether a course deploys to a folder, first or as well (file-formats.json:
+    deploy_target, additional_deploy_targets). True when the settings cannot
+    be read, so a failure is never kept quiet on a guess."""
+    if not isinstance(config, dict):
+        return True
+    if config.get("deploy_target") == "local_folder":
+        return True
+    for extra in config.get("additional_deploy_targets") or []:
+        if isinstance(extra, dict) and extra.get("type") == "local_folder":
+            return True
+    return False
 
 
 def remove(section_folder: Path) -> None:

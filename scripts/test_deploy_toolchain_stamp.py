@@ -172,7 +172,7 @@ printf '%s\\n' '{image}' > "$built/.built-with-toolchain"
 class TheRealLauncherPublishingToAFolder(unittest.TestCase):
     """deploy.sh itself: a stale stamp builds first, a current one does not."""
 
-    def _publish(self, stamp, folder_form=True):
+    def _publish(self, stamp, folder_form=True, form_of=None):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         folder = Path(tmp) / "work"
@@ -200,6 +200,8 @@ class TheRealLauncherPublishingToAFolder(unittest.TestCase):
         (built / "index.html").write_text(OLD_PAGE, encoding="utf-8")
         if folder_form:
             folder_form_stand_in.made_ready_for_a_folder(built.parent)
+        if form_of is not None:
+            (built.parent / ".folder-site-build-id").write_text(form_of + "\n", encoding="utf-8")
         if stamp is not None:
             (built.parent / MARKER).write_text(stamp, encoding="utf-8")
         environment = dict(os.environ)
@@ -236,6 +238,12 @@ class TheRealLauncherPublishingToAFolder(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(asked.count("--build-only"), 1, output)
         self.assertIn("Plantoir has been updated since this site was built", output)
+        self.assertEqual(page, NEW_PAGE)
+
+    def test_a_folder_form_of_another_build_is_built_again_first(self):
+        code, output, asked, page = self._publish(IMAGE + "\n", form_of="an-older-build")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(asked.count("--build-only"), 1, output)
         self.assertEqual(page, NEW_PAGE)
 
     def test_a_site_with_no_stamp_is_built_again_first(self):

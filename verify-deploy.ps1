@@ -1193,9 +1193,10 @@ function Invoke-RenderedHere {
     # form holds the very page the deploy left.
     $deployedPage = [IO.File]::ReadAllText((Join-Path $site 'Rendered-Check\Diagrams\index.html'))
     $builtPublic = $null
-    foreach ($sectionBuild in @(Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Plantoir\builds\*\$Course\section$Section") -Directory -ErrorAction SilentlyContinue)) {
-        $formPage = Join-Path $sectionBuild.FullName 'folder-site\Rendered-Check\Diagrams\index.html'
-        if ((Test-Path -LiteralPath $formPage) -and [IO.File]::ReadAllText($formPage) -ceq $deployedPage) { $builtPublic = Join-Path $sectionBuild.FullName 'public' }
+    foreach ($folderBuilds in @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Plantoir\builds') -Directory -ErrorAction SilentlyContinue)) {
+        $sectionBuild = Join-Path $folderBuilds.FullName "$Course\section$Section"
+        $formPage = Join-Path $sectionBuild 'folder-site\Rendered-Check\Diagrams\index.html'
+        if ((Test-Path -LiteralPath $formPage) -and [IO.File]::ReadAllText($formPage) -ceq $deployedPage) { $builtPublic = Join-Path $sectionBuild 'public' }
     }
     if (-not $builtPublic -or -not (Test-Path -LiteralPath (Join-Path $builtPublic 'Rendered-Check\Diagrams.html'))) { No "the build that folder deploy was made from could not be found, so the rendered check has no site"; return }
     $site = Join-Path $work 'rendered-here-site'

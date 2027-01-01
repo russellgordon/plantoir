@@ -3011,10 +3011,20 @@ address without its slash is redirected. The rule and its cases are
 - **`.folder-site-build-id` is written last** and holds the `.build-id` it was
   made from. A launcher copies the folder only when the two agree
   (`folder_site_is_this_builds`, `Test-FolderSiteIsThisBuilds`); otherwise it
-  builds first, with the words for a site an earlier Plantoir built.
+  builds first, with the words for a site an earlier Plantoir built. Those words
+  are not always the reason (a preview that never finished, a folder form that
+  could not be made); what is done, a build, is right each time.
 - **`public/` is never written**, so the other destinations and the preview have
   the bytes they had. A file that does not change is a hard link to its twin in
-  `public/`, so the second form costs the pages alone.
+  `public/`, so the second form costs the pages and the script: 0.9 s and
+  11.4 MB for the example course's 15.3 MB site. The gate asks that the links
+  hold through the container's shared folder. Made on every build for deploying,
+  whatever the destination: a folder added later, or typed after `--to-folder`,
+  then needs no build of its own.
+- **Only named `data-` attributes and JSON keys are addresses**
+  (`addressesInData`). The rest may be a teacher's words: a quiz whose right
+  answer is `..` must still mark `..` right. The check over the built site
+  fails when any other value moved, and when one not named leads into `static/`.
 - **The site's scripts make addresses too** (sidebar, search and its previews,
   My Progress, and the site's root for quizzes, tasks, runnable code, KaTeX,
   diagrams and drawings). The folder's copy of `postscript.js` is edited. An

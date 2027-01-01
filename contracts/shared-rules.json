@@ -46649,13 +46649,24 @@
   },
   "folderPageAddresses": {
     "note": "GitHub issue #849, ruling 355 (Russell, 2027-01-01): \"just go to option a. I want maximum compatibility\", and the same day \"We if can avoid having unnecessary page endings like .HTML show to end users that would be good\". Quartz writes a page link without `.html`, which a plain web host answers with 404: measured 2027-01-01 on the example course, 4,193 of 4,193 page links failed on nginx as installed, Apache with MultiViews off, a bucket website (a local stand-in) and Python's http.server. Measured the same day on those four: every one serves a folder's index.html at the folder's address, and redirects the address without its slash, so the folder form needs nothing from the host and shows no `.html`. One implementation, scripts/folder_site.py, run by every build for deploying (build_site.py -> _check_mirror_and_mark) because the Mac's folder deploy runs on the host with no Python; deploy.sh and deploy.ps1 copy what it made. Run by scripts/test_folder_site.py. documentation/07-deployment.md -> 'A folder deploy's links name real files (#849)'.",
-    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the relative roots and addresses kept in data- attributes, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
+    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
     "made": {
       "folder": "folder-site",
       "idFile": ".folder-site-build-id",
       "rule": "Beside public/ in the section's build folder. idFile holds the .build-id it was made from and is written last; a launcher copies the folder only when the two ids are the same, and otherwise builds again first with the toolchain's words."
     },
     "scriptMarker": "PLANTOIR-FOLDER-PAGES",
+    "addressesInData": {
+      "rule": "The only data- attributes, and the only keys of the JSON in them, whose values are addresses. Every other one may hold a teacher's own words (a quiz's answers in data-quiz, a runnable program in data-original, a GeoGebra figure's commands, a tune's abc) and keeps every byte: an answer of `..` is an answer. A new attribute or key that holds an address is added here.",
+      "whole": ["data-figure-root", "data-root"],
+      "keys": {
+        "data-circuit": ["circuit", "url"],
+        "data-geogebra": ["root"],
+        "data-model": ["root"],
+        "data-music": ["engine", "sounds"],
+        "data-phet": ["url"]
+      }
+    },
     "siteForCases": {
       "pages": [
         "index.html",
@@ -58777,7 +58788,7 @@
       "dismissButton": "Dismiss",
       "couldNotOpenButton": "OK"
     },
-    "wordingWhy": "None of these promises how a web host will behave (the plan review's H1): a folder deploy is the one destination whose host is unknown, and #849 measured a plain host answering 404 for every page link. They say what Plantoir shows. renderNote replaces the note that said the pages only display properly once on a web host. No word for what answers the browser (rule 1).",
+    "wordingWhy": "None of these promises how a web host will behave (the plan review's H1): a folder deploy is the one destination whose host is unknown. Its links work on any plain host (folderPageAddresses, #849), but what else a host serves or blocks is not known. They say what Plantoir shows. renderNote replaces the note that said the pages only display properly once on a web host. No word for what answers the browser (rule 1).",
     "offeredWhen": "Read on events, never on a clock: when the section shows, when a deploy ends, when a menu opens, when the pointer reaches the button, and when a show starts or stops. The folder is the course's folder destination (its first destination when that is a folder, else the first other one that is; a course has at most one), resolved exactly as folderPublishTarget resolves --to-folder, from the SAVED settings a deploy uses.",
     "offeredCases": [
       {"name": "no folder destination", "given": {"hasFolderDestination": false}, "expect": "absent", "why": "Netlify or Cloudflare only: the result panel has no button and Section > Open in Browser is greyed with no reason, as every menu item greys (subjectMenus.rule)."},

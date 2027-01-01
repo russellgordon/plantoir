@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -149,7 +150,9 @@ def check_site(public: Path) -> tuple:
     before = digest_of_the_tree(public)
     with tempfile.TemporaryDirectory() as temporary:
         made = Path(temporary).resolve() / "folder-site"
+        started = time.monotonic()
         site = folder_site.make(public, made)
+        seconds = time.monotonic() - started
         if digest_of_the_tree(public) != before:
             problems.append("making the folder form changed the built site itself")
         _, today = links_that_name_no_file(public)
@@ -171,9 +174,20 @@ def check_site(public: Path) -> tuple:
             name, link = line.split(": ", 1)
             if (name, link) not in known:
                 problems.append(f"names no file: {line}")
+        compared = 0
         for name in sorted(site.pages):
             old = (public / name).read_text(encoding="utf-8")
             new = (made / site.new_name(name)).read_text(encoding="utf-8")
+            # An alias page's refresh is the one <meta> that leads somewhere.
+            for (attribute, was), (_, now) in zip(data_values(old), data_values(new)):
+                compared += 1
+                if attribute != "content" and without_addresses(attribute, was) != without_addresses(attribute, now):
+                    problems.append(f"{name}: {attribute} holds no address, and was changed: {was[:80]}")
+                elif attribute == "content" and was != now and "url=" not in was:
+                    problems.append(f"{name}: a <meta> was changed: {was[:80]}")
+                left = json.dumps(without_addresses(attribute, was)) if attribute != "content" else ""
+                if re.search(r'"(\.\.?/)+static/', left.replace('\\"', '"')):
+                    problems.append(f"{name}: {attribute} holds an address addressesInData does not name: {was[:80]}")
             if re.findall(r'data-slug="([^"]*)"', old) != re.findall(r'data-slug="([^"]*)"', new):
                 problems.append(f"{name}: a data-slug moved")
             old_tags, new_tags = tags_of(old), tags_of(new)
@@ -218,7 +232,8 @@ def check_site(public: Path) -> tuple:
                     problems.append(f"the scripts on {a} take {root} for the site's root")
         if len(site.moved) == 0 or looked_up == 0:
             problems.append("nothing was checked")
-        summary = (f"{len(site.pages)} pages, {looked_up} links looked up on the disk, {addresses}; "
+        summary = (f"{len(site.pages)} pages made in {seconds:.1f} s, {looked_up} links looked up on the disk, {addresses}, "
+                   f"{compared} data- and meta values compared; "
                    f"on the site as built {len(today)} links name no file")
     return problems, summary
 
@@ -248,6 +263,30 @@ SCRIPT = (
     'return q.length===0?".":q.join("/")}})();'
     '(function(){Q.href=w+S.page.slug,$.append(Q);O.href=w+S.page.slug+L})();'
 )
+
+
+def data_values(text: str) -> list:
+    """Every (attribute, value) of a page that starts with data-, and every
+    <meta>'s content, in the order written."""
+    found = []
+    for tag, attributes in tags_of(text):
+        for attribute, value in attributes:
+            if attribute.startswith("data-") or (tag == "meta" and attribute == "content"):
+                found.append((attribute, value or ""))
+    return found
+
+
+def without_addresses(attribute: str, value: str) -> object:
+    """A data- value with the addresses the contract names taken out of it."""
+    named = the_rule()["addressesInData"]
+    if attribute in named["whole"]:
+        return None
+    if attribute in named["keys"]:
+        held = json.loads(value)
+        for key in named["keys"][attribute]:
+            held.pop(key, None)
+        return held
+    return value
 
 
 class TheContract(unittest.TestCase):
@@ -284,6 +323,33 @@ class TheContract(unittest.TestCase):
         self.assertEqual(len(copies), 2)
         for line in copies:
             self.assertIn('"${FOLDER_SITE_HOST}/" "${TARGET_DIR}/"', line)
+
+
+    def test_the_attributes_that_hold_addresses(self):
+        named = the_rule()["addressesInData"]
+        self.assertEqual(sorted(folder_site.ADDRESS_DATA), named["whole"])
+        self.assertEqual({name: sorted(keys) for name, keys in folder_site.ADDRESS_KEYS.items()}, named["keys"])
+
+    def test_deploy_sh_knows_this_builds_folder_form(self):
+        """Its own function, run on its own: no launcher is started."""
+        if sys.platform == "win32" or shutil.which("bash") is None:
+            self.skipTest("deploy.sh runs on a Mac; deploy.ps1's twin is in test_launcher_rules.ps1")
+        text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        function = text[text.index("# BEGIN folder_site_is_this_builds"):text.index("# END folder_site_is_this_builds")]
+        self.assertEqual(text.count("! folder_site_is_this_builds \"$SECTION_DIR_HOST\""), 2)
+        for name, built, made, folder, expected in (
+            ("this build's", "a-build", "a-build", True, True), ("another build's", "a-build", "older", True, False),
+            ("none was made", "a-build", None, False, False), ("no id", "a-build", None, True, False),
+            ("an id and no folder", "a-build", "a-build", False, False), ("empty ids", "", "", True, False),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as section:
+                for file, value in ((".build-id", built), (".folder-site-build-id", made)):
+                    if value is not None:
+                        (Path(section) / file).write_text(value + "\n", encoding="utf-8")
+                if folder:
+                    (Path(section) / "folder-site").mkdir()
+                ran = subprocess.run(["bash", "-c", function + '\nfolder_site_is_this_builds "$1"', "_", section], capture_output=True)
+                self.assertEqual(ran.returncode == 0, expected)
 
 
 class AWholeSite(unittest.TestCase):
@@ -364,6 +430,45 @@ class AWholeSite(unittest.TestCase):
         with self.assertRaises(folder_site.ScriptsHaveChangedShape):
             folder_site.make_for_section(self.public, self.section, "build-2")
 
+    def written(self, body: str) -> tuple:
+        """One page one folder down, as built and as the folder has it."""
+        page = a_page("Concepts/Loops", body)
+        self.write({"Concepts/Loops.html": page})
+        return page, (self.made() / "Concepts/Loops/index.html").read_text(encoding="utf-8")
+
+    def test_a_quizs_answers_are_the_teachers_words(self):
+        """`..` is the right answer to "what goes up one folder?"."""
+        quiz = ('<blockquote data-quiz="{&quot;answers&quot;:[&quot;..&quot;,&quot;../&quot;,&quot;.&quot;,'
+                '&quot;../Media/p.png&quot;]}"></blockquote>')
+        self.assertIn(quiz, self.written(quiz)[1])
+
+    def test_a_runnable_program_is_the_teachers_words(self):
+        for program in ('{&quot;up&quot;: &quot;../&quot;}', '../Media/p.png', '..'):
+            block = '<div class="plantoir-runner" data-original="' + program + '"></div>'
+            self.assertIn(block, self.written(block)[1])
+
+    def test_only_the_named_keys_of_a_figure_are_addresses(self):
+        figure = ('<figure data-geogebra="{&quot;root&quot;:&quot;..&quot;,&quot;commands&quot;:[&quot;..&quot;,'
+                  '&quot;{\\&quot;root\\&quot;:\\&quot;..\\&quot;}&quot;]}" data-music="{&quot;abc&quot;:&quot;../&quot;,&quot;engine&quot;:&quot;../index.css&quot;}"></figure>')
+        text = self.written(figure)[1]
+        self.assertIn(figure.replace('root&quot;:&quot;..&quot;,', 'root&quot;:&quot;../..&quot;,')
+                      .replace("../index.css", "../../index.css"), text)
+
+    def test_a_pages_description_is_the_teachers_words(self):
+        meta = '<meta name="description" content="../">'
+        self.assertIn(meta, self.written(meta)[1])
+
+    def test_a_list_of_pictures_keeps_an_address_with_a_comma(self):
+        for given, expected in (
+            ("data:image/png;base64,AAA 1x", "data:image/png;base64,AAA 1x"),
+            ("../Media/a,b.png 1x, ../Media/q.png 2x", "../../Media/a,b.png 1x, ../../Media/q.png 2x"),
+            ("../Media/p.png 1x,../Media/q.png 2x", "../../Media/p.png 1x,../../Media/q.png 2x"),
+            ("../Media/p.png, ../Media/q.png 2x", "../../Media/p.png, ../../Media/q.png 2x"),
+        ):
+            with self.subTest(given):
+                self.write({"Media/a,b.png": "ab"})
+                self.assertIn('srcset="' + expected + '"', self.written('<img srcset="' + given + '">')[1])
+
     def test_an_alias_page_leads_to_the_page(self):
         text = (self.made() / "Old/index.html").read_text(encoding="utf-8")
         self.assertIn('<link rel="canonical" href="../Concepts/Loops/">', text)
@@ -425,6 +530,17 @@ class TheBuildMakesIt(unittest.TestCase):
         made = finish.index("_make_the_folder_form(output_dir, host_output_dir)")
         self.assertLess(mirrored, made)
         self.assertLess(made, finish.index("_mark_build_finished(host_output_dir)"))
+
+    def test_the_failure_is_said_only_to_a_course_that_deploys_to_a_folder(self):
+        for config, expected in (
+            ({"deploy_target": "local_folder"}, True), ({"deploy_target": "netlify"}, False), ({}, False),
+            ({"deploy_target": "netlify", "additional_deploy_targets": [{"type": "local_folder"}]}, True),
+            (None, True),
+        ):
+            self.assertEqual(folder_site.is_a_destination(config), expected, config)
+        source = (REPOSITORY_ROOT / "scripts" / "build_site.py").read_text(encoding="utf-8")
+        said = source.index("the website could not be made ready for a folder")
+        self.assertIn("if folder_site.is_a_destination(", source[said - 400:said])
 
     def test_deploy_py_never_sends_it(self):
         source = (REPOSITORY_ROOT / "scripts" / "deploy.py").read_text(encoding="utf-8")

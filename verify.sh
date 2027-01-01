@@ -6565,6 +6565,35 @@ else
   cat /tmp/verify_folder_site_site.log
 fi
 
+# The folder form that build left beside public/, through the container's
+# shared folder: a file that does not change is one file with two names, or a
+# course with large media would take twice the room. A link the shared folder
+# refused would have become a copy without a word, so it is asked here.
+if FOLDER_FORM_LINKS="$(python3 - "$SITE_PUBLIC" <<'FOLDERLINKSPY'
+import os
+import sys
+public = sys.argv[1]
+form = os.path.join(os.path.dirname(public), "folder-site")
+shared = apart = extra = 0
+for folder, _, names in os.walk(form):
+    for name in names:
+        made = os.path.join(folder, name)
+        twin = os.path.join(public, os.path.relpath(made, form))
+        if os.path.exists(twin) and os.path.samefile(made, twin):
+            shared += 1
+            continue
+        extra += os.path.getsize(made)
+        if not name.endswith(".html") and name not in ("prescript.js", "postscript.js", "sitemap.xml", "index.xml"):
+            apart += 1
+print(f"{shared} files shared, {apart} copied, {extra / 1e6:.1f} MB of its own")
+sys.exit(0 if shared > 0 and apart == 0 else 1)
+FOLDERLINKSPY
+)"; then
+  pass "the folder form the build left shares every file that does not change with public/: $FOLDER_FORM_LINKS (#849)"
+else
+  fail "the folder form the build left is missing, or holds copies of files public/ has: ${FOLDER_FORM_LINKS:-nothing read} (#849)"
+fi
+
 # ---- 6j, continued: page addresses on Netlify (#628), as the build left them ----
 # The REAL built site, transformed as a Netlify publish would send it: every
 # page keeps its inline scripts' hashes, changes nothing on a second pass,

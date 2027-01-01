@@ -9527,7 +9527,13 @@ def _make_the_folder_form(output_dir: Path, host_output_dir: Path) -> None:
         folder_site.make_for_section(output_dir / "public", host_output_dir, _this_build_id or "")
     except Exception as error:
         folder_site.remove(host_output_dir)
-        _say_now(f"plantoir: error: the website could not be made ready for a folder ({error}).")
+        try:
+            config = json.loads((output_dir / "course_config.json").read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            config = None
+        # A course that deploys only elsewhere loses nothing by it.
+        if folder_site.is_a_destination(config):
+            _say_now(f"plantoir: error: the website could not be made ready for a folder ({error}).")
 
 
 def _check_mirror_and_mark(output_dir: Path, host_output_dir: Path, course_code: str,
