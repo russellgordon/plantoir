@@ -848,14 +848,17 @@ final class TipPlacesTests: XCTestCase {
             let shown: AccessibilityTree = tree(screen)
             let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
             let caption: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localeCaption")).frame
-            // SwiftUI gives the rectangle in a view of its own, as wide as
-            // the row or as the window.
-            let inTheRow: CGFloat = abs(pointsAt.midX - (popUp.midX - caption.minX))
-            let inTheWindow: CGFloat = abs(pointsAt.midX - (popUp.midX - screen.window.frame.minX))
-            let measured: String = "page \(width), points at \(pointsAt), pop-up \(popUp), caption \(caption), window \(screen.window.frame)"
+            // SwiftUI gives the rectangle in the window's content, from its
+            // top left; the two frames are on the display, from its top left.
+            let window: NSWindow = screen.window
+            let contentHeight: CGFloat = try XCTUnwrap(window.contentView).frame.height
+            let contentTop: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY - window.frame.minY - contentHeight
+            let middle: CGFloat = window.frame.minX + pointsAt.midX
+            let foot: CGFloat = contentTop + pointsAt.maxY
+            let measured: String = "page \(width), points at \(pointsAt), pop-up \(popUp), caption \(caption), window \(window.frame)"
             XCTAssertEqual(pointsAt.width, popUp.width, accuracy: 4, "not as wide as the pop-up: " + measured)
-            XCTAssertLessThanOrEqual(min(inTheRow, inTheWindow), 4, "not at the pop-up: " + measured)
-            XCTAssertGreaterThanOrEqual(pointsAt.height, caption.maxY - popUp.minY - 1, "stops above the caption's foot: " + measured)
+            XCTAssertEqual(middle, popUp.midX, accuracy: 2, "not at the pop-up: " + measured)
+            XCTAssertEqual(foot, caption.maxY, accuracy: 1, "not at the caption's foot: " + measured)
             screen.close()
         }
     }
