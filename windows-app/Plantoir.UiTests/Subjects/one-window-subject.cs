@@ -5,10 +5,13 @@
 //   subject app x y width height     a blue window with a red square; a click on the square turns it green
 //   subject other x y width height   a bright magenta window with no edge, kept in front
 //   subject behind x y width height  the same, not kept in front
+//   subject mica x y width height    a window with nothing but Windows' own see-through material in it
+//   subject acrylic x y width height the other such material
 //
 // It says each thing as it happens: "handle N" once it is on the screen,
 // "clicked N" for the square, "pressed" for any press on a magenta window.
-// It is told "dialog" or "menu", in one word a line; it ends when its input does.
+// It is told "dialog", "menu", "minimise", "maximise", "shrink" or "grow", one word a
+// line, and answers when that is on the screen; it ends when its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -17,16 +20,23 @@ using System.Windows.Forms;
 
 internal sealed class Subject : Form
 {
+    [StructLayout(LayoutKind.Sequential)] private struct Margins { public int Left, Right, Top, Bottom; }
+
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref Margins margins);
 
     private readonly bool isTheApp;
     private int clicks;
 
-    protected override bool ShowWithoutActivation { get { return !isTheApp; } }
+    private readonly int material;
+
+    protected override bool ShowWithoutActivation { get { return !isTheApp && material == 0; } }
 
     private Subject(string kind, Rectangle place)
     {
         isTheApp = kind == "app";
+        material = kind == "mica" ? 2 : kind == "acrylic" ? 3 : 0;   // DWMSBT_MAINWINDOW, DWMSBT_TRANSIENTWINDOW
         Text = "Subject";
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
@@ -37,16 +47,29 @@ internal sealed class Subject : Form
         {
             BackColor = Color.FromArgb(0, 0, 200);
             var square = new Panel { BackColor = Color.FromArgb(200, 0, 0), Bounds = new Rectangle(320, 120, 80, 60) };
-            square.MouseClick += delegate { clicks++; BackColor = Color.FromArgb(0, 160, 0); Refresh(); Say("clicked " + clicks); };
+            square.MouseClick += delegate(object sender, MouseEventArgs press) { if (press.Button != MouseButtons.Left) return; clicks++; BackColor = Color.FromArgb(0, 160, 0); Refresh(); Say("clicked " + clicks); };
             Controls.Add(square);
         }
+        else if (material != 0) BackColor = Color.Black;   // drawn as nothing at all, over the material
         else
         {
             FormBorderStyle = FormBorderStyle.None;
             BackColor = Color.Magenta;
             MouseDown += delegate { Say("pressed"); };
         }
-        Shown += delegate { Refresh(); Say("handle " + Handle.ToInt64()); };
+        Shown += delegate
+        {
+            string refused = material != 0 && !LayMaterial() ? " refused" : "";
+            Refresh();
+            Say("handle " + Handle.ToInt64() + refused);
+        };
+    }
+
+    private bool LayMaterial()
+    {
+        var all = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+        int wanted = material;
+        return DwmExtendFrameIntoClientArea(Handle, ref all) == 0 && DwmSetWindowAttribute(Handle, 38, ref wanted, sizeof(int)) == 0;   // DWMWA_SYSTEMBACKDROP_TYPE
     }
 
     /// <summary>Said once Windows has drawn it on the screen.</summary>
@@ -66,6 +89,10 @@ internal sealed class Subject : Form
             dialog.Shown += delegate { dialog.Refresh(); Say("dialog " + dialog.Handle.ToInt64()); };
             dialog.ShowDialog(this);
         }
+        if (word == "minimise") { WindowState = FormWindowState.Minimized; Say("minimised"); }
+        if (word == "maximise") { WindowState = FormWindowState.Maximized; Refresh(); Say("maximised"); }
+        if (word == "shrink") { Size = new Size(Width * 2 / 3, Height * 2 / 3); Refresh(); Say("sized"); }
+        if (word == "grow") { Size = new Size(Width * 4 / 3, Height * 4 / 3); Refresh(); Say("sized"); }
         if (word == "menu")
         {
             var menu = new ContextMenuStrip { BackColor = Color.Cyan, ShowImageMargin = false };

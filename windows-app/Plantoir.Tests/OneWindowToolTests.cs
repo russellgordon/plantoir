@@ -27,11 +27,27 @@ public sealed class OneWindowToolTests : IDisposable
     {
         long desktop = GetDesktopWindow().ToInt64();
         Assert.NotEqual(0, desktop);
-        EachRefuses(desktop, $"The handle {desktop} is the desktop or the taskbar, not an app's window.");
+        EachRefuses(desktop, $"The handle {desktop} is the desktop, the taskbar or another part of Windows, not an app's window.");
     }
 
     [Fact]
     public void AHandleThatIsNoWindowIsRefused() => EachRefuses(0, "There is no window with the handle 0.");
+
+    [Fact]
+    public void AVideoShorterThanASecondIsRefused() =>
+        Assert.Equal((1, "A video is from 1 to 120 seconds long."), OneWindowTool.Run(OneWindowTool.Build(_folder), "record out.mp4 0.5 0", _folder));
+
+    [Theory]
+    [InlineData("frames.png")]
+    [InlineData("frames-last.png")]
+    public void LookingAtAVideoWritesOverNothing(string there)
+    {
+        string file = Path.Combine(_folder, there);
+        File.WriteAllText(file, "mine");
+        var (code, said) = OneWindowTool.Run(OneWindowTool.Build(_folder), "frames take.mp4 frames.png", _folder);
+        Assert.Equal((1, $"There is already a file {file}. Give each picture and each video a new name."), (code, said));
+        Assert.Equal("mine", File.ReadAllText(file));
+    }
 
     private void EachRefuses(long handle, string sentence)
     {

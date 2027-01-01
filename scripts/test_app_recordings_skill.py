@@ -174,9 +174,11 @@ class TheWindowsTools(unittest.TestCase):
     def test_a_press_is_made_in_one_place_after_asking_twice(self):
         self.assertEqual(1, self.pointer.count("SendInput(1,"))
         body = self.pointer.split("public static int Click(")[1].split("Console.WriteLine(\"clicked\")")[0]
-        self.assertEqual(1, self.pointer.count("Send(target, Down)"))
+        press = "Send(target, isLeftHanded ? RightDown : LeftDown)"
+        self.assertEqual(1, self.pointer.count(press))
+        self.assertEqual(1, self.pointer.count("RightDown :"))
         self.assertEqual(2, body.count("MustBeAt(window, target);"))
-        self.assertLess(body.rindex("MustBeAt(window, target);"), body.index("Send(target, Down)"))
+        self.assertLess(body.rindex("MustBeAt(window, target);"), body.index(press))
         self.assertLess(body.index("GlideTo(target);"), body.rindex("MustBeAt(window, target);"))
 
     def test_they_need_nothing_the_windows_sdk_brings(self):

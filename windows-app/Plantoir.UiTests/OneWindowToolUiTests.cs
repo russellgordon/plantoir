@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Plantoir.Tests;
 
 namespace Plantoir.UiTests;
@@ -15,8 +16,9 @@ public sealed class OneWindowToolUiTests : IDisposable
 {
     private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "plantoir-one-window-ui-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _folder = RunOwnedTempFolders.Create("plantoir-one-window-ui-");
     private readonly List<Subject> _subjects = new();
+    private readonly List<Process> _recorders = new();
     private string _tool = "", _subjectProgram = "";
 
     /// <summary>One of the small app's processes, and the lines it says.</summary>
@@ -66,7 +68,6 @@ public sealed class OneWindowToolUiTests : IDisposable
 
     private void Build()
     {
-        Directory.CreateDirectory(_folder);
         _tool = OneWindowTool.Build(_folder);
         string source = Path.Combine(OneWindowTool.RepositoryRoot, "windows-app", "Plantoir.UiTests", "Subjects", "one-window-subject.cs");
         string compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
@@ -82,11 +83,42 @@ public sealed class OneWindowToolUiTests : IDisposable
         return subject;
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string kind, string? title);
+
+    [DllImport("user32.dll")]
+    private static extern bool SwapMouseButton(bool swapped);
+
+    /// <summary>A recording that has begun.</summary>
+    private Process Record(string file, int seconds, long handle)
+    {
+        var recorder = Process.Start(new ProcessStartInfo(_tool, $"record {file} {seconds} {handle}")
+        {
+            WorkingDirectory = _folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+        })!;
+        _recorders.Add(recorder);
+        Assert.Equal("recording", recorder.StandardOutput.ReadLineAsync().WaitAsync(Patience).GetAwaiter().GetResult());
+        return recorder;
+    }
+
+    private static (int Code, string Said) Finish(Process recorder)
+    {
+        string said = recorder.StandardOutput.ReadToEndAsync().WaitAsync(Patience).GetAwaiter().GetResult().Trim();
+        recorder.WaitForExit();
+        return (recorder.ExitCode, said);
+    }
+
     private (int Code, string Said) Tool(string arguments) => OneWindowTool.Run(_tool, arguments, _folder);
 
     public void Dispose()
     {
         foreach (var subject in _subjects) subject.Dispose();
+        foreach (var recorder in _recorders)
+        {
+            // Waited for: until it is gone, its program cannot be deleted.
+            if (!recorder.HasExited) { recorder.Kill(); recorder.WaitForExit(); }
+            recorder.Dispose();
+        }
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -138,22 +170,12 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Equal(0, Tool($"still before.png {app.Handle}").Code);
         var square = Find("before.png", Red);
 
-        using var recorder = Process.Start(new ProcessStartInfo(_tool, $"record take.mp4 4 {app.Handle}")
-        {
-            WorkingDirectory = _folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-        })!;
-        try
-        {
-            string? began = recorder.StandardOutput.ReadLineAsync().WaitAsync(Patience).GetAwaiter().GetResult();
-            Assert.Equal("recording", began);
-            var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
-            Assert.True(code == 0, said);
-            Assert.Equal("1", app.Next("clicked "));
-            // Nothing in the window changes from here to the end: the green must still be in the file.
-            Assert.Equal("done", recorder.StandardOutput.ReadToEndAsync().WaitAsync(Patience).GetAwaiter().GetResult().Trim());
-            recorder.WaitForExit();
-        }
-        finally { if (!recorder.HasExited) recorder.Kill(); }
+        Process recorder = Record("take.mp4", 4, app.Handle);
+        var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
+        Assert.True(code == 0, said);
+        Assert.Equal("1", app.Next("clicked "));
+        // Nothing in the window changes from here to the end: the green must still be in the file.
+        Assert.Equal((0, "done, a window of subject"), Finish(recorder));
 
         var (looked, length) = Tool("frames take.mp4 frames.png");
         Assert.True(looked == 0, length);
@@ -202,6 +224,115 @@ public sealed class OneWindowToolUiTests : IDisposable
         app.Next("dialog ");
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
         Assert.Equal((1, $"The window {app.Handle} is waiting for another window of its app. Nothing was pressed."), (code, said));
+        Assert.Equal("", app.End());
+    }
+
+    /// <summary>The wallpaper's window holds the desktop's icons, and the taskbar every open app: both can show a person's name.</summary>
+    [UiFact]
+    public void TheWallpaperAndTheTaskbarAreNeverPicturedRecordedOrClicked()
+    {
+        Build();
+        var screen = new[] { "Progman", "Shell_TrayWnd" }.ToDictionary(kind => kind, kind => FindWindow(kind, null).ToInt64());
+        Assert.DoesNotContain(0L, screen.Values);
+        var said = screen.ToDictionary(window => window.Key, window => Tool($"still {window.Key}.png {window.Value}"));
+        Assert.Equal("", string.Join(" and ", screen.Keys.Where(kind => File.Exists(Path.Combine(_folder, kind + ".png"))).Select(kind => kind + " was pictured")));
+        foreach (var (kind, handle) in screen)
+        {
+            var refused = (1, $"The handle {handle} is the desktop, the taskbar or another part of Windows, not an app's window.");
+            Assert.Equal(refused, said[kind]);
+            Assert.Equal(refused, Tool($"record {kind}.mp4 1 {handle}"));
+            Assert.False(File.Exists(Path.Combine(_folder, kind + ".mp4")), kind + " was recorded");
+            Assert.Equal(refused, Tool($"click {handle} 5 5"));
+        }
+    }
+
+    [UiFact]
+    public void AMinimisedWindowIsNotClickedPicturedOrRecorded()
+    {
+        Build();
+        var app = Open(App);
+        app.Tell("minimise");
+        app.Next("minimised");
+        var refused = (1, $"The window {app.Handle} is minimised. Bring it back first. Nothing was done.");
+        Assert.Equal(refused, Tool($"click {app.Handle} 5 5"));
+        Assert.Equal(refused, Tool($"still still.png {app.Handle}"));
+        Assert.Equal(refused, Tool($"record take.mp4 1 {app.Handle}"));
+        Assert.Empty(Directory.GetFiles(_folder, "*.png").Concat(Directory.GetFiles(_folder, "*.mp4")));
+    }
+
+    /// <summary>Past a smaller window's edge Windows leaves whatever was there: such a picture is never kept.</summary>
+    [UiFact]
+    public void AVideoDuringWhichTheWindowChangesSizeIsNotKept()
+    {
+        Build();
+        foreach (string change in new[] { "shrink", "grow" })
+        {
+            var app = Open(App);
+            Process recorder = Record(change + ".mp4", 4, app.Handle);
+            app.Tell(change);
+            app.Next("sized");
+            Assert.Equal((1, "The window changed size while its picture was being taken. Take it again."), Finish(recorder));
+            Assert.False(File.Exists(Path.Combine(_folder, change + ".mp4")), "the refused video was kept");
+            app.End();
+        }
+    }
+
+    [UiFact]
+    public void NothingIsPressedWhereAnotherAppWaitingForItsDialogIsOverThePlace()
+    {
+        Build();
+        var app = Open(App);
+        Assert.Equal(0, Tool($"still still.png {app.Handle}").Code);
+        var square = Find("still.png", Red);
+        // Over the square, and its dialog clear of it. Windows itself looks straight through a window that waits.
+        var waiting = Open("app 480 240 480 320");
+        waiting.Tell("dialog");
+        waiting.Next("dialog ");
+        var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
+        Assert.Equal((1, $"Another window, {waiting.Handle} of subject, is at that place. Nothing was pressed."), (code, said));
+        Assert.Equal("", app.End());
+    }
+
+    [UiFact]
+    public void APlaceOffTheScreenIsNotPressed()
+    {
+        Build();
+        var app = Open("app -300 160 480 320");
+        Assert.Equal((1, "That place is off the screen. Move the window so that all of it shows. Nothing was pressed."), Tool($"click {app.Handle} 20 200"));
+    }
+
+    [UiFact]
+    public void AMouseSetForTheLeftHandStillClicks()
+    {
+        Build();
+        var app = Open(App);
+        Assert.Equal(0, Tool($"still still.png {app.Handle}").Code);
+        var square = Find("still.png", Red);
+        bool before = SwapMouseButton(true);
+        try
+        {
+            Assert.Equal((0, "clicked"), Tool($"click {app.Handle} {square.X} {square.Y}"));
+            Assert.Equal("1", app.Next("clicked "));
+        }
+        finally { SwapMouseButton(before); }
+    }
+
+    /// <summary>
+    /// An app run as administrator has more rights than the tool. Here it is the
+    /// tool that has fewer: Windows starts a program whose file is marked low
+    /// with low rights, and asks nobody.
+    /// </summary>
+    [UiFact]
+    public void AnAppWithMoreRightsIsNotSaidToBeClicked()
+    {
+        Build();
+        var app = Open(App);
+        Assert.Equal(0, Tool($"still still.png {app.Handle}").Code);
+        var square = Find("still.png", Red);
+        var (marked, about) = OneWindowTool.Run(Path.Combine(Environment.SystemDirectory, "icacls.exe"), $"\"{_tool}\" /setintegritylevel low", _folder);
+        Assert.True(marked == 0, about);
+        Assert.Equal((1, $"The app of the window {app.Handle} is running as administrator, or Windows will not say. Nothing was pressed."),
+                     Tool($"click {app.Handle} {square.X} {square.Y}"));
         Assert.Equal("", app.End());
     }
 }

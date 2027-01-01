@@ -52,6 +52,7 @@
        app it is tried on, which the test builds with the C# compiler in Windows. -->
   <ItemGroup>
     <Compile Include="..\Plantoir.Tests\OneWindowTool.cs" Link="OneWindowTool.cs" />
+    <Compile Include="..\Plantoir.Tests\RunOwnedTempFolders.cs" Link="RunOwnedTempFolders.cs" />
     <Compile Remove="Subjects\**" />
   </ItemGroup>
 
