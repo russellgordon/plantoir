@@ -340,6 +340,9 @@ class ABrokenResetIsSeen(unittest.TestCase):
     def test_a_row_red_for_another_reason_proves_nothing(self):
         run_node_test(self, "test_must_red.mjs")
 
+    def test_a_sketch_loading_what_its_lines_built_is_no_reset(self):
+        run_node_test(self, "test_sketch_lines.mjs")
+
     def test_a_canvas_emptied_after_it_was_drawn_has_no_kept_picture(self):
         run_node_test(self, "test_kept_drawing.mjs")
 

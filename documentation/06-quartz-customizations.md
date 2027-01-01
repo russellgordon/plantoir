@@ -5474,7 +5474,12 @@ Two things made that reliable, both measured 2026-11-13:
   A sabotage that passes 1 time in 12 would fail the gate at random, so in
   WebKit it runs by name (`--expect-red "geogebra keys" --engines webkit`)
   and the gate runs it in Chromium; the row itself runs in both engines. Everything else runs three
-  at a time.
+  at a time. The loader's own finishing load empties the sketch for a moment
+  too and is no reset: the row tells them apart by the loader's calls on the
+  applet (`browser-checks/lib/sketch_lines.mjs`, #1200). The sabotage needs
+  presses fast enough to land on the reset icon between two lines: slowed to
+  about 14 presses for the 150 lines, no reset happened at all with the hold
+  gone, and the row rightly passed (measured 2027-01-01).
 
 **Measured on this Mac (M4 Pro, 2026-11-13), the EXC2O fixture site, both
 engines at once, three runs of the step after the second fixes review:**
