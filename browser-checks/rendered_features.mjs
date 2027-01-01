@@ -69,6 +69,7 @@ import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
 import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
+import { answersFrom, pathAsked } from "./lib/site_path.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
@@ -291,12 +292,15 @@ const withoutFragment = (address) => address.split("#")[0]
 // are a teacher's embeds: only the Embeds page's, and only on the hosts the
 // embeds row lists (implementation review H1: any frame on another host used
 // to pass, on any page).
-async function openContext(browser, engine, origin, pageName) {
+// `root` is the site's own address, which on GitHub Pages is a folder of its
+// host's (lib/site_path.mjs, #669).
+async function openContext(browser, engine, root, pageName) {
+  const origin = new URL(root).origin
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" })
   if (engine === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin }).catch(() => {})
   }
-  const record = { offSite: [], aborted: new Set(), console: [], consoleWhere: [], pageErrors: [], refused: [], mixed: [], sitePaths: [], engine, embedUrls: new Set(), embedLines: 0, frameRefusals: [], ownFrames: [], nestedFrames: [], documents: [], frameDocuments: [], indexWaitsGaveUp: 0 }
+  const record = { offSite: [], aborted: new Set(), console: [], consoleWhere: [], pageErrors: [], refused: [], mixed: [], sitePaths: [], siteRoot: root, engine, embedUrls: new Set(), embedLines: 0, frameRefusals: [], ownFrames: [], nestedFrames: [], documents: [], frameDocuments: [], indexWaitsGaveUp: 0 }
   await context.exposeBinding("__plantoirRenderedTell", (source, kind, told) => {
     let url
     try {
@@ -384,8 +388,8 @@ async function openContext(browser, engine, origin, pageName) {
     }
     if (url.host === siteHost) {
       // What the site itself was asked for, in order (the phet row: nothing
-      // of a simulation before a press).
-      record.sitePaths.push(url.pathname)
+      // of a simulation before a press), each by its place in the site.
+      record.sitePaths.push(pathAsked(request.url(), root))
       if (request.method() === "GET" && !askedOfTheSite.has(withoutFragment(request.url()))) askedOfTheSite.set(withoutFragment(request.url()), false)
       return route.continue()
     }
@@ -1142,11 +1146,7 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
   // left out there, by name (ruling 313.17).
   const allowed = skipAllowed("rows", "music play", browserEngine)
   if (allowed) return { allowed: skipWords(allowed) }
-  const answered = []
-  const listen = (response) => {
-    const path = new URL(response.url()).pathname
-    if (path.startsWith("/static/abcjs/")) answered.push({ path, status: response.status() })
-  }
+  const { answered, listen } = answersFrom("/static/abcjs/", record.siteRoot)
   page.on("response", listen)
   const shape = () => {
     const svg = document.querySelector("figure.pl-music .pl-music-drawing svg")
@@ -1183,21 +1183,17 @@ ROW_CHECKS["music play"] = async ({ page, record, engine: browserEngine }) => {
     return f && f.dataset.musicState === "stopped" ? { button: f.querySelector(".pl-music-play").textContent, lit: f.querySelectorAll(".pl-music-now").length } : null
   }, 10000)
   if (!stopped || stopped.button !== MUSIC.words.site.play || stopped.lit !== 0) return { fail: "a second press did not stop the tune" }
-  const rhythm = await playTheRhythm(page, fixture)
+  const rhythm = await playTheRhythm(page, record, fixture)
   if (rhythm.fail) return rhythm
   return { ok: `played on a real press in ${seconds} s from the site's own copy (${sounds.length} sound files from ${folders.join(" and ")}, each 200), a note lit, the drawing where it was, ${isolated ? "on an isolated page" : "on a page that is not isolated"}; a second press stopped it; ${rhythm.ok}` }
 }
 
 // The rhythm on a percussion clef, pressed after the first tune has stopped.
-async function playTheRhythm(page, fixture) {
+async function playTheRhythm(page, record, fixture) {
   const which = "figure.pl-music[data-music]:has(figcaption:text('plantoir-rendered-music-rhythm'))"
   const figure = page.locator(which)
   if (await figure.count() !== 1) return { fail: "the rhythm on a percussion clef has no Play button" }
-  const answered = []
-  const listen = (response) => {
-    const path = new URL(response.url()).pathname
-    if (path.startsWith("/static/abcjs/sounds/")) answered.push({ path, status: response.status() })
-  }
+  const { answered, listen } = answersFrom("/static/abcjs/sounds/", record.siteRoot)
   page.on("response", listen)
   await figure.locator(".pl-music-play").click({ timeout: 15000 })
   const outcome = await waitInPage(page, () => {
@@ -2701,7 +2697,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
     }
     return outcomes
   }
-  const { context, record } = await openContext(browser, engine, new URL(base).origin, pageName)
+  const { context, record } = await openContext(browser, engine, base, pageName)
   try {
     if (pageRows.some((row) => row.name === "print")) await context.addInitScript(PRINT_PROBE)
     if (pageRows.some((row) => row.name === "copy")) await context.addInitScript(CLIPBOARD_SPY)
