@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import unittest  # noqa: E402
 
 from helpers import Fixture, REPO, fill_every_windows_word, run_build, run_page_search, write_webp  # noqa: E402
+from helpbook.problems import Problems  # noqa: E402
+from helpbook.render import HelpSource, PageRenderer, pages_in_form  # noqa: E402
 
 FIXTURE_IDS = ["first-steps", "second-look", "send-section", "python-page", "helper-page"]
 
@@ -458,26 +460,24 @@ class RealCodexFirstSessionTests(unittest.TestCase):
         "End that session and choose Course \u25b8 Revise With \u25b8 Codex\u2026 again. Then ask for the change again."
     )
 
-    def words_of_the_page(self, form: str, page: str) -> str:
-        """The page's words as its reader sees them: no tags, single spaces."""
-        folder = tempfile.mkdtemp(prefix="plantoir-help-codex-")
-        self.addCleanup(shutil.rmtree, folder)
-        out = Path(folder) / "Plantoir.help"
-        code, output = run_build([form, str(out)])
-        self.assertEqual(code, 0, output)
-        found = list(out.rglob(page))
-        self.assertEqual(len(found), 1, str(found))
-        text = html.unescape(re.sub(r"<[^>]+>", "", found[0].read_text(encoding="utf-8")))
+    def words_of_the_page(self, form: str, page_id: str) -> str:
+        """The page's words as its reader sees them: no tags, single spaces.
+        Rendered without building the book, so the Mac's form needs no hiutil
+        and both cases run on every machine."""
+        source = HelpSource(REPO, REPO / "help", Problems())
+        renderer = PageRenderer(source, form, pages_in_form(source, form))
+        renderer.render_all()
+        text = html.unescape(re.sub(r"<[^>]+>", "", renderer.pages_html[page_id]))
         return " ".join(text.split()).replace("\u2019", "'")
 
     def test_windows_help_says_codex_must_be_opened_again_in_both_places(self) -> None:
-        words = self.words_of_the_page("--windows", "revise-with.html")
+        words = self.words_of_the_page("windows", "revise-with")
         self.assertEqual(words.count(self.STEP), 1, "step 4 does not say it")
         self.assertEqual(words.count(self.ENTRY), 1, "'If it does not work' does not say it")
         self.assertNotIn("Plantoir answers neither for you.", words)
 
     def test_the_macs_help_says_nothing_of_it(self) -> None:
-        words = self.words_of_the_page("--mac", "revise-with.html")
+        words = self.words_of_the_page("mac", "revise-with")
         self.assertIn("If you are signed out, the assistant asks you to sign in. Plantoir answers neither for you.", words)
         self.assertNotIn("set up protection", words)
         self.assertNotIn("Codex says it cannot", words)
