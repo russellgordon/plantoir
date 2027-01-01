@@ -161,6 +161,25 @@ nonisolated enum SectionProblemsWording {
         return wholeSection
     }
 
+    /// What a screen reader calls a row's tick box: the column's word, then
+    /// the row's kind and page, so no two boxes sound alike (#778). `problem`
+    /// is given when another row has the same kind on the same page, and is
+    /// cut to 80 characters. Windows names its boxes the same. HIG,
+    /// VoiceOver: "System-provided controls have generic labels by default,
+    /// but you should provide more descriptive labels that convey your app's
+    /// functionality."
+    static func tickName(kind: String, page: String, problem: String?) -> String {
+        let name: String = "\(columnIncluded): \(kind), \(page)"
+        guard let problem else {
+            return name
+        }
+        let longest: Int = 80
+        if problem.count <= longest {
+            return "\(name), \(problem)"
+        }
+        return "\(name), \(problem.prefix(longest - 1))…"
+    }
+
     /// The band's line for this many new problems, or nil for none.
     static func bandLine(newCount: Int, course: String, section: Int) -> String? {
         if newCount < 1 {

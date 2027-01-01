@@ -12,6 +12,9 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
     let firstFound: Date
     let lastFound: Date
 
+    /// Whether another row has the same kind on the same page.
+    let sharesItsKindAndPage: Bool
+
     // MARK: - Computed properties
 
     var id: String {
@@ -27,6 +30,13 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
             return row.sentence
         }
         return row.item
+    }
+
+    /// What VoiceOver calls the row's tick box (#778, #1217).
+    var tickName: String {
+        return SectionProblemsWording.tickName(
+            kind: kindLabel, page: page, problem: sharesItsKindAndPage ? problem : nil
+        )
     }
 
     /// The whole of what the folder problem says, on hover.
@@ -106,15 +116,22 @@ struct ProblemsTableView: View {
 
     /// Every row, in the order the teacher sorted them.
     var tableRows: [ProblemsTableRow] {
+        var rowsOfAKindOnAPage: [[String]: Int] = [:]
+        for row in record.rows {
+            let kindAndPage: [String] = [row.kind, SectionProblemsWording.pageColumn(for: row, section: sectionNumber)]
+            rowsOfAKindOnAPage[kindAndPage, default: 0] += 1
+        }
         var made: [ProblemsTableRow] = []
         for row in record.rows {
+            let page: String = SectionProblemsWording.pageColumn(for: row, section: sectionNumber)
             made.append(ProblemsTableRow(
                 row: row,
                 state: SectionProblemsRules.state(of: row, in: record, others: others),
                 kindLabel: SectionProblemsWording.label(ofKind: row.kind),
-                page: SectionProblemsWording.pageColumn(for: row, section: sectionNumber),
+                page: page,
                 firstFound: row.firstSeen ?? .distantPast,
-                lastFound: row.lastSeen ?? .distantPast
+                lastFound: row.lastSeen ?? .distantPast,
+                sharesItsKindAndPage: rowsOfAKindOnAPage[[row.kind, page], default: 0] > 1
             ))
         }
         return made.sorted(using: sortOrder)
@@ -132,6 +149,7 @@ struct ProblemsTableView: View {
                 TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
                     Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
                         .labelsHidden()
+                        .accessibilityLabel(Text(tableRow.tickName))
                         .accessibilityIdentifier("problemTick-\(tableRow.id)")
                 }
                 .width(54)
