@@ -77,7 +77,10 @@ public enum SpokenChange
 /// into the dialog by a real key.</para>
 ///
 /// <para>Each step is also written to <c>C:\sr\spoken\(test).txt</c>: the key, the
-/// app's state and every string, for a reader to look for what no rule asks.</para>
+/// app's state and every string, for a reader to look for what no rule asks.
+/// The same is kept for each start in <c>C:\sr\raw</c>, which no later run writes
+/// over, beside the recorder's own list of what was said and what the app told
+/// Windows, each with its time.</para>
 /// </remarks>
 public sealed class Narrator : IDisposable
 {
@@ -94,16 +97,25 @@ public sealed class Narrator : IDisposable
 
     private readonly string _textFile;
 
+    /// <summary>The same text, for this start alone.</summary>
+    private readonly string _keptFile;
+
     /// <summary>The test, a mark of its own, and this process: the files say whose they are, so one test never takes another's Narrator for its own.</summary>
     private readonly string _request;
 
     /// <summary>Where the record stood when this step moved the keyboard: what was said before is not the step's.</summary>
     private long _from;
 
+    /// <summary>When that was, by the clock the recorder writes beside each string.</summary>
+    private string _movedAt = "";
+
     private Narrator(string textFile, string request)
     {
         _textFile = textFile;
         _request = request;
+        string kept = Path.Combine(Folder, "raw");
+        Directory.CreateDirectory(kept);
+        _keptFile = Path.Combine(kept, $"{DateTime.Now:HHmmss}-{Path.GetFileNameWithoutExtension(textFile)}-steps.txt");
     }
 
     /// <summary>Starts Narrator afresh, with nothing said yet. Dispose ends it.</summary>
@@ -180,7 +192,7 @@ public sealed class Narrator : IDisposable
     public void Step(string what, SpokenChange change, Action act, Func<AutomationElement?> control, string name, SpokenTick? tick, bool? open = null)
     {
         long start = Length();
-        _from = start;
+        FromHere(start);
         act();
         string wrong = "";
         bool isRight = Retry.WhileFalse(() =>
@@ -254,11 +266,19 @@ public sealed class Narrator : IDisposable
 
     private void WriteDown(string what, string state, List<string> earlier, List<string> said)
     {
-        var text = new StringBuilder($"STEP   {what}\n  STATE  {state}\n");
+        var text = new StringBuilder($"STEP   {what}\n  MOVED  {_movedAt}\n  STATE  {state}\n");
         foreach (string words in earlier) text.Append($"  EARLIER {words}\n");
         if (said.Count == 0) text.Append("  SAID   (nothing)\n");
         foreach (string words in said) text.Append($"  SAID   {words}\n");
         File.AppendAllText(_textFile, text.ToString(), new UTF8Encoding(false));
+        File.AppendAllText(_keptFile, text.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>What is said from this place in the record on is the step's.</summary>
+    private void FromHere(long place)
+    {
+        _from = place;
+        _movedAt = DateTime.Now.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static long Length() => File.Exists(SpokenFile) ? new FileInfo(SpokenFile).Length : 0;
@@ -307,7 +327,7 @@ public sealed class Narrator : IDisposable
         CopyAPageEscapeUiTests.Front(app);
         AutomationElement? found = null;
         DrivenApp.Until(() => (found = control()) is not null, $"{describedAs} never appeared");
-        _from = Length();
+        FromHere(Length());
         DrivenApp.FocusOn(found!, describedAs);
     }
 
@@ -326,7 +346,7 @@ public sealed class Narrator : IDisposable
         bool isAnArrow = key is VirtualKeyShort.UP or VirtualKeyShort.DOWN or VirtualKeyShort.LEFT or VirtualKeyShort.RIGHT;
         byte code = (byte)key, scan = (byte)MapVirtualKey((uint)key, 0);
         uint flags = isAnArrow ? extended : 0;
-        _from = Length();
+        FromHere(Length());
         keybd_event(code, scan, flags, UIntPtr.Zero);
         keybd_event(code, scan, flags | up, UIntPtr.Zero);
     }

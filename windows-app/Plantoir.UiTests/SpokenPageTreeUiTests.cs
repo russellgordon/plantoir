@@ -15,7 +15,7 @@ namespace Plantoir.UiTests;
 /// begins with its unit's. Every class is behind today, so Unit 2, the last, is
 /// open and Unit 1 is closed. The count ("2 of 3 ticked") is not asked for:
 /// Narrator was not heard to say it in any step here (to 2027-01-01). It did say
-/// "3 of 3" after Space once the row was made not to tell of its tick (must-fail
+/// "3 of 3 ticked" after Space once the row was made not to tell of its tick (must-fail
 /// row 3), so it can be spoken. The app's count is in the step's state.
 /// </remarks>
 [Collection("drives the real app")]
