@@ -2491,7 +2491,7 @@ function judgeClean(record, refusals = null) {
   const byDesignWording = (text) => (refusals?.entries ?? []).some((entry) => isRefusalLine(entry, text))
   // One exact line of a simulation's, allowed by name (ruling 288.3); said
   // on an ALLOWED line of its own whatever becomes of the row.
-  const byRuling = setAsideByRuling(ROWS.allowedByRuling.consoleLines, { lines: record.console, where: record.consoleWhere, engine: record.engine, siteHost: record.siteHost })
+  const byRuling = setAsideByRuling(ROWS.allowedByRuling.consoleLines, { lines: record.console, where: record.consoleWhere, engine: record.engine, siteRoot: record.siteRoot })
   const setAsideNotes = setAsideWords(byRuling)
   const consider = (label, text) => {
     if (!byDesignWording(text) && expectedLine(text)) return

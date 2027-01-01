@@ -34,6 +34,8 @@ expect("a player from the same host outside the site's folder is not the site's 
   heard(IN_A_FOLDER, "https://account.github.io/" + PLAYER) === "[]"
     && heard(IN_A_FOLDER, "https://account.github.io/another-site/" + PLAYER) === "[]", "heard")
 
+expect("a player deeper in the site than its static/abcjs/ is not the site's own",
+  heard(IN_A_FOLDER, IN_A_FOLDER + "another/" + PLAYER) === "[]", "heard")
 expect("a file fetched before a press is seen in a folder as at the top",
   pathAsked(IN_A_FOLDER + "static/three/three.js", IN_A_FOLDER) === "/static/three/three.js"
     && pathAsked(WHOLE_ADDRESS + "static/three/three.js", WHOLE_ADDRESS) === "/static/three/three.js",
@@ -47,6 +49,10 @@ expect("a file outside the site's folder keeps its whole path",
 const rows = readFileSync(new URL("../rendered_features.mjs", import.meta.url), "utf-8")
 expect("the rows keep what the site was asked for by its place in the site",
   rows.includes("record.sitePaths.push(pathAsked(request.url(), root))"), "sitePaths holds something else")
+expect("each page's check is given the site's own address, its folder included",
+  rows.includes("await openContext(browser, engine, base, pageName)"), "it is given something else")
+expect("the lines set aside by ruling are judged by the site's own address",
+  rows.includes("engine: record.engine, siteRoot: record.siteRoot })"), "they are judged by something else")
 expect("no row reads an answer's whole path",
   !rows.includes("new URL(response.url()).pathname"), "a row still does")
 

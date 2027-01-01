@@ -220,6 +220,9 @@ class TheSitesOwnFiles(unittest.TestCase):
     def test_a_site_in_a_folder_of_its_address_is_judged_by_its_own_files(self):
         run_node_test(self, "test_site_path.mjs")
 
+    def test_a_line_set_aside_by_ruling_is_known_on_a_site_in_a_folder(self):
+        run_node_test(self, "test_allowed_by_ruling.mjs")
+
 
 class ThisDeploysFiles(unittest.TestCase):
     """#597: on 2026-12-31 a deploy without its diagram engine passed on
