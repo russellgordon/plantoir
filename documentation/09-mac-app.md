@@ -1193,7 +1193,17 @@ keyboard is inside the tab, so Copy was dimmed until a row was clicked; and
 giving the list the keyboard as the tab opens, which takes it from the sidebar.
 The Tab key goes from the list to the explanation, where the arrow, Page, Home
 and End keys scroll a long one (`ProblemExplanationPane`; a SwiftUI scroll view
-given the keyboard does not move for them by itself). The hover text went: it
+given the keyboard does not move for them by itself). **The Tab key must leave
+the row again:** when the chosen row changes, AppKit links that row's views in
+a ring of their own, and Tab went from the row's box back to it for ever. It
+shows only where a row is always chosen. `KeepsTheKeyLoopWhole` has the window
+work its key loop out again each time something else gets the keyboard.
+**Sizes:** the columns open at their least, which fits the smallest window with
+the widest sidebar, and share out any more room. First found is as wide as the
+longest date of a year, because a date cut short says nothing. The two panes
+take 130 and 180 points at least, but never more than the tab has
+(`leastHeights`): fixed minimums pushed the tab bar out of sight in a short
+window with three notices above it. The hover text went: it
 said the same words. A row written by an earlier Plantoir has no parts until
 the section's next preview or deploy, and shows its `item`, `sentence` and
 `detail`.
