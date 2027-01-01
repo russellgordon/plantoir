@@ -255,7 +255,9 @@ class RowsInParts(unittest.TestCase):
                         words = contracts.section("shared-rules", *elsewhere[kind]["rows"].split("."), reason)
                         name = words[elsewhere[kind]["parts"]["name"]]
                     elif reason:
-                        name = rules("problemParts", "kinds", kind, "rows", reason)["name"]
+                        held = rules("problemParts", "kinds", kind, "rows")
+                        self.assertIn(reason, held)
+                        name = held[reason]["name"]
                     else:
                         name = None
                     if name is not None:
