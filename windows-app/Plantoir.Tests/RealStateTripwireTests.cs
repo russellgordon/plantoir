@@ -23,9 +23,7 @@ public class RealStateTripwireTests
     /// <summary>File name → (occurrences allowed, why).</summary>
     private static readonly Dictionary<string, (int Count, string Why)> Allowed = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["ClaudeCodeLauncher.cs"] = (2, "finds the user's own Claude Code install (home folder, LOCALAPPDATA Programs); read-only"),
-        ["CodexLauncher.cs"] = (2, "finds the user's own Codex install (home folder, npm under APPDATA); read-only"),
-        ["CopilotLauncher.cs"] = (3, "finds the user's own GitHub Copilot install (winget's Links under LOCALAPPDATA, npm under APPDATA, home folder); read-only"),
+        ["AssistantSearch.cs"] = (3, "where the three doors find the user's own Claude Code, Codex and GitHub Copilot (home folder, LOCALAPPDATA, APPDATA); read-only, and never this PC's under test (AssistantStandIns, #1242)"),
         ["TaskScheduling.cs"] = (4, "the installed exe path; the wrapper's runtime line; StateDirExpression, the one place $healthDir and $pendingDir name LOCALAPPDATA (#179: overridable by PLANTOIR_TEST_WRAPPER_STATE_DIR inside TEMP only); and the wrapper's $buildsRoot (#799), where the LAUNCHERS build, from the real LOCALAPPDATA as Enter-NativeRuntime computes it, read-only, so the question reads the site deploy.ps1 sends (tests move LOCALAPPDATA in the child)"),
         ["BuildBeforeDeployingQuestion.cs"] = (1, "deploy.ps1's Write-TrailLine, copied byte for byte into the scheduled wrapper (#799): its default trail folder when PLANTOIR_TRAIL_DIR is not handed over, which the app always hands the wrapper (LauncherEnvironment)"),
         ["FolderActions.cs"] = (1, "reads Obsidian's vault registry under APPDATA; never written by tests"),

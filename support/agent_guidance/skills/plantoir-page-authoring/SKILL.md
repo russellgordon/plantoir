@@ -12,6 +12,10 @@ do is written as plain Markdown in the page itself: there is no separate
 editor, no picture of an equation, and nothing to install. Every example
 below is copied from a page Plantoir really built.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 
@@ -800,7 +804,8 @@ download: true
 - **STL and GLB only.** Any other kind (3MF, OBJ, glTF in several files) is
   a problem: save it again as STL or GLB. Put the file in `Media`.
 - **`alt:` always**: what is under the title on the page and on paper, and
-  what a screen reader says. Without it the name of the file stands there.
+  what a screen reader says. With no `title:` either, the file's name stands
+  there without its ending.
 - `colour:` is for an STL, which has none of its own, in quotes. `view:` is
   how it opens: front, back, left, right, top, bottom, or iso. `height:` is
   a number, 400 when left out. `download: true` adds a link to the file.
@@ -1084,7 +1089,10 @@ of these pages, whether or not anything is printed.
   inside the tint and its letters black so they read in dark appearance:
   `\: \colorbox{#FFDDB2}{\(\color{black}-\:11x\)}`. A Markdown table cannot
   tint a cell, so a table with tinted cells, and a cross-method layout, are
-  drawn as a diagram (`plantoir-math-graphs`).
+  drawn as a diagram (`plantoir-math-graphs`). A tint must still show inside
+  an answer box: before you settle one, check it on the plain page and inside
+  each callout the page uses, in the light theme and the dark theme, then look
+  at the built page with its folded callouts open.
 - **Notes on the divisions in a factoring answer** come after the answer: a
   line reading *Divisions:* in italics, then one division per line with no
   gaps between them.

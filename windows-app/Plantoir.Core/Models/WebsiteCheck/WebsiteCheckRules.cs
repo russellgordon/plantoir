@@ -31,6 +31,7 @@ public static class WebsiteCheckRules
     public const int DrawingClockMilliseconds = 16;
     public const int SecondsBeforeAskingForFiles = 5;
     public const int SecondsBetweenAsksForTheNewVersion = 3;
+    public const int SecondsGitHubMayShowTheOldVersion = 600;
     public const int SecondsAPageGivesUpAfter = 50;
     public const int TriesBeforeAProblem = 2;
 
@@ -38,10 +39,11 @@ public static class WebsiteCheckRules
     public static readonly IReadOnlyList<string> Holds = new[]
     {
         "class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video",
+        "pl-model-open", "pl-music-play",
     };
 
     /// <summary>The destinations that are a website to open.</summary>
-    public static readonly IReadOnlyList<string> Destinations = new[] { "netlify", "cloudflare_pages" };
+    public static readonly IReadOnlyList<string> Destinations = new[] { "netlify", "cloudflare_pages", "github_pages" };
 
     // ---- When, and what -------------------------------------------------------------
 
@@ -75,6 +77,8 @@ public static class WebsiteCheckRules
             if (host.Length == 0) host = On("url");
         }
         if (host.Length == 0 && destination == "cloudflare_pages") host = On("subdomain");
+        // The repository comes after a slash: the website is a folder.
+        if (host.Length == 0 && destination == "github_pages") host = On("address");
         return host.Length > 0 && Uri.TryCreate("https://" + host + "/", UriKind.Absolute, out var address) ? address : null;
     }
 
@@ -97,21 +101,44 @@ public static class WebsiteCheckRules
 
     // ---- The version just deployed ----------------------------------------------------
 
+    /// <summary>
+    /// <c>websiteCheck.newVersion.asks</c>: whether each page is compared with
+    /// the built one before it is judged. GitHub may show a page's old version
+    /// for ten minutes after the new one is up, whatever began the check; a
+    /// deploy that never saw it up is compared too.
+    /// </summary>
+    /// <param name="servedAt">The deploy's record's <c>servedAt</c>, empty for none.</param>
+    public static bool AsksForTheNewVersion(WebsiteCheckReason why, string deploy, string? servedAt, DateTimeOffset now)
+    {
+        if (why == WebsiteCheckReason.Deploy) return true;
+        if (!deploy.EndsWith("-" + Plantoir.Core.Undo.UndoWebsite.GitHub, StringComparison.Ordinal)) return false;
+        return !DateTimeOffset.TryParseExact(servedAt, "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var moment)
+            || (now - moment).TotalSeconds < SecondsGitHubMayShowTheOldVersion;
+    }
+
+    /// <summary>The folder of its host a website is served from, <c>/name</c>, or empty when it has the whole address.</summary>
+    public static string FolderOf(Uri website) => website.AbsolutePath.TrimEnd('/');
+
     private static readonly Regex Links = new(" href=(\"[^\"]*\"|'[^']*')", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// <c>websiteCheck.newVersion</c>: whether the page the website serves is
     /// the one that was built, by its article without the links' addresses.
+    /// What a deploy to GitHub Pages put in front of a picture's own address,
+    /// the website's <paramref name="folder"/>, is taken off first.
     /// </summary>
-    public static bool IsTheSameVersion(string built, string served) =>
-        ArticleOf(built) is { } builtArticle && ArticleOf(served) is { } servedArticle && builtArticle == servedArticle;
+    public static bool IsTheSameVersion(string built, string served, string folder) =>
+        ArticleOf(built, folder) is { } builtArticle && ArticleOf(served, folder) is { } servedArticle && builtArticle == servedArticle;
 
-    private static string? ArticleOf(string html)
+    private static string? ArticleOf(string html, string folder)
     {
         const string closing = "</article>";
         int start = html.IndexOf("<article", StringComparison.Ordinal);
         int end = html.LastIndexOf(closing, StringComparison.Ordinal);
-        return start < 0 || end <= start ? null : Links.Replace(html[start..(end + closing.Length)], "");
+        if (start < 0 || end <= start) return null;
+        string article = Links.Replace(html[start..(end + closing.Length)], "");
+        return folder.Length == 0 ? article
+            : Regex.Replace(article, "(\\s(?:src|poster|data)=[\"']?)" + Regex.Escape(folder) + "/", "$1/", RegexOptions.CultureInvariant);
     }
 
     // ---- What an answer means ----------------------------------------------------------
@@ -241,7 +268,7 @@ public static class WebsiteCheckRules
                 {
                     ["id"] = id, ["kind"] = words.Kind, ["page"] = page.Place, ["reason"] = item.Reason ?? "", ["item"] = words.Item,
                     ["sentence"] = words.Sentence, ["detail"] = words.Detail, ["fixable"] = false,
-                    ["prompt"] = PromptLine(words.ItemWithThePlace), ["from"] = "check",
+                    ["prompt"] = PromptLine(words.HandedOn), ["from"] = "check",
                     ["firstSeen"] = firstSeen.GetValueOrDefault(id, checkedAt), ["lastSeen"] = checkedAt, ["carried"] = false,
                 });
             }

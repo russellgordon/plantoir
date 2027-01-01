@@ -3069,6 +3069,15 @@ public sealed partial class SectionDetailView : UserControl
         _deployRun.Runner.Cancel();
     }
 
+    /// <summary>
+    /// For a test run ONLY, as where it is set: the page a stopped preview
+    /// loaded is no answer to whether the next preview's page has.
+    /// </summary>
+    private void ForgetWhatThePaneLoaded()
+    {
+        if (AppDataRoot.IsRedirected) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(BrowserButton, "");
+    }
+
     private void StopPreview()
     {
         // Whenever a preview was actually running (or still building),
@@ -3084,6 +3093,7 @@ public sealed partial class SectionDetailView : UserControl
         if (hadPreview && _folderThisSectionWorksIn is { } workspacePath)
             PreviewStopper.StopSectionProcesses(workspacePath, _course.Code, _sectionNumber);
         if (_previewRunner.IsRunning) _previewRunner.StopByUser();
+        ForgetWhatThePaneLoaded();
         _previewUrl = null;
         _lastLoadedUrl = null;
         _isWaitingForServer = false;
@@ -3125,6 +3135,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             await PreviewStopper.StopSectionProcessesAsync(workspacePathAgain, _course.Code, _sectionNumber);
         }
+        ForgetWhatThePaneLoaded();
         _previewUrl = null;
         _lastLoadedUrl = null;
         _isWaitingForServer = false;
@@ -3434,8 +3445,9 @@ public sealed partial class SectionDetailView : UserControl
 
             // Ticked goes out and is kept; unticked is hidden first (#726).
             var (keeping, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, boxes.Select(row => row.Box.IsChecked == true).ToList());
-            // Nothing to hide, so nothing below asks for the folder: the record
-            // would make one that was moved anew, empty (#1068, ruling 225.5).
+            // Nothing to hide, so nothing below asks for the folder, and one that
+            // was moved would never be spoken of: the record is refused there, and
+            // KeepAtDeploy says nothing (#1068, ruling 225.5).
             if (hiding.Count == 0 && await AsksForTheFolderAsync() == WhereTheFolderIs.Away) return LaterClassesAnswer.Cancelled;
             if (hiding.Count > 0)
             {
@@ -3491,8 +3503,8 @@ public sealed partial class SectionDetailView : UserControl
             }
 
             // Only now that the deploy goes ahead (#1068, the Mac's order): a hide
-            // that stopped, or a Cancel after it, keeps nothing, and the record cannot
-            // make a folder that was moved anew. ONE step of the record (#899 W7b2-7),
+            // that stopped, or a Cancel after it, keeps nothing, so the next Deploy
+            // asks about these classes again. ONE step of the record (#899 W7b2-7),
             // made by this sheet; one that cannot be written costs the question once more.
             if (!waits.GoesOn()) return LaterClassesAnswer.Cancelled;
             LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);

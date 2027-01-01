@@ -91,6 +91,8 @@ public static class SectionProblemsWording
         ["mathematicsNotShownOnTheWebsite"] = "Mathematics",
         ["pictureMissingOnTheWebsite"] = "Picture",
         ["videoNotLoadedOnTheWebsite"] = "Video",
+        ["modelNotOpenOnTheWebsite"] = "3D model",
+        ["tuneNotPlayedOnTheWebsite"] = "Music",
     };
 
     /// <summary><c>sectionProblems.kinds</c> → each kind's <c>scope</c>.</summary>
@@ -126,6 +128,8 @@ public static class SectionProblemsWording
         ["mathematicsNotShownOnTheWebsite"] = "page",
         ["pictureMissingOnTheWebsite"] = "page",
         ["videoNotLoadedOnTheWebsite"] = "page",
+        ["modelNotOpenOnTheWebsite"] = "page",
+        ["tuneNotPlayedOnTheWebsite"] = "page",
     };
 
     /// <summary>

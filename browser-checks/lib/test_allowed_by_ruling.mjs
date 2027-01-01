@@ -67,12 +67,17 @@ expect("the drawing, the credit and the long line are still proven in WebKit on 
 const SITE = "[::1]:61826"
 const SIMULATION = `http://${SITE}/static/phet/gas-properties/?yotta=false&allowLinks=false&locale=fr&screens=1`
 const UNLOAD = "Permissions policy violation: unload is not allowed in this document."
-const aside = (line, at, engine = "chromium") => setAsideByRuling(LINES, { lines: [line], where: [at], engine, siteHost: SITE }).size
+const aside = (line, at, engine = "chromium", siteRoot = `http://${SITE}/`) => setAsideByRuling(LINES, { lines: [line], where: [at], engine, siteRoot }).size
 expect("the line as Edge said it, from a simulation, is set aside", aside(`${UNLOAD} (${SIMULATION})`, SIMULATION) === 1)
 expect("the same without its address after it is set aside", aside(UNLOAD, SIMULATION) === 1)
 expect("the same line from the page itself is kept", aside(`${UNLOAD} (http://${SITE}/Rendered-Check/Simulation)`, `http://${SITE}/Rendered-Check/Simulation`) === 0)
 expect("the same line from a page that only names a simulation in its address is kept", aside(UNLOAD, `http://${SITE}/Rendered-Check/Quiz?from=/static/phet/gas-properties/`) === 0)
 expect("the same line from another host's simulation is kept", aside(UNLOAD, "https://phet.colorado.edu/static/phet/gas-properties/") === 0)
+// A GitHub Pages website stands in a folder of its address (#669).
+const IN_A_FOLDER = "https://account.github.io/abc1o-s1-2027/"
+expect("the line from a simulation of a site in a folder of its address is set aside", aside(UNLOAD, `${IN_A_FOLDER}static/phet/gas-properties/`, "chromium", IN_A_FOLDER) === 1)
+expect("the line from a simulation on the same host outside the site's folder is kept", aside(UNLOAD, "https://account.github.io/static/phet/gas-properties/", "chromium", IN_A_FOLDER) === 0
+  && aside(UNLOAD, "https://account.github.io/another-site/static/phet/gas-properties/", "chromium", IN_A_FOLDER) === 0)
 expect("the same line said nowhere is kept", aside(UNLOAD, "") === 0 && aside(UNLOAD, null) === 0)
 expect("the same line in WebKit is kept", aside(UNLOAD, SIMULATION, "webkit") === 0)
 expect("another permission refused in a simulation is kept", aside("Permissions policy violation: fullscreen is not allowed in this document.", SIMULATION) === 0)
@@ -81,7 +86,7 @@ expect("the line with anything before it is kept", aside(`Uncaught: ${UNLOAD}`, 
 expect("the refused inline handler of #1230 is kept", aside(`Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. (${SIMULATION})`, SIMULATION) === 0)
 expect("the missing Web Audio is kept", aside("error: this browser does not support Web Audio", SIMULATION) === 0 && aside("error: this browser does not support Web Audio", SIMULATION, "webkit") === 0)
 
-const three = setAsideByRuling(LINES, { lines: [UNLOAD, "something else", UNLOAD], where: [SIMULATION, SIMULATION, SIMULATION], engine: "chromium", siteHost: SITE })
+const three = setAsideByRuling(LINES, { lines: [UNLOAD, "something else", UNLOAD], where: [SIMULATION, SIMULATION, SIMULATION], engine: "chromium", siteRoot: `http://${SITE}/` })
 expect("each line is set aside by its place, and the others stay", three.size === 2 && three.has(0) && !three.has(1) && three.has(2))
 const words = setAsideWords(three)
 expect("what is set aside is said once, with its count, its words and its ruling", words.length === 1 && words[0].includes("2 line(s)") && words[0].includes(UNLOAD) && words[0].endsWith("allowed by ruling 288.3"), words.join(" | "))

@@ -13,8 +13,8 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// Fix with Claude… and Fix with Codex… under a section's Problems table
 /// (#736), driven through the real window, with the doors pointed at STUB
-/// programs: a <c>claude.exe</c> and an npm-shaped <c>codex.cmd</c> first on
-/// the driven app's PATH, which write down the argument vector they were
+/// programs: a <c>claude.exe</c> and an npm-shaped <c>codex.cmd</c>, the
+/// only ones the driven app looks for (<see cref="AssistantStandIns"/>), which write down the argument vector they were
 /// given and exit — so a press opens a console window for a moment and starts
 /// no real assistant. What no unit test can see: that the buttons are under
 /// the table, reachable by Tab, named, greyed with a reason Narrator can read
@@ -51,12 +51,11 @@ public class FixWithButtonsUiTests
         File.WriteAllText(Path.Combine(package, "cli.js"), "");
         File.WriteAllText(Path.Combine(stubs, "copilot.cmd"), "@\"%~dp0node.exe\" \"%~dp0node_modules\\@github\\copilot\\cli.js\" %*\r\n@exit\r\n");
 
-        string? oldPath = Environment.GetEnvironmentVariable("PATH");
         string? oldOutput = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
         // ShellExecute hands this process's environment to the app it starts.
-        Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + oldPath);
         Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", output);
         string recordJson = "";
+        using var standIns = new AssistantStandIns(stubs);
         try
         {
             using var app = new DrivenApp(courses =>
@@ -151,7 +150,7 @@ public class FixWithButtonsUiTests
             Assert.EndsWith($"mcp-{Code}-copilot.json", copilotArgv[2]);
             Assert.Equal(expected, copilotArgv[^1]);
 
-            string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+            string trail = MenuBar.Trail(app);
             Assert.Contains($"{Code}/1 · asked Claude to fix 2 problems (pageSettingsUnreadable); named in the message: 2; left out: 0 unticked, 0 fixed in the source", trail);
             Assert.Contains($"{Code}/1 · asked Codex to fix 2 problems", trail);
             Assert.Contains($"{Code}/1 · asked GitHub Copilot to fix 2 problems", trail);
@@ -160,7 +159,6 @@ public class FixWithButtonsUiTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("PATH", oldPath);
             Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", oldOutput);
             try { Directory.Delete(stubs, recursive: true); } catch { }
         }
@@ -170,9 +168,8 @@ public class FixWithButtonsUiTests
     /// #1017: an assistant this PC does not have, in the real window. Fix with
     /// Codex… is drawn, dimmed, and carries <see cref="FixWithAssistant.NotInstalledHelp"/>
     /// as its help text, while every row is ticked (so the dimming is the
-    /// missing assistant's, not the ticks'). Needs a PC without Codex (the
-    /// development PC has none); on one that has it the test says so and
-    /// fails rather than pass on nothing. Then the real pointer rests on the
+    /// missing assistant's, not the ticks'). The driven app finds no assistant,
+    /// whatever this PC has (<see cref="AssistantStandIns"/>). Then the real pointer rests on the
     /// dimmed button and UI Automation must find a ToolTip saying the reason,
     /// as it finds the sidebar's + button's (an enabled button with a XAML
     /// tooltip, the control). With <c>PLANTOIR_1017_PICTURES</c> set to a
@@ -181,8 +178,6 @@ public class FixWithButtonsUiTests
     [UiFact]
     public void ACodexThisPcLacks_IsDrawnDimmedWithItsReason()
     {
-        Assert.True(CodexLauncher.FindCodex() is null,
-                    $"this test needs a PC without Codex; found {CodexLauncher.FindCodex()}");
         string recordJson = SeededRecord(Code, "FIX-MISSING");
         using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Grade 10 Math", new[] { "Concepts" }),
             beforeLaunch: workspace =>

@@ -2263,6 +2263,8 @@ sizes itself from `App.Settings`, and the assistant's placements live in
 `AppSettings.AssistWindowPlacements` — all inside the folder `--state-dir`
 moves. No issue, and nothing to mirror.
 
+**Where the assistants are looked for, under test (#1242).** The three doors ask `AssistantSearch.Here` for the search path and the account's folders, and nothing else. In the app that is the account's own. The unit suite points it at an empty folder as it loads (`AssistantStandIns`), and a class that opens a door at its own stand-ins; `DrivenApp` starts every app with `--assistants-only-in-for-tests <folder>` (Debug only) and the pretend set-ups. Putting stand-ins first on PATH is not enough: a `codex.exe` anywhere on PATH is taken before a `codex.cmd` in the first folder, which is how a test started the real Codex on 2026-12-31. `AssistantSearchScanTests` goes red for a test that reaches a door without stand-ins, or a window test that starts the app other than through `DrivenApp`.
+
 ## Reading a test run: the exit code cannot tell you what happened
 
 `dotnet test` exits 1 when a test fails. It also exits 1 when the test HOST
@@ -7134,7 +7136,7 @@ stripped before parsing now.
 | 15 | `verify-deploy.ps1` | inherits the above | opt-in, not run by bundle 6b |
 
 **The MCP write gate** reads each tool's OWN `ReadOnly` flag off its
-`[McpServerTool]` attribute, over all 43 tools plantoir-mcp serves (not the
+`[McpServerTool]` attribute, over all 44 tools plantoir-mcp serves (not the
 mac's 22), and takes the three exemptions from the contract. A test adds a
 fake write tool and sees it gated without being named. `undo_last_change` is
 the only write tool with no course argument and is gated by the course its
@@ -20628,6 +20630,9 @@ heading, and the contract's `websiteCheck`. What is Windows' own:
   judgements are wrapped in a look at `window.top`. A video player's frame is
   known by the first address it was given, and asked through its own
   `CoreWebView2Frame`.
+- **A tune is never heard**, twice over: `IsMuted` on the WebView2, and the
+  judgements' own context with no speaker (ruling 318.6), which also lets a tune
+  play on a PC with no sound device.
 - **Where it is drawn.** `WebsiteCheckBand`, last above the tabs, for Section ▸
   Check Website; `WebsiteCheckLines` under the address in `TaskProgressView` for
   a deploy; nothing for a scheduled deploy, whose rows and mark say it.

@@ -17,6 +17,9 @@ nonisolated enum WebsiteCheckWording {
         let item: String
         let sentence: String
         let detail: String
+        /// What an outside assistant is handed, for a row whose `item` names
+        /// neither the thing nor its page; nil hands on `item`.
+        var prompt: String? = nil
     }
 
     /// The same, filled in for one row.
@@ -27,8 +30,8 @@ nonisolated enum WebsiteCheckWording {
         let kind: String
         /// What the row says, the section's front page by its name.
         let item: String
-        /// The same with every page by its place, for an outside assistant.
-        let itemWithThePlace: String
+        /// What an outside assistant is handed: every page by its place.
+        let handedOn: String
         let sentence: String
         let detail: String
     }
@@ -114,6 +117,20 @@ nonisolated enum WebsiteCheckWording {
             sentence: "A {host} video on “{page}” in {course} Section {section} did not load.",
             detail: "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
         ),
+        "model": RowTemplate(
+            kind: "modelNotOpenOnTheWebsite",
+            item: "Did not open on the website",
+            sentence: "A 3D model did not open on the website.",
+            detail: "{page}, model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
+            prompt: "{page}, model {number}: A 3D model did not open on the website."
+        ),
+        "tune": RowTemplate(
+            kind: "tuneNotPlayedOnTheWebsite",
+            item: "Did not play on the website",
+            sentence: "A tune did not play on the website.",
+            detail: "{page}, tune {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\nOpen the page on the website. If the tune does not play there either, deploy the section again.",
+            prompt: "{page}, tune {number}: A tune did not play on the website."
+        ),
     ]
 
     // MARK: - Functions
@@ -189,9 +206,14 @@ nonisolated enum WebsiteCheckWording {
         return RowWords(
             kind: template.kind,
             item: filled(namingTheFrontPage(template.item, isTheFrontPage: isTheFrontPage), with: values),
-            itemWithThePlace: filled(template.item, with: values),
+            handedOn: filled(template.prompt ?? template.item, with: values),
             sentence: filled(namingTheFrontPage(template.sentence, isTheFrontPage: isTheFrontPage), with: values),
-            detail: template.detail
+            detail: filled(
+                isTheFrontPage
+                    ? template.detail.replacingOccurrences(of: "{page}", with: SaveThatStopped.Wording.frontPage)
+                    : template.detail,
+                with: values
+            )
         )
     }
 

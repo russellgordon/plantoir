@@ -112,11 +112,8 @@ public class CoverageTabUiTests
         return Showing(app, "coverageLine-asOf");
     }
 
-    private static string TrailOf(DrivenApp app)
-    {
-        string path = Path.Combine(app.StateDirectory, "Logs", "activity.txt");
-        return File.Exists(path) ? File.ReadAllText(path) : "";
-    }
+    /// <summary>Read beside the app, which may be writing a line at that moment.</summary>
+    private static string TrailOf(DrivenApp app) => MenuBar.Trail(app);
 
     private static List<string> FocusedAndAbove(DrivenApp app)
     {

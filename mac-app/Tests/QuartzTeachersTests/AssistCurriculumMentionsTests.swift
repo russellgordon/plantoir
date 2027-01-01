@@ -106,6 +106,11 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             "list_curriculum_expectations", "plan_curriculum_mentions", "add_curriculum_mentions",
             "read_how_i_teach", "plan_write_how_i_teach", "write_how_i_teach",
             "plan_prepare_for_start_of_year", "prepare_for_start_of_year",
+            // Windows had these first (#1244).
+            "list_recent_changes", "read_timetable", "plan_sync_page_dates", "sync_page_dates",
+            "roll_over_section",
+            // #1243: a guide's text.
+            "read_guide",
         ]
         for name in added {
             XCTAssertFalse(localNames.contains(name), "\(name) must not reach the local model.")

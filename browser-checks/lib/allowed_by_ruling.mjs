@@ -14,6 +14,8 @@
 //
 // No packages; Node 22. Tested by test_allowed_by_ruling.mjs.
 
+import { pathInSite } from "./site_path.mjs"
+
 // The entry that lets `name` (one of the `kind`: "rows" or "sabotages") be
 // skipped in this engine on this platform, or null.
 export function allowedSkip(skips, { kind, name, engine, platform, running }) {
@@ -33,19 +35,21 @@ export function skipWords(entry) {
 // The console lines to set aside: a Map of each one's place in `lines` to its
 // entry. `where` is the address each was said at, in step with `lines`; a
 // line may carry that address after it, in brackets, as the check records it.
-export function setAsideByRuling(entries, { lines, where, engine, siteHost }) {
+// `siteRoot` is the site's own address, a folder of its host's on GitHub Pages.
+export function setAsideByRuling(entries, { lines, where, engine, siteRoot }) {
   const aside = new Map()
   for (let index = 0; index < lines.length; index += 1) {
     const at = where[index]
-    let address
+    let path
     try {
-      address = new URL(at)
+      path = pathInSite(at, siteRoot)
     } catch {
       continue
     }
+    if (path === null) continue
     for (const entry of entries ?? []) {
       if (entry.engine !== engine) continue
-      if (address.host !== siteHost || !address.pathname.startsWith(entry.saidUnder)) continue
+      if (!path.startsWith(entry.saidUnder)) continue
       if (lines[index] === entry.line || lines[index] === `${entry.line} (${at})`) aside.set(index, entry)
     }
   }

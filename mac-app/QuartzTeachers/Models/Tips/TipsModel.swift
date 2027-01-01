@@ -432,6 +432,13 @@ final class TipsModel {
         // before it, a sidebar that opens hidden does not look hidden, and a
         // tip would come there, go at once, and be seen for good.
         window.layoutIfNeeded()
+        // SwiftUI hides a sidebar that opens hidden only after the layout
+        // that makes it, and before the ask that layout brings (both
+        // measured). So with an ask coming, whatever brought it, this one is
+        // too soon to say, and that one decides.
+        if isAboutToAsk {
+            return
+        }
         var placeOfTip: [PlantoirTip: UUID] = [:]
         for (number, place) in places {
             guard place.isReady, let itsWindow = place.workspace?.window, itsWindow === window else {

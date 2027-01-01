@@ -193,7 +193,7 @@ final class WebsiteCheckRun {
         }
         let pages: [WebsiteCheckPlan.Page] = await WebsiteCheckPlan.pages(
             courseFolder: request.courseFolder, sectionNumber: request.sectionNumber, website: request.website,
-            isJustDeployed: request.why == .deploy
+            why: request.why
         )
         if Task.isCancelled {
             return .cancelled
@@ -326,7 +326,7 @@ final class WebsiteCheckRun {
         }
         while !Task.isCancelled {
             if let served = await servedPage.html(at: page.address),
-               WebsiteCheckRules.isTheSameVersion(built: built, served: served) {
+               WebsiteCheckRules.isTheSameVersion(built: built, served: served, folder: page.folder) {
                 return true
             }
             if ContinuousClock().now >= limit {

@@ -28,6 +28,10 @@ website:
   CSV file; Plantoir does the counting and the arithmetic and draws it when
   the site is built (section 11).
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 
@@ -163,6 +167,21 @@ y = -x + 4
   mean one thing, and every part keeps its label. Write a label that sits on
   a pale tint in a dark grey of its own (`text=black!80`): plain black turns
   light in dark appearance, and would be hard to read there.
+- **A tint must still show inside an answer box.** A tint chosen for paper is
+  not automatically right for a page. Before you settle a tint, check it
+  against every background it will sit on: the plain page, and the inside of
+  each callout the page uses (answer, tip, example), in the light theme and
+  the dark theme. A pale tint needs a clear step away from the callout's
+  background, not only from white. As a starting point for a pale blue on
+  Plantoir's default theme, `#CFE0FB` reads inside an answer callout;
+  `#E8F0FC` does not.
+  Use one colour value for a term and for its part of the drawing, defined
+  once in the fence, so a later change keeps them matched:
+  `\colorbox{#BED7F5}{\(\color{black}x^2\)}` in the page's maths goes with
+  `\definecolor{squaredtint}{RGB}{190,215,245}` and
+  `\fill[squaredtint] (0,0) rectangle (2,-2);` in the drawing. Then look at
+  the built page with its folded callouts open: a tint that is fine in the
+  source and on paper can fail only there.
 - Use 1 unit = 1 cm and keep a diagram about 6-12 units wide.
 
 ## 4. Worked patterns (paste, then change the numbers)
@@ -181,7 +200,7 @@ relation has a context.**
   $x = -1$ to 7 and $y = -6$ to 5:
 
   ```latex
-  \begin{axis}[axis lines=middle, xmin=-1, xmax=7, ymin=-6, ymax=5, grid=major, width=8cm]
+  \begin{axis}[axis lines=middle, axis line style={latex-latex}, xmin=-1, xmax=7, ymin=-6, ymax=5, grid=major, width=8cm]
   \addplot[<->, >=latex, domain=-0.16:6.16, samples=50, thick, red] {-x^2 + 6*x - 5};
   \addplot[only marks, mark=*] coordinates {(1,0) (2,3) (3,4) (4,3) (5,0)};
   \end{axis}
@@ -204,11 +223,25 @@ relation has a context.**
   two points where the arch meets the ground, the moment the ball lands - with **no arrowheads**:
   `\addplot[domain=0:40, samples=50, thick, red] {-0.05*(x - 20)^2 + 20};`,
   with a dot on an end point where it matters.
+- **Every axis has an arrowhead at both ends**, x and y, on a grid and on a
+  rough sketch. In `pgfplots`, `axis line style={latex-latex}`:
+  `axis lines=middle` with no arrow setting, or `axis line style={-latex}`,
+  draws one arrowhead only. In plain TikZ, `\draw[<->, >=latex]` for each
+  axis.
+  - **Every curve of an abstract relation has its two arrowheads however
+    small the picture is**, a tiny parabola in a table cell included.
+  - A sketch that labels a vertex with its coordinates shows both axes, with
+    the y-axis on the correct side of the vertex. A sketch with only an
+    x-axis is acceptable only where no coordinates are shown.
+  - A graph that models a context and starts at the origin is the one case
+    with no settled rule: ask the teacher how its axes should end.
 - **functionplot** always draws every curve across the whole window, and
   further as a student drags it; it cannot end a curve at a point or draw
   an arrowhead. That suits an abstract relation explored on screen
   (patterns A and B's interactive graph). A graph that models a context,
   and a graph whose arrowheads should show on paper, is a `tikz` fence.
+  functionplot draws its own axes too, so the rule for axes is for a `tikz`
+  fence.
 
 ### A. A transformed parabola beside its parent
 
@@ -255,7 +288,7 @@ Static, with the point marked and labelled:
 \pgfplotsset{compat=1.16}
 \begin{document}
 \begin{tikzpicture}
-\begin{axis}[axis lines=middle, xlabel=$x$, ylabel=$y$, xmin=-2, xmax=5, ymin=-2, ymax=7, grid=major, width=8cm]
+\begin{axis}[axis lines=middle, axis line style={latex-latex}, xlabel=$x$, ylabel=$y$, xmin=-2, xmax=5, ymin=-2, ymax=7, grid=major, width=8cm]
 % No context, so each line runs to the edge of the grid with an arrowhead at each end
 \addplot[<->, >=latex, domain=-1.5:3, thick, red] {2*x + 1};
 \addplot[<->, >=latex, domain=-2:5, thick, teal] {-x + 4};
@@ -446,6 +479,7 @@ remembered, so it is quick. What a `plot` block's lines say is in section 11.
   `axis` - section 3 says what to write instead.
 - In functionplot: `**`, `ln`, `pi`, `e`, `|x|`, `sin x`, `x(x - 1)`,
   settings below the functions, bounds that hide what matters.
+- An axis with an arrowhead at one end only (section 4).
 - A graph of an abstract relation that stops short of the grid's edge or
   has no arrowheads; a `domain` that runs past the grid's edge (the
   arrowheads are clipped off); arrowheads on a graph that models a context

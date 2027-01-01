@@ -113,7 +113,7 @@ If a diagram is not drawn:
 - Check that every label is in double quotes, then preview again.
 - Check that the page has no two per cent signs together, `%%`. Text between two such pairs is taken off the page. That is so inside a diagram as anywhere else.
 
-After a preview, the section's {{control:problemsTab}} tab does not name a diagram of this kind that could not be drawn, so look at the page itself. After a deploy to Cloudflare Pages or Netlify, Plantoir checks the website. A diagram that was not drawn there has a row in the tab. See [The Problems tab](page:problems).
+After a preview, the section's {{control:problemsTab}} tab does not name a diagram of this kind that could not be drawn, so look at the page itself. After a deploy to Cloudflare Pages, Netlify, or GitHub Pages, Plantoir checks the website. A diagram that was not drawn there has a row in the tab. See [The Problems tab](page:problems).
 
 ## See real ones
 

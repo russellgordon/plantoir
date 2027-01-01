@@ -47,10 +47,12 @@ import shutil
 import signal
 import socket
 import ssl
+import struct
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -84,6 +86,9 @@ PUT_BACK_MARKER = "PLANTOIR_PLAN_PUT_BACK:"
 # What the last look of a failed proof met (proof.aNewWebsite), for the log
 # alone: without it nobody could say why the share of #1212 was not proved.
 PROOF_MARKER = "PLANTOIR_PLAN_PROOF:"
+# What Cloudflare's own name servers said of a new website's name, and after
+# how long (proof.aNewWebsite.theNameFirst), for the log alone (#1245).
+NAME_MARKER = "PLANTOIR_PLAN_NAME:"
 
 # What fetch_address puts in its headers when the name did not resolve.
 GONE_KEY = "x-plantoir-gone"
@@ -125,6 +130,13 @@ MAIN_GIVE_UP_SECONDS = 90
 # out rather than given up on. The proof waits for its main address as long
 # (proof.aNewWebsite, #1212).
 NEW_PROJECT_SETTLED_SECONDS = 150
+# The name servers the world is told to ask about pages.dev (its NS records,
+# read 2027-01-01). They hold the names themselves and remember no answer
+# (proof.aNewWebsite.theNameFirst, #1245).
+PAGES_NAME_SERVERS = ("adi.ns.cloudflare.com", "karl.ns.cloudflare.com")
+NAME_SERVER_PORT = 53
+NAME_SERVER_SECONDS = 2
+NAME_SERVER_TRIES = 2
 # How long a share without a password looks at the copies on the list, only
 # to take off it those that are closed.
 TIDY_SECONDS = 4
@@ -416,6 +428,125 @@ def make_project(token: str, account: str, course: str, year: int, note_name=Non
     raise RuntimeError(f"Cloudflare kept saying the name was taken: {last_error}")
 
 
+# The kinds of record a name server's answer is made of (RFC 1035).
+RECORD_ADDRESS = 1
+RECORD_NAME_SERVER = 2
+RECORD_OTHER_NAME = 5
+RECORD_START_OF_ZONE = 6
+# The mark of an answer given by a server that holds the name itself.
+AUTHORITATIVE = 0x0400
+
+# What Cloudflare's name servers say of a website's name.
+NAME_PUBLISHED = "published"
+NAME_NOT_PUBLISHED = "notPublished"
+NAME_NOT_KNOWN = "couldNotAsk"
+
+
+def name_question(number: int, host: str) -> bytes:
+    """The question "what is the address of `host`?", as a name server reads
+    it. It does not ask the server to ask anybody else."""
+    question = struct.pack(">HHHHHH", number, 0, 1, 0, 0, 0)
+    for label in host.rstrip(".").split("."):
+        question += bytes([len(label)]) + label.encode("ascii")
+    return question + b"\x00" + struct.pack(">HH", RECORD_ADDRESS, 1)
+
+
+def read_name(message: bytes, place: int) -> tuple:
+    """The name written at `place` in a message, and the place after it. A
+    name may end by pointing at one written earlier."""
+    labels = []
+    after = None
+    for _ in range(128):
+        length = message[place]
+        if length >= 0xC0:
+            if after is None:
+                after = place + 2
+            place = ((length & 0x3F) << 8) | message[place + 1]
+        elif length == 0:
+            if after is None:
+                after = place + 1
+            return ".".join(labels), after
+        else:
+            labels.append(message[place + 1:place + 1 + length].decode("ascii"))
+            place += 1 + length
+    raise ValueError("a name that never ends")
+
+
+def what_the_answer_says(message: bytes) -> tuple:
+    """A name server's answer about a name: NAME_PUBLISHED when it gives an
+    address, NAME_NOT_PUBLISHED when it says there is none, NAME_NOT_KNOWN
+    otherwise, a "none" that is not Cloudflare's own word included; and the
+    name servers it sends the asker on to, if it does."""
+    _, flags, questions, answers, authorities, _ = struct.unpack(">HHHHHH", message[:12])
+    code = flags & 0xF
+    place = 12
+    for _ in range(questions):
+        _, place = read_name(message, place)
+        place += 4
+    says_none = code == 3
+    sent_on_to = []
+    for index in range(answers + authorities):
+        _, place = read_name(message, place)
+        kind, _, _, length = struct.unpack(">HHIH", message[place:place + 10])
+        place += 10
+        if index < answers:
+            if code == 0 and kind in (RECORD_ADDRESS, RECORD_OTHER_NAME):
+                return NAME_PUBLISHED, []
+        elif kind == RECORD_START_OF_ZONE and code == 0:
+            says_none = True
+        elif kind == RECORD_NAME_SERVER and code == 0:
+            sent_on_to.append(read_name(message, place)[0])
+        place += length
+    # Some networks answer in the name server's place, from a memory of their
+    # own: their "no" is not Cloudflare's.
+    if says_none and flags & AUTHORITATIVE:
+        return NAME_NOT_PUBLISHED, []
+    return NAME_NOT_KNOWN, sent_on_to
+
+
+def ask_name_server(server: str, host: str) -> bytes | None:
+    """One name server's own answer about `host`, None when it gives none. The
+    question goes straight to the server, so nothing on the way remembers it."""
+    for _ in range(NAME_SERVER_TRIES):
+        number = secrets.randbelow(65536)
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as line:
+                line.settimeout(NAME_SERVER_SECONDS)
+                line.connect((server, NAME_SERVER_PORT))
+                line.send(name_question(number, host))
+                message = line.recv(4096)
+        except OSError:
+            continue
+        if len(message) >= 12 and message[:2] == struct.pack(">H", number):
+            return message
+    return None
+
+
+def what_name_servers_say(host: str, servers: tuple, may_be_sent_on: bool = True) -> str:
+    """Every server that answers must give the name an address before it is
+    called published: one of them can know it a moment before another."""
+    found = NAME_NOT_KNOWN
+    for server in servers:
+        message = ask_name_server(server, host)
+        if message is None:
+            continue
+        try:
+            says, sent_on_to = what_the_answer_says(message)
+        except (ValueError, IndexError, struct.error):
+            continue
+        if sent_on_to and may_be_sent_on:
+            says = what_name_servers_say(host, tuple(sent_on_to), may_be_sent_on=False)
+        if says == NAME_NOT_PUBLISHED:
+            return NAME_NOT_PUBLISHED
+        if says == NAME_PUBLISHED:
+            found = NAME_PUBLISHED
+    return found
+
+
+def what_cloudflare_says_of_the_name(address: str) -> str:
+    return what_name_servers_say(urllib.parse.urlsplit(address).hostname, PAGES_NAME_SERVERS)
+
+
 def prove(address: str, protected: bool, credential: str | None, token: str, account: str, name: str,
           share_id: str, new_website_seconds: float = 0) -> tuple:
     """Returns the last look and the seconds waited; the look's `found` is
@@ -432,9 +563,27 @@ def prove(address: str, protected: bool, credential: str | None, token: str, acc
     and that is not a failed share (proof.aNewWebsite, #1212): while its
     address gives no answer of its own it is asked for up to
     `new_website_seconds`, which is 0 for one that has long been up. Any
-    other answer after PROOF_SECONDS ends it."""
+    other answer after PROOF_SECONDS ends it.
+
+    Such a website's address is not opened before Cloudflare's own name
+    servers give its name an address (proof.aNewWebsite.theNameFirst, #1245).
+    Opening it looks the name up the ordinary way, and "no address" is then
+    remembered by this computer for up to half an hour: one look a moment too
+    early, and every later one is answered from memory. When those servers
+    cannot be asked (known after about 8 s at most), and for the last look of
+    all, it is opened anyway."""
     start = now()
+    longest = max(PROOF_SECONDS, new_website_seconds)
+    may_open = new_website_seconds <= 0
     while True:
+        if not may_open:
+            name_says = what_cloudflare_says_of_the_name(address)
+            waited = now() - start
+            may_open = name_says != NAME_NOT_PUBLISHED or waited >= longest
+            if not may_open:
+                sleep(PROOF_EVERY)
+                continue
+            print(f"{NAME_MARKER} {name_says} {int(waited)}s", flush=True)
         look = _look_for_the_proof(address, protected, credential, token, account, name, share_id)
         waited = now() - start
         if look.found == PROVED:

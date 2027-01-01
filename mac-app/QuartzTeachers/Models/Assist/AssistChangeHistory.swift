@@ -122,6 +122,10 @@ struct AssistChange: Equatable {
     /// belongs to every section (#209 plan review, item 6).
     var appliesToTheWholeCourse: Bool = false
 
+    /// When the conversation made it, for `list_recent_changes`; set as it is
+    /// recorded.
+    var madeAt: Date? = nil
+
     // MARK: - Computed properties
 
     /// The same clause with the section on the end, for anywhere that has not
@@ -353,7 +357,9 @@ final class AssistChangeHistory {
         if change.files.isEmpty {
             return
         }
-        changes.append(change)
+        var kept: AssistChange = change
+        kept.madeAt = Date()
+        changes.append(kept)
     }
 
     /// Fold a step's files into what earlier steps touched.
@@ -388,13 +394,15 @@ final class AssistChangeHistory {
         guard let newest = changes.last, newest.courseCode == courseCode, newest.sectionNumber == sectionNumber else {
             return
         }
-        changes[changes.count - 1] = AssistChange(
+        var joined: AssistChange = AssistChange(
             whatHappened: newest.whatHappened, whatHappenedForTheTeacher: newest.whatHappenedForTheTeacher,
             courseCode: newest.courseCode, sectionNumber: newest.sectionNumber,
             rebuildsThePreview: newest.rebuildsThePreview,
             files: AssistChangeHistory.merging(newest.files, with: [file]),
             appliesToTheWholeCourse: newest.appliesToTheWholeCourse, kind: newest.kind
         )
+        joined.madeAt = newest.madeAt
+        changes[changes.count - 1] = joined
     }
 
     /// The newest change was taken back by the Undo list itself (Cancel at

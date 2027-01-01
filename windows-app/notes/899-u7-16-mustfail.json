@@ -46,7 +46,7 @@
   {
     "row": 5,
     "file": "mac-app/QuartzTeachers/Models/Assist/AssistAgent.swift",
-    "find": "        if call.function.name == \"undo_last_change\" {\n            previousTurnWasAnUndo = true\n        }\n",
+    "find": "            previousTurnWasAnUndo = tools.theLastUndoMovedAStep\n",
     "replace": "",
     "classes": [
       "AssistUndoIsEditUndoTests"
@@ -57,8 +57,8 @@
   {
     "row": 6,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "        if !judged.isEnabled {\n            return EditUndoForTheWindow.greyed\n        }\n",
-    "replace": "",
+    "find": "        if !judged.isEnabled || (direction == .forward && redoIsHeldByObsidian(judged)) {\n",
+    "replace": "        if direction == .forward && redoIsHeldByObsidian(judged) {\n",
     "classes": [
       "AssistUndoIsEditUndoTests"
     ],

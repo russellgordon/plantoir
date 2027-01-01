@@ -445,7 +445,7 @@ public sealed class OutsideGreetingContractTests : IDisposable
 /// Each door's REAL <c>Open</c> reads the courses kept for reference from the
 /// working folder at the click (#856 on Windows; the mac passes its sidebar's
 /// list instead): a stub <c>claude.exe</c> and a stub npm-shaped
-/// <c>codex.cmd</c> first on PATH write the argv they were given, and the
+/// <c>codex.cmd</c>, the only ones looked for (<see cref="AssistantStandIns"/>), write the argv they were given, and the
 /// greeting each door handed over is the contract's
 /// <c>greetingHandoutsCases</c> case with a course kept for reference. A
 /// Fix with… message is handed over as it is, with no reference sentence.
@@ -455,14 +455,15 @@ public sealed class OutsideGreetingContractTests : IDisposable
 /// console exe takes 1.1–1.5 s, and <c>Open</c> watches 400 ms), so every read
 /// POLLS for the file, up to 15 s, and one door is opened, read and its file
 /// deleted before the next. Serialized with the trail's other writers: it
-/// owns PATH, an environment variable and the trail's path while it runs.
+/// owns the places looked in, an environment variable and the trail's path while it runs.
 /// </remarks>
 [Collection(SharedActivityState.Name)]
 public sealed class OutsideGreetingOpenTests : IDisposable
 {
     private readonly string _scratch = Directory.CreateTempSubdirectory("plantoir-greeting-open").FullName;
     private readonly string _stubs, _output, _trail, _folder;
-    private readonly string? _oldPath, _oldOutput, _oldTrail;
+    private readonly string? _oldOutput, _oldTrail;
+    private readonly AssistantStandIns _standIns;
 
     public OutsideGreetingOpenTests()
     {
@@ -474,17 +475,16 @@ public sealed class OutsideGreetingOpenTests : IDisposable
         File.Copy(StubProgramCollection.ProbeExe, Path.Combine(_stubs, "node.exe"));
         File.WriteAllText(Path.Combine(_stubs, "cli.js"), "");
         File.WriteAllText(Path.Combine(_stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
-        _oldPath = Environment.GetEnvironmentVariable("PATH");
         _oldOutput = Environment.GetEnvironmentVariable(StubProgramCollection.OutputVariable);
         _oldTrail = Plantoir.Core.Scripting.ActivityTrail.CurrentLogPath;
-        Environment.SetEnvironmentVariable("PATH", _stubs + Path.PathSeparator + _oldPath);
+        _standIns = new AssistantStandIns(_stubs);
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _output);
         Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(_trail);
     }
 
     public void Dispose()
     {
-        Environment.SetEnvironmentVariable("PATH", _oldPath);
+        _standIns.Dispose();
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _oldOutput);
         Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(_oldTrail);
         try { Directory.Delete(_scratch, recursive: true); } catch { }

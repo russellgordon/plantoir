@@ -334,8 +334,8 @@ public class OutsideDoorTests : IDisposable
     }
 
     /// <summary>
-    /// The longest <c>greetingCases</c> message's WHOLE command line — this
-    /// PC's real <c>claude</c> path when it has one, the configuration's real
+    /// The longest <c>greetingCases</c> message's WHOLE command line — a
+    /// <c>claude</c> in a long-named teacher's home, the configuration's real
     /// path, a 200-character working folder for Codex — is under cmd's 8,191
     /// UTF-16 units, through either kind of program.
     /// </summary>
@@ -347,7 +347,7 @@ public class OutsideDoorTests : IDisposable
             .Select(c => FixWithAssistant.GreetingFor(FixWithAssistantContractTests.RowsOf(c!), c!["course"]!.ToString(),
                 c["courseName"]!.ToString(), c["section"]!.GetValue<int>(), c["occasion"]!.ToString())!.Text)
             .OrderByDescending(text => text.Length).First();
-        string claude = ClaudeCodeLauncher.FindClaude() ?? @"C:\Users\a-teacher-with-a-long-name\.local\bin\claude.exe";
+        string claude = @"C:\Users\a-teacher-with-a-long-name\.local\bin\claude.exe";
         string folder = @"C:\Users\" + new string('f', 190);
         string config = ClaudeCodeLauncher.ConfigPath("MPM2D");
         string server = @"C:\Program Files\Plantoir\plantoir-mcp.exe";

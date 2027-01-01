@@ -42,6 +42,10 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
 - **`ReDateClassesComesUpAsClassDatesCloses`** shows that the dialog comes up, not that it waits: with a dialog that gives up while another has the place it stayed green, as WinUI had given the place back by then. That must-fail row is retired; a break that always goes red there is only the row before it. The waiting is `DialogLineTests`'.
 - `ConPtyLongLineTests` waits for the last words its child prints.
 
+## Two window tests at once, 2026-12-31 (#1022)
+
+- `ARefusedRebuildIsSaidOnce`, `RebuildPreviewThatStartsNothing` and `PreviewThatCannotStart` were not in the collection "drives the real app", so xUnit ran them side by side. Two Plantoirs were up: both previews were given port 8081 and the second ended with `listen EADDRINUSE 127.0.0.1:8081`. An open menu that closed by itself, seen once, is probably the other window taking the front. They are in the collection now, and `EveryClassThatStartsPlantoirRunsAlone` asks it of every class.
+
 ## Left, because the app gives nothing to wait on
 
 1. **A menu's items judged again:** `MenuBar.Open` pauses 300 ms after the first item shows. The app would have to say on the menu bar that the opening judgement is done.
@@ -70,3 +74,11 @@ Nothing to write: the audit, its fixes and `SharedStateScanTests` are in `dev` (
 - `PressMenuBarItem` waits until the item is lit, so two callers that press a GREYED one no longer use it: `ReturningToASectionMidDeploy` (the end of its deploy would have lit it, and a second deploy begun) and `PageTables.OpenThePicker` (it opens the menu again until the item is lit).
 - `ChangeLeftPartWayTable.AtTheSmallestWindow...` could not fail: a ContentDialog cuts off what is above its buttons, never the buttons. It now makes the same dialog taller, and asks that the list grows and that the likely cause under it was whole.
 - `MenuAccessKey.AnEditItemActs...` types C or P once that letter is drawn. Its red ("Copy did not give the keyboard back") came in one go of two; by reading only.
+
+## Seven window tests red at tree thirty-two, 2026-12-31 (written, not built)
+
+- **A removal's band:** the test waits for the clock on the section's row before it removes, as the deploy was set behind the app's back; a red says whether Task Scheduler still holds the deploy.
+- **Settings' Help button** is waited for until it is on screen: each pane is given a new one.
+- **The new browser's page:** a stop clears what the pane last loaded (`ForgetWhatThePaneLoaded`, a test run only), so "loaded" is the new browser's own.
+- **A look the tree refuses** (E_UNEXPECTED) in the assistant's remove question is asked again, and is never "gone". `CoverageTab` reads the trail through `MenuBar.Trail`, beside the app's own writing.
+- **Two that were out of date:** the folders sheet's "Done" is read as text since #886; the Section menu's gaps round three ways, and its separators are read all the same.

@@ -1488,8 +1488,31 @@ nothing kept from the first, and only what is broken both times is a row.
 **The version just deployed.** A host may serve the version before for a while.
 After a deploy a page is judged only once its `<article>`, asked for as plain
 text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
-because Plantoir lower-cases them for Netlify). No marker inside the website
+because Plantoir lower-cases them for Netlify). GitHub may show a page's old
+version for ten minutes (ruling 318.5), so every check within that time
+compares, the menu's and an owed one too. The ten minutes are counted from
+`servedAt` in the deploy's published-pages record, the moment `deploy.py` saw
+the website give visitors the new version: the record itself is written, and
+named, as soon as GitHub has the files. Its name ends in a word of its own for
+each service (`file-formats.json` → `publishedPagesRecord.recordNames`), not in
+the settings' type, which no deploy writes for Cloudflare Pages or GitHub
+Pages. Rejected: waiting the ten minutes out, since a
+check would stand still for a page that could simply not be checked. No marker inside the website
 says which build it is: the build's id stays outside `public/`.
+
+**3D models and tunes** (ruling 318.6). The judgements press a model's button,
+one model at a time, and read the page's own state: its turning buttons are
+shown once it has been drawn. The page says "could not be opened" of a dropped
+connection as well, so it is believed only once the website has answered for
+every file the viewer needs, and the button, pressed once more, has failed again. A tune's sound that did not come is
+different: abcjs keeps the failed answer for as long as the page is open, so Play again
+cannot mend it, and the tune is awaited (could not be checked), never broken, unless
+the website says the sound is gone. Before a tune's Play, the page's `AudioContext` is
+replaced by an `OfflineAudioContext`: abcjs fetches and reads every sound and
+runs its timing, and there is no speaker for it to reach, whatever
+the web view does about sound, and a Mac with none plays it too. The two rows carry
+ruling 318.6's few words, which name no page, so each has a `prompt` of its own
+for an assistant, and its place first in what pointing at it says.
 
 **Left to the build.** A Swift program or a self-check question the build could
 not make ready is in the Problems tab already, so the check leaves it out.
@@ -18913,23 +18936,24 @@ and the deploy button — are the app's, not the tool's: over MCP the client is
 told which tools write (`readOnlyHint`) and does its own asking. The app itself answers the flag —
 `Plantoir.app/Contents/MacOS/Plantoir --mcp-stdio <working-folder>` — rather
 than shipping a second binary, so no packaging step can leave it out. Claude
-Code is offered a LONGER list than the local model — 38 tools against 13
+Code is offered a LONGER list than the local model — 44 tools against 13
 (`assist-cases.json` → `toolSchemas.mcp` and `.local`), with the local model
-seeing exactly the thirteen its routing was measured against. The twenty-five
+seeing exactly the thirteen its routing was measured against. The thirty-one
 it does not see are off its list for several reasons (`AssistToolSurface.localTools`
 says each). Ten of them are among the twenty-three tools both surfaces share:
 the seven `plan_` twins, which plan mode calls in code from the write the model
 already chose; `open_in_obsidian` (#610), whose measured routing regressed, so
 the window matches its phrasings in code; `remember_timetable`, because dates a model supplies may be
 invented and the schedule sheet records them instead; and `re_date_classes`,
-whose phrasings are matched in code. The other fifteen are served
+whose phrasings are matched in code. The other twenty-one are served
 only over MCP: reading the curriculum and pointing a page at the expectations
 that fit, and reading or drafting the teacher's How I Teach page (#209), are
 judgements about meaning; listing the folder's courses, explaining what
 publishing means and getting a section ready for the start of the year (#96)
 are things a window scoped to one section never has to ask; and filling out a
 unit, making room in one and taking a copy are things it can already reach
-through a fixed phrasing, matched in code, that never consults a model.
+through a fixed phrasing, matched in code, that never consults a model. Five
+more came with #1244, and `read_guide` with #1243.
 
 How all of that fits together — what the model is, how it is configured, and
 the path a typed sentence takes to become a Swift function call — is

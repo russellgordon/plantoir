@@ -15,7 +15,7 @@ namespace Plantoir.Tests;
 /// other doors is in <c>CodexLauncherTests</c>, <c>OutsideGreetingContractTests</c>
 /// and <c>FixWithAssistantContractTests</c>.
 /// </summary>
-/// <remarks>Serialized with the trail's other writers: it owns PATH, an environment variable and the trail's path while it runs.</remarks>
+/// <remarks>Serialized with the trail's other writers: it owns the places looked in, an environment variable and the trail's path while it runs.</remarks>
 [Collection(SharedActivityState.Name)]
 public sealed class CopilotLauncherTests : IDisposable
 {
@@ -23,7 +23,8 @@ public sealed class CopilotLauncherTests : IDisposable
 
     private readonly string _scratch = Directory.CreateTempSubdirectory("plantoir-copilot").FullName;
     private readonly string _stubs, _output, _trail, _folder;
-    private readonly string? _oldPath, _oldOutput, _oldTrail;
+    private readonly string? _oldOutput, _oldTrail;
+    private readonly AssistantStandIns _standIns;
 
     public CopilotLauncherTests()
     {
@@ -31,18 +32,17 @@ public sealed class CopilotLauncherTests : IDisposable
         _folder = Directory.CreateDirectory(Path.Combine(_scratch, "Teaching")).FullName;
         _output = Path.Combine(_scratch, "argv.txt");
         _trail = Path.Combine(_scratch, "activity.txt");
-        _oldPath = Environment.GetEnvironmentVariable("PATH");
         _oldOutput = Environment.GetEnvironmentVariable(StubProgramCollection.OutputVariable);
         _oldTrail = ActivityTrail.CurrentLogPath;
-        // The stubs and Windows alone, so that a Copilot this PC really has on PATH is not found first.
-        Environment.SetEnvironmentVariable("PATH", _stubs + Path.PathSeparator + Environment.SystemDirectory);
+        // The stubs alone: a Copilot this PC really has is never found.
+        _standIns = new AssistantStandIns(_stubs);
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _output);
         ActivityTrail.SetCustomLogPathForTesting(_trail);
     }
 
     public void Dispose()
     {
-        Environment.SetEnvironmentVariable("PATH", _oldPath);
+        _standIns.Dispose();
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _oldOutput);
         ActivityTrail.SetCustomLogPathForTesting(_oldTrail);
         try { Directory.Delete(_scratch, recursive: true); } catch { }
@@ -173,8 +173,7 @@ public sealed class CopilotLauncherTests : IDisposable
         Assert.Equal(npms, CopilotLauncher.FindCopilot());
         Assert.Equal(npms, CopilotLauncher.CopilotToStart());
         File.WriteAllText(npms, "@\"%~dp0node_modules\\@somebody\\copilot\\cli.js\" %*\r\n");
-        // Not "none": the PC may have a Copilot of its own further on.
-        Assert.NotEqual(npms, CopilotLauncher.CopilotToStart());
+        Assert.Null(CopilotLauncher.CopilotToStart());
     }
 
     [Theory]

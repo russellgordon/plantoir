@@ -173,6 +173,8 @@ nonisolated enum FixWithAssistant {
         "mathematicsNotShownOnTheWebsite",
         "pictureMissingOnTheWebsite",
         "videoNotLoadedOnTheWebsite",
+        "modelNotOpenOnTheWebsite",
+        "tuneNotPlayedOnTheWebsite",
     ]
 
     /// The skill that knows each kind (`fixWith.skillForKind`); every other
@@ -216,7 +218,8 @@ nonisolated enum FixWithAssistant {
     static let more: String = " · and {count} more on the Problems tab"
 
     static let afterTheRows: String =
-        ". Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. "
+        ". " + ClaudeCodeLauncher.editingGreetingSentence + " " + ClaudeCodeLauncher.toolsGreetingSentence
+        + " Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. "
 
     static let planFirst: String =
         " Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. "

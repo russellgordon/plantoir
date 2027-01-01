@@ -13,9 +13,11 @@ public class ClaudeCodeLauncherTests
     {
         string text = ClaudeCodeLauncher.Greeting("ICS3U", "Grade 11 Computer Science");
         Assert.Contains("I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir.", text);
-        Assert.Contains("Use the plantoir tools for anything to do with this course.", text);
+        Assert.Contains("To change the words on a page, edit the page's file yourself, and back up the course before your first edit.", text);
+        Assert.Contains("Use the plantoir tools for the backup and for everything else to do with this course.", text);
         Assert.Contains("Start by listing its sections so we both know what's there.", text);
-        Assert.Contains("Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree.", text);
+        Assert.Contains("Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it.", text);
+        Assert.Contains("Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree.", text);
         Assert.DoesNotContain("\"", text);
         // The whole greeting, the handouts sentence included (#895): the
         // contract's first greetingHandoutsCases text, which names this course.

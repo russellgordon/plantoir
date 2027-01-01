@@ -415,6 +415,27 @@ class ADeploy(WithAFakeGitHub):
         self.assertEqual(len(kept), 1)
         self.assertTrue(kept[0].name.endswith("-github.json"))
 
+    def test_the_record_says_when_the_website_was_seen_to_be_up(self):
+        (self.section / ".visible-pages.json").write_text('{"buildId": "b1", "places": []}')
+        (self.section / ".build-id").write_text("b1")
+        moments = iter(["20261228T140000Z", "20261228T140050Z"])
+        seen = []
+        waited = github_pages.wait_until_served
+
+        def wait(*arguments):
+            folder = self.course / ".publish_state" / "section1.published-pages"
+            seen.append([json.loads(one.read_text(encoding="utf-8")).get("servedAt") for one in folder.iterdir()])
+            return waited(*arguments)
+
+        with mock.patch.object(deploy, "moment_now", lambda: next(moments)), \
+                mock.patch.object(github_pages, "wait_until_served", wait):
+            self.deployed()
+        kept = list((self.course / ".publish_state" / "section1.published-pages").iterdir())
+        self.assertEqual([one.name for one in kept], ["20261228T140000Z-github.json"])
+        self.assertEqual(json.loads(kept[0].read_text(encoding="utf-8")).get("servedAt"), "20261228T140050Z")
+        # Written while the files are only sent, it names no moment yet.
+        self.assertEqual(seen, [[None]])
+
     def test_a_name_roll_over_chose_is_used(self):
         folder = self.course / ".github_sites"
         folder.mkdir()

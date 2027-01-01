@@ -23,6 +23,35 @@ public sealed class OutsideAssistantBacksUpFirstTests
                      McpInstructions.BackUpBeforeTheFirstChange);
     }
 
+    /// <summary>
+    /// #1243: the instructions open with the contract's paragraph on editing
+    /// pages and backing up (<c>app-rules.json</c> → <c>outsideAgents</c> →
+    /// <c>toolInstructionsOnEditingPages</c>), and the mac opens its own with the
+    /// same one. MUST FAIL with any word of it changed, or with something put before it.
+    /// </summary>
+    [Fact]
+    public void TheInstructionsOpenWithTheContractsWordsOnEditingPages()
+    {
+        string wanted = ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["toolInstructionsOnEditingPages"]!.ToString();
+        Assert.Contains("edit the page's file yourself", wanted);
+        Assert.StartsWith(wanted + "\n\n", McpInstructions.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #1243: what the instructions say about editing a page's file and backing
+    /// up is said in that first paragraph and nowhere else, so the two platforms
+    /// cannot say it differently. MUST FAIL with the old sentence put back under
+    /// "Taking things back".
+    /// </summary>
+    [Fact]
+    public void NothingAfterTheFirstParagraphSaysHowToEditAFile()
+    {
+        int end = McpInstructions.Text.IndexOf("\n\n", StringComparison.Ordinal);
+        string rest = McpInstructions.Text[end..];
+        Assert.DoesNotContain("files directly", rest, StringComparison.Ordinal);
+        Assert.DoesNotContain("edit the page's file", rest, StringComparison.Ordinal);
+    }
+
     /// <summary>MUST FAIL with a tool name the server does not list.</summary>
     [Fact]
     public void ItNamesAToolTheServerLists()

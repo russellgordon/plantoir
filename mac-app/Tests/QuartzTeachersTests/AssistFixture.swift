@@ -13,6 +13,13 @@ import XCTest
 /// stop. One fixture, one meaning.
 enum AssistFixture {
 
+    // MARK: - Stored properties
+
+    /// The day a runner reads when a test hands in no clock. A test that
+    /// names a year beside such a runner takes it from here, never from the
+    /// computer's own clock: the two part on 1 January.
+    static let pinnedDay: CalendarDay = CalendarDay(year: 2026, month: 9, day: 8)!
+
     // MARK: - Types
 
     /// What `makeRunner` hands back. Named, because two test files now pass it
@@ -151,7 +158,7 @@ enum AssistFixture {
         let siteWork: StubSiteWork = StubSiteWork()
         // Pinned to 2026-09-08 unless a test hands in a clock of its own: a
         // test must not be a different test depending on when it runs.
-        let reading: TestClock = clock ?? TestClock(CalendarDay(year: 2026, month: 9, day: 8)!)
+        let reading: TestClock = clock ?? TestClock(AssistFixture.pinnedDay)
         let runner: AssistToolRunner = AssistToolRunner(
             workspace: workspace,
             siteWork: siteWork,

@@ -494,7 +494,7 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertEqual(windows[1], mac[1], name)
 
     def test_the_run_is_in_the_macs_order(self):
-        self.in_order(self.live, "Add-RenderedPages\n", '".\\preview.bat', 'Hdr "Destination 3 of 3', "\nInvoke-RenderedSection\n",
+        self.in_order(self.live, "Add-RenderedPages\n", '".\\preview.bat', 'Hdr "Destination 4 of 4', "\nInvoke-RenderedSection\n",
                       "\nInvoke-SecondDeploys\n", 'Hdr "Sharing unit plans', 'Hdr "Pairing 1 of 3', "\nWrite-RenderedResult\n")
         # Taking the pages out edits the settings, so it comes before the
         # settings go back, on every exit.
@@ -520,8 +520,8 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertNotIn("SKIPPED|ALLOWED", script)
 
     def test_every_leg_judges_its_sharing_card(self):
-        self.assertEqual(self.live.count("        Check-SharingCard "), 6)
-        self.assertEqual(self.live.count("        Check-PageLinks "), 6)
+        self.assertEqual(self.live.count("        Check-SharingCard "), 7)
+        self.assertEqual(self.live.count("        Check-PageLinks "), 7)
 
     def test_a_plain_run_asks_again(self):
         self.assertIn("{ 'true' } else { 'plain' }", self.function("Check-PageLinks"))
@@ -546,12 +546,12 @@ class WindowsRenderedTests(unittest.TestCase):
         self.assertIn("$script:PromptRules = @(Get-PromptRules $script:Surname)\n", self.windows)
         self.assertNotIn("Pattern = 'last name", self.windows)
         answered = re.search(r"\$replies = @\{([^}]*(?:\{ENTER\}[^}]*)*)\}\n", self.function("Get-PromptRules"))[1]
-        self.assertEqual(sorted(re.findall(r"(\w+) = ", answered)), ["siteName", "siteNameConflict", "teacherSurname"])
+        self.assertEqual(sorted(re.findall(r"(\w+) = ", answered)), ["repositoryNameConflict", "siteName", "siteNameConflict", "teacherSurname"])
         cases = self.rules["credentialPrompts"]["cases"]
-        self.assertEqual(len([one for one in cases if one["expectRequest"] in ("siteName", "siteNameConflict", "teacherSurname") and one["prompt"].rstrip().endswith(":")]), 4)
-        # What the run is willing to have answered is those four questions.
+        self.assertEqual(len([one for one in cases if one["expectRequest"] in ("repositoryNameConflict", "siteName", "siteNameConflict", "teacherSurname") and one["prompt"].rstrip().endswith(":")]), 5)
+        # What the run is willing to have answered is those five questions.
         expected = re.findall(r"^    ['\"]\^(.*)\$['\"],?$", re.search(r"\$script:ExpectedQuestions = @\((.*?)\n\)", self.windows, re.S)[1], re.M)
-        self.assertEqual(len(expected), 4)
+        self.assertEqual(len(expected), 5)
 
     def test_a_second_deploy_is_judged_on_every_run(self):
         self.assertNotIn("FirstPublish", self.function("Invoke-SecondDeploys") + self.function("Judge-SecondDeploy"))
@@ -576,7 +576,7 @@ class WindowsRenderedTests(unittest.TestCase):
         delete = self.function("Remove-SitesMade")
         self.in_order(delete, "foreach ($site in $script:SitesMade)", "-cnotmatch '^vd[a-z]{8}$'", ".Contains($site.Surname)", "Send-SiteDelete ")
         self.assertEqual(delete.count("Send-SiteDelete "), 1)
-        self.assertEqual(delete.count("            continue\n"), 2)
+        self.assertEqual(delete.count("            continue\n"), 3)
         # Sites come from the records alone, and the surname from the sentinel.
         self.assertEqual(len(re.findall(r"\$script:SitesMade \+= ", self.windows)), 1)
         self.assertIn("Surname = $surname }", self.function("Restore-FirstPublishState"))
@@ -735,7 +735,9 @@ class FirstPublishStateTests(unittest.TestCase):
         self.profile = courses / ".internal/profile.json"
         self.netlify = courses / "ICS3U/.netlify_sites/section1.json"
         self.cloudflare = courses / "ICS3U/.cloudflare_sites/section1.json"
-        self.records = [self.profile, self.netlify, self.cloudflare]
+        self.github = courses / "ICS3U/.github_sites/section1.json"
+        self.address = courses / "ICS3U/.github_sites/section1.address.json"
+        self.records = [self.profile, self.netlify, self.cloudflare, self.github, self.address]
         self.sentinel = courses / ".verify-deploy-first-publish.txt"
         self.plant_a_killed_run()
 

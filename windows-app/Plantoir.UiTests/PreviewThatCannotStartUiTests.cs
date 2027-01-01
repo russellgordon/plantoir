@@ -15,6 +15,7 @@ namespace Plantoir.UiTests;
 /// and <c>ScriptRunner.Run</c> finds no launcher (its <c>LaunchProblem</c>,
 /// no exit code). Before #1022 that press did nothing and said nothing.
 /// </summary>
+[Collection("drives the real app")]
 public class PreviewThatCannotStartUiTests
 {
     private const string Code = "UINOSTART";

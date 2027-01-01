@@ -42,9 +42,12 @@ public class QuestionDialogKeysUiTests
 
     internal static void AssertTheFocusStartsOnCancel(AutomationElement dialog, string question)
     {
-        var close = CloseButtonOf(dialog);
-        bool focused = Retry.WhileFalse(() => close.Properties.HasKeyboardFocus.ValueOrDefault,
-                                        DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
+        // Found anew each time: a look the tree refuses while the question is still being drawn is "not yet".
+        bool focused = Retry.WhileFalse(() =>
+        {
+            try { return CloseButtonOf(dialog).Properties.HasKeyboardFocus.ValueOrDefault; }
+            catch (System.Runtime.InteropServices.COMException) { return false; }
+        }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result;
         string where = "";
         try { where = dialog.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? ""; } catch { }
         Assert.True(focused, $"{question} opened with the focus on \"{where}\", not on its Cancel");

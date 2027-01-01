@@ -390,7 +390,8 @@ enum AssistMCPServer {
     /// anything.
     ///
     /// Always, first: back up a course before the first change to it
-    /// (#899 M9, Round 27 number 5). Then two things, each only when there is
+    /// (#899 M9, Round 27 number 5), and change a page's words by editing its
+    /// file (#1243). Then two things, each only when there is
     /// something to say: reference courses, and which live courses have a
     /// How I Teach page (#209). Everything else a session needs it can ask
     /// for, and a briefing that restates the obvious is one that gets
@@ -399,10 +400,10 @@ enum AssistMCPServer {
         let described: [String] = runner.referenceCourseBriefingLines()
         // Each LIVE course whose How I Teach page exists (#209) — the case
         // the greeting cannot cover, because the greeting names one course.
-        // Nothing for a course without one, so a folder with neither still
-        // sends nothing at all (`howITeachPage.briefingInInstructions`).
+        // Nothing for a course without one, so a folder with neither sends
+        // only the first paragraph (`howITeachPage.briefingInInstructions`).
         let withAPage: [String] = runner.coursesWithAHowITeachPage()
-        var paragraphs: [String] = [AssistWording.backUpBeforeTheFirstChange]
+        var paragraphs: [String] = [AssistWording.editingPagesAndBackingUp]
         if let reference = referenceCourseParagraph(described) {
             paragraphs.append(reference)
         }

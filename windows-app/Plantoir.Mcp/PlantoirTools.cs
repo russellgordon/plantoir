@@ -2132,13 +2132,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "June but the concept page it links to is dated in November, this brings the concept to the class. " +
                  "Name classes to fix just those; name none to bring every page into line with the earliest class " +
                  "that links to it. Always show the teacher the result before using sync_page_dates.")]
-    public string PlanSyncPageDates(
+    public CallToolResult PlanSyncPageDates(
         [Description("The course code, for example ICS3U.")] string course,
         [Description("The section number, for example 1.")] int section,
         [Description("Class page titles whose linked pages should be brought into date. Leave empty for all.")]
         string[]? classes = null)
-        => Guarded(() => workspace.PlanSyncDates(course, section, classes ?? Array.Empty<string>()).Describe() +
-                         "\n\n" + AskBeforeGoingAhead);
+        => Guarded(() => Proposing(workspace.PlanSyncDates(course, section, classes ?? Array.Empty<string>()).Describe()));
 
     [McpServerTool(Name = "sync_page_dates", Title = "Bring materials into date",
                    Destructive = false, Idempotent = true)]
@@ -2542,6 +2541,34 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         => GuardedResult(() => AssistWording.BackedUpCourse(
             workspace.Course(course).Code,
             System.IO.Path.GetFileName(workspace.BackUp(course, section))));
+
+    // ---- Plantoir's guides (#1243), MCP only ------------------------------
+
+    /// <summary>The app's own copy of the guides, beside this program, where <c>AgentGuidance.Write</c> reads them too.</summary>
+    internal string GuidanceFolder { get; init; } =
+        System.IO.Path.Combine(AppContext.BaseDirectory, "Toolchain", "support", "agent_guidance");
+
+    // The names are the folders under support\agent_guidance\skills, which
+    // GuideToolTests holds this list equal to.
+    [McpServerTool(Name = "read_guide", Title = "Read one of Plantoir's guides", ReadOnly = true, Destructive = false)]
+    [Description("Read one of Plantoir's guides by its exact name. A long guide comes in parts: read every " +
+                 "part before you write. The guides say how to write what a " +
+                 "class website can show and what a teacher prints. Whenever you are told to read or follow a " +
+                 "plantoir guide or skill, read it with this tool: you do not need to open its file. Changes " +
+                 "nothing. The guides:" +
+                 "\n- plantoir-app-recordings" +
+                 "\n- plantoir-handouts" +
+                 "\n- plantoir-math-graphs" +
+                 "\n- plantoir-page-authoring" +
+                 "\n- plantoir-printing" +
+                 "\n- plantoir-quizzes" +
+                 "\n- plantoir-runnable-code" +
+                 "\n- plantoir-test-authoring" +
+                 "\n- plantoir-unit-planning")]
+    public CallToolResult ReadGuide(
+        [Description("The guide's exact name, for example plantoir-page-authoring.")] string guide,
+        [Description("Which part of a long guide, counting from 1. Leave it out for the first.")] int part = 1)
+        => Answering(AssistGuides.Answer(guide, part, GuidanceFolder));
 
     // ---- The How I Teach page (#340, mac #209), MCP only -----------------
     //

@@ -30,8 +30,9 @@ run fails if either changed.
 compiled with `RunningWorkSilent=False` (a `#define` `installer.iss` never
 sets), so a `/VERYSILENT /SUPPRESSMSGBOXES` run takes the hand-run wizard's
 path: the Retry/Cancel box is suppressed and answers its default, Cancel, so a
-box that would have been shown is "the teacher chose Cancel" and exit 7 in the
-setup log. No window, no sound. `hand-cancel-after-the-look` stops setup after
+box that would have been shown is "the teacher chose Cancel" in the setup log,
+and exit 7 (or 3 from the last look, at `ssInstall`, where a hand-run install
+ends a preview). No window, no sound. `hand-cancel-after-the-look` stops setup after
 the first look (`/HARNESSCANCELS=1`), where a teacher's Cancel would (#781).
 
 **Not part of `dotnet test`, deliberately.** It installs and uninstalls a

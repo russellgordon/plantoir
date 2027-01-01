@@ -40,10 +40,10 @@ final class AssistMissingSectionTests: XCTestCase {
             XCTAssertTrue(said.contains(wanted), "\(tool.name): \(said)")
             XCTAssertFalse(said.contains(wrong), "\(tool.name): \(said)")
         }
-        // The tools measured for #865: thirty-three of the thirty-eight take
-        // a section, and thirty-two of those refuse without one. A count, so a tool added later is checked too, and a
+        // The tools measured for #865: thirty-six of the forty-four take
+        // a section, and thirty-five of those refuse without one. A count, so a tool added later is checked too, and a
         // surface that lost them all cannot pass by checking nothing.
-        XCTAssertGreaterThanOrEqual(checked.count, 32, "\(checked)")
+        XCTAssertGreaterThanOrEqual(checked.count, 35, "\(checked)")
         XCTAssertTrue(checked.contains("list_curriculum_expectations"), "\(checked)")
     }
 

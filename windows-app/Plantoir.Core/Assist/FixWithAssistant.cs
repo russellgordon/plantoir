@@ -144,6 +144,8 @@ public static class FixWithAssistant
         "mathematicsNotShownOnTheWebsite",
         "pictureMissingOnTheWebsite",
         "videoNotLoadedOnTheWebsite",
+        "modelNotOpenOnTheWebsite",
+        "tuneNotPlayedOnTheWebsite",
     };
 
     public static readonly IReadOnlyDictionary<string, string> SkillForKind = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -178,7 +180,8 @@ public static class FixWithAssistant
     public const string RowSeparator = " · ";
     public const string More = " · and {count} more on the Problems tab";
     public const string AfterTheRows =
-        ". Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. ";
+        ". " + ClaudeCodeLauncher.EditingSentence + " " + ClaudeCodeLauncher.ToolsSentence
+        + " Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. ";
     public const string PlanFirst =
         " Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. ";
     public const string ClosingPreview = "When you are done, preview Section {section} so its Problems tab clears.";

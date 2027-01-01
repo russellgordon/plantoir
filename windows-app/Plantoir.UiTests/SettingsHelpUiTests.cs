@@ -1,6 +1,5 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
-using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
 using Plantoir.Core.Models;
 using Xunit;
@@ -19,9 +18,17 @@ public class SettingsHelpUiTests
     private static AutomationElement? HelpButton(AutomationElement settings) =>
         settings.FindFirstDescendant(cf => cf.ByAutomationId("settingsHelpButton"));
 
-    private static AutomationElement WaitForTheButton(AutomationElement settings) =>
-        Retry.WhileNull(() => HelpButton(settings), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
-        ?? throw new Xunit.Sdk.XunitException("the pane has no Help button");
+    /// <summary>
+    /// The button of the pane showing, once it is drawn. Each pane is given a
+    /// new one, which is in the tree before it has a place on the screen.
+    /// </summary>
+    private static AutomationElement WaitForTheButton(AutomationElement settings, string item)
+    {
+        AutomationElement? help = null;
+        DrivenApp.Until(() => (help = HelpButton(settings)) is { IsOffscreen: false } drawn && !drawn.BoundingRectangle.IsEmpty,
+                        $"{item}: the Help button is not on the screen");
+        return help!;
+    }
 
     [UiFact]
     public void EachPanesButtonOpensItsPageFromTheLowerRight()
@@ -38,9 +45,8 @@ public class SettingsHelpUiTests
                  })
         {
             SettingsUiTests.ChooseSection(settings, item);
-            AutomationElement help = WaitForTheButton(settings);
+            AutomationElement help = WaitForTheButton(settings, item);
             Assert.Equal(PlantoirHelp.HelpButtonName, help.Name);
-            Assert.False(help.IsOffscreen, $"{item}: the Help button is not on the screen");
             System.Drawing.Rectangle window = settings.BoundingRectangle, button = help.BoundingRectangle;
             Assert.True(window.Right - button.Right < button.Width * 2 && window.Bottom - button.Bottom < button.Height * 2,
                         $"{item}: Help ({button}) is not at the lower right of {window}");
@@ -59,9 +65,9 @@ public class SettingsHelpUiTests
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
         AutomationElement settings = app.FindTopLevel("settingsWindow", "the Settings window");
         SettingsUiTests.ChooseSection(settings, "settingsBackups");
-        WaitForTheButton(settings);
+        WaitForTheButton(settings, "settingsBackups");
         SettingsUiTests.ChooseSection(settings, "settingsPreview");
-        WaitForTheButton(settings);
+        WaitForTheButton(settings, "settingsPreview");
         app.BringToFront(settings);
 
         Keyboard.Type(VirtualKeyShort.F1);
@@ -77,9 +83,9 @@ public class SettingsHelpUiTests
         EndToEnd.PressMenuBarItem(app, "File", "fileSettings");
         AutomationElement settings = app.FindTopLevel("settingsWindow", "the Settings window");
         SettingsUiTests.ChooseSection(settings, "settingsPreview");
-        WaitForTheButton(settings);
+        WaitForTheButton(settings, "settingsPreview");
         SettingsUiTests.ChooseSection(settings, "settingsGeneral");
-        WaitForTheButton(settings);
+        WaitForTheButton(settings, "settingsGeneral");
         app.BringToFront(settings);
 
         Keyboard.Type(VirtualKeyShort.F1);

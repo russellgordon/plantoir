@@ -152,6 +152,26 @@ public class WindowTestsWaitOnTheThingTests
         return null;
     }
 
+    // A class at the left edge, with the attributes on the lines above it.
+    private static readonly Regex AClass = new(@"(?<attributes>(?:^\[[^\n]*\n)*)^(?:(?:public|internal|sealed|static|abstract|partial) )*class (?<name>\w+)",
+                                               RegexOptions.CultureInvariant | RegexOptions.Multiline);
+
+    /// <summary>The classes of this source that start Plantoir and do not stand in the one collection that keeps them apart.</summary>
+    internal static List<string> NotOneAtATimeIn(string source)
+    {
+        string code = AComment.Replace(source.Replace("\r\n", "\n"), "");
+        MatchCollection classes = AClass.Matches(code);
+        var found = new List<string>();
+        for (int at = 0; at < classes.Count; at++)
+        {
+            int end = at + 1 < classes.Count ? classes[at + 1].Index : code.Length;
+            bool startsPlantoir = code[classes[at].Index..end].Contains("new DrivenApp(", StringComparison.Ordinal);
+            bool isKeptApart = classes[at].Groups["attributes"].Value.Contains("[Collection(\"drives the real app\")]", StringComparison.Ordinal);
+            if (startsPlantoir && !isKeptApart) found.Add(classes[at].Groups["name"].Value);
+        }
+        return found;
+    }
+
     private static IEnumerable<(string Name, string Source)> WindowTests()
     {
         foreach (string project in new[] { "Plantoir.UiTests", "Plantoir.UiTests.FirstInstall" })
@@ -208,6 +228,35 @@ public class WindowTestsWaitOnTheThingTests
         foreach (var (name, source) in WindowTests())
             foreach (string ceiling in TooShortIn(source)) wrong.Add($"{name}: {ceiling} Use DrivenApp.LongEnough.");
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>
+    /// #1022: xUnit runs classes side by side unless they share a collection. Two
+    /// that were in none each started a Plantoir at once: both previews were given
+    /// port 8081, and the second ended with "address already in use" (2026-12-31).
+    /// </summary>
+    [Fact]
+    public void EveryClassThatStartsPlantoirRunsAlone()
+    {
+        var wrong = new List<string>();
+        int starting = 0;
+        foreach (var (name, source) in WindowTests())
+        {
+            if (source.Contains("new DrivenApp(", StringComparison.Ordinal)) starting++;
+            foreach (string one in NotOneAtATimeIn(source)) wrong.Add($"{name}: {one} needs [Collection(\"drives the real app\")].");
+        }
+        Assert.True(starting > 50, $"only {starting} files start Plantoir, so the scan checked almost nothing");
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Fact]
+    public void TheScanSeesAClassThatIsNotKeptApart()
+    {
+        const string Body = "public class One\n{\n    using var app = new DrivenApp(Write);\n}\n";
+        Assert.Equal(new[] { "One" }, NotOneAtATimeIn(Body));
+        Assert.Empty(NotOneAtATimeIn("[Collection(\"drives the real app\")]\n" + Body));
+        Assert.Equal(new[] { "One" }, NotOneAtATimeIn("[Collection(\"drives the real app\")]\npublic class Two\n{\n}\n\n" + Body));
+        Assert.Empty(NotOneAtATimeIn("public class Three\n{\n    // new DrivenApp(Write)\n}\n"));
     }
 
     [Fact]

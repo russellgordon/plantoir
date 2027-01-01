@@ -25,6 +25,7 @@ Run with:
 import inspect
 import launcher_test_trail  # noqa: E402,F401  every launcher run here keeps its trail in a temp folder (#738)
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -32,10 +33,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import build_site
-import deploy
-
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The image's own contracts when run there; this checkout's on a Mac.
+os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY / "contracts"))
+
+import build_site  # noqa: E402
+import deploy  # noqa: E402
 
 
 def write_listing(section_dir: Path, build_id: str, places: list, current_id: str) -> None:
@@ -83,7 +86,7 @@ class DeployRecordsTests(unittest.TestCase):
 
     def test_no_list_records_nothing(self):
         self.section_dir.mkdir(parents=True)
-        deploy.record_published_pages(self.course, self.section_dir, 1, "cloudflare",
+        deploy.record_published_pages(self.course, self.section_dir, 1, "cloudflare_pages",
                                       printer=lambda line: None)
         self.assertEqual(fragments(self.course), [])
 
@@ -95,9 +98,9 @@ class DeployRecordsTests(unittest.TestCase):
         netlify_record = source.index('record_published_pages(course_dir, section_dir, args.section, "netlify")')
         self.assertGreater(netlify_record, source.index("_upload_required_files("),
                            "Netlify's pages are recorded before they are uploaded")
-        self.assertGreater(netlify_record, source.index('print("\\n✅ Deploy complete.")'),
-                           "Netlify's pages are recorded before the deploy completed")
-        cloudflare_record = source.index('record_published_pages(course_dir, section_dir, args.section, "cloudflare")')
+        self.assertGreater(netlify_record, source.index("say_the_deploy_is_complete(DEPLOY_COMPLETE, {"),
+                           "Netlify's pages are not recorded as its deploy completes")
+        cloudflare_record = source.index('record_published_pages(course_dir, section_dir, args.section, "cloudflare_pages")')
         self.assertGreater(cloudflare_record, source.index("publish_to_cloudflare("),
                            "Cloudflare's pages are recorded before they are uploaded")
 

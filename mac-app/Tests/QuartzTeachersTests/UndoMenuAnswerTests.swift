@@ -291,8 +291,17 @@ final class UndoMenuAnswerTests: XCTestCase {
         let outsideUndo: String = CurriculumConnectionChange.actionKey
         XCTAssertTrue(keysInTheSource.contains(outsideUndo))
         XCTAssertNil(UndoMenuTitles.entry(forActionKey: outsideUndo), "a change outside Undo has a menu title")
+        // Only an outside assistant has this tool, and its changes never reach Edit > Undo (Round 27 number 3).
+        let outsideAssistantsOnly: String = "syncPageDates"
+        XCTAssertTrue(keysInTheSource.contains(outsideAssistantsOnly))
+        XCTAssertNil(UndoMenuTitles.entry(forActionKey: outsideAssistantsOnly), "a change no menu shows has a menu title")
+        var outsideToolNames: [String] = []
+        for tool in AssistToolRunner.mcpOnlyTools {
+            outsideToolNames.append(tool.name)
+        }
+        XCTAssertTrue(outsideToolNames.contains("sync_page_dates"), "offered in Plantoir too, so its step needs a title")
         for key in keysInTheSource {
-            if key == outsideUndo {
+            if key == outsideUndo || key == outsideAssistantsOnly {
                 continue
             }
             keysInUse.append(key)

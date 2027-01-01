@@ -703,14 +703,54 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// The same window of SwiftUI's own, which makes its sidebar in the layout
+    /// the ask brings and hides it after that: the tip does not come and go
+    /// unread, and is there when the sidebar is shown.
+    func testATipIsNotUsedUpWhileASidebarThatOpensHiddenIsMade() throws {
+        try askBeforeTheFirstLayout(withAnotherAskComing: false)
+    }
+
+    /// The same with another ask already on its way, as when the pages have
+    /// just been read.
+    func testNorWithAnotherAskAlreadyComing() throws {
+        try askBeforeTheFirstLayout(withAnotherAskComing: true)
+    }
+
+    private func askBeforeTheFirstLayout(withAnotherAskComing: Bool) throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let shown: Shown = Shown()
+        let page: some View = SplitPage(shown: shown).environment(workspace).environment(model)
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: page)
+        screens.append(screen)
+        workspace.window = screen.window
+        if withAnotherAskComing {
+            model.askSoon()
+        }
+        model.askNow()
+        settle()
+        XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.findAnswersInHelp.rawValue), "it came and went unread")
+        shown.columns = .all
+        assertDrawnAndRead(.findAnswersInHelp, on: screen)
+    }
+
     /// A window opening with its sidebar hidden, asked before its first
     /// layout has made the sidebar at all: no tip comes, and none is used up.
     func testNoTipBeforeAHiddenSidebarIsLaidOut() throws {
         let model: TipsModel = try model(leaving: .findAnswersInHelp)
         let workspace: WorkspaceModel = emptyWorkspace()
         let screen: ScreenUnderTest = show(EmptyView(), workspace: workspace, model: model)
-        screen.window.contentView = MakesAHiddenSidebarWhenLaidOut()
+        // The ask the place brings is over first, in a window behind: with one
+        // still coming, the ask below would leave the answer to it.
+        let front: ScreenUnderTest = ScreenUnderTest(showing: EmptyView())
+        screens.append(front)
+        windowInFront = front.window
         model.placeIsHere(UUID(), for: .findAnswersInHelp, in: workspace, isReady: true)
+        settle()
+        windowInFront = screen.window
+        screen.window.contentView = MakesAHiddenSidebarWhenLaidOut()
         XCTAssertFalse(SidebarVisibility.isHidden(in: screen.window), "there is no sidebar yet")
         model.askNow()
         XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
@@ -815,6 +855,51 @@ final class TipPlacesTests: XCTestCase {
         XCTAssertEqual(model.used, [PlantoirTip.showDatesInFrench.rawValue])
         screen.wait("the tip goes") {
             return model.showing == nil && !isDrawn(.showDatesInFrench, on: screen)
+        }
+    }
+
+    /// What the tip points at is as wide as the pop-up, stands where the
+    /// pop-up is, and reaches down past the caption, in the narrowest page a
+    /// window allows as in a usual one.
+    ///
+    /// Read from the popover's own rectangle, not from where the tip is
+    /// drawn: a test's windows are kept off the displays
+    /// (`UnitTestHostWindows`), and macOS moves a popover it cannot fit on one.
+    func testTheFrenchTipPointsAtThePopUpAndCoversNothingOfItsRow() throws {
+        for width in [WindowChrome.narrowestDetailColumn, 760] {
+            var popover: NSPopover?
+            let watcher: NotificationWatcher = NotificationWatcher(NSPopover.didShowNotification) { notification in
+                popover = notification.object as? NSPopover
+            }
+            defer {
+                watcher.stop()
+            }
+            let made = try AssistFixture.makeRunner()
+            fixtures.append(made.root)
+            made.course.configuration.values["course_code"] = "FSF1D"
+            let model: TipsModel = try model(leaving: .showDatesInFrench)
+            let page: some View = CourseSettingsView(course: made.course).frame(width: width)
+            let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
+            assertDrawnAndRead(.showDatesInFrench, on: screen)
+            screen.wait("the popover has opened") {
+                return popover != nil
+            }
+            let pointsAt: CGRect = try XCTUnwrap(popover).positioningRect
+            let shown: AccessibilityTree = tree(screen)
+            let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
+            let caption: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localeCaption")).frame
+            // SwiftUI gives the rectangle in the window's content, from its
+            // top left; the two frames are on the display, from its top left.
+            let window: NSWindow = screen.window
+            let contentHeight: CGFloat = try XCTUnwrap(window.contentView).frame.height
+            let contentTop: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY - window.frame.minY - contentHeight
+            let middle: CGFloat = window.frame.minX + pointsAt.midX
+            let foot: CGFloat = contentTop + pointsAt.maxY
+            let measured: String = "page \(width), points at \(pointsAt), pop-up \(popUp), caption \(caption), window \(window.frame)"
+            XCTAssertEqual(pointsAt.width, popUp.width, accuracy: 4, "not as wide as the pop-up: " + measured)
+            XCTAssertEqual(middle, popUp.midX, accuracy: 2, "not at the pop-up: " + measured)
+            XCTAssertEqual(foot, caption.maxY, accuracy: 1, "not at the caption's foot: " + measured)
+            screen.close()
         }
     }
 
@@ -1061,8 +1146,9 @@ final class TipPlacesTests: XCTestCase {
                                     .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", """
-                .accessibilityIdentifier("localePicker")
-                                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
+                .subjectTipPlace(
+                                        in: SubjectTips.Window(course: course, selected: .courseSettings),
+                                        anchor: .rect(.rect(languageTipPointsAt))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", "selection: CourseSettingsView.chosenLocale("),
             ("Views/Wizard/NewCourseWizardView.swift", "TipsModel.shared.noteTheLanguage(ofANewCourse: locale)"),

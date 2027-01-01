@@ -474,6 +474,16 @@ enum SectionTimetableStore {
 
     /// The one step both forms make: the dates file, written whole.
     static func rememberTimetableStep(_ plan: RememberTimetablePlan, by maker: UndoStepMaker) throws -> JournaledStep {
+        let data: Data = try stored(plan)
+        let step: JournaledStep = JournaledStep(
+            courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
+        )
+        step.write(data, to: plan.fileURL)
+        return step
+    }
+
+    /// The dates file's bytes.
+    static func stored(_ plan: RememberTimetablePlan) throws -> Data {
         var datesText: [String] = []
         for date in plan.dates {
             datesText.append(date.text)
@@ -490,11 +500,22 @@ enum SectionTimetableStore {
         let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         var data: Data = try JSONSerialization.data(withJSONObject: values, options: options)
         data.append(contentsOf: [0x0A])
-        let step: JournaledStep = JournaledStep(
-            courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
+        return data
+    }
+
+    /// The dates an outside assistant's re-date brought (#1244), to go in the
+    /// re-date's own step; nil when one of them could not be a class date,
+    /// since `read` would not believe the file.
+    static func datesBroughtWithACall(
+        _ dates: [CalendarDay], source: String, forSection sectionNumber: Int, in course: Course, today: CalendarDay
+    ) -> RememberTimetablePlan? {
+        if dates.isEmpty || firstDateThatCannotBeAClassDate(in: dates, today: today) != nil {
+            return nil
+        }
+        return RememberTimetablePlan(
+            courseCode: course.code, sectionNumber: sectionNumber, dates: dates, source: source,
+            recorded: today, replacing: nil, fileURL: fileURL(forSection: sectionNumber, in: course)
         )
-        step.write(data, to: plan.fileURL)
-        return step
     }
 
     /// What a failed remembering is thrown as, by both forms.

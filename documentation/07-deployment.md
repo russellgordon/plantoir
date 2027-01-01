@@ -2138,11 +2138,18 @@ holds both apps' Undo constants to the same key.
 - **It cannot fail a deploy or hold it up:** at most 20 deletes and
   about 10 seconds, the list included; an error is passed over, and what is
   left is tried again after the next deploy.
-- **A Cancel in those seconds only stops the deleting.** The website has gone
-  out, so `deploy.py` ends 0 and both apps make the deploy's Undo step (each
-  goes by the machine line, whatever the ending: 09 and 12).
-  `deploy.sh` hands its shell over to the Python (`exec`) for this: the shell
-  gets the same Cancel and would end 130 by itself. On Windows a cancelled
+- **A Cancel in those seconds only stops the deleting.** From the words
+  "Deploy complete" on, whichever host it is, the website has gone out, so
+  `deploy.py` ends 0 and both apps make the deploy's Undo step (each goes by
+  the machine line, whatever the ending: 09 and 12). One function says both,
+  `say_the_deploy_is_complete`: it first has a Cancel only noted
+  (`CancelAfterTheWebsiteIsOut`), then records the pages the website now shows,
+  then writes the words and the machine line in ONE write. Until 2026-12-31 the line came a moment after the words, and a
+  Cancel between them ended 130 without it: seen on a real deploy, the website
+  out and no Undo for it. A Cancel before the words ends 130, as always.
+  `deploy.sh` hands its shell over to the Python (`exec`) for this, for every
+  host: the shell gets the same Cancel and would end 130 by itself. Its own
+  clean-up after a deploy that went out does not hear one either. On Windows a cancelled
   web-host destination that printed the line counts as deployed too
   (`MultiDestinationDeployRunner.cs`; the assistant's deploy in
   `AssistWorkspace.cs`, from the lines `LauncherRunner.cs` hands on).
@@ -2551,6 +2558,26 @@ for its main address. A proof that fails now prints what its last look met
 `PLANTOIR_` line is kept out of the teacher's console. Rejected: a longer wait for every share, which would keep a teacher
 waiting for nothing whenever something else answers.
 
+**Its name is asked for before its address is opened**
+(`proof.aNewWebsite.theNameFirst`, #1245). First shares went on failing now and
+then with `nameNotFound` at the end of the whole wait. The Mac's own record of
+its name lookups (2027-01-01) shows why: the first look met a name without an
+address, that answer came with leave to remember it for 1800 s, and the other 92
+looks were answered from that memory. (How soon the address was there is not
+known, because nobody was asked again.) The lookup passes from the container through Colima to the Mac, so it is
+the Mac that remembers; Windows, where the script runs without a container,
+looks names up through its own memory too (not measured). So for a website that
+young `prove` first asks Cloudflare's own name servers, directly, every 2 s
+(`what_cloudflare_says_of_the_name`), and opens the address once they have the
+name. Where they cannot be asked (a network that lets no such question out) the
+address is opened all the same: at once where the question is refused, and
+after about 8 s, once, where it is silently dropped. "No address" is believed
+only from an answer marked authoritative, which Cloudflare's own servers give
+and a network answering in their place does not. The last look of the wait is always a
+real one, so the name servers can never fail a good share. The log says what
+they said: `PLANTOIR_PLAN_NAME: published 4s`. Rejected: a longer wait, because
+what is remembered outlasts it; and a fixed pause before the first look.
+
 ### Older deployments are deleted
 
 Every deploy is also a deployment with an address of its own,
@@ -2921,8 +2948,9 @@ that GitHub ends its own work after 10 minutes, which the 12-minute wait rests
 on. **Not yet done by a person:** opening the token link and making a token
 from it.
 
-`deploy.ps1` does not take `--target github` yet; the Windows half of #669 adds
-it.
+**Before a release** a real deploy there is judged by `verify-deploy.sh` and
+`verify-deploy.ps1`, as the other two services' are: see "GitHub Pages (#669,
+ruling 318.5)" under the rendered check.
 
 ## A folder on this PC (`--to-folder`)
 
@@ -3643,15 +3671,14 @@ away only a folder carrying the planter's marker), and after the three
 destinations, while each host still serves this run's own deployment, runs a
 section "Rendered in Chrome and in Safari's engine, on every host":
 
-- **The hosts are a list, `RENDER_HOSTS=(netlify cloudflare)`**, and the
+- **The hosts are a list, `RENDER_HOSTS=(netlify cloudflare github)`**, and the
   section runs over the list, not over what the legs produced. Each host's
   deploy block ends with `render_target <host> <address> <$FAIL when its leg
   began>`; a block that had no credentials, or whose publish printed no
   address, records why instead. A host on the list with no entry is a
   FAILURE by name, "NOT REACHED" (plan review H2: an entry added only by a
   leg that answered would let a failed Netlify leg drop out of the loop and
-  the run read as a pass). #669 adds `github` to the list, one deploy block
-  that calls `render_target`, and a label in `render_label`. The pairings
+  the run read as a pass). GitHub Pages joined it with #669 (below). The pairings
   re-deploy the same two sites, so the check runs once per host, not per
   pairing (the plan's rejected option; the review's L6 confirms each leg
   rebuilds with its own `baseUrl`).
@@ -3671,6 +3698,29 @@ section "Rendered in Chrome and in Safari's engine, on every host":
   race); re-running only the failed rows (a row every page carries cannot
   be re-run without its pages, and a partial run cannot judge whether an
   expected failure stopped).
+- **A file missing from the deploy fails, whatever a saved copy answers
+  (#597).** Cloudflare may answer a site's main address from a copy it saved
+  before the deploy, for up to a week (`s-maxage=604800`, #763). Measured
+  2026-12-31: a website deployed without `static/mermaid/` passed there (74 OK,
+  0 FAIL, `cf-cache-status: HIT`), while the same address with a question added
+  answered 404. So every check still opens the main address, which is what a
+  student opens, and whatever answers 200 there is asked for once more with a
+  question never asked before (`?plantoir-check=<new every time>`). Cloudflare
+  saves a copy by its whole address, question included, so the deploy itself
+  must answer. Netlify may leave the question out of account, but drops its
+  saved copies at every deploy, so there the plain address already shows the
+  new one. In the browsers' check that is one row, `this deploy's
+  files`, over every file the pages were given in both engines
+  (`browser-checks/lib/this_deploy.mjs`): a file a browser was given and the
+  deploy lacks fails even when the saved copy has gone since, and a host that
+  twice gives no answer, a 429 or a 5xx fails as "could not be judged", never
+  as missing; in the legs it is `fetch_headers`,
+  `Get-CheckedResponse` and the page-links program. It looks for files that are
+  MISSING, not for an older text of a file that is there. Rejected: judging at
+  the deployment's own `<hash>.<project>.pages.dev` (on a first publish it
+  answers later than the main address, and it is not what a teacher hands out),
+  and opening every page with the question added (the browsers would then no
+  longer see what a student sees).
 - **Per host, the Result block says one of three things**, and only the
   first is a pass: `checked` (its leg had no failure and the rendered check
   passed), `FAILED` (the check did not pass, or the host's leg failed before
@@ -4087,7 +4137,43 @@ attached is not fetched at all.
 **Not on the list, and why.** The folder destination: a deployed folder is
 served by Plantoir itself since #850, and verify.sh crawls one through the
 app's own server; opening it in two browsers here needs the app binary, so
-it is left for a piece that can start it. GitHub Pages: #669.
+it is left for a piece that can start it.
+
+**GitHub Pages (#669, ruling 318.5)** is judged as the other two are, in both
+scripts: the same files asked for, the same rendered rows in the same browsers,
+the same words when something fails. What differs, and why:
+
+- *The ten minutes.* `deploy.py` returns once the website's version file names
+  the new version, but a page at its plain address may be a copy up to 10
+  minutes old. So the leg polls the front page and the page of runnable code,
+  which carries this run's mark, for at most 660 s (`wait_for_github_pages`,
+  `Wait-GitHubPages`), setting aside the repository's folder that is put in
+  front of a link typed from the top. A website that still shows something
+  else fails as "could not be checked", nothing more is asked of it, and the
+  rendered check says NOT REACHED with that reason. Rejected: Cloudflare's
+  "judging what it does serve", which would call an old page wrong.
+- *The input box.* The host obeys no `_headers`, so the page of runnable code
+  must NOT be isolated there; a COOP or COEP header is a failure that says the
+  premise has moved.
+- *The second deploy* must build nothing. Its upload is not judged: GitHub is
+  sent one fresh copy each deploy, and the log counts no files.
+- *The sharing picture* must be under this website's own folder, since every
+  website of one account shares a host.
+- *Whose account.* A repository is made in the token's own account, public, and
+  a first publish deletes it again. The first publish names it
+  `plantoir-pages-test-<surname>` through `section<N>.address.json`, the file
+  Roll Over leaves for a section's next new website, and no repository of any
+  other name is ever deleted (ruling 302.1). So the run must name the test account in
+  `VERIFY_DEPLOY_GITHUB_ACCOUNT`, and the saved token must be that account's;
+  otherwise nothing is sent and the host is NOT REACHED, with the reason. A
+  teacher's own token is never used, and a course kept for reference is not
+  tried there either.
+- *No pairing* has a GitHub Pages leg. A run makes three deploys there.
+
+**An answer that says nothing** (none, a 429 or a 5xx) to the asking past a
+saved copy is asked for once more at once, on every host, as the browsers'
+check does, and a second one fails as "could not be judged". The plain address keeps its
+bounded retries, and fails in the same words when its last answer says nothing.
 
 **The self-test** judges the section against a stub in the checker's place
 and a stub site on 127.0.0.1, offline: both hosts checked (both engines

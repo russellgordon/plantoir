@@ -8,9 +8,11 @@ final class ClaudeCodeLauncherTests: XCTestCase {
     func testGreetingWithDistinctCourseName() {
         let text: String = ClaudeCodeLauncher.greeting(courseCode: "ICS3U", courseName: "Grade 11 Computer Science")
         XCTAssertTrue(text.contains("I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir."))
-        XCTAssertTrue(text.contains("Use the plantoir tools for anything to do with this course."))
+        XCTAssertTrue(text.contains("To change the words on a page, edit the page's file yourself, and back up the course before your first edit."))
+        XCTAssertTrue(text.contains("Use the plantoir tools for the backup and for everything else to do with this course."))
         XCTAssertTrue(text.contains("Start by listing its sections so we both know what's there."))
-        XCTAssertTrue(text.contains("Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree."))
+        XCTAssertTrue(text.contains("Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it."))
+        XCTAssertTrue(text.contains("Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree."))
         XCTAssertFalse(text.contains("\""))
     }
 
@@ -123,11 +125,13 @@ final class ClaudeCodeLauncherTests: XCTestCase {
         XCTAssertEqual(
             text,
             "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. "
-                + "Use the plantoir tools for anything to do with this course. "
+                + "To change the words on a page, edit the page's file yourself, and back up the course before your first edit. "
+                + "Use the plantoir tools for the backup and for everything else to do with this course. "
                 + "Start by listing its sections so we both know what's there. "
                 + "Then read my How I Teach page for this course, and keep to it in anything you write for me. "
-                + "Before changing anything, use the matching plan tool first and show me what it says, "
-                + "in plain words, and wait for me to agree. "
+                + "Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it. "
+                + "Before changing anything, show me in plain words what you will change, "
+                + "using the matching plan tool where there is one, and wait for me to agree. "
                 // #859: named, not retyped; the contract pins its words
                 // (AppRulesContractTests.testTheHandoutsSentenceIsTheContractsOnEveryDoor).
                 + ClaudeCodeLauncher.handoutsGreetingSentence

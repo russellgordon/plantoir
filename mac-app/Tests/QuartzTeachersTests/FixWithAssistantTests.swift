@@ -86,7 +86,7 @@ final class FixWithAssistantTests: XCTestCase {
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) {
             kinds.insert(try XCTUnwrap(kind["kind"] as? String))
         }
-        XCTAssertEqual(kinds.count, 30)
+        XCTAssertEqual(kinds.count, 32)
         var deployKinds: Set<String> = []
         for kind in try XCTUnwrap(problems["kinds"] as? [[String: Any]]) where (kind["from"] as? String) == "deploy" {
             deployKinds.insert(try XCTUnwrap(kind["kind"] as? String))

@@ -38,8 +38,8 @@
  "exemptions": [
   {"phrase": "line of best fit", "pages": ["statistical-plots", "subject-mathematics"], "why": "The name of the line statistics fits through the points of a scatter plot, and the words a plot block takes; it praises nothing."},
   {"phrase": "Python", "pages": ["code", "subject-computer-studies"], "why": "Students' code runs in Python on these pages; it is the language a teacher writes, not the machinery that runs it."},
-  {"phrase": "3D models", "pages": ["models-3d", "problems"], "why": "The page is about 3D models students can turn (#691); the site's MACHINERY list means a language model."},
-  {"phrase": "3D model", "pages": ["models-3d"], "why": "As above, singular."},
+  {"phrase": "3D models", "pages": ["models-3d", "problems", "deploy"], "why": "The page is about 3D models students can turn (#691); the site's MACHINERY list means a language model."},
+  {"phrase": "3D model", "pages": ["models-3d", "problems", "deploy"], "why": "As above, singular."},
   {"phrase": "models", "pages": ["models-3d"], "why": "3D models throughout (#691), never a language model."},
   {"phrase": "model", "pages": ["models-3d"], "why": "As above, singular."},
   {"phrase": "Control on a Mac", "pages": ["models-3d"], "why": "The key a STUDENT holds on a class website, who may be at either kind of computer whatever the teacher has (#1237), so both keys are named in every copy of the page."},

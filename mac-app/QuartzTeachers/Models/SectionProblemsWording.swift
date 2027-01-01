@@ -97,6 +97,8 @@ nonisolated enum SectionProblemsWording {
         "mathematicsNotShownOnTheWebsite": "Mathematics",
         "pictureMissingOnTheWebsite": "Picture",
         "videoNotLoadedOnTheWebsite": "Video",
+        "modelNotOpenOnTheWebsite": "3D model",
+        "tuneNotPlayedOnTheWebsite": "Music",
     ]
 
     /// `sectionProblems.kinds` → each kind's `scope`.
@@ -131,6 +133,8 @@ nonisolated enum SectionProblemsWording {
         "mathematicsNotShownOnTheWebsite": "page",
         "pictureMissingOnTheWebsite": "page",
         "videoNotLoadedOnTheWebsite": "page",
+        "modelNotOpenOnTheWebsite": "page",
+        "tuneNotPlayedOnTheWebsite": "page",
     ]
 
     // MARK: - Functions

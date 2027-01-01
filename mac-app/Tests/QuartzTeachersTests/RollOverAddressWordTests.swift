@@ -15,6 +15,10 @@ final class RollOverAddressWordTests: XCTestCase {
 
     private var listFolder: URL!
 
+    /// The day the fixture's runner reads, so "this year" is the same year in
+    /// the records, the names expected and the rollover, whenever this runs.
+    private let today: CalendarDay = AssistFixture.pinnedDay
+
     // MARK: - Set up and tear down
 
     override func setUp() async throws {
@@ -118,7 +122,7 @@ final class RollOverAddressWordTests: XCTestCase {
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .rollOver, course: made.course, sectionNumber: 1, title: "", item: .rollOverToANewYear
         )
-        model.rollOver = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: CalendarDay.today())
+        model.rollOver = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: today)
         XCTAssertEqual(model.rollOver.website, .asked)
         XCTAssertFalse(model.rollOver.asksForAWord, "nothing chosen yet")
         model.rollOver.answer = .keepTheSameWebsite
@@ -135,7 +139,7 @@ final class RollOverAddressWordTests: XCTestCase {
         // Deployed under the sheet with that very word: looked at again.
         try write(name: oldName + "-fall", word: "fall", to: "section1.json", in: made.course)
         let now: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(
-            forSection: 1, in: made.course, today: CalendarDay.today()
+            forSection: 1, in: made.course, today: today
         )
         XCTAssertTrue(model.rollOver.theAddressChanged(now: now))
         XCTAssertEqual(model.rollOver.word?.word, "fall", "what was typed stays")
@@ -146,12 +150,12 @@ final class RollOverAddressWordTests: XCTestCase {
     /// Next year's address is its own, and Netlify asks for the whole name.
     func testNoWordIsAskedForWhenTheAddressIsNew() throws {
         let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
-        let january: CalendarDay = try XCTUnwrap(CalendarDay(text: "\(CalendarDay.today().year + 1)-01-04"))
+        let january: CalendarDay = try XCTUnwrap(CalendarDay(text: "\(today.year + 1)-01-04"))
         let choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: january)
         XCTAssertEqual(choice.website, .asked)
         XCTAssertNil(choice.word)
         let onNetlify: Course = try RollOverFromTheMenuTests.deployingTo("netlify", made.course)
-        XCTAssertNil(RollOverFromTheMenu.wordQuestion(forSection: 1, in: onNetlify, today: CalendarDay.today()))
+        XCTAssertNil(RollOverFromTheMenu.wordQuestion(forSection: 1, in: onNetlify, today: today))
     }
 
     /// The box holds only what an address can, as it is typed.
@@ -176,7 +180,7 @@ final class RollOverAddressWordTests: XCTestCase {
             kind: .rollOver, course: made.course, sectionNumber: 1, title: AssistWording.menuRollOverTitle(course: "ICS3U", section: "1"),
             item: .rollOverToANewYear
         )
-        model.rollOver = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: CalendarDay.today())
+        model.rollOver = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: today)
         let host: SheetHost = SheetHost(SectionVerbSheet(model: model, pressDefault: {}, cancel: {}))
         defer {
             host.close()
@@ -245,7 +249,7 @@ final class RollOverAddressWordTests: XCTestCase {
                 call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", word: word, planning: false)
             )
             XCTAssertEqual(
-                RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()), .notDeployedYet
+                RollOverFromTheMenu.website(forSection: 1, in: made.course, today: today), .notDeployedYet
             )
             XCTAssertEqual(
                 RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall"
@@ -287,7 +291,7 @@ final class RollOverAddressWordTests: XCTestCase {
     func testAnOldWordGoesWhenNoneIsNeeded() async throws {
         let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
         _ = RollOverFromTheMenuTests.countCopies(of: made)
-        let lastYear: String = "ics3u-s1-\(CalendarDay.today().year - 1)-lastname"
+        let lastYear: String = "ics3u-s1-\(today.year - 1)-lastname"
         try write(name: lastYear + "-fall", word: "fall", to: "section1.json", in: made.course)
         try write(name: lastYear + "-fall", word: "fall", to: "section1.address.json", in: made.course)
         _ = await made.runner.run(
@@ -320,7 +324,7 @@ final class RollOverAddressWordTests: XCTestCase {
                 XCTAssertFalse(said.contains(AssistWording.menuRollOverWordLabel), said)
                 XCTAssertFalse(said.contains(AssistWording.rolloverWebsiteNotDecided), said)
                 XCTAssertFalse(said.contains(AssistToolRunner.menuRolloverStartsANewWebsite), said)
-                XCTAssertEqual(RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()), .asked)
+                XCTAssertEqual(RollOverFromTheMenu.website(forSection: 1, in: made.course, today: today), .asked)
             }
             let sentence: String = AssistCardCommand.rollOverOntoANewWebsite + ", Fall."
             let command: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(sentence))
@@ -389,7 +393,7 @@ final class RollOverAddressWordTests: XCTestCase {
         try made.course.configuration.reloadFromDisk(url: config)
         XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: made.course))
         var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(
-            forSection: 1, in: made.course, today: CalendarDay.today()
+            forSection: 1, in: made.course, today: today
         )
         XCTAssertEqual(choice.website, .asked)
         choice.answer = .startANewWebsite
@@ -451,7 +455,7 @@ final class RollOverAddressWordTests: XCTestCase {
         try Data("{\"name\": \"\(oldName)\", \"owner\": \"Quill\", \"id\": 7}".utf8)
             .write(to: folder.appendingPathComponent("section1.json"))
         var question: RollOverAddressWord.Question = try XCTUnwrap(
-            RollOverFromTheMenu.wordQuestion(forSection: 1, in: course, today: CalendarDay.today())
+            RollOverFromTheMenu.wordQuestion(forSection: 1, in: course, today: today)
         )
         XCTAssertEqual(question.address, "quill.github.io/" + oldName + "-…")
         question.word = "fall"
@@ -466,7 +470,7 @@ final class RollOverAddressWordTests: XCTestCase {
         XCTAssertEqual(left, ["name": oldName + "-fall", "word": "fall"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("section1.json").path))
         XCTAssertEqual(
-            RollOverFromTheMenu.website(forSection: 1, in: course, today: CalendarDay.today()), .notDeployedYet
+            RollOverFromTheMenu.website(forSection: 1, in: course, today: today), .notDeployedYet
         )
     }
 
@@ -484,7 +488,7 @@ final class RollOverAddressWordTests: XCTestCase {
     }
 
     private var oldName: String {
-        return "ics3u-s1-\(CalendarDay.today().year)-lastname"
+        return "ics3u-s1-\(today.year)-lastname"
     }
 
     private static func rule() throws -> [String: Any] {
