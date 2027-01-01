@@ -16,8 +16,7 @@ final class AssistToolDescriptionContractTests: XCTestCase {
     // MARK: - Functions
 
     /// Every tool the MCP server serves has its description in the contract,
-    /// byte for byte — and the contract names no tool the mac does not serve,
-    /// except the ones it says are another platform's alone.
+    /// byte for byte — and the contract names no tool the mac does not serve.
     func testEveryServedToolsDescriptionIsTheContractsOwn() throws {
         let pinned: [String: Any] = try AssistToolDescriptionContractTests.pinned()
         let descriptions: [String: String] = try XCTUnwrap(pinned["descriptions"] as? [String: String])
@@ -35,16 +34,10 @@ final class AssistToolDescriptionContractTests: XCTestCase {
                 + "measure it (doc 10, 'One description per tool'), then change both."
             )
         }
-        XCTAssertEqual(served.count, 42, "a tool was added or removed; toolDescriptions and doc 10 count them")
+        XCTAssertEqual(served.count, 43, "a tool was added or removed; toolDescriptions and doc 10 count them")
 
-        let notShared: [String: Any] = try XCTUnwrap(pinned["notShared"] as? [String: Any])
-        let windowsOnly: [String] = try XCTUnwrap(notShared["windows"] as? [String])
         for name in descriptions.keys {
             XCTAssertTrue(served.contains(name), "toolDescriptions pins \(name), which the mac does not serve")
-        }
-        for name in windowsOnly {
-            XCTAssertFalse(served.contains(name), "\(name) is listed as Windows' alone and the mac serves it")
-            XCTAssertNil(descriptions[name], "\(name) is listed as not shared and also pinned")
         }
     }
 

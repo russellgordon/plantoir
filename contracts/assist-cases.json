@@ -5960,13 +5960,14 @@
       "list_recent_changes",
       "read_timetable",
       "plan_sync_page_dates",
-      "sync_page_dates"
+      "sync_page_dates",
+      "roll_over_section"
     ],
     "needsApproval" : [
       "deploy_section",
       "schedule_deploy"
     ],
-    "note" : "Three lists, deliberately. `all` is what the runner can execute; `local` is what the small model is SHOWN (the plan twins and remember_timetable are taken off, because the model never has to name a plan and dates it supplies are dates it may have invented); `mcpOnly` is the nineteen offered to Claude Code on top of everything — six asking for judgement about meaning (the three curriculum tools and the three for the How I Teach page), two that get a whole section ready for the start of the year (a change a person should read in full, with a button of its own in the app), the rest either never needed by a model scoped to one section or already reachable by it through a fixed phrasing.",
+    "note" : "Three lists, deliberately. `all` is what the runner can execute; `local` is what the small model is SHOWN (the plan twins and remember_timetable are taken off, because the model never has to name a plan and dates it supplies are dates it may have invented); `mcpOnly` is the twenty offered to Claude Code on top of everything — six asking for judgement about meaning (the three curriculum tools and the three for the How I Teach page), two that get a whole section ready for the start of the year (a change a person should read in full, with a button of its own in the app), the rest either never needed by a model scoped to one section or already reachable by it through a fixed phrasing.",
     "planTwins" : {
       "add_classes" : "plan_add_classes",
       "add_curriculum_mentions" : "plan_curriculum_mentions",
@@ -5977,6 +5978,7 @@
       "publish_pages" : "plan_publish_pages",
       "re_date_classes" : "plan_re_date_classes",
       "remember_timetable" : "plan_remember_timetable",
+      "roll_over_section" : "plan_re_date_classes",
       "schedule_deploy" : "plan_scheduled_deploy",
       "sync_page_dates" : "plan_sync_page_dates",
       "unpublish_pages" : "plan_unpublish_pages",

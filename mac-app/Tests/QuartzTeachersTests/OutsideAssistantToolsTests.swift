@@ -9,27 +9,18 @@ final class OutsideAssistantToolsTests: XCTestCase {
 
     // MARK: - The list
 
-    /// The tools this Mac really serves are the shared list, less the ones
-    /// the contract says are owed here, and nothing else.
+    /// The tools this Mac really serves are the shared list, and nothing else.
     func testTheToolsServedAreTheSharedList() throws {
-        let rule: [String: Any] = try OutsideAssistantToolsTests.rule()
-        let names: [String] = try XCTUnwrap(rule["names"] as? [String])
-        let owed: [String] = try XCTUnwrap(rule["owedOnTheMac"] as? [String])
+        let names: [String] = try XCTUnwrap(try OutsideAssistantToolsTests.rule()["names"] as? [String])
         let made = try AssistFixture.makeRunner(surface: .mcp)
-
         var served: [String] = []
         for tool in made.runner.mcpDefinitions {
             served.append(tool.name)
         }
-        for name in owed {
-            XCTAssertTrue(names.contains(name), "\(name) is owed here and is not on the shared list")
-            XCTAssertFalse(served.contains(name), "\(name) is served now: take it out of owedOnTheMac")
-        }
         XCTAssertEqual(
-            (served + owed).sorted(), names.sorted(),
+            served.sorted(), names.sorted(),
             "The Mac's tools and the shared list differ. A tool is added to both computers and to the list."
         )
-        XCTAssertLessThanOrEqual(owed.count, 1, "what the Mac owes only shrinks")
     }
 
     // MARK: - list_recent_changes

@@ -133,20 +133,14 @@ enum PageDateSyncPlanner {
         var anchors: [String] = []
         var classes: [AssistSectionPage] = []
         for name in names {
-            let meant: [AssistSectionPage] = graph.pagesATeacherMayMean(name)
-            if meant.isEmpty {
-                throw AssistToolRefusal.noSuchPage(name, course.code, sectionNumber)
-            }
-            if meant.count > 1 {
-                throw AssistToolRefusal.whichPageWasMeant(AssistPublishPlanner.askingWhichPageWasMeant(
-                    AssistAmbiguousName(asked: name, pages: meant), course: course, sectionNumber: sectionNumber
-                ))
-            }
-            if !meant[0].isClassPage {
+            let page: AssistSectionPage = try page(
+                named: name, in: graph, forSection: sectionNumber, course: course
+            )
+            if !page.isClassPage {
                 throw Problem.notAClassPage(name)
             }
-            classes.append(meant[0])
-            anchors.append(meant[0].title)
+            classes.append(page)
+            anchors.append(page.title)
         }
         if names.isEmpty {
             anchors.append("every class")
@@ -192,6 +186,23 @@ enum PageDateSyncPlanner {
             courseCode: course.code, sectionNumber: sectionNumber,
             anchors: anchors, pages: moves, problems: problems
         )
+    }
+
+    /// The one page a name in the call means, or the refusal that says there
+    /// is none, or asks which.
+    static func page(
+        named name: String, in graph: AssistSectionGraph, forSection sectionNumber: Int, course: Course
+    ) throws -> AssistSectionPage {
+        let meant: [AssistSectionPage] = graph.pagesATeacherMayMean(name)
+        if meant.isEmpty {
+            throw AssistToolRefusal.noSuchPage(name, course.code, sectionNumber)
+        }
+        if meant.count > 1 {
+            throw AssistToolRefusal.whichPageWasMeant(AssistPublishPlanner.askingWhichPageWasMeant(
+                AssistAmbiguousName(asked: name, pages: meant), course: course, sectionNumber: sectionNumber
+            ))
+        }
+        return meant[0]
     }
 
     /// Carries it out as one step, and returns the change with how many pages

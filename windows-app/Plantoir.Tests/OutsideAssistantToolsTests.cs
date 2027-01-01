@@ -161,7 +161,7 @@ public sealed class OutsideAssistantToolsTests : IDisposable
         {
             Lay(each!);
             var before = Contents(each!);
-            string said = Plain(Tools().PlanSyncPageDates("ICS3U", 1, Classes(each!)));
+            string said = Body(Tools().PlanSyncPageDates("ICS3U", 1, Classes(each!)));
             string expected = each!["refuses"]?.ToString()
                 ?? each["plan"]!.ToString() + "\n\n" + AssistWording.AskBeforeGoingAhead;
             Assert.True(expected == said, $"{each["name"]}: {said}");
@@ -184,6 +184,92 @@ public sealed class OutsideAssistantToolsTests : IDisposable
                 Assert.Contains($": {day}T07:00:00.000-0400\n", after[path]);
             foreach (var (path, text) in after)
                 Assert.Equal(WithoutItsDate(before[path]), WithoutItsDate(text));
+        }
+    }
+
+    // ---- roll_over_section, and a timetable given to a re-date -----------
+
+    private static JsonNode RollingOver => Rule["rollingOver"]!;
+
+    private static int[]? Meetings(JsonNode each) =>
+        each["meetings"]?.AsArray().Select(number => number!.GetValue<int>()).ToArray();
+
+    private static string[]? Pages(JsonNode each) =>
+        each["classes"]?.AsArray().Select(name => name!.ToString()).ToArray();
+
+    private string TheSheet()
+    {
+        string file = Path.Combine(Folder, "timetable.csv");
+        File.WriteAllText(file, RollingOver["sheet"]!.ToString());
+        return file;
+    }
+
+    /// <summary>The class dates on file, or null when there are none.</summary>
+    private List<string>? DatesOnFile() =>
+        TimetableMemory.Read(Folder, "ICS3U", 1)?.Dates.Select(DateText.Iso).ToList();
+
+    private void AssertTheDates(JsonNode each)
+    {
+        var after = Contents(each);
+        foreach (var (path, day) in each["dates"]!.AsObject())
+            Assert.True(after[path].Contains($": {day}T07:00:00.000-0400\n"), $"{each["name"]}: {path}\n{after[path]}");
+    }
+
+    [Fact]
+    public async Task ThePlanUsesTheTimetableGivenAndChangesNothing()
+    {
+        foreach (var each in RollingOver["cases"]!.AsArray())
+        {
+            Lay(each!);
+            var before = Contents(each!);
+            string said = Body(await Tools().PlanReDateClasses("ICS3U", 1, TheSheet(), each!["block"]?.ToString() ?? "F",
+                CancellationToken.None, Pages(each), Meetings(each), each["firstDay"]?.ToString() ?? "", 2026));
+            string expected = each["refuses"]?.ToString()
+                ?? each["plan"]!.ToString() + "\n\n" + AssistWording.AskBeforeGoingAhead;
+            Assert.True(expected == said, $"{each["name"]}: {said}");
+            Assert.Equal(before, Contents(each));
+            Assert.Null(DatesOnFile());
+        }
+    }
+
+    [Fact]
+    public async Task RollingOverWritesTheDatesAndSaysWhatIsWorthLookingAt()
+    {
+        foreach (var each in RollingOver["cases"]!.AsArray())
+        {
+            Lay(each!);
+            var before = Contents(each!);
+            string said = Plain(await Tools().RollOverSection("ICS3U", 1, TheSheet(), each!["block"]?.ToString() ?? "F",
+                CancellationToken.None, Pages(each), Meetings(each), each["firstDay"]?.ToString() ?? "", 2026));
+            if (each["refuses"] is { } refusal)
+            {
+                Assert.True(refusal.ToString() == said, $"{each["name"]}: {said}");
+                Assert.Equal(before, Contents(each));
+                Assert.Null(DatesOnFile());
+                continue;
+            }
+            string ending = "\n\n" + RollingOver["nothingHidden"];
+            var worthLookingAt = each["worthLookingAt"]!.AsArray();
+            if (worthLookingAt.Count > 0) ending += "\n\n" + RollingOver["worthLookingAtLead"];
+            foreach (var line in worthLookingAt) ending += "\n  • " + line;
+            Assert.True(said.TrimEnd().EndsWith(ending, StringComparison.Ordinal), $"{each["name"]}: {said}");
+            AssertTheDates(each);
+            Assert.Equal(each["onFile"]!.AsArray().Select(day => day!.ToString()), DatesOnFile()!);
+        }
+    }
+
+    [Fact]
+    public async Task ReDatingWithATimetableUsesTheSameDates()
+    {
+        foreach (var each in RollingOver["cases"]!.AsArray())
+        {
+            if (each!["refuses"] is not null) continue;
+            Lay(each);
+            string said = Body(await Tools().ReDateClasses("ICS3U", 1, TheSheet(), "F",
+                CancellationToken.None, Pages(each), Meetings(each), each["firstDay"]?.ToString() ?? "", 2026));
+            Assert.DoesNotContain("website", said);
+            AssertTheDates(each);
+            Assert.Equal(each["onFile"]!.AsArray().Select(day => day!.ToString()), DatesOnFile()!);
         }
     }
 }

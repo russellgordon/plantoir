@@ -1528,8 +1528,8 @@ enum AssistContract {
                 ],
             ],
             "notEnumeratedHere": "Arguments the Windows server takes that this surface does not "
-                  + "DECLARE. Mostly extra parameters on tools BOTH platforms serve — re_date_classes "
-                  + "and read_remembered_timetable are the clearest, with the same name and different "
+                  + "DECLARE. Mostly extra parameters on tools BOTH platforms serve — "
+                  + "read_remembered_timetable is the clearest, with the same name and different "
                   + "parameters on the two servers (GUI-IMPROVEMENTS.md row 447). Said precisely "
                   + "because the first version of this key said they were tools the mac does not "
                   + "serve at all, which is false: it serves both. The reason they stay in that "
@@ -1661,7 +1661,7 @@ enum AssistContract {
             "note": "Three lists, deliberately. `all` is what the runner can execute; `local` is what the "
                   + "small model is SHOWN (the plan twins and remember_timetable are taken off, because "
                   + "the model never has to name a plan and dates it supplies are dates it may have "
-                  + "invented); `mcpOnly` is the nineteen offered to Claude Code on top of everything — six "
+                  + "invented); `mcpOnly` is the twenty offered to Claude Code on top of everything — six "
                   + "asking for judgement about meaning (the three curriculum tools and the three "
                   + "for the How I Teach page), two that get a whole section ready for the start of "
                   + "the year (a change a person should read in full, with a button of its own in the "

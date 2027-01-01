@@ -1,7 +1,7 @@
 import Foundation
 
 /// The twenty-three tools that exist, and the thirteen of them the local model
-/// is shown — plus the nineteen only an MCP client is offered (`mcpOnlyTools`),
+/// is shown — plus the twenty only an MCP client is offered (`mcpOnlyTools`),
 /// forty-two in all on that surface. (This said twenty-two, twelve and
 /// thirty-four until #610; the last two were already stale.)
 ///
@@ -216,6 +216,7 @@ extension AssistToolRunner {
         readTimetableTool,
         planSyncPageDatesTool,
         syncPageDatesTool,
+        rollOverSectionTool,
     ]
 
     /// Everything the MCP client may call: every tool that exists, plus the
@@ -656,6 +657,12 @@ extension AssistToolRunner {
         parameters: [
             "course": courseHelp,
             "section": sectionHelp,
+            "timetable": timetableHelp,
+            "block": blockHelp,
+            "pages": classesToDateHelp(taking: "date"),
+            "meetings": meetingNumbersHelp,
+            "firstDay": firstDayHelp,
+            "startYear": startYearHelp,
         ],
         required: ["course", "section"],
         readOnly: true,
@@ -677,6 +684,12 @@ extension AssistToolRunner {
         parameters: [
             "course": courseHelp,
             "section": sectionHelp,
+            "timetable": timetableHelp,
+            "block": blockHelp,
+            "pages": classesToDateHelp(taking: "date"),
+            "meetings": meetingNumbersHelp,
+            "firstDay": firstDayHelp,
+            "startYear": startYearHelp,
             // `website` IS on the schema and `rollover` is not, and the split
             // is deliberate. In the app the rollover is a fixed phrasing, so
             // the card supplies both keys and no model is involved. Over MCP
@@ -976,28 +989,87 @@ extension AssistToolRunner {
                    + "which lesson belongs on which day — that choice depends on what is in each lesson, and the tools "
                    + "cannot see that.",
         parameters: [
-            "timetable": AssistSchemaProperty(
-                kind: .string,
-                description: "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. "
-                           + "A Google Sheets link works if the sheet is shared so anyone with the link can view it."
-            ),
-            "block": AssistSchemaProperty(
-                kind: .string,
-                description: "The block or section letter the teacher is timetabled in, for example F."
-            ),
-            "firstDay": AssistSchemaProperty(
-                kind: .string,
-                description: "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs "
-                           + "all year, a section does not. Leave empty to use the whole block."
-            ),
-            "startYear": AssistSchemaProperty(
-                kind: .integer,
-                description: "The calendar year the school year starts in. Leave empty to work it out from "
-                           + "today's date."
-            ),
+            "timetable": timetableHelp,
+            "block": blockHelp,
+            "firstDay": firstDayHelp,
+            "startYear": startYearHelp,
         ],
         required: ["timetable", "block"],
         readOnly: true,
+        needsApproval: false
+    )
+
+    private static let timetableHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .string,
+        description: "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. "
+                   + "A Google Sheets link works if the sheet is shared so anyone with the link can view it."
+    )
+
+    private static let blockHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .string,
+        description: "The block or section letter the teacher is timetabled in, for example F."
+    )
+
+    private static let firstDayHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .string,
+        description: "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs "
+                   + "all year, a section does not. Leave empty to use the whole block."
+    )
+
+    private static let startYearHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .integer,
+        description: "The calendar year the school year starts in. Leave empty to work it out from "
+                   + "today's date."
+    )
+
+    private static let meetingNumbersHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .separatedList(separator: ","),
+        description: "Meeting numbers, one for each entry in `pages`, in the same order, separated by commas."
+    )
+
+    /// `thing` is what each class takes: a date on file, or a meeting.
+    private static func classesToDateHelp(taking thing: String) -> AssistSchemaProperty {
+        return AssistSchemaProperty(
+            kind: .separatedList(separator: ";"),
+            description: "Class page titles, in the order they are taught, separated by semicolons. Leave empty to "
+                       + "give the classes the \(thing)s in order, the first class the first \(thing)."
+        )
+    }
+
+    /// Classes ▸ Roll Over…, with the new year's timetable. Its plan is
+    /// `plan_re_date_classes`, which takes the same timetable.
+    private static let rollOverSectionTool: AssistToolDefinition = AssistToolDefinition(
+        name: "roll_over_section",
+        description: "Start a section again for a new year, after the teacher has copied the course from a prior one. "
+                   + "Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the "
+                   + "year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left "
+                   + "alone, because Plantoir dates those itself on every build. "
+                   + "Also cuts the section loose from last year's website so the next deploy makes a new one rather "
+                   + "than overwriting it. The course is backed up first, automatically. "
+                   + "\n\nAsk the teacher two things before calling this: what the first day of class is, and where their "
+                   + "timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. "
+                   + "\n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the "
+                   + "dates and structure before deciding what students see. Afterwards the section has to be deployed "
+                   + "once from Plantoir, where the teacher chooses what the new site is called.",
+        parameters: [
+            "course": courseHelp,
+            "section": sectionHelp,
+            "timetable": timetableHelp,
+            "block": blockHelp,
+            "pages": classesToDateHelp(taking: "meeting"),
+            "meetings": meetingNumbersHelp,
+            "firstDay": firstDayHelp,
+            "startYear": startYearHelp,
+            RollOverAddressWord.argument: AssistSchemaProperty(
+                kind: .string,
+                description: "Only after this tool has asked for it: the short word the teacher chose to tell the new "
+                           + "website's address from the old one, letters and digits, at most 12. Never choose it for them."
+            ),
+        ],
+        required: ["course", "section", "timetable", "block"],
+        readOnly: false,
+        // Backed up first and one step, like `re_date_classes`; only
+        // deploying waits for a button.
         needsApproval: false
     )
 
