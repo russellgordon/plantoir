@@ -500,8 +500,6 @@ and every case are in `contracts/shared-rules.json` → `quizCallouts`; the
 reasons are in [05](05-build-pipeline.md#self-check-quizzes-what-the-build-does-563-v180)
 and [06 → J](06-quartz-customizations.md#j-self-check-quizzes-563-v180).
 
-<a name="whether-students-see-a-page"></a>
-
 ## A page saved with a byte-order mark (#1247)
 
 Many Windows programs put three bytes, EF BB BF, in front of a UTF-8 file, and
@@ -525,6 +523,8 @@ Plantoir writes a page without the mark, and never rewrites one only to take it
 off. Changing the form of the curriculum connections, and replacing a How I
 Teach page's words, promise the rest of the page back byte for byte, and keep a
 mark that was there. Undo puts a page back as it was.
+
+<a name="whether-students-see-a-page"></a>
 
 ## Whether students see a page
 
