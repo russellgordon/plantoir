@@ -747,7 +747,7 @@ final class AssistWindowBindingTests: XCTestCase {
     ///
     /// **A must-fail row:** before #327 `re_date_classes` was planned and
     /// `add_curriculum_mentions` RAN, changing the page with no plan at all,
-    /// because the runner can run all thirty-two tools and nothing in the
+    /// because the runner can run all forty-four tools and nothing in the
     /// agent asked whether this model had been offered the one it named.
     func testAToolTheModelWasNotOfferedIsRefusedAndNothingRuns() async throws {
         let cases: [(tool: String, arguments: String)] = [

@@ -136,8 +136,8 @@ public sealed class AssistAgent
     /// Measured, not guessed. On five tools the routing was 27/27; on the
     /// shipped surface it fell to 31/45, and the failures were exactly the
     /// phrasings a teacher uses — "put up Unit 3, Day 2", "take Unit 4, Day 5
-    /// back down" both fell through to list_pages. There are 26 tools now, so
-    /// it would be worse again, and the definitions come to some 6,200 tokens
+    /// back down" both fell through to list_pages. There are 44 tools now, so
+    /// it would be worse again, and at 26 the definitions came to some 6,200 tokens
     /// that must be re-read at 21 tokens a second whenever the cache is cold.
     ///
     /// Both problems have the same cause and the same fix. Fewer tools is
@@ -148,7 +148,7 @@ public sealed class AssistAgent
     /// day to day. Everything else — rolling a course over, re-dating a term,
     /// making room in a unit, scheduling a deploy, curriculum matching — stays
     /// available to Claude Code, which drives the same server and has no
-    /// trouble with 26 tools. Nothing is removed; this narrows one client's
+    /// trouble with all 44. Nothing is removed; this narrows one client's
     /// view.
     /// </summary>
     internal static readonly HashSet<string> ForTheLocalModel = new(StringComparer.OrdinalIgnoreCase)

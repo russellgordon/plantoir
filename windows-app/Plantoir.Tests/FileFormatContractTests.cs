@@ -39,6 +39,36 @@ public sealed class FileFormatContractTests : IDisposable
         }
     }
 
+    // ---- A page's text -----------------------------------------------------
+
+    /// <summary>
+    /// <c>pageText.cases</c> (#1247): a page saved with a byte-order mark has
+    /// the settings and the words it has without one, by each way the app
+    /// reads a page: from its file, and from bytes it has read already.
+    /// </summary>
+    [Fact]
+    public void APageWithAByteOrderMarkReadsAsItDoesWithoutOne()
+    {
+        var cases = ContractLoader.LoadJson("file-formats.json")["pageText"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6, $"pageText.cases has shrunk to {cases.Count} cases");
+        Directory.CreateDirectory(_folder);
+        string path = Path.Combine(_folder, "Page.md");
+        foreach (var testCase in cases)
+        {
+            string name = testCase!["name"]!.ToString();
+            string page = testCase["page"]!.ToString();
+            byte[] bytes = [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(page)];
+            File.WriteAllBytes(path, bytes);
+            string fromTheBytesAlone = System.Text.Encoding.UTF8.GetString(PageToRewrite.WithoutAByteOrderMark(bytes));
+            foreach (string? text in new[] { File.ReadAllText(path), PageToRewrite.TextOf(bytes), fromTheBytesAlone })
+            {
+                Assert.True(string.Equals(page, text, StringComparison.Ordinal), name);
+                Assert.True((bool)testCase["visible"]! == !PageFrontmatter.IsDraft(text!, 1), name);
+                Assert.Equal(testCase["title"]?.ToString(), PageFrontmatter.StoredText(text!, "title"));
+            }
+        }
+    }
+
     // ---- The three answers the wizard has to write down -------------------
 
     /// <summary>

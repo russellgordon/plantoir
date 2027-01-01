@@ -131,6 +131,35 @@ final class FileFormatsContractTests: XCTestCase {
         }
     }
 
+    /// `pageText.cases` (#1247): a page saved with a byte-order mark has the
+    /// settings and the words it has without one, by both ways the app reads
+    /// a page: from its file, and from bytes it has read already.
+    func testAPageWithAByteOrderMarkReadsAsItDoesWithoutOne() throws {
+        let section: [String: Any] = try FileFormatsContractTests.section("pageText")
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 6, "contracts/file-formats.json → pageText.cases has shrunk")
+        let pageURL: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("byte-order-mark-\(UUID().uuidString).md")
+        defer { try? FileManager.default.removeItem(at: pageURL) }
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let page: String = try XCTUnwrap(testCase["page"] as? String)
+            let bytes: Data = Data([0xEF, 0xBB, 0xBF]) + Data(page.utf8)
+            try bytes.write(to: pageURL)
+            let fromTheFile: String = try String(contentsOf: pageURL, encoding: .utf8)
+            let fromTheBytes: String = try XCTUnwrap(SectionAdder.text(of: bytes), name)
+            for text in [fromTheFile, fromTheBytes] {
+                XCTAssertEqual(Data(text.utf8), Data(page.utf8), name)
+                XCTAssertEqual(
+                    AssistPageVisibility.publishes(in: text, forSection: 1), testCase["visible"] as? Bool, name
+                )
+                XCTAssertEqual(
+                    PageFrontmatter.rawValue(forKey: "title", in: text), testCase["title"] as? String, name
+                )
+            }
+        }
+    }
+
     /// The writing rules, run as data rather than restated here.
     ///
     /// This test used to assert the OPPOSITE — that a page written as `draft:`

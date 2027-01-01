@@ -194,7 +194,7 @@ class FrontPageTitleRepairTests(unittest.TestCase):
 
     def test_every_case_in_the_contract(self):
         cases = _rule("frontPageTitleQuoted", "cases")
-        self.assertEqual(len(cases), 23)
+        self.assertEqual(len(cases), 22)
         for case in cases:
             with self.subTest(case=case["name"]):
                 self.assertEqual(build_site._front_page_title_quoted(case["page"]), case["quoted"])

@@ -697,6 +697,20 @@
       ]
     }
   },
+  "pageText": {
+    "why": "#1247. Many Windows programs save UTF-8 with a byte-order mark (EF BB BF) in front, and an outside assistant did it to a teacher's page. Kept as a character, the mark stands before the opening ---, so the settings are not found: the build showed them as words on the page, and published a page marked draft: true. Repaired silently: no message, no folder problem.",
+    "reading": "A page is UTF-8. One byte-order mark (EF BB BF) at the very start is not part of its text, so a page means the same with it and without it: the same settings, the same words, for the build (page_visibility.PAGE_ENCODING), the apps, and the assistants' tools. A mark anywhere else is the teacher's own character.",
+    "writing": "Plantoir never puts a mark on a page. A page it rewrites is written as UTF-8 without one, so the mark goes the first time something else on the page is changed; a page is never rewritten only to take the mark off. Two writers promise every other byte of the teacher's page back and so leave its mark where it was: the curriculum connections' rewrite (shared-rules.json -> curriculumRules.connectionForms.rewrite.rule) and a replaced How I Teach page's settings (shared-rules.json -> howITeachPage.tools.replacingKeepsTheirFrontmatter). Undo puts a page back as it was, its mark included.",
+    "casesHow": "`page` is written to a file after the bytes EF BB BF (never inside the string here: a JSON reader may drop it there) and read back the way the app or the build reads a page. `visible` is for section 1, and `text` in the build is the page below its settings.",
+    "cases": [
+      { "name": "hidden in the old spelling", "page": "---\ntitle: Answers\ndraft: true\n---\n\nThe answers.\n", "visible": false, "title": "Answers", "text": "The answers." },
+      { "name": "hidden", "page": "---\ntitle: Answers\npublish: false\n---\n\nThe answers.\n", "visible": false, "title": "Answers", "text": "The answers." },
+      { "name": "hidden from section 1 only", "page": "---\ntitle: Answers\npublishForSection1: false\npublishForSection2: true\n---\n\nThe answers.\n", "visible": false, "title": "Answers", "text": "The answers." },
+      { "name": "shown", "page": "---\ntitle: Linear Relations\ndraft: false\n---\n\nA straight line.\n", "visible": true, "title": "Linear Relations", "text": "A straight line." },
+      { "name": "Windows line ends", "page": "---\r\ntitle: Answers\r\ndraft: true\r\n---\r\n\r\nThe answers.\r\n", "visible": false, "title": "Answers", "text": "The answers." },
+      { "name": "no settings at all", "page": "The words.\n", "visible": true, "title": null, "text": "The words." }
+    ]
+  },
   "pageVisibility": {
     "keys": {
       "courseLevelPage": {
