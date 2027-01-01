@@ -1,7 +1,7 @@
 // window: a still or a short silent video of ONE window, by its handle, on
 // Windows 10 version 2004 or later. Nothing else on the screen can come into the picture:
 // the only thing it can ask Windows for is a window, and the desktop, the
-// taskbar and a part of a window are refused.
+// taskbar, a minimised window and a part of a window are refused.
 //
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
@@ -106,6 +106,8 @@ public static class OneWindow
 
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint which);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int room);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int room);
@@ -119,9 +121,6 @@ public static class OneWindow
     private const int ExtendedFrame = 9;      // DWMWA_EXTENDED_FRAME_BOUNDS
     private const int Cloaked = 14;           // DWMWA_CLOAKED
 
-    /// <summary>Windows' own windows that stand for the whole screen or its edge: the desktop, its wallpaper and the taskbars.</summary>
-    private static readonly string[] TheScreenItself = { "#32769", "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
-
     /// <summary>Every place and size in real pixels, whatever the display's scale. Before anything else is asked.</summary>
     public static void UseRealPixels()
     {
@@ -133,16 +132,26 @@ public static class OneWindow
     public static void MustBe(IntPtr window)
     {
         if (!IsWindow(window)) throw new Refused("There is no window with the handle " + window.ToInt64() + ".");
-        if (IsTheScreenItself(window)) throw new Refused("The handle " + window.ToInt64() + " is the desktop or the taskbar, not an app's window.");
+        if (IsWindowsOwn(window)) throw new Refused("The handle " + window.ToInt64() + " is the desktop, the taskbar or another part of Windows, not an app's window.");
         if (RootOf(window) != window) throw new Refused("The handle " + window.ToInt64() + " is a part of a window, not a window.");
         if (!IsShowing(window)) throw new Refused("The window " + window.ToInt64() + " is not showing.");
+        // To Windows a minimised window still counts as showing, and a press lands on what is left of it.
+        if (IsIconic(window)) throw new Refused("The window " + window.ToInt64() + " is minimised. Bring it back first. Nothing was done.");
     }
 
-    private static bool IsTheScreenItself(IntPtr window)
+    /// <summary>
+    /// The desktop ("#32769"), and every window of the program that draws the
+    /// wallpaper: its icons, the taskbars, Task View and Alt+Tab, which show
+    /// other apps' windows and file names. That program is File Explorer too,
+    /// whose folder windows ("CabinetWClass") are an app's like any other.
+    /// </summary>
+    private static bool IsWindowsOwn(IntPtr window)
     {
         var name = new StringBuilder(256);
         GetClassName(window, name, name.Capacity);
-        return Array.IndexOf(TheScreenItself, name.ToString()) >= 0;
+        if (name.ToString() == "#32769") return true;
+        IntPtr wallpaper = GetShellWindow();
+        return wallpaper != IntPtr.Zero && ProcessOf(window) == ProcessOf(wallpaper) && name.ToString() != "CabinetWClass";
     }
 
     public static IntPtr RootOf(IntPtr window) { return GetAncestor(window, Root); }
@@ -169,6 +178,13 @@ public static class OneWindow
         return process;
     }
 
+    /// <summary>The name of the program a window belongs to. Never its title: a title can hold a person's name.</summary>
+    public static string AppOf(IntPtr window)
+    {
+        try { using (Process process = Process.GetProcessById((int)ProcessOf(window))) return process.ProcessName; }
+        catch (ArgumentException) { return "another program"; }
+    }
+
     /// <summary>Every window on the screen, the one in front first.</summary>
     public static List<IntPtr> FrontToBack()
     {
@@ -184,7 +200,7 @@ public static class OneWindow
         int listed = 0;
         foreach (IntPtr window in FrontToBack())
         {
-            if (ProcessOf(window) != process || !IsShowing(window) || IsTheScreenItself(window)) continue;
+            if (ProcessOf(window) != process || !IsShowing(window) || IsWindowsOwn(window)) continue;
             Edges edges = FrameOf(window);
             if (edges.Right <= edges.Left || edges.Bottom <= edges.Top) continue;
             var title = new StringBuilder(512);
@@ -329,7 +345,7 @@ public sealed class WindowFrames : IDisposable
     {
         session.StartCapture();
         if (await Task.WhenAny(first.Task, Task.Delay(TimeSpan.FromSeconds(3))) != first.Task)
-            throw new Refused("The window sent no picture in 3 seconds. A minimised window sends none.");
+            throw new Refused("The window sent no picture in 3 seconds.");
     }
 
     private Direct3D11CaptureFrame Newest()
@@ -378,7 +394,7 @@ public static class Recording
 
     public static async Task<int> Make(string path, double seconds, IntPtr window)
     {
-        if (seconds <= 0 || seconds > 120) throw new Refused("A video is from 1 to 120 seconds long.");
+        if (seconds < 1 || seconds > 120) throw new Refused("A video is from 1 to 120 seconds long.");
         int count = Math.Max(1, (int)Math.Round(seconds * PicturesASecond));
         string wrong = null;
         StorageFile file = null;
@@ -396,7 +412,7 @@ public static class Recording
         catch (Exception error) { wrong = error.Message; }
         if (wrong == null)
         {
-            Console.WriteLine("done");
+            Console.WriteLine("done, a window of " + OneWindow.AppOf(window));
             return 0;
         }
         if (file != null)
@@ -410,7 +426,7 @@ public static class Recording
     private static async Task<StorageFile> NewFile(string path)
     {
         string whole = Path.GetFullPath(path);
-        if (File.Exists(whole)) throw new Refused("There is already a file " + whole + ". Give each take a new name.");
+        Program.MustBeNew(whole);
         StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(whole));
         return await folder.CreateFileAsync(Path.GetFileName(whole), CreationCollisionOption.FailIfExists);
     }
@@ -519,6 +535,10 @@ public static class FinishedVideo
     /// <summary>Its length and size, six of its frames side by side, and its last frame whole beside them as frames-last.png.</summary>
     public static async Task<int> Look(string video, string picture)
     {
+        string whole = Path.GetFullPath(picture);
+        string wholeLast = Path.Combine(Path.GetDirectoryName(whole), Path.GetFileNameWithoutExtension(whole) + "-last.png");
+        Program.MustBeNew(whole);
+        Program.MustBeNew(wholeLast);
         StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(video));
         MediaClip clip = await MediaClip.CreateFromFileAsync(file);
         VideoEncodingProperties properties = clip.GetVideoEncodingProperties();
@@ -530,7 +550,6 @@ public static class FinishedVideo
         film.Clips.Add(clip);
         double last = Math.Max(0, seconds - 1.0 / 30);
         double[] times = { Math.Min(1, seconds / 10), seconds * 0.25, seconds * 0.45, seconds * 0.65, seconds * 0.85, last };
-        string whole = Path.GetFullPath(picture);
         using (var row = new System.Drawing.Bitmap(width / 2 * times.Length, height / 2))
         using (var drawing = System.Drawing.Graphics.FromImage(row))
         {
@@ -542,7 +561,7 @@ public static class FinishedVideo
                 {
                     drawing.DrawImage(frame, i * (width / 2), 0, width / 2, height / 2);
                     if (i == times.Length - 1)
-                        frame.Save(Path.Combine(Path.GetDirectoryName(whole), Path.GetFileNameWithoutExtension(whole) + "-last.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        frame.Save(wholeLast, System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
             row.Save(whole, System.Drawing.Imaging.ImageFormat.Png);
@@ -585,13 +604,23 @@ public static class Program
     private static IntPtr Handle(string text) { return new IntPtr(long.Parse(text, CultureInfo.InvariantCulture)); }
     private static int Whole(string text) { return int.Parse(text, CultureInfo.InvariantCulture); }
 
+    public static void MustBeNew(string file)
+    {
+        if (File.Exists(file)) throw new Refused("There is already a file " + file + ". Give each picture and each video a new name.");
+    }
+
     private static async Task<int> Still(string path, IntPtr window)
     {
         string whole = Path.GetFullPath(path);
-        if (File.Exists(whole)) throw new Refused("There is already a file " + whole + ". Give each picture a new name.");
+        MustBeNew(whole);
         using (var frames = new WindowFrames(window, false))
         {
             await frames.Start();
+            // A place to click is read off this picture: it must be as big as the window the click is measured in.
+            OneWindow.Edges edges = OneWindow.FrameOf(window);
+            if (edges.Right - edges.Left != frames.Width || edges.Bottom - edges.Top != frames.Height)
+                throw new Refused("The picture is " + frames.Width + " by " + frames.Height + " and the window is " + (edges.Right - edges.Left) + " by " +
+                                  (edges.Bottom - edges.Top) + ". Make the window smaller than the screen and take it again.");
             using (SoftwareBitmap picture = frames.Still())
             using (var stream = new InMemoryRandomAccessStream())
             {
@@ -599,7 +628,7 @@ public static class Program
                 encoder.SetSoftwareBitmap(picture);
                 await encoder.FlushAsync();
                 File.WriteAllBytes(whole, await BytesOf(stream));
-                Console.WriteLine("size " + picture.PixelWidth + " by " + picture.PixelHeight);
+                Console.WriteLine("size " + picture.PixelWidth + " by " + picture.PixelHeight + ", a window of " + OneWindow.AppOf(window));
             }
         }
         return 0;

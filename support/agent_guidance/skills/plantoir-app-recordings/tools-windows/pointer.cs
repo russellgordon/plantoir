@@ -26,15 +26,17 @@ public static class Pointer
 
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Place place);
     [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(Place place, uint otherwise);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Place place);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int which);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
 
-    private const uint Move = 0x0001, Down = 0x0002, Up = 0x0004, WholeDesktop = 0x4000, Absolute = 0x8000;
+    private const uint Move = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, RightDown = 0x0008, RightUp = 0x0010, WholeDesktop = 0x4000, Absolute = 0x8000;
 
     public static int Click(IntPtr window, int x, int y)
     {
         OneWindow.MustBe(window);
+        Rights.MustReach(window);
         OneWindow.Edges frame = OneWindow.FrameOf(window);
         if (x < 0 || y < 0 || x >= frame.Right - frame.Left || y >= frame.Bottom - frame.Top)
             throw new Refused("The place " + x + ", " + y + " is not in the window, which is " +
@@ -46,10 +48,12 @@ public static class Pointer
         Thread.Sleep(120);
         // Asked again with the pointer there: something may have come up on the way.
         MustBeAt(window, target);
+        // A mouse set for the left hand has its buttons the other way round, and so has a press that is sent.
+        bool isLeftHanded = GetSystemMetrics(23) != 0;   // SM_SWAPBUTTON
         // The place goes with the press and with the release, so a nudge of the mouse cannot move either.
-        Send(target, Down);
+        Send(target, isLeftHanded ? RightDown : LeftDown);
         try { Thread.Sleep(90); }
-        finally { Send(target, Up); }
+        finally { Send(target, isLeftHanded ? RightUp : LeftUp); }
         Console.WriteLine("clicked");
         return 0;
     }
@@ -57,6 +61,9 @@ public static class Pointer
     /// <summary>That window, and no other, would get a click at the place.</summary>
     private static void MustBeAt(IntPtr window, Place place)
     {
+        OneWindow.MustBe(window);
+        if (MonitorFromPoint(place, 0) == IntPtr.Zero)
+            throw new Refused("That place is off the screen. Move the window so that all of it shows. Nothing was pressed.");
         if (!IsWindowEnabled(window))
             throw new Refused("The window " + window.ToInt64() + " is waiting for another window of its app. Nothing was pressed.");
         IntPtr there = OneWindow.RootOf(WindowFromPoint(place));
@@ -72,13 +79,9 @@ public static class Pointer
         }
     }
 
-    /// <summary>Names the program, never the other window's title: a title can hold a person's name.</summary>
     private static string InTheWay(IntPtr other)
     {
-        string program = "another program";
-        try { using (Process process = Process.GetProcessById((int)OneWindow.ProcessOf(other))) program = process.ProcessName; }
-        catch (ArgumentException) { }
-        return "Another window, " + other.ToInt64() + " of " + program + ", is at that place. Nothing was pressed.";
+        return "Another window, " + other.ToInt64() + " of " + OneWindow.AppOf(other) + ", is at that place. Nothing was pressed.";
     }
 
     /// <summary>About a third of a second, so viewers can follow it.</summary>
@@ -106,5 +109,57 @@ public static class Pointer
         input.Mouse.Flags = Move | Absolute | WholeDesktop | button;
         if (SendInput(1, new[] { input }, Marshal.SizeOf(typeof(Input))) != 1)
             throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+}
+
+/// <summary>
+/// Windows throws away a press sent to an app that runs with more rights than
+/// the sender, as one started as administrator does, and says nothing of it.
+/// So it is asked first.
+/// </summary>
+public static class Rights
+{
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(IntPtr token, int what, IntPtr into, int room, out int size);
+    [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthorityCount(IntPtr name);
+    [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthority(IntPtr name, uint part);
+
+    private const uint AskOnly = 0x1000, Query = 0x0008;   // PROCESS_QUERY_LIMITED_INFORMATION, TOKEN_QUERY
+    private const int IntegrityLevel = 25;                 // TokenIntegrityLevel
+    private const int NotTold = int.MaxValue;              // higher than any: what cannot be told is not pressed
+
+    public static void MustReach(IntPtr window)
+    {
+        int ours;
+        using (Process self = Process.GetCurrentProcess()) ours = LevelOf((uint)self.Id);
+        int theirs = LevelOf(OneWindow.ProcessOf(window));
+        if (theirs == NotTold || theirs > ours)
+            throw new Refused("The app of the window " + window.ToInt64() + " is running as administrator, or Windows will not say. Nothing was pressed.");
+    }
+
+    private static int LevelOf(uint process)
+    {
+        IntPtr opened = OpenProcess(AskOnly, false, process), token = IntPtr.Zero, label = IntPtr.Zero;
+        if (opened == IntPtr.Zero) return NotTold;
+        try
+        {
+            if (!OpenProcessToken(opened, Query, out token)) return NotTold;
+            int size;
+            GetTokenInformation(token, IntegrityLevel, IntPtr.Zero, 0, out size);
+            label = Marshal.AllocHGlobal(size);
+            if (!GetTokenInformation(token, IntegrityLevel, label, size, out size)) return NotTold;
+            // The level is the last number of the name the label begins with.
+            IntPtr name = Marshal.ReadIntPtr(label);
+            uint parts = Marshal.ReadByte(GetSidSubAuthorityCount(name));
+            return Marshal.ReadInt32(GetSidSubAuthority(name, parts - 1));
+        }
+        finally
+        {
+            if (label != IntPtr.Zero) Marshal.FreeHGlobal(label);
+            if (token != IntPtr.Zero) CloseHandle(token);
+            CloseHandle(opened);
+        }
     }
 }
