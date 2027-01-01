@@ -24,6 +24,7 @@ Run with:
 
     python3 scripts/test_quartz_additions_wiring.py
 """
+import os
 import shutil
 import tempfile
 import unittest
@@ -495,6 +496,12 @@ class WiringTests(unittest.TestCase):
             script.write_text(moved, encoding="utf-8")
             build_site._wire_print_theme(script)
             self.assertEqual(script.read_text(encoding="utf-8"), moved)
+            # Quartz's own file, where it is: the image, or a builder set up by hand.
+            own = Path(os.environ.get("PLANTOIR_QUARTZ_DIR") or "/opt/quartz") / "quartz/components/scripts/darkmode.inline.ts"
+            if own.is_file():
+                shutil.copyfile(own, script)
+                build_site._wire_print_theme(script)
+                self.assertEqual(script.read_text(encoding="utf-8").count(build_site.PRINT_THEME_MARKER), 1)
 
     def test_a_moved_anchor_is_left_alone(self):
         changed = CONFIG.replace("Plugin.SyntaxHighlighting(", "Plugin.Highlighting(")

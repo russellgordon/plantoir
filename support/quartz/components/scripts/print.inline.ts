@@ -83,6 +83,7 @@ const CURRICULUM = "data-plantoir-curriculum"
 // Where the build says a Curriculum connection ends (#1070).
 const CURRICULUM_END = "[data-plantoir-curriculum-end]"
 const FROM_DARK = "plantoir-printing-from-dark"
+const DRAWN_DARK = "plantoir-drawn-dark"
 // The contract's order (printablePages.modes.list): the menu's order too.
 const MODES: Mode[] = ["questionsOnly", "answersOnly", "withAnswersAtTheEnd"]
 const PAPERS: Paper[] = ["portrait", "landscape"]
@@ -1879,6 +1880,9 @@ async function printHandout(mode: Mode, paper: Paper, box: HTMLElement, settings
 // diagrams cannot be drawn again in time, and drawn while it prints their words
 // are measured wrongly and cut off (#577), so the stylesheet inverts them
 // (review S5). Nobody is told of a change of theme: a diagram would answer it.
+// A diagram not drawn yet, on a slow line, may be drawn in the print: light, so
+// it is not inverted, and it is drawn again for the dark page afterwards.
+let notDrawnYet = false
 function darkPageForPaper() {
   const html = document.documentElement
   if (busy || html.getAttribute("saved-theme") !== "dark") {
@@ -1889,7 +1893,14 @@ function darkPageForPaper() {
   // shapes; flipping only the page's colours left light words on light
   // shapes (measured in Chrome).
   const page = getComputedStyle(html)
+  notDrawnYet = false
   for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
+    const drawing = diagram.querySelector("code.mermaid > svg")
+    if (!drawing) {
+      notDrawnYet = true
+      continue
+    }
+    drawing.classList.add(DRAWN_DARK)
     for (const name of DIAGRAM_COLOURS) {
       ;(diagram as HTMLElement).style.setProperty(name, page.getPropertyValue(name))
     }
@@ -1904,12 +1915,17 @@ function darkPageBack() {
     return
   }
   for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
+    diagram.querySelector("code.mermaid > svg")?.classList.remove(DRAWN_DARK)
     for (const name of DIAGRAM_COLOURS) {
       ;(diagram as HTMLElement).style.removeProperty(name)
     }
   }
   html.classList.remove(FROM_DARK)
   html.setAttribute("saved-theme", "dark")
+  if (notDrawnYet) {
+    notDrawnYet = false
+    document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: "dark" } }))
+  }
 }
 
 window.addEventListener("beforeprint", darkPageForPaper)

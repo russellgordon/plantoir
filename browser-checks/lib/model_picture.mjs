@@ -86,6 +86,23 @@ export function hasInk({ width, height, channels, pixels }, part) {
   return false
 }
 
+// How far apart the lightest and the darkest pixel of a part are, as the
+// contrast of two colours is counted: 1 is none, 21 is black on white.
+export function furthestApart({ width, height, channels, pixels }, part) {
+  const linear = (value) => (value <= 10.31 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4)
+  let darkest = 1
+  let lightest = 0
+  for (let y = Math.max(0, Math.floor(part.top)); y < Math.min(height, Math.ceil(part.bottom)); y += 1) {
+    for (let x = Math.max(0, Math.floor(part.left)); x < Math.min(width, Math.ceil(part.right)); x += 1) {
+      const here = (y * width + x) * channels
+      const light = 0.2126 * linear(pixels[here]) + 0.7152 * linear(pixels[here + 1]) + 0.0722 * linear(pixels[here + 2])
+      darkest = Math.min(darkest, light)
+      lightest = Math.max(lightest, light)
+    }
+  }
+  return lightest < darkest ? 1 : (lightest + 0.05) / (darkest + 0.05)
+}
+
 // The model in a screenshot of its canvas: how wide and tall it is, and how
 // far its middle is from the canvas's (right and down are above 0); null
 // when nothing of it is in the picture.

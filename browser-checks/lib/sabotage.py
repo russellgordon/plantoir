@@ -535,7 +535,7 @@ def handout_diagram_words(site: Path) -> str:
 
 
 def handout_diagram_dark(site: Path) -> str:
-    add_style(site, "Handout", "@media print { html.plantoir-printing-from-dark code.mermaid p { color: #000 !important; } }")
+    add_style(site, "Handout", "@media print { html.plantoir-printing-from-dark:not(#a) code.mermaid p { color: #000 !important; } }")
     return "a dark diagram's words printed from black"
 
 
@@ -564,6 +564,12 @@ def print_theme_taken(site: Path) -> str:
                "  document.documentElement.setAttribute('saved-theme', theme); localStorage.setItem('theme', theme)\n"
                "  document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } })) })\n")
     return "a print taken for the visitor's own choice of light or dark"
+
+
+def diagram_words_merely_inverted(site: Path) -> str:
+    add_style(site, "Every Diagram", "@media print { html:not(#a):not(#b) svg.plantoir-drawn-dark :is(text, tspan, foreignObject *) "
+              "{ fill: #d4d4d4 !important; stroke: none !important; color: #d4d4d4 !important; text-shadow: none !important; } }")
+    return "a dark diagram's words in the page's own colour, inverted with the rest"
 
 
 def handout_words_late(site: Path) -> str:
@@ -967,6 +973,7 @@ DOERS = {
     "handout words blank": handout_words_blank,
     "handout words early": handout_words_early,
     "print theme taken": print_theme_taken,
+    "diagram words merely inverted": diagram_words_merely_inverted,
     "handout words late": handout_words_late,
     "handout words by link early": handout_words_by_link_early,
     "print diagram words": print_diagram_words,

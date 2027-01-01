@@ -939,9 +939,21 @@ the screen's zoom and lay them out without it, so at 125% or 200% the words were
 off ("Read the q"), and a dark page's diagram, drawn light and then inverted, came
 out black. `build_site._wire_print_theme` makes that script answer nothing between
 `beforeprint` and `afterprint`, nor when the computer is as it was all along. So no
-diagram is ever drawn during a print. `window.print()` from a script showed none of
+diagram is ever drawn again during a print. One first drawn in the middle of it, on a
+slow line, is drawn light and so not inverted, and is drawn again for the dark page
+at `afterprint`. `window.print()` from a script showed none of
 this in Edge: try the real keys, or headless Chrome's `Page.printToPDF` with
 `--force-dark-mode --force-device-scale-factor=2`. Row `print theme`.
+
+**Inverted, not drawn light, and its words given an edge.** Inverting keeps two
+colours as far apart as they were, and Mermaid's dark drawing has words that cannot
+be told from what is behind them: in a box the teacher coloured, a journey, a Git
+branch, a finished bar of a Gantt chart, an entity-relationship line. Drawing it
+light for the paper would need a second drawing kept ready of every diagram on a dark
+page, and is no better: the light drawing loses other words (a timeline's second
+section, most of a mind map). So on paper from a dark page every word of a diagram is
+black with a white edge, which reads on any colour, with nothing measured. Row
+`diagram words from dark` reads the picture of one diagram of each kind.
 
 **Safari limit, measured:** Safari lays a printed page out at the WINDOW's
 width (`innerWidth` 1512 while printing from a 1512 px window) and shrinks it
@@ -994,9 +1006,9 @@ a flowchart's arrows grey on black: the drawing is printed
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
 of the code font, left of its middle, in Chrome and WebKit, with the image's
-fonts or any others. They now keep the type they were measured in, and under ⌘P
-from a dark page their own colour too: their black was turned to white on light
-boxes. The rendered check's rows `handout diagram` (⌘P) and `print` (the
+fonts or any others. They now keep the type they were measured in; under ⌘P
+from a dark page their black was turned to white on light boxes, so they are
+white there, with a black edge, before they are inverted (#1261). The rendered check's rows `handout diagram` (⌘P) and `print` (the
 handout) measure them.
 
 Quartz draws an `<hr>` under every article, above the footer. ⌘P on a printable
@@ -5311,7 +5323,7 @@ browsers, on the deployed sites (#597)").
 |---|---|
 | `browser-checks/rendered_features.mjs` | the checker: `--site <folder>` serves a built site itself, `--base <url/> --host <name>` reads a deployed one; `--expect-red <sabotage>\|all` proves the rows see |
 | `browser-checks/rendered_rows.json` | the rows, what each passes on, the sabotages and what each may turn red, `thirdPartyHostsToday`, the expected console lines per host, `refusedByDesign`. Data both platforms run |
-| `browser-checks/fixtures/rendered/` | sixteen Markdown pages (Diagrams, Graphs, Plots, Python, Swift, Quiz, Quiz Diagrams, Quiz Last, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation, Music) |
+| `browser-checks/fixtures/rendered/` | nineteen Markdown pages (Diagrams, Every Diagram, Graphs, Plots, Python, Swift, Quiz, Quiz Diagrams, Quiz Last, Tasks, Sketch, Embeds, Handout, Wrapped Text, Anchor, Simulation, Music, Models, Circuit) |
 | `browser-checks/lib/plant_rendered.py` | plants them as `Rendered Check/` in a course, makes the sketch, PDF and picture they show (recipes, not binaries), shares the folder; `remove` takes it all out again |
 | `browser-checks/lib/site_server.mjs` | serves a folder as the hosts do: addresses without `.html`, every response with the headers the site's own `_headers` gives its path (read as Netlify reads it, the path lower-cased), on `[::1]` (GeoGebra's rule, Q) |
 | `browser-checks/lib/refused_by_design.mjs` | tells a refusal the policy makes on purpose (Netlify's badge, refused in the srcdoc frame its appended loader builds) from the site's own script refused; `test_refused_by_design.mjs` beside it |
@@ -5327,7 +5339,8 @@ diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
 page and a dark one), print theme (#1261: a print leaves a
-page's light or dark look as it was), handout words (#577: the faces of a printable page are there
+page's light or dark look as it was), diagram words from dark (#1261: one diagram of
+each kind, every word readable on paper), handout words (#577: the faces of a printable page are there
 as a print begins, and every word has ink before they come), handout words by link
 (the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
