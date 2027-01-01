@@ -192,7 +192,7 @@ final class RollOverCustomDomainTests: XCTestCase {
         let made: AssistFixture.Made = try made()
         let before: Data = try Data(contentsOf: made.course.configFileURL)
         var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(
-            forSection: 1, in: made.course, today: CalendarDay.today()
+            forSection: 1, in: made.course, today: AssistFixture.pinnedDay
         )
         XCTAssertFalse(choice.goesOn)
         choice.answer = .keepTheSameWebsite
@@ -314,7 +314,7 @@ final class RollOverCustomDomainTests: XCTestCase {
     /// Started in February, rolled over in September: the Cloudflare name is
     /// from this calendar year.
     func testAnAssistantIsRefusedWhenTheCloudflareNameIsFromThisYear() async throws {
-        let year: Int = CalendarDay.today().year
+        let year: Int = AssistFixture.pinnedDay.year
         for surface in [AssistToolRunner.Surface.local, AssistToolRunner.Surface.mcp] {
             for alone in [true, false] {
                 rollovers.freshList()
@@ -334,7 +334,7 @@ final class RollOverCustomDomainTests: XCTestCase {
                     named: "ics3u-s1-\(year)-lastname", file: "section1.json", in: made.course
                 )
                 XCTAssertEqual(
-                    RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()),
+                    RollOverFromTheMenu.website(forSection: 1, in: made.course, today: AssistFixture.pinnedDay),
                     .asked
                 )
                 let before: [String] = try everything(made)
