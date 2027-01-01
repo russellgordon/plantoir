@@ -629,10 +629,22 @@ public class ProblemsTabUiTests
         Assert.True(Retry.WhileFalse(() => PicturesMissingDialogUiTests.ClipboardText() == Copied(3), DrivenApp.LongEnough).Result,
                     $"Edit ▸ Copy copied \"{PicturesMissingDialogUiTests.ClipboardText()}\"");
 
-        // Sorting takes the rows out and puts them back: the chosen one stays chosen, though another is now first.
-        app.Find("problemsSort-Page", "Page's header").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted ascending", DrivenApp.LongEnough).Result);
-        Assert.True(Explains(3), $"sorting changed the chosen row: {string.Join(" / ", Explained())}");
+        // Sorting takes the rows out and puts them back: the chosen one stays chosen, in its old place
+        // (ascending) and in a new one (descending). The keyboard is on the header, as a teacher's press leaves it.
+        foreach (string direction in new[] { "ascending", "descending" })
+        {
+            var header = app.Find("problemsSort-Page", "Page's header").AsButton();
+            header.Focus();
+            header.Invoke();
+            Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted " + direction, DrivenApp.LongEnough).Result,
+                        $"the Page column was never sorted {direction}");
+            Assert.True(Explains(3), $"sorting ({direction}) changed the chosen row: {string.Join(" / ", Explained())}");
+        }
+        double TopOf(int lesson) => app.Find("problemRow-pageSettingsUnreadable|" + PlaceOf(lesson), $"row {lesson}").BoundingRectangle.Top;
+        Assert.True(Retry.WhileFalse(() => TopOf(3) < TopOf(1), DrivenApp.LongEnough).Result, "sorting descending did not move the third row above the first");
+        // The explanation could be left over from a row no longer chosen; Copy is greyed unless one is.
+        Assert.True(MenuBar.Open(app, "Edit", "editCopy")["editCopy"].IsEnabled, "after sorting, Edit ▸ Copy is greyed: no row is chosen");
+        MenuBar.Close(app);
     }
 
     /// <summary>
