@@ -7632,12 +7632,18 @@ const asked: WeakMap<HTMLElement, number> = new WeakMap()
 let times = 0
 let turn: Promise<void> = Promise.resolve()
 document.addEventListener("nav", async () => {
+  // Set as a link inside the site is followed from this page.
+  let left = false
+  window.addCleanup(() => {
+    left = true
+  })
 """),
     ("""  await renderMermaid()
   document.addEventListener("themechange", renderMermaid)
   window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
 """, """  // Each in the look the page had when it was asked for.
   function drawDiagrams(wanted: HTMLElement[]): Promise<void> {
+    if (left) return Promise.resolve()
     const look: Look = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
     times += 1
     const mine = times
@@ -7647,7 +7653,7 @@ document.addEventListener("nav", async () => {
       takeFromPaper(node)
     }
     const drawn = turn.then(async () => {
-      const still = wanted.filter((node) => node.isConnected && asked.get(node) === mine)
+      const still = left ? [] : wanted.filter((node) => asked.get(node) === mine)
       if (still.length === 0) return
       try {
         if (look === "dark") {
@@ -7657,6 +7663,9 @@ document.addEventListener("nav", async () => {
           keepForPaper(still)
         }
         await drawIn(look, still)
+      } catch (error) {
+        // What a drawing stood in goes with the page that is left.
+        if (!left) throw error
       } finally {
         finishDrawings(still)
         for (const node of still) {
@@ -7673,6 +7682,8 @@ document.addEventListener("nav", async () => {
   window.addCleanup(() => delete (window as any).plantoirDrawDiagrams)
 
   await renderMermaid()
+  // What follows is for the page's own diagrams, and may find none of them.
+  if (left) return
   document.addEventListener("themechange", renderMermaid)
   window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
 """),
