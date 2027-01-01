@@ -71,5 +71,8 @@ Plantoir holds the course, as it does for any session opened from Plantoir. [Rev
 - **A button is greyed and the others are not.** That assistant was not found on this {{machine}}. Hold the pointer over the button to read why. To have Plantoir set it up, choose {{menu:reviseWithSetUpAnAssistant}}.
 - **The buttons cannot be pressed.** They need at least one ticked row for a problem the section still has. A row that says the problem is fixed in the source does not count.
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
+{{windows}}
+- **Codex says it cannot read or change your pages.** This happens in the session where Codex asked you to set up protection for your files. End that session, then press the button again. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+{{/windows}}
 - **An alert says the assistant did not open.** Plantoir could not start the session. If the assistant was updated or moved recently, quitting Plantoir and opening it again may be enough.
 - **A row is still there afterwards.** Preview the section again. Most rows are checked only then. A row about the website needs a deploy, or {{menu:checkWebsite}} if you have deployed since.
