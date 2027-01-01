@@ -511,7 +511,7 @@ final class SectionProblemsTests: XCTestCase {
     }
 
     /// `problemParts.copied.cases` (ruling 306.4).
-    func testCopyCopiesThePlaceAndEveryParagraph() async throws {
+    func testCopyCopiesThePlaceAndEveryParagraph() throws {
         let parts: [String: Any] = try XCTUnwrap(try section()["problemParts"] as? [String: Any])
         let copied: [String: Any] = try XCTUnwrap(parts["copied"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(copied["cases"] as? [[String: Any]])
@@ -524,11 +524,8 @@ final class SectionProblemsTests: XCTestCase {
             row["lastSeen"] = "2026-11-01T13:00:00Z"
             let table: ProblemsTableView = try problemsTable(rows: [row])
             XCTAssertEqual(table.explanation?.copied, testCase["text"] as? String, name)
-            let providers: [NSItemProvider] = try XCTUnwrap(table.copyCommand, name)()
-            XCTAssertEqual(providers.count, 1, name)
-            XCTAssertTrue(try XCTUnwrap(providers.first, name).canLoadObject(ofClass: NSString.self), name)
         }
-        XCTAssertNil(try problemsTable(rows: []).copyCommand, "nothing chosen: Copy is dimmed")
+        XCTAssertNil(try problemsTable(rows: []).explanation?.copied, "nothing chosen: Copy is dimmed")
     }
 
     /// One row is always chosen: the one wanted, else the one before, else

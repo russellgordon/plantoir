@@ -160,7 +160,7 @@ struct ProblemsTableView: View {
                 explanationPane
                     .frame(maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
             }
-            .onCopyCommand(perform: copyCommand)
+            .background(CopiesWhileShown(text: explanation?.copied))
             if showsFixButtons {
                 fixButtons
             }
@@ -237,48 +237,15 @@ struct ProblemsTableView: View {
         .accessibilityIdentifier("problemsTable")
     }
 
-    /// The chosen problem, set out like Plantoir's messages (ruling 306.2).
-    /// It is one thing to VoiceOver, read from the sentence in bold to the
-    /// last line, and the Tab key goes to it from the list.
+    /// The chosen problem, explained; empty only while the list is.
+    @ViewBuilder
     var explanationPane: some View {
-        ScrollView {
-            if let explanation {
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(explanation.whatWentWrong)
-                            .font(.headline)
-                        Text(explanation.place)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(explanation.paragraphs, id: \.self) { paragraph in
-                        Text(paragraph)
-                    }
-                    if let lastFound = explanation.lastFound {
-                        Text(lastFound)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: 560, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("problemExplanation")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.vertical, 12)
-            }
-        }
-        .focusable()
-    }
-
-    /// Edit ▸ Copy: the chosen problem's place and every paragraph (ruling
-    /// 306.4), or nil, which dims it, when the list is empty.
-    var copyCommand: (() -> [NSItemProvider])? {
-        guard let explanation else {
-            return nil
-        }
-        return {
-            return [NSItemProvider(object: explanation.copied as NSString)]
+        if let explanation {
+            ProblemExplanationPane(explanation: explanation)
+                // Another problem is shown from its top.
+                .id(chosenID)
+        } else {
+            Color.clear
         }
     }
 

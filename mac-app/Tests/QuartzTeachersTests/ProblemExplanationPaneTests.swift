@@ -90,6 +90,85 @@ final class ProblemExplanationPaneTests: XCTestCase {
         XCTFail("the Tab key never reached the explanation")
     }
 
+    /// A row is chosen and explained as the tab opens, so Edit ▸ Copy copies
+    /// it at once (ruling 306.4), before the list is clicked, and while the
+    /// sidebar has the keyboard. Text that has it keeps the command.
+    func testCopyIsAnsweredAsTheTabOpens() throws {
+        _ = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        XCTAssertTrue(copyIsAnswered(from: try XCTUnwrap(window.firstResponder)))
+        XCTAssertTrue(copyIsAnswered(from: window), "nothing in the window has the keyboard")
+
+        // The tab has gone: nothing stays in the window's chain.
+        window.contentView = nil
+        host?.pump()
+        XCTAssertFalse(copyIsAnswered(from: window))
+    }
+
+    /// What is copied, on a pasteboard of this test's own.
+    func testTheAnswerCopiesItsTextAndIsDimmedWithNone() {
+        let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+        let answer: CopyAnswer = CopyAnswer(pasteboard: pasteboard)
+        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        XCTAssertFalse(answer.validateMenuItem(item))
+        answer.text = "Unit 1/Day 1, line 1"
+        XCTAssertTrue(answer.validateMenuItem(item))
+        answer.copy(nil)
+        XCTAssertEqual(pasteboard.string(forType: .string), "Unit 1/Day 1, line 1")
+        pasteboard.releaseGlobally()
+    }
+
+    /// A problem longer than the pane is high is scrolled with the keyboard
+    /// alone, and the next one chosen is shown from its top.
+    func testALongExplanationScrollsFromTheKeyboard() throws {
+        let table: NSTableView = try showTheTab(longWords: true)
+        host?.select(row: 0, in: table)
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let pane: NSView = try XCTUnwrap(splitView(holding: table)).arrangedSubviews[1]
+        let scroll: NSScrollView = try XCTUnwrap(scrollView(in: pane))
+        let top: CGFloat = scroll.contentView.bounds.origin.y
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        var reached: Bool = false
+        for _ in 1...8 where !reached {
+            host?.press(keyCode: 48, characters: "\t")
+            if let first = window.firstResponder as? NSView {
+                reached = first.isDescendant(of: pane)
+            }
+        }
+        XCTAssertTrue(reached)
+        host?.press(keyCode: 125, characters: "\u{F701}")
+        host?.pump(0.5)
+        let afterDown: CGFloat = scroll.contentView.bounds.origin.y
+        XCTAssertGreaterThan(afterDown, top, "Down")
+        host?.press(keyCode: 121, characters: "\u{F72D}")
+        host?.pump(0.5)
+        XCTAssertGreaterThan(scroll.contentView.bounds.origin.y, afterDown, "Page Down")
+
+        host?.select(row: 1, in: table)
+        host?.pump(0.5)
+        let paneNow: NSView = try XCTUnwrap(splitView(holding: table)).arrangedSubviews[1]
+        let next: NSScrollView = try XCTUnwrap(scrollView(in: paneNow))
+        XCTAssertEqual(next.contentView.bounds.origin.y, top, "the next problem from its top")
+    }
+
+    /// The keys stop at both ends, and any other key is left alone.
+    func testTheKeysStopAtTheTopAndTheEnd() {
+        var scrolled: ProblemExplanationPane.Scrolled = ProblemExplanationPane.Scrolled(
+            top: 10, paneHeight: 180, wordsHeight: 400
+        )
+        XCTAssertEqual(scrolled.top(after: .downArrow), 30)
+        XCTAssertEqual(scrolled.top(after: .upArrow), 0)
+        XCTAssertEqual(scrolled.top(after: .pageDown), 170)
+        XCTAssertEqual(scrolled.top(after: .pageUp), 0)
+        XCTAssertEqual(scrolled.top(after: .end), 220)
+        XCTAssertEqual(scrolled.top(after: .home), 0)
+        XCTAssertNil(scrolled.top(after: .tab))
+        scrolled.top = 210
+        XCTAssertEqual(scrolled.top(after: .pageDown), 220)
+        scrolled = ProblemExplanationPane.Scrolled(top: 0, paneHeight: 180, wordsHeight: 120)
+        XCTAssertEqual(scrolled.top(after: .downArrow), 0, "words that fit do not move")
+    }
+
     /// Every column is in sight in a window of ordinary width.
     func testTheListFitsAcrossTheTab() throws {
         let table: NSTableView = try showTheTab()
@@ -98,13 +177,6 @@ final class ProblemExplanationPaneTests: XCTestCase {
             widths.append(column.width)
         }
         XCTAssertLessThanOrEqual(table.frame.width, 900, "\(widths)")
-        host?.close()
-        let wide: NSTableView = try showTheTab(width: 1300)
-        widths = []
-        for column in wide.tableColumns {
-            widths.append(column.width)
-        }
-        print("WIDE \(wide.frame.width) \(widths)")
     }
 
     /// Both panes are really shown, the list above, each with room.
@@ -131,15 +203,16 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     // MARK: - Helpers
 
-    func showTheTab(width: CGFloat = 900) throws -> NSTableView {
+    func showTheTab(longWords: Bool = false) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
+        let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
         let rows: [[String: Any]] = [
             ["id": "a", "kind": "circuitsNotReady", "page": "Unit 1/Day 1", "name": "File not found, line 1",
-             "place": "Unit 1/Day 1, line 1", "whatWentWrong": "Wrong a.", "likelyCause": "Cause a: it isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.", "whatToDo": "Do a.",
+             "place": "Unit 1/Day 1, line 1", "whatWentWrong": "Wrong a.", "likelyCause": "Cause a: it isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.", "whatToDo": "Do a." + more,
              "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"],
             ["id": "b", "kind": "quizzesNotReady", "page": "Unit 1/Day 2", "name": "No right answer marked, line 2",
-             "place": "Unit 1/Day 2, line 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b.",
+             "place": "Unit 1/Day 2, line 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b." + more,
              "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"],
         ]
         let written: [String: Any] = [
@@ -153,7 +226,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
             course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
             repair: { (_: SiteHealthFinding) in }
         ).environment(WorkspaceModel(defaults: TestDefaults.make()))
-        let shown: TableHost = TableHost(view, size: NSSize(width: width, height: 560))
+        let shown: TableHost = TableHost(view, size: NSSize(width: 900, height: 560))
         shown.window.title = "ProblemExplanationPaneTests-\(UUID().uuidString)"
         shown.pump()
         host = shown
@@ -195,6 +268,18 @@ final class ProblemExplanationPaneTests: XCTestCase {
             responder = asked.nextResponder
         }
         return false
+    }
+
+    func scrollView(in view: NSView) -> NSScrollView? {
+        if let found = view as? NSScrollView {
+            return found
+        }
+        for subview in view.subviews {
+            if let found = scrollView(in: subview) {
+                return found
+            }
+        }
+        return nil
     }
 
     func splitView(holding view: NSView) -> NSSplitView? {

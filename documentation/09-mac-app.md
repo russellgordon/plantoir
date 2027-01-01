@@ -1185,7 +1185,15 @@ are its parts, filled by whoever wrote it (`section_problems.py`, or
 `WebsiteCheckWording` for the website check); the view fills nothing. One row is
 always chosen (`rowToChoose`): the first when the tab opens, the same one after
 a click below the rows, the first again when the chosen problem has left the
-list. Edit ▸ Copy copies `ProblemExplanation.copied`. The hover text went: it
+list. Edit ▸ Copy copies `ProblemExplanation.copied` from the moment the tab
+opens, whatever in the window has the keyboard, unless that has something of
+its own to copy (`CopiesWhileShown`, which stands just after the window in its
+responder chain). **Rejected:** `.onCopyCommand`, which answers only while the
+keyboard is inside the tab, so Copy was dimmed until a row was clicked; and
+giving the list the keyboard as the tab opens, which takes it from the sidebar.
+The Tab key goes from the list to the explanation, where the arrow, Page, Home
+and End keys scroll a long one (`ProblemExplanationPane`; a SwiftUI scroll view
+given the keyboard does not move for them by itself). The hover text went: it
 said the same words. A row written by an earlier Plantoir has no parts until
 the section's next preview or deploy, and shows its `item`, `sentence` and
 `detail`.
