@@ -2356,6 +2356,16 @@
     ],
     "howToRunACase": "readingCases: read text (null: no file) and compare the reading's kind, whether a change may be made, the made groups' names in file order, the no-year group's title, and each placement by folder -> the NAME of the group it shows in (a placement naming a group that is not there shows as none). writingCases: in a temporary working folder, make courses/ with an empty folder for each of folders, write text to the path (null: no file), run the act through the app's own change path (makeGroup: New Group with that name; recordArrival: the write every arriving door makes with no group), then compare: whether the file was written (its bytes changed, or it now exists), the sentence of a refusal (a key of referenceCourses.groups.wording), keptKeys (top-level keys and their values after the write), groupEntries (the length of the written groups list), groups (made group names in the written file), and placementFolders (the written placements' folder names, sorted)."
   },
+  "handoutsFolder": {
+    "note": "Where an assistant puts the handouts, tests and vocabulary sets it makes for a course (#631, #1257). Written by an assistant (the plantoir-handouts skill) and by Course Settings, and read by both: one value, one file. It travels with the course in a backup, an archive and a restore, and never reaches a website.",
+    "path": "courses/<CODE>/.internal/handouts/handouts.json",
+    "fields": [
+      {"field": "folder", "type": "string", "why": "The folder's full path. Absent or empty: no folder is chosen."},
+      {"field": "teacherSaid", "type": "string", "why": "The teacher's own words, when an assistant asked. The app leaves it out when the folder is chosen in Course Settings, since the old words were about the old folder."},
+      {"field": "recorded", "type": "YYYY-MM-DD string", "why": "The day it was written."}
+    ],
+    "otherKeys": "Kept as they are when the app writes the file."
+  },
   "unitPlanShared": {
     "note": "A course's shared unit plans (#709), one file per school year: written by scripts/share_plan.py and read by the Planning tab's share bar (PlanSharing.markers) and by deploy.sh (whether protection is sticky, whether any year is still shared). Its keys and rules are contracts/shared-rules.json -> unitPlanning.share.markerFile.",
     "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.json",

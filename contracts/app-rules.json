@@ -1029,6 +1029,39 @@
         "why" : "Spaces around a full path are trimmed before it is checked, and the launcher is handed the SAME trimmed path (deployArguments -> 'A local folder is handed over without the spaces around it'), so the folder checked is the folder published into."
       }
     ],
+    "materialsFolderRow": {
+      "rule": "Course Settings shows, at the end of Printing, the folder where an assistant puts the materials it is asked to make for the course (#1257, rulings 359 and 365.3). The value has ONE home, the file the assistants' handouts skill reads and writes: courses/<CODE>/.internal/handouts/handouts.json (file-formats.json → handoutsFolder). The app reads it again when a window becomes the one in front, when a drive is connected or disconnected, and after Edit > Undo or Redo, never on a timer. Choosing a folder asks nothing, moves no file and is one step on the Undo list under the action saveCourseSettings; an assistant's own change of the file is not on that list. The location is drawn and looked at as the deploy folder's is (deployFolderRow).",
+      "shownWhen": "Exactly when the Planning tab is: shared-rules.json → unitPlanning.tab.tabCases.",
+      "chooser": "On a Mac the working folder's courses folder, and everything in it, is grey and cannot be picked. A chooser that cannot grey a folder, or that already stands inside courses, refuses the folder with courseSettingsWording.materialsFolderInsideACourse and stays open.",
+      "cases": [
+        {
+          "input": "@FOLDER@",
+          "trail": "plain",
+          "says": [
+            "materialsFolderCaption"
+          ],
+          "why": "A folder that is there."
+        },
+        {
+          "input": "@MISSING@",
+          "trail": "questioned",
+          "says": [
+            "materialsFolderGone"
+          ],
+          "why": "Renamed, or on another computer. The line goes by itself when the folder comes back."
+        },
+        {
+          "input": "",
+          "trail": "none",
+          "says": [
+            "materialsFolderCaption",
+            "materialsFolderNotChosen"
+          ],
+          "why": "No folder chosen: there is no location to draw."
+        }
+      ],
+      "howToRead": "says lists the courseSettingsWording keys shown under the row, joined by one space."
+    },
     "deployFolderRow" : {
       "cases" : [
         {
