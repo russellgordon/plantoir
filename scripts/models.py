@@ -516,11 +516,12 @@ def _entry_for(model: dict, page: dict, read: dict, files: CourseFiles, reads: d
                 problems.append(dict(asked, reason="pictureNotFound"))
     defaults = rules("settings", "defaults")
     first_load = int(rules("viewer", "firstLoadBytes", "gzipped"))
-    shown_name = PurePosixPath(found).name
+    shown_name = PurePosixPath(found).stem
     entry = {
         "ok": True,
         "title": settings.get("title"),
-        # The words under the title and on paper; without any, the file's name.
+        # The words under the title and on paper; without any, the
+        # file's name without its ending (ruling 349.8).
         "alt": settings.get("alt") or (None if settings.get("title") else shown_name),
         "kind": looked["kind"],
         "triangles": looked["triangles"],

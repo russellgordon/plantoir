@@ -30,16 +30,26 @@ final class SiteHealthContractTests: XCTestCase {
 
     /// Ruling 340, 4a: an assistant is given a circuit's faults a line each,
     /// under the sentence. A check not named there keeps its one paragraph.
+    /// Ruling 349.4: what students see is said only when a circuit cannot be shown.
     func testACircuitsFaultsAreALineEachInAnAssistantsAnswer() throws {
         let rule: [String: Any] = try XCTUnwrap(siteHealth["detailUnderItsSentence"] as? [String: Any])
         XCTAssertEqual(rule["checks"] as? [String], SiteHealthFinding.checksWithTheDetailUnderTheSentence)
         var wasTried: Bool = false
         for check in try XCTUnwrap(siteHealth["checks"] as? [[String: Any]])
         where check["name"] as? String == "circuitsNotReady" {
+            let circuitStillShows: [String] = try XCTUnwrap(check["circuitStillShows"] as? [String])
             for one in try XCTUnwrap(check["cases"] as? [[String: Any]]) {
                 let sentence: String = try XCTUnwrap(one["sentence"] as? String)
                 let detail: String = try XCTUnwrap(one["detail"] as? String)
-                XCTAssertTrue(detail.hasPrefix("Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n"))
+                var aCircuitCannotBeShown: Bool = false
+                for circuit in try XCTUnwrap(one["circuits"] as? [[String: Any]]) {
+                    let reason: String = try XCTUnwrap(circuit["reason"] as? String)
+                    if !circuitStillShows.contains(reason) {
+                        aCircuitCannotBeShown = true
+                    }
+                }
+                let whatStudentsSee: String = "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n"
+                XCTAssertEqual(detail.hasPrefix(whatStudentsSee), aCircuitCannotBeShown, detail)
                 XCTAssertEqual(try answer(naming: "circuitsNotReady", sentence, detail), "Done.\n\n\(sentence)\n\n\(detail)")
                 wasTried = true
             }

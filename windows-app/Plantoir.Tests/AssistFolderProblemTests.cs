@@ -53,6 +53,7 @@ public class AssistFolderProblemTests
     /// <summary>
     /// Ruling 340, 4a: a circuit's faults are a line each, under the sentence
     /// (<c>siteHealth.detailUnderItsSentence</c>). Any other check keeps its one paragraph.
+    /// Ruling 349.4: what students see is said only when a circuit cannot be shown.
     /// </summary>
     [Fact]
     public void ACircuitsFaultsAreALineEach()
@@ -62,10 +63,15 @@ public class AssistFolderProblemTests
         foreach (var check in health["detailUnderItsSentence"]!["checks"]!.AsArray()) named.Add(check!.ToString());
         Assert.Equal(named, SiteHealthFinding.ChecksWithTheDetailUnderTheSentence);
         var circuits = health["checks"]!.AsArray().Single(check => check!["name"]!.ToString() == "circuitsNotReady")!;
+        var circuitStillShows = new List<string>();
+        foreach (var reason in circuits["circuitStillShows"]!.AsArray()) circuitStillShows.Add(reason!.ToString());
         foreach (var one in circuits["cases"]!.AsArray())
         {
             string sentence = one!["sentence"]!.ToString(), detail = one["detail"]!.ToString();
-            Assert.StartsWith("Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n", detail);
+            bool aCircuitCannotBeShown = false;
+            foreach (var circuit in one["circuits"]!.AsArray())
+                if (!circuitStillShows.Contains(circuit!["reason"]!.ToString())) aCircuitCannotBeShown = true;
+            Assert.Equal(aCircuitCannotBeShown, detail.StartsWith("Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n", StringComparison.Ordinal));
             var found = new SiteHealthFinding("circuitsNotReady", sentence, detail, false, "SNC2D", 2);
             Assert.Equal($"Done.\n\n{sentence}\n\n{detail}", SiteHealthFinding.Appending("Done.", new[] { found }));
         }
