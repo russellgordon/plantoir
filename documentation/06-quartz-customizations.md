@@ -967,7 +967,12 @@ Headless Chrome on the Mac, the middle of five. Nothing more is downloaded.
   drawn within a thousandth of a second had one name: one was put inside the other
   (seen on a dark page with 20). It counts now. And names within a drawing, an
   arrowhead's for one, are made its own (`ownNames`): a sequence diagram had taken a
-  timeline's smaller ones, on a light page too.
+  timeline's smaller ones, on a light page too. Its title and description for a
+  screen reader (`aria-labelledby`, `aria-describedby`) are renamed with it.
+- **One drawing after another, for the whole visit.** Mermaid has one setting of its
+  colours. Followed while a page still drew, a link inside the site put dark drawings
+  on the next page's paper: 20 of 20 in the row `diagrams by link`, 19 when the
+  engine had not come yet. A page just left is not drawn.
 - **Links** change colour over a moment, and Safari printed them in the dark page's:
   nothing changes slowly while `plantoir-printing-from-dark` is on.
 - **Words keep their colour** (`print-color-adjust: exact`): a browser darkens light
@@ -983,11 +988,16 @@ page's).
 few colours and Mermaid works out the rest from the accents: dark words on dark shapes
 in a timeline, a mind map, a Git graph, a journey, a Gantt chart. `everyKindsColours`
 names them all, from the pie's tints (C2) brought nearer the page's colour until the
-page's words are 7 to 1 from them. Two more causes: the site's own colour for `text`, `tspan` and
+page's words are 7 to 1 from them. A colour that means something keeps its meaning,
+brought nearer the page in the same way: a critical task of a Gantt chart is red with
+a red edge, a finished one grey, a note yellow. The patch behind a word on an arrow is
+solid, as strong as Mermaid's two see-through layers of the highlight were: words on it
+were under 4.5 to 1 in some team colours, and a line ran through them in a state diagram. Two more causes: the site's own colour for `text`, `tspan` and
 `p` overrode the diagram's (`print.scss` gives it back; a C4 box's words in
 `finishDrawings`), and a box the teacher coloured without a colour for its words had
 the page's (black or white now, when the page's cannot be read). Row `diagram words`
-reads a picture of 19 kinds in both looks.
+reads a picture of 19 kinds in both looks, with and without the ink of the words: hiding
+the words' elements hid the patch too, and passed the words on arrows.
 
 **Safari limit, measured:** Safari lays a printed page out at the WINDOW's
 width (`innerWidth` 1512 while printing from a 1512 px window) and shrinks it

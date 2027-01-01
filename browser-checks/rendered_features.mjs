@@ -2441,7 +2441,8 @@ async function wordsOfDiagrams(page) {
   await page.evaluate(() => {
     const away = document.createElement("style")
     away.id = "plantoir-rendered-no-words"
-    away.textContent = "article pre > code svg :is(text, tspan, foreignObject *) { visibility: hidden !important }"
+    // The ink alone: a word on an arrow has its patch of colour on the same element.
+    away.textContent = "html:not(#a):not(#b) article pre > code svg :is(text, tspan) { fill: transparent !important; stroke: transparent !important } html:not(#a):not(#b) article pre > code svg foreignObject * { color: transparent !important }"
     document.head.append(away)
   })
   const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
@@ -2475,6 +2476,13 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
         }
         return [...twice]
       })
+      const unnamed = await page.evaluate(() => {
+        const wanted = Array.from(document.querySelectorAll("article pre > code > svg[aria-labelledby]"))
+        const lost = wanted.filter((drawing) => [drawing.getAttribute("aria-labelledby"), drawing.getAttribute("aria-describedby")].some((name) => name === null || !drawing.contains(document.getElementById(name))))
+        return { wanted: wanted.length, lost: lost.length }
+      })
+      if (unnamed.wanted === 0) return { fail: "no diagram on the page has a title and a description for a screen reader, so the row would prove nothing" }
+      if (unnamed.lost > 0) problems.push(`on a ${look} page a diagram's title or description for a screen reader is lost`)
       if (shared.length > 0) problems.push(`on a ${look} page two drawings share the name ${shared.slice(0, 3).join(", ")}`)
     }
   } finally {
@@ -2483,6 +2491,81 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
   }
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
+}
+
+// Two pages drawing at once (#1261): a visitor follows a link before the diagram
+// engine has come, or while a page's diagrams are being drawn. Mermaid has one
+// setting of its colours for the whole visit.
+ROW_CHECKS["diagrams by link"] = async ({ page, record, base }) => {
+  const COLOURS = () => Array.from(document.querySelectorAll("article pre > .plantoir-diagram-for-paper > svg")).map((drawing) => (drawing.querySelector("style")?.textContent ?? "").replaceAll(drawing.id, ""))
+  const engine = /static\/mermaid\/mermaid\.min\.js/
+  let letGo
+  const held = new Promise((resolve) => { letGo = resolve })
+  const hold = async (route) => {
+    await held
+    await route.continue()
+  }
+  try {
+    await untilTheIndexHasArrived(page, record)
+    await theComputerSays(page, "dark", null)
+    await page.goto(pageUrl(base, "Every Diagram"), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a dark page" }
+    const wanted = await page.evaluate(COLOURS)
+    if (wanted.length < 18) return { fail: `only ${wanted.length} light drawings for the paper on a dark page, so the row would prove nothing` }
+    await untilTheIndexHasArrived(page, record)
+    await page.route(engine, hold)
+    await page.goto(pageUrl(base, "Diagrams"), { waitUntil: "domcontentloaded", timeout: 60000 })
+    if (!(await waitInPage(page, () => document.querySelector('script[src*="mermaid.min.js"]') !== null, 30000))) return { fail: "the Diagrams page never asked for the diagram engine" }
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate(() => { window.__plantoirRenderedByLink = true })
+    await pressALinkTo(page, pageUrl(base, "Every Diagram"))
+    if (!(await waitInPage(page, () => document.querySelectorAll("article code.mermaid").length > 18, 30000))) return { fail: "the link did not reach the Every Diagram page" }
+    if (!(await page.evaluate(() => window.__plantoirRenderedByLink === true && window.mermaid === undefined))) return { fail: "a new document, or the engine is here already, so the row would prove nothing" }
+    letGo()
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a page reached by a link" }
+    const seen = await page.evaluate(COLOURS)
+    const other = wanted.filter((colours, index) => colours !== seen[index]).length
+    if (other > 0) return { fail: `${other} of ${wanted.length} diagrams on a page reached by a link are not light for the paper` }
+    // And while the first page's are being drawn: its first drawing is held until
+    // the next page has asked for its own.
+    await untilTheIndexHasArrived(page, record)
+    await page.goto(pageUrl(base, "Diagrams"), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "no diagram drawn on the Diagrams page" }
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate(() => {
+      const run = window.mermaid.run.bind(window.mermaid)
+      let held = new Promise((resolve) => {
+        new MutationObserver((_, watching) => {
+          if (document.querySelectorAll("article code.mermaid[data-plantoir-drawing]").length < 18) return
+          watching.disconnect()
+          window.__plantoirRenderedBoth = true
+          resolve()
+        }).observe(document, { subtree: true, childList: true, attributes: true })
+      })
+      window.mermaid.run = async (options) => {
+        const waited = held
+        held = null
+        await waited
+        return run(options)
+      }
+      void window.plantoirDrawDiagrams(Array.from(document.querySelectorAll("article code.mermaid")))
+    })
+    await pressALinkTo(page, pageUrl(base, "Every Diagram"))
+    const both = await waitInPage(page, () => window.__plantoirRenderedBoth === true, 30000)
+    if (!both) return { fail: "the next page never asked for its diagrams while the first page's were being drawn" }
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a page reached while another page's were being drawn" }
+    const late = await page.evaluate(COLOURS)
+    const mixed = wanted.filter((colours, index) => colours !== late[index]).length
+    if (mixed > 0) return { fail: `${mixed} of ${wanted.length} diagrams on a page reached while another page's were being drawn are not light for the paper` }
+    return { ok: `by a link followed before the diagram engine is here, and while the first page's are being drawn, all ${wanted.length} diagrams of a dark page have their light drawing for the paper` }
+  } finally {
+    letGo()
+    await page.unroute(engine, hold, { behavior: "wait" })
+    await theComputerSays(page, "light", null)
+    await untilTheIndexHasArrived(page, record)
+    await page.goto(pageUrl(base, "Every Diagram"), { waitUntil: "load", timeout: 60000 })
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
 }
 
 ROW_CHECKS["diagrams on paper"] = async ({ page }) => {

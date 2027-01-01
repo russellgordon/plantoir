@@ -17,6 +17,8 @@ graph LR
 
 ```mermaid
 graph TD
+    accTitle: Before class
+    accDescr: Plan, gather, then teach
     subgraph G["Before class"]
     A["Plan"] --> B["Gather"]
     end

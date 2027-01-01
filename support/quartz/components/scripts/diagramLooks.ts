@@ -51,25 +51,29 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
   const words = colours["--dark"]
   const page = colours["--light"]
   const line = colours["--darkgray"]
-  const behindWords: string[] = []
-  for (const tint of tints) {
-    let nearer = tint
+  const behind = (colour: string) => {
+    let nearer = colour
     for (let step = 1; step <= 20 && contrast(nearer, words) < BEHIND_WORDS; step += 1) {
-      nearer = mixed(tint, page, step / 20)
+      nearer = mixed(colour, page, step / 20)
     }
-    behindWords.push(nearer)
+    return nearer
   }
+  const behindWords = tints.map(behind)
   const tint = (index: number) => (behindWords.length > 0 ? behindWords[index % behindWords.length] : page)
   const theme: Record<string, unknown> = {
     textColor: words,
     titleColor: words,
     nodeTextColor: words,
-    // What stands behind a word on a line, in a note, in a row of a table.
+    // Behind a word on an arrow: the site's highlight, as strong as Mermaid's two
+    // see-through layers of it were, but solid.
+    edgeLabelBackground: behind(mixed(page, colours["--highlight"], 0.575)),
+    // What stands behind a word on a line, in a row of a table.
     secondaryColor: tint(1),
     tertiaryColor: tint(0),
     secondaryTextColor: words,
     tertiaryTextColor: words,
-    noteBkgColor: tint(1),
+    // A note is yellow, as paper notes are.
+    noteBkgColor: behind(NOTE),
     noteTextColor: words,
     noteBorderColor: line,
     labelTextColor: words,
@@ -87,12 +91,13 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
     gridColor: line,
     taskBkgColor: tint(0),
     activeTaskBkgColor: tint(1),
-    doneTaskBkgColor: tint(2),
-    critBkgColor: tint(3),
+    // Finished is grey and critical is red, as in any Gantt chart.
+    doneTaskBkgColor: behind(colours["--lightgray"]),
+    critBkgColor: behind(CRITICAL),
     taskBorderColor: line,
     activeTaskBorderColor: line,
     doneTaskBorderColor: line,
-    critBorderColor: words,
+    critBorderColor: CRITICAL,
     taskTextColor: words,
     taskTextDarkColor: words,
     taskTextLightColor: words,
@@ -132,6 +137,8 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
 }
 
 const BEHIND_WORDS = 7
+const NOTE = "#fff5ad"
+const CRITICAL = "#d92d20"
 
 // A colour's channels, 0 to 255, from `#abc`, `#aabbcc` or `rgb(…)`.
 function channels(colour: string): number[] {
@@ -183,8 +190,13 @@ function ownNames(drawing: Element) {
   }
   const renamed = (text: string) =>
     text.replace(/#([\w:.-]+)/g, (whole: string, name: string) => (names.has(name) ? "#" + names.get(name) : whole))
-  for (const element of drawing.querySelectorAll("*")) {
+  // A drawing's own title and description, for a screen reader, are named on it.
+  for (const element of [drawing, ...drawing.querySelectorAll("*")]) {
     for (const attribute of Array.from(element.attributes)) {
+      if (attribute.name === "aria-labelledby" || attribute.name === "aria-describedby") {
+        attribute.value = attribute.value.replace(/[^\s]+/g, (name: string) => names.get(name) ?? name)
+        continue
+      }
       const aReference = attribute.value.includes("url(") || (attribute.localName === "href" && attribute.value.startsWith("#"))
       if (aReference) {
         attribute.value = renamed(attribute.value)

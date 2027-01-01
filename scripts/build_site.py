@@ -7624,16 +7624,19 @@ import type { Look } from "./diagramLooks"
     ('document.addEventListener("nav", async () => {\n', """// How many have been drawn since the site was opened. Mermaid counts on from the
 // length of its seed.
 let drawings = 1
+// One drawing after another, for the whole visit: Mermaid has one setting of its
+// colours, and a link inside the site may be followed while a page still draws. A
+// diagram asked for again meanwhile is left to the later one: the site's links may
+// put the next page's diagram into the same element.
+const asked: WeakMap<HTMLElement, number> = new WeakMap()
+let times = 0
+let turn: Promise<void> = Promise.resolve()
 document.addEventListener("nav", async () => {
 """),
     ("""  await renderMermaid()
   document.addEventListener("themechange", renderMermaid)
   window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
-""", """  // One after another, each in the look the page had when it was asked for. A
-  // diagram asked for again meanwhile is left to the later one.
-  const asked: WeakMap<HTMLElement, number> = new WeakMap()
-  let times = 0
-  let turn: Promise<void> = Promise.resolve()
+""", """  // Each in the look the page had when it was asked for.
   function drawDiagrams(wanted: HTMLElement[]): Promise<void> {
     const look: Look = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
     times += 1
@@ -7644,7 +7647,7 @@ document.addEventListener("nav", async () => {
       takeFromPaper(node)
     }
     const drawn = turn.then(async () => {
-      const still = wanted.filter((node) => asked.get(node) === mine)
+      const still = wanted.filter((node) => node.isConnected && asked.get(node) === mine)
       if (still.length === 0) return
       try {
         if (look === "dark") {
