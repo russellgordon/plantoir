@@ -19,6 +19,10 @@ explanations - as ordinary callouts. That is intended: it is their answer
 key. On the website the ticks and answers are taken off the page until a
 student answers.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 

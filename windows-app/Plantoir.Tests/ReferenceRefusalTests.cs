@@ -381,7 +381,7 @@ public class ReferenceRefusalTests : IDisposable
             "  ICS3U-2025-2 \u2014 ICS3U, 2025\u201326, shown to the teacher as ICS3U 2\n" +
             "  MCV4U-REF \u2014 MCV4U, Other\n\n" +
             "Address one by the name on the left. Reading them works as it does anywhere else; anything that would change or deploy one is refused.";
-        Assert.StartsWith(McpInstructions.BackUpBeforeTheFirstChange + "\n\n" + paragraph + "\n\n", said, StringComparison.Ordinal);
+        Assert.StartsWith(McpInstructions.EditingPagesAndBackingUp + "\n\n" + paragraph + "\n\n", said, StringComparison.Ordinal);
         Assert.Equal(McpInstructions.Text, said.Replace("\n\n" + paragraph, "", StringComparison.Ordinal));
     }
 

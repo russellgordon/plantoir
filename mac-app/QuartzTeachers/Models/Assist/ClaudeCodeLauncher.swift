@@ -319,20 +319,34 @@ nonisolated enum ClaudeCodeLauncher {
     static let openingWithNameTemplate: String = "I'm a teacher working on {course} ({courseName}) in Plantoir."
     static let openingWithoutNameTemplate: String = "I'm a teacher working on {course} in Plantoir."
 
-    /// The sentence pointing the session at the plantoir tools, verbatim from
-    /// `outsideAgents.greetingToolsSentence` (#791).
-    static let toolsGreetingSentence: String = "Use the plantoir tools for anything to do with this course."
+    /// The sentence saying how a page's words are changed, verbatim from
+    /// `outsideAgents.greetingEditingSentence` (#1243): no tool rewrites a
+    /// page, and an assistant told only about the tools changed nothing. Said
+    /// on the Revise doors and, after the rows, in Fix with's message.
+    static let editingGreetingSentence: String =
+        "To change the words on a page, edit the page's file yourself, and back up the course before your first edit."
+
+    /// The sentence saying what the plantoir tools are for, straight after
+    /// the one above, verbatim from `outsideAgents.greetingToolsSentence`.
+    static let toolsGreetingSentence: String =
+        "Use the plantoir tools for the backup and for everything else to do with this course."
 
     /// The sentence asking the session to list the course's sections first,
     /// verbatim from `outsideAgents.greetingSectionsSentence` (#791).
     static let sectionsGreetingSentence: String = "Start by listing its sections so we both know what's there."
 
+    /// The sentence naming the guide to read before writing on a page, which
+    /// the tools hand over, verbatim from
+    /// `outsideAgents.greetingGuideSentence` (#1243).
+    static let guideGreetingSentence: String =
+        "Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it."
+
     /// The sentence that holds every change until a plan has been shown and
     /// agreed to, verbatim from `outsideAgents.greetingPlanFirstSentence`
     /// (#791). The handouts sentence comes straight after it.
     static let planFirstGreetingSentence: String =
-        "Before changing anything, use the matching plan tool first and show me what it says, "
-        + "in plain words, and wait for me to agree."
+        "Before changing anything, show me in plain words what you will change, "
+        + "using the matching plan tool where there is one, and wait for me to agree."
 
     /// The greeting's first sentence for one course: the name in brackets
     /// only when there is one and it is not the code itself.
@@ -362,7 +376,8 @@ nonisolated enum ClaudeCodeLauncher {
         + "worksheets and quizzes for this course, each with its answer key, as good-looking PDFs "
         + "with diagrams and graphs, following the plantoir-handouts guide."
 
-    /// The opening message. It names the course and points at the plan tools,
+    /// The opening message. It names the course, says how a page's words are
+    /// changed (#1243) and points at the plan tools,
     /// because the safety of every write here depends on a plan being shown to
     /// the teacher first — and an assistant that starts by reading is far more
     /// useful than one that starts by asking what to do.
@@ -382,9 +397,11 @@ nonisolated enum ClaudeCodeLauncher {
         unitPlans: [UnitPlans.Plan]? = nil
     ) -> String {
         var text: String = ClaudeCodeLauncher.greetingOpening(courseCode: courseCode, courseName: courseName)
+        text.append(" " + ClaudeCodeLauncher.editingGreetingSentence)
         text.append(" " + ClaudeCodeLauncher.toolsGreetingSentence)
         text.append(" " + ClaudeCodeLauncher.sectionsGreetingSentence)
         text.append(" " + ClaudeCodeLauncher.howITeachGreetingSentence)
+        text.append(" " + ClaudeCodeLauncher.guideGreetingSentence)
         text.append(" " + ClaudeCodeLauncher.planFirstGreetingSentence)
         // The handouts sentence (#859) comes straight after the plan-first
         // sentence, before the reference courses and the unit plans, so the

@@ -2366,6 +2366,16 @@ nonisolated enum AssistWording {
         "Before the first change you make to a course in this conversation, back up that course with "
         + backUpToolName + "."
 
+    /// The first paragraph of the MCP server's instructions, the same words
+    /// as on Windows (#1243, ruling 347): `contracts/app-rules.json` →
+    /// `outsideAgents.toolInstructionsOnEditingPages`. Back up first, edit a
+    /// page's file to change its words, and use the tools for the backup and
+    /// everything else.
+    static let editingPagesAndBackingUp: String =
+        backUpBeforeTheFirstChange
+        + " To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. "
+        + "Use the plantoir tools for the backup and for everything else to do with a course."
+
     /// The MCP session briefing's paragraph (mac only —
     /// `howITeachPage.briefingInInstructions`), naming each live course whose
     /// page exists.

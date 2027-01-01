@@ -12,6 +12,10 @@ do is written as plain Markdown in the page itself: there is no separate
 editor, no picture of an equation, and nothing to install. Every example
 below is copied from a page Plantoir really built.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 

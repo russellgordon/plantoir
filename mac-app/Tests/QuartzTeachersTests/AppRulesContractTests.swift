@@ -1011,8 +1011,8 @@ final class AppRulesContractTests: XCTestCase {
     /// the greeting each Revise door really sends, read off the command line
     /// its script starts the assistant with, in the variants
     /// `greetingMustSayHow` names. Each of `greetingMustNotSay`'s expressions
-    /// (Russell's ruling on #750) is matched against the same greetings. The four sentences that
-    /// gained a key are compared with their named constants as well.
+    /// (Russell's ruling on #750) is matched against the same greetings. The six sentences that
+    /// have a constant are compared with their named constants as well.
     func testEveryDoorsGreetingSaysWhatTheContractSays() throws {
         let rules: [String: Any] = try AppRulesContractTests.readRules()
         let section: [String: Any] = try XCTUnwrap(rules["outsideAgents"] as? [String: Any])
@@ -1038,7 +1038,9 @@ final class AppRulesContractTests: XCTestCase {
         XCTAssertEqual(ClaudeCodeLauncher.openingWithNameTemplate, withName)
         XCTAssertEqual(ClaudeCodeLauncher.openingWithoutNameTemplate, withoutName)
         XCTAssertEqual(ClaudeCodeLauncher.planFirstGreetingSentence, planFirst)
+        XCTAssertEqual(ClaudeCodeLauncher.editingGreetingSentence, section["greetingEditingSentence"] as? String)
         XCTAssertEqual(ClaudeCodeLauncher.toolsGreetingSentence, section["greetingToolsSentence"] as? String)
+        XCTAssertEqual(ClaudeCodeLauncher.guideGreetingSentence, section["greetingGuideSentence"] as? String)
         XCTAssertEqual(ClaudeCodeLauncher.sectionsGreetingSentence, section["greetingSectionsSentence"] as? String)
 
         let mustNotSay: [String: Any] = try XCTUnwrap(section["greetingMustNotSay"] as? [String: Any])
@@ -1693,7 +1695,7 @@ final class AppRulesContractTests: XCTestCase {
         return argv[index]
     }
 
-    private static func readRules() throws -> [String: Any] {
+    static func readRules() throws -> [String: Any] {
         let url: URL = repositoryRoot()
             .appendingPathComponent("contracts")
             .appendingPathComponent(AppRulesContract.fileName)
