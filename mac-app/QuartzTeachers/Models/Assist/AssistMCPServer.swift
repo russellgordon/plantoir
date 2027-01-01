@@ -400,8 +400,8 @@ enum AssistMCPServer {
         let described: [String] = runner.referenceCourseBriefingLines()
         // Each LIVE course whose How I Teach page exists (#209) — the case
         // the greeting cannot cover, because the greeting names one course.
-        // Nothing for a course without one, so a folder with neither still
-        // sends nothing at all (`howITeachPage.briefingInInstructions`).
+        // Nothing for a course without one, so a folder with neither sends
+        // only the first paragraph (`howITeachPage.briefingInInstructions`).
         let withAPage: [String] = runner.coursesWithAHowITeachPage()
         var paragraphs: [String] = [AssistWording.editingPagesAndBackingUp]
         if let reference = referenceCourseParagraph(described) {

@@ -365,7 +365,7 @@ public class ReferenceRefusalTests : IDisposable
     /// <summary>
     /// The MCP <c>instructions</c> name each course kept for reference, as the
     /// mac's do: folder, REAL code, year, and for a second copy the name the
-    /// teacher reads. Straight after the back-up sentence, and nothing else moves.
+    /// teacher reads. Straight after the first paragraph, and nothing else moves.
     /// </summary>
     [Fact]
     public void TheSessionBriefingNamesEachReferenceCourse()

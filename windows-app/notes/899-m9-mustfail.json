@@ -2,7 +2,7 @@
   {
     "row": 1,
     "file": "mac-app/QuartzTeachers/Models/Assist/AssistMCPServer.swift",
-    "find": "        var paragraphs: [String] = [AssistWording.backUpBeforeTheFirstChange]\n",
+    "find": "        var paragraphs: [String] = [AssistWording.editingPagesAndBackingUp]\n",
     "replace": "        var paragraphs: [String] = []\n",
     "classes": [
       "OutsideAssistantBacksUpFirstTests"

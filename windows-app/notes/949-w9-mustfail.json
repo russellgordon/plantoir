@@ -2,7 +2,7 @@
  {
   "name": "1 the sentence taken out of the instructions",
   "file": "windows-app/Plantoir.Mcp/McpInstructions.cs",
-  "old": "        BackUpBeforeTheFirstChange + \"\\n\\n\" +\n",
+  "old": "        EditingPagesAndBackingUp + \"\\n\\n\" +\n",
   "new": "",
   "test": "FullyQualifiedName~Plantoir.Tests.OutsideAssistantBacksUpFirstTests.TheInstructionsSayToBackUpFirstOnce"
  },
