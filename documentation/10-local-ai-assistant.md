@@ -9956,7 +9956,9 @@ description or prompt byte moved, and no tool can set up or sign in.
 **No test starts a real assistant (#1242).** `AssistantNeverStartedScanTests`
 reads the tests' source and goes red for one that names a door's `open` or
 `launchTerminal`, or makes an `AssistantSetUpCentre` without an `openWindow`
-and `dependencies` of its own: left out, they are the real ones.
+and `dependencies` of its own: left out, they are the real ones. Nor does a
+test name `AssistantSetUpCentre.shared`, or a window test an assistant's menu
+item.
 
 ### On Windows (#903): the engine
 
