@@ -477,7 +477,7 @@ layers: the programs and fonts, then the typesetting files.
 | `files`, 3,527 of Tectonic's typesetting files and the LaTeX format | 100 MB | 115 MB |
 | Poppler (`pdftoppm`, `pdfinfo`) and Pygments, outside this folder | 36 MB | 11 MB |
 
-Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.45 GB, about
+Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.47 GB, about
 196 MB more to download the first time, and about two minutes more to build.
 
 - **The line-breaking rules are not optional.** That Tectonic for Linux leaves
