@@ -1367,7 +1367,7 @@
   },
   "problems-2": {
    "page": "problems",
-   "shows": "The Problems tab with rows, one with a repair button",
+   "shows": "The Problems tab with rows, one with a repair button, and the selected problem explained below the table",
    "labels": [
     "Kind",
     "Page",
@@ -1863,7 +1863,7 @@
   },
   "fix-with-1": {
    "page": "fix-with",
-   "shows": "A section's Problems tab, with ticked rows and the Fix with buttons under the table",
+   "shows": "A section's Problems tab, with ticked rows, the selected problem explained below the table, and the Fix with buttons at the bottom",
    "labels": [
     "Fix with Claude\u2026"
    ],

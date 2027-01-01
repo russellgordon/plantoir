@@ -99,7 +99,7 @@ Press {{control:folderNotOpenedShowInFinder}}, which shows the folder in File Ex
 
 ## A file too large for Cloudflare Pages
 
-Cloudflare Pages refuses any single file bigger than 25 MB, and the section is not deployed there. The section's {{control:problemsTab}} tab names the file, in a row of the kind {{control:problemsTabKindFileTooLarge}}. Shorten or compress the file. Or deploy the section to Netlify, which allows larger files.
+Cloudflare Pages refuses any single file bigger than 25 MB, and the section is not deployed there. The section's {{control:problemsTab}} tab has a row of the kind {{control:problemsTabKindFileTooLarge}}. Click the row. The explanation below the table names the file. Shorten or compress the file. Or deploy the section to Netlify, which allows larger files.
 
 ## Deploy is greyed
 

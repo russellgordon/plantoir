@@ -36,6 +36,12 @@
    "key": "\u21e7\u2318Z",
    "source": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
    "why": "#899 u7-14: with the one list live, CommandGroup(replacing: .undoRedo) puts the app's own item first in the Edit menu, titled for the step (\"Undo Publish Pages\") or for the focused field's typing; with the switch off it is the system's own item, which reads the same when nothing can be undone."
+  },
+  {
+   "path": "Edit \u25b8 Copy",
+   "key": "\u2318C",
+   "source": "mac-app/QuartzTeachers/Views/Section/ProblemsTableView.swift",
+   "why": "Supplied by macOS in the Edit menu; the Problems tab answers it with the chosen problem (onCopyCommand, #1235)."
   }
  ]
 }

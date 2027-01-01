@@ -59,7 +59,7 @@ Each Revise With menu ends with an item that opens the settings where Plantoir s
 ## Where each appears
 
 - **In the Course menu and the Section menu**, under Revise With. The same items are in the menu that opens when you right-click a course's row or a section's row in the sidebar. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
-- **On a section's {{control:problemsTab}} tab**, as buttons under the table that hand the problems you ticked to an assistant. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).
+- **On a section's {{control:problemsTab}} tab**, as buttons at the bottom of the tab that hand the problems you ticked to an assistant. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).
 - **On a course's {{control:courseDetailPlanningTab}} tab**, as buttons that start the planning of a unit. The tab itself shows only while one of the three is installed. See [Plan a unit](page:plan-a-unit).
 
 {{picture:assistants-1}}

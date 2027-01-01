@@ -261,6 +261,12 @@
    "system": true,
    "windowsKey": "Ctrl+Y"
   },
+  "editCopy": {
+   "mac": "Edit \u25b8 Copy",
+   "windows": "Edit \u25b8 Copy",
+   "system": true,
+   "windowsKey": "Ctrl+C"
+  },
   "changeDeployTime": {
    "mac": "Section \u25b8 Change Deploy Time\u2026",
    "windows": "Section \u25b8 Change Deploy Time\u2026"

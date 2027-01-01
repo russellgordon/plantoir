@@ -4512,7 +4512,7 @@
      "about": "The section's warning marker, the band's line about new problems, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
      "steps": [
       "A triangle with an exclamation mark beside the section says its last preview or deploy found problems; a line at the top of the section's page counts new ones, with Show",
-      "The section's Problems tab: columns Include, Kind, Page, Problem, First found, Last found",
+      "The section's Problems tab: columns Include, Kind, Page, Problem, First found; the selected problem explained below the table",
       "A problem that can be repaired from here carries its repair button in its row (FS-12)",
       "Fix the rest in Obsidian, then preview or deploy the section again: a row leaves the list when Plantoir no longer finds it",
       "The Include column chooses what an assistant is handed (one line, inside an {{assistant}} run, linking fix-with)"
@@ -4526,7 +4526,7 @@
        "scene": "problems-1"
       },
       {
-       "shows": "The Problems tab with rows, one with a repair button",
+       "shows": "The Problems tab with rows, one with a repair button, and the selected problem explained below the table",
        "labels": [
         "Kind",
         "Page",
@@ -5351,7 +5351,7 @@
      ],
      "pictures": [
       {
-       "shows": "A section's Problems tab, with ticked rows and the Fix with buttons under the table",
+       "shows": "A section's Problems tab, with ticked rows, the selected problem explained below the table, and the Fix with buttons at the bottom",
        "labels": [
         "Fix with Claude…"
        ],

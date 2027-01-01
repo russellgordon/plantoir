@@ -65,25 +65,29 @@ The line stays until you press one of them, or until those problems have left th
 2. Click {{control:problemsTab}}, beside {{control:websiteTab}}, at the top of the section's window.
 
 {{picture:problems-2}}
-alt: The Problems tab, a table with one row for each problem, giving its kind, its page and what is wrong.
+alt: The Problems tab, a table with one row for each problem, giving its kind, its page and a few words on what is wrong. Below the table, the selected problem is explained.
 
 Each row is one problem. The columns are:
 
 - {{control:problemsTabColumnInclude}}: a tick box. A tick does not mark the problem as dealt with, and it repairs nothing.
 - {{control:problemsTabColumnKind}}: what sort of problem it is.
 - {{control:problemsTabColumnPage}}: the page it is on, or {{control:problemsTabPageWholeSection}} or {{control:problemsTabPageWholeCourse}}.
-- {{control:problemsTabColumnProblem}}: what is wrong. Hold the pointer over it to read all of it.
-- {{control:problemsTabColumnFirstFound}} and {{control:problemsTabColumnLastFound}}: when.
+- {{control:problemsTabColumnProblem}}: what is wrong, in a few words, and often the line of the page it is on.
+- {{control:problemsTabColumnFirstFound}}: when Plantoir first found it.
 
-Click a column's heading to sort by it.
+Click {{control:problemsTabColumnKind}}, {{control:problemsTabColumnPage}} or {{control:problemsTabColumnFirstFound}} at the top of the table to sort by it.
+
+Click a row, and its problem is explained below the table. First comes what went wrong, and where it is. Then come the likely cause, if there is one, and what to do. The last line says when Plantoir last found the problem.
+
+To copy the explanation and the place it names, choose {{menu:editCopy}} ({{key:editCopy}}).
 
 {{assistant}}
-The ticks in {{control:problemsTabColumnInclude}} choose the rows that are handed to an assistant with the Fix with buttons under the table. There is one button for each of Claude Code, Codex and GitHub Copilot. The button of one that is not installed on this {{machine}} is dimmed. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).
+The ticks in {{control:problemsTabColumnInclude}} choose the rows that are handed to an assistant with the Fix with buttons at the bottom of the tab. There is one button for each of Claude Code, Codex and GitHub Copilot. The button of one that is not installed on this {{machine}} is dimmed. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).
 {{/assistant}}
 
 ## Two kinds Plantoir can repair
 
-Two kinds of row carry a repair button, in the {{control:problemsTabColumnProblem}} column after the sentence.
+Two kinds of row carry a repair button, in the {{control:problemsTabColumnProblem}} column beside the problem's name.
 
 - **{{control:problemsTabKindMediaFolder}}**: the course's Media folder is not there. {{control:problemsRepairPutTheMediaFolderBackButton}} makes an empty folder named Media. It does not bring back the pictures and files that were in it. For those, restore a backup: see [Back up a course and restore it](page:backups).
 - **{{control:problemsTabKindFrontPage}}**: the section has no front page. {{control:problemsRepairAddTheMissingPageButton}} writes a new front page that holds only the course's name as its title. Write the rest in Obsidian.
@@ -114,18 +118,19 @@ The other kinds have no button:
 - {{control:problemsTabKindPicture}}
 - {{control:problemsTabKindVideo}}
 
-1. Read the row and change the page it names, usually in Obsidian.
-2. Preview or deploy the section again. For a problem on the website, deploy it: see below.
+1. Click the row and read the explanation below the table.
+2. Change the page it names, usually in Obsidian.
+3. Preview or deploy the section again. For a problem on the website, deploy it: see below.
 
 A problem leaves the list when Plantoir no longer finds it. A link to a hidden page also leaves the list when you hide the page the link is on. It comes back if you undo that.
 
 Six kinds have more to say:
 
 - For {{control:problemsTabKindLinkToAHiddenPage}}, choose {{menu:publishPagesThatLinksLeadTo}}. See [Publish the pages a class page links to](page:links-checklist).
-- For {{control:problemsTabKindScienceSimulation}}, the row names the page, the block and the line. A misspelt name is the usual cause, and the row gives the closest names PhET has. Until the block is put right, students see its lines as you typed them. See [Science simulations](page:phet).
-- For {{control:problemsTabKindMusic}}, the row names the page, the tune and the line, and says what is wrong. See [Music notation students can hear](page:music-notation).
-- For {{control:problemsTabKind3DModel}}, the row says what is wrong and what to do about it. See [3D models students can turn](page:models-3d).
-- For {{control:problemsTabKindCircuit}}, the row says what is wrong and what to do about it. See [Circuits students can change](page:circuits).
+- For {{control:problemsTabKindScienceSimulation}}, the explanation names the page, the block and the line. A misspelt name is the usual cause, and the explanation gives the closest name PhET has, if there is one. Until the block is put right, students see its lines as you typed them. See [Science simulations](page:phet).
+- For {{control:problemsTabKindMusic}}, the explanation names the page, the tune and the line, and says what is wrong. See [Music notation students can hear](page:music-notation).
+- For {{control:problemsTabKind3DModel}}, the explanation says what is wrong and what to do about it. See [3D models students can turn](page:models-3d).
+- For {{control:problemsTabKindCircuit}}, the explanation says what is wrong and what to do about it. See [Circuits students can change](page:circuits).
 - {{control:problemsTabKindFileTooLarge}} comes from a deploy to Cloudflare Pages, which refuses any single file bigger than 25 MB. The section was not deployed there. Shorten or compress the file, or deploy the section to Netlify, which allows larger files.
 
 ## Problems on the website
@@ -145,9 +150,9 @@ After a deploy to Cloudflare Pages, Netlify, or GitHub Pages, Plantoir checks th
 | {{control:problemsTabKind3DModel}} | A 3D model did not open. |
 | {{control:problemsTabKindMusic}} | A tune did not play. |
 
-1. Hold the pointer over the row's {{control:problemsTabColumnProblem}} column and read what to do.
+1. Click the row and read the explanation below the table.
 2. Open the page on the website, and see whether the thing works there.
-3. If it does not, correct it in your notes if the row says to, then deploy the section again.
+3. If it does not, correct it in your notes if the explanation says to, then deploy the section again.
 
 Part of the page may not have arrived, and then another deploy is the repair. A preview does not take these rows away, because it changes nothing on the website. They go when a check no longer finds the problem. Plantoir checks after each deploy, and whenever you choose {{menu:checkWebsite}}. If a check cannot reach a page, that page's rows stay.
 
