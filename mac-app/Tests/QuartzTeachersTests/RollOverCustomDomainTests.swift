@@ -331,7 +331,8 @@ final class RollOverCustomDomainTests: XCTestCase {
                 }
                 try put(settings, into: made.course)
                 _ = try RollOverFromTheMenuTests.writeCloudflareMarker(
-                    named: "ics3u-s1-\(year)-lastname", file: "section1.json", in: made.course
+                    named: "ics3u-s1-\(year)-lastname", file: "section1.previous-\(year)-02-05_120000.json",
+                    in: made.course
                 )
                 XCTAssertEqual(
                     RollOverFromTheMenu.website(forSection: 1, in: made.course, today: AssistFixture.pinnedDay),
