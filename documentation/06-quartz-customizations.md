@@ -944,6 +944,11 @@ from a dark page their own colour too: their black was turned to white on light
 boxes. The rendered check's rows `handout diagram` (⌘P) and `print` (the
 handout) measure them.
 
+Quartz draws an `<hr>` under every article, above the footer. ⌘P on a printable
+page took the footer and the folded answers away and left that line alone on the
+sheet, where the answer had been; since #1253 it is hidden with them
+(`.center > hr`; a line the teacher types is inside the article, and prints).
+
 **The Curriculum connection is never printed (#498, v1.6.0, Russell
 2026-10-09)** — not in the handout in any mode, not under ⌘P on a printable
 page. It says which expectations a page addresses, for the teacher and the

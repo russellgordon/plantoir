@@ -617,6 +617,13 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
       display: none !important;
     }
 
+    // The line the site draws under every page, above its footer. With the
+    // footer and a folded answer off the paper it stood alone, where the answer
+    // was (#1253). A line the teacher typed is in the article, and prints.
+    .center > hr {
+      display: none !important;
+    }
+
     .page > #quartz-body {
       display: block !important;
     }

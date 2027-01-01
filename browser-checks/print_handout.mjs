@@ -62,6 +62,9 @@
 // never be refused. NOT through the #plantoir-print= address: that prints as the
 // page is read, before any press, with the line closed, and would prove nothing.
 //
+// It also ends with a folded answer: under ⌘P nothing may be on paper below its
+// last words but the page's corners (#1253).
+//
 // The listed page has two connections listed in full, each ended by the mark
 // Plantoir writes (#1070, ruling 234.3): a sentence and a smaller heading of the
 // teacher's after the first, a list straight under the second. All of it must be
@@ -87,6 +90,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
 import { OPEN_POINTS, plotOnPaper } from "./lib/plot_on_paper.mjs"
+import { inkBelow } from "./lib/ink_below.mjs"
 import { realPointer } from "./lib/real_press.mjs"
 import { endsWith } from "./lib/verdict.mjs"
 
@@ -154,6 +158,8 @@ const PAST = [2, 10, 18, 26, 34, 42]
 const ABOVE = [24, 18, 12, 6, 1, -6]
 // Taller than either paper.
 const TALL_CAPTION = 1500
+// The open plot page's last words, above its folded answer.
+const AFTER_OPEN = "plantoir-after-open-plot"
 // The rows an open Data line of 60 points shows, its headings' among them.
 const OPEN_ROWS = 61
 
@@ -767,6 +773,21 @@ async function connect(chunk) {
         if (went.length === 0 && !problems.some((one) => one.startsWith(`the plot page, ${paper}`))) problems.push(`the plot page, ${paper}: the plot never came to the end of a sheet, so the check would prove nothing`)
       }
     }
+    // The page ends with a folded answer: under ⌘P nothing of it is on paper, nor
+    // the line the site draws under every page, which stood where it was (#1253).
+    // With the browser's backgrounds on, when more would show.
+    if (openPlotUrl) {
+      const { onScreen } = await printedText(openPlotUrl)
+      if (!onScreen.includes(AFTER_OPEN)) problems.push("the page that ends with a folded answer does not show the words before it, so the check would prove nothing (#1253)")
+      const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true })
+      const file = join(keep || work, "commandP-folded-answer.pdf")
+      writeFileSync(file, Buffer.from(pdf.data, "base64"))
+      await send("Emulation.setEmulatedMedia", { media: "", ...light })
+      const below = inkBelow(file, work, AFTER_OPEN)
+      report.commandPFoldedAnswer = below
+      if (below.sheet === null) problems.push("⌘P: the words before a folded answer are not on paper (#1253)")
+      else if (below.rows > 0 || below.sheetsAfter > 0) problems.push(`⌘P: something is printed where a folded answer was: ${below.rows} rows of dots under the last words, ${below.sheetsAfter} sheets after them (#1253)`)
+    }
     if (openPlotUrl) {
       report.openData = {}
       for (const paper of ["portrait", "landscape"]) {
@@ -793,7 +814,7 @@ async function connect(chunk) {
           await toPdf(printed.html, file, openPlotUrl)
           const plot = plotOnPaper(file, work, OPEN_POINTS)
           for (const problem of plot.problems) problems.push(`${run}: ${problem}`)
-          if (!poppler("pdftotext", [file, "-"]).includes("plantoir-after-open-plot")) problems.push(`${run}: the words after the plot are not on paper`)
+          if (!poppler("pdftotext", [file, "-"]).includes(AFTER_OPEN)) problems.push(`${run}: the words after the plot are not on paper`)
           report.openData[`${mode}/${paper}`] = { sheet: plot.sheet, black: plot.black, white: plot.white }
         }
       }
