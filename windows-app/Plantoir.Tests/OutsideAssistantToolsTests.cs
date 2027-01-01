@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -134,6 +135,22 @@ public sealed class OutsideAssistantToolsTests : IDisposable
         Assert.Equal(none, tools.ListRecentChanges());
     }
 
+    [Fact]
+    public void TheNewestChangeIsSaidFirst()
+    {
+        Lay(SyncCases[0]!);
+        var tools = Tools();
+        string variables = PathOf("Concepts/Variables.md");
+        string asItWas = File.ReadAllText(variables);
+        tools.SyncPageDates("ICS3U", 1);
+        File.WriteAllText(variables, asItWas);
+        tools.SyncPageDates("ICS3U", 1, new[] { "Unit 1, Day 1" });
+
+        string[] lines = Plain(tools.ListRecentChanges()).Split('\n');
+        Assert.Matches("^most recent: [0-2][0-9]:[0-5][0-9] — brought Unit 1, Day 1’ pages into date ", lines[0]);
+        Assert.Matches("^             [0-2][0-9]:[0-5][0-9] — brought every class’ pages into date ", lines[1]);
+    }
+
     // ---- read_timetable --------------------------------------------------
 
     [Fact]
@@ -149,6 +166,44 @@ public sealed class OutsideAssistantToolsTests : IDisposable
             string said = await tools.ReadTimetable(file, each["block"]!.ToString(), CancellationToken.None,
                 each["firstDay"]?.ToString() ?? "", each["startYear"]!.GetValue<int>());
             Assert.True(each["says"]!.ToString() == Plain(said), $"{each["name"]}: {said}");
+        }
+    }
+
+    /// <summary>
+    /// A Google Sheet is fetched as the CSV of the tab its link names, and one
+    /// that is not shared says so. Nothing here reaches the network.
+    /// </summary>
+    [Fact]
+    public async Task AGoogleSheetIsReadFromItsLink()
+    {
+        var problems = ContractLoader.LoadJson("schedule-rules.json")["problems"]!;
+        string file = Path.Combine(Folder, "timetable.csv");
+        var cases = Rule["timetableLinks"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var each in cases)
+        {
+            var asked = new List<string>();
+            string said;
+            try
+            {
+                string sheet = await TimetableSource.Read(each!["link"]!.ToString(), (address, _) =>
+                {
+                    asked.Add(address.AbsoluteUri);
+                    return Task.FromResult(new TimetableSource.Sent(
+                        (HttpStatusCode)each["status"]!.GetValue<int>(), each["answers"]!.ToString()));
+                }, CancellationToken.None);
+                await File.WriteAllTextAsync(file, sheet);
+                said = Plain(await Tools().ReadTimetable(file, "F", CancellationToken.None, "", 2026));
+            }
+            catch (AssistRefusal refusal) { said = refusal.Message; }
+
+            string expected = each!["saysTheProblem"] is { } problem
+                ? problems[problem.ToString()]!.ToString()
+                : each["says"]!.ToString();
+            Assert.True(expected == said, $"{each["name"]}: {said}");
+            var addresses = new List<string>();
+            if (each["asksFor"] is { } address) addresses.Add(address.ToString());
+            Assert.Equal(addresses, asked);
         }
     }
 

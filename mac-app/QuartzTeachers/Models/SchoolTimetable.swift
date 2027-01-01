@@ -17,12 +17,18 @@ nonisolated struct SchoolTimetable: Equatable, Sendable {
 
     /// One numbered class meeting.
     struct Meeting: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
         let number: Int
         let date: CalendarDay
     }
 
     /// A day the sheet names but nobody teaches on.
     struct NonTeachingDay: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
         let date: CalendarDay
         let label: String
     }
@@ -72,21 +78,29 @@ nonisolated struct SchoolTimetable: Equatable, Sendable {
         case fourDigitYear
         case twoDigitYear
         case monthNumber
+        case twoDigitMonth
         case shortMonthName
         case longMonthName
         case day
+        case twoDigitDay
         case text(String)
     }
 
     /// One way a school might write a date. A way is used only if EVERY date
     /// in the column reads under it, which is what settles "05/06".
     private struct Style {
+
+        // MARK: - Stored properties
+
         let hasYear: Bool
         let patterns: [[Piece]]
     }
 
     /// A date as written, whose year may be missing.
     private struct WrittenDate {
+
+        // MARK: - Stored properties
+
         var year: Int?
         var month: Int = 0
         var day: Int = 0
@@ -101,9 +115,9 @@ nonisolated struct SchoolTimetable: Equatable, Sendable {
     /// The ways of writing a date, in the order Windows tries them.
     private static let styles: [Style] = [
         Style(hasYear: true, patterns: [
-            [.fourDigitYear, .text("-"), .monthNumber, .text("-"), .day],
-            [.fourDigitYear, .text("/"), .monthNumber, .text("/"), .day],
-            [.fourDigitYear, .text("."), .monthNumber, .text("."), .day],
+            [.fourDigitYear, .text("-"), .twoDigitMonth, .text("-"), .twoDigitDay],
+            [.fourDigitYear, .text("/"), .twoDigitMonth, .text("/"), .twoDigitDay],
+            [.fourDigitYear, .text("."), .twoDigitMonth, .text("."), .twoDigitDay],
         ]),
         Style(hasYear: false, patterns: [
             [.shortMonthName, .text("-"), .day], [.shortMonthName, .text(" "), .day],
@@ -487,8 +501,18 @@ nonisolated struct SchoolTimetable: Equatable, Sendable {
                     return nil
                 }
                 written.month = month
+            case .twoDigitMonth:
+                guard let month = takeNumber(from: &rest, atLeast: 2, atMost: 2) else {
+                    return nil
+                }
+                written.month = month
             case .day:
                 guard let day = takeNumber(from: &rest, atLeast: 1, atMost: 2) else {
+                    return nil
+                }
+                written.day = day
+            case .twoDigitDay:
+                guard let day = takeNumber(from: &rest, atLeast: 2, atMost: 2) else {
                     return nil
                 }
                 written.day = day

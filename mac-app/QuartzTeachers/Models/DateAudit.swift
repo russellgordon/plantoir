@@ -15,6 +15,9 @@ enum DateAudit {
 
     /// One page with the day it would have.
     private struct DatedPage {
+
+        // MARK: - Stored properties
+
         let title: String
         let day: CalendarDay
     }

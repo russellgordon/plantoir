@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -95,23 +96,38 @@ final class OutsideAssistantToolsTests: XCTestCase {
         XCTAssertTrue(said.hasPrefix("Block F: 2 class meetings, 2026-10-13 to 2027-02-08."), said)
     }
 
-    /// A Google Sheet is fetched as its CSV, and one that is not shared says so.
+    /// A Google Sheet is fetched as the CSV of the tab its link names, and one
+    /// that is not shared says so. Nothing here reaches the network.
     func testAGoogleSheetIsReadFromItsLink() async throws {
-        let made = try AssistFixture.makeRunner(surface: .mcp)
-        made.runner.fetchATimetable = { address in
-            if address.absoluteString == "https://docs.google.com/spreadsheets/d/abc123/export?format=csv" {
-                return Data("F,\nOct-13,1\n".utf8)
+        let rule: [String: Any] = try OutsideAssistantToolsTests.rule(named: "timetableLinks")
+        let problems: [String: Any] = try ScheduleRulesContractTests.section("problems")
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for each in cases {
+            let name: String = try XCTUnwrap(each["name"] as? String)
+            let made = try AssistFixture.makeRunner(surface: .mcp)
+            let asked: Mutex<[String]> = Mutex([])
+            let answers: Data = Data((each["answers"] as? String ?? "").utf8)
+            made.runner.fetchATimetable = { address in
+                asked.withLock { addresses in
+                    addresses.append(address.absoluteString)
+                }
+                return answers
             }
-            return Data("<html>Sign in</html>".utf8)
+            let said: String = try await answer(made.runner, "read_timetable", [
+                "timetable": try XCTUnwrap(each["link"] as? String), "block": "F", "startYear": 2026,
+            ])
+            var expected: String? = each["says"] as? String
+            if let problem = each["saysTheProblem"] as? String {
+                expected = problems[problem] as? String
+            }
+            XCTAssertEqual(said, try XCTUnwrap(expected, name), name)
+            var addresses: [String] = []
+            if let address = each["asksFor"] as? String {
+                addresses.append(address)
+            }
+            XCTAssertEqual(asked.withLock { addresses in return addresses }, addresses, name)
         }
-        let read: String = try await answer(made.runner, "read_timetable", [
-            "timetable": "https://docs.google.com/spreadsheets/d/abc123/edit", "block": "F", "startYear": 2026,
-        ])
-        XCTAssertTrue(read.contains("    1  2026-10-13  Tue"), read)
-        let refused: String = try await answer(made.runner, "read_timetable", [
-            "timetable": "https://docs.google.com/spreadsheets/d/private/edit", "block": "F",
-        ])
-        XCTAssertTrue(refused.contains("that sheet is not shared"), refused)
     }
 
     func testAFileThatIsNotThereIsSaid() async throws {

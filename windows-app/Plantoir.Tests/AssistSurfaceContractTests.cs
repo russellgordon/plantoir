@@ -599,21 +599,13 @@ public class AssistSurfaceContractTests
     };
 
     /// <summary>
-    /// The contract's MCP surface is a SUBSET of what this app serves, not an
-    /// equality — and the difference is a known one, not drift.
+    /// Every tool the contract's MCP surface describes is served here, taking
+    /// the same arguments. The mac and <c>plantoir-mcp.exe</c> serve the same
+    /// tools since #1244.
     ///
-    /// <para>The contract carries the mac's 42 (38 until #1244) — counted, not remembered; this
-    /// said 25 until 2026-09-09, which was the number before the rollover
-    /// tools landed, and 37 and 40 until #690 added <c>open_in_obsidian</c> —
-    /// and <c>plantoir-mcp.exe</c> serves 43, the one extra below. So the same
-    /// question asked of Claude Code gets a different toolbox
-    /// depending on the machine, which is written up in documentation/10-local-ai-assistant.md and is
-    /// being ended by #1244. What must hold either way is that every tool the
-    /// contract DOES describe behaves the same here.</para>
-    ///
-    /// <para>A subset check cannot notice an addition, which is exactly how the
-    /// drift went unseen — so the count is asserted too, and a change in it
-    /// fails here saying which tools moved.</para>
+    /// <para>This check cannot notice an addition, which is how the two lists
+    /// once drifted apart unseen:
+    /// <see cref="NoToolIsServedThatTheContractDoesNotDescribe"/> does.</para>
     /// </summary>
 
     [Fact]

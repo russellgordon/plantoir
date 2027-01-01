@@ -4082,16 +4082,10 @@ for behaviour only one platform has.
 
 `assist-cases.json` → `toolSchemas` now carries the tool definitions **exactly
 as each client sends them** — name, description and parameter schema, for both
-the 13-tool local surface and the 38-tool MCP one (32 until #209 added three
-How I Teach tools and #96 the start-of-year pair, 37 until #610 added
-`open_in_obsidian`, 43 with #1244's five; `toolDescriptions` pins all 43). (It said 23; corrected
-2026-09-06 when the list was first run against this side. `plantoir-mcp.exe`
-serves 43: the mac's 38 plus five of its own (40 after #340 on 2026-09-30, 42 after bundle 6a's start-of-year pair, 43 since #690 added `open_in_obsidian`) — see "The two MCP surfaces are not
-the same product" below; `AssistSurfaceContractTests`' own comment there was
-corrected to the mac's 38 and Windows' 43 with #690.) The mac's own test has
-pinned that sum for longer than the prose said so; it is 23 + 15 MCP-only = 38 since #610 (22 + 15 = 37 before it): 22 + 10 = 32 once all six of the tools sorted as the mac's landed on 2026-09-08, then #209's three How I Teach tools and #96's start-of-year pair. What the two
-surfaces do and do not share is item 41 and "The two MCP surfaces are not the
-same product" below.
+the 13-tool local surface and the 43-tool MCP one, which both platforms serve
+(#1244; `toolDescriptions` pins all 43). The mac's own test pins the sum: 23 the
+runner has, and 20 only an MCP client is offered. What the two surfaces do and do
+not share is item 41 and "The two MCP surfaces are not the same product" below.
 
 The descriptions are the part to take seriously. They are measured artifacts,
 not commentary: the "TEACHERS SAY:" phrasings came out of the routing suite,

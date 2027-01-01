@@ -318,6 +318,40 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
         ), "a page was made from the plan the course outran")
     }
 
+    /// Every page is looked at again, not only the twenty-five the plan lists
+    /// by name (#1244): the last of thirty is changed during the copy.
+    func testBringingPagesIntoDateNoticesAChangeToAPageThePlanDidNotList() async throws {
+        let made: AssistFixture.Made = try makeRunner()
+        let folder: URL = made.course.directoryURL.appendingPathComponent("Concepts")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var links: String = ""
+        for number in 11...40 {
+            links += "[[Idea \(number)]]\n"
+            try page(dated: "2025-11-20").write(
+                to: folder.appendingPathComponent("Idea \(number).md"), atomically: true, encoding: .utf8
+            )
+        }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", body: links, in: made.course)
+        holdEveryCopy(on: made.runner)
+
+        let runner: AssistToolRunner = made.runner
+        let syncing: Task<AssistToolOutcome, Never> = Task { @MainActor in
+            return await AssistFixture.run("sync_page_dates", with: [:], on: runner)
+        }
+        await waitUntil("the copy to start") { return !heldCopies.isEmpty }
+        let last: URL = folder.appendingPathComponent("Idea 40.md")
+        try page(dated: "2025-12-01").write(to: last, atomically: true, encoding: .utf8)
+        releaseHeldCopies()
+        let outcome: AssistToolOutcome = await syncing.value
+
+        XCTAssertEqual(outcome.summary, AssistWording.changedWhileSavingACopy(course: "ICS3U", section: "1"), outcome.detail)
+        XCTAssertEqual(try String(contentsOf: last, encoding: .utf8), page(dated: "2025-12-01"))
+    }
+
+    private func page(dated day: String) -> String {
+        return "---\ndraft: false\ncreatedSection1: \(day)T07:00:00.000-0400\n---\nAn idea.\n"
+    }
+
     /// The assistant's start-of-the-year copy goes through the same door:
     /// the window's line while it runs, and one trail line (#96 merged in).
     func testTheStartOfTheYearCopyGoesThroughTheDoor() async throws {

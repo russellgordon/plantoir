@@ -7937,6 +7937,9 @@ final class AssistToolRunner {
     }
 
     private struct PlannedPageDates {
+
+        // MARK: - Stored properties
+
         let located: Located
         let plan: PageDateSyncPlan
     }
@@ -7987,7 +7990,7 @@ final class AssistToolRunner {
             }
             // Held again to the plan after the copy (#351's plan/write gap).
             guard case .success(let again) = pageDatesPlan(arguments),
-                  again.plan.describe() == asked.plan.describe() else {
+                  again.plan.pages == asked.plan.pages else {
                 return changedWhileSavingACopy(asked.located)
             }
             let applied: (change: AssistChange, moved: Int)

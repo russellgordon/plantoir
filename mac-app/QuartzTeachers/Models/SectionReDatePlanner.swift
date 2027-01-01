@@ -138,6 +138,9 @@ enum SectionReDatePlanner {
 
     /// One page given a day by the plan.
     private struct Chosen {
+
+        // MARK: - Stored properties
+
         /// Nil when the page is one this app cannot read: it keeps its place
         /// in the count, so the classes after it get the days that are theirs.
         let page: AssistSectionPage?
@@ -146,6 +149,9 @@ enum SectionReDatePlanner {
 
     /// One class of the section once the re-date is made.
     private struct TaughtClass {
+
+        // MARK: - Stored properties
+
         let page: AssistSectionPage
         let day: CalendarDay
 

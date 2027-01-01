@@ -4204,6 +4204,71 @@
           "block" : "Green",
           "startYear" : 2026,
           "says" : "Block Green: 3 class meetings, 2026-10-13 to 2026-10-16.\n\n    1  2026-10-13  Tue\n    2  2026-10-14  Wed\n    3  2026-10-16  Fri"
+        },
+        {
+          "name" : "dates written year first need two digits for the month and the day",
+          "sheet" : "F,\n2026-9-8,1\n2026-9-9,2\n",
+          "block" : "F",
+          "startYear" : 2026,
+          "says" : "That sheet doesn’t look like a timetable — no row of labels with dates underneath was found."
+        }
+      ]
+    },
+    "timetableLinks" : {
+      "note" : "read_timetable on a link, block F, startYear 2026, with nothing fetched from the network: `asksFor` is the address asked for (absent when the link is refused before anything is), `status` and `answers` are what comes back, and `says` is the whole answer. `saysTheProblem` names the sentence in schedule-rules.json → problems, the one the class dates sheet says. The tab the link names is the tab read.",
+      "cases" : [
+        {
+          "name" : "a sheet's link with no tab",
+          "link" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit?usp=sharing",
+          "asksFor" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv",
+          "status" : 200,
+          "answers" : "F,\nOct-13,1\n",
+          "says" : "Block F: 1 class meetings, 2026-10-13 to 2026-10-13.\n\n    1  2026-10-13  Tue"
+        },
+        {
+          "name" : "a link that names a tab reads that tab",
+          "link" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit#gid=845210",
+          "asksFor" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv&gid=845210",
+          "status" : 200,
+          "answers" : "F,\nOct-13,1\n",
+          "says" : "Block F: 1 class meetings, 2026-10-13 to 2026-10-13.\n\n    1  2026-10-13  Tue"
+        },
+        {
+          "name" : "a link that names its tab twice, as the address bar does",
+          "link" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit?gid=845210#gid=845210",
+          "asksFor" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv&gid=845210",
+          "status" : 200,
+          "answers" : "F,\nOct-13,1\n",
+          "says" : "Block F: 1 class meetings, 2026-10-13 to 2026-10-13.\n\n    1  2026-10-13  Tue"
+        },
+        {
+          "name" : "a sheet that is not shared",
+          "link" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit",
+          "asksFor" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv",
+          "status" : 200,
+          "answers" : "<!DOCTYPE html><html><head><title>Sign in - Google Accounts</title></head><body>Sign in to continue to Google Sheets</body></html>",
+          "saysTheProblem" : "sheetIsNotShared"
+        },
+        {
+          "name" : "a sheet that is not shared, sent back as a refusal",
+          "link" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit",
+          "asksFor" : "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/export?format=csv",
+          "status" : 401,
+          "answers" : "<!DOCTYPE html><html><head><title>Sign in - Google Accounts</title></head><body>Sign in to continue to Google Sheets</body></html>",
+          "saysTheProblem" : "sheetIsNotShared"
+        },
+        {
+          "name" : "a link published to the web",
+          "link" : "https://docs.google.com/spreadsheets/d/e/2PACX-1vR/pubhtml",
+          "says" : "That is a “published to the web” link, which Plantoir cannot read a column from. Open the sheet itself and copy the address from the address bar instead — it looks like https://docs.google.com/spreadsheets/d/…/edit."
+        },
+        {
+          "name" : "a link to a web page that is no sheet",
+          "link" : "https://example.com/timetable",
+          "asksFor" : "https://example.com/timetable",
+          "status" : 200,
+          "answers" : "<html><body>Timetable</body></html>",
+          "says" : "That link returned a web page rather than a spreadsheet. If it is a Google Sheet, share it so that anyone with the link can view it."
         }
       ]
     },
@@ -4750,6 +4815,41 @@
           ],
           "dates" : {
             "section1/All Classes/Unit 1, Day 5.md" : "2026-11-03"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a year-round page goes to the first day of class, not with the class that links to it",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\n[[Handbook]]\n"
+            },
+            {
+              "path" : "section1/Key Links.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\n[[Handbook]]\n"
+            },
+            {
+              "path" : "Concepts/Handbook.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Handbook” moves to 2026-10-13, the first day of class, because Key Links points at it.\n“Key Links” moves to 2026-10-13, the first day of class, because Key Links points at it.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13",
+            "section1/All Classes/Unit 1, Day 2.md" : "2026-10-20",
+            "section1/Key Links.md" : "2026-10-13",
+            "Concepts/Handbook.md" : "2026-10-13"
           },
           "onFile" : [
             "2026-10-13",
