@@ -38,6 +38,27 @@ final class OutsideAssistantBacksUpFirstTests: XCTestCase {
         XCTAssertEqual(occurrences(of: AssistWording.backUpBeforeTheFirstChange, in: inAFolder), 1, inAFolder)
     }
 
+    /// #1243: the instructions open with the contract's paragraph on editing
+    /// pages and backing up (`app-rules.json` → `outsideAgents` →
+    /// `toolInstructionsOnEditingPages`), once, and the Windows app opens
+    /// its own with the same one. MUST FAIL with any word of it changed, or
+    /// with something put before it.
+    func testTheInstructionsOpenWithTheContractsWordsOnEditingPages() throws {
+        let rules: [String: Any] = try AppRulesContractTests.readRules()
+        let section: [String: Any] = try XCTUnwrap(rules["outsideAgents"] as? [String: Any])
+        let wanted: String = try XCTUnwrap(section["toolInstructionsOnEditingPages"] as? String)
+        XCTAssertTrue(wanted.contains("edit the page's file yourself"))
+
+        let quiet: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        let told: String? = AssistMCPServer.instructions(for: AssistToolRunner(workspace: quiet, surface: .mcp))
+        XCTAssertEqual(told, wanted)
+
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        let inAFolder: String = try XCTUnwrap(AssistMCPServer.instructions(for: made.runner))
+        XCTAssertTrue(inAFolder.hasPrefix(wanted), inAFolder)
+        XCTAssertEqual(occurrences(of: wanted, in: inAFolder), 1, inAFolder)
+    }
+
     /// Row 2. The sentence names a tool the outside surface really lists,
     /// and that tool is a write that takes a course. MUST FAIL with a wrong
     /// name.

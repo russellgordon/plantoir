@@ -67,9 +67,11 @@ With a section selected, use the Section menu instead. Its items are {{menu:sect
 The opening message is the same for all three assistants. You see it in the window as your own words. It tells the assistant:
 
 - that you are a teacher working on this course in Plantoir;
-- to use Plantoir's own actions for anything to do with the course;
+- to change the words on a page by editing the page's file, and to back up the course before its first edit;
+- to use Plantoir's own actions for the backup and for everything else to do with the course;
 - to start by listing the course's sections;
 - to read your How I Teach page and keep to it;
+- to read Plantoir's guide to writing pages before it writes on one;
 - to show you its plan in plain words, and wait for you to agree, before it changes anything;
 - to say in its first reply that it can make printed handouts, worksheets and quizzes, each with its answer key;
 - when you keep earlier copies of the course for reference, that they can be read and built on, but are never changed or deployed;

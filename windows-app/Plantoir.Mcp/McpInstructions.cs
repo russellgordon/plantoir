@@ -19,8 +19,8 @@ namespace Plantoir.Mcp;
 /// contract's rule sends "procedural instructions meant only for an MCP client"
 /// here instead. So when the descriptions converged, every instruction they
 /// carried was gathered into this one text rather than dropped. The mac
-/// serves its own (<c>AssistMCPServer.instructions</c>); the two are not
-/// pinned against each other.</para>
+/// serves its own (<c>AssistMCPServer.instructions</c>); only the first
+/// paragraph, <see cref="EditingPagesAndBackingUp"/>, is the same on both (#1243).</para>
 /// <para>Nothing here is enforced by the words: the write tools refuse what
 /// they must refuse in code, whatever a client believes.</para>
 /// </remarks>
@@ -33,16 +33,27 @@ public static class McpInstructions
     /// #949 W9 (Round 27 number 5, the mac's M9 <c>AssistWording.backUpBeforeTheFirstChange</c>,
     /// the same words): an outside assistant's change is not a step on Edit &gt; Undo,
     /// so before its first change in a conversation it backs up the course. Said once,
-    /// at the opening of the instructions.
+    /// at the opening of <see cref="EditingPagesAndBackingUp"/>.
     /// </summary>
     public const string BackUpBeforeTheFirstChange =
         "Before the first change you make to a course in this conversation, back up that course with " + BackUpToolName + ".";
 
     /// <summary>
+    /// The instructions' first paragraph (#1243, ruling 347), the same words on
+    /// the mac (<c>app-rules.json → outsideAgents.toolInstructionsOnEditingPages</c>):
+    /// back up first, edit a page's file to change its words, and use the tools
+    /// for the backup and everything else.
+    /// </summary>
+    public const string EditingPagesAndBackingUp =
+        BackUpBeforeTheFirstChange +
+        " To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it." +
+        " Use the plantoir tools for the backup and for everything else to do with a course.";
+
+    /// <summary>
     /// What a session over <paramref name="workspace"/> is told: <see cref="Text"/>,
     /// and, where the folder holds any, which courses are kept for reference
     /// (<c>shared-rules.json → referenceCourses.interface.theMCPSurface</c>).
-    /// They come straight after the back-up sentence, as on the mac, and not at
+    /// They come straight after the first paragraph, as on the mac, and not at
     /// the end of a long text, where a client may cut them off. Plantoir's own
     /// window is told nothing about them (#241), as in <c>list_courses</c>.
     /// </summary>
@@ -51,7 +62,7 @@ public static class McpInstructions
         if (workspace.ServesTheLocalWindow) return Text;
         List<string> described = ReferenceCourseLines(workspace.Courses(), today);
         if (described.Count == 0) return Text;
-        return Text.Insert(BackUpBeforeTheFirstChange.Length, "\n\n" + ReferenceCourseParagraph(described));
+        return Text.Insert(EditingPagesAndBackingUp.Length, "\n\n" + ReferenceCourseParagraph(described));
     }
 
     /// <summary>
@@ -86,7 +97,7 @@ public static class McpInstructions
     }
 
     public const string Text =
-        BackUpBeforeTheFirstChange + "\n\n" +
+        EditingPagesAndBackingUp + "\n\n" +
         "Plantoir turns a teacher's course notes into a website per class section. These tools act on one working folder.\n\n" +
         "Plan, show, then act. Most tools that change pages have a plan_ twin: call the plan first, show the teacher " +
         "what it said in full, and wait for them to agree before calling the tool that writes. For one that has none " +
@@ -119,7 +130,6 @@ public static class McpInstructions
         "again to step further back; for anything older, Plantoir's Backups list holds a copy taken before the " +
         "conversation's first change. Undoing pages does not take down a site already deployed: the teacher deploys " +
         "again. make_room_for_classes cannot be undone this way once other classes have moved; its backup is the way " +
-        "out. Before editing a course's files directly rather than through these tools, call back_up_course: course " +
-        "folders are not in version control.\n\n" +
+        "out.\n\n" +
         "After a batch of publish_pages or unpublish_pages calls made with preview=false, call rebuild_preview once.";
 }

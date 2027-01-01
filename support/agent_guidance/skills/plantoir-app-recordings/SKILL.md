@@ -12,6 +12,10 @@ the picture, and puts it on the page. This file is managed by Plantoir and
 is replaced when Plantoir updates; do not edit it, and write nothing inside
 this skill's folder.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 **It works on a Mac only.** On Windows, say so in one sentence, and offer
 pictures the teacher takes of the app's window instead: section 16 of the
 `plantoir-page-authoring` skill

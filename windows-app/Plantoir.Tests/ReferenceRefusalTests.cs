@@ -365,7 +365,7 @@ public class ReferenceRefusalTests : IDisposable
     /// <summary>
     /// The MCP <c>instructions</c> name each course kept for reference, as the
     /// mac's do: folder, REAL code, year, and for a second copy the name the
-    /// teacher reads. Straight after the back-up sentence, and nothing else moves.
+    /// teacher reads. Straight after the first paragraph, and nothing else moves.
     /// </summary>
     [Fact]
     public void TheSessionBriefingNamesEachReferenceCourse()
@@ -381,7 +381,7 @@ public class ReferenceRefusalTests : IDisposable
             "  ICS3U-2025-2 \u2014 ICS3U, 2025\u201326, shown to the teacher as ICS3U 2\n" +
             "  MCV4U-REF \u2014 MCV4U, Other\n\n" +
             "Address one by the name on the left. Reading them works as it does anywhere else; anything that would change or deploy one is refused.";
-        Assert.StartsWith(McpInstructions.BackUpBeforeTheFirstChange + "\n\n" + paragraph + "\n\n", said, StringComparison.Ordinal);
+        Assert.StartsWith(McpInstructions.EditingPagesAndBackingUp + "\n\n" + paragraph + "\n\n", said, StringComparison.Ordinal);
         Assert.Equal(McpInstructions.Text, said.Replace("\n\n" + paragraph, "", StringComparison.Ordinal));
     }
 

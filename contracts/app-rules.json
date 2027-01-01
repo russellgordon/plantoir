@@ -4098,7 +4098,7 @@
         "sharedPage" : ", a page shared by every section",
         "rowSeparator" : " · ",
         "more" : " · and {count} more on the Problems tab",
-        "afterTheRows" : ". Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. ",
+        "afterTheRows" : ". To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. ",
         "planFirst" : " Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. ",
         "closingPreview" : "When you are done, preview Section {section} so its Problems tab clears.",
         "closingDeploy" : "When you are done, deploy Section {section} to Cloudflare again so its Problems tab clears.",
@@ -4111,7 +4111,8 @@
         "each handed row's prompt, verbatim, numbered",
         "for a row with a page, the page's place from the working folder (courses/<COURSE>/<page>.md), and that the page is shared by every section when it is not under section<N>/",
         "the skill for each row's kind (skillForKind)",
-        "that the plantoir tools are the way to do anything to do with this course",
+        "greetingEditingSentence and greetingToolsSentence, verbatim, straight after the rows: a page's words are changed by editing its file, after a backup, and the plantoir tools are for the backup and everything else (#1243)",
+        "that the skill named for each problem is followed, and that the plantoir tools can give its text",
         "greetingHowITeachSentence, verbatim",
         "that before anything is changed the teacher is shown what will change, in plain words, and agrees",
         "greetingHandoutsSentence, verbatim, straight after planFirst and before the closing (#859)",
@@ -4427,7 +4428,7 @@
           "expect" : {
             "rowsNamed" : 1,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Math) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 1, line 13: \\foo isn't a command LaTeX knows here (page: courses/MPM2D/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
+            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Math) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 1, line 13: \\foo isn't a command LaTeX knows here (page: courses/MPM2D/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
           }
         },
         {
@@ -4451,7 +4452,7 @@
           "expect" : {
             "rowsNamed" : 2,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on ICS3U in Plantoir. The last deploy of Section 2 found problems on its website that I'd like your help to fix: 1) “section2/Class 4”, question 2: no answer is marked as right (page: courses/ICS3U/section2/Class 4.md, skill: plantoir-quizzes) · 2) ICS3U Section 2 has no front page, so its website opens on a list of files (skill: plantoir-page-authoring). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 2 so its Problems tab clears."
+            "text" : "I'm a teacher working on ICS3U in Plantoir. The last deploy of Section 2 found problems on its website that I'd like your help to fix: 1) “section2/Class 4”, question 2: no answer is marked as right (page: courses/ICS3U/section2/Class 4.md, skill: plantoir-quizzes) · 2) ICS3U Section 2 has no front page, so its website opens on a list of files (skill: plantoir-page-authoring). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 2 so its Problems tab clears."
           }
         },
         {
@@ -4507,10 +4508,10 @@
             "promptCharacters" : 400
           },
           "expect" : {
-            "rowsNamed" : 7,
-            "rowsNotNamed" : 4,
+            "rowsNamed" : 6,
+            "rowsNotNamed" : 5,
             "atMostCharacters" : 6500,
-            "textHas" : " · and 4 more on the Problems tab. "
+            "textHas" : " · and 5 more on the Problems tab. "
           }
         },
         {
@@ -4529,7 +4530,7 @@
           "expect" : {
             "rowsNamed" : 1,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. The last deploy of Section 2 found a problem on its website that I'd like your help to fix: 1) Cloudflare refused Media/lecture.mp4, which is larger than the 25 MB a file may be (skill: plantoir-page-authoring). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, deploy Section 2 to Cloudflare again so its Problems tab clears."
+            "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. The last deploy of Section 2 found a problem on its website that I'd like your help to fix: 1) Cloudflare refused Media/lecture.mp4, which is larger than the 25 MB a file may be (skill: plantoir-page-authoring). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, deploy Section 2 to Cloudflare again so its Problems tab clears."
           }
         },
         {
@@ -4553,7 +4554,7 @@
           "expect" : {
             "rowsNamed" : 2,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. The last deploy of Section 2 found problems on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 1, line 13: \\foo isn't a command LaTeX knows here (page: courses/ICS3U/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs) · 2) Cloudflare refused Media/lecture.mp4, which is larger than the 25 MB a file may be (skill: plantoir-page-authoring). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 2 and then deploy it to Cloudflare again so its Problems tab clears."
+            "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. The last deploy of Section 2 found problems on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 1, line 13: \\foo isn't a command LaTeX knows here (page: courses/ICS3U/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs) · 2) Cloudflare refused Media/lecture.mp4, which is larger than the 25 MB a file may be (skill: plantoir-page-authoring). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 2 and then deploy it to Cloudflare again so its Problems tab clears."
           }
         },
         {
@@ -4572,7 +4573,7 @@
           "expect" : {
             "rowsNamed" : 1,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Mathematics with a name that goes on and on with a name that …) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 2, line 9: Missing $ inserted, check the label (page: courses/MPM2D/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
+            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Mathematics with a name that goes on and on with a name that …) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) “Unit 1/Graphs”, diagram 2, line 9: Missing $ inserted, check the label (page: courses/MPM2D/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
           }
         },
         {
@@ -4605,13 +4606,16 @@
           "expect" : {
             "rowsNamed" : 2,
             "rowsNotNamed" : 0,
-            "text" : "I'm a teacher working on ICS4U (Grade 12 'Computer' Science) in Plantoir. The last preview of Section 3 found problems on its website that I'd like your help to fix: 1) “Unit 2/Worksheet” names {section}.pdf, which is not in the Media folder (page: courses/ICS4U/Unit 2/Worksheet.md, a page shared by every section, skill: plantoir-printing) · 2) “section3/Class 9”, a Python block: it is shown as plain code (page: courses/ICS4U/section3/Class 9.md, skill: plantoir-runnable-code). Use the plantoir tools for anything to do with this course, and the skill named for each problem, which knows what this site can show. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 3 so its Problems tab clears."
+            "text" : "I'm a teacher working on ICS4U (Grade 12 'Computer' Science) in Plantoir. The last preview of Section 3 found problems on its website that I'd like your help to fix: 1) “Unit 2/Worksheet” names {section}.pdf, which is not in the Media folder (page: courses/ICS4U/Unit 2/Worksheet.md, a page shared by every section, skill: plantoir-printing) · 2) “section3/Class 9”, a Python block: it is shown as plain code (page: courses/ICS4U/section3/Class 9.md, skill: plantoir-runnable-code). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 3 so its Problems tab clears."
           }
         }
       ],
       "greetingCasesHow" : "rows are the handed rows in order (kind, page - empty for none - and prompt). manyRows makes count rows: page and prompt with {n} filled with the row's number from 1, and the prompt then followed by the letter x until it is promptCharacters long. expect null means no message; otherwise rowsNamed and rowsNotNamed, and text (the whole message, exactly), or atMostCharacters and textHas. No message in any case may hold a semicolon or a newline."
     },
     "greetingCarriesNoDoubleQuotes" : "The greeting is passed as one shell argument, so double quotes are replaced with apostrophes before it goes anywhere near a command line.",
+    "greetingEditingSentence" : "To change the words on a page, edit the page's file yourself, and back up the course before your first edit.",
+    "greetingEditingSentenceWhy" : "GitHub #1243 (rulings 347 and 349.1, 2026-12-31). Codex, asked through Revise With to add a quiz to a page, changed nothing: the greeting said to use the plantoir tools for anything to do with the course, and no tool edits a page. So the Revise greeting says, in this order after its opening: greetingEditingSentence, greetingToolsSentence, greetingSectionsSentence, greetingHowITeachSentence, greetingGuideSentence, greetingPlanFirstSentence. Fix with's message says the first two after its rows (ruling 349.2). The whole greetings are pinned by greetingHandoutsCases. greetingGuideSentence and fixWith's afterTheRows rely on a tool that hands over a guide's text by the guide's name (ruling 347).",
+    "greetingGuideSentence" : "Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it.",
     "greetingHandoutsCases" : {
       "cases" : [
         {
@@ -4619,7 +4623,7 @@
           "courseName" : "Grade 11 Computer Science",
           "name" : "nothing said about reference courses or unit plans",
           "referenceCourses" : [],
-          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. Use the plantoir tools for anything to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide.",
+          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide.",
           "unitPlans" : null
         },
         {
@@ -4627,7 +4631,7 @@
           "courseName" : "Grade 11 Computer Science",
           "name" : "with a course kept for reference: the handouts sentence comes first",
           "referenceCourses" : ["ICS3U-2025 (2025–26)"],
-          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. Use the plantoir tools for anything to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. I also keep earlier ICS3U courses for reference: ICS3U-2025 (2025–26). You can read them and build on what is there; they are never deployed, and nothing in them can be changed.",
+          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. I also keep earlier ICS3U courses for reference: ICS3U-2025 (2025–26). You can read them and build on what is there; they are never deployed, and nothing in them can be changed.",
           "unitPlans" : null
         },
         {
@@ -4635,7 +4639,7 @@
           "courseName" : "Grade 11 Computer Science",
           "name" : "with reference courses and no unit plan yet: the unit-plans sentence stays last",
           "referenceCourses" : ["ICS3U-2025 (2025–26)"],
-          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. Use the plantoir tools for anything to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. I also keep earlier ICS3U courses for reference: ICS3U-2025 (2025–26). You can read them and build on what is there; they are never deployed, and nothing in them can be changed. In your first reply, also tell me in one sentence that you can help me plan a unit for this course, from a calendar across my sections to a plan page with lesson cards and assessment drafts, and that I start by asking you to plan one.",
+          "text" : "I'm a teacher working on ICS3U (Grade 11 Computer Science) in Plantoir. To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Start by listing its sections so we both know what's there. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. I also keep earlier ICS3U courses for reference: ICS3U-2025 (2025–26). You can read them and build on what is there; they are never deployed, and nothing in them can be changed. In your first reply, also tell me in one sentence that you can help me plan a unit for this course, from a calendar across my sections to a plan page with lesson cards and assessment drafts, and that I start by asking you to plan one.",
           "unitPlans" : []
         }
       ],
@@ -4683,8 +4687,13 @@
         "where" : "first"
       },
       {
+        "key" : "greetingEditingSentence",
+        "says" : "that the words on a page are changed by editing the page's file, and that the course is backed up before the first edit",
+        "where" : "contains"
+      },
+      {
         "key" : "greetingToolsSentence",
-        "says" : "that the plantoir tools are the way to do anything to do with this course",
+        "says" : "that the plantoir tools are the way to make the backup and to do everything else to do with this course",
         "where" : "contains"
       },
       {
@@ -4693,8 +4702,13 @@
         "where" : "contains"
       },
       {
+        "key" : "greetingGuideSentence",
+        "says" : "that before it writes on a page the session asks the plantoir tools for the guide to writing pages, and follows it",
+        "where" : "contains"
+      },
+      {
         "key" : "greetingPlanFirstSentence",
-        "says" : "that before anything is changed the matching plan tool is used first, shown to the teacher in plain words, and agreed to",
+        "says" : "that before anything is changed the teacher is shown what will change, in plain words, with the matching plan tool where there is one, and agrees",
         "where" : "contains"
       },
       {
@@ -4724,7 +4738,7 @@
       "withName" : "I'm a teacher working on {course} ({courseName}) in Plantoir.",
       "withoutName" : "I'm a teacher working on {course} in Plantoir."
     },
-    "greetingPlanFirstSentence" : "Before changing anything, use the matching plan tool first and show me what it says, in plain words, and wait for me to agree.",
+    "greetingPlanFirstSentence" : "Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree.",
     "greetingReferenceCourses" : {
       "cases" : [
         {
@@ -5048,7 +5062,9 @@
       "why" : "GitHub #856. The mac has said this since v1.3.0 (decision (s): the Revise doors are not offered on a course kept for reference, and a live course's session is told they exist instead), but no contract carried it, so the Windows greeting lacked the sentence and no test on either side noticed. Written here as the mac says it, byte for byte: the greeting reaches an outside assistant, not the local model, and nothing the local model is shown moved (scripts/test_tool_surface_digest.py). It promises nothing Plantoir does: the session reads the courses with its own file tools and the read tools it already has."
     },
     "greetingSectionsSentence" : "Start by listing its sections so we both know what's there.",
-    "greetingToolsSentence" : "Use the plantoir tools for anything to do with this course.",
+    "toolInstructionsOnEditingPages" : "Before the first change you make to a course in this conversation, back up that course with back_up_course. To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Use the plantoir tools for the backup and for everything else to do with a course.",
+    "toolInstructionsOnEditingPagesHow" : "What the MCP server's initialize.instructions say about editing pages and backing up, the same words on a Mac and a PC, as their first paragraph and once: the back-up sentence (#899 M9, #949 W9), then the guides' two sentences (shared-rules.json -> printablePages.agentGuidance.mustSay), then what the tools are for. Everything after it in the instructions is each platform's own. GitHub #1243, ruling 347.",
+    "greetingToolsSentence" : "Use the plantoir tools for the backup and for everything else to do with this course.",
     "greetingUnitPlans" : {
       "joinedAs" : "One name alone; two as 'A and B'; three to mostUnitsNamed as 'A, B and C'; past mostUnitsNamed, the first mostUnitsNamed joined by ', ' and then more, with {n} the rest.",
       "more" : ", and {n} more",
