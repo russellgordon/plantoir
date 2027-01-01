@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -300,11 +301,51 @@ public sealed class OutsideAssistantToolsTests : IDisposable
         foreach (string website in new[] { "new", "same" })
         {
             Lay(RollingOver["cases"]![0]!);
-            string said = Body(await Tools().PlanReDateClasses("ICS3U", 1, TheSheet(), "F", CancellationToken.None,
-                startYear: 2026, website: website, rollover: "yes"));
-            Assert.Contains(website == "new" ? twice : once, said);
-            Assert.DoesNotContain(website == "new" ? once : twice, said);
+            string marker = PathOf(".netlify_sites/section1.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            File.WriteAllText(marker, """{"id": "deployed-before"}""");
+            // The website alone, as an assistant gives it.
+            var plan = await Tools().PlanReDateClasses("ICS3U", 1, TheSheet(), "F", CancellationToken.None,
+                startYear: 2026, website: website);
+            // What the assistant reads, and the card.
+            foreach (string said in new[] { Body(plan), Plain(plan.Meta![AssistToolAnswer.TeacherSummaryKey]!.GetValue<string>()) })
+            {
+                Assert.Contains(website == "new" ? twice : once, said);
+                Assert.DoesNotContain(website == "new" ? once : twice, said);
+            }
         }
+    }
+
+    /// <summary>A section on no website has none to take back, so "undo that" is said once.</summary>
+    [Fact]
+    public async Task APlanForASectionOnNoWebsiteSaysUndoThatOnce()
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        Lay(RollingOver["cases"]![0]!);
+        string said = Body(await Tools().PlanReDateClasses("ICS3U", 1, TheSheet(), "F", CancellationToken.None,
+            startYear: 2026, website: "new"));
+        Assert.Contains("\n\n" + wording["reDatingUndoLeavesTheDatesOnFile"] + "\n\n", said);
+        Assert.DoesNotContain(wording["reDatingUndoTwiceLeavesTheDatesOnFile"]!.ToString(), said);
+        Assert.Contains(AssistWording.MenuRollOverNotDeployedYet, said);
+        Assert.DoesNotContain(AssistWording.RollOverPlanWouldAlsoStartANewWebsite, said);
+    }
+
+    /// <summary>
+    /// An assistant knows only what the tools' schemas and descriptions say:
+    /// whatever roll_over_section takes its plan takes too, and the description
+    /// names the website the plan must be given.
+    /// </summary>
+    [Fact]
+    public void AnAssistantIsToldToPlanOntoANewWebsite()
+    {
+        MethodInfo rolling = typeof(PlantoirTools).GetMethod(nameof(PlantoirTools.RollOverSection))!;
+        var offered = typeof(PlantoirTools).GetMethod(nameof(PlantoirTools.PlanReDateClasses))!
+            .GetParameters().Select(parameter => parameter.Name).ToHashSet();
+        foreach (var parameter in rolling.GetParameters())
+            Assert.Contains(parameter.Name, offered);
+        Assert.Contains("website", offered);
+        Assert.Contains("Call plan_re_date_classes first, with the same timetable and with website \"new\"",
+            rolling.GetCustomAttribute<DescriptionAttribute>()!.Description);
     }
 
     /// <summary>With no timetable in the call the plan goes by the dates on file, and nothing replaces them.</summary>

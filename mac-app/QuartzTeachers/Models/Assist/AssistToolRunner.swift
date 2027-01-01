@@ -6079,12 +6079,19 @@ final class AssistToolRunner {
                 )
             }
             if isRollover, websiteAnswer == "new" {
+                // With no website to move away from, none is started now and
+                // "undo that" is said once.
+                let noWebsite: String? = noWebsiteToKeep(
+                    asked.located.course, sectionNumber: asked.located.sectionNumber
+                )?.planned
+                let startsANewWebsite: Bool = noWebsite == nil
                 let newWebsite: String = "\n\n"
-                    + (askingForAWord(arguments, asked.located) ?? AssistToolRunner.menuRolloverStartsANewWebsite)
+                    + (askingForAWord(arguments, asked.located) ?? noWebsite
+                        ?? AssistToolRunner.menuRolloverStartsANewWebsite)
                 return AssistToolOutcome.planned(
                     AssistWording.workedOutRollingOver,
-                    plan: asked.plan.describe(startsANewWebsite: true) + newWebsite,
-                    card: asked.plan.describe(noun: noun, startsANewWebsite: true) + newWebsite
+                    plan: asked.plan.describe(startsANewWebsite: startsANewWebsite) + newWebsite,
+                    card: asked.plan.describe(noun: noun, startsANewWebsite: startsANewWebsite) + newWebsite
                 )
             }
             return AssistToolOutcome.planned(

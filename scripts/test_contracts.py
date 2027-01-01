@@ -199,10 +199,28 @@ class RealContractDirectoryTests(unittest.TestCase):
                 if " still dated " in line:
                     seen += 1
                     with self.subTest(case=case["name"]):
+                        if len(case["classes"]) == 1 and not line.startswith("1 page "):
+                            # Several pages and one class moved keep the older line.
+                            self.assertIn("No class links to them", line)
+                            continue
                         self.assertNotIn("No class links to", line)
                         self.assertNotIn("outside the course", line)
                         self.assertIn(" that moved (", line)
-        self.assertEqual(seen, 3)
+        self.assertEqual(seen, 4)
+
+    def test_an_assistant_is_told_to_plan_a_rollover_onto_a_new_website(self):
+        """Ruling 350.4: whatever roll_over_section takes its plan takes too, and is told to give website "new"."""
+        offered = {}
+        for tool in contracts.section("assist-cases", "toolSchemas", "mcp"):
+            offered[tool["function"]["name"]] = tool["function"]
+        rolling = offered["roll_over_section"]
+        plan = offered["plan_re_date_classes"]["parameters"]["properties"]
+        for name in rolling["parameters"]["properties"]:
+            self.assertIn(name, plan)
+        self.assertIn('always "new" before roll_over_section', plan["website"]["description"])
+        told = 'Call plan_re_date_classes first, with the same timetable and with website "new"'
+        self.assertIn(told, rolling["description"])
+        self.assertIn(told, contracts.section("assist-cases", "toolDescriptions", "descriptions")["roll_over_section"])
 
 
 if __name__ == "__main__":

@@ -197,7 +197,7 @@ public class AssistSurfaceContractTests
             "read_remembered_timetable.scope", "read_remembered_timetable.revise",
 
             // The rollover's website question. `website` itself IS in the
-            // contract and so is not listed here; these three are ours alone,
+            // contract and so is not listed here; `rollover` is ours alone,
             // for a reason that is a platform fact rather than a preference.
             //
             // Plantoir's own assistant window reaches these tools THROUGH this
@@ -215,7 +215,7 @@ public class AssistSurfaceContractTests
             // — the same aim, reached differently because the two apps are
             // built differently.
             //
-            // `plan_re_date_classes` needs both for the same reason once
+            // `plan_re_date_classes` needs it for the same reason once
             // removed: plan mode is ON by default, so the card's arguments
             // reach the TWIN first, and a twin that cannot see them proposes an
             // ordinary re-date and the answer is lost.
@@ -224,9 +224,7 @@ public class AssistSurfaceContractTests
             // in AssistAgent.ForTheLocalModel, so no local model reads either
             // schema.
             "re_date_classes.rollover",
-            "plan_re_date_classes.website", "plan_re_date_classes.rollover",
-            // The word for a new address (#915): on the plan for the same reason.
-            "plan_re_date_classes.address_word",
+            "plan_re_date_classes.rollover",
 
             // "Duplicate Unit 3, Day 2 as my next class" — a fixed phrasing
             // the prompt shelf OFFERS, and the binder reason above exactly:

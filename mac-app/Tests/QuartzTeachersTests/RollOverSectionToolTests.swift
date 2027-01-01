@@ -112,16 +112,55 @@ final class RollOverSectionToolTests: XCTestCase {
         let first: [String: Any] = try RollOverSectionToolTests.cases()[0]
         let made = try lay(first, hasDeployedBefore: true)
         var given: [String: Any] = try arguments(of: first, in: made.root)
-        given["rollover"] = "yes"
         given["website"] = "new"
-        let ontoANewOne: String = await answer(made.runner, "plan_re_date_classes", given)
-        XCTAssertTrue(ontoANewOne.contains("\n\n" + twice + "\n\n"), ontoANewOne)
-        XCTAssertFalse(ontoANewOne.contains(once), ontoANewOne)
+        try assertThePlanOffers(given)
+        let planned: AssistToolOutcome = await AssistFixture.run("plan_re_date_classes", with: given, on: made.runner)
+        // What the assistant reads, and the card.
+        for ontoANewOne in [planned.detail, planned.forTheCard] {
+            XCTAssertTrue(ontoANewOne.contains("\n\n" + twice + "\n\n"), ontoANewOne)
+            XCTAssertFalse(ontoANewOne.contains(once), ontoANewOne)
+            XCTAssertTrue(ontoANewOne.contains(AssistWording.rollOverPlanWouldAlsoStartANewWebsite), ontoANewOne)
+        }
 
         given["website"] = "same"
         let keepingIt: String = await answer(made.runner, "plan_re_date_classes", given)
         XCTAssertTrue(keepingIt.contains("\n\n" + once + "\n\n"), keepingIt)
         XCTAssertFalse(keepingIt.contains(twice), keepingIt)
+    }
+
+    /// A section on no website has none to take back, so "undo that" is said
+    /// once, and the rollover leaves one change.
+    func testAPlanForASectionOnNoWebsiteSaysUndoThatOnce() async throws {
+        let wording: [String: String] = try RollOverSectionToolTests.wording()
+        let once: String = try XCTUnwrap(wording["reDatingUndoLeavesTheDatesOnFile"])
+        let twice: String = try XCTUnwrap(wording["reDatingUndoTwiceLeavesTheDatesOnFile"])
+        let first: [String: Any] = try RollOverSectionToolTests.cases()[0]
+        let made = try lay(first)
+        var given: [String: Any] = try arguments(of: first, in: made.root)
+        given["website"] = "new"
+        let said: String = await answer(made.runner, "plan_re_date_classes", given)
+        XCTAssertTrue(said.contains("\n\n" + once + "\n\n"), said)
+        XCTAssertFalse(said.contains(twice), said)
+        XCTAssertTrue(said.contains(AssistWording.menuRollOverNotDeployedYet), said)
+        XCTAssertFalse(said.contains(AssistWording.rollOverPlanWouldAlsoStartANewWebsite), said)
+
+        _ = await answer(made.runner, "roll_over_section", try arguments(of: first, in: made.root))
+        XCTAssertEqual(made.runner.changeCount, 1)
+    }
+
+    /// An assistant knows only what the tools' schemas and descriptions say:
+    /// whatever `roll_over_section` takes its plan takes too, and the
+    /// description names the website the plan must be given.
+    func testAnAssistantIsToldToPlanOntoANewWebsite() throws {
+        let rolling: AssistToolDefinition = try tool("roll_over_section")
+        let plan: AssistToolDefinition = try tool("plan_re_date_classes")
+        for name in rolling.parameters.keys {
+            XCTAssertNotNil(plan.parameters[name], "plan_re_date_classes does not offer \(name)")
+        }
+        XCTAssertNotNil(plan.parameters["website"])
+        XCTAssertTrue(rolling.description.contains(
+            "Call plan_re_date_classes first, with the same timetable and with website \"new\""
+        ), rolling.description)
     }
 
     /// With no timetable in the call the dates on file are what the plan goes
@@ -265,6 +304,21 @@ final class RollOverSectionToolTests: XCTestCase {
     }
 
     // MARK: - Private
+
+    private func tool(_ name: String) throws -> AssistToolDefinition {
+        for tool in AssistToolRunner.mcpTools where tool.name == name {
+            return tool
+        }
+        return try XCTUnwrap(nil, "\(name) is not served")
+    }
+
+    /// Every argument is one an outside assistant can see to send.
+    private func assertThePlanOffers(_ arguments: [String: Any]) throws {
+        let plan: AssistToolDefinition = try tool("plan_re_date_classes")
+        for name in arguments.keys {
+            XCTAssertNotNil(plan.parameters[name], "plan_re_date_classes does not offer \(name)")
+        }
+    }
 
     private static func rule() throws -> [String: Any] {
         let file: URL = AssistContractTests.contractsFolder().appendingPathComponent("assist-cases.json")
