@@ -52295,7 +52295,7 @@
         "near": "{name}, near line {line}",
         "nearKinds": ["pageSettingsUnreadable"]
       },
-      "fill": "Filled in one pass, with the values the kind's full words take (each check's `fill`). Four differ here. {said}, what LaTeX, Swift or the notation's reader said, ends with a full stop: one is added when it ends with none of . ! ? … and none is when it does, because the sentence ends inside its quotation marks. {near} is the FIRST of the close names only, which is the closest. {value} of tooManyParts has commas, as plotFences.errors.saying says. For shownWithNote, {problem} is the whatWentWrong and {whatToDo} the whatToDo of the problem the WEBSITE found, from quizzesNotReady's rows, each filled with the website's own values. {page} and {from} in a `place` are as the Page column says them (theFrontPage). `place`: `line` when the line is known, `noLine` when not; `lineInBlock`, `lineNotNumbered` and `pageOnly` as figureLineInBlock, quizLineNotNumbered and quizPageOnly. A kind with no `place` has no page, and its grey line is the Page column's words, words.wholeSection or words.wholeCourse.",
+      "fill": "Filled in one pass, with the values the kind's full words take (each check's `fill`). Five differ here. {said}, what LaTeX, Swift or the notation's reader said, ends with a full stop: one is added when it ends with none of . ! ? … and none is when it does, because the sentence ends inside its quotation marks. {near} is the FIRST of the close names only, which is the closest. {value} of tooManyParts has commas, as plotFences.errors.saying says. For shownWithNote, {problem} is the whatWentWrong and {whatToDo} the whatToDo of the problem the WEBSITE found, from quizzesNotReady's rows, each filled with the website's own values. {page} and {from} in a `place` are as the Page column says them (theFrontPage). A link that leads to the section's own front page (theFrontPage) has {to} as “the front page”, and the marks around {to} are left out, in the name, whatWentWrong and whatToDo alike. `place`: `line` when the line is known, `noLine` when not; `lineInBlock`, `lineNotNumbered` and `pageOnly` as figureLineInBlock, quizLineNotNumbered and quizPageOnly. A kind with no `place` has no page, and its grey line is the Page column's words, words.wholeSection or words.wholeCourse.",
       "lastFound": "Last found {when}",
       "lastFoundRule": "{when} is the date and time as the First found column writes them: “Last found Dec 30, 2026 at 4:10 PM” on a mac, “Last found 30 Dec 2026, 4:10 PM” on Windows (ruling 313.4).",
       "elsewhere": {
@@ -52372,10 +52372,10 @@
         "curriculumCoverageFoundNothing": {
           "rows": {
             "always": {
-              "name": "Curriculum folder not found",
-              "whatWentWrong": "The curriculum folder for {course} could not be found.",
-              "likelyCause": "It may have been renamed or moved, or it may hold no expectation pages. Until it is found, the website has no curriculum map.",
-              "whatToDo": "Put it back in the course folder, with “curriculum” in its name and a page for each expectation. Then preview again."
+              "name": "Expectation pages not found",
+              "whatWentWrong": "No expectation pages could be found for {course}.",
+              "likelyCause": "The curriculum folder may have been renamed or moved, or it may have no expectation pages in it yet. Until some are found, the website has no curriculum map.",
+              "whatToDo": "Put the folder back under its old name, or add a page for each expectation to it. Then preview again."
             }
           }
         },
@@ -52384,13 +52384,13 @@
             "always": {
               "name": "Class pages not found",
               "whatWentWrong": "No class pages could be found for {course} Section {section}.",
-              "likelyCause": "Their folder may have been renamed or moved, or no class pages may have been added yet. The curriculum map counts what class pages link to. Until there are some, it counts every published page, so it shows more expectations as addressed than it should.",
+              "likelyCause": "Their folder may have been renamed or moved, or no class pages may have been added yet. Until some are found, the curriculum map counts every published page, so it shows more expectations as addressed than it should.",
               "whatToDo": "Put the folder back, or add a class page. Then preview again."
             },
             "aClub": {
               "name": "Meeting pages not found",
               "whatWentWrong": "No meeting pages could be found for {course} Section {section}.",
-              "likelyCause": "Their folder may have been renamed or moved, or no meeting pages may have been added yet. The curriculum map counts what meeting pages link to. Until there are some, it counts every published page, so it shows more expectations as addressed than it should.",
+              "likelyCause": "Their folder may have been renamed or moved, or no meeting pages may have been added yet. Until some are found, the curriculum map counts every published page, so it shows more expectations as addressed than it should.",
               "whatToDo": "Put the folder back, or add a meeting page. Then preview again."
             }
           }
@@ -52860,9 +52860,9 @@
             },
             "missingDocument": {
               "name": "\\begin{document} missing",
-              "whatWentWrong": "This diagram has no \\begin{document} line.",
-              "likelyCause": "A diagram needs \\begin{document} before it and \\end{document} after it. Until it is fixed, students see a short note where the diagram should be.",
-              "whatToDo": "Add the lines that are missing."
+              "whatWentWrong": "LaTeX found no \\begin{document} line before the drawing.",
+              "likelyCause": "The line may be missing, or something that belongs below it may be written above it. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Put \\begin{document} just before the drawing, and \\end{document} after it. Above \\begin{document}, leave only lines that set up the diagram, such as \\usepackage lines."
             },
             "documentClassNotNeeded": {
               "name": "\\documentclass not needed",
@@ -53123,6 +53123,16 @@
         },
         "musicTunesNotRight": {
           "place": {"line": "{page}, tune {block}, line {line}", "noLine": "{page}, tune {block}"},
+          "endsWith": [
+            "Until it is fixed, the tune plays as if no sound were named.",
+            "Until it is fixed, part of the tune may be missing or wrong.",
+            "Until they are fixed, part of the tune may be missing or wrong.",
+            "Until there is one, students see the block as text.",
+            "Until it is fixed, students see the block as text.",
+            "Until it is drawn, students see the block as text.",
+            "Until it is fixed, students see it too small to read."
+          ],
+          "endsOtherwise": ["percentPercentLine", "noKey"],
           "rows": {
             "percentPercentLine": {
               "name": "Part of the tune may be left out",
@@ -53145,13 +53155,13 @@
             "abcSaid": {
               "name": "Mistake in the notation",
               "whatWentWrong": "There is a mistake in this tune’s notation.",
-              "likelyCause": "The message was “{said}”",
+              "likelyCause": "The message was “{said}” Until it is fixed, part of the tune may be missing or wrong.",
               "whatToDo": "Correct the notation on the page."
             },
             "abcSaidMore": {
               "name": "Mistake in the notation",
               "whatWentWrong": "There is a mistake in this tune’s notation.",
-              "likelyCause": "The first message was “{said}” {more} more came after it.",
+              "likelyCause": "The first message was “{said}” {more} more came after it. Until they are fixed, part of the tune may be missing or wrong.",
               "whatToDo": "Correct the notation on the page, then preview again to see what is left."
             },
             "noKey": {
@@ -53176,7 +53186,7 @@
               "name": "Could not be drawn",
               "whatWentWrong": "This tune could not be drawn.",
               "likelyCause": "Drawing it stopped part-way. Until it is drawn, students see the block as text.",
-              "whatToDo": "Preview again."
+              "whatToDo": "Preview again. If it happens again, check the notation on the page."
             },
             "tooLongToRead": {
               "name": "Bar lines missing",
@@ -53188,7 +53198,7 @@
               "name": "Could not be drawn",
               "whatWentWrong": "This tune could not be drawn.",
               "likelyCause": "Until it is drawn, students see the block as text.",
-              "whatToDo": "Preview again."
+              "whatToDo": "Preview again. If it happens again, check the notation on the page."
             }
           }
         },
@@ -53223,7 +53233,7 @@
           "place": {"line": "{page}, Swift block {block}, line {line}", "noLine": "{page}, Swift block {block}"},
           "endsWith": [
             "Until it is fixed, students see the code with no working Run button.",
-            "Until it is ready, students see the code with no working Run button."
+            "Until the program is ready, students see the code with no working Run button."
           ],
           "rows": {
             "compileError": {
@@ -53235,19 +53245,19 @@
             "notCompiled": {
               "name": "Not ready to run",
               "whatWentWrong": "This program is not ready to run.",
-              "likelyCause": "Getting it ready may not have finished. Until it is ready, students see the code with no working Run button.",
+              "likelyCause": "Getting it ready may not have finished. Until the program is ready, students see the code with no working Run button.",
               "whatToDo": "Preview again."
             },
             "notDownloaded": {
               "name": "Swift not downloaded",
               "whatWentWrong": "Swift could not be downloaded to this computer.",
-              "likelyCause": "This computer may be offline. Until it is ready, students see the code with no working Run button.",
+              "likelyCause": "This computer may be offline. Until the program is ready, students see the code with no working Run button.",
               "whatToDo": "Check the internet connection, then preview again. The first time downloads about {downloadGigabytes} GB."
             },
             "noRoom": {
               "name": "Not enough free space",
               "whatWentWrong": "This computer doesn’t have enough free space to get Swift programs ready.",
-              "likelyCause": "Plantoir needs about {gigabytes} GB free. Until it is ready, students see the code with no working Run button.",
+              "likelyCause": "Plantoir needs about {gigabytes} GB free. Until the program is ready, students see the code with no working Run button.",
               "whatToDo": "Make some space on the disk, then preview again."
             }
           }
@@ -53525,6 +53535,18 @@
           "paragraphs": [
             "Students who follow the link will find nothing there.",
             "Publish “Unit 1/Answers”, or take the link off the page."
+          ]
+        },
+        {
+          "name": "a link to the front page: named in words, without marks",
+          "kind": "linksIntoHiddenPages",
+          "reason": "always",
+          "fill": {"from": "Unit 1/Day 3", "to": "section1/index"},
+          "row": "Leads to the front page",
+          "whatWentWrong": "This page links to the front page, which is hidden from students.",
+          "paragraphs": [
+            "Students who follow the link will find nothing there.",
+            "Publish the front page, or take the link off the page."
           ]
         },
         {
