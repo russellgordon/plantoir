@@ -248,10 +248,11 @@
 \ExplSyntaxOn
 \cs_new_protected:Npn \colourcode #1#2#3
   {
-    \sys_shell_now:x { pygmentize ~ -l ~ #1 ~ -f ~ latex ~ -O ~ "style=xcode,encoding=utf-8,#3" ~ -F ~ tokenmerge ~ -o ~ #2.pyg ~ #2.txt }
+    \sys_shell_now:x { pygmentize ~ -l ~ #1 ~ -f ~ latex ~ -O ~ "encoding=utf-8,#3" ~ -F ~ tokenmerge ~ -o ~ #2.pyg ~ #2.txt }
     \file_if_exist:nT { #2.txt } { }   % read back, or Tectonic leaves it beside the page
     \file_if_exist:nF { #2.pyg } { \PackageError { code-colour } { Pygments ~ did ~ not ~ colour ~ the ~ code:~ typeset ~ this ~ page ~ with ~ typeset_pdf ~ or ~ with ~ tectonic ~ -Z ~ shell-escape,~ and ~ check ~ the ~ language ~ ("#1") } { } }
   }
+% The colours themselves, once for the page: Xcode's.
 \sys_shell_now:n { pygmentize ~ -S ~ xcode ~ -f ~ latex ~ > ~ code-colours.tex }
 \AtBeginDocument { \file_if_exist:nT { code-colours.tex } { \makeatletter \input { code-colours.tex } \makeatother } }
 % Code in a sentence. Write \{ \} \& \% \# for those five signs, and \\ for a backslash.

@@ -25,7 +25,7 @@
 % settings, or from the teacher in this conversation. Never a placeholder.
 \newcommand{\schoolname}{}
 \newcommand{\coursecode}{COURSE}
-\newcommand{\handouttitle}{Picture Planning Grid}
+\newcommand{\handouttitle}{Planning Grid}
 \newcommand{\gridcolumns}{16}
 \newcommand{\gridrows}{8}
 
@@ -59,7 +59,7 @@
   \draw[line width=0.9pt] (0,0) rectangle (\gridcolumns,\gridrows);
   \foreach \i in {1,...,\gridcolumns} {\node at (\i-0.5,-0.5) {\number\numexpr\i-1\relax};}
   \foreach \j in {1,...,\gridrows} {\node at (-0.5,\j-0.5) {\number\numexpr\j-1\relax};}
-  \node[anchor=west, inner sep=1pt] at (\gridcolumns+0.2,-0.5) {$\leftarrow$ column};
+  \node[anchor=west, inner sep=1pt] at (\gridcolumns+0.45,-0.5) {$\leftarrow$ column};
   \node[anchor=east, inner sep=1pt] at (-0.9,-0.5) {row $\downarrow$};
 \end{tikzpicture}}
 
@@ -75,8 +75,8 @@
 \corners{\cornertopleft}{\cornertopright}
 \vspace{0.08in}
 {\Large\bfseries\sffamily \doctitle}\par\smallskip
-{\color{gray}\sffamily\small Write one character in each square, in pencil. Name each layer, give its character and
-its rule in words, and number the layers from front to back: number 1 is the front.\par}\smallskip
+{\color{gray}\sffamily\small Plan before you build. Draw in pencil, with one character in a square. Then complete one
+row of the table for each layer. Layer 1 is in front of the others.\par}\smallskip
 {\centering\planninggrid{%
   \place{1}{12,13}{*}
   \place{2}{5,6}{/}\place{3}{5,6}{/}\place{4}{5,6}{/}

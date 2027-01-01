@@ -6276,8 +6276,9 @@ owner's own. The layout is his; every question, program and card is new.
   preamble. It does not use `minted`. Version 2.6 is carried, but it looks for
   Pygments with `which ... && touch ...` on a Mac and other commands on
   Windows, and says nothing about a line too wide for its box. Here `fancyvrb` writes each piece of code to
-  a file, ONE command (`\colourcode`) runs `pygmentize` on it with the `xcode`
-  style, and the result is read back. No pipe and no Unix-only command, so it
+  a file, ONE command (`\colourcode`) runs `pygmentize` on it, and the result
+  is read back. The `xcode` colours are written out once for the page by
+  `pygmentize -S`. No pipe and no Unix-only command, so it
   should run on a PC too (not yet run there). `\cd` reads its argument as typed, and so cannot
   sit inside another macro's argument: `savecode` and `\showcode` are for
   that.
