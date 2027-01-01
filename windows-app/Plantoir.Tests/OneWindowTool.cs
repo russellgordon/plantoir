@@ -48,8 +48,27 @@ internal static class OneWindowTool
         int end = command.IndexOf(' ');
         var (code, said) = Run(command[..end], "-warnaserror+ " + command[(end + 1)..], folder);
         string program = Path.Combine(folder, "window.exe");
-        if (code != 0 || !File.Exists(program)) throw new InvalidOperationException("window.exe did not build: " + said);
+        if (code != 0 || !File.Exists(program)) throw new InvalidOperationException("window.exe did not build: " + Complaints(said));
         return program;
+    }
+
+    /// <summary>
+    /// Every place the compiler complained of, on one line, then the first
+    /// complaint whole: a proof shows only the beginning of a message.
+    /// </summary>
+    private static string Complaints(string said)
+    {
+        var places = new List<string>();
+        string first = "";
+        foreach (string line in said.Split('\n'))
+        {
+            var complaint = System.Text.RegularExpressions.Regex.Match(line, @"(\w+\.cs\(\d+),\d+\): (?:error|warning) (CS\d+)");
+            if (!complaint.Success) continue;
+            if (first.Length == 0) first = line.Trim();
+            string place = complaint.Groups[1].Value + ") " + complaint.Groups[2].Value;
+            if (!places.Contains(place)) places.Add(place);
+        }
+        return places.Count == 0 ? said : string.Join(", ", places) + "; " + first;
     }
 
     /// <summary>Runs a program to its end, with no window of its own.</summary>

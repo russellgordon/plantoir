@@ -179,6 +179,11 @@ class TheWindowsTools(unittest.TestCase):
         self.assertLess(body.rindex("MustBeAt(window, target);"), body.index("Send(target, Down)"))
         self.assertLess(body.index("GlideTo(target);"), body.rindex("MustBeAt(window, target);"))
 
+    def test_they_need_nothing_the_windows_sdk_brings(self):
+        # Its types ask for a Windows.winmd that is on no computer without the SDK (error CS0012, seen in a VM).
+        self.assertNotIn("System.Runtime.WindowsRuntime.dll", self.window)
+        self.assertNotIn("Windows Kits", self.window)
+
     def test_the_compiler_in_windows_can_read_them(self):
         # It knows C# 5: these three are the slips a newer compiler would let by.
         for name, source in (("window.cs", self.window), ("pointer.cs", self.pointer)):

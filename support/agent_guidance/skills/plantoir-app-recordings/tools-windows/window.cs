@@ -13,23 +13,27 @@
 // compiler that is part of Windows (one line):
 //   %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -optimize+
 //   -out:window.exe -lib:%WINDIR%\System32\WinMetadata
-//   -r:System.Runtime.dll -r:System.Runtime.WindowsRuntime.dll -r:System.Runtime.InteropServices.WindowsRuntime.dll
+//   -r:System.Runtime.dll -r:System.Runtime.InteropServices.WindowsRuntime.dll
 //   -r:System.Drawing.dll -r:Windows.Foundation.winmd -r:Windows.Graphics.winmd -r:Windows.Media.winmd
 //   -r:Windows.Storage.winmd -r:Windows.System.winmd -r:Windows.UI.winmd -r:Windows.ApplicationModel.winmd
 //   window.cs pointer.cs
 //
-// That compiler knows C# 5 only: no "$" strings, no "?.", no "out var".
+// That compiler knows C# 5 only: no "$" strings, no "?.", no "out var". And it
+// cannot use .NET's own "await" for what Windows does in the background: that
+// part asks for a file only the Windows SDK has. Waiting, below, is used instead.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
@@ -47,6 +51,49 @@ using Windows.Storage.Streams;
 public sealed class Refused : Exception
 {
     public Refused(string sentence) : base(sentence) { }
+}
+
+/// <summary>
+/// Lets "await" wait for what Windows does in the background. Windows says when
+/// it is over; asking for the results then throws whatever went wrong.
+/// </summary>
+public static class Waiting
+{
+    public static Task<T> AsTask<T>(this IAsyncOperation<T> operation)
+    {
+        var over = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        operation.Completed = delegate(IAsyncOperation<T> done, AsyncStatus status)
+        {
+            try { over.TrySetResult(done.GetResults()); }
+            catch (Exception error) { over.TrySetException(error); }
+        };
+        return over.Task;
+    }
+
+    public static Task AsTask(this IAsyncAction action)
+    {
+        var over = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        action.Completed = delegate(IAsyncAction done, AsyncStatus status)
+        {
+            try { done.GetResults(); over.TrySetResult(true); }
+            catch (Exception error) { over.TrySetException(error); }
+        };
+        return over.Task;
+    }
+
+    public static Task AsTask<TProgress>(this IAsyncActionWithProgress<TProgress> action)
+    {
+        var over = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        action.Completed = delegate(IAsyncActionWithProgress<TProgress> done, AsyncStatus status)
+        {
+            try { done.GetResults(); over.TrySetResult(true); }
+            catch (Exception error) { over.TrySetException(error); }
+        };
+        return over.Task;
+    }
+
+    public static TaskAwaiter<T> GetAwaiter<T>(this IAsyncOperation<T> operation) { return operation.AsTask().GetAwaiter(); }
+    public static TaskAwaiter GetAwaiter(this IAsyncAction action) { return action.AsTask().GetAwaiter(); }
 }
 
 /// <summary>What Windows says about one window, and which windows may be pictured or clicked at all.</summary>
