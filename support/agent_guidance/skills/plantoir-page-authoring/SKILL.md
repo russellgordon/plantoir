@@ -1085,14 +1085,16 @@ of these pages, whether or not anything is printed.
   the handouts skill's section 15 says: vertical, one step per line, an
   equals sign starting the first line.
 - **Colours that mean something** are the handouts skill's section 16, the
-  same on the page as on paper. A tinted term in maths, its minus sign
-  inside the tint and its letters black so they read in dark appearance:
+  same on the page as on paper. A class page uses the sheets' blue, in an
+  answer box and in dark appearance too, never a lighter one of its own. A
+  tinted term in maths, its minus sign inside the tint and its letters black
+  so they read in dark appearance:
   `\: \colorbox{#FFDDB2}{\(\color{black}-\:11x\)}`. A Markdown table cannot
   tint a cell, so a table with tinted cells, and a cross-method layout, are
   drawn as a diagram (`plantoir-math-graphs`). A tint must still show inside
-  an answer box: before you settle one, check it on the plain page and inside
-  each callout the page uses, in the light theme and the dark theme, then look
-  at the built page with its folded callouts open.
+  an answer box: before you settle any other tint, check it on the plain page
+  and inside each callout the page uses, in the light theme and the dark
+  theme, then look at the built page with its folded callouts open.
 - **Notes on the divisions in a factoring answer** come after the answer: a
   line reading *Divisions:* in italics, then one division per line with no
   gaps between them.
