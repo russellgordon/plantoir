@@ -237,10 +237,11 @@ relation has a context.**
     with no settled rule: ask the teacher how its axes should end.
 - **functionplot** always draws every curve across the whole window, and
   further as a student drags it; it cannot end a curve at a point or draw
-  an arrowhead. It draws its own axes too, so the rule for axes is for a
-  `tikz` fence. That suits an abstract relation explored on screen
+  an arrowhead. That suits an abstract relation explored on screen
   (patterns A and B's interactive graph). A graph that models a context,
   and a graph whose arrowheads should show on paper, is a `tikz` fence.
+  functionplot draws its own axes too, so the rule for axes is for a `tikz`
+  fence.
 
 ### A. A transformed parabola beside its parent
 

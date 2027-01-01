@@ -37569,7 +37569,13 @@
           "A tint must still show inside an answer box"
         ],
         "plantoir-math-graphs": [
-          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
+          "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
+          "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
+          "ask the teacher how its axes should end",
+          "so the rule for axes is for a `tikz` fence",
+          "**A tint must still show inside an answer box.**",
+          "check it against every background it will sit on"
         ],
         "plantoir-runnable-code": [
           "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
@@ -37650,14 +37656,6 @@
           "**Show a method's layout, never describe it in words**",
           "**Supporting notes look the same in every question**",
           "does not check either download",
-          "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
-          "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
-          "ask the teacher how its axes should end",
-          "so the rule for axes is for a `tikz` fence",
-          "**A tint must still show inside an answer box.**",
-          "check it against every background it will sit on"
-        ],
-        "plantoir-math-graphs": [
           "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
           "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
           "ask the teacher how its axes should end",
