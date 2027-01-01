@@ -2928,8 +2928,9 @@ that GitHub ends its own work after 10 minutes, which the 12-minute wait rests
 on. **Not yet done by a person:** opening the token link and making a token
 from it.
 
-`deploy.ps1` does not take `--target github` yet; the Windows half of #669 adds
-it.
+**Before a release** a real deploy there is judged by `verify-deploy.sh` and
+`verify-deploy.ps1`, as the other two services' are: see "GitHub Pages (#669,
+ruling 318.5)" under the rendered check.
 
 ## A folder on this PC (`--to-folder`)
 
@@ -3650,15 +3651,14 @@ away only a folder carrying the planter's marker), and after the three
 destinations, while each host still serves this run's own deployment, runs a
 section "Rendered in Chrome and in Safari's engine, on every host":
 
-- **The hosts are a list, `RENDER_HOSTS=(netlify cloudflare)`**, and the
+- **The hosts are a list, `RENDER_HOSTS=(netlify cloudflare github)`**, and the
   section runs over the list, not over what the legs produced. Each host's
   deploy block ends with `render_target <host> <address> <$FAIL when its leg
   began>`; a block that had no credentials, or whose publish printed no
   address, records why instead. A host on the list with no entry is a
   FAILURE by name, "NOT REACHED" (plan review H2: an entry added only by a
   leg that answered would let a failed Netlify leg drop out of the loop and
-  the run read as a pass). #669 adds `github` to the list, one deploy block
-  that calls `render_target`, and a label in `render_label`. The pairings
+  the run read as a pass). GitHub Pages joined it with #669 (below). The pairings
   re-deploy the same two sites, so the check runs once per host, not per
   pairing (the plan's rejected option; the review's L6 confirms each leg
   rebuilds with its own `baseUrl`).
@@ -4117,7 +4117,43 @@ attached is not fetched at all.
 **Not on the list, and why.** The folder destination: a deployed folder is
 served by Plantoir itself since #850, and verify.sh crawls one through the
 app's own server; opening it in two browsers here needs the app binary, so
-it is left for a piece that can start it. GitHub Pages: #669.
+it is left for a piece that can start it.
+
+**GitHub Pages (#669, ruling 318.5)** is judged as the other two are, in both
+scripts: the same files asked for, the same rendered rows in the same browsers,
+the same words when something fails. What differs, and why:
+
+- *The ten minutes.* `deploy.py` returns once the website's version file names
+  the new version, but a page at its plain address may be a copy up to 10
+  minutes old. So the leg polls the front page and the page of runnable code,
+  which carries this run's mark, for at most 660 s (`wait_for_github_pages`,
+  `Wait-GitHubPages`), setting aside the repository's folder that is put in
+  front of a link typed from the top. A website that still shows something
+  else fails as "could not be checked", nothing more is asked of it, and the
+  rendered check says NOT REACHED with that reason. Rejected: Cloudflare's
+  "judging what it does serve", which would call an old page wrong.
+- *The input box.* The host obeys no `_headers`, so the page of runnable code
+  must NOT be isolated there; a COOP or COEP header is a failure that says the
+  premise has moved.
+- *The second deploy* must build nothing. Its upload is not judged: GitHub is
+  sent one fresh copy each deploy, and the log counts no files.
+- *The sharing picture* must be under this website's own folder, since every
+  website of one account shares a host.
+- *Whose account.* A repository is made in the token's own account, public, and
+  a first publish deletes it again. The first publish names it
+  `plantoir-pages-test-<surname>` through `section<N>.address.json`, the file
+  Roll Over leaves for a section's next new website, and no repository of any
+  other name is ever deleted (ruling 302.1). So the run must name the test account in
+  `VERIFY_DEPLOY_GITHUB_ACCOUNT`, and the saved token must be that account's;
+  otherwise nothing is sent and the host is NOT REACHED, with the reason. A
+  teacher's own token is never used, and a course kept for reference is not
+  tried there either.
+- *No pairing* has a GitHub Pages leg. A run makes three deploys there.
+
+**An answer that says nothing** (none, a 429 or a 5xx) to the asking past a
+saved copy is asked for once more at once, on every host, as the browsers'
+check does, and a second one fails as "could not be judged". The plain address keeps its
+bounded retries, and fails in the same words when its last answer says nothing.
 
 **The self-test** judges the section against a stub in the checker's place
 and a stub site on 127.0.0.1, offline: both hosts checked (both engines

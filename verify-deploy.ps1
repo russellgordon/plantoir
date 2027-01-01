@@ -170,6 +170,9 @@ $script:CfPoll = 5
 if ($env:VERIFY_DEPLOY_CF_POLL) { $script:CfPoll = [int]$env:VERIFY_DEPLOY_CF_POLL }
 $script:CfWait = 120
 if ($env:VERIFY_DEPLOY_CF_WAIT) { $script:CfWait = [int]$env:VERIFY_DEPLOY_CF_WAIT }
+# GitHub Pages (#669): its pages may be up to 10 minutes old, and one more.
+$script:GhPoll = 5
+$script:GhWait = 660
 $script:RunMark = "plantoir-verify-deploy-run-$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))-$PID"
 $script:CfWaited = -1
 # curl.exe by full path, as the mac uses curl. Set here rather than with the
@@ -259,6 +262,78 @@ function Wait-CloudflareProduction([string]$What, [string]$Url, [string]$Snapsho
     return $false
 }
 
+# ------------------------------------- GitHub Pages' ten minutes (#669, 318.5)
+# The twin of verify-deploy.sh's wait_for_github_pages, whose comment says why:
+# deploy.py returns once the website's version file names the new version, but
+# a page at its plain address may be a copy saved up to 10 minutes earlier. Not
+# getting there says the website COULD NOT BE CHECKED, and nothing else is then
+# asked of it.
+# A page as the build made it: on GitHub Pages a link typed from the top is
+# sent with the repository's folder in front (githubPages.links).
+function Get-GitHubPageAsBuilt([string]$File, [string]$Folder) {
+    if (-not (Test-Path -LiteralPath $File)) { return $null }
+    return [IO.File]::ReadAllText($File).Replace("=`"$Folder", '="/').Replace("='$Folder", "='/")
+}
+function Wait-GitHubPages([string]$What, [string]$Url, [string]$Snapshot) {
+    $base = $Url.TrimEnd('/')
+    $folder = "/$(($base -split '/')[-1])/"
+    $wantFront = Get-GitHubPageAsBuilt (Join-Path $Snapshot 'front.html') $folder
+    $wantRunner = Get-GitHubPageAsBuilt (Join-Path $Snapshot 'runner.html') $folder
+    $fetchedFront = Join-Path $Snapshot 'fetched-front.html'
+    $fetchedRunner = Join-Path $Snapshot 'fetched-runner.html'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        Remove-Item -LiteralPath $fetchedFront, $fetchedRunner -ErrorAction SilentlyContinue
+        & $script:Curl -s -L --max-time 20 -o $fetchedFront "$base/" 2>$null
+        & $script:Curl -s -L --max-time 20 -o $fetchedRunner "$base/Runner-Deploy-Check" 2>$null
+        $waited = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
+        if ((Get-GitHubPageAsBuilt $fetchedFront $folder) -ceq $wantFront -and (Get-GitHubPageAsBuilt $fetchedRunner $folder) -ceq $wantRunner) {
+            Ok "$What - shows this deploy's front page and page of runnable code (after $waited s)"
+            $script:Measured += "${What}: its pages matched the upload after $waited s of waiting"
+            return $true
+        }
+        if ($waited -ge $script:GhWait) { break }
+        Start-Sleep -Seconds $script:GhPoll
+    }
+    No "$What - could not be checked: GitHub Pages did not show this deploy's front page and page of runnable code within $($script:GhWait) s. It can show an earlier version for up to 10 minutes"
+    $script:Measured += "${What}: still not this deploy's pages after $($script:GhWait) s"
+    return $false
+}
+# deploy.py's own "Live URL: https://<account>.github.io/<repository>/".
+function GitHubUrl-FromLog([string]$Log) {
+    $found = [regex]::Matches($Log, '(?m)Live URL: (https?://\S+/)\s*$') | Select-Object -Last 1
+    if (-not $found) { return '' }
+    return $found.Groups[1].Value
+}
+# The only repositories this script may delete (the owner's ruling 302.1): a
+# first publish makes one of this name, through the same file Roll Over leaves
+# for a section's next new website, and nothing under another name is deleted.
+$script:GhTestName = 'plantoir-pages-test-'
+function Write-FirstRepositoryName([string]$File) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $File) | Out-Null
+    [IO.File]::WriteAllText($File, "{`"name`": `"$($script:GhTestName)$($script:Surname.ToLowerInvariant())`", `"word`": `"`"}", (New-Object System.Text.UTF8Encoding($false)))
+}
+# Whose the saved GitHub token is, or ''. Never prints the token.
+function Get-GitHubLogin {
+    if (-not (Import-LauncherCredentials)) { return '' }
+    $token = [CredApi]::ReadSecret('containerized-quartz-github')
+    if (-not $token) { return '' }
+    $said = Get-PlansAnswer -Url 'https://api.github.com/user' -Bearer $token
+    $token = $null
+    try { return [string]($said.Body | ConvertFrom-Json).login } catch { return '' }
+}
+# Why the GitHub Pages leg may not run, or '' when it may: the run must NAME
+# the test account, and the saved token must be that account's, because a
+# repository is made there and a first publish deletes it again.
+function Get-GitHubNotReady([bool]$HasToken) {
+    if (-not $HasToken) { return 'no GitHub token in Credential Manager' }
+    if (-not $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return "VERIFY_DEPLOY_GITHUB_ACCOUNT does not name the test account, and the saved token may be a teacher's own" }
+    $login = Get-GitHubLogin
+    if (-not $login) { return 'GitHub did not say whose the saved token is' }
+    if ($login -ine $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return "the saved GitHub token is not the test account's" }
+    return ''
+}
+
 # The LAST response's status and headers (after any redirects when -Follow),
 # names lower-cased. Defined here, not beside Check-Engine, because
 # -SelfTest runs Get-CheckedResponse before the preflight.
@@ -342,6 +417,9 @@ function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
 # may leave the question out of account, but drops its saved copies at every
 # deploy. Cloudflare may answer a site's main address from a copy it saved up
 # to a week before: on 2026-12-31 a deploy sent without a file passed there.
+# No answer, a 429 or a 5xx to that asking says nothing about the file, so it
+# is asked once more at once; twice fails as "could not be judged".
+function Test-SaysNothing([int]$Code) { return $Code -eq 0 -or $Code -eq 429 -or $Code -ge 500 }
 function Get-AddressPastSavedCopies([string]$Url) {
     $join = if ($Url.Contains('?')) { '&' } else { '?' }
     return "$Url${join}plantoir-check=$([guid]::NewGuid())"
@@ -373,6 +451,7 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
         $savedOnly = $false
         if ($good -and -not $Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) {
             $fresh = Get-Response (Get-AddressPastSavedCopies $Url) -Follow:$follow
+            if (Test-SaysNothing $fresh.Code) { $fresh = Get-Response (Get-AddressPastSavedCopies $Url) -Follow:$follow }
             if ($fresh.Code -ne 200) { $good = $false; $savedOnly = $true; $r = $fresh }
         }
         $waited = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
@@ -385,6 +464,12 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
     }
     if ($savedOnly) {
         $line = "       $Url answers from a copy saved earlier; this deploy itself answers HTTP $($r.Code) for it (#597)"
+        if (Test-SaysNothing $r.Code) { $line = "       $Url could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP $($r.Code), #597)" }
+        $script:NsSaid += $line
+        if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
+    }
+    elseif (-not $good -and (Test-SaysNothing $r.Code) -and -not $Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) {
+        $line = "       $Url could not be judged, since the host's last answer says nothing about it (HTTP $($r.Code))"
         $script:NsSaid += $line
         if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
     }
@@ -518,7 +603,9 @@ $script:ContractsDir = Join-Path $PSScriptRoot "contracts"
 # (#743), are defined near the top, because -SelfTest runs them before the
 # preflight.
 
-function Check-Engine([string]$What, [string]$Base) {
+# GitHub Pages obeys no _headers, so there the page of runnable code is not
+# isolated and keeps the input box (ruled 2026-11-13).
+function Check-Engine([string]$What, [string]$Base, [string]$Kind = '') {
     # Each call keeps its own retry log, so a pairing leg that checks a site an
     # earlier leg already checked counts only its own retries (the mac's #740
     # review).
@@ -566,6 +653,12 @@ function Check-Engine([string]$What, [string]$Base) {
 
     # Live input (#583), following the host's redirect (Netlify answers an
     # address with capitals with a 301 to its lower-case form).
+    if ($Kind -ceq 'github') {
+        $r = Get-CheckedResponse 'page' "${Base}Runner-Deploy-Check"
+        if ($r.Code -ne 200) { No "$What's page of runnable code answered HTTP $($r.Code), so whether it is isolated could not be judged" }
+        elseif ($r.Headers.ContainsKey('cross-origin-opener-policy') -or $r.Headers.ContainsKey('cross-origin-embedder-policy')) { No "$What sends COOP or COEP on the page of runnable code, which GitHub Pages never did, so this check's premise has moved" }
+        else { Ok "$What sends no COOP or COEP on the page of runnable code, so it keeps the input box" }
+    } else {
     $r = Get-CheckedResponse 'isolated' "${Base}Runner-Deploy-Check"
     if ($r.Headers['cross-origin-opener-policy'] -match '^same-origin' -and $r.Headers['cross-origin-embedder-policy'] -match '^require-corp') {
         Ok "$What isolates the page of runnable code (COOP same-origin, COEP require-corp), so it asks for input as it runs"
@@ -574,6 +667,7 @@ function Check-Engine([string]$What, [string]$Base) {
         $r = Get-CheckedResponse 'coep' "${Base}static/$name"
         if ($r.Headers['cross-origin-embedder-policy'] -match '^require-corp') { Ok "$What sends COEP on static/$name" }
         else { No "$What sends no COEP on static/$name, which an isolated page's worker needs" }
+    }
     }
     # The two checks for an ABSENT header pass only on a real answer: a page
     # that never came is a failure, not a pass, on every run.
@@ -654,10 +748,10 @@ function Check-Folder {
 # question of contracts/app-rules.json -> credentialPrompts, its prompt() default
 # in brackets allowed, anchored at both ends. The surname questions are given
 # the surname, the site-name questions Enter (the suggested name), and no other
-# question is answered. Fewer than four rules means the contract could not be
+# question is answered. Fewer than five rules means the contract could not be
 # read, and Run-Launcher then runs nothing.
 function Get-PromptRules([string]$Surname) {
-    $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}' }
+    $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}'; repositoryNameConflict = '{ENTER}' }
     $rules = Read-AppRules
     if (-not $rules) { return }
     foreach ($case in $rules.credentialPrompts.cases) {
@@ -707,6 +801,8 @@ function Judge-OgImage([string]$What, [string]$Url, [string]$PageFile, [string]$
         elseif ($found -ieq $own) { No "$What's og:image names the service's own host ($found), not the custom domain course_config.json records for this destination ($custom)" }
         else { No "$What's og:image is on another host ($found), not the custom domain course_config.json records for this destination ($custom)" }
     }
+    # Every website of one GitHub account shares its host.
+    elseif ($found -ieq $own -and $Type -ceq 'github_pages' -and -not $image.StartsWith("$($Url.TrimEnd('/'))/", [StringComparison]::Ordinal)) { No "$What's og:image is not this website's own ($image, not under $Url)" }
     elseif ($found -ieq $own) { Ok "$What's og:image is on its own host ($found)" }
     elseif ($found -like '*.netlify.app' -and $own -like '*.pages.dev') { No "$What's og:image names the Netlify site ($found), not its own ($own): #892's shape, fixed by #799: a Cloudflare course that also has a Netlify record builds for its own address" }
     else { No "$What's og:image is on another host ($found), not its own ($own)" }
@@ -721,10 +817,8 @@ function Check-SharingCard([string]$What, [string]$Url, [string]$Type, [string]$
 # ------------------------------------- the rendered check, per host (#597, #917)
 # verify-deploy.sh's rendered section, host by host and in its words. One entry
 # per host a release must see rendered: the section runs over THIS list, not
-# over what the legs produced, so a host that gave nothing fails by name. #669
-# (GitHub Pages) adds a host here, a deploy block that calls Add-RenderTarget,
-# and a label.
-$script:RenderHosts = @('netlify', 'cloudflare')
+# over what the legs produced, so a host that gave nothing fails by name.
+$script:RenderHosts = @('netlify', 'cloudflare', 'github')
 $script:RenderTargets = @{}    # host -> Base (ending in /) and LegFails (failures in its leg)
 $script:RenderWhy = @{}        # host -> why it has no address
 $script:RenderResults = @()
@@ -1017,7 +1111,9 @@ function Judge-SecondDeploy([string]$What, [string]$Name, [string]$Log, [int]$Ex
     $built = [regex]::Match($Log, $script:BuiltAgainLines).Value
     $none = if ($Name -ceq 'netlify') { 'No file uploads needed|Netlify requires 0 file' } else { 'Uploaded 0 files' }
     $some = if ($Name -ceq 'netlify') { 'Netlify requires \d+ file' } else { 'Uploaded \d+ files' }
-    $uploaded = if ($Log -cmatch $none) { 'none' } else { [string](@([regex]::Matches($Log, $some)) | Select-Object -Last 1) }
+    # GitHub's log counts no files: only the build is judged, once the log says
+    # the upload began.
+    $uploaded = if ($Name -ceq 'github') { if ($Log.Contains('Uploading the built site to GitHub')) { 'uncounted' } else { '' } } elseif ($Log -cmatch $none) { 'none' } else { [string](@([regex]::Matches($Log, $some)) | Select-Object -Last 1) }
     if ($Log.Contains('Updating Quartz baseUrl to')) {
         No "${What}: a second deploy with nothing changed BUILT AGAIN for its own address, so the build had been made for another host's (#892's shape, fixed by #799: a Cloudflare course that also has a Netlify record builds for its own address)"
         $script:SecondDeployResults += "${What}: BUILT AGAIN - the #892 shape (the build carried another host's address)"
@@ -1027,6 +1123,9 @@ function Judge-SecondDeploy([string]$What, [string]$Name, [string]$Log, [int]$Ex
     } elseif (-not $uploaded) {
         No "${What}: a second deploy with nothing changed said nothing about its upload, so whether it uploaded nothing could not be judged"
         $script:SecondDeployResults += "${What}: NOT JUDGED - no upload line in its log"
+    } elseif ($uploaded -ceq 'uncounted') {
+        Ok "${What}: a second deploy with nothing changed built nothing (GitHub is sent one fresh copy each deploy, and counts no files)"
+        $script:SecondDeployResults += "${What}: built nothing (the upload is not counted)"
     } elseif ($uploaded -cne 'none') {
         No "${What}: a second deploy with nothing changed uploaded something ($uploaded)"
         $script:SecondDeployResults += "${What}: UPLOADED - $uploaded"
@@ -1036,7 +1135,7 @@ function Judge-SecondDeploy([string]$What, [string]$Name, [string]$Log, [int]$Ex
     }
 }
 function Invoke-SecondDeploys {
-    $primaries = @{ netlify = 'netlify'; cloudflare = 'cloudflare_pages' }
+    $primaries = @{ netlify = 'netlify'; cloudflare = 'cloudflare_pages'; github = 'github_pages' }
     foreach ($name in $script:RenderHosts) {
         $label = Get-RenderLabel $name
         if (-not $script:RenderTargets[$name]) {
@@ -1551,7 +1650,7 @@ function Get-PlansCredential([scriptblock]$Ask = { [CredApi]::HasSecret($script:
 # why no original can be lost, is told where the paths are listed, below.
 $script:HideRecord = @{}
 $script:HideSurname = ''
-$script:SitesMade = @()      # Kind, Name, Id (Netlify's site id, Cloudflare's account id), Surname
+$script:SitesMade = @()      # Kind, Name, Id (Netlify's site id, Cloudflare's account id, GitHub's account), Surname
 $script:SitesReport = @()    # what the Result block says about each, deleted or not
 function Write-HideSentinel {
     $entries = @(foreach ($key in $script:HideRecord.Keys) { @{ path = $key; original = $script:HideRecord[$key] } })
@@ -1592,6 +1691,7 @@ function Restore-FirstPublishState {
                 $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
                 $kind = ''; $id = ''
                 if ($path -like '*\.cloudflare_sites\*') { $kind = 'cloudflare'; $id = [string]$record.account_id }
+                elseif ($path -like '*\.github_sites\*' -and $path -notlike '*.address.json') { $kind = 'github'; $id = [string]$record.owner }
                 elseif ($path -like '*\.netlify_sites\*' -or $path -like '*\.netlify_site.json') { $kind = 'netlify'; $id = if ($record.site_id) { [string]$record.site_id } else { [string]$record.id } }
                 $known = @($script:SitesMade | Where-Object { $_.Kind -eq $kind -and $_.Name -eq $record.name }).Count -gt 0
                 if ($kind -and $record.name -and -not $known) { $script:SitesMade += @{ Kind = $kind; Name = [string]$record.name; Id = $id; Surname = $surname } }
@@ -1650,7 +1750,7 @@ function Send-SiteDelete([string]$Kind, [string]$Url) {
     return $said.Code
 }
 function Remove-SitesMade {
-    $labels = @{ netlify = 'Netlify site'; cloudflare = 'Cloudflare Pages project' }
+    $labels = @{ netlify = 'Netlify site'; cloudflare = 'Cloudflare Pages project'; github = 'GitHub repository' }
     foreach ($site in $script:SitesMade) {
         $what = "$($labels[$site.Kind]) $($site.Name)"
         if ($site.Surname -cnotmatch '^vd[a-z]{8}$') {
@@ -1661,9 +1761,15 @@ function Remove-SitesMade {
             $script:SitesReport += "${what}: NOT deleted (its name does not carry the surname $($site.Surname) of the run that made it)"
             continue
         }
+        if ($site.Kind -eq 'github' -and ($site.Name -cnotmatch '^[a-z0-9-]+$' -or -not $site.Name.StartsWith($script:GhTestName, [StringComparison]::Ordinal))) {
+            $script:SitesReport += "${what}: NOT deleted (only a repository whose name begins $($script:GhTestName) may be deleted)"
+            continue
+        }
         $url = ''
         if ($site.Kind -eq 'netlify' -and $site.Id -match '^[0-9a-f-]{36}$') { $url = "https://api.netlify.com/api/v1/sites/$($site.Id)" }
         if ($site.Kind -eq 'cloudflare' -and $site.Id -match '^[0-9a-f]{32}$' -and $site.Name -match '^[a-z0-9-]+$') { $url = "https://api.cloudflare.com/client/v4/accounts/$($site.Id)/pages/projects/$($site.Name)" }
+        # Only ever on the test account this run names.
+        if ($site.Kind -eq 'github' -and $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -ieq $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -match '^[A-Za-z0-9-]+$') { $url = "https://api.github.com/repos/$($site.Id)/$($site.Name)" }
         $code = if ($url) { Send-SiteDelete $site.Kind $url } else { 0 }
         if ($code -ge 200 -and $code -lt 300) { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), and DELETED (HTTP $code)" }
         else { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), NOT deleted (HTTP $(if ($code) { $code } else { 'none' })) - delete it by hand" }
@@ -1886,6 +1992,20 @@ server.serve_forever()
             Ok "only the static files moved (same front page): the wait holds until the page of runnable code switches (after $n s)"
         } else { No "only the static files moved (same front page): result $($case.Result), after $n s, said: $($case.Failures -join ' | ')" }
         Stop-Stub
+
+        $ghPollBefore = $script:GhPoll; $ghWaitBefore = $script:GhWait
+        $script:GhPoll = 1; $script:GhWait = 4
+        Start-Stub 'old:2' 'old:3'
+        $case = Measure-Case { Wait-GitHubPages "case" $script:StubUrl $snap }
+        if ($case.Result -eq $true -and $case.Passes -eq 1 -and $case.Failures.Count -eq 0) { Ok "GitHub Pages shows an earlier version at first: the wait holds until both pages are this deploy's (#669)" }
+        else { No "GitHub Pages shows an earlier version at first: result $($case.Result), said: $($case.Failures -join ' | ')" }
+        Stop-Stub
+        Start-Stub 'old:inf' 'old:inf'
+        $case = Measure-Case { Wait-GitHubPages "case" $script:StubUrl $snap }
+        if ($case.Result -eq $false -and $case.Failures.Count -eq 1 -and $case.Failures[0] -like '*could not be checked*') { Ok "GitHub Pages never shows this deploy: one failure, that it could not be checked (#669)" }
+        else { No "GitHub Pages never shows this deploy: result $($case.Result), said: $($case.Failures -join ' | ')" }
+        Stop-Stub
+        $script:GhPoll = $ghPollBefore; $script:GhWait = $ghWaitBefore
 
         # A real run's log is PtyDriver's raw transcript, so its lines end in
         # \r\n, and the path is the Windows builds folder's.
@@ -2298,19 +2418,23 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         $good = @(Get-GoodLines 'chromium', 'webkit')
         # The real rendered section over the targets given; its Ok, No and skip
         # lines counted apart from the self-test's own.
-        function Measure-Rendered([hashtable]$Targets, [string]$WhyCloudflare = '') {
+        function Measure-Rendered([hashtable]$Targets, [string]$WhyCloudflare = '', [string[]]$Hosts = @()) {
             $script:Measured = @(); $script:NsSaid = @(); $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:RenderAllowed = @()
             $script:RenderTargets = $Targets; $script:RenderWhy = @{}
             if ($WhyCloudflare) { $script:RenderWhy['cloudflare'] = $WhyCloudflare }
+            # The two-host cases keep two; GitHub Pages has its own (#669).
+            $script:RenderHosts = if ($Hosts) { $Hosts } else { @('netlify', 'cloudflare') }
             $skips = $script:Skip
             $case = Measure-Case { Invoke-RenderedSection }
             $case.Skips = $script:Skip - $skips
             $script:Skip = $skips
             $case.Netlify = [string]@($script:RenderResults | Where-Object { $_ -like 'Netlify:*' })
             $case.Cloudflare = [string]@($script:RenderResults | Where-Object { $_ -like 'Cloudflare Pages:*' })
+            $case.GitHub = [string]@($script:RenderResults | Where-Object { $_ -like 'GitHub Pages:*' })
             $case.Words = "failed: $($case.Failures -join ' | ') results: $($script:RenderResults -join ' | ') measured: $($script:Measured -join ' | ')"
             return $case
         }
+        $hostsBefore = $script:RenderHosts
         $checkerBefore = $script:RenderedChecker; $nodeBefore = $script:RenderedNode; $edgeBefore = $script:RenderedEdge
         $node = Join-Path $runtime 'node\node.exe'
         if (-not (Test-Path -LiteralPath $node)) { $node = [string](Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
@@ -2328,6 +2452,14 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
             $script:RenderExpected.Count -eq 4 * $perEngine -and ($script:Measured -join ' ') -like '*cold visits*270 ms*') {
             Ok "both hosts reached and rendered: each 'checked', Edge required of the checker, the expected failures counted against the pin and the cold visits measured"
         } else { No "both hosts rendered: $($case.Words) asked: $asked" }
+
+        $three = @{ netlify = $both.netlify; cloudflare = $both.cloudflare; github = @{ Base = $script:PagesUrl; LegFails = 0 } }
+        $case = Measure-Rendered $three '' $hostsBefore
+        if ($case.Failures.Count -eq 0 -and $case.GitHub -like 'GitHub Pages: checked in Edge and in*') { Ok "GitHub Pages is on the list and is rendered as the other two hosts are (#669)" }
+        else { No "GitHub Pages rendered: $($case.Words)" }
+        $case = Measure-Rendered $both '' $hostsBefore
+        if ($case.Failures.Count -eq 1 -and $case.Failures[0] -like 'GitHub Pages: NOT REACHED*') { Ok "a run that never reached GitHub Pages fails by name (#669)" }
+        else { No "GitHub Pages not reached: $($case.Words)" }
 
         $one = @{ netlify = @{ Base = $script:PagesUrl; LegFails = 2 }; cloudflare = $both.cloudflare }
         $case = Measure-Rendered $one
@@ -2461,6 +2593,7 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
             $cases = @(Get-LogLines $log '^OK: ').Count
             if ($code -eq 0 -and $cases -gt 0) { Ok "browser-checks/lib/${test}: $cases cases" } else { No "browser-checks/lib/$test exited ${code}: $(@(Get-LogLines $log '^FAIL') -join ' | ')" }
         }
+        $script:RenderHosts = $hostsBefore
         $script:RenderedChecker = $checkerBefore; $script:RenderedNode = $nodeBefore; $script:RenderedEdge = $edgeBefore
         $script:RenderTargets = @{}; $script:RenderResults = @(); $script:RenderExpected = @(); $script:RenderByDesign = @(); $script:RenderAllowed = @(); $script:Measured = @()
 
@@ -2473,6 +2606,8 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
             @('netlify', 0, 'BUILT AGAIN - Something in this course', "a deploy whose launcher built again first fails", "Something in this course has changed since its site was last built,`r`n$nothingSent"),
             @('cloudflare', 0, 'UPLOADED - Uploaded 3 files', "a deploy that uploaded files fails, naming the count", 'Success! Uploaded 3 files (209 already uploaded)'),
             @('netlify', 0, 'UPLOADED - Netlify requires 10 file', "a Netlify deploy that uploaded files fails, naming the count", ' Netlify requires 10 file(s) for this deploy.'),
+            @('github', 0, 'built nothing (the upload is not counted)', "GitHub Pages reusing its build passes, its upload uncounted", ' Uploading the built site to GitHub'),
+            @('github', 0, 'NOT JUDGED', "a GitHub Pages deploy that never said it uploaded is not a pass", ' Deploying'),
             @('netlify', 0, 'NOT JUDGED', "a deploy that said nothing about its upload is not a pass", ' Deploying to Netlify'),
             @('netlify', 1, 'EXITED 1', "a second deploy that uploaded nothing and then exited 1 fails, whatever its log said", " Netlify requires 0 file(s)`r`n$nothingSent")
         )) {
@@ -2655,6 +2790,41 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         foreach ($c in @(@('C:\Users\someone\Desktop\Class Websites', $true), @('C:\Users\someone\OneDrive\Desktop\class websites\', $true), @('C:\Users\someone\Desktop\plantoir-deploy-verify', $false))) {
             if ((Test-TeachingFolder $c[0]) -eq $c[1]) { Ok "the teaching folder is refused, a test folder is not: $($c[0])" } else { No "the teaching folder's test is wrong about $($c[0])" }
         }
+        # GitHub Pages (#669): the name, the account, and nothing else, is deleted.
+        $accountBefore = $env:VERIFY_DEPLOY_GITHUB_ACCOUNT
+        $testRepository = 'plantoir-pages-test-vdabcdefgh'
+        foreach ($c in @(
+            @($testRepository, 'test-account', 'Test-Account', "github https://api.github.com/repos/test-account/$testRepository", 'and DELETED (HTTP 204)', "a repository the run made on the test account is deleted"),
+            @($mine, 'test-account', 'test-account', '', 'only a repository whose name begins plantoir-pages-test- may be deleted', "a repository of any other name is never deleted (ruling 302.1)"),
+            @("$testRepository/../own", 'test-account', 'test-account', '', 'only a repository whose name begins plantoir-pages-test- may be deleted', "a name that is not a repository's name sends nothing"),
+            @($testRepository, 'a-teacher', 'test-account', '', 'NOT deleted (HTTP none)', "a repository of another account is never deleted"),
+            @($testRepository, 'test-account', '', '', 'NOT deleted (HTTP none)', "with no test account named, no repository is deleted")
+        )) {
+            $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $c[2]
+            $script:Asked = @(); $script:SitesReport = @()
+            $script:SitesMade = @(@{ Kind = 'github'; Name = $c[0]; Id = $c[1]; Surname = 'vdabcdefgh' })
+            & {
+                function Send-SiteDelete([string]$Kind, [string]$Url) { $script:Asked += "$Kind $Url"; return 204 }
+                Remove-SitesMade
+            }
+            if (($script:Asked -join ' | ') -ceq $c[3] -and ($script:SitesReport -join ' ').Contains($c[4])) { Ok $c[5] }
+            else { No "$($c[5]): asked: $($script:Asked -join ' | ') said: $($script:SitesReport -join ' | ')" }
+        }
+        foreach ($c in @(
+            @($false, 'test-account', 'test-account', 'no GitHub token*', "no saved token: GitHub Pages is not deployed to"),
+            @($true, '', 'test-account', 'VERIFY_DEPLOY_GITHUB_ACCOUNT does not name*', "no test account named: GitHub Pages is not deployed to"),
+            @($true, 'test-account', '', 'GitHub did not say*', "GitHub does not say whose the token is: GitHub Pages is not deployed to"),
+            @($true, 'test-account', 'a-teacher', 'the saved GitHub token is not the test account*', "another account's token: GitHub Pages is not deployed to"),
+            @($true, 'Test-Account', 'test-account', '', "the test account's own token: GitHub Pages may be deployed to")
+        )) {
+            $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $c[1]
+            $why = & {
+                function Get-GitHubLogin { return $c[2] }
+                Get-GitHubNotReady $c[0]
+            }
+            if ("$why" -like $c[3]) { Ok $c[4] } else { No "$($c[4]): said '$why'" }
+        }
+        $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $accountBefore
         $script:Surname = $surnameBefore
         $script:HideRecord = @{}; $script:HideSurname = ''; $script:SitesReport = @()
 
@@ -3144,6 +3314,8 @@ $script:FirstPublishState = @(
     (Join-Path $WorkingFolder "courses\_secrets\profile.json"),
     (Join-Path $WorkingFolder "courses\$Course\.netlify_sites\section$Section.json"),
     (Join-Path $WorkingFolder "courses\$Course\.cloudflare_sites\section$Section.json"),
+    (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.json"),
+    (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.address.json"),
     (Join-Path $WorkingFolder "courses\$Course\section$Section\.netlify_site.json")
 )
 $script:Sentinel = Join-Path $WorkingFolder "courses\.verify-deploy-first-publish.json"
@@ -3264,6 +3436,8 @@ $haveNetlify = Has-Credential 'containerized-quartz-netlify'
 $haveCloudflare = (Has-Credential 'containerized-quartz-cloudflare') -and (Has-Credential 'containerized-quartz-cloudflare-account')
 if ($haveNetlify) { Ok "Netlify credentials present" } else { Skipped "no Netlify credentials - those cases will be skipped, and the rendered check fails Netlify as not reached (#597)" }
 if ($haveCloudflare) { Ok "Cloudflare credentials present" } else { Skipped "no Cloudflare credentials - those cases will be skipped, and the rendered check fails Cloudflare as not reached (#597)" }
+$githubNotReady = if ($RenderedHere) { 'not asked for -RenderedHere' } else { Get-GitHubNotReady (Has-Credential 'containerized-quartz-github') }
+if (-not $githubNotReady) { Ok "GitHub token present, and it is the test account's" } else { Skipped "GitHub Pages cases will be skipped, and the rendered check fails GitHub Pages as not reached (#669): $githubNotReady" }
 
 # The unit plans leg's names, and what a run killed half way through it left.
 $plansReady = $false
@@ -3372,7 +3546,7 @@ function Run-Launcher {
         No "PtyDriver is not available, so no launcher question could be answered"
         return @{ ExitCode = 125; Log = "" }
     }
-    if ($script:PromptRules.Count -lt 4) {
+    if ($script:PromptRules.Count -lt 5) {
         No "the launcher's questions could not be read from contracts/app-rules.json -> credentialPrompts, so nothing was run"
         return @{ ExitCode = 125; Log = "" }
     }
@@ -3492,7 +3666,8 @@ $script:ExpectedQuestions = @(
     '^First time setup\.\.\. what is your last name\? \(letters only\):$',
     "^Please enter letters only for your last name \(e\.g\., 'Quillfeather'\):$",
     '^Enter Netlify site name \[[^\]]*\]:$',
-    "^Choose a different Netlify site name \(or 'q' to cancel\) \[[^\]]*\]:$"
+    "^Choose a different Netlify site name \(or 'q' to cancel\) \[[^\]]*\]:$",
+    "^Choose a different GitHub repository name \(or 'q' to cancel\)( \[[^\]]*\])?:$"
 )
 
 function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
@@ -3509,7 +3684,7 @@ function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
         if (-not $known) {
             No "the harness answered a question deploy.py does not ask: `"$asked`" - a rule matched something it was not written for"
         }
-        if ($asked -match 'different Netlify site name') { $conflicts++ }
+        if ($asked -match 'different (Netlify site|GitHub repository) name') { $conflicts++ }
     }
 
     # A name conflict means the address was taken and the run accepted
@@ -3818,7 +3993,7 @@ Check-Folder "folder (after a preview)" (Join-Path $folderTarget "section$Sectio
 Check-SwiftWasMadeReady "the publish after a preview" $afterPreview.Log
 
 # ----------------------------------------------- each destination on its own
-Hdr "Destination 1 of 3 - a folder on this PC"
+Hdr "Destination 1 of 4 - a folder on this PC"
 Remove-Item -Recurse -Force $folderTarget -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $folderTarget | Out-Null
 Set-Destination -Primary "local_folder" -FolderPath $folderTarget
@@ -3948,7 +4123,7 @@ $failedFirst = Run-Launcher -Script "deploy.bat" -LauncherArgs @($Course, "$Sect
 if ($failedFirst.ExitCode -eq 1) { Ok "a run whose first leg failed ends with that leg's code (1)" } else { No "a run whose first leg failed exited $($failedFirst.ExitCode), not 1" }
 Check-Folder "the leg after a failed one" (Join-Path $folderB "section$Section")
 
-Hdr "Destination 2 of 3 - Netlify"
+Hdr "Destination 2 of 4 - Netlify"
 if ($haveNetlify) {
     $failsBefore = $script:Fail
     Set-Destination -Primary "netlify"
@@ -3970,7 +4145,7 @@ if ($haveNetlify) {
     Add-RenderTarget 'netlify' '' 0 'no Netlify token in Credential Manager'
 }
 
-Hdr "Destination 3 of 3 - Cloudflare Pages"
+Hdr "Destination 3 of 4 - Cloudflare Pages"
 if ($haveCloudflare) {
     $failsBefore = $script:Fail
     Set-Destination -Primary "cloudflare_pages"
@@ -3998,6 +4173,39 @@ if ($haveCloudflare) {
 } else {
     Skipped "Cloudflare Pages (no credentials)"
     Add-RenderTarget 'cloudflare' '' 0 'no Cloudflare token or account ID in Credential Manager'
+}
+
+Hdr "Destination 4 of 4 - GitHub Pages"
+if (-not $githubNotReady) {
+    $failsBefore = $script:Fail
+    $githubShown = ''   # the address, once it shows this deploy
+    $githubWhy = 'its publish printed no address'
+    Set-Destination -Primary "github_pages"
+    if ($FirstPublish) { Write-FirstRepositoryName (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.address.json") }
+    $githubRun = Measure-Deploy "GitHub Pages, first publish with the engine" "deploy.bat" @($Course, "$Section", "--target", "github") (Join-Path $work "deploy-github.log")
+    if ($githubRun.ExitCode -eq 0) { Ok "publish to GitHub Pages exited 0" } else { No "publish to GitHub Pages exited $($githubRun.ExitCode)" }
+    $githubSnapshot = Join-Path $work "github-alone"
+    $githubSnapped = Save-CloudflareUpload "GitHub Pages" $githubRun.Log $githubSnapshot
+    $githubUrl = GitHubUrl-FromLog ([string]$githubRun.Log)
+    if ($FirstPublish -and $githubUrl -and -not $githubUrl.Contains("/$($script:GhTestName)")) {
+        No "the first publish's repository was not given a name that may be deleted ($githubUrl), so it stays on the test account"
+    }
+    if (-not $githubUrl) { No "no GitHub Pages address in the output" }
+    else {
+        Note-Site $githubUrl
+        if (-not $githubSnapped) { $githubWhy = 'could not be checked: what it should show is unknown' }
+        elseif (Wait-GitHubPages "GitHub Pages" $githubUrl $githubSnapshot) {
+            $githubShown = $githubUrl
+            Check-Url "GitHub Pages" $githubUrl -MustEndWith "github.io"
+            Check-Engine "GitHub Pages" $githubUrl github
+            Check-PageLinks "GitHub Pages" $githubUrl github
+            Check-SharingCard "GitHub Pages" $githubUrl "github_pages"
+        } else { $githubWhy = "could not be checked: it did not show this deploy's pages within $($script:GhWait) s" }
+    }
+    Add-RenderTarget 'github' $githubShown $failsBefore $githubWhy
+} else {
+    Skipped "GitHub Pages ($githubNotReady)"
+    Add-RenderTarget 'github' '' 0 $githubNotReady
 }
 
 # ------------------------------ rendered in two browsers, per host (#597, #917)
