@@ -3,6 +3,9 @@ id: problems
 checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/Section/ProblemsTableView.swift
+- mac-app/QuartzTeachers/Models/ProblemExplanation.swift
+- mac-app/QuartzTeachers/Views/Section/ProblemExplanationPane.swift
+- mac-app/QuartzTeachers/Views/Helpers/CopiesWhileShown.swift
 - mac-app/QuartzTeachers/Models/SectionProblemsWording.swift
 - mac-app/QuartzTeachers/Models/SiteHealthRepair.swift
 - mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift
@@ -72,14 +75,14 @@ Each row is one problem. The columns are:
 - {{control:problemsTabColumnInclude}}: a tick box. A tick does not mark the problem as dealt with, and it repairs nothing.
 - {{control:problemsTabColumnKind}}: what sort of problem it is.
 - {{control:problemsTabColumnPage}}: the page it is on, or {{control:problemsTabPageWholeSection}} or {{control:problemsTabPageWholeCourse}}.
-- {{control:problemsTabColumnProblem}}: what is wrong, in a few words, and often the line of the page it is on.
+- {{control:problemsTabColumnProblem}}: what is wrong, in a few words, often with the line after it.
 - {{control:problemsTabColumnFirstFound}}: when Plantoir first found it.
 
 Click {{control:problemsTabColumnKind}}, {{control:problemsTabColumnPage}} or {{control:problemsTabColumnFirstFound}} at the top of the table to sort by it.
 
 Click a row, and its problem is explained below the table. First comes what went wrong, and where it is. Then come the likely cause, if there is one, and what to do. The last line says when Plantoir last found the problem.
 
-To copy the explanation and the place it names, choose {{menu:editCopy}} ({{key:editCopy}}).
+To copy what went wrong, where it is, the likely cause and what to do, choose {{menu:editCopy}} ({{key:editCopy}}).
 
 {{assistant}}
 The ticks in {{control:problemsTabColumnInclude}} choose the rows that are handed to an assistant with the Fix with buttons at the bottom of the tab. There is one button for each of Claude Code, Codex and GitHub Copilot. The button of one that is not installed on this {{machine}} is dimmed. See [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with).

@@ -67,7 +67,7 @@ class ProblemsTabAsBuiltTests(unittest.TestCase):
         self.assertNotIn("columnLastFound", controls)
 
     def test_copy_is_named_with_each_computers_own_key(self) -> None:
-        said: str = "To copy the explanation and the place it names, choose Edit ▸ Copy ("
+        said: str = "To copy what went wrong, where it is, the likely cause and what to do, choose Edit ▸ Copy ("
         self.assertIn(said + "⌘C).", self.mac["problems"])
         self.assertIn(said + "Ctrl+C).", self.pc["problems"])
 

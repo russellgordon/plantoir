@@ -52,7 +52,7 @@ The opening message reads as your own words. It names:
 - each ticked problem, numbered, in the tab's own words: where it is, what is wrong and what to do;
 - which of Plantoir's guides to use for each kind of problem.
 
-At most ten problems are named. When more are ticked, the message says how many more are on the tab. A problem that is already fixed in the page is left out.
+At most ten problems are named. When more are ticked, the message says how many more are on the tab. A problem that is already fixed on the page is left out.
 
 For most problems the assistant is told to preview the section again. Two sorts can be cleared only by a deploy:
 

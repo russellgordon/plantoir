@@ -40,8 +40,8 @@
   {
    "path": "Edit \u25b8 Copy",
    "key": "\u2318C",
-   "source": "mac-app/QuartzTeachers/Views/Section/ProblemsTableView.swift",
-   "why": "Supplied by macOS in the Edit menu; the Problems tab answers it with the chosen problem (onCopyCommand, #1235)."
+   "source": "mac-app/QuartzTeachers/Views/Helpers/CopiesWhileShown.swift",
+   "why": "Supplied by macOS in the Edit menu; while the Problems tab shows, it copies the chosen problem (CopiesWhileShown, #1235)."
   }
  ]
 }
