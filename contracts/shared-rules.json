@@ -11314,11 +11314,13 @@
         "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
         "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
         "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n{circuits}",
+        "detailWhenEveryCircuitShows": "{circuits}",
+        "circuitStillShows": ["pictureNotFound", "notAPicture"],
         "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
         "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
         "andMore": "And {count} more.",
         "fixable": false,
-        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, each a paragraph of its own (ruling 340, page forty-seven, 4a; ruling 190), then `andMore` as another. Every value is filled in ONE pass. ONE finding per section build.",
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, each a paragraph of its own (ruling 340, page forty-seven, 4a; ruling 190), then `andMore` as another. `detailWhenEveryCircuitShows` stands in for `detail` when EVERY problem's reason is in `circuitStillShows`, those left out by `andMore` included: students have those circuits, so the sentence about the block's lines would be untrue (ruling 349.4, page forty-nine, 4a). Every value is filled in ONE pass. ONE finding per section build.",
         "why": "#487: a circuit that cannot be shown stays the code block it was, and the teacher, who previews in the app and never reads the build's console, is told where.",
         "cases": [
           {
@@ -11358,6 +11360,38 @@
             ],
             "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
             "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+          },
+          {
+            "name": "one, only its picture not found",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"}
+            ],
+            "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
+            "detail": "“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "two, both about a picture",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"},
+              {"page": "Unit 2/Lamps", "block": 2, "line": 9, "reason": "notAPicture", "file": "Lamps.pdf"}
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 1 need fixing.",
+            "detail": "“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 2, line 9: “Lamps.pdf” isn’t a picture a website can show. The circuit shows without it. Save it as a PNG or JPEG file, then name that file on the page."
+          },
+          {
+            "name": "two, a picture and a circuit that cannot be shown",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"},
+              {"page": "Unit 2/Lamps", "block": 1, "line": 5, "reason": "fileNotFound", "file": "Lamps.txt"}
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 1 need fixing.",
+            "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 1, line 5: “Lamps.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
           }
         ]
       }
@@ -42988,7 +43022,7 @@
       ]
     },
     "page": {
-      "rule": "The card: the title, the description (the file's name when there is neither), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
+      "rule": "The card: the title, the description (the file's name without its ending when there is neither; ruling 349.8), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
       "controls": [
         "turnLeft",
         "turnRight",
