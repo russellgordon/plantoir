@@ -5610,8 +5610,12 @@ from `dev`, given SIGTERM while it ran, left 11 Chrome processes running
 3 s later; the same check through the helper left 0 after SIGTERM, SIGINT
 and SIGHUP alike (exits 143, 130, 129). `rendered_features.mjs` is left as it
 is: Playwright's `launch` ends its browsers on those three signals by its own
-defaults (`handleSIGINT`, `handleSIGTERM`, `handleSIGHUP`), which this piece
-read in its documentation and did not measure.
+defaults (`handleSIGINT`, `handleSIGTERM`, `handleSIGHUP`). **Measured**
+(#934; M4 MacBook Air, 16 GB, macOS 26.6, Chrome for Testing 155.0.8059.39,
+Playwright WebKit 2359, 2027-01-01): a TERM, and in another run a HUP, to
+`verify.sh` alone while `rendered_features.mjs` ran with both engines up (9
+Chrome and 5 WebKit processes before each signal) left no process of either
+3 s later, nor 30 s later, and `verify.sh` ended with 143 and 129.
 
 The helper answers a normal exit, `process.exit()`, an uncaught error and
 the three signals by ending the children Node has not yet seen end, and only
@@ -5659,10 +5663,33 @@ one that signals every child of the run each turn it red. The same file reads
 for a file other than `lib/own_processes.mjs` and its test that calls `spawn(`
 (#932); either turns it red. `verify.sh`'s own
 page server (`python3 -m http.server`) is ended by its EXIT trap as well, so
-a run stopped part way leaves neither behind. A SIGKILL to `verify.sh`
-cannot be answered: the check and the page server run on, and a check that
-is then killed the same way leaves its browser for the next run's leftover
-line to name.
+a run stopped part way leaves neither behind.
+
+**The containers go too (#934).** In the two runs measured above the
+browsers went and the containers did not: the rendered check's own
+(`teaching-quartz-<id>`, 48 s old) and the one the run had made for its
+checkout in step 5 (about 14 minutes old) were both still up 30 s after the
+signal, because each was removed only by a later line of the script, which a
+signal never reaches. Now `verify.sh` keeps the name of each container it is
+about to start (`claim_container`, which first removes what an earlier run
+left under that name), and every EXIT trap calls `remove_own_containers`,
+which removes exactly the names kept, before the lock is let go; the exit
+status is still 129, 130 or 143. The name and not the id, because most are
+made by a launcher, which may remake its container under the same name. A
+container the run has not claimed, this folder's own from before step 5
+included, is never touched, and there is no search of `docker ps`. While it
+removes them the run ignores a second signal, so the HUP of a terminal
+closing after a TERM cannot leave half. A run that reaches its summary,
+passed or failed, still leaves the checkout's container running
+(`keep_container`), as its notes say. A signal during a launcher's build
+still waits for that step, and the container is removed then.
+`scripts/test_verify_lock.py` holds it with a stand-in `docker`. Rejected:
+removing every `teaching-quartz-*` container, which would take a teacher's
+open preview with it.
+
+A SIGKILL to `verify.sh` cannot be answered: the check, the page server and
+the containers run on, and a check that is then killed the same way leaves
+its browser for the next run's leftover line to name.
 
 **An empty answer is not the end of a run (#972).** `verify.sh` runs under
 `set -euo pipefail`, and `lsof`, `grep`, `find` and `docker port` each exit 1
