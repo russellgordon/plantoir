@@ -20,6 +20,7 @@ Run with:
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -286,6 +287,7 @@ class RowsInParts(unittest.TestCase):
                         "blockLine": 3, "reason": entry["reason"], "sentence": one["says"], "facts": facts})
                     self.assert_in_parts(row)
                     self.assertEqual(row["name"], words["name"])
+                    self.assertEqual(self.what_is_wrong_with(row), [])
                     self.assertEqual(row["place"], "Unit 1/Graphs, plot 1, line 3 of the plot")
                     self.assertTrue(row["likelyCause"].endswith("where the plot should be."))
 
@@ -404,6 +406,111 @@ class RowsInParts(unittest.TestCase):
                 self.assert_in_parts(row)
         finally:
             shutil.rmtree(folder)
+
+    # What a real problem can come without (music._located leaves an empty
+    # field out; a figure's are None), on any kind.
+    MAY_BE_EMPTY = ("name", "value", "line", "blockLine", "said", "near", "more")
+    # These take their name from a match in the engine's own message, or from
+    # the setting that was read, so it is never empty.
+    ALWAYS_NAMED = ("missingPackage", "unknownName", "needsTimesSign", "numberExpected", "trueOrFalseExpected")
+    # Rows chosen from another reason and a field, which is what a problem holds.
+    CHOSEN_FROM = {"simulationNotFoundNear": "simulationNotFound", "unknownSoundNear": "unknownSound",
+                   "abcSaidMore": "abcSaid"}
+    # Words about an empty value are still to be written for a model's four settings.
+    NO_WORDS_YET = {("modelsNotReady", reason) for reason in
+                    ("numberExpected", "trueOrFalseExpected", "viewNotKnown", "colourNotKnown")}
+
+    def what_is_wrong_with(self, row):
+        text = "\n".join(row[part] for part in self.PARTS if part in row)
+        wrong = re.findall(r"\{[A-Za-z]+\}", text.replace("\\begin{document}", "").replace("\\end{document}", ""))
+        wrong += re.findall(r"“[\s.:]*”|\bNone\b(?! of this question)|  ", text)
+        return wrong
+
+    def test_no_row_shows_a_placeholder_or_an_empty_quotation(self):
+        """Every kind and every reason, without each field a problem can lack,
+        left out, None or empty, and then without all of them."""
+        excused = set()
+        for kind, spec in section_problems.kinds().items():
+            if spec["from"] == "check" or not spec.get("facts"):
+                continue
+            for reason in self.reasons_of(kind) or [""]:
+                for lacking in [(field,) for field in self.MAY_BE_EMPTY] + [self.MAY_BE_EMPTY]:
+                    for emptied in ("left out", None, ""):
+                        fact = dict(self.EVERYTHING, reason=self.CHOSEN_FROM.get(reason, reason),
+                                    near="gas-properties", more=2,
+                                    problem="missing" if kind == "printPdfNotFound" else "oneChoice")
+                        for field in lacking:
+                            if field == "name" and reason in self.ALWAYS_NAMED:
+                                continue
+                            fact.pop(field, None)
+                            if emptied != "left out" and not (emptied == "" and field in ("line", "blockLine")):
+                                fact[field] = emptied
+                        wrong = self.what_is_wrong_with(self.row_of(kind, fact))
+                        if wrong and (kind, reason) in self.NO_WORDS_YET:
+                            self.assertEqual(wrong, ["“”"])
+                            excused.add((kind, reason))
+                            continue
+                        with self.subTest(kind=kind, reason=reason, lacking=lacking, emptied=emptied):
+                            self.assertEqual(wrong, [])
+        self.assertEqual(excused, self.NO_WORDS_YET, "one with words now leaves the list")
+
+    def test_a_tunes_setting_with_nothing_after_it(self):
+        """Through the code that reads and places a tune's problems."""
+        import music
+        for setting in ("% sound:", "% chords:", "% sound V:1:"):
+            with self.subTest(setting=setting):
+                body = setting + "\nX:1\nK:C\nV:1\nCDEF|"
+                problem, = music.tune_as_played(body, music.read_settings(body))["problems"]
+                found = {"place": "Unit 1/Songs", "block": 1, "key": "k", "fileLine": 4}
+                row = self.row_of("musicTunesNotRight", music._located(found, problem))
+                self.assertEqual(row["name"], "No sound named, line 5")
+                self.assertEqual(row["whatWentWrong"], "This line doesn’t say which sound to use.")
+
+    def test_a_name_with_nothing_after_it_is_nothing_given(self):
+        import geogebra
+        import phet
+        problem, = phet.read_fence("sim:")["problems"]
+        row = self.row_of("phetSimulationsNotReady", dict(problem, page="A", key="k", line=3))
+        self.assertEqual(row["name"], "No simulation named, line 3")
+        self.assertIsNone(geogebra.material_id_of(geogebra.read_fence("material_id:")["settings"]["material_id"]))
+        row = self.row_of("geogebraSketchesNotReady", {"page": "A", "key": "k", "reason": "materialNotUnderstood",
+                                                       "value": None})
+        self.assertEqual(row["name"], "No sketch given")
+
+    def test_a_command_inside_anothers_braces_has_no_name(self):
+        r"""What the engine answers for \node {\textbf{\vectr}}; (a real
+        drawing, 2027-01-01): LaTeX's line ends in the brace, not the command."""
+        row = self.row_of("figuresCouldNotBeDrawn", dict(FIGURE, name=None, said="Undefined control sequence."))
+        self.assertEqual(row["name"], "Command not known, line 14")
+        self.assertEqual(row["whatWentWrong"], "This diagram has a command LaTeX doesn’t know.")
+
+    def test_each_problem_of_a_handout_has_its_own_words(self):
+        """The three problems page_features.py gives."""
+        rows_of = rules("problemParts", "kinds", "printPdfNotFound", "rows")
+        for problem, reason in (("missing", "pageMissing"), ("notAPdf", "pageNotAPdf"), ("hasAPath", "pageHasAPath")):
+            with self.subTest(problem=problem):
+                row = self.row_of("printPdfNotFound", {"page": "A", "file": "a.pdf", "problem": problem})
+                self.assertEqual(row["name"], rows_of[reason]["name"])
+
+    def test_the_further_mistakes_of_a_tune_are_counted(self):
+        fact = {"page": "A", "block": 1, "key": "k", "line": 3, "reason": "abcSaid", "said": "Unknown character"}
+        self.assertIn(" 2 more came after it.", self.row_of("musicTunesNotRight", dict(fact, more=2))["likelyCause"])
+        self.assertNotIn("more", self.row_of("musicTunesNotRight", dict(fact, more=0))["likelyCause"])
+
+    def test_the_numbers_said_are_the_contracts(self):
+        def held(*keys):
+            return contracts.section("shared-rules", *keys)
+
+        swift = held("codeRunnerBlocks", "swift")
+        download = swift["downloadGigabytes"]["windows" if os.name == "nt" else "mac"]
+        late = self.row_of("figuresCouldNotBeDrawn", dict(FIGURE, reason="tookTooLong", name=None))
+        self.assertIn(f" {held('figureFences', 'timing', 'perDiagramSeconds')} seconds ", late["whatWentWrong"])
+        large = self.row_of("geogebraSketchesNotReady", dict(self.EVERYTHING, reason="fileTooLarge"))
+        self.assertIn(f" at most {held('geogebraFences', 'files', 'largestFileMegabytes')} MB", large["likelyCause"])
+        room = self.row_of("swiftCouldNotBePrepared", dict(self.EVERYTHING, reason="noRoom"))
+        self.assertIn(f" {swift['room']['needGigabytes']} GB", room["likelyCause"])
+        fetched = self.row_of("swiftCouldNotBePrepared", dict(self.EVERYTHING, reason="notDownloaded"))
+        self.assertIn(f" {download} GB", fetched["whatToDo"])
 
     def test_the_contract_lists_the_parts_among_a_rows_fields(self):
         row = self.row_of("figuresCouldNotBeDrawn", FIGURE)

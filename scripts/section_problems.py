@@ -141,6 +141,13 @@ def now_text() -> str:
 
 PARTS = ("name", "whatWentWrong", "likelyCause", "whatToDo")
 
+# What a problem may come without, and the words then used in place of its
+# own: an empty field is often not handed on at all (music._located).
+_MAY_BE_EMPTY = ("name", "value", "line", "said", "near", "more")
+
+# A setting with nothing after it: the row for nothing given.
+_WITH_NOTHING_GIVEN = {"simulationNotUnderstood": "simulationNotNamed", "materialNotUnderstood": "nothingToShow"}
+
 # The reason a problem is given when it has none the contract knows: the one
 # each kind's own maker falls back on (site_health, phet, music, models, circuits).
 _WITHOUT_A_REASON = {
@@ -158,6 +165,10 @@ _WITHOUT_A_REASON = {
 }
 
 
+def _is_empty(fact: dict, field: str) -> bool:
+    return not str("" if fact.get(field) is None else fact[field]).strip()
+
+
 def _reason_of(kind: str, fact: dict, section) -> str:
     """Which of its kind's rows a problem is said with."""
     if kind == "courseTeachesNothing" and site_health.is_a_club(fact.get("class_noun")):
@@ -170,7 +181,10 @@ def _reason_of(kind: str, fact: dict, section) -> str:
         handouts = {"missing": "pageMissing", "notAPdf": "pageNotAPdf", "hasAPath": "pageHasAPath"}
         return handouts.get(fact.get("problem"), "")
     reason = str(fact.get("reason") or "")
-    if fact.get("near") and reason in ("simulationNotFound", "unknownSound"):
+    if reason in _WITH_NOTHING_GIVEN and _is_empty(fact, "value"):
+        return _WITH_NOTHING_GIVEN[reason]
+    asked_for = {"simulationNotFound": "sim", "unknownSound": "value"}.get(reason)
+    if asked_for and fact.get("near") and not _is_empty(fact, asked_for):
         return reason + "Near"
     if reason == "abcSaid" and int(fact.get("more") or 0) > 0:
         return "abcSaidMore"
@@ -195,11 +209,13 @@ def _row_of_parts(kind: str, fact: dict, section) -> dict:
         return plot_words.first_that_holds(entry["plotRows"][reason], fact["facts"])
     if reason not in entry["rows"]:
         reason = _WITHOUT_A_REASON[kind]
-    if not str(fact.get("said") or "").strip():
-        without = entry.get("rowsWhenNothingWasSaid", {})
-        if reason in without:
-            return without[reason]
-    return entry["rows"][reason]
+    row = entry["rows"][reason]
+    words = " ".join(row.values())
+    for field in _MAY_BE_EMPTY:
+        if "{" + field + "}" in words and _is_empty(fact, field):
+            without = entry.get("rowsWhenNothingWasSaid" if field == "said" else "rowsWhenNotKnown", {})
+            row = without.get(reason, row)
+    return row
 
 
 def _as_it_ends(said) -> str:
@@ -220,15 +236,13 @@ def _values(kind: str, fact: dict, course: str, section) -> dict:
     elif fact.get("engine") == "statplot":
         import plot_words
         held = plot_words.as_shown(fact.get("reason"), fact["facts"])
-    values = {}
+    values = dict.fromkeys(_MAY_BE_EMPTY, "")
     for name, value in held.items():
         values[name] = "" if value is None else value
     values["course"] = course
     values["section"] = section
-    if "said" in values:
-        values["said"] = _as_it_ends(values["said"])
-    if values.get("near"):
-        values["near"] = str(values["near"]).split(", ")[0]
+    values["said"] = _as_it_ends(values["said"])
+    values["near"] = str(values["near"]).split(", ")[0]
     if kind == "linksIntoHiddenPages":
         if _leads_to_the_front_page(kind, fact, section):
             values["to"] = "the " + site_health.front_page_name().lower()
