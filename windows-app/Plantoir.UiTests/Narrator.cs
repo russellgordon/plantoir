@@ -56,8 +56,10 @@ public enum SpokenChange
 ///
 /// <para><b>What a step asks.</b> The app's real state first, then that Narrator
 /// said what the step owes (<see cref="SpokenChange"/>). Whatever else it said of
-/// the control must be true as well: the last state said is the real one. It
-/// waits for the words, never for a time. Strings said with no key press (an
+/// the control by then must be true as well: the last state said is the real one.
+/// It waits for the words, never for a time, so it stops listening when they are
+/// right: a wrong state said just after that is at the start of the next step's
+/// text, for the reader of the texts to find. Strings said with no key press (an
 /// announcement) come in any order, so nothing is asked of them; they are in
 /// the step's text all the same.</para>
 ///
@@ -100,9 +102,11 @@ public sealed class Narrator : IDisposable
 
     public void Dispose()
     {
+        // Asked and taken, Narrator may still be starting: it is told to end all the same.
+        bool isTaken = !File.Exists(StartFile);
         File.Delete(StartFile);
+        if (isTaken) File.WriteAllText(StopFile, "");
         if (!File.Exists(ReadyFile)) return;
-        File.WriteAllText(StopFile, "");
         // Said, not thrown: an exception here would replace the test's own.
         if (!Retry.WhileFalse(() => !File.Exists(ReadyFile), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result)
             Console.WriteLine("Narrator was asked to end and did not.");
