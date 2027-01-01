@@ -230,7 +230,8 @@ def _values(kind: str, fact: dict, course: str, section) -> dict:
     if values.get("near"):
         values["near"] = str(values["near"]).split(", ")[0]
     if kind == "linksIntoHiddenPages":
-        values["to"] = site_health.page_as_the_teacher_knows_it(str(fact.get("to") or ""), section)
+        if _leads_to_the_front_page(kind, fact, section):
+            values["to"] = "the " + site_health.front_page_name().lower()
     elif kind == "figuresCouldNotBeDrawn" and fact.get("engine") != "statplot":
         values["kind"] = _figure_kind(fact)
         values["seconds"] = contracts.section(CONTRACT_FILE, "figureFences", "timing", "perDiagramSeconds")
@@ -250,6 +251,12 @@ def _values(kind: str, fact: dict, course: str, section) -> dict:
         values["problem"] = site_health.filled(words["whatWentWrong"], own)
         values["whatToDo"] = site_health.filled(words["whatToDo"], own)
     return values
+
+
+def _leads_to_the_front_page(kind: str, fact: dict, section) -> bool:
+    """Whether a link leads to the section's own front page, which is then
+    “the front page” in the words, without quotation marks (problemParts.fill)."""
+    return kind == "linksIntoHiddenPages" and site_health.is_the_front_page(str(fact.get("to") or ""), section)
 
 
 def _figure_kind(fact: dict) -> str:
@@ -306,13 +313,12 @@ def parts_of(kind: str, fact: dict, course: str, section) -> dict:
     values = _values(kind, fact, course, section)
     made = {"place": _place(kind, kinds()[kind], fact, section)}
     for part in PARTS:
-        if row.get(part):
-            made[part] = site_health.filled(row[part], values)
-    if kind == "linksIntoHiddenPages" and site_health.is_the_front_page(str(fact.get("to") or ""), section):
-        # The front page is named without quotation marks (theFrontPage).
-        for part in PARTS:
-            if part in made:
-                made[part] = made[part].replace(f"“{values['to']}”", values["to"])
+        words = row.get(part)
+        if not words:
+            continue
+        if _leads_to_the_front_page(kind, fact, section):
+            words = words.replace("“{to}”", "{to}")
+        made[part] = site_health.filled(words, values)
     if fact.get("line") is not None:
         line = rules("problemParts", "line")
         shape = line["near"] if kind in line["nearKinds"] else line["line"]

@@ -213,6 +213,13 @@ class TheShapeTests(unittest.TestCase):
                     ends = row.get("likelyCause", "").endswith(tuple(endings))
                     self.assertEqual(ends, reason not in entry.get("endsOtherwise", []))
 
+    def test_every_kind_with_a_page_says_what_students_see(self):
+        # A kind with no `endsWith` is skipped above, so which those are is held here.
+        without = {kind for kind, entry in parts("kinds").items() if "endsWith" not in entry}
+        self.assertEqual(without, {"curriculumCoverageFoundNothing", "courseTeachesNothing", "handWrittenCoveragePage",
+                                   "noGradedFolders", "mediaFolderMissing", "sectionIndexMissing",
+                                   "filesTooLargeForCloudflare", "pageSettingsUnreadable", "linksIntoHiddenPages"})
+
     def test_two_problems_of_one_kind_share_a_name_only_where_the_list_says(self):
         labels = {entry["kind"]: entry["label"] for entry in rules("sectionProblems", "kinds")}
         named = {}
@@ -256,6 +263,15 @@ class TheShapeTests(unittest.TestCase):
 
 class TheCasesTests(unittest.TestCase):
 
+    def test_a_link_to_the_front_page_has_its_case(self):
+        # The rule is `fill`'s; the case is run with every other one below.
+        found = [case for case in parts("cases") if case["fill"].get("to") == "section1/index"]
+        self.assertEqual(len(found), 1)
+        row = parts("kinds", "linksIntoHiddenPages", "rows", "always")
+        for part in ("whatWentWrong", "whatToDo"):
+            self.assertIn("“{to}”", row[part])
+        self.assertIn("the front page", parts("fill"))
+
     def test_every_case_is_its_row_filled(self):
         for case in parts("cases"):
             with self.subTest(case=case["name"]):
@@ -270,6 +286,9 @@ class TheCasesTests(unittest.TestCase):
                     found = parts("kinds", "quizzesNotReady", "rows", fill["problem"])
                     fill["problem"] = found["whatWentWrong"]
                     fill["whatToDo"] = found["whatToDo"]
+                to_the_front_page = fill.get("to") == "section1/index"
+                if to_the_front_page:
+                    fill["to"] = "the front page"
                 rows = kind["plotRows"] if case.get("plot") else kind["rows"]
                 if said == "":
                     rows = kind["rowsWhenNothingWasSaid"]
@@ -287,6 +306,8 @@ class TheCasesTests(unittest.TestCase):
                         row = one
                         break
                 self.assertIsNotNone(row)
+                if to_the_front_page:
+                    row = {part: text.replace("“{to}”", "{to}") for part, text in texts(row)}
                 name = filled(row["name"], fill)
                 if "line" in fill:
                     shape = "near" if case["kind"] in parts("line", "nearKinds") else "line"

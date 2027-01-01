@@ -363,8 +363,11 @@ class RowsInParts(unittest.TestCase):
         self.assertEqual(unreadable["place"], "Front page, near line 3")
         self.assertIn("The settings of the front page", unreadable["whatWentWrong"])
         link = self.row_of("linksIntoHiddenPages", {"from": "Unit 3/Day 4", "to": "section2/index"}, section=2)
-        self.assertEqual(link["name"], "Leads to Front page")
-        self.assertEqual(link["whatWentWrong"], "This page links to Front page, which is hidden from students.")
+        self.assertEqual(link["name"], "Leads to the front page")
+        self.assertEqual(link["whatWentWrong"], "This page links to the front page, which is hidden from students.")
+        self.assertEqual(link["whatToDo"], "Publish the front page, or take the link off the page.")
+        for part in self.PARTS:
+            self.assertNotIn("“", link[part])
         self.assertEqual(link["place"], "Unit 3/Day 4")
 
     def test_the_grey_place_says_what_is_known(self):
