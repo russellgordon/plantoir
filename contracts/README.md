@@ -872,7 +872,7 @@ after: `referenceCourses` adds eleven lists — `schoolYearLabel.cases` (3),
 `schoolYearsOffered.cases` (4), `schoolYearRead.cases` (8),
 `codeUniqueWithinAGroup.cases` (7), `neutralises.keys` (4),
 `markerAgreement.cases` (26), `refusal.doors` (15),
-`refusal.toolsStillAllowed` (3), `frozen.neverLocked` (6),
+`refusal.toolsStillAllowed` (4), `frozen.neverLocked` (6),
 `frozen.whatPlantoirStillWrites` (4) and `rejected` (5). None has a Windows
 reader yet, so the 102 is unchanged and the remainder is thirty-seven.
 (`markerAgreement.cases` arrived a commit later than the other ten, from the

@@ -1676,7 +1676,7 @@ enum AssistContract {
             "note": "Three lists, deliberately. `all` is what the runner can execute; `local` is what the "
                   + "small model is SHOWN (the plan twins and remember_timetable are taken off, because "
                   + "the model never has to name a plan and dates it supplies are dates it may have "
-                  + "invented); `mcpOnly` is the twenty-one offered to Claude Code on top of everything — six "
+                  + "invented); `mcpOnly` is the twenty-three offered to Claude Code on top of everything — six "
                   + "asking for judgement about meaning (the three curriculum tools and the three "
                   + "for the How I Teach page), two that get a whole section ready for the start of "
                   + "the year (a change a person should read in full, with a button of its own in the "
@@ -1687,11 +1687,12 @@ enum AssistContract {
             "mcpOnly": mcpOnly,
             "needsApproval": needsApproval.sorted(),
             "planTwins": twins,
-            "planTwinsNote": "A write with a twin is shown as a plan first. Five writes have none, "
+            "planTwinsNote": "A write with a twin is shown as a plan first. Six writes have none, "
                            + "deliberately: rebuild_preview changes no page, undo_last_change IS the "
                            + "remedy, deploy_section waits on its own button whatever plan mode says, "
-                           + "a cancelled scheduled deploy is remedied by scheduling it again, and "
-                           + "back_up_course writes a copy outside the course and changes no page.",
+                           + "a cancelled scheduled deploy is remedied by scheduling it again, "
+                           + "back_up_course writes a copy outside the course and changes no page, and "
+                           + "typeset_pdf makes a PDF outside every course.",
         ]
     }
 

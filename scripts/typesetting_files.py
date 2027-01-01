@@ -51,7 +51,7 @@ TECTONIC_SHA256 = {
 }
 # Tectonic's own name for the bundle of typesetting files this version uses.
 BUNDLE_DIGEST = "6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c"
-FILES_SHA256 = "5b28b25a488f47f433b0a53e79b858808710721f2d777a1381b778394c2834b1"
+FILES_SHA256 = "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a"
 
 # Tectonic for Linux leaves out the rules that say where a line of Chinese or
 # Japanese may break, and stops on a page that asks for them
@@ -95,6 +95,16 @@ FAMILIES = (
     r"tikzlibrary.*",
     r"lst.*",                                 # listings' languages
     r"tcb.*",
+    # How LaTeX finds those fonts, in every encoding, and its signs (pifont).
+    r"(t1|ts1|ot1|oml|oms|omx|tu|u)(lm|cm|ms|eu|pzd|psy|rsfs)[a-z]*\.fd",
+    r"uzdr\.(pfb|tfm)|upzd\.fd|pzdr\.tfm",
+    # Times, Helvetica and Courier, for a page that asks for them.
+    r"u(tm|hv|cr)[a-z0-9]+\.pfb|(p(tm|hv|cr)|z(ptm|psy))[a-z0-9]+\.(tfm|vf)",
+    r"(t1|ts1|ot1|oml|oms|omx)(ptm|phv|pcr|ztm)[a-z]*\.fd|(mathptmx|helvet|courier)\.sty",
+    r"DejaVuSans(Mono|Condensed)?(-[A-Za-z]+)?\.ttf",  # code, and signs Noto Sans has not
+    # The classes a worksheet or a test is written in, and their sizes.
+    r"(article|report|book|letter|exam|extarticle|extreport|standalone|minimal)\.cls",
+    r"(size|bk)\d+\.clo",
 )
 
 

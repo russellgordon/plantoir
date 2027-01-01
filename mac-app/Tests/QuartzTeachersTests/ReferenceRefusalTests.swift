@@ -85,6 +85,7 @@ final class ReferenceRefusalTests: XCTestCase {
         runner = AssistToolRunner(
             workspace: workspace,
             siteWork: siteWork,
+            materialsWork: AssistMaterialsTests.RecordingMaterialsWork(),
             today: { return CalendarDay(year: 2026, month: 9, day: 8)! },
             launchControl: SilentLaunchControl()
         )
@@ -259,8 +260,8 @@ final class ReferenceRefusalTests: XCTestCase {
 
     // MARK: - The write gate
 
-    /// Every tool that writes is refused, and the three that are allowed are
-    /// the three the contract names — asked of the tool's own `readOnly`
+    /// Every tool that writes is refused, and the four that are allowed are
+    /// the four the contract names — asked of the tool's own `readOnly`
     /// flag, so a tool added later meets the gate without anybody remembering.
     func testTheWriteGateIsExactlyWhatTheContractSays() async throws {
         try prepare()
@@ -289,21 +290,21 @@ final class ReferenceRefusalTests: XCTestCase {
             }
         }
         XCTAssertEqual(
-            toolsWithNoCourseArgument, ["undo_last_change"],
-            "A write tool with no `course` argument cannot be gated by its arguments. Exactly one "
-            + "exists, and it is gated by the course the pending change belongs to. A new one has "
+            toolsWithNoCourseArgument, ["undo_last_change", "typeset_pdf"],
+            "A write tool with no `course` argument cannot be gated by its arguments. Two exist: "
+            + "one is gated by the course the pending change belongs to, one touches no course. A new one has "
             + "to be given the same treatment deliberately — which is what this assertion asks for."
         )
 
         var refusedNames: [String] = []
         var ranNames: [String] = []
         for tool in AssistToolRunner.mcpTools where !tool.readOnly {
-            // The one tool with no `course` is gated by the pending change's
+            // `undo_last_change` is gated by the pending change's
             // course instead, and has its own test — it cannot be driven from
             // here, because a pending change on a reference course would have
             // to have been WRITTEN to one first, which is the thing that
             // cannot happen.
-            if toolsWithNoCourseArgument.contains(tool.name) {
+            if tool.name == "undo_last_change" {
                 continue
             }
             var arguments: [String: Any] = [:]

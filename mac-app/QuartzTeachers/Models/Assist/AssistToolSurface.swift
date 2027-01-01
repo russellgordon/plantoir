@@ -1,8 +1,8 @@
 import Foundation
 
 /// The twenty-three tools that exist, and the thirteen of them the local model
-/// is shown — plus the twenty-one only an MCP client is offered (`mcpOnlyTools`),
-/// forty-four in all on that surface. (This said twenty-two, twelve and
+/// is shown — plus the twenty-three only an MCP client is offered (`mcpOnlyTools`),
+/// forty-six in all on that surface. (This said twenty-two, twelve and
 /// thirty-four until #610; the last two were already stale.)
 ///
 /// It was fifteen when routing accuracy was measured, and the seven that came

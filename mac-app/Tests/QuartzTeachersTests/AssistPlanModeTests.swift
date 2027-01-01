@@ -17,6 +17,7 @@ final class AssistPlanModeTests: XCTestCase {
         "deploy_section",          // waits on its own button already
         "cancel_scheduled_deploy", // remedied by scheduling it again
         "back_up_course",          // writes a zip beside the course, changes no page, and is its own safety net
+        "typeset_pdf",             // makes a PDF outside every course
     ]
 
     // MARK: - Functions

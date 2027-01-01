@@ -2938,12 +2938,12 @@ for wanted in NotoSansSC NotoSansTC NotoSansJP NotoSansKR NotoSans-Regular 'let 
 done
 while IFS= read -r guide_page; do
   docker run --rm --network none \
-    --mount "$(bind_mount_argument "$(pwd)/support/agent_guidance/skills" /materials),readonly" \
+    --mount "$(bind_mount_argument "$(pwd)" /materials),readonly" \
     "$DEV_TEST_IMAGE" python3 -B /opt/scripts/typeset.py pdf /materials "$guide_page" >/dev/null 2>"$TYPESET_PLACE/guide.log" \
     || TYPESET_TROUBLE="$TYPESET_TROUBLE; $guide_page: $(cat "$TYPESET_PLACE/guide.log")"
-done < <(cd support/agent_guidance/skills && find . -name '*.tex' | sed 's#^\./##')
+done < <(find support/agent_guidance/skills scripts/testdata/typesetting -name '*.tex')
 if [[ -z "$TYPESET_TROUBLE" ]]; then
-  pass "a .tex file becomes a PDF in the image with no network: every carried font, coloured code, and every starter the guides carry (#1254)"
+  pass "a .tex file becomes a PDF in the image with no network: every carried font, coloured code, what a test uses, and every starter the guides carry (#1254)"
 else
   fail "typesetting in the image (#1254): $TYPESET_TROUBLE"
   cat "$TYPESET_PLACE/sample.log"

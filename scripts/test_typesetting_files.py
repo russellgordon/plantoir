@@ -90,6 +90,14 @@ class FetchingTests(unittest.TestCase):
         self.assertEqual(carried.files_in_icu_package(package, "brkitr"),
                          {"icudt71l/brkitr/line.brk": b"LINE", "icudt71l/brkitr/root.res": b"ROOT"})
 
+    def test_what_tests_and_task_cards_use_is_carried(self):
+        """Eleven of 95 real handouts stopped for want of these (the audit of
+        2027-01-01), though every vocabulary set was typeset."""
+        names = (ROOT / "support/typesetting/warm/files.txt").read_text(encoding="utf-8").split()
+        for name in ("ragged2e.sty", "footmisc.sty", "pifont.sty", "upzd.fd", "uzdr.pfb", "ts1lmss.fd",
+                     "DejaVuSansMono.ttf", "exam.cls"):
+            self.assertIn(name, names)
+
     def test_whole_families_are_taken_and_nothing_else(self):
         index = "SVNREV 512 6\ncmsy7.pfb 1 2\ncmsy7.tfm 1 2\nrussianb.ldf 1 2\nec-lmr10.tfm 1 2\nfontawesome.sty 1 2\ncmsy7.pfb 9 2\n"
         names = carried.names_in_families(index)

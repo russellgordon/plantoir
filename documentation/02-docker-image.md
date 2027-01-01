@@ -27,7 +27,7 @@ about **390 MB** received (the virtual machine's own network counter,
 rehearsal in a fresh 6-CPU / 12 GB one. Since #312 the Mac app carries the helper
 programs and the virtual machine's starting disk, so this build is the only
 large download left on a first run, and the largest stage by far; the
-launchers say "about 570 MB" (the 390 and the 178 that #1254 adds, measured
+launchers say "about 590 MB" (the 390 and the 196 that #1254 adds, measured
 on 2027-01-01 by a container's own network counter) only when no website builder has been built on
 the Mac before (`documentation/03-launcher-scripts.md` → "Where the helper
 programs come from"). Trimming it — the base image, `apt`'s Node.js and fonts,
@@ -474,23 +474,25 @@ layers: the programs and fonts, then the typesetting files.
 | `tectonic` 0.17.0, the static build | 25 MB | 10 MB |
 | `line-breaks`, ICU 71.1's `brkitr` folder | 4 MB | 12 MB (its whole data) |
 | `fonts`, Noto Sans and Noto Sans SC, TC, JP, KR, Regular and Bold | 47 MB | 47 MB |
-| `files`, 3,001 of Tectonic's typesetting files and the LaTeX format | 88 MB | 97 MB |
+| `files`, 3,527 of Tectonic's typesetting files and the LaTeX format | 100 MB | 115 MB |
 | Poppler (`pdftoppm`, `pdfinfo`) and Pygments, outside this folder | 36 MB | 11 MB |
 
 Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.45 GB, about
-178 MB more to download the first time, and about 100 s more to build.
+196 MB more to download the first time, and about two minutes more to build.
 
 - **The line-breaking rules are not optional.** That Tectonic for Linux leaves
   ICU's data out, and a page with `\XeTeXlinebreaklocale "zh"` stops with
   "failed to create linebreak iterator". `ICU_DATA` points at the folder.
 - **Fontconfig sees the carried fonts and no others** (`fonts.conf`), so a
   page never picks up the image's emoji font or a later Debian one.
-- **Which typesetting files.** `support/typesetting/warm` holds two pages that
+- **Which typesetting files.** `support/typesetting/warm` holds three pages that
   load what handouts and vocabulary sets use, and `files.txt`, every file they
   need plus whole families (`FAMILIES`: Computer Modern, Latin Modern, babel's
-  languages, TikZ's libraries). Families, because a page in a size or a
-  language the two pages do not use would otherwise stop with the network off:
-  measured, an illustrated set wanted `cmsy7.pfb`. To carry another package,
+  languages, TikZ's libraries, Times, Helvetica and Courier, the classes a test
+  is written in). Families, because a page in a size or a
+  language those pages do not use would otherwise stop with the network off:
+  measured, an illustrated set wanted `cmsy7.pfb`, and 11 of 95 real papers wanted
+  seven more files than the vocabulary sets do. To carry another package,
   add it to a page and run `typesetting_files.py list` in the image.
 - **They are fetched by Tectonic itself**, sixteen at a time, because its
   server refuses Python's downloads; one by one it took five minutes. Tectonic

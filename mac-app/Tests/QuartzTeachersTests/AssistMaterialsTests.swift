@@ -59,6 +59,28 @@ final class AssistMaterialsTests: XCTestCase {
         XCTAssertEqual(said, "Tectonic stopped.")
     }
 
+    /// It names no course, and a gate that then goes by the last change made
+    /// would refuse it for a course it never touches.
+    func testAChangeBeingMadeInACourseDoesNotHoldItBack() async throws {
+        let work: RecordingMaterialsWork = RecordingMaterialsWork()
+        let made = try AssistFixture.makeRunner(surface: .mcp)
+        defer {
+            SectionMenuActivity.reset()
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "One.", in: made.course)
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: made.root)
+        let runner: AssistToolRunner = AssistToolRunner(
+            workspace: workspace, siteWork: made.siteWork, materialsWork: work, surface: .mcp
+        )
+        _ = try await ask(runner, "publish_pages", ["course": "ICS3U", "section": 1, "pages": "Unit 1, Day 1"])
+        XCTAssertEqual(runner.changeCount, 1, "a change to go by")
+        SectionMenuActivity.begin(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
+        let said: String = try await ask(runner, "typeset_pdf", ["folder": "/Users/t/Materials", "file": "Set 1.tex"])
+        XCTAssertEqual(said, "Made it.")
+    }
+
     // MARK: - What the assistant is told
 
     /// Only the launcher's lines for the assistant, in order, and none of the

@@ -556,10 +556,10 @@ final class AssistToolRunner {
     /// Tools that may still be run on a course kept for reference, although
     /// they are not read-only.
     ///
-    /// Three of them, each for its own reason, and all three are contract DATA
+    /// Four of them, each for its own reason, and all four are contract DATA
     /// (`shared-rules.json` → `referenceCourses.refusal.toolsStillAllowed`)
     /// rather than a judgement made here — a test asserts that the
-    /// non-`readOnly` tools minus these three are exactly the set the gate
+    /// non-`readOnly` tools minus these four are exactly the set the gate
     /// refuses, so adding a tool fails the suite rather than opening a hole.
     ///
     /// * `rebuild_preview` — a reference course may be previewed; that is how
@@ -569,10 +569,14 @@ final class AssistToolRunner {
     /// * `cancel_scheduled_deploy` — **gate by direction.** This is the act
     ///   that STOPS a deploy, and refusing it would strand an alarm set before
     ///   the course was marked, with no way to turn it off from the app.
+    /// * `typeset_pdf` — it writes outside every course, and names none. Judged
+    ///   like `undo_last_change`, by the last change made, it would be refused
+    ///   for a course it never touches (#1254).
     static let toolsAllowedOnAReferenceCourse: Set<String> = [
         "rebuild_preview",
         "back_up_course",
         "cancel_scheduled_deploy",
+        "typeset_pdf",
     ]
 
     /// The two tools that put a site on the web, so the write gate can say
@@ -3127,10 +3131,11 @@ final class AssistToolRunner {
     /// themselves, and so are not held back by `outsideChangeHeldBack`
     /// (#433). `rebuild_preview` and `deploy_section` answer for themselves;
     /// a deploy set for later waits for a build when its time comes; a
-    /// backup is a copy; the timetable is a note about the teacher's week.
+    /// backup is a copy; the timetable is a note about the teacher's week; a
+    /// handout's PDF is in no course.
     static let writingToolsTheBuildingGateLeavesAlone: Set<String> = [
         "rebuild_preview", "deploy_section", "schedule_deploy", "cancel_scheduled_deploy",
-        "back_up_course", "remember_timetable",
+        "back_up_course", "remember_timetable", "typeset_pdf",
     ]
 
     /// An outside assistant's CHANGE to a course while a site of that course
@@ -3192,6 +3197,11 @@ final class AssistToolRunner {
             return nil
         }
         guard let tool = definition(named: call.function.name), !tool.readOnly else {
+            return nil
+        }
+        // It touches no course, and naming none it would be judged by the
+        // last change below.
+        if tool.name == "typeset_pdf" {
             return nil
         }
         guard let folder = workspace.workspaceURL else {

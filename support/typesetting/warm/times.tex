@@ -1,0 +1,10 @@
+% Plantoir's own (#1254): the faces of a page set in Times, Helvetica and
+% Courier. Typeset while the website builder is made; see classic.tex.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx, helvet, courier}
+\newcommand{\everyshape}{Aa \textbf{Aa} \textit{Aa} \textbf{\textit{Aa}} \textsl{Aa} \textsc{Aa} \textbullet\ \texteuro\ \textonehalf\ }
+\begin{document}
+\everyshape {\sffamily\everyshape} {\ttfamily\everyshape} $x^2 + \sum \alpha \leq \sqrt{2}$
+{\fontencoding{OT1}\selectfont Aa \textbf{Aa} \textit{Aa}}
+\end{document}
