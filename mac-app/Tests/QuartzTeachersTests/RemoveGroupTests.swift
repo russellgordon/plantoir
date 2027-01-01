@@ -493,6 +493,49 @@ final class RemoveGroupTests: XCTestCase {
         XCTAssertEqual(try journal().read().records.count, 0)
     }
 
+    /// The materials of the second cannot be copied: neither course goes, and
+    /// the first one's archive does not stay (#1257).
+    func testMaterialsThatCannotBeCopiedLeaveTheWholeGroup() async throws {
+        let materials: URL = root.appendingPathComponent(RemoveGroupTests.firstFolder + " Materials")
+        try FileManager.default.createDirectory(at: materials, withIntermediateDirectories: true)
+        let quiz: URL = materials.appendingPathComponent("quiz.tex")
+        try Data("quiz".utf8).write(to: quiz)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: quiz.path)
+        let before: [String: Data] = try snapshot()
+        let workspace: WorkspaceModel = freshWorkspace()
+        XCTAssertEqual(try group(in: workspace).courses.first?.code, RemoveGroupTests.secondFolder, "the other is the second")
+
+        try await removeTheGroup(in: workspace)
+
+        let said: String = try XCTUnwrap(workspace.referenceGroupProblem?.sentence)
+        XCTAssertTrue(said.contains("“\(materials.lastPathComponent)”, and Plantoir could not copy them."), said)
+        assertSame(try snapshot(), before)
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()), [], "no archive is left behind")
+        XCTAssertEqual(try journal().read().records.count, 0)
+    }
+
+    /// Removed, the folders deleted, and the removal undone: every course has
+    /// its materials again (#1257).
+    func testUndoBringsTheMaterialsOfEveryCourseBack() async throws {
+        var folders: [URL] = []
+        for code in [RemoveGroupTests.firstFolder, RemoveGroupTests.secondFolder] {
+            let folder: URL = root.appendingPathComponent(code + " Materials")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(code.utf8).write(to: folder.appendingPathComponent("quiz.tex"))
+            folders.append(folder)
+        }
+        try await removeTheGroup(in: freshWorkspace())
+        for folder in folders {
+            try FileManager.default.removeItem(at: folder)
+        }
+        let undone: UndoOutcome = await move(.backward)
+        XCTAssertEqual(undone, .undone(seq: 1))
+        for folder in folders {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("quiz.tex").path), folder.path)
+        }
+        assertIsLocked(RemoveGroupTests.firstFolder)
+    }
+
     func testKilledPartWayTheNextLaunchPutsItAllBack() async throws {
         let before: [String: Data] = try snapshot()
         let workspace: WorkspaceModel = freshWorkspace()

@@ -260,7 +260,7 @@ struct CourseSettingsView: View {
                 // What a printed handout carries in its corners (#454).
                 Section {
                     PrintSettingsView(configuration: configuration, displayedCourseCode: course.displayCode)
-                    if PlanningTab.isShown(for: course, presence: presence) {
+                    if MaterialsFolder.rowIsShown(for: course, presence: presence) {
                         MaterialsFolderView(course: course, session: settingsSession, folderIsAway: folderIsAway)
                             // Another working folder's course with the same
                             // code keeps the page, and has other courses to

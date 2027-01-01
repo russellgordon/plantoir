@@ -170,14 +170,15 @@ struct MaterialsFolderView: View {
 }
 
 /// What the materials folder's chooser greys: the courses folder and all that
-/// is in it, because a file kept there can reach a class website; what the
+/// is in it, because a file kept there can reach a class website; a folder
+/// that holds the courses, because its copies would hold them too; what the
 /// website builder cannot reach, because it makes the PDFs; and a folder that
 /// cannot be opened.
 ///
 /// The system greys the Choose button too while the chooser stands in a grey
 /// folder: measured for a typed path, a folder dropped on the chooser and a
 /// link (`documentation/09-mac-app.md`). Apple does not promise it, so a
-/// folder inside the courses is refused in words as well.
+/// folder inside the courses, or that holds them, is refused in words as well.
 @MainActor
 final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
@@ -189,6 +190,8 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
     private let canonicalHome: String
 
+    private let canonicalCourses: String
+
     private let usualRule: DeployFolderChooserRule = DeployFolderChooserRule()
 
     // MARK: - Initializer
@@ -197,15 +200,22 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
         self.coursesFolder = coursesFolder
         self.homeFolder = homeFolder
         canonicalHome = WorkingFolderReach.diskSpelling(homeFolder.path)
+        canonicalCourses = WorkingFolderReach.diskSpelling(coursesFolder.path)
     }
 
     // MARK: - Functions
 
     func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
+        return canBeStoodIn(url) && !holdsTheCourses(url)
+    }
+
+    /// A grey folder can still be stood in, and a folder inside it chosen:
+    /// measured, as the class's note says.
+    private func canBeStoodIn(_ url: URL) -> Bool {
         if isInside(coursesFolder, url) || !isReachedByTheWebsiteBuilder(url) {
             return false
         }
-        return usualRule.panel(sender, shouldEnable: url)
+        return usualRule.panel(self, shouldEnable: url)
     }
 
     /// The folder that holds the one in use, or the working folder when that
@@ -213,7 +223,7 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
     /// stood, and there every folder may be grey, with Choose too.
     func startingFolder(besideTheFolderAt path: String) -> URL {
         let holder: URL = URL(fileURLWithPath: path).deletingLastPathComponent()
-        if panel(self, shouldEnable: holder) {
+        if canBeStoodIn(holder) {
             return holder
         }
         return coursesFolder.deletingLastPathComponent()
@@ -226,7 +236,20 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
                 userInfo: [NSLocalizedDescriptionKey: CourseSettingsWording.materialsFolderInsideACourse]
             )
         }
+        if holdsTheCourses(url) {
+            throw CocoaError(
+                .fileWriteNoPermission,
+                userInfo: [NSLocalizedDescriptionKey: CourseSettingsWording.materialsFolderHoldsTheCourses]
+            )
+        }
         try usualRule.panel(sender, validate: url)
+    }
+
+    /// The working folder, or one it is in.
+    private func holdsTheCourses(_ url: URL) -> Bool {
+        return isInside(url, coursesFolder) || isInside(
+            URL(fileURLWithPath: WorkingFolderReach.diskSpelling(url.path)), URL(fileURLWithPath: canonicalCourses)
+        )
     }
 
     private func isInside(_ folder: URL, _ url: URL) -> Bool {

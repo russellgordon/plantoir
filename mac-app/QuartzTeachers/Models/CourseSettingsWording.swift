@@ -117,6 +117,10 @@ enum CourseSettingsWording {
     nonisolated static let materialsFolderInsideACourse: String =
         "Choose a folder outside your courses. A file kept inside a course can reach the class website."
 
+    /// The same, for the working folder or a folder it is in.
+    nonisolated static let materialsFolderHoldsTheCourses: String =
+        "Choose a folder that does not have your courses in it."
+
     /// The alert's text when a change could not be written, after a second
     /// try (#986; savingSettings.whenAChangeIsWritten).
     nonisolated static let couldNotBeSavedMessage: String =

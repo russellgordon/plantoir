@@ -82,12 +82,15 @@ final class MaterialsInAZipTests: XCTestCase {
             if one["onDisk"] as? Bool != false {
                 try write("quiz", to: place(folder).appendingPathComponent("quiz.tex"))
             }
-            let archive: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
-            XCTAssertEqual(holdsMaterials(archive), one["archive"] as? Bool, "\(folder): archive")
-            let backUpNow: URL = try await backUp(for: .teacherPressedBackUp)
-            XCTAssertEqual(
-                holdsMaterials(backUpNow), one["backUpNow"] as? Bool, "\(folder): Back Up Now"
-            )
+            if one["archive"] as? String == "stops" {
+                XCTAssertEqual(one["backUpNow"] as? String, "stops")
+                try await expectNothingCopied(course, saying: try words("holdsTheCourses", folder: place(folder).lastPathComponent))
+            } else {
+                let archive: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
+                XCTAssertEqual(holdsMaterials(archive), one["archive"] as? Bool, "\(folder): archive")
+                let backUpNow: URL = try await backUp(for: .teacherPressedBackUp)
+                XCTAssertEqual(holdsMaterials(backUpNow), one["backUpNow"] as? Bool, "\(folder): Back Up Now")
+            }
             let own: [BackupOccasion] = [
                 .beforeAnAction, .assistant(sectionNumber: 1), .menu(sectionNumber: 1, inMenu: .classes),
             ]
@@ -98,6 +101,58 @@ final class MaterialsInAZipTests: XCTestCase {
                 )
             }
         }
+    }
+
+    /// Inside the course it is in the zip already, and a folder that only
+    /// holds the working folder stops as the working folder itself does.
+    func testAFolderAroundOrInsideTheCourse() async throws {
+        let own: Course = try makeCourse(recording: "courses/ICS3U/Handouts")
+        try write("quiz", to: courseURL.appendingPathComponent("Handouts/quiz.tex"))
+        let archive: URL = try await CourseArchiver.archiveCourse(own, coursesDirectoryURL: coursesURL)
+        XCTAssertTrue(SharedMediaTestFiles.zipEntries(archive).contains("ICS3U/Handouts/quiz.tex"))
+        XCTAssertFalse(holdsMaterials(archive))
+        for folder in [root.path, coursesURL.path, coursesURL.appendingPathComponent("_backups").path] {
+            workingFolderIsNew(0)
+            let course: Course = try makeCourse(recording: folder)
+            let name: String = URL(fileURLWithPath: folder).lastPathComponent
+            try await expectNothingCopied(course, saying: try words("holdsTheCourses", folder: name))
+        }
+    }
+
+    /// An empty folder is no reason to stop, and two courses that share one
+    /// each take a copy and leave it where it is.
+    func testAnEmptyAndASharedFolder() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try FileManager.default.createDirectory(at: materialsURL, withIntermediateDirectories: true)
+        let empty: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
+        XCTAssertTrue(SharedMediaTestFiles.zipEntries(empty).contains("ICS3U/course_config.json"))
+        try write("quiz", to: materialsURL.appendingPathComponent("quiz.tex"))
+        let second: Course = try makeCourse(recording: "ICS3U Materials", code: "ICS4U")
+        for one in [course, second] {
+            try await CourseArchiver.archiveAndRemoveCourse(one, coursesDirectoryURL: coursesURL)
+            XCTAssertEqual(files(in: materialsURL), ["quiz.tex": Data("quiz".utf8)])
+        }
+        var copies: Int = 0
+        for item in archivedItems() where holdsMaterials(item.fileURL) {
+            copies += 1
+        }
+        XCTAssertEqual(copies, 2)
+    }
+
+    /// A reference course by the code the teacher reads, not its folder's.
+    func testTheNameACourseIsCalledBy() throws {
+        let kept: URL = coursesURL.appendingPathComponent("ICS3U-2025")
+        try write(
+            "{\"course_code\": \"ICS3U\", \"kept_for_reference\": true}", to: kept.appendingPathComponent("course_config.json")
+        )
+        XCTAssertEqual(MaterialsInAZip.name(ofCourseAt: kept), "ICS3U")
+        XCTAssertEqual(MaterialsInAZip.name(ofCourseAt: coursesURL.appendingPathComponent("ICS4U")), "ICS4U")
+    }
+
+    /// Another disk holds the copy and the zip at once.
+    func testTheRoomACopyNeeds() throws {
+        XCTAssertEqual(MaterialsInAZip.roomNeeded(bytes: 10, isShared: true), 10)
+        XCTAssertEqual(MaterialsInAZip.roomNeeded(bytes: 10, isShared: false), 20)
     }
 
     /// Whole, in folders, a locked file with them, and the folder itself
@@ -113,6 +168,14 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertTrue(UndoHeldByZip.unzip(zipPath: archive.path, into: unpacked))
         XCTAssertEqual(files(in: unpacked.appendingPathComponent("_Materials")), files(in: materialsURL))
         XCTAssertEqual(files(in: materialsURL).count, 3)
+        // The copy it is zipped from, which is locked as the file is.
+        let copy: URL = root.appendingPathComponent("copy")
+        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: materialsURL, to: copy.appendingPathComponent("_Materials"))
+        MaterialsInAZip.remove(copy)
+        let isLeft: Bool = FileManager.default.fileExists(atPath: copy.path)
+        ReferenceLock.clearLock(at: copy)
+        XCTAssertFalse(isLeft, "the copy is left on the disk")
     }
 
     /// A copy that cannot be made leaves no zip, and the course where it was.
@@ -289,6 +352,240 @@ final class MaterialsInAZipTests: XCTestCase {
         }
     }
 
+    /// A zip made before materials went into one brings the course alone.
+    func testAZipWithoutMaterialsBringsTheCourseAlone() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try CourseRestorer.restore(
+            try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
+            tellingOfMaterials: { (news: MaterialsNews) in XCTFail("\(news)") }
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path))
+        XCTAssertEqual(archivedItems().count, 0)
+    }
+
+    // MARK: - An archive that holds the only copy
+
+    /// Removed, the folder deleted, and the removal undone: the materials are
+    /// back; the next change then lets the archive go, as it holds no more.
+    func testUndoOfARemovalBringsTheMaterialsBack() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        let asTheyWere: [String: Data] = files(in: materialsURL)
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try FileManager.default.removeItem(at: materialsURL)
+        let undone: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(undone))
+        XCTAssertEqual(files(in: materialsURL), asTheyWere)
+        XCTAssertEqual(archivedItems().count, 0)
+        let redone: UndoOutcome = await moveInTheApp(.forward)
+        XCTAssertTrue(isDone(redone), "the record is as it was")
+        XCTAssertEqual(files(in: materialsURL), asTheyWere, "the folder stays")
+        XCTAssertEqual(archivedItems().count, 1)
+        let again: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(again))
+        try await makeAnotherChange()
+        XCTAssertEqual(heldZips(), [])
+        XCTAssertEqual(archivedItems().count, 0)
+    }
+
+    /// Newer work in a folder still there is kept by that Undo, and the
+    /// archive, which alone has the older, goes back to Archived.
+    func testAnUndoneRemovalNeverEndsTheOnlyCopy() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try write("newer", to: materialsURL.appendingPathComponent("notes.txt"))
+        let undone: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(undone))
+        XCTAssertEqual(files(in: materialsURL)["notes.txt"], Data("newer".utf8))
+        try await makeAnotherChange()
+        XCTAssertEqual(heldZips(), [])
+        XCTAssertEqual(archivedItems().count, 1, "it alone holds the older notes")
+    }
+
+    /// The place is lost: a new folder, which the course records.
+    func testUndoOfARemovalWhosePlaceIsLostGetsANewFolder() async throws {
+        let course: Course = try makeCourseWhoseMaterialsPlaceIsLost()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        let step: UndoStep = try XCTUnwrap(try list.read().stepsOnTheList.first?.step)
+        try losePlace()
+        try write("another course's", to: materialsURL.appendingPathComponent("theirs.txt"))
+        XCTAssertTrue(isDone(undo()))
+        let folder: URL = workingFolder
+        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+            byAMoveOf: step, .backward, resolveRoot: { _ in folder }
+        )
+        XCTAssertEqual(told.first?.course, "ICS3U")
+        XCTAssertEqual(told.first?.news.sentence(course: "ICS3U"), try words("putInstead", folder: "ICS3U Materials 2"))
+        try expectTheNewFolder()
+        for launcher in ["preview.sh", "deploy.sh"] {
+            try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
+        }
+        let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: workingFolder)
+        WorkspaceModel.sayOfMaterials(told, folderPath: workingFolder.path, in: [workspace])
+        XCTAssertEqual(workspace.backupProblemTitle, "ICS3U is restored.")
+        XCTAssertEqual(workspace.backupProblem, try words("putInstead", folder: "ICS3U Materials 2"))
+        XCTAssertEqual(workspace.setAsideFoldersShown.first?.lastPathComponent, "ICS3U Materials 2")
+        XCTAssertEqual(RestoreWholeCourseWording.restoredTitle(courses: ["ICS3U", "ADA1O"]), "ICS3U and ADA1O are restored.")
+    }
+
+    /// Redo of a restore whose folder, outside, was deleted after its Undo.
+    func testRedoOfARestoreBringsTheMaterialsBack() async throws {
+        let folder: URL = outside.appendingPathComponent("Handouts")
+        let course: Course = try makeCourse(recording: folder.path)
+        try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
+        XCTAssertTrue(isDone(undo()))
+        try FileManager.default.removeItem(at: folder)
+        let redone: UndoOutcome = await moveInTheApp(.forward)
+        XCTAssertTrue(isDone(redone))
+        XCTAssertEqual(files(in: folder), ["quiz.tex": Data("quiz".utf8)])
+    }
+
+    /// Restored with the folder there, emptied: it is kept, the archive stays
+    /// in Archived, and the teacher is told; renamed, a second restore brings
+    /// them. Both doors: the course gone, and the course there.
+    func testAnArchiveThatHoldsMoreThanTheFolderKeptStays() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try FileManager.default.removeItem(at: materialsURL.appendingPathComponent("Unit 1"))
+        let archive: ArchivedItem = try XCTUnwrap(archivedItems().first)
+        var told: MaterialsNews? = nil
+        try CourseRestorer.restore(
+            archive, coursesDirectoryURL: coursesURL, courses: [], tellingOfMaterials: { (news: MaterialsNews) in told = news }
+        )
+        XCTAssertEqual(told?.sentence(course: "ICS3U"), try words("archiveKept", folder: "ICS3U Materials"))
+        XCTAssertEqual(files(in: materialsURL).count, 1)
+        XCTAssertEqual(archivedItems().count, 1)
+        XCTAssertTrue(isDone(undo()))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertTrue(isDone(redo()))
+
+        let began: Date = Date()
+        let first: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
+        let over: RestoreSwap.Restored = try CourseRestorer.restoreOverTheCourseThere(
+            archive, coursesDirectoryURL: coursesURL, archivedFirst: first, archiveBegan: began
+        )
+        XCTAssertEqual(over.materialsNews?.sentence(course: "ICS3U"), try words("archiveKept", folder: "ICS3U Materials"))
+        XCTAssertEqual(try list.read().stepsOnTheList.last?.step.action?.key, CourseRestorer.restoreArchivedAction)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.fileURL.path))
+        try await makeAnotherChange()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.fileURL.path))
+        XCTAssertEqual(heldZips(), [])
+
+        try FileManager.default.moveItem(at: materialsURL, to: workingFolder.appendingPathComponent("Older"))
+        let again: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
+        let back: RestoreSwap.Restored = try CourseRestorer.restoreOverTheCourseThere(
+            archive, coursesDirectoryURL: coursesURL, archivedFirst: again, archiveBegan: Date()
+        )
+        XCTAssertNil(back.materialsNews)
+        XCTAssertEqual(files(in: materialsURL).count, 3)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.fileURL.path))
+    }
+
+    /// A restore's archive is let go with its step, and goes back to Archived
+    /// when a file it holds is no longer in the folder.
+    func testAnArchiveLetGoByARestoreGoesBackWhenItAloneHoldsAFile() async throws {
+        for isDeleted in [false, true] {
+            workingFolderIsNew(0)
+            let course: Course = try makeCourse(recording: "ICS3U Materials")
+            try fillTheMaterials()
+            try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+            try CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
+            XCTAssertEqual(heldZips().count, 1)
+            try write("the teacher's own later work", to: materialsURL.appendingPathComponent("notes.txt"))
+            if isDeleted {
+                try FileManager.default.removeItem(at: materialsURL.appendingPathComponent("Unit 1/quiz.tex"))
+            }
+            let steps: [UndoStepRecord] = try list.read().stepsOnTheList
+            UndoHeldByZip.releaseZipsInTheHeldPlace(of: try XCTUnwrap(steps.last?.step), root: workingFolder)
+            XCTAssertEqual(heldZips(), [], "deleted: \(isDeleted)")
+            XCTAssertEqual(archivedItems().count, isDeleted ? 1 : 0, "deleted: \(isDeleted)")
+            try FileManager.default.removeItem(at: root.appendingPathComponent("list"))
+        }
+    }
+
+    /// With the course removed again, the folder is read from the archive's
+    /// own record.
+    func testAnArchiveIsReadForTheFolderOfACourseThatIsGone() async throws {
+        let folder: URL = outside.appendingPathComponent("Handouts")
+        let course: Course = try makeCourse(recording: folder.path)
+        try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
+        let archive: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
+        try FileManager.default.removeItem(at: courseURL)
+        XCTAssertFalse(MaterialsInAZip.areOnly(in: archive, ofCourseAt: courseURL, inZip: "ICS3U", orDiffer: true))
+        try FileManager.default.removeItem(at: folder)
+        XCTAssertTrue(MaterialsInAZip.areOnly(in: archive, ofCourseAt: courseURL, inZip: "ICS3U", orDiffer: true))
+    }
+
+    /// Stopped while a copy was being made on another disk: the staging
+    /// folder names it, and whoever clears that clears the copy.
+    func testACopyLeftHalfMadeIsCleared() throws {
+        let staging: URL = root.appendingPathComponent("staging")
+        let payload: URL = staging.appendingPathComponent("unpacked/ICS3U")
+        try write("quiz", to: staging.appendingPathComponent("unpacked/_Materials/quiz.tex"))
+        try write("{\"folder\": \"Shared\"}", to: MaterialsFolder.fileURL(courseDirectory: payload))
+        let materials: MaterialsComingBack = try XCTUnwrap(
+            try MaterialsComingBack.plan(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
+        )
+        try materials.put(byCopying: true)
+        XCTAssertEqual(files(in: workingFolder.appendingPathComponent("Shared")), ["quiz.tex": Data("quiz".utf8)])
+        let copy: URL = URL(fileURLWithPath: try String(contentsOf: MaterialsComingBack.copyNote(inStaging: staging), encoding: .utf8))
+        XCTAssertEqual(copy.deletingLastPathComponent().path, workingFolder.path)
+        // As it stands when Plantoir is stopped before the last move.
+        try write("half", to: copy.appendingPathComponent("quiz.tex"))
+        RestoreSwap.removeStaging(staging)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(files(in: workingFolder.appendingPathComponent("Shared")).count, 1)
+    }
+
+    /// Stopped after the materials are back and before the course's files
+    /// move: the next launch takes them away with the rest.
+    func testStoppedBetweenTheMaterialsAndTheSwap() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        let backup: URL = try await backUp(for: .teacherPressedBackUp)
+        try FileManager.default.removeItem(at: materialsURL)
+        try write("changed", to: courseURL.appendingPathComponent("section1/index.md"))
+        let real: RestoreSwap.Hooks = RestoreSwap.Hooks.real
+        let killed: URL = root.appendingPathComponent("killed")
+        let living: URL = workingFolder
+        let livingList: URL = root.appendingPathComponent("list")
+        var wasCopied: Bool = false
+        let copying: RestoreSwap.Hooks = RestoreSwap.Hooks(
+            step: real.step,
+            move: { (from: URL, to: URL) throws in
+                if !wasCopied {
+                    wasCopied = true
+                    try FileManager.default.createDirectory(at: killed, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: living, to: killed.appendingPathComponent("Teaching"))
+                    try FileManager.default.copyItem(at: livingList, to: killed.appendingPathComponent("list"))
+                }
+                try real.move(from, to)
+            },
+            moveBack: real.moveBack, flushes: false
+        )
+        try await restoreInPlace(backup, course, hooks: copying)
+        let killedFolder: URL = killed.appendingPathComponent("Teaching")
+        let killedMaterials: URL = killedFolder.appendingPathComponent("ICS3U Materials")
+        XCTAssertEqual(files(in: killedMaterials).count, 3, "they were back before the first move")
+        let killedCourses: URL = killedFolder.appendingPathComponent("courses")
+        try UndoRestoreFromBackupStepTests.makeEveryRestoreRecordsOwnerGone(coursesDirectoryURL: killedCourses)
+        _ = WholeCourseRestore.settleUnfinishedRestoresTelling(in: killedCourses)
+        let next: UndoJournal = UndoJournal(folderURL: killed.appendingPathComponent("list"), processIsAlive: { _ in false })
+        try next.withLock { writer in
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in killedFolder })
+        }
+        let page: URL = killedCourses.appendingPathComponent("ICS3U/section1/index.md")
+        XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "changed", "the course as it was")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: killedMaterials.path), "and no materials left behind")
+        XCTAssertEqual(try next.read().stepsOnTheList.count, 0)
+    }
+
     /// One section put back: the materials are not its business.
     func testRestoringOneSectionLeavesTheMaterialsAlone() async throws {
         _ = try makeCourse(recording: "ICS3U Materials")
@@ -313,7 +610,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try FileManager.default.removeItem(at: outside.appendingPathComponent("Unit 1"))
         try CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
-            materialsPutInstead: { (name: String) in XCTFail("put in \(name)") }
+            tellingOfMaterials: { (news: MaterialsNews) in XCTFail("\(news)") }
         )
         XCTAssertEqual(files(in: folder), ["quiz.tex": Data("quiz".utf8)])
         XCTAssertTrue(isDone(undo()))
@@ -333,7 +630,7 @@ final class MaterialsInAZipTests: XCTestCase {
         var told: String? = nil
         try CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
-            materialsPutInstead: { (name: String) in told = name }
+            tellingOfMaterials: { (news: MaterialsNews) in told = news.folder.lastPathComponent }
         )
         XCTAssertEqual(told, "ICS3U Materials 2")
         try expectTheNewFolder()
@@ -341,6 +638,7 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: newFolder.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
         XCTAssertEqual(archivedItems().count, 1)
+        expectTheStepHoldsTheCourseAsItLanded()
         XCTAssertTrue(isDone(redo()))
         try expectTheNewFolder()
     }
@@ -360,7 +658,7 @@ final class MaterialsInAZipTests: XCTestCase {
                 try FileManager.default.removeItem(at: courseURL)
                 restored = try CourseRestorer.restoreBackup(try item(backup), coursesDirectoryURL: coursesURL)
             }
-            XCTAssertEqual(restored.materialsPutInstead, "ICS3U Materials 2")
+            XCTAssertEqual(restored.materialsNews?.folder.lastPathComponent, "ICS3U Materials 2")
             XCTAssertEqual(
                 WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: "ICS3U"),
                 try words("putInstead", folder: "ICS3U Materials 2")
@@ -369,6 +667,7 @@ final class MaterialsInAZipTests: XCTestCase {
             XCTAssertTrue(isDone(undo()), "there: \(courseIsThere)")
             XCTAssertFalse(FileManager.default.fileExists(atPath: newFolder.path))
             XCTAssertEqual(FileManager.default.fileExists(atPath: courseURL.path), courseIsThere)
+            expectTheStepHoldsTheCourseAsItLanded()
             XCTAssertTrue(isDone(redo()), "there: \(courseIsThere)")
             try expectTheNewFolder()
         }
@@ -407,7 +706,57 @@ final class MaterialsInAZipTests: XCTestCase {
         let apart: MaterialsComingBack? = try MaterialsComingBack.plan(
             besideTheCourseUnpackedAt: payload, goingTo: courseURL, taken: [shared.appendingPathComponent("Unit 1"), materialsURL]
         )
-        XCTAssertEqual(apart?.putInsteadAt, "ICS3U Materials 2")
+        XCTAssertEqual(apart?.news?.folder.lastPathComponent, "ICS3U Materials 2")
+        // One whose archive holds another version of a shared file is told.
+        try write("{\"folder\": \"Shared\"}", to: MaterialsFolder.fileURL(courseDirectory: payload))
+        let other: URL = root.appendingPathComponent("unpacked 2/ICS4U")
+        try write("older", to: root.appendingPathComponent("unpacked 2/_Materials/quiz.tex"))
+        try write("{\"folder\": \"Shared\"}", to: MaterialsFolder.fileURL(courseDirectory: other))
+        let first: MaterialsComingBack = try XCTUnwrap(alone)
+        XCTAssertNil(MaterialsComingBack.folderKept(besideTheCourseUnpackedAt: payload, goingTo: courseURL, comingBack: [first]))
+        XCTAssertEqual(
+            MaterialsComingBack.folderKept(besideTheCourseUnpackedAt: other, goingTo: courseURL, comingBack: [first])?.path,
+            shared.path
+        )
+    }
+
+    /// A file where a folder inside the working folder should go: nothing is
+    /// put over it or in it.
+    func testAFileInThePlaceInsideTheWorkingFolder() async throws {
+        for place in ["Shared", "Shared/Handouts"] {
+            workingFolderIsNew(0)
+            let course: Course = try makeCourse(recording: place)
+            try write("quiz", to: workingFolder.appendingPathComponent(place + "/quiz.tex"))
+            try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+            let shared: URL = workingFolder.appendingPathComponent("Shared")
+            try FileManager.default.removeItem(at: shared)
+            try write("a file", to: shared)
+            var told: URL? = nil
+            try CourseRestorer.restore(
+                try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
+                tellingOfMaterials: { (news: MaterialsNews) in told = news.folder }
+            )
+            XCTAssertEqual(told?.lastPathComponent, "ICS3U Materials", place)
+            XCTAssertEqual(files(in: materialsURL), ["quiz.tex": Data("quiz".utf8)])
+            XCTAssertEqual(try String(contentsOf: shared, encoding: .utf8), "a file")
+            try FileManager.default.removeItem(at: root.appendingPathComponent("list"))
+        }
+    }
+
+    /// Redo unpacks the course from a zip whose own record names the new
+    /// folder, which neither the archive nor the backup does.
+    private func expectTheStepHoldsTheCourseAsItLanded() {
+        let held: [String] = heldZips()
+        XCTAssertEqual(held.count, 1, "a zip of its own, with the archive out of the held place")
+        for name in held {
+            let unpacked: URL = root.appendingPathComponent("held-\(UUID().uuidString)")
+            let zip: URL = workingFolder.appendingPathComponent(UndoHeldByZip.heldPlace).appendingPathComponent(name)
+            XCTAssertTrue(UndoHeldByZip.unzip(zipPath: zip.path, into: unpacked))
+            let copy: URL = unpacked.appendingPathComponent("ICS3U")
+            XCTAssertEqual(
+                MaterialsFolder.location(courseDirectory: courseURL, recordedIn: copy).path, newFolder.path, "REDO-RECORD"
+            )
+        }
     }
 
     private var newFolder: URL {
@@ -487,9 +836,10 @@ final class MaterialsInAZipTests: XCTestCase {
         try Data(text.utf8).write(to: url)
     }
 
-    private func makeCourse(recording folder: String) throws -> Course {
+    private func makeCourse(recording folder: String, code: String = "ICS3U") throws -> Course {
+        let courseURL: URL = coursesURL.appendingPathComponent(code, isDirectory: true)
         try write(
-            "{\"course_code\": \"ICS3U\", \"course_name\": \"Computer Science\", \"section_numbers\": [1], \"num_sections\": 1}",
+            "{\"course_code\": \"\(code)\", \"course_name\": \"Computer Science\", \"section_numbers\": [1], \"num_sections\": 1}",
             to: courseURL.appendingPathComponent("course_config.json")
         )
         try write("class", to: courseURL.appendingPathComponent("section1/index.md"))
@@ -497,7 +847,7 @@ final class MaterialsInAZipTests: XCTestCase {
         let configuration: CourseConfiguration = try CourseConfiguration(
             contentsOf: courseURL.appendingPathComponent("course_config.json")
         )
-        return Course(code: "ICS3U", directoryURL: courseURL, configuration: configuration)
+        return Course(code: code, directoryURL: courseURL, configuration: configuration)
     }
 
     private func fillTheMaterials() throws {
@@ -545,6 +895,34 @@ final class MaterialsInAZipTests: XCTestCase {
             }
         }
         return found
+    }
+
+    private var list: UndoJournal {
+        return UndoJournal(folderURL: root.appendingPathComponent("list"))
+    }
+
+    private func heldZips() -> [String] {
+        let held: URL = workingFolder.appendingPathComponent(UndoHeldByZip.heldPlace)
+        return ((try? FileManager.default.contentsOfDirectory(atPath: held.path)) ?? []).sorted()
+    }
+
+    /// Undo and Redo as the app runs them.
+    private func moveInTheApp(_ direction: UndoDirection) async -> UndoOutcome {
+        let folder: URL = workingFolder
+        return await UndoLeaseTaking.move(direction, in: list, resolveRoot: { _ in folder }, places: UndoMemoryPlaces())
+    }
+
+    /// A change that clears what could be redone, and so prunes the list.
+    private func makeAnotherChange() async throws {
+        let configuration: CourseConfiguration = try CourseConfiguration(
+            contentsOf: courseURL.appendingPathComponent("course_config.json")
+        )
+        let course: Course = Course(code: "ICS3U", directoryURL: courseURL, configuration: configuration)
+        let step: JournaledStep = JournaledStep(
+            course: course, section: 1, maker: UndoStepMaker.sheet("saveCourseSettings"), holds: "course"
+        )
+        step.write(Data("another change".utf8), to: courseURL.appendingPathComponent("section1/index.md"))
+        try await step.makeOffTheMainActor()
     }
 
     private func undo() -> UndoOutcome {

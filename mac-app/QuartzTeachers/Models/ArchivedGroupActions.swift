@@ -126,13 +126,13 @@ extension WorkspaceModel {
             refreshReferenceShelf()
             return
         }
-        var moved: [(course: String, folder: String)] = []
+        var told: [(course: String, news: MaterialsNews)] = []
         for one in landed {
-            if let folder = one.materialsPutInstead {
-                moved.append((course: one.item.courseCode, folder: folder))
+            if let news = one.materialsNews {
+                told.append((course: one.item.courseCode, news: news))
             }
         }
-        sayWhereMaterialsWent(moved, title: RestoreWholeCourseWording.restoredTitle(course: group.title))
+        sayOfMaterials(told, title: RestoreWholeCourseWording.restoredTitle(course: group.title))
         // Course Settings typed in another course stay as they were typed.
         reloadCourses(keepingUnsavedEdits: true)
         refreshReferenceShelf()

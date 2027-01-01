@@ -482,12 +482,12 @@
     "mediaIsAlwaysIncluded": true,
     "mediaIsAlwaysIncludedWhy": "Every backup restores the whole course, Media included. A Back Up the teacher presses carries its Media in its zip (measured at 467 MB and 9.7 s for a real course with 487 MB of Media). Every copy Plantoir saves on its own (the assistant's, the Section menu's, and those saved before an action) keeps each Media file once in the working folder's store (sharedMedia below), and its restore puts them back from there, so nothing is deleted (#785, Russell's ruling 2026-11-13; ANSWERS 2026-12-06). REJECTED, and recorded so it is not proposed again: a lighter backup that leaves Media out. Restoring one would DELETE the course's Media.",
     "materials": {
-      "rule": "A course's materials (file-formats.json -> handoutsFolder) in the zips made of it. Back Up Now and an archive of a whole course take in the materials folder wherever it is, inside the working folder or outside, one that another course uses too included, and ask nothing. They hold it whole, as they hold Media, and never through the shared store. A copy Plantoir saves by itself holds none, and neither does a section's archive. A folder that holds the courses, or is inside courses, is not taken in: a copy would hold every course and every backup. Removing a course leaves its materials folder where it is.",
-      "notCopied": "Work is never left out without a word. When the folder is on a drive that is not connected, or cannot be read, no zip is made and nothing is changed: Remove Course, Remove Group, Back Up Now, and a restore that archives the course first all stop, and say wording.driveIsNotConnected or wording.couldNotBeRead in the alert each has for a failure. The copy is read back before the zip counts as made. A full disk keeps its own words. A folder that is simply not there (renamed, moved or deleted) leaves nothing to copy, and the action goes ahead.",
+      "rule": "A course's materials (file-formats.json -> handoutsFolder) in the zips made of it. Back Up Now and an archive of a whole course take in the materials folder wherever it is, inside the working folder or outside, one that another course uses too included, and ask nothing. They hold it whole, as they hold Media, and never through the shared store. A copy Plantoir saves by itself holds none, and neither does a section's archive. A folder inside the course itself is in the zip already. Removing a course leaves its materials folder where it is.",
+      "notCopied": "Work is never left out without a word. When the folder is on a drive that is not connected, or cannot be read, or holds the courses too (it is the working folder or one it is in, or courses itself, as only an assistant can have recorded: which files are materials cannot be told), no zip is made and nothing is changed: Remove Course, Remove Group, Back Up Now, and a restore that archives the course first all stop, and say wording.driveIsNotConnected, wording.couldNotBeRead or wording.holdsTheCourses in the alert each has for a failure. The copy is read back before the zip counts as made. A full disk keeps its own words. A folder that is simply not there (renamed, moved or deleted) leaves nothing to copy, and the action goes ahead.",
       "inTheZip": "A folder of their own at the top of the zip, beside the course's folder, named nameInTheZip: no course can have that name, because a code has no underscore (courseCode). Every reader of a zip that looks for the one folder in it passes over that name. .DS_Store is left out.",
       "nameInTheZip": "_Materials",
       "zipCases": {
-        "howToRead": "{workingFolder} holds courses/ICS3U, whose record is `folder`; the folder is made with one file in it unless onDisk is false. Each of the three zips holds the materials or not.",
+        "howToRead": "{workingFolder} holds courses/ICS3U, whose record is `folder`; the folder is made with one file in it unless onDisk is false. Each of the three zips holds the materials or not; \"stops\" means that no zip is made, with wording.holdsTheCourses.",
         "cases": [
           {
             "folder": "ICS3U Materials",
@@ -516,30 +516,34 @@
           },
           {
             "folder": "{workingFolder}",
-            "backUpNow": false,
-            "archive": false,
+            "backUpNow": "stops",
+            "archive": "stops",
             "madeByPlantoir": false,
-            "why": "It would hold every course and every backup."
+            "why": "It holds every course and every backup too."
           },
           {
             "folder": "courses/Shared",
-            "backUpNow": false,
-            "archive": false,
+            "backUpNow": true,
+            "archive": true,
             "madeByPlantoir": false
           }
         ]
       },
       "restore": "Restoring a whole course or a group, from Archived or from Backups, puts the materials back at the place the restored course records, only when no folder is there. A folder there is kept as it is, newer work included. Courses that share a folder bring it back once. The materials are part of the restore's one Undo step (a createTree held by the same zip, at nameInTheZip inside it): Undo takes them away and Redo puts them back. A place outside the working folder cannot be named by a step, so there Undo leaves them. When the restore does not go ahead, what it put is taken away. Restoring one section never touches them.",
+      "restoreFromArchived": "A restore from Archived moves its archive out of Archived, to the place the Undo list holds and later clears. It does so only when nothing is lost with it. When a folder is there and is kept, and the archive holds a file that is not in it, or another version of one, the archive stays in Archived and the step holds the course by it there. In a group only that course's archive stays, by itself. The restore's alert says wording.archiveKept, under restoreWholeCourse.wording.restoredTitle, and its second button shows the folder.",
+      "afterUndo": "Undo of Remove Course or Remove Group brings a course back, and so does Redo of a restore. When the folder the course records is then gone, its materials are put back from the zip that holds the course, by the rule of `restore` and `restoreInstead`; a folder there is kept. It is not part of the step, so Redo of the removal leaves the folder where it is, as the removal did; after restoreInstead the course has changed, and Redo is refused as for any change. A zip the Undo list holds is never deleted while it holds materials that are nowhere else: it goes back to Archived. For a removal undone, that is any file the folder lacks or has in another version; for a restore, any file the folder lacks.",
       "restoreInstead": "When the recorded place cannot be made again (a drive that is not connected, another computer, a file in its place), the restore goes ahead all the same. The materials go to a new folder in the working folder, named as the default is (\"ICS3U Materials\"), or with the next free number (\"ICS3U Materials 2\"), the Finder's way, when anything has that name. Nothing is ever replaced. The course then records the new folder, in the same step. The step holds the course by a zip of its own in the held place, because the archive's copy records the old place. The alert that says what a restore kept says wording.putInstead, under restoreWholeCourse.wording.restoredTitle, and its second button shows the folder.",
       "wording": {
-        "driveIsNotConnected": "{CODE} keeps its materials in the folder “{FOLDER}”, which is on a drive that is not connected.\n\nNothing has been changed. Connect the drive, then try again.",
+        "driveIsNotConnected": "{CODE} keeps its materials in the folder “{FOLDER}”, which is on a drive that is not connected.\n\nNothing has been changed. Connect the drive, then try again. If you no longer have it, choose another folder for the materials in Course Settings.",
         "couldNotBeRead": {
           "mac": "{CODE} keeps its materials in the folder “{FOLDER}”, and Plantoir could not copy them.\n\nNothing has been changed. In the Finder, check that every file in the folder opens, then try again.",
           "windows": "{CODE} keeps its materials in the folder “{FOLDER}”, and Plantoir could not copy them.\n\nNothing has been changed. In File Explorer, check that every file in the folder opens, then try again."
         },
-        "putInstead": "The folder where {CODE} kept its materials could not be made again.\n\nThe materials are now in the folder “{FOLDER}” in your working folder, and {CODE} uses that folder from now on."
+        "holdsTheCourses": "{CODE} keeps its materials in the folder “{FOLDER}”, which also holds your courses, so Plantoir cannot tell which files to copy.\n\nNothing has been changed. In Course Settings, choose another folder for the materials and move them there, then try again.",
+        "archiveKept": "The folder “{FOLDER}” was still there, so it was kept as it is.\n\nThe archive of {CODE} holds materials that are not in that folder, so the archive is still in Archived. To get them, rename the folder, then restore the archive again.",
+        "putInstead": "The materials of {CODE} could not go back to the folder they were in.\n\nThey are now in the folder “{FOLDER}” in your working folder, and {CODE} uses that folder from now on."
       },
-      "space": "A backup's size is its zip's, so the materials in a Back Up Now count toward spaceLimit as its Media does. An archive is not counted (spaceLimit.whatIsCounted).",
+      "space": "A backup's size is its zip's, so the materials in a Back Up Now count toward spaceLimit as its Media does. An archive is not counted (spaceLimit.whatIsCounted). A restore that archives the course first asks for twice the materials' size when they are on another disk than the working folder, because they are copied to it and then zipped.",
       "ruling": "Russell, 2027-01-01, rulings 368, 372, 375, 376, 377 and 378."
     },
     "neverDeletedWhileAConversationCanRestoreFromIt": true,

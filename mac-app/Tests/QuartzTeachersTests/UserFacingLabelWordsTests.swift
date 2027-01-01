@@ -44,6 +44,7 @@ final class UserFacingLabelWordsTests: XCTestCase {
             ("materialsFolderCaption", CourseSettingsWording.materialsFolderCaption),
             ("materialsFolderGone", CourseSettingsWording.materialsFolderGone),
             ("materialsFolderInsideACourse", CourseSettingsWording.materialsFolderInsideACourse),
+            ("materialsFolderHoldsTheCourses", CourseSettingsWording.materialsFolderHoldsTheCourses),
         ]
         let forbidden: [String] = try UserFacingLabelWordsTests.forbiddenWords()
         for (key, said) in pairs {

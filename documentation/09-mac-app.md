@@ -6166,7 +6166,8 @@ rejected:
   itself while an open panel stands in a folder `panel(_:shouldEnable:)`
   disables, reached by a typed path (Cmd+Shift+G), a folder dropped on the
   panel or a link alike. Apple does not promise that, so `validate` still
-  refuses a folder inside `courses`. The panel starts beside the folder in
+  refuses a folder inside `courses`, or one that holds them. A folder inside
+  a grey one can still be picked while the panel stands there. The panel starts beside the folder in
   use, since one that opens where the last chooser stood can open all grey.
   What an archive and a backup hold of the folder (#1257, rulings 368, 372,
   375 to 378) is `course-management.json` → `backups.materials`, and
@@ -6176,7 +6177,13 @@ rejected:
   its list are as they were. A restore puts it back only when no folder is at
   its place (`MaterialsComingBack`), as one more `createTree` of the
   restore's step, held by the same zip; when its place cannot be made, in a
-  new folder in the working folder. REJECTED: the materials' own folder name
+  new folder in the working folder. A zip the Undo list would delete is
+  first compared with the folder (`MaterialsInAZip.areOnly`) and goes back to
+  Archived when it holds more; an Undo that brings a course back puts its
+  materials back after the move (`MaterialsAfterUndo`), outside the step,
+  because the removal never took the folder. REJECTED: copying everything
+  but the courses when the recorded folder holds them (it may be the whole
+  home folder): the action stops and says so. REJECTED: the materials' own folder name
   at the zip's top, because a folder may be named as a course is. Outside the home folder is grey
   because the builder that typesets (#1254) is handed the materials folder
   itself, which it reaches only inside the home folder. REJECTED: a

@@ -204,8 +204,24 @@ nonisolated enum RestoreWholeCourseWording {
     /// After a restore that worked, when the materials could not go back where
     /// they were (ruling 378; `backups.materials.wording`).
     static func materialsPutInstead(course: String, folder: String) -> String {
-        return "The folder where \(course) kept its materials could not be made again.\n\n"
-             + "The materials are now in the folder “\(folder)” in your working folder, and \(course) uses that folder from now on."
+        return "The materials of \(course) could not go back to the folder they were in.\n\n"
+             + "They are now in the folder “\(folder)” in your working folder, and \(course) uses that folder from now on."
+    }
+
+    /// After a restore from Archived that kept the materials folder there,
+    /// while the archive holds more (`backups.materials.wording`).
+    static func materialsArchiveKept(course: String, folder: String) -> String {
+        return "The folder “\(folder)” was still there, so it was kept as it is.\n\n"
+             + "The archive of \(course) holds materials that are not in that folder, so the archive is still in Archived. "
+             + "To get them, rename the folder, then restore the archive again."
+    }
+
+    /// After an Undo that brought several courses back.
+    static func restoredTitle(courses: [String]) -> String {
+        if courses.count == 1 {
+            return restoredTitle(course: courses[0])
+        }
+        return courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA"))) + " are restored."
     }
 
     /// After a restore that worked, when files of the course as it was may

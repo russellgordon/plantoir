@@ -330,6 +330,14 @@ enum UndoLeaseTaking {
             break
         }
         if hasMoved, case .step(let record) = answer {
+            // The materials of a course brought back, when their folder is
+            // gone: while the course is held, and before it is locked.
+            let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+                byAMoveOf: record.step, direction, resolveRoot: resolveRoot
+            )
+            if !told.isEmpty, let folder = record.step.workingFolder, let root = resolveRoot(folder) {
+                WorkspaceModel.sayOfMaterials(told, folderPath: root.path)
+            }
             await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAMoveOf: record.step, resolveRoot: resolveRoot)
         }
         // 5. A removal's banner goes with an Undo and comes back with a

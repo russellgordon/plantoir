@@ -239,8 +239,8 @@ final class MaterialsFolderTests: XCTestCase {
 
     // MARK: - The chooser
 
-    /// The courses folder and all in it are grey; the working folder and a
-    /// folder beside the courses are not.
+    /// The courses folder, all in it, the working folder and what it is in are
+    /// grey, however they are written; a folder beside the courses is not.
     func testTheCoursesFolderIsGrey() throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         let courses: URL = course.directoryURL.deletingLastPathComponent()
@@ -249,8 +249,15 @@ final class MaterialsFolderTests: XCTestCase {
         let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(coursesFolder: courses, homeFolder: root)
         XCTAssertFalse(rule.panel(self, shouldEnable: courses))
         XCTAssertFalse(rule.panel(self, shouldEnable: course.directoryURL))
-        XCTAssertTrue(rule.panel(self, shouldEnable: root))
         XCTAssertTrue(rule.panel(self, shouldEnable: beside))
+        let home: URL = root.deletingLastPathComponent()
+        let wider: MaterialsFolderChooserRule = MaterialsFolderChooserRule(coursesFolder: courses, homeFolder: home)
+        for holder in [root, home, URL(fileURLWithPath: WorkingFolderReach.diskSpelling(root.path))] {
+            XCTAssertFalse(wider.panel(self, shouldEnable: holder), holder.path)
+            XCTAssertThrowsError(try wider.panel(self, validate: holder)) { error in
+                XCTAssertEqual(error.localizedDescription, CourseSettingsWording.materialsFolderHoldsTheCourses)
+            }
+        }
     }
 
     /// The website builder makes the PDFs and reaches the home folder only.
@@ -281,7 +288,7 @@ final class MaterialsFolderTests: XCTestCase {
         XCTAssertThrowsError(try rule.panel(self, validate: course.directoryURL)) { error in
             XCTAssertEqual(error.localizedDescription, CourseSettingsWording.materialsFolderInsideACourse)
         }
-        XCTAssertNoThrow(try rule.panel(self, validate: root))
+        XCTAssertNoThrow(try rule.panel(self, validate: try makeFolder("Handouts")))
     }
 
     /// Beside the folder in use; the working folder when that place is gone,
@@ -512,6 +519,11 @@ final class MaterialsFolderTests: XCTestCase {
     /// The row is in the form exactly when the Planning tab is there.
     func testTheRowIsShownOnlyWithAnAssistantSetUp() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let without: OutsideAssistantPresence = OutsideAssistantPresence(copilotIsInstalled: false)
+        XCTAssertFalse(MaterialsFolder.rowIsShown(for: course, presence: without))
+        try write(recorded: "Paper", courseDirectory: course.directoryURL)
+        XCTAssertTrue(MaterialsFolder.rowIsShown(for: course, presence: without), "the way out when its drive is gone")
+        try FileManager.default.removeItem(at: MaterialsFolder.fileURL(courseDirectory: course.directoryURL))
         for isSetUp in [true, false] {
             let form: CourseSettingsView = CourseSettingsView(
                 course: course,

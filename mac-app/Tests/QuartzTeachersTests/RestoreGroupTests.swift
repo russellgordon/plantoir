@@ -197,6 +197,34 @@ final class RestoreGroupTests: XCTestCase {
         XCTAssertEqual(workspace.setAsideFoldersShown.first?.lastPathComponent, secondAgain.lastPathComponent)
     }
 
+    /// The folder of one is still there and holds less than its archive: that
+    /// archive alone stays in Archived, and the alert says so (#1257).
+    func testAnArchiveThatHoldsMoreMaterialsStays() async throws {
+        let first: URL = removal.root.appendingPathComponent(RemoveGroupTests.firstFolder + " Materials")
+        let second: URL = removal.root.appendingPathComponent(RemoveGroupTests.secondFolder + " Materials")
+        for folder in [first, second] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("quiz".utf8).write(to: folder.appendingPathComponent("quiz.tex"))
+        }
+        let workspace: WorkspaceModel = try await workspaceWithTheGroupInArchived()
+        try FileManager.default.removeItem(at: first.appendingPathComponent("quiz.tex"))
+
+        await workspace.restoreArchivedGroup(try archivedGroup(in: workspace))
+
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(removal.archivedCodes(in: removal.freshWorkspace()), [RemoveGroupTests.firstFolder])
+        XCTAssertEqual(removal.courseCodes(in: removal.freshWorkspace()).count, 3)
+        XCTAssertEqual(
+            workspace.backupProblem,
+            RestoreWholeCourseWording.materialsArchiveKept(course: RemoveGroupTests.firstFolder, folder: first.lastPathComponent)
+        )
+        let undone: UndoOutcome = await removal.move(.backward)
+        XCTAssertEqual(undone, .undone(seq: 2))
+        XCTAssertEqual(removal.archivedCodes(in: removal.freshWorkspace()).count, 2)
+        let redone: UndoOutcome = await removal.move(.forward)
+        XCTAssertEqual(redone, .redone(seq: 2))
+    }
+
     /// An Undo takes both courses out, so it waits while either is at work.
     func testUndoWaitsWhileACourseOfTheGroupIsHeld() async throws {
         let workspace: WorkspaceModel = try await workspaceWithTheGroupInArchived()

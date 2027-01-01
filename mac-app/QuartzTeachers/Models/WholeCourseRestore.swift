@@ -259,7 +259,7 @@ enum WholeCourseRestore {
         }
         var courseBytes: Int64? = nil
         if let courseURL {
-            courseBytes = sizeOfWhatAnArchiveHolds(courseURL) + MaterialsInAZip.bytes(ofCourseAt: courseURL)
+            courseBytes = sizeOfWhatAnArchiveHolds(courseURL) + MaterialsInAZip.roomNeeded(ofCourseAt: courseURL)
         }
         guard let free = freeSpace(at: coursesDirectoryURL) else {
             return nil
@@ -497,7 +497,7 @@ enum WholeCourseRestore {
                 hooks: hooks
             )
             restored.picturesNotPutBack = picturesNotPutBack
-            restored.materialsPutInstead = (undoStep?.materials ?? materials)?.putInsteadAt
+            restored.materialsNews = undoStep?.materialsNews ?? materials?.news
             undoStep?.finish(restored: true, stoppedPartWay: false)
             noteWhatWasKept(restored, courseCode: courseCode)
             return restored
@@ -661,8 +661,8 @@ enum WholeCourseRestore {
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             sentences.append(RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: courseCode, keptAt: keptAt))
         }
-        if let folder = restored.materialsPutInstead {
-            sentences.append(RestoreWholeCourseWording.materialsPutInstead(course: courseCode, folder: folder))
+        if let news = restored.materialsNews {
+            sentences.append(news.sentence(course: courseCode))
         }
         if sentences.isEmpty {
             return nil

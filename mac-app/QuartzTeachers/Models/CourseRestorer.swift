@@ -285,17 +285,17 @@ enum CourseRestorer {
     /// `restoreOverTheCourseThere` and `restoreOverTheSectionThere` move it to
     /// Archived first (#1162). A course kept for reference comes back beside
     /// the one that has its name (ruling 213.2). Returns the course's folder.
-    /// `materialsPutInstead` is given the new folder of a course's materials,
-    /// when their own could not be made again.
+    /// `tellingOfMaterials` is given what the teacher is told of a course's
+    /// materials, when there is anything to tell.
     @discardableResult
     static func restore(
         _ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course],
-        materialsPutInstead: (String) -> Void = { (_: String) in }
+        tellingOfMaterials: (MaterialsNews) -> Void = { (_: MaterialsNews) in }
     ) throws -> String {
         if !isKeptForReference(item) {
             try restore(
                 item, landingAs: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
-                materialsPutInstead: materialsPutInstead
+                tellingOfMaterials: tellingOfMaterials
             )
             return item.courseCode
         }
@@ -314,7 +314,7 @@ enum CourseRestorer {
         }
         try restore(
             item, landingAs: folderName, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
-            materialsPutInstead: materialsPutInstead
+            tellingOfMaterials: tellingOfMaterials
         )
         return folderName
     }
@@ -322,7 +322,7 @@ enum CourseRestorer {
     /// `restore`, a whole course landing in the folder `folderName`.
     private static func restore(
         _ item: ArchivedItem, landingAs folderName: String, coursesDirectoryURL: URL, courses: [Course],
-        materialsPutInstead: (String) -> Void
+        tellingOfMaterials: (MaterialsNews) -> Void
     ) throws {
         let fileManager: FileManager = FileManager.default
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
@@ -464,15 +464,22 @@ enum CourseRestorer {
                 courseCode: folderName, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
             )
             materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
+            // An archive that holds more materials than the folder kept stays
+            // in Archived, and the step holds the course by it there.
+            let folderKept: URL? = materials == nil
+                ? MaterialsComingBack.folderKept(besideTheCourseUnpackedAt: payload, goingTo: courseURL) : nil
+            let zipAfterwards: URL = folderKept == nil ? heldZipURL : item.fileURL
             renumberedZip = try holdItUnderItsNewNumber(payload, coursesDirectoryURL: coursesDirectoryURL)
             if let materials, materials.isInstead, renumberedZip == nil {
                 renumberedZip = try holdTheCourseAsItLands(payload, workingFolderURL: workingFolderURL)
             }
             try step.takeInTree(
-                from: payload, at: courseURL, heldBy: renumberedZip ?? item.fileURL, heldAt: renumberedZip ?? heldZipURL,
+                from: payload, at: courseURL, heldBy: renumberedZip ?? item.fileURL, heldAt: renumberedZip ?? zipAfterwards,
                 inZip: payload.lastPathComponent
             )
-            try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            if folderKept == nil {
+                try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            }
             if let materials, materials.isInsideTheWorkingFolder {
                 try step.takeInTree(
                     from: materials.stagedURL, at: materials.placeURL, heldBy: item.fileURL, heldAt: heldZipURL,
@@ -519,8 +526,10 @@ enum CourseRestorer {
             if shelfWillChange {
                 ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
             }
-            if let instead = materials?.putInsteadAt {
-                materialsPutInstead(instead)
+            if let folderKept {
+                tellingOfMaterials(.archiveKept(folderKept))
+            } else if let news = materials?.news {
+                tellingOfMaterials(news)
             }
         } catch {
             materials?.takeAway(after: error)
@@ -869,7 +878,7 @@ enum CourseRestorer {
     /// still at work is left alone. On the courses' own volume, so the
     /// step's take-in is one rename. Until fix 3 it was a hidden
     /// `courses/.<CODE>.plantoir-restore-<id>` that nothing swept.
-    static func stagingWhereItIsSwept(
+    nonisolated static func stagingWhereItIsSwept(
         _ coursesDirectoryURL: URL, courseCode: String, archiveName: String
     ) throws -> URL {
         let staging: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)

@@ -335,9 +335,8 @@ nonisolated enum RestoreSwap {
         /// hold were kept, as a path inside the working folder.
         var keptWhatTheArchiveMayNotHoldAt: String? = nil
 
-        /// The new folder in the working folder that the course's materials
-        /// are in, when their own could not be made again.
-        var materialsPutInstead: String? = nil
+        /// What the teacher is told of the course's materials, if anything.
+        var materialsNews: MaterialsNews? = nil
 
         /// A small backup's pictures that could not be put back, as paths
         /// inside the course (`Media/...`, as `SharedMediaRestore.Filled`
@@ -1896,6 +1895,7 @@ nonisolated enum RestoreSwap {
     /// is left empty (`rmdir`, which refuses a folder that is not, so a
     /// lease written into `.internal/activity/` meanwhile is never taken).
     static func removeStaging(_ staging: URL) {
+        MaterialsComingBack.clearACopyLeft(byStaging: staging)
         try? FileManager.default.removeItem(at: staging)
         var parent: URL = staging.deletingLastPathComponent()
         for _ in 0..<2 {

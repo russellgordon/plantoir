@@ -52,8 +52,12 @@ nonisolated final class UndoRestoreBackupStep {
 
     /// A whole course put back from Archived over the one that is there
     /// (#1162, ruling 211.14): the archive it comes from goes to the held
-    /// place with the step. Nil for a restore from Backups.
-    let archiveMove: UndoArchiveMove?
+    /// place with the step. Nil for a restore from Backups, and for one whose
+    /// archive stays in Archived because it holds more materials than the
+    /// folder that was kept.
+    private(set) var archiveMove: UndoArchiveMove?
+
+    private let fromArchived: Bool
 
     /// `<computer id>-<seq>`, the name the restore's record carries.
     private(set) var stepID: String?
@@ -72,7 +76,10 @@ nonisolated final class UndoRestoreBackupStep {
     private var shelfLock: ReferenceShelfStore.HeldLock?
 
     /// The course's materials in the backup, when their folder is gone.
-    private(set) var materials: MaterialsComingBack?
+    private var materials: MaterialsComingBack?
+
+    /// What the teacher is told of them, if anything.
+    private(set) var materialsNews: MaterialsNews?
 
     /// A zip, in the held place, of the course as it lands, when that is not
     /// as the backup holds it: its materials have a new folder.
@@ -94,7 +101,7 @@ nonisolated final class UndoRestoreBackupStep {
 
     /// Restore from Archive's own key for a course from Archived.
     var stepActionKey: String {
-        return archiveMove == nil ? UndoRestoreBackupStep.actionKey : CourseRestorer.restoreArchivedAction
+        return fromArchived ? CourseRestorer.restoreArchivedAction : UndoRestoreBackupStep.actionKey
     }
 
     // MARK: - Initializer
@@ -106,6 +113,7 @@ nonisolated final class UndoRestoreBackupStep {
         archiveURL: URL?,
         fromArchived: Bool = false
     ) {
+        self.fromArchived = fromArchived
         if fromArchived {
             self.archiveMove = UndoArchiveMove(
                 archiveURL: backupURL, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent()
@@ -140,6 +148,12 @@ nonisolated final class UndoRestoreBackupStep {
         var askedTheList: Bool = false
         do {
             materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
+            materialsNews = materials?.news
+            if fromArchived, materials == nil,
+               let kept = MaterialsComingBack.folderKept(besideTheCourseUnpackedAt: payload, goingTo: courseURL) {
+                archiveMove = nil
+                materialsNews = .archiveKept(kept)
+            }
             if let materials, materials.isInstead {
                 ownZip = try CourseRestorer.holdTheCourseAsItLands(payload, workingFolderURL: root)
             }

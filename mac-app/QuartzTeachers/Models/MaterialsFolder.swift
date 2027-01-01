@@ -61,6 +61,17 @@ nonisolated enum MaterialsFolder {
         return path
     }
 
+    /// Whether Course Settings has the row: with an assistant to make the
+    /// materials, or with a folder one has recorded, which is copied with the
+    /// course and can keep it from being archived.
+    @MainActor
+    static func rowIsShown(for course: Course, presence: OutsideAssistantPresence) -> Bool {
+        if PlanningTab.isShown(for: course, presence: presence) {
+            return true
+        }
+        return !course.isKeptForReference && location(courseDirectory: course.directoryURL).isRecorded
+    }
+
     /// Remembers `path`, as one step on the Undo list. Nothing when it is the
     /// course's folder already.
     @MainActor

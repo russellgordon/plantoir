@@ -2934,12 +2934,12 @@ class WorkspaceModel {
             return
         }
         let folderName: String
-        var materialsPutInstead: String? = nil
+        var materialsNews: MaterialsNews? = nil
         do {
             folderName = try CourseRestorer.restore(
                 item, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
-                materialsPutInstead: { (folder: String) in
-                    materialsPutInstead = folder
+                tellingOfMaterials: { (news: MaterialsNews) in
+                    materialsNews = news
                 }
             )
         } catch let problem as CourseRestorer.Problem {
@@ -2968,32 +2968,52 @@ class WorkspaceModel {
                 forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: folderName
             )
         }
-        if let materialsPutInstead {
-            sayWhereMaterialsWent(
-                [(course: item.courseCode, folder: materialsPutInstead)],
+        if let materialsNews {
+            sayOfMaterials(
+                [(course: item.courseCode, news: materialsNews)],
                 title: RestoreWholeCourseWording.restoredTitle(course: item.courseCode)
             )
         }
         select(item, restoredIn: folderName)
     }
 
-    /// Says where the materials of courses that came back from Archived are,
-    /// when their own folders could not be made again (ruling 378): in the
-    /// alert that says what any restore kept, with Show in Finder beside OK.
-    func sayWhereMaterialsWent(_ moved: [(course: String, folder: String)], title: String) {
-        guard let workspaceURL, !moved.isEmpty else {
+    /// Says what became of the materials of courses that came back from
+    /// Archived (ruling 378), when there is anything to say: in the alert that
+    /// says what any restore kept, with Show in Finder beside OK.
+    func sayOfMaterials(_ told: [(course: String, news: MaterialsNews)], title: String) {
+        if told.isEmpty {
             return
         }
         var sentences: [String] = []
         var folders: [URL] = []
-        for one in moved {
-            sentences.append(RestoreWholeCourseWording.materialsPutInstead(course: one.course, folder: one.folder))
-            folders.append(workspaceURL.appendingPathComponent(one.folder))
+        for one in told {
+            sentences.append(one.news.sentence(course: one.course))
+            folders.append(one.news.folder)
         }
         backupProblemTitle = title
         backupProblem = sentences.joined(separator: "\n\n")
         // After `backupProblem`, whose change lets go of the folders.
         setAsideFoldersShown = folders
+    }
+
+    /// The same after an Undo or a Redo that brought courses back, in the
+    /// first window on their folder.
+    static func sayOfMaterials(
+        _ told: [(course: String, news: MaterialsNews)], folderPath: String, in models: [WorkspaceModel] = windowModels
+    ) {
+        if told.isEmpty {
+            return
+        }
+        var names: [String] = []
+        for one in told {
+            names.append(one.course)
+        }
+        for model in models {
+            if let shownPath = model.undoMenuFolderPath, FolderIdentity.isSameFolder(shownPath, folderPath) {
+                model.sayOfMaterials(told, title: RestoreWholeCourseWording.restoredTitle(courses: names))
+                return
+            }
+        }
     }
 
     /// Restore for an archive whose course or section is there: that one is
@@ -3192,8 +3212,8 @@ class WorkspaceModel {
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             folders.append(workspaceURL.appendingPathComponent(keptAt))
         }
-        if let folder = restored.materialsPutInstead {
-            folders.append(workspaceURL.appendingPathComponent(folder))
+        if let news = restored.materialsNews {
+            folders.append(news.folder)
         }
         return folders
     }

@@ -67,19 +67,21 @@ For a unit test with a marking guide, see [Write a unit test](page:test-authorin
 ## Choose the folder for the materials
 
 1. In the sidebar, select the course. Its settings open.
-2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there only when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}. It shows where the folder is, even before the first handout is made.
+2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. It shows where the folder is, even before the first handout is made.
 3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like. Then press Choose.
 
 New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
 
 {{mac}}
-Some folders are grey and cannot be picked: the ones inside your courses, and the ones outside your home folder.
+Some folders are grey and cannot be picked: those inside your courses, those your courses are in, and those outside your home folder.
 {{/mac}}
 
 {{windows}}
-A folder inside your courses cannot be picked. Plantoir says this, and you pick another:
+A folder inside your courses cannot be picked, and neither can one that your courses are in. Plantoir says one of these, and you pick another:
 
 {{say:shared-rules#courseSettingsWording.materialsFolderInsideACourse}}
+
+{{say:shared-rules#courseSettingsWording.materialsFolderHoldsTheCourses}}
 {{/windows}}
 
 Renaming the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
@@ -88,9 +90,13 @@ Renaming the course leaves the folder and its name as they are. A folder inside 
 
 When you remove a course, its materials folder stays where it is, and a copy goes into the course's archive. {{menu:courseBackUpNow}} puts a copy into the backup too. Both hold the copy wherever the folder is, inside your working folder or outside it. The backups Plantoir makes by itself hold no materials.
 
-When you restore the course and the materials folder is still there, it is kept as it is, with any newer work in it. When the folder is gone, the copy in the archive or the backup is put back. If it cannot go back where it was, on another computer for example, it goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course uses that folder from then on. Restoring one section leaves the materials alone.
+When you restore the course and the materials folder is still there, it is kept as it is, with any newer work in it. When the folder is gone, the copy in the archive or the backup is put back. The same happens when you take back the removal with {{menu:editUndo}}. The copy may have nowhere to go back to, on another computer for example. It then goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course uses that folder from then on. Restoring one section leaves the materials alone.
 
-If the folder is on a drive that is not connected, or a file in it does not open, Plantoir changes nothing and says so. Connect the drive, or open the files to find the one at fault, then try again.
+An archive leaves Archived when you restore it. It stays there when it holds materials that are not in the folder that was kept, and Plantoir says so. To get them, rename that folder, then restore the archive again.
+
+When you remove the course or back it up, Plantoir must be able to read the folder. If its drive is not connected, or a file in it does not open, Plantoir changes nothing and says so. Connect the drive, or open the files to find the one at fault, then try again. If you no longer have the drive, choose another folder for the materials first.
+
+A course you import for reference from an archive comes without its materials. They stay in the archive.
 
 The copy holds the answer keys as well. Keep that in mind before you give an archive or a backup to anyone.
 

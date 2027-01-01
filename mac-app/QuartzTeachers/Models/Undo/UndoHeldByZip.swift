@@ -456,7 +456,9 @@ nonisolated enum UndoHeldByZip {
             releaseAnArchive(
                 movedBy: op, of: step, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList
             )
-            if neverWhollyMade, let moved = archiveMoved(by: op) {
+            // One still there after that was not deleted, for a reason that
+            // holds below too.
+            if let moved = archiveMoved(by: op) {
                 teachersArchives.insert(moved.to)
             }
         }
@@ -482,6 +484,12 @@ nonisolated enum UndoHeldByZip {
                 // 11: a removal's archive, held there while it is undone).
                 if let from = zipNow(of: op, in: step, direction: .forward), from != heldBy.zip {
                     if neverWhollyMade {
+                        if !isNamed(from, in: namedOnTheList, root: root) {
+                            putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)
+                        }
+                    } else if holdsTheOnlyMaterials(from, of: op, root: root) {
+                        // Undone, and then the materials were not put back, or
+                        // were deleted or changed: never the last copy's end.
                         if !isNamed(from, in: namedOnTheList, root: root) {
                             putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)
                         }
@@ -523,8 +531,48 @@ nonisolated enum UndoHeldByZip {
         return (from: from, to: to, sha: sha)
     }
 
+    /// Whether a path in the working folder is a course's own folder.
+    static func isACoursesPlace(_ path: String) -> Bool {
+        let parts: [String] = UndoPlacePath.parts(of: path)
+        return parts.count == 2 && parts[0] == "courses"
+    }
+
+    /// Whether the archive of a course whose removal was undone holds
+    /// materials that are not in the course's folder for them, as they are in
+    /// the archive (#1257, ruling 378). Asked within moments of the Undo, as
+    /// the next change lets the archive go.
+    private static func holdsTheOnlyMaterials(_ zip: String, of op: UndoOp, root: URL) -> Bool {
+        guard let path = op.path, isACoursesPlace(path), isInTheHeldPlace(zip) else {
+            return false
+        }
+        return MaterialsInAZip.areOnly(
+            in: UndoPlacePath.url(root: root, relative: zip), ofCourseAt: UndoPlacePath.url(root: root, relative: path),
+            inZip: op.heldBy?.inZip ?? UndoPlacePath.lastPart(of: path), orDiffer: true
+        )
+    }
+
+    /// The same for an archive a restore took there, weeks ago perhaps. Every
+    /// file it held was in the folder then, and a file changed since is the
+    /// teacher's own work, so only one that is not there counts.
+    private static func holdsTheOnlyMaterials(
+        _ moved: (from: String, to: String, sha: String), of step: UndoStep, root: URL
+    ) -> Bool {
+        let code: String = UndoPlacePath.lastPart(of: (moved.from as NSString).deletingLastPathComponent)
+        var path: String = "courses/" + code
+        for op in step.ops {
+            if let place = op.path, isACoursesPlace(place), op.heldBy?.zip == moved.to {
+                path = place
+            }
+        }
+        return MaterialsInAZip.areOnly(
+            in: UndoPlacePath.url(root: root, relative: moved.to), ofCourseAt: UndoPlacePath.url(root: root, relative: path),
+            inZip: code, orDiffer: false
+        )
+    }
+
     /// Lets go of the archive a step moved into the held place (#1162): put
-    /// back in Archived when the step was never wholly made, deleted for
+    /// back in Archived when the step was never wholly made, or when it holds
+    /// materials that are nowhere else (#1257), and deleted for
     /// good otherwise; only that very archive, and never one a step on the
     /// list names. One that cannot be moved back stays where it is, and the
     /// activity record says so once per launch.
@@ -538,7 +586,7 @@ nonisolated enum UndoHeldByZip {
         if !FileManager.default.fileExists(atPath: heldURL.path) || UndoHash.sha256(ofFileAt: heldURL) != moved.sha {
             return
         }
-        if neverWhollyMade {
+        if neverWhollyMade || holdsTheOnlyMaterials(moved, of: step, root: root) {
             let archiveURL: URL = UndoPlacePath.url(root: root, relative: moved.from)
             do {
                 try FileManager.default.moveItem(at: heldURL, to: archiveURL)

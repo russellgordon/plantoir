@@ -1305,7 +1305,9 @@ enum CourseArchiver {
                 if FullDisk.isTheReason(for: error) {
                     throw error
                 }
-                throw MaterialsNotCopied.couldNotBeRead(folder: materialsFolder.path, course: courseCode)
+                throw MaterialsNotCopied.couldNotBeRead(
+                    folder: materialsFolder.path, course: MaterialsInAZip.name(ofCourseAt: folderURL)
+                )
             }
         }
         return archiveURL

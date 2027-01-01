@@ -15,9 +15,8 @@ extension CourseRestorer {
 
         let folderName: String
 
-        /// The new folder of its materials, when their own could not be made
-        /// again.
-        var materialsPutInstead: String? = nil
+        /// What the teacher is told of its materials, if anything.
+        var materialsNews: MaterialsNews? = nil
     }
 
     /// One course of the group, unpacked and checked, waiting for the step.
@@ -106,26 +105,27 @@ extension CourseRestorer {
         )
         let returning: [ComingBack] = comingBack
         let made: ReferenceShelf.MadeGroup = group.group
-        let materialsPutInstead: [String: String]
+        let materialsNews: [String: MaterialsNews]
         do {
-            materialsPutInstead = try await Task.detached(priority: .userInitiated) { () throws -> [String: String] in
+            materialsNews = try await Task.detached(priority: .userInitiated) { () throws -> [String: MaterialsNews] in
                 var archiveNames: [String: String] = [:]
                 var materialsBack: [MaterialsComingBack] = []
                 var placesTaken: [URL] = []
-                var putInstead: [String: String] = [:]
+                var news: [String: MaterialsNews] = [:]
                 var ownZips: [URL] = []
                 do {
                     for one in returning {
                         let heldZipURL: URL = heldPlaceURL.appendingPathComponent(one.archiveURL.lastPathComponent)
                         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(one.folderName)
                         var ownZip: URL? = nil
+                        var folderKept: URL? = nil
                         if let materials = try MaterialsComingBack.plan(
                             besideTheCourseUnpackedAt: one.payload, goingTo: courseURL, taken: placesTaken
                         ) {
                             materialsBack.append(materials)
                             placesTaken.append(materials.placeURL)
-                            if let instead = materials.putInsteadAt {
-                                putInstead[one.folderName] = instead
+                            if let toTell = materials.news {
+                                news[one.folderName] = toTell
                                 ownZip = try holdTheCourseAsItLands(one.payload, workingFolderURL: workingFolderURL)
                             }
                             if materials.isInsideTheWorkingFolder {
@@ -134,15 +134,27 @@ extension CourseRestorer {
                                     heldAt: heldZipURL, inZip: MaterialsInAZip.nameInTheZip
                                 )
                             }
+                        } else {
+                            folderKept = MaterialsComingBack.folderKept(
+                                besideTheCourseUnpackedAt: one.payload, goingTo: courseURL, comingBack: materialsBack
+                            )
+                            if let folderKept {
+                                news[one.folderName] = .archiveKept(folderKept)
+                            }
                         }
                         if let ownZip {
                             ownZips.append(ownZip)
                         }
                         try step.takeInTree(
                             from: one.payload, at: courseURL, heldBy: ownZip ?? one.archiveURL,
-                            heldAt: ownZip ?? heldZipURL, inZip: one.payload.lastPathComponent
+                            heldAt: ownZip ?? (folderKept == nil ? heldZipURL : one.archiveURL),
+                            inZip: one.payload.lastPathComponent
                         )
-                        try planTheArchivesMove(one.archiveURL, to: heldZipURL, into: step)
+                        // One that holds more materials than the folder kept
+                        // stays in Archived, by itself.
+                        if folderKept == nil {
+                            try planTheArchivesMove(one.archiveURL, to: heldZipURL, into: step)
+                        }
                         archiveNames[one.folderName] = one.archiveURL.lastPathComponent
                     }
                     let shelfLock: ReferenceShelfStore.HeldLock = ReferenceShelfStore.HeldLock(
@@ -164,7 +176,7 @@ extension CourseRestorer {
                     }
                     throw error
                 }
-                return putInstead
+                return news
             }.value
         } catch {
             // Another change under way is the caller's to say and to write
@@ -183,7 +195,7 @@ extension CourseRestorer {
         for index in landing.indices {
             let folderName: String = landing[index].folderName
             WholeCourseRestore.afterTheCommit(courseURL: coursesDirectoryURL.appendingPathComponent(folderName))
-            landing[index].materialsPutInstead = materialsPutInstead[folderName]
+            landing[index].materialsNews = materialsNews[folderName]
         }
         ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
         return landing
