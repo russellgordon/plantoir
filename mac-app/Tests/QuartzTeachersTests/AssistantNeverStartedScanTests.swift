@@ -10,16 +10,19 @@ import XCTest
 /// test names either function, and every centre a test makes says what it does
 /// for a window and where its set-ups come from.
 ///
-/// It reads names. A door reached another way, or a window test that chose an
-/// assistant's own menu item, is a reviewer's to see.
+/// The app's own centre, `AssistantSetUpCentre.shared`, has the real ones, so no
+/// test names it. A window test drives the whole app, so none names an
+/// assistant's menu item. The scan reads names: a door reached another way is a
+/// reviewer's to see.
 @MainActor
 final class AssistantNeverStartedScanTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// What opens a real assistant's window, and the set-ups that fetch and run.
+    /// What opens a real assistant's window, the set-ups that fetch and run, and
+    /// the app's own centre, which has both.
     static let neverInATest: String =
-        #"\b(?:(?:ClaudeCode|Codex|Copilot)Launcher\s*\.\s*open|launchTerminal|SetUpDependencies\s*\.\s*live)\b"#
+        #"\b(?:(?:ClaudeCode|Codex|Copilot)Launcher\s*\.\s*open|launchTerminal|SetUpDependencies\s*(?:=\s*)?\.\s*live|AssistantSetUpCentre\s*(?:=\s*)?\.\s*shared)\b"#
 
     /// A centre being made, up to its opening bracket.
     static let aCentreMade: String = #"\bAssistantSetUpCentre\s*(?:(?:=\s*)?\.\s*init\s*)?\("#
@@ -44,6 +47,22 @@ final class AssistantNeverStartedScanTests: XCTestCase {
         XCTAssertEqual(problems, [], "These could start an assistant this Mac really has (#1242)")
     }
 
+    /// A window test drives the app, where an assistant's menu item opens the
+    /// real one.
+    func testNoWindowTestNamesAnAssistantsMenuItem() throws {
+        let windowTests: URL = UserFacingLabelWordsTests.macAppRoot().appendingPathComponent("Tests/QuartzTeachersUITests")
+        let files: [URL] = UserFacingLabelWordsTests.swiftFiles(under: windowTests)
+        XCTAssertGreaterThan(files.count, 20, "The scan read \(files.count) window test files, so it checked almost nothing")
+        var problems: [String] = []
+        for file in files {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            for title in AssistantNeverStartedScanTests.menuItemsNamed(in: source) {
+                problems.append(file.lastPathComponent + ": " + title)
+            }
+        }
+        XCTAssertEqual(problems, [], "Choosing one of these would open an assistant this Mac really has (#1242)")
+    }
+
     /// The scan itself: each way to a real assistant is seen, and nothing else is.
     func testTheScanSeesEachWayToARealAssistantAndNothingElse() throws {
         let seen: [String] = [
@@ -52,6 +71,9 @@ final class AssistantNeverStartedScanTests: XCTestCase {
             "let door: (String) -> Bool = CopilotLauncher.open",
             "_ = ClaudeCodeLauncher.launchTerminal(scriptPath: path)",
             "let real: SetUpDependencies = SetUpDependencies.live",
+            "let real: SetUpDependencies = .live",
+            "AssistantSetUpCentre.shared.signIn(agent)",
+            "let centre: AssistantSetUpCentre = .shared",
             "let centre = AssistantSetUpCentre()",
             "let centre: AssistantSetUpCentre = .init(home: home)",
             "AssistantSetUpCentre(home: home, dependencies: made(shell: a))",
@@ -91,6 +113,21 @@ final class AssistantNeverStartedScanTests: XCTestCase {
             }
         }
         return found
+    }
+
+    /// The assistants' menu items this source names, its strings kept.
+    static func menuItemsNamed(in source: String) -> [String] {
+        let withoutComments: String = TextFieldStyleScanTests.codeWithoutComments(source)
+        let titles: [String] = [
+            ClaudeCodeLauncher.menuItemTitle, CodexLauncher.menuItemTitle, CopilotLauncher.menuItemTitle,
+        ]
+        var named: [String] = []
+        for title in titles {
+            if withoutComments.contains(title) {
+                named.append(title)
+            }
+        }
+        return named
     }
 
     /// The source with its comments and the insides of its strings blanked.
