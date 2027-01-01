@@ -12,6 +12,7 @@ namespace Plantoir.UiTests;
 /// line. The start is made to fail the nearest real way: the folder's launcher
 /// is moved aside while the preview is up.
 /// </summary>
+[Collection("drives the real app")]
 public class RebuildPreviewThatStartsNothingUiTests
 {
     private const string Code = "UIREBUILD";

@@ -42,6 +42,10 @@ Branch `issue/1126-windows-waits-on-events`, from `origin/dev` f6936af5e. No con
 - **`ReDateClassesComesUpAsClassDatesCloses`** shows that the dialog comes up, not that it waits: with a dialog that gives up while another has the place it stayed green, as WinUI had given the place back by then. That must-fail row is retired; a break that always goes red there is only the row before it. The waiting is `DialogLineTests`'.
 - `ConPtyLongLineTests` waits for the last words its child prints.
 
+## Two window tests at once, 2026-12-31 (#1022)
+
+- `ARefusedRebuildIsSaidOnce`, `RebuildPreviewThatStartsNothing` and `PreviewThatCannotStart` were not in the collection "drives the real app", so xUnit ran them side by side. Two Plantoirs were up: both previews were given port 8081 and the second ended with `listen EADDRINUSE 127.0.0.1:8081`. An open menu that closed by itself, seen once, is probably the other window taking the front. They are in the collection now, and `EveryClassThatStartsPlantoirRunsAlone` asks it of every class.
+
 ## Left, because the app gives nothing to wait on
 
 1. **A menu's items judged again:** `MenuBar.Open` pauses 300 ms after the first item shows. The app would have to say on the menu bar that the opening judgement is done.

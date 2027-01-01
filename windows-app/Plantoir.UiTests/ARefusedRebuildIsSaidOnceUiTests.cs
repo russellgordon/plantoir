@@ -7,6 +7,7 @@ namespace Plantoir.UiTests;
 /// window's own dialog says it, so the menu, told that it was shown, does not
 /// say it again in a dialog of its own.
 /// </summary>
+[Collection("drives the real app")]
 public class ARefusedRebuildIsSaidOnceUiTests
 {
     private const string Code = "UISAIDONCE";
