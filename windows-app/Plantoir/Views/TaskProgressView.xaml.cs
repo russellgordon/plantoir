@@ -339,7 +339,8 @@ public sealed partial class TaskProgressView : UserControl
         // Ended, not merely between its build and its deploy (#1009's
         // review) or between two destinations (its second review): the
         // question stays up across either change.
-        if (e.PropertyName is nameof(ScriptRunner.IsRunning) or nameof(ScriptRunner.IsBetweenPhases)
+        // Or its website is out everywhere (#1136): nothing is left to stop.
+        if (e.PropertyName is nameof(ScriptRunner.IsRunning) or nameof(ScriptRunner.IsBetweenPhases) or nameof(ScriptRunner.DeployReplacedLines)
             && ReferenceEquals(runner, _runner))
             TakeDownTheStopQuestionIfTheTaskEnded();
         if (ReferenceEquals(runner, _runner)) Render();
@@ -409,7 +410,13 @@ public sealed partial class TaskProgressView : UserControl
         {
             Bar.IsIndeterminate = false;
             Bar.Visibility = Visibility.Visible;
-            Bar.Value = _runner.WasCancelled || _runner.WasStoppedByUser ? Bar.Value : 100;
+            // A Cancel that landed when the website was already out everywhere
+            // stopped nothing: the deploy ends as any other does, whatever
+            // exit code that Cancel gave it (#1136).
+            bool wasCancelledInTime = _runner.WasCancelled && !CancelIsGrey;
+            bool wasStoppedInTime = _runner.WasStoppedByUser && !CancelIsGrey;
+            bool endedAsDone = !wasCancelledInTime && (exitCode == 0 || _runner.WasCancelled);
+            Bar.Value = wasCancelledInTime || wasStoppedInTime ? Bar.Value : 100;
             MilestoneText.Visibility = Visibility.Collapsed;
 
             if (_multiRunner is { } multi)
@@ -421,8 +428,8 @@ public sealed partial class TaskProgressView : UserControl
                 var outcome = multi.CurrentOutcome;
                 // The run's own mark too: a cancel between two destinations
                 // reaches no leg's runner (#1009's second review).
-                if (_runner.WasCancelled || multi.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
+                if (wasCancelledInTime || (multi.WasCancelled && !CancelIsGrey)) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (wasStoppedInTime) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 else if (outcome.AllSucceeded) Outcome("Done", Glyphs.CheckMark, Success, null);
                 // Stopped at a question with no dialog, the deploy says so (the
                 // last line here) whatever the places before it did.
@@ -441,23 +448,23 @@ public sealed partial class TaskProgressView : UserControl
             else
             {
                 // An ending the teacher asked for is not a fault.
-                if (_runner.WasCancelled) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
-                else if (_runner.WasStoppedByUser) Outcome("Stopped", Glyphs.Stop, Secondary, null);
+                if (wasCancelledInTime) Outcome("Cancelled", Glyphs.Cancel, Primary, $"{_title} was cancelled.");
+                else if (wasStoppedInTime) Outcome("Stopped", Glyphs.Stop, Secondary, null);
                 // Another program's deploy ended a serving preview (#436): the
                 // teacher asked for that deploy, so it is not a fault.
                 else if (_runner.WasClosedForADeploy) Outcome(ScriptRunner.ClosedForADeployOutcome, Glyphs.Stop, Secondary, null);
-                else if (exitCode == 0) Outcome("Done", Glyphs.CheckMark, Success, null);
+                else if (endedAsDone) Outcome("Done", Glyphs.CheckMark, Success, null);
                 else OutcomeWentWrong("Something went wrong", _runner.FailureExplanation);
 
                 DestinationLinks.Visibility = Visibility.Collapsed;
 
-                if (exitCode == 0 && !_runner.WasCancelled && _runner.PublishedFolder is { } folder)
+                if (endedAsDone && _runner.PublishedFolder is { } folder)
                 {
                     // Folder publishing ends at a folder, not a live link.
                     FolderResult.Visibility = Visibility.Visible;
                     _publishedFolder = folder;
                 }
-                else if (exitCode == 0 && !_runner.WasCancelled && _runner.PublishedSiteUrl is { } url)
+                else if (endedAsDone && _runner.PublishedSiteUrl is { } url)
                 {
                     LiveLink.Visibility = Visibility.Visible;
                     LiveLinkButton.Content = GitHubPagesAddress.Shown(url.AbsoluteUri);
@@ -482,7 +489,11 @@ public sealed partial class TaskProgressView : UserControl
 
         // Under way, so Cancel stays on screen, and holds its key, between a
         // leg's build and its deploy (#1009's review).
-        RunningActionsRow.Visibility = TaskIsUnderWay ? Visibility.Visible : Visibility.Collapsed;
+        // Grey once every place has the new website, and on screen until the
+        // panel says how the deploy ended (#1136).
+        bool showsAGreyCancel = CancelIsGrey && MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun);
+        RunningActionsRow.Visibility = TaskIsUnderWay || showsAGreyCancel ? Visibility.Visible : Visibility.Collapsed;
+        TaskCancelButton.IsEnabled = ConsoleStopButton.IsEnabled = !CancelIsGrey;
         AwaitingNotice.Visibility = _runner.IsAwaitingInput ? Visibility.Visible : Visibility.Collapsed;
         LaunchProblemText.Text = _runner.LaunchProblem ?? "";
         LaunchProblemText.Visibility = _runner.LaunchProblem is null ? Visibility.Collapsed : Visibility.Visible;
@@ -1044,8 +1055,12 @@ public sealed partial class TaskProgressView : UserControl
     /// <see cref="MultiDestinationDeployRunner.ShownTaskIsUnderWay"/> says.
     /// The key, a click, the console's Stop, the question's Stop Deploy, the
     /// Cancel row's showing and the question's taking down all read it.
+    /// Nothing can be stopped once every place has the new website (#1136).
     /// </summary>
-    private bool TaskIsUnderWay => MultiDestinationDeployRunner.ShownTaskIsUnderWay(_runner, _multiRunner);
+    private bool TaskIsUnderWay => !CancelIsGrey && MultiDestinationDeployRunner.ShownTaskIsUnderWay(_runner, _multiRunner);
+
+    /// <summary>Every place the deploy goes to has the new website (#1136, ruling 350.3, <c>stopQuestions.tooLateToCancel</c>).</summary>
+    private bool CancelIsGrey => _deployRun is { EveryPlaceHasTheNewWebsite: true };
 
     private void StopTheTask()
     {

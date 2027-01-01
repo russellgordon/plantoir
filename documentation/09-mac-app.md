@@ -1983,7 +1983,11 @@ A web host's destination counts as deployed once its run has printed
 only after the website has gone out, and `deploy.py` may go on for about ten
 seconds deleting old Cloudflare versions. A Cancel there keeps the deploy's
 Undo step, and no later destination starts. A folder is judged by its run's
-ending alone.
+ending alone. Once EVERY place has the new website, Cancel is grey and an open
+"Stop the deploy?" closes, and a Cancel that landed just before ends as "Done",
+with the address (ruling 350.3, `stopQuestions.tooLateToCancel`,
+`MultiDestinationDeployRunner.everyPlaceHasTheNewWebsite`). Grey, it stays until
+the panel says how the deploy ended, the making of its Undo step included.
 Rejected: one setting for both (above), and
 Xcode's "Reset all questions" button, which says nothing about which
 question it brings back.

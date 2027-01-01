@@ -62,6 +62,23 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         /// </summary>
         public FailureExplainer.SectionDeployRefusal? RefusedWhileItsSectionDeploys { get; internal set; }
 
+        /// <summary>A web host's run has said that its website is out, though it may still be tidying up (#1136); a folder is judged by its run's ending.</summary>
+        internal bool WebsiteHasGoneOut => Undo.UndoDeployRecord.WebsiteWentOut(Destination.Type, Runner.DeployReplacedLines);
+
+        /// <summary>The leg's deploy has been started, so its runner's ending is the deploy's and not the build's.</summary>
+        internal bool DeployHasStarted { get; set; }
+
+        /// <summary>
+        /// The place has the new website (#1136). A run that ended well says so
+        /// from the moment its ending is announced, a turn of the window's
+        /// thread before <see cref="Succeeded"/> is set.
+        /// Never by the exit code alone: Windows PowerShell exits 0 when
+        /// Control-C ends it, so a cancelled deploy.ps1 reads as done (#962).
+        /// </summary>
+        internal bool HasTheNewWebsite =>
+            Succeeded || WebsiteHasGoneOut
+            || (DeployHasStarted && Runner is { IsUnderWay: false, LastExitCode: 0, WasCancelled: false, WasStoppedByUser: false });
+
         public Leg(CourseConfiguration.DeployDestination destination, SynchronizationContext? uiContext)
         {
             Destination = destination;
@@ -88,6 +105,14 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
 
     /// <summary>True once anything at all has been shown for this run, across any leg.</summary>
     public bool HasAnyOutput => Legs.Any(leg => leg.Runner.Transcript.Lines.Count > 0);
+
+    /// <summary>
+    /// True from the moment every place has the new website (#1136,
+    /// <c>stopQuestions.tooLateToCancel</c>): nothing is left for a Cancel to
+    /// stop, though the last launcher may still be tidying up. Cancel is grey
+    /// from here, and a run that was cancelled all the same ends as "Done".
+    /// </summary>
+    public bool EveryPlaceHasTheNewWebsite => Legs.Count > 0 && Legs.All(leg => leg.HasTheNewWebsite);
 
     /// <param name="Refusal">
     /// Set only when EVERY leg that ran was refused because the section was
@@ -255,10 +280,11 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// start (the gap between two destinations). Once the last leg has ended
     /// nothing is left (#1009's third review), though <see cref="IsRunning"/>
     /// stays true until RunAsync's wait resumes, a turn of the window's
-    /// thread later (#1016).
+    /// thread later (#1016). Nor is anything once every place has the new
+    /// website (#1136).
     /// </summary>
     public bool CanStillBeStopped =>
-        IsRunning && !WasCancelled && !_isRecordingItsStep
+        IsRunning && !WasCancelled && !_isRecordingItsStep && !EveryPlaceHasTheNewWebsite
         && (CurrentLeg is { Runner.IsUnderWay: true }
             || CurrentLeg is { IsFinished: false, Runner.StartedAt: null }
             || CurrentLegIndex < Legs.Count - 1);
@@ -491,6 +517,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID,
                                                         keepReplacedIn: leg.KeptPlace, reportFile: legsReport.FilePath,
                                                         accountsFromSettings: true);
+                leg.DeployHasStarted = true;
                 runner.Run(DeployCommand.ScriptName, arguments, workingDirectory, keepTranscript: buildsFirst,
                            preflightReport: legsReport);
                 if (runner.LaunchProblem is not null)
@@ -500,12 +527,8 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 }
                 bool deployed = await runner.WaitUntilFinished();
                 leg.IsFinished = true;
-                // Never by the exit code alone: Windows PowerShell exits 0 when
-                // Control-C ends it, so a cancelled deploy.ps1 reads as done (#962).
                 // A website that has gone out counts, whatever ended the run (#1136).
-                bool endedByItself = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
-                bool wentOut = Undo.UndoDeployRecord.WebsiteWentOut(destination.Type, runner.DeployReplacedLines);
-                leg.Succeeded = endedByItself || wentOut;
+                leg.Succeeded = leg.HasTheNewWebsite;
                 if (!deployed)
                     leg.RefusedWhileItsSectionDeploys = FailureExplainer.SectionDeployRefusalOf(runner.Transcript.RecentText(8000));
                 if (runner.WasCancelled || runner.WasStoppedByUser)

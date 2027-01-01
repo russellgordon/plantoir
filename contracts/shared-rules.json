@@ -71828,7 +71828,7 @@
   },
   "stopQuestions": {
     "note": "#988 (mac, landed in dev at 2125f5f5e) and #1009 (Windows): the two questions asked before a running task is stopped, their Don't ask again boxes, the two settings that turn them back on, and what each answer remembers. Every sentence is copied from the mac's DeployStopWording, ShareStopWording and StopQuestionSettingsWording (Russell's rulings on #988, 2026-11-19); this block was added from Windows with #1009 so both apps read one copy. Both apps run it: each pins its own words to `questions`, `wording` and `trail` and plays every one of `cases` and of `aStoppedDeploy.cases` (Windows: `Plantoir.Tests/StopQuestionsContractTests.cs`; the mac: `QuartzTeachersTests/StopQuestionsContractTests.swift`).",
-    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing. Stop Deploying, in a sheet that asks for a website's address during a deploy, asks nothing first (websiteAddress.duringADeploy.stopDeploying).",
+    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing, and so does the deploy's once every place has the new website (tooLateToCancel). Stop Deploying, in a sheet that asks for a website's address during a deploy, asks nothing first (websiteAddress.duringADeploy.stopDeploying).",
     "questions": {
       "deploy": {
         "title": "Stop the deploy?",
@@ -72273,6 +72273,83 @@
       ]
     },
     "howToRunACase": "Start with the two settings as settingsBefore and a model of the question being asked for `question` (null: a preview). Play each step in order: pressCancel (the task's Cancel, by click, by the accessibility interface or by its key; taskRunning says whether the task can still be stopped), tickDontAskAgain (tick the open question's box), chooseStop (the question's stopButton), chooseCancel (its cancelButton), taskEnded (the task ends while the question is open), settingsTurnOn / settingsTurnOff (the question's row in Settings ▸ Deploying ▸ Stopping). After each step, stopsAfterStep says whether that step stops the task now, and asksAfterStep whether the question is open. At the end the two settings are settingsAfter, and the trail lines written are exactly `trail`, in order.",
+    "tooLateToCancel": {
+      "rule": "#1136, ruling 350.3 (2027-01-01), as sharing unit plans has it (unitPlanning.share.stopPutsBack.steps.tooLateToCancel). From the moment EVERY place a deploy goes to has the new website, Cancel is grey until the panel says how the deploy ended, its key does nothing, and an open questions.deploy closes with nothing chosen. Whatever else stops the deploy from the panel (Windows' Stop under the details) is grey with it. A Cancel that landed just before, with the website already out everywhere, ends as any deploy does: Done, Your website is live. and the address, never Cancelled. While even one place has not got it, Cancel works and a cancelled deploy ends as Cancelled.",
+      "theMoment": "A web host has the new website once its run has printed PLANTOIR_DEPLOY_REPLACED:, which deploy.py writes together with its words that the deploy is complete, once the host has taken every page and nothing on this computer is left for a Cancel to stop (Netlify may still be putting the new version up). A folder has it once its run has ended well. Never a timer, and never the step's name.",
+      "howToRunACase": "Make a deploy run with one leg per entry of `legs`, the 1-based `current` the one shown: uploading (under way, no line yet), websiteIsOut (under way, its PLANTOIR_DEPLOY_REPLACED: line printed), deployed (finished, and it went out), failed (finished, not deployed), notReached (never started). Cancel is grey exactly when `cancelIsGrey`. Then cancel the shown leg's run as if the press had come just before, and end it: the panel says `aCancelJustBeforeEndsAs`.",
+      "cases": [
+        {
+          "name": "one place, its pages still going up",
+          "legs": [{ "type": "cloudflare_pages", "state": "uploading" }],
+          "current": 1,
+          "cancelIsGrey": false,
+          "aCancelJustBeforeEndsAs": "Cancelled"
+        },
+        {
+          "name": "one place, its website out and old versions still being deleted",
+          "legs": [{ "type": "cloudflare_pages", "state": "websiteIsOut" }],
+          "current": 1,
+          "cancelIsGrey": true,
+          "aCancelJustBeforeEndsAs": "Done"
+        },
+        {
+          "name": "Netlify's website out",
+          "legs": [{ "type": "netlify", "state": "websiteIsOut" }],
+          "current": 1,
+          "cancelIsGrey": true,
+          "aCancelJustBeforeEndsAs": "Done"
+        },
+        {
+          "name": "GitHub's website out",
+          "legs": [{ "type": "github_pages", "state": "websiteIsOut" }],
+          "current": 1,
+          "cancelIsGrey": true,
+          "aCancelJustBeforeEndsAs": "Done"
+        },
+        {
+          "name": "a folder is judged by its run's ending, not by its line",
+          "legs": [{ "type": "local_folder", "state": "websiteIsOut" }],
+          "current": 1,
+          "cancelIsGrey": false,
+          "aCancelJustBeforeEndsAs": "Cancelled"
+        },
+        {
+          "name": "a folder whose run has ended",
+          "legs": [{ "type": "local_folder", "state": "deployed" }],
+          "current": 1,
+          "cancelIsGrey": true,
+          "aCancelJustBeforeEndsAs": "Done"
+        },
+        {
+          "name": "the first of two places out, the second not begun",
+          "legs": [{ "type": "cloudflare_pages", "state": "websiteIsOut" }, { "type": "netlify", "state": "notReached" }],
+          "current": 1,
+          "cancelIsGrey": false,
+          "aCancelJustBeforeEndsAs": "Cancelled"
+        },
+        {
+          "name": "the first of two places deployed, the second's pages going up",
+          "legs": [{ "type": "netlify", "state": "deployed" }, { "type": "cloudflare_pages", "state": "uploading" }],
+          "current": 2,
+          "cancelIsGrey": false,
+          "aCancelJustBeforeEndsAs": "Cancelled"
+        },
+        {
+          "name": "the last of two places out",
+          "legs": [{ "type": "netlify", "state": "deployed" }, { "type": "cloudflare_pages", "state": "websiteIsOut" }],
+          "current": 2,
+          "cancelIsGrey": true,
+          "aCancelJustBeforeEndsAs": "Done"
+        },
+        {
+          "name": "the last place out, but an earlier one failed",
+          "legs": [{ "type": "netlify", "state": "failed" }, { "type": "cloudflare_pages", "state": "websiteIsOut" }],
+          "current": 2,
+          "cancelIsGrey": false,
+          "aCancelJustBeforeEndsAs": "Cancelled"
+        }
+      ]
+    },
     "aStoppedDeploy": {
       "rule": "What a deploy that was stopped ends as, once Stop Deploy (or Cancel and its key with the question off) has stopped it (#1009's third review). A destination the stop kept the run from reaching did not get the site, so it is counted as not deployed, exactly as the destination the stop landed in is (unless that one's website had already gone out: a Cancel while old Cloudflare versions are being deleted leaves it deployed, oldCloudflareVersions.never, on both computers): a run stopped before every website has gone out is never every destination deployed, writes no published stamp (the section keeps its “— Edited”), and the assistant is told the sentence for the destinations that did not get the site. A stop that lands once the last destination has finished stops nothing: there is no destination left to keep from the site, and the run ends as every destination deployed. The sentence is the one each app already says when a stop lands inside a destination: on the mac a stop between two destinations cannot land (its Cancel is not shown there), so the case that decided it is the stop during the second of two, where the mac says deployPartiallySucceeded naming the second. One sentence the mac says did change with this rule: stopped during the second of three, its deployPartiallySucceeded named only the second as not deployed, and now names the second and the third, since the third never got the site either (#1009's fourth review).",
       "howToRunACase": "Make a deploy run with one leg per entry of `legs`, each to a destination of that `type`, in order: deployed (finished, and it went out), stoppedDuring (finished, not deployed: the stop landed in it), notReached (never started). `stopped` is the run's own mark that the teacher stopped it. Then the run's outcome is every destination deployed exactly when `everyDestinationDeployed` (the published stamp's own rule), the destinations not deployed are the 1-based `notDeployedTo`, in order, and the sentence the assistant is told is the assist wording named by `told` (deployed, deployDidNotFinish, deployedToMultipleDestinations, deployPartiallySucceeded with the not-deployed destinations' names joined, deployToMultipleDestinationsDidNotFinish) for that course and section.",

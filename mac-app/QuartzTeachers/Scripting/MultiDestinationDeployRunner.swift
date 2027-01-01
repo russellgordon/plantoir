@@ -50,6 +50,14 @@ class MultiDestinationDeployRunner {
         /// launcher's own line, so the assistants can say why rather than
         /// "did not finish".
         var refusedWhileItsSectionDeploys: FailureExplainer.SectionDeployRefusal?
+
+        /// A web host's line is printed only once its website has gone out,
+        /// so however the run then ended (a Cancel while old versions are
+        /// being deleted, #1136) it is deployed, and Undo needs its step. A
+        /// folder is judged by the ending alone.
+        var websiteHasGoneOut: Bool {
+            return destination.type != "local_folder" && !runner.deployReplacedLines.isEmpty
+        }
     }
 
     // MARK: - Stored properties
@@ -99,6 +107,21 @@ class MultiDestinationDeployRunner {
             return true
         }
         return false
+    }
+
+    /// True from the moment every place has the new website (#1136,
+    /// `stopQuestions.tooLateToCancel`): nothing is left for a Cancel to
+    /// stop, though the last launcher may still be tidying up.
+    var everyPlaceHasTheNewWebsite: Bool {
+        if legs.isEmpty {
+            return false
+        }
+        for leg in legs {
+            if !leg.succeeded && !leg.websiteHasGoneOut {
+                return false
+            }
+        }
+        return true
     }
 
     /// What actually happened, once every leg that ran has finished. A
@@ -191,7 +214,11 @@ class MultiDestinationDeployRunner {
     /// Cancels whichever leg is currently running. The remaining,
     /// not-yet-started legs are simply never reached — `run()`'s own loop
     /// checks `wasCancelled` after every `waitUntilFinished()` and stops.
+    /// Nothing once every place has the new website (#1136).
     func cancel() {
+        if everyPlaceHasTheNewWebsite {
+            return
+        }
         wasCancelled = true
         if let leg = currentLeg, leg.runner.isRunning {
             leg.runner.cancelByUser()
@@ -486,12 +513,7 @@ class MultiDestinationDeployRunner {
             }
             let deployed: Bool = await runner.waitUntilFinished()
             legs[index].isFinished = true
-            // A web host's line is printed only once its website has gone
-            // out, so however the run then ended (a Cancel while old versions
-            // are being deleted, #1136) it is deployed, and Undo needs its
-            // step. A folder is judged by the ending alone.
-            let wentOut: Bool = destination.type != "local_folder" && !runner.deployReplacedLines.isEmpty
-            let succeeded: Bool = deployed || wentOut
+            let succeeded: Bool = deployed || legs[index].websiteHasGoneOut
             legs[index].succeeded = succeeded
             legs[index].neededAnAnswer = !succeeded && unattended && runner.lastExitCode == 3
             if !succeeded {

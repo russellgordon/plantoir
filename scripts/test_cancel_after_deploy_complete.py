@@ -29,6 +29,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
 
 import test_deploy_says_what_it_replaced as replaced  # noqa: E402  first: it names the contracts' folder
 import deploy  # noqa: E402
+import contracts  # noqa: E402
 import test_github_pages  # noqa: E402
 
 COMPLETE = "Deploy complete"
@@ -227,6 +228,28 @@ class TheLaunchersCleanUp(unittest.TestCase):
             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
         self.assertEqual(ended.returncode, 0, ended.stderr)
         self.assertIn("cleaned", ended.stdout)
+
+
+class TheAppsCancelIsGreyFromThen(unittest.TestCase):
+    """stopQuestions.tooLateToCancel (ruling 350.3): both apps play its cases."""
+
+    def setUp(self):
+        self.rules = contracts.section("shared-rules", "stopQuestions", "tooLateToCancel")
+
+    def test_the_moment_is_the_line_this_deploy_prints(self):
+        self.assertIn(f"once its run has printed {deploy.DEPLOY_REPLACED_MARKER},", self.rules["theMoment"])
+
+    def test_cancel_is_grey_only_when_every_place_has_the_website(self):
+        self.assertGreaterEqual(len(self.rules["cases"]), 10)
+        for case in self.rules["cases"]:
+            every_place = all(
+                leg["state"] == "deployed" or (leg["state"] == "websiteIsOut" and leg["type"] != "local_folder")
+                for leg in case["legs"])
+            self.assertEqual(case["cancelIsGrey"], every_place, case["name"])
+
+    def test_a_cancel_just_before_ends_as_done_only_then(self):
+        for case in self.rules["cases"]:
+            self.assertEqual(case["aCancelJustBeforeEndsAs"], "Done" if case["cancelIsGrey"] else "Cancelled", case["name"])
 
 
 if __name__ == "__main__":
