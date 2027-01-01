@@ -347,6 +347,20 @@ last_header_block() {
   awk 'BEGIN{RS=""} {last=$0} END{print last}'
 }
 
+# The same address with a question never asked before (#597). Cloudflare saves a
+# copy by its whole address, question included, so there this deploy itself must
+# answer; Netlify may leave the question out of account, but drops its saved
+# copies at every deploy. Cloudflare may answer a site's main address from a
+# copy it saved up to a week before: on 2026-12-31 a deploy sent without a file
+# passed every check there. So whatever answers 200 is asked for once more this
+# way, and a file this deploy lacks fails. The plain address is still judged
+# first, since it is what a student opens; the deployment's own address stays
+# rejected (wait_for_cloudflare_production, above).
+past_saved_copies() {
+  case "$1" in *\?*) printf '%s&' "$1" ;; *) printf '%s?' "$1" ;; esac
+  printf 'plantoir-check=%s' "$(uuidgen)"
+}
+
 # fetch_headers <want> <url> [-o <file>]
 # Asked again as above: on a first publish (#740, #869) and, since #762, on a
 # plain run too; never the preview on localhost.
@@ -357,7 +371,7 @@ last_header_block() {
 # "runner" wants that and the body (-o) carrying the runnable block;
 # "isolated" wants that and COOP same-origin with COEP require-corp.
 fetch_headers() {
-  local want="$1" url="$2" out="/dev/null" headers final code start deadline waited tries=0 good follow=""
+  local want="$1" url="$2" out="/dev/null" headers final code start deadline waited tries=0 good follow="" fresh saved_only
   [ "${3:-}" = "-o" ] && out="$4"
   case "$want" in page|runner|isolated) follow="-L" ;; esac
   # A deadline fixed once, not a count of polls: how many retries fit before
@@ -372,7 +386,7 @@ fetch_headers() {
     headers=$(curl -s $follow -D - -o "$out" --max-time 30 "$url" 2>/dev/null | tr -d '\r')
     final=$(printf '%s\n' "$headers" | last_header_block)
     code=$(printf '%s\n' "$final" | awk 'NR==1{print $2}')
-    good=false
+    good=false; saved_only=false
     if [ "$code" = "200" ]; then
       case "$want" in
         coep|isolated)
@@ -384,6 +398,15 @@ fetch_headers() {
         *) good=true ;;
       esac
     fi
+    case "$url" in http://localhost:*) ;; *)
+      if [ "$good" = true ]; then
+        fresh=$(curl -s $follow -o /dev/null -w '%{http_code}' --max-time 30 "$(past_saved_copies "$url")" 2>/dev/null)
+        if [ "$fresh" != "200" ]; then
+          good=false; saved_only=true
+          headers="HTTP/1.1 ${fresh:-000} from this deploy"
+        fi
+      fi ;;
+    esac
     waited=$(( $(date +%s) - start ))
     [ "$good" = true ] && break
     case "$url" in http://localhost:*) break ;; esac  # the preview is no new site
@@ -392,6 +415,9 @@ fetch_headers() {
     # A plain run's first retry waits longer (#762); a first publish polls.
     if [ "$FIRST_PUBLISH" != true ] && [ "$tries" -eq 1 ]; then sleep "$NS_PLAIN_FIRST"; else sleep "$NS_POLL"; fi
   done
+  if [ "$saved_only" = true ]; then
+    echo "       $url answers from a copy saved earlier; this deploy itself answers HTTP ${fresh:-000} for it (#597)" >&2
+  fi
   if [ "$tries" -gt 0 ]; then
     echo "  ↻ $([ "$FIRST_PUBLISH" = true ] && echo "a brand-new site" || echo "just uploaded (#762)"): $url needed $tries retr$([ "$tries" -eq 1 ] && echo y || echo ies) over $waited s ($([ "$good" = true ] && echo "then answered" || echo "never answered as wanted"))" >&2
     printf '%s\t%s\t%s\t%s\n' "$url" "$tries" "$waited" "$good" >>"${NS_RETRY_LOG:-$WORK/new-site-retries.tsv}"
@@ -572,7 +598,7 @@ check_page_links() {  # check_page_links <label> <site base url ending in /> <ne
   : >"$NS_RETRY_LOG"
   # "true" on a first publish, "plain" on a plain run (#762): both ask again.
   said=$(python3 - "$2" "$3" "$([ "$FIRST_PUBLISH" = true ] && echo true || echo plain)" "$NS_POLL" "$NS_WAIT" "$NS_RETRY_LOG" "$NS_CALL_WAIT" "$NS_PLAIN_FIRST" <<'PY'
-import html, re, sys, time, urllib.error, urllib.parse, urllib.request
+import html, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 base, host_kind = sys.argv[1], sys.argv[2]
 # The ones after them are optional, because Windows' verify-deploy.ps1 runs
 # this same program read out of this file and passes the first two only
@@ -610,7 +636,19 @@ class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 plain = urllib.request.build_opener(Stay)
+saved_only = set()
 def ask(url):
+    # A 200 is asked for once more past any saved copy, as past_saved_copies
+    # does (#597): what this deploy itself answers is what is judged.
+    answer = ask_once(url)
+    saved_only.discard(url)
+    if answer[0] == 200:
+        fresh = ask_once(url + ("&" if "?" in url else "?") + "plantoir-check=" + str(uuid.uuid4()))
+        if fresh[0] != 200:
+            saved_only.add(url)
+            return fresh
+    return answer
+def ask_once(url):
     try:
         response = plain.open(urllib.request.Request(url, headers={"User-Agent": "plantoir-verify-deploy"}), timeout=30)
         return response.status, "", response.read().decode("utf-8", "ignore")
@@ -668,7 +706,7 @@ for url, raw in sorted(links.items()):
     elif status in (301, 302, 307, 308) and path.endswith("/") and target == path.rstrip("/"):
         notes.setdefault("a file link with a trailing slash", []).append(raw)
     else:
-        problems.append(f"{raw} -> HTTP {status}{' to ' + target if target else ''}")
+        problems.append(f"{raw} -> HTTP {status}{' to ' + target if target else ''}{' from this deploy; its address answers from a copy saved earlier (#597)' if url in saved_only else ''}")
 if host_kind == "netlify":
     if not all(marked) or not marked:
         problems.append("a page does not carry data-plantoir-paths, which the Netlify publish adds")
@@ -1378,7 +1416,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         n = seen["n"]; seen["n"] = n + 1
         early = limit == "inf" or n < int(limit)
-        if kind == "404" and early:
+        # saved: the plain address answers from a copy of an earlier deploy.
+        if (kind == "404" and early) or (kind == "saved" and "?" in self.path):
             body = b"Not Found - Request ID: stub\n"
             self.send_response(404)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -1398,7 +1437,7 @@ pathlib.Path(portfile + ".part").write_text(str(server.server_port))
 os.replace(portfile + ".part", portfile)
 server.serve_forever()
 STUB
-  fs_start() {  # fs_start <mode>: 404:K, 404:inf or nocoep:K
+  fs_start() {  # fs_start <mode>: 404:K, 404:inf, nocoep:K or saved:0
     rm -f "$ST_DIR/fport"
     python3 -I "$ST_DIR/files.py" "$ST_DIR/fport" "$1" &
     STUB_PID=$!
@@ -1438,6 +1477,16 @@ STUB
     ok "a brand-new site that never serves the file: still the check's failure, judged on the last answer, at the cap (${elapsed} s, ${n} retries)"
   else
     no "a brand-new site that never serves the file: HTTP $(code_of "$out"), ${elapsed} s, said: $(cat "$ST_DIR/said.txt")"
+  fi
+  st_stop
+
+  # Its own log, so the count of retries below stays the three cases' above.
+  fs_start saved:0
+  out=$(NS_RETRY_LOG="$ST_DIR/retries-saved.tsv" fetch_headers 200 "$FS_URL" 2>"$ST_DIR/said.txt")
+  if [ "$(code_of "$out")" = "404" ] && grep -q 'answers from a copy saved earlier' "$ST_DIR/said.txt"; then
+    ok "a file missing from this deploy, still answered from a saved copy at its plain address: the check's failure (#597)"
+  else
+    no "a file missing from this deploy, answered from a saved copy: HTTP $(code_of "$out"), said: $(cat "$ST_DIR/said.txt")"
   fi
   st_stop
 
@@ -1723,6 +1772,14 @@ READ
   # The checker's own judgement of the hosts a site still asks, with no
   # browser: an expected failure is never a pass, and one that stopped is a
   # failure that says to shorten the list.
+  local lib_test
+  for lib_test in test_this_deploy.mjs test_kept_drawing.mjs test_must_red.mjs; do
+    if node "$SCRIPT_REPO/browser-checks/lib/$lib_test" >"$ST_DIR/$lib_test.txt" 2>&1; then
+      ok "browser-checks/lib/$lib_test: $(grep -c '^OK: ' "$ST_DIR/$lib_test.txt") cases"
+    else
+      no "browser-checks/lib/$lib_test: $(grep -v '^OK: ' "$ST_DIR/$lib_test.txt" | head -3)"
+    fi
+  done
   if node "$SCRIPT_REPO/browser-checks/lib/test_expected_failures.mjs" >"$ST_DIR/expected.txt" 2>&1; then
     ok "the own-host row's expected failures: $(grep -c '^OK: ' "$ST_DIR/expected.txt") cases, a listed host expected and never allowed on a deployed site, one no page asks reported (browser-checks/lib/test_expected_failures.mjs)"
   else
