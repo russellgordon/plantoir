@@ -259,6 +259,12 @@ class GitHubPagesLegTests(unittest.TestCase):
                                   needs=("leg_custom_domain", "judge_og_image"))
             self.assertIn(words, ran.stdout)
 
+    def test_a_repository_name_already_taken_takes_the_suggested_one(self):
+        ran = self.run_script('SURNAME=Testing', "launcher_answers", needs=("launcher_answers",))
+        answer = [line for line in ran.stdout.splitlines() if "GitHub repository name" in line]
+        self.assertEqual(len(answer), 1, ran.stdout)
+        self.assertIn('send "\\r"', answer[0])
+
     def readiness(self, token, allowed, login):
         return self.run_script(f'VERIFY_DEPLOY_GITHUB_ACCOUNT="{allowed}"',
                                f'security() {{ [ -n "{token}" ] && echo "{token}"; }}',
@@ -314,7 +320,7 @@ class BothComputersTests(unittest.TestCase):
         waits = json.loads((REPOSITORY / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))["githubPages"]
         self.assertIn("10 minutes", json.dumps(waits, ensure_ascii=False))
         for text in (MAC, WINDOWS):
-            self.assertEqual(re.findall(r"(?:GH_WAIT:-|GhWait = )(\d+)", text), ["660"])
+            self.assertEqual(re.findall(r"(?m)^(?:GH_WAIT=.*:-|\$script:GhWait = )(\d+)", text), ["660"])
 
     def test_both_say_the_same(self):
         for words in ("could not be checked: GitHub Pages did not show this deploy's front page and page of runnable code within",

@@ -1268,7 +1268,8 @@ check_folder() {  # check_folder <label> <dir>
 # folder's copy first, as live_reload_rule reads it): its `prompt` up to the
 # colon, then prompt()'s " [<default>]" if there is one, then ": ". The
 # surname questions (expectRequest teacherSurname) are answered with the
-# surname, the site-name questions (siteName, siteNameConflict) with Enter,
+# surname, the name questions (siteName, siteNameConflict and GitHub's
+# repositoryNameConflict) with Enter,
 # which takes the suggested name; no other question is answered. So no line
 # but the question itself can answer to a pattern, and none reaches past the
 # end of a line (Tcl's "." takes a newline). The first deployed run
@@ -1287,7 +1288,7 @@ launcher_answers() {  # the expect clauses, one a line; nothing when the contrac
   python3 -I - "$file" "$SURNAME" 2>/dev/null <<'ANSWERS'
 import json, sys
 path, surname = sys.argv[1:3]
-answers = {"teacherSurname": surname, "siteName": "", "siteNameConflict": ""}
+answers = {"teacherSurname": surname, "siteName": "", "siteNameConflict": "", "repositoryNameConflict": ""}
 def literal(text):
     out = ""
     for character in text:
@@ -1306,7 +1307,7 @@ ANSWERS
 drive_launcher() {  # drive_launcher <folder> <logfile> <command words...>
   local folder="$1" log="$2" answers; shift 2
   answers=$(launcher_answers)
-  if [ "$(printf '%s\n' "$answers" | grep -c '^-re ')" -lt 4 ]; then
+  if [ "$(printf '%s\n' "$answers" | grep -c '^-re ')" -lt 5 ]; then
     echo "  the launcher's questions could not be read from contracts/app-rules.json -> credentialPrompts, so nothing was run" >>"$log"
     return 125
   fi

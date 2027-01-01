@@ -738,7 +738,7 @@ function Check-Folder {
 # question is answered. Fewer than four rules means the contract could not be
 # read, and Run-Launcher then runs nothing.
 function Get-PromptRules([string]$Surname) {
-    $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}' }
+    $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}'; repositoryNameConflict = '{ENTER}' }
     $rules = Read-AppRules
     if (-not $rules) { return }
     foreach ($case in $rules.credentialPrompts.cases) {
@@ -3493,7 +3493,7 @@ function Run-Launcher {
         No "PtyDriver is not available, so no launcher question could be answered"
         return @{ ExitCode = 125; Log = "" }
     }
-    if ($script:PromptRules.Count -lt 4) {
+    if ($script:PromptRules.Count -lt 5) {
         No "the launcher's questions could not be read from contracts/app-rules.json -> credentialPrompts, so nothing was run"
         return @{ ExitCode = 125; Log = "" }
     }
@@ -3613,7 +3613,8 @@ $script:ExpectedQuestions = @(
     '^First time setup\.\.\. what is your last name\? \(letters only\):$',
     "^Please enter letters only for your last name \(e\.g\., 'Quillfeather'\):$",
     '^Enter Netlify site name \[[^\]]*\]:$',
-    "^Choose a different Netlify site name \(or 'q' to cancel\) \[[^\]]*\]:$"
+    "^Choose a different Netlify site name \(or 'q' to cancel\) \[[^\]]*\]:$",
+    "^Choose a different GitHub repository name \(or 'q' to cancel\)( \[[^\]]*\])?:$"
 )
 
 function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
@@ -3630,7 +3631,7 @@ function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
         if (-not $known) {
             No "the harness answered a question deploy.py does not ask: `"$asked`" - a rule matched something it was not written for"
         }
-        if ($asked -match 'different Netlify site name') { $conflicts++ }
+        if ($asked -match 'different (Netlify site|GitHub repository) name') { $conflicts++ }
     }
 
     # A name conflict means the address was taken and the run accepted

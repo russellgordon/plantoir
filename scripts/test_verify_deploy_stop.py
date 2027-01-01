@@ -546,12 +546,12 @@ class WindowsRenderedTests(unittest.TestCase):
         self.assertIn("$script:PromptRules = @(Get-PromptRules $script:Surname)\n", self.windows)
         self.assertNotIn("Pattern = 'last name", self.windows)
         answered = re.search(r"\$replies = @\{([^}]*(?:\{ENTER\}[^}]*)*)\}\n", self.function("Get-PromptRules"))[1]
-        self.assertEqual(sorted(re.findall(r"(\w+) = ", answered)), ["siteName", "siteNameConflict", "teacherSurname"])
+        self.assertEqual(sorted(re.findall(r"(\w+) = ", answered)), ["repositoryNameConflict", "siteName", "siteNameConflict", "teacherSurname"])
         cases = self.rules["credentialPrompts"]["cases"]
-        self.assertEqual(len([one for one in cases if one["expectRequest"] in ("siteName", "siteNameConflict", "teacherSurname") and one["prompt"].rstrip().endswith(":")]), 4)
-        # What the run is willing to have answered is those four questions.
+        self.assertEqual(len([one for one in cases if one["expectRequest"] in ("repositoryNameConflict", "siteName", "siteNameConflict", "teacherSurname") and one["prompt"].rstrip().endswith(":")]), 5)
+        # What the run is willing to have answered is those five questions.
         expected = re.findall(r"^    ['\"]\^(.*)\$['\"],?$", re.search(r"\$script:ExpectedQuestions = @\((.*?)\n\)", self.windows, re.S)[1], re.M)
-        self.assertEqual(len(expected), 4)
+        self.assertEqual(len(expected), 5)
 
     def test_a_second_deploy_is_judged_on_every_run(self):
         self.assertNotIn("FirstPublish", self.function("Invoke-SecondDeploys") + self.function("Judge-SecondDeploy"))

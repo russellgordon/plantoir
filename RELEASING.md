@@ -608,9 +608,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    `scripts/`, the Dockerfile or a launcher, run the publishing verifier
    rather than smoking it by hand** —
    `verify-deploy.ps1` on Windows, `./verify-deploy.sh` on the mac. It is the
-   automation this step used to ask for in prose: it publishes to all three
-   destinations (Netlify, Cloudflare Pages, a folder — different code paths
-   each) and every pairing, then FETCHES EACH SITE BACK and reads it, which is
+   automation this step used to ask for in prose: it publishes to all four
+   destinations (Netlify, Cloudflare Pages, GitHub Pages, a folder — different
+   code paths each) and the pairings of the first two and a folder, then FETCHES EACH SITE BACK and reads it, which is
    the only way to catch the two failures that have actually shipped here — a
    preview build reaching a published site, and a publish that reported success
    having copied the wrong thing or nothing.
@@ -618,21 +618,26 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > **Require a run with nothing skipped.** A destination with no credentials
    > on the machine is skipped. Until #597 the run then still exited 0; now
    > the rendered check fails that host as not reached, so a run without
-   > Netlify's or Cloudflare's credentials exits 1. Read the summary line:
+   > Netlify's, Cloudflare's or GitHub's credentials exits 1. Read the summary line:
    > `passed, failed, skipped`.
    > A cut is the moment "Cloudflare was skipped on that laptop" stops being
    > acceptable, so get the credentials on the machine and run it again.
    >
-   > It needs three credentials, the network and about twenty minutes, and it
+   > **GitHub Pages is only ever run on a test account** (#669): set
+   > `VERIFY_DEPLOY_GITHUB_ACCOUNT` to that account's name, with a token of
+   > that account saved through Plantoir. Without the name, or with another
+   > account's token, nothing is sent there and the run exits 1.
+   >
+   > It needs four credentials, the network and about twenty minutes, and it
    > **creates real, globally unique sites that nothing deletes** — so no suite
    > runs it and none should. Delete the sites it made when you are done.
    >
    > **On the mac, run it once with `--first-publish` too** (#712): it moves
    > the section's saved surname and site records aside (crash-safe, put
    > back on every exit; Ctrl-C stops the run there), answers the surname question with `Testing` and six
-   > random letters, and so publishes to a NEW Netlify site and a NEW
-   > Cloudflare project, the only way to see a first-ever upload. Unlike the
-   > plain run, it **deletes the two sites it made** at the end, through the
+   > random letters, and so publishes to a NEW Netlify site, a NEW
+   > Cloudflare project and a NEW GitHub repository, the only way to see a first-ever upload. Unlike the
+   > plain run, it **deletes the sites it made** at the end, through the
    > hosts' APIs (only names carrying that run's surname), and the Result
    > block says which were deleted and which, if any, need deleting by hand.
    > A cut needs both: `./verify-deploy.sh --first-publish`, then a plain
