@@ -494,7 +494,7 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertEqual(windows[1], mac[1], name)
 
     def test_the_run_is_in_the_macs_order(self):
-        self.in_order(self.live, "Add-RenderedPages\n", '".\\preview.bat', 'Hdr "Destination 3 of 3', "\nInvoke-RenderedSection\n",
+        self.in_order(self.live, "Add-RenderedPages\n", '".\\preview.bat', 'Hdr "Destination 4 of 4', "\nInvoke-RenderedSection\n",
                       "\nInvoke-SecondDeploys\n", 'Hdr "Sharing unit plans', 'Hdr "Pairing 1 of 3', "\nWrite-RenderedResult\n")
         # Taking the pages out edits the settings, so it comes before the
         # settings go back, on every exit.
@@ -520,8 +520,8 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertNotIn("SKIPPED|ALLOWED", script)
 
     def test_every_leg_judges_its_sharing_card(self):
-        self.assertEqual(self.live.count("        Check-SharingCard "), 6)
-        self.assertEqual(self.live.count("        Check-PageLinks "), 6)
+        self.assertEqual(self.live.count("        Check-SharingCard "), 7)
+        self.assertEqual(self.live.count("        Check-PageLinks "), 7)
 
     def test_a_plain_run_asks_again(self):
         self.assertIn("{ 'true' } else { 'plain' }", self.function("Check-PageLinks"))
@@ -735,7 +735,8 @@ class FirstPublishStateTests(unittest.TestCase):
         self.profile = courses / ".internal/profile.json"
         self.netlify = courses / "ICS3U/.netlify_sites/section1.json"
         self.cloudflare = courses / "ICS3U/.cloudflare_sites/section1.json"
-        self.records = [self.profile, self.netlify, self.cloudflare]
+        self.github = courses / "ICS3U/.github_sites/section1.json"
+        self.records = [self.profile, self.netlify, self.cloudflare, self.github]
         self.sentinel = courses / ".verify-deploy-first-publish.txt"
         self.plant_a_killed_run()
 

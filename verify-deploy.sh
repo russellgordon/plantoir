@@ -7,8 +7,9 @@
 # ===================================
 # `verify.sh` is the gate: it must be runnable at any moment, on any machine,
 # without credentials and without touching anything outside this repository.
-# This one cannot be. It needs a Netlify token, a Cloudflare token and a
-# Cloudflare account ID, it needs the network, and it CREATES REAL SITES on
+# This one cannot be. It needs a Netlify token, a Cloudflare token, a
+# Cloudflare account ID and a GitHub token of a TEST account (named in
+# VERIFY_DEPLOY_GITHUB_ACCOUNT, github_not_ready below), it needs the network, and it CREATES REAL SITES on
 # real accounts. So it is opt-in, run deliberately, and never wired into the
 # gate. Run it when the publishing path changes — and publishing has now
 # broken twice in ways nothing else caught.
@@ -142,9 +143,8 @@ SCRIPT_REPO="$(cd "$(dirname "$0")" && pwd)"
 # host is an entry in a list, not a hand-written leg). Each host's deploy
 # block adds its address to RENDER_TARGETS once its leg is done, and the
 # rendered section then runs over THIS list, not over what was added: a host
-# that added nothing is a failure by name. #669 (GitHub Pages) adds `github`
-# here, a deploy block that calls render_target, and a label below.
-RENDER_HOSTS=(netlify cloudflare)
+# that added nothing is a failure by name.
+RENDER_HOSTS=(netlify cloudflare github)
 RENDER_TARGETS=()   # "host|address ending in /|failures in its leg before the browser check"
 RENDER_RESULTS=()   # one line per host for the Result block: checked, FAILED or NOT REACHED
 RENDER_EXPECTED=()  # the expected failures, by host and engine (thirdPartyHostsToday, #566)
@@ -254,6 +254,67 @@ wait_for_cloudflare_production() {  # wait_for_cloudflare_production <label> <pr
   return 1
 }
 
+# ------------------------------------- GitHub Pages' ten minutes (#669, 318.5)
+# deploy.py returns once the website's own version file, asked for with a
+# question never asked before, names the new version. A page asked for at its
+# plain address, which is what a student opens, may be a copy saved up to 10
+# minutes earlier. So this leg waits for the same two pages as Cloudflare's
+# above, by the same kind of bounded poll. Not getting there is a failure that
+# says the website COULD NOT BE CHECKED, and then nothing else is asked of it:
+# an old page is never called a wrong one, and never passes as the new one
+# (ruling 318.5). 660 s is the 10 minutes and one more.
+GH_POLL="${VERIFY_DEPLOY_GH_POLL:-5}"
+GH_WAIT="${VERIFY_DEPLOY_GH_WAIT:-660}"
+# A page as the build made it: on GitHub Pages a link typed from the top is
+# sent with the repository's folder in front (githubPages.links).
+github_page_as_built() {  # github_page_as_built <file> </repository/>
+  LC_ALL=C sed "s#=\"$2#=\"/#g; s#='$2#='/#g" "$1" 2>/dev/null
+}
+wait_for_github_pages() {  # wait_for_github_pages <label> <address ending in /> <snapshot dir>
+  local label="$1" base="${2%/}" dir="$3" folder start waited
+  folder="/${base##*/}/"
+  start=$(date +%s)
+  while :; do
+    rm -f "$dir/fetched-front.html" "$dir/fetched-runner.html"
+    curl -sL --max-time 20 -o "$dir/fetched-front.html" "$base/" 2>/dev/null
+    curl -sL --max-time 20 -o "$dir/fetched-runner.html" "$base/Runner-Deploy-Check" 2>/dev/null
+    waited=$(( $(date +%s) - start ))
+    if cmp -s <(github_page_as_built "$dir/front.html" "$folder") <(github_page_as_built "$dir/fetched-front.html" "$folder") \
+       && cmp -s <(github_page_as_built "$dir/runner.html" "$folder") <(github_page_as_built "$dir/fetched-runner.html" "$folder"); then
+      ok "$label — shows this deploy's front page and page of runnable code (after $waited s)"
+      MEASURED+=("$label: its pages matched the upload after $waited s of waiting")
+      return 0
+    fi
+    [ "$waited" -ge "$GH_WAIT" ] && break
+    sleep "$GH_POLL"
+  done
+  no "$label — could not be checked: GitHub Pages did not show this deploy's front page and page of runnable code within $GH_WAIT s. It can show an earlier version for up to 10 minutes"
+  MEASURED+=("$label: still not this deploy's pages after $GH_WAIT s")
+  return 1
+}
+github_url_from_log() {  # deploy.py's own "Live URL: https://<account>.github.io/<repository>/"
+  tr -d '\r' <"$1" 2>/dev/null | sed -nE 's#^.*Live URL: (https?://[^[:space:]]+/)$#\1#p' | tail -1
+}
+# Why the GitHub Pages leg may not run, or nothing when it may. A repository is
+# made in the token's own account, public, and a first publish deletes it
+# again: so the run must NAME the test account, and the saved token must be
+# that account's. A teacher's own token is never used.
+github_not_ready() {
+  local token login
+  token=$(security find-generic-password -s "containerized-quartz-github" -w 2>/dev/null)
+  if [ -z "$token" ]; then echo "no GitHub token in the Keychain"; return; fi
+  if [ -z "${VERIFY_DEPLOY_GITHUB_ACCOUNT:-}" ]; then
+    echo "VERIFY_DEPLOY_GITHUB_ACCOUNT does not name the test account, and the saved token may be a teacher's own"; return
+  fi
+  login=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 30 -H @- "https://api.github.com/user" \
+    | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("login") or "")' 2>/dev/null)
+  token=""
+  if [ -z "$login" ]; then echo "GitHub did not say whose the saved token is"; return; fi
+  if [ "$(printf '%s' "$login" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$VERIFY_DEPLOY_GITHUB_ACCOUNT" | tr 'A-Z' 'a-z')" ]; then
+    echo "the saved GitHub token is not the test account's"
+  fi
+}
+
 # A FIRST publish asks for an address that did not exist a few seconds
 # earlier (#712). Measured 2026-10-31 on the first --first-publish run: the
 # moment the first Cloudflare upload returned, the wait above asked this
@@ -355,7 +416,11 @@ last_header_block() {
 # passed every check there. So whatever answers 200 is asked for once more this
 # way, and a file this deploy lacks fails. The plain address is still judged
 # first, since it is what a student opens; the deployment's own address stays
-# rejected (wait_for_cloudflare_production, above).
+# rejected (wait_for_cloudflare_production, above). GitHub Pages is asked the
+# same way; deploy.py's own wait asks it with a new question too.
+# No answer, a 429 or a 5xx to that second asking says nothing about the file,
+# so it is asked once more at once, as the browsers' check does
+# (browser-checks/lib/this_deploy.mjs); twice fails as "could not be judged".
 past_saved_copies() {
   case "$1" in *\?*) printf '%s&' "$1" ;; *) printf '%s?' "$1" ;; esac
   printf 'plantoir-check=%s' "$(uuidgen)"
@@ -401,6 +466,9 @@ fetch_headers() {
     case "$url" in http://localhost:*) ;; *)
       if [ "$good" = true ]; then
         fresh=$(curl -s $follow -o /dev/null -w '%{http_code}' --max-time 30 "$(past_saved_copies "$url")" 2>/dev/null)
+        case "$fresh" in ""|000|429|5??)
+          fresh=$(curl -s $follow -o /dev/null -w '%{http_code}' --max-time 30 "$(past_saved_copies "$url")" 2>/dev/null) ;;
+        esac
         if [ "$fresh" != "200" ]; then
           good=false; saved_only=true
           headers="HTTP/1.1 ${fresh:-000} from this deploy"
@@ -416,7 +484,10 @@ fetch_headers() {
     if [ "$FIRST_PUBLISH" != true ] && [ "$tries" -eq 1 ]; then sleep "$NS_PLAIN_FIRST"; else sleep "$NS_POLL"; fi
   done
   if [ "$saved_only" = true ]; then
-    echo "       $url answers from a copy saved earlier; this deploy itself answers HTTP ${fresh:-000} for it (#597)" >&2
+    case "$fresh" in
+      ""|000|429|5??) echo "       $url could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP ${fresh:-000}, #597)" >&2 ;;
+      *) echo "       $url answers from a copy saved earlier; this deploy itself answers HTTP $fresh for it (#597)" >&2 ;;
+    esac
   fi
   if [ "$tries" -gt 0 ]; then
     echo "  ↻ $([ "$FIRST_PUBLISH" = true ] && echo "a brand-new site" || echo "just uploaded (#762)"): $url needed $tries retr$([ "$tries" -eq 1 ] && echo y || echo ies) over $waited s ($([ "$good" = true ] && echo "then answered" || echo "never answered as wanted"))" >&2
@@ -456,7 +527,10 @@ measure_new_site_retries() {  # measure_new_site_retries <label> <base url endin
 # compile ('unsafe-eval' or 'wasm-unsafe-eval'); KaTeX's stylesheet and a
 # face must come back from the site itself, and Netlify's CSP must no longer
 # name the CDN. contracts/shared-rules.json -> codeRunnerBlocks.loading.
-check_engine() {  # check_engine <label> <site base url ending in />
+# GitHub Pages obeys no _headers, so there the page of runnable code is not
+# isolated and keeps the input box (ruled 2026-11-13); that alone is judged
+# otherwise when the third word is `github`.
+check_engine() {  # check_engine <label> <site base url ending in /> [github]
   # Each call keeps its own retry log, so a pairing leg that checks a site
   # an earlier leg already checked counts only its own retries (#740 review).
   NS_LEG=$(( ${NS_LEG:-0} + 1 ))
@@ -531,6 +605,17 @@ check_engine() {  # check_engine <label> <site base url ending in />
   # capitals with a 301 to its lower-case form - the engine folders carry
   # COEP, and a page with no runnable code carries neither
   # (contracts/shared-rules.json -> codeRunnerBlocks.isolation).
+  if [ "${3:-}" = github ]; then
+    headers=$(fetch_headers page "${base}Runner-Deploy-Check" | last_header_block)
+    code=$(printf '%s\n' "$headers" | awk 'NR==1{print $2}')
+    if [ "$code" != "200" ]; then
+      no "$1's page of runnable code answered HTTP ${code:-000}, so whether it is isolated could not be judged"
+    elif printf '%s\n' "$headers" | grep -qiE '^cross-origin-(opener|embedder)-policy:'; then
+      no "$1 sends COOP or COEP on the page of runnable code, which GitHub Pages never did, so this check's premise has moved"
+    else
+      ok "$1 sends no COOP or COEP on the page of runnable code, so it keeps the input box"
+    fi
+  else
   headers=$(fetch_headers isolated "${base}Runner-Deploy-Check" | last_header_block)
   if printf '%s\n' "$headers" | grep -qi '^cross-origin-opener-policy: same-origin' \
      && printf '%s\n' "$headers" | grep -qi '^cross-origin-embedder-policy: require-corp'; then
@@ -546,6 +631,7 @@ check_engine() {  # check_engine <label> <site base url ending in />
       no "$1 sends no COEP on static/$name, which an isolated page's worker needs"
     fi
   done
+  fi
   # The two checks for an ABSENT header pass only on a real answer (#869
   # review): a page that never came is a failure, not a pass.
   headers=$(fetch_headers page "${base}" | last_header_block)
@@ -589,8 +675,9 @@ check_engine() {  # check_engine <label> <site base url ending in />
 # On Cloudflare Pages (case-sensitive) the links stay in the build's mixed case,
 # the page carries no marker, every link answers 200 apart from those classes,
 # and one control - a mixed-case page link asked for in lower case - says what
-# Cloudflare does with an address it does not hold.
-check_page_links() {  # check_page_links <label> <site base url ending in /> <netlify|cloudflare>
+# Cloudflare does with an address it does not hold. GitHub Pages is judged as
+# Cloudflare is.
+check_page_links() {  # check_page_links <label> <site base url ending in /> <netlify|cloudflare|github>
   local said status
   # Its own retry log, counted in the Result block like check_engine's (#869).
   NS_LEG=$(( ${NS_LEG:-0} + 1 ))
@@ -612,6 +699,7 @@ plain_first = float(sys.argv[8]) if len(sys.argv) >= 9 else 10.0
 # One deadline for the whole call, as check_engine's NS_CALL_WAIT.
 call_deadline = time.time() + float(extra[4])
 own = urllib.parse.urlsplit(base).netloc.lower()
+host_name = {"netlify": "Netlify", "github": "GitHub Pages"}.get(host_kind, "Cloudflare")
 def asked_again(url, attempt, settled):
     # fetch_headers' rule (#740, #869, #762), for the fetches made here: an
     # answer that is not settled is asked again every NS_POLL s (a plain
@@ -636,18 +724,26 @@ class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 plain = urllib.request.build_opener(Stay)
-saved_only = set()
+saved_only, unjudged = set(), set()
+def says_nothing(status):
+    return status == 0 or status == 429 or status >= 500
 def ask(url):
     # A 200 is asked for once more past any saved copy, as past_saved_copies
-    # does (#597): what this deploy itself answers is what is judged.
+    # does (#597): what this deploy itself answers is what is judged. An
+    # answer that says nothing is asked for once more, at once.
     answer = ask_once(url)
     saved_only.discard(url)
+    unjudged.discard(url)
     if answer[0] == 200:
-        fresh = ask_once(url + ("&" if "?" in url else "?") + "plantoir-check=" + str(uuid.uuid4()))
+        fresh = ask_past_saved_copies(url)
+        if says_nothing(fresh[0]):
+            fresh = ask_past_saved_copies(url)
         if fresh[0] != 200:
-            saved_only.add(url)
+            (unjudged if says_nothing(fresh[0]) else saved_only).add(url)
             return fresh
     return answer
+def ask_past_saved_copies(url):
+    return ask_once(url + ("&" if "?" in url else "?") + "plantoir-check=" + str(uuid.uuid4()))
 def ask_once(url):
     try:
         response = plain.open(urllib.request.Request(url, headers={"User-Agent": "plantoir-verify-deploy"}), timeout=30)
@@ -705,6 +801,8 @@ for url, raw in sorted(links.items()):
         notes.setdefault("%2C -> ,", []).append(raw)
     elif status in (301, 302, 307, 308) and path.endswith("/") and target == path.rstrip("/"):
         notes.setdefault("a file link with a trailing slash", []).append(raw)
+    elif url in unjudged:
+        problems.append(f"{raw} could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP {status}, #597)")
     else:
         problems.append(f"{raw} -> HTTP {status}{' to ' + target if target else ''}{' from this deploy; its address answers from a copy saved earlier (#597)' if url in saved_only else ''}")
 if host_kind == "netlify":
@@ -714,16 +812,16 @@ if host_kind == "netlify":
         problems.append(f"{mixed} same-site link(s) still have a capital in their path")
 else:
     if any(marked):
-        problems.append("a Cloudflare page carries data-plantoir-paths, which only a Netlify publish adds")
+        problems.append(f"a {host_name} page carries data-plantoir-paths, which only a Netlify publish adds")
     if not mixed:
-        problems.append("no link has a capital: Cloudflare was sent the Netlify rewrite")
+        problems.append(f"no link has a capital: {host_name} was sent the Netlify rewrite")
     for url in sorted(links):
         path = urllib.parse.urlsplit(url).path
         if re.search(r"[A-Z]", path):
             status, location, _ = ask(url.replace(path, path.lower(), 1))
             control = f"{path.lower()} answers {status}{' to ' + location if location else ''}"
             if status == 200:
-                problems.append(f"Cloudflare answered 200 for {path.lower()}, so it is not case-sensitive any more and this check's premise has moved")
+                problems.append(f"{host_name} answered 200 for {path.lower()}, so it is not case-sensitive any more and this check's premise has moved")
             break
 print(f"SUMMARY {len(links)} same-site links, {answered} answered 200" + "".join(f"; {name}: {len(items)}" for name, items in sorted(notes.items())) + (f"; control: {control}" if control else ""))
 for problem in problems:
@@ -969,7 +1067,9 @@ print_rendered_result() {
 # the extra build per host the owner accepted on #799). A second deploy that
 # exited other than 0 is a failure whatever its log said, since a log can say
 # "Netlify requires 0 file(s)" and then fail (597b fix review MINOR 1).
-judge_second_deploy() {  # judge_second_deploy <label> <netlify|cloudflare> <logfile> <its exit code>
+# GitHub is sent one fresh copy each deploy and its log counts no files, so
+# there only the build is judged, once the log says the upload began.
+judge_second_deploy() {  # judge_second_deploy <label> <netlify|cloudflare|github> <logfile> <its exit code>
   local label="$1" host="$2" rc="${4:-0}" text built uploaded=""
   if [ "$rc" != 0 ]; then
     no "$label: a second deploy with nothing changed EXITED $rc, so it is not judged a pass whatever its log said"
@@ -985,6 +1085,8 @@ judge_second_deploy() {  # judge_second_deploy <label> <netlify|cloudflare> <log
     cloudflare)
       if printf '%s\n' "$text" | grep -aqE 'Uploaded 0 files'; then uploaded=none
       elif printf '%s\n' "$text" | grep -aqE 'Uploaded [0-9]+ files'; then uploaded=$(printf '%s\n' "$text" | grep -aoE 'Uploaded [0-9]+ files' | tail -1); fi ;;
+    github)
+      if printf '%s\n' "$text" | grep -aq 'Uploading the built site to GitHub'; then uploaded=uncounted; fi ;;
   esac
   if printf '%s\n' "$text" | grep -aq 'Updating Quartz baseUrl to'; then
     no "$label: a second deploy with nothing changed BUILT AGAIN for its own address, so the build had been made for another host's (#892's shape, fixed by #799: a Cloudflare course that also has a Netlify record builds for its own address)"
@@ -995,6 +1097,9 @@ judge_second_deploy() {  # judge_second_deploy <label> <netlify|cloudflare> <log
   elif [ -z "$uploaded" ]; then
     no "$label: a second deploy with nothing changed said nothing about its upload, so whether it uploaded nothing could not be judged"
     SECOND_DEPLOY_RESULTS+=("$label: NOT JUDGED - no upload line in its log")
+  elif [ "$uploaded" = uncounted ]; then
+    ok "$label: a second deploy with nothing changed built nothing (GitHub is sent one fresh copy each deploy, and counts no files)"
+    SECOND_DEPLOY_RESULTS+=("$label: built nothing (the upload is not counted)")
   elif [ "$uploaded" != none ]; then
     no "$label: a second deploy with nothing changed uploaded something ($uploaded)"
     SECOND_DEPLOY_RESULTS+=("$label: UPLOADED - $uploaded")
@@ -1029,6 +1134,12 @@ run_second_deploys() {
                   if [ "$settled" = 0 ]; then
                     measure_deploy "$label, a second deploy with nothing changed" "$WORK/again-$host.log" "$COURSE" "$SECTION" --target cloudflare --account "$CF_ACCOUNT"; rc=$?
                   fi ;;
+      github)     set_destination "github_pages" "" ""
+                  : >"$WORK/again-$host-settle.log"; : >"$WORK/again-$host.log"
+                  measure_deploy "$label, settling before the second deploy" "$WORK/again-$host-settle.log" "$COURSE" "$SECTION" --target github; settled=$?
+                  if [ "$settled" = 0 ]; then
+                    measure_deploy "$label, a second deploy with nothing changed" "$WORK/again-$host.log" "$COURSE" "$SECTION" --target github; rc=$?
+                  fi ;;
       *)          skip "$label: no second-deploy check for this host yet"; continue ;;
     esac
     if [ "$settled" != 0 ]; then
@@ -1062,7 +1173,7 @@ run_second_deploys() {
 # Known limit, older than this check: url_from_log finds only *.netlify.app
 # and *.pages.dev, so a Netlify site served only on its attached custom
 # domain is not fetched at all.
-leg_custom_domain() {  # leg_custom_domain <course_config.json> <section> <netlify|cloudflare_pages> -> the domain's host, or ""
+leg_custom_domain() {  # leg_custom_domain <course_config.json> <section> <netlify|cloudflare_pages|github_pages> -> the domain's host, or ""
   python3 -I - "$1" "$2" "$3" 2>/dev/null <<'LEGDOMAIN'
 import json, re, sys
 path, section, leg_type = sys.argv[1:4]
@@ -1215,7 +1326,7 @@ drive_launcher() {  # drive_launcher <folder> <logfile> <command words...>
   return $?
 }
 
-judge_og_image() {  # judge_og_image <label> <site address> <front page file> [<netlify|cloudflare_pages> [<course_config.json> <section>]]
+judge_og_image() {  # judge_og_image <label> <site address> <front page file> [<netlify|cloudflare_pages|github_pages> [<course_config.json> <section>]]
   local label="$1" site_host og og_host custom=""
   site_host="${2#*://}"; site_host="${site_host%%/*}"
   [ -n "${4:-}" ] && custom=$(leg_custom_domain "${5:-$CONFIG}" "${6:-$SECTION}" "$4")
@@ -1244,6 +1355,9 @@ judge_og_image() {  # judge_og_image <label> <site address> <front page file> [<
     else
       no "$label's og:image is on another host ($og_host), not the custom domain course_config.json records for this destination ($custom)"
     fi
+  elif [ "$og_host" = "$site_host" ] && [ "${4:-}" = github_pages ] && [ "${og#"${2%/}"/}" = "$og" ]; then
+    # Every website of one GitHub account shares its host.
+    no "$label's og:image is not this website's own ($og, not under $2)"
   elif [ "$og_host" = "$site_host" ]; then
     ok "$label's og:image is on its own host ($og_host)"
   elif [ "${og_host%.netlify.app}" != "$og_host" ] && [ "${site_host%.pages.dev}" != "$site_host" ]; then
@@ -1382,6 +1496,20 @@ STUB
   else
     no "only the static files moved (same front page): rc $rc, said: ${out:-nothing}"
   fi
+  st_stop
+
+  GH_POLL=1; GH_WAIT=4
+  st_start old:2 old:3
+  out=$(wait_for_github_pages "case" "$ST_URL/" "$ST_DIR/snap"); rc=$?
+  [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q "✅ case — shows this deploy's front page" \
+    && ok "GitHub Pages shows an earlier version at first: the wait holds until both pages are this deploy's (#669)" \
+    || no "GitHub Pages shows an earlier version at first: rc $rc, said: ${out:-nothing}"
+  st_stop
+  st_start old:inf old:inf
+  out=$(wait_for_github_pages "case" "$ST_URL/" "$ST_DIR/snap"); rc=$?
+  [ "$rc" -ne 0 ] && [ "$(printf '%s\n' "$out" | grep -c '❌')" -eq 1 ] && printf '%s' "$out" | grep -q "could not be checked" \
+    && ok "GitHub Pages never shows this deploy: one failure, that it could not be checked (#669)" \
+    || no "GitHub Pages never shows this deploy: rc $rc, said: ${out:-nothing}"
   st_stop
 
   printf 'spawn ./deploy.sh ADA1O 1\r\n Deploying from local build: /teaching/courses/ADA1O/.merged_output/section1/public\r\n Live URL: https://example.pages.dev\r\n' >"$ST_DIR/crlf.log"
@@ -1866,6 +1994,7 @@ STUB
   rs_run() {
     ( MEASURED=(); NS_LEG=0; RENDER_RESULTS=(); RENDER_EXPECTED=(); RENDER_BY_DESIGN=(); RENDER_ALLOWED=()
       RENDER_TARGETS=(${RS_TARGETS[@]+"${RS_TARGETS[@]}"})
+      RENDER_HOSTS=(${RS_HOSTS:-netlify cloudflare})
       RENDERED_CHECKER=(python3 -I "$ST_DIR/checker.py" "$ST_DIR/plan")
       [ -n "${RS_WHY:-}" ] && RENDER_WHY_cloudflare="$RS_WHY"
       [ -n "${RS_NODE:-}" ] && RENDERED_NODE=("$RS_NODE")
@@ -1890,6 +2019,25 @@ STUB
     ok "both hosts reached and rendered: each 'checked', both engines required of the checker, no expected failure counted against a pin of none and the cold visits measured"
   else
     no "both hosts rendered: $(printf '%s\n' "$out" | grep -E '❌|checked|Expected' | head -4) args: $(head -2 "$ST_DIR/plan/args.log")"
+  fi
+
+  plan_reset; plan_step 1 0 "${GOOD_LINES[@]}"
+  RS_HOSTS="${RENDER_HOSTS[*]}"
+  RS_TARGETS=("netlify|$PS_URL|0" "cloudflare|$PS_URL|0" "github|$PS_URL|0")
+  out=$(rs_run)
+  if ! printf '%s\n' "$out" | grep -q '❌' && printf '%s\n' "$out" | grep -q '^    GitHub Pages: checked - 41 OK' \
+     && grep -q -- "--host github" "$ST_DIR/plan/args.log"; then
+    ok "GitHub Pages is on the list and is rendered as the other two hosts are (#669)"
+  else
+    no "GitHub Pages rendered: $(printf '%s\n' "$out" | grep -E '❌|GitHub' | head -4)"
+  fi
+  RS_TARGETS=("netlify|$PS_URL|0" "cloudflare|$PS_URL|0")
+  out=$(rs_run)
+  RS_HOSTS=""
+  if printf '%s\n' "$out" | grep -q '❌ GitHub Pages: NOT REACHED'; then
+    ok "a run that never reached GitHub Pages fails by name (#669)"
+  else
+    no "GitHub Pages not reached: $(printf '%s\n' "$out" | grep GitHub | head -2)"
   fi
 
   plan_reset; plan_step 1 0 "${GOOD_LINES[@]}"
@@ -2159,6 +2307,8 @@ STUB
     "🔁 Something in this course has changed since its site was last built," " No file uploads needed (all content already present on Netlify)."
   sd_case cloudflare fail "UPLOADED - Uploaded 3 files" "a deploy that uploaded files fails, naming the count" \
     "✨ Success! Uploaded 3 files (209 already uploaded)"
+  sd_case github pass "built nothing (the upload is not counted)" "GitHub Pages reusing its build passes, its upload uncounted" \
+    " Uploading the built site to GitHub…"
   sd_case netlify fail "NOT JUDGED" "a deploy that said nothing about its upload is not a pass" \
     " Deploying to Netlify…"
   SD_RC=1 sd_case netlify fail "EXITED 1" "a second deploy that uploaded nothing and then exited 1 fails, whatever its log said" \
@@ -2425,7 +2575,7 @@ RUNNER_PAGE="$WORKING_FOLDER/courses/$COURSE/section$SECTION/Runner Deploy Check
 
 # ------------------------------------------------- a FIRST publish (#712)
 # What a first publish reads, moved aside so deploy.py asks for a surname and
-# names new sites - the same five paths as Windows' verify-deploy.ps1.
+# names new sites - the same six paths as Windows' verify-deploy.ps1.
 #
 # THE ORIGINALS ARE NEVER DELETED, only renamed to <path>.verify-deploy-hidden,
 # and the sentinel records, path by path and AFTER each step, whether that
@@ -2442,10 +2592,11 @@ FIRST_PUBLISH_STATE=(
   "$WORKING_FOLDER/courses/_secrets/profile.json"
   "$WORKING_FOLDER/courses/$COURSE/.netlify_sites/section$SECTION.json"
   "$WORKING_FOLDER/courses/$COURSE/.cloudflare_sites/section$SECTION.json"
+  "$WORKING_FOLDER/courses/$COURSE/.github_sites/section$SECTION.json"
   "$WORKING_FOLDER/courses/$COURSE/section$SECTION/.netlify_site.json"
 )
 FIRST_PUBLISH_SENTINEL="$WORKING_FOLDER/courses/.verify-deploy-first-publish.txt"
-SITES_MADE=()      # "netlify<TAB>name<TAB>site id<TAB>surname" / "cloudflare<TAB>name<TAB>account id<TAB>surname"
+SITES_MADE=()      # "netlify<TAB>name<TAB>site id<TAB>surname" / "cloudflare<TAB>name<TAB>account id<TAB>surname" / "github<TAB>name<TAB>account<TAB>surname"
 SITES_REPORT=()    # what the Result block says about each, deleted or not
 SURNAME="Testing"
 if [ "$FIRST_PUBLISH" = true ]; then
@@ -2505,6 +2656,8 @@ if not name:
     sys.exit(0)
 if "cloudflare_sites" in path:
     print("cloudflare\t" + name + "\t" + (record.get("account_id") or ""))
+elif "github_sites" in path:
+    print("github\t" + name + "\t" + (record.get("owner") or ""))
 elif "netlify" in path:
     print("netlify\t" + name + "\t" + (record.get("site_id") or record.get("id") or ""))
 PY2
@@ -2582,6 +2735,12 @@ delete_sites_made() {
       token=$(security find-generic-password -s "containerized-quartz-cloudflare" -w 2>/dev/null)
       code=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
         -X DELETE -H @- "https://api.cloudflare.com/client/v4/accounts/$id/pages/projects/$name")
+    elif [ "$kind" = github ] && [ -n "$id" ] \
+         && [ "$(printf '%s' "$id" | tr 'A-Z' 'a-z')" = "$(printf '%s' "${VERIFY_DEPLOY_GITHUB_ACCOUNT:-}" | tr 'A-Z' 'a-z')" ]; then
+      # Only ever on the test account this run names.
+      token=$(security find-generic-password -s "containerized-quartz-github" -w 2>/dev/null)
+      code=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+        -X DELETE -H @- "https://api.github.com/repos/$id/$name")
     fi
     token=""
     case "$code" in
@@ -2658,6 +2817,12 @@ else
   skip "no Cloudflare credentials — Cloudflare cases will be skipped, and the rendered check fails Cloudflare as not reached (#597)"
 fi
 CF_ACCOUNT=$(security find-generic-password -s "containerized-quartz-cloudflare-account" -w 2>/dev/null || echo "")
+GITHUB_NOT_READY=$(github_not_ready)
+if [ -z "$GITHUB_NOT_READY" ]; then
+  ok "GitHub token present, and it is the test account's"
+else
+  skip "GitHub Pages cases will be skipped, and the rendered check fails GitHub Pages as not reached (#669): $GITHUB_NOT_READY"
+fi
 
 # BEGIN first_publish_preflight
 if first_publish_anything_hidden; then
@@ -2787,7 +2952,7 @@ PY
 # minute later. That is the host propagating, not a fault, so this polls rather
 # than failing on the first try. It reports how long it waited, because a
 # propagation time that starts creeping up is worth seeing.
-check_url() {  # check_url <label> <url> <netlify|cloudflare_pages>
+check_url() {  # check_url <label> <url> <netlify|cloudflare_pages|github_pages>
   local code waited=0
   for _ in $(seq 1 40); do
     code=$(curl -s -o "$WORK/fetched.html" -w "%{http_code}" --max-time 20 "$2" 2>/dev/null)
@@ -3008,7 +3173,7 @@ grep -aq "Killed existing process on port" "$WORK/deploy-after-preview.log" \
 check_folder "folder (after a preview)" "$FOLDER_TARGET/section$SECTION"
 
 # ------------------------------------------------------ each destination alone
-hdr "Destination 1 of 3 — a folder on this Mac"
+hdr "Destination 1 of 4 — a folder on this Mac"
 rm -rf "$FOLDER_TARGET"; mkdir -p "$FOLDER_TARGET"
 set_destination "local_folder" "$FOLDER_TARGET" ""
 : >"$WORK/deploy-folder.log"
@@ -3018,7 +3183,7 @@ check_folder "folder" "$FOLDER_TARGET/section$SECTION"
 check_engine_folder "the folder" "$FOLDER_TARGET/section$SECTION"
 check_no_marker_folder "folder" "$FOLDER_TARGET/section$SECTION"
 
-hdr "Destination 2 of 3 — Netlify"
+hdr "Destination 2 of 4 — Netlify"
 if [ "$HAVE_NETLIFY" = true ]; then
   LEG_FAIL_START=$FAIL
   set_destination "netlify" "" ""
@@ -3036,7 +3201,7 @@ else
   render_target netlify "" 0 "no Netlify token in the Keychain"
 fi
 
-hdr "Destination 3 of 3 — Cloudflare Pages"
+hdr "Destination 3 of 4 — Cloudflare Pages"
 if [ "$HAVE_CLOUDFLARE" = true ]; then
   LEG_FAIL_START=$FAIL
   set_destination "cloudflare_pages" "" ""
@@ -3056,6 +3221,37 @@ else
   skip "Cloudflare (no credentials)"
   render_target cloudflare "" 0 "no Cloudflare token or account ID in the Keychain"
 fi
+
+# BEGIN github_leg
+hdr "Destination 4 of 4 — GitHub Pages"
+if [ -z "$GITHUB_NOT_READY" ]; then
+  LEG_FAIL_START=$FAIL
+  GH_SHOWN=""   # the address, once it shows this deploy
+  GH_WHY="its publish printed no address"
+  set_destination "github_pages" "" ""
+  : >"$WORK/deploy-github.log"
+  measure_deploy "GitHub Pages, first publish with the engine" "$WORK/deploy-github.log" "$COURSE" "$SECTION" --target github \
+    && ok "publish to GitHub Pages exited 0" || no "publish to GitHub Pages failed"
+  snapshot_cloudflare_upload "GitHub Pages" "$WORK/deploy-github.log" "$WORK/github-alone"; GH_SNAPPED=$?
+  GH_URL=$(github_url_from_log "$WORK/deploy-github.log")
+  if [ -z "$GH_URL" ]; then
+    no "no GitHub Pages address in the output"
+  elif [ "$GH_SNAPPED" -ne 0 ]; then
+    GH_WHY="could not be checked: what it should show is unknown"
+  elif wait_for_github_pages "GitHub Pages" "$GH_URL" "$WORK/github-alone"; then
+    GH_SHOWN="$GH_URL"
+    check_url "GitHub Pages" "$GH_URL" github_pages
+    check_engine "GitHub Pages" "$GH_URL" github
+    check_page_links "GitHub Pages" "$GH_URL" github
+  else
+    GH_WHY="could not be checked: it did not show this deploy's pages within $GH_WAIT s"
+  fi
+  render_target github "$GH_SHOWN" "$LEG_FAIL_START" "$GH_WHY"
+else
+  skip "GitHub Pages ($GITHUB_NOT_READY)"
+  render_target github "" 0 "$GITHUB_NOT_READY"
+fi
+# END github_leg
 
 # ------------------------------------- rendered in two browsers, per host (#597)
 # Right after the destinations, while each host still serves this run's own
@@ -3590,7 +3786,7 @@ d["kept_for_reference"] = True
 p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 PY
 rm -rf "$FOLDER_TARGET"; mkdir -p "$FOLDER_TARGET"
-for _case in "--to-folder $FOLDER_TARGET" "--target netlify" "--target cloudflare"; do
+for _case in "--to-folder $FOLDER_TARGET" "--target netlify" "--target cloudflare" "--target github"; do
   : >"$WORK/deploy-reference.log"
   run_deploy "$WORK/deploy-reference.log" "$COURSE" "$SECTION" $_case
   _rc=$?
@@ -3644,7 +3840,7 @@ fi
 echo
 if [ "$FIRST_PUBLISH" = true ]; then
   echo "  A FIRST publish, as surname '$SURNAME'. The sites it made:"
-  [ "${#SITES_REPORT[@]}" -gt 0 ] || echo "    none recorded (no publish to Netlify or Cloudflare wrote a record)"
+  [ "${#SITES_REPORT[@]}" -gt 0 ] || echo "    none recorded (no publish to Netlify, Cloudflare or GitHub Pages wrote a record)"
   for line in ${SITES_REPORT[@]+"${SITES_REPORT[@]}"}; do echo "    $line"; done
   SITES_REPORT=()
   echo "    Folder:     $FOLDER_TARGET"
@@ -3652,6 +3848,7 @@ else
   echo "  Sites this published to (the section's own; delete them when you are done with the folder):"
   [ -n "${NETLIFY_URL:-}${N_URL:-}" ] && echo "    Netlify:    ${NETLIFY_URL:-$N_URL}"
   [ -n "${CF_URL:-}${C_URL:-}" ]      && echo "    Cloudflare: ${CF_URL:-$C_URL}"
+  [ -n "${GH_URL:-}" ] && echo "    GitHub:     $GH_URL"
   echo "    Folder:     $FOLDER_TARGET"
 fi
 echo "  Logs: $WORK"
