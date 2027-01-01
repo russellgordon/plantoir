@@ -358,7 +358,7 @@ public class SectionProblemsContractTests
         var parts = rules["sectionProblems"]!["problemParts"]!;
         var all = new List<(string Kind, JsonObject Words)>();
         foreach (var (kind, entry) in parts["kinds"]!.AsObject())
-            foreach (string table in new[] { "rows", "plotRows" })
+            foreach (string table in new[] { "rows", "plotRows", "rowsWhenNothingWasSaid", "rowsWhenNotKnown" })
                 foreach (var (_, words) in entry![table]?.AsObject() ?? new JsonObject())
                     foreach (var one in words is JsonArray several ? several.AsEnumerable() : new[] { words })
                         all.Add((kind, one!.AsObject()));
