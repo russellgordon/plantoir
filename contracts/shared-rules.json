@@ -37515,6 +37515,7 @@
       "mustSay": {
         "rule": "#758 (2026-11-12). The sentences a skill must keep saying, as data both suites read: each key is a skill folder under support/agent_guidance/skills (or, for a skill named in held.skills, under held.place, where it is kept and not written), and each value the phrases its SKILL.md must contain, as written into BOTH homes (.claude/skills and .agents/skills) by AgentGuidance.write. A phrase is matched after the file is read as UTF-8 and, in the phrase and in the file alike, every run of white space (a line break included) is folded to one space, so re-wrapping a paragraph never breaks a pin; a phrase inside a callout or quote also matches when the file is folded with the `>` markers that begin each of its lines dropped as well (a line break, then white space and `>` marks, becomes one space), so a sentence wrapped inside `> ` lines is found too. Either form matching is a match. A phrase is a sentence or part of one, never a whole section, and it pins a RULE, not a heading. Every phrase was absent from the skill it pins before the piece that added it (a phrase already present proves nothing), and every key must name a skill folder that exists, so a misspelled key fails rather than passing on nothing. A held skill's pins are checked against its folder in held.place by its own Python tests, and the written-homes walk checks that it is NOT written. This is the registry for every skill, not only printing's: it sits under printablePages.agentGuidance because that is where the guidance root (rootFiles, folders, source) lives, and later pieces add their skills' phrases here rather than typing literal checks into each platform's test.",
         "plantoir-page-authoring": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "**Every text block on a page wraps, unless its meaning depends on characters lining up.**",
           "Never a bare `text`: an unwrapped block is always deliberate.",
           "**Anything students copy goes in a text block.**",
@@ -37532,7 +37533,17 @@
           "with its answers opened, in light and in dark appearance",
           "**Never link to, show or print a quiz's or test's solutions on a page**"
         ],
+        "plantoir-math-graphs": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
+        "plantoir-runnable-code": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
+        "plantoir-quizzes": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
         "plantoir-printing": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "A text block prints wrapped whether or not it says `wrap`.",
           "say plainly that students who press Print will get the answers",
           "is never what the button offers",
@@ -37606,6 +37617,7 @@
           "does not check either download"
         ],
         "plantoir-app-recordings": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "and wait for the teacher's go-ahead",
           "Never record from a student's repository",
           "Capture the window itself, never a region of the screen",
