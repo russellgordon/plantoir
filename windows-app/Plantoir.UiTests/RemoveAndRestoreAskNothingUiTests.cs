@@ -108,15 +108,29 @@ public class RemoveAndRestoreAskNothingUiTests
 
     private const string Band = "turnedOffDeployNotice";
 
-    private static int Schtasks(params string[] arguments)
+    private static int Schtasks(params string[] arguments) => AskSchtasks(arguments).ExitCode;
+
+    private static (int ExitCode, string Said) AskSchtasks(params string[] arguments)
     {
         var start = new ProcessStartInfo("schtasks.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
         using var run = Process.Start(start)!;
-        run.StandardOutput.ReadToEnd();
-        run.StandardError.ReadToEnd();
+        string said = run.StandardOutput.ReadToEnd();
+        said += run.StandardError.ReadToEnd();
         run.WaitForExit();
-        return run.ExitCode;
+        return (run.ExitCode, said);
+    }
+
+    /// <summary>
+    /// For a failure's words: whether Task Scheduler still holds the deploy. From
+    /// the whole list, as the app asks for it: asked for one task, a query that
+    /// fails does not say whether the task has gone or could not be read.
+    /// </summary>
+    private static string HowTheDeployStands(string task)
+    {
+        var (exitCode, said) = AskSchtasks("/Query", "/FO", "CSV", "/NH");
+        if (exitCode != 0) return $"Task Scheduler's list COULD NOT BE READ (exit code {exitCode}: {said.Trim()})";
+        return said.Contains(task, StringComparison.Ordinal) ? "Task Scheduler STILL HOLDS the deploy" : "Task Scheduler no longer holds the deploy";
     }
 
     /// <summary>A deploy of Section 2 set for a year from now, as Task Scheduler and the app's own files hold one; its task's name.</summary>
@@ -195,8 +209,7 @@ public class RemoveAndRestoreAskNothingUiTests
             Press(app, VirtualKeyShort.DELETE);
             Assert.True(Gone(app, Section), "Delete left Section 2 there");
             if (!Shows(app.Window, true))
-                Assert.Fail("the removal showed no band, and Task Scheduler " + (Schtasks("/Query", "/TN", task) == 0 ? "STILL HOLDS the deploy" : "no longer holds the deploy")
-                            + "." + MenuBar.TrailNewestFirst(app));
+                Assert.Fail($"the removal showed no band. {HowTheDeployStands(task)}.{MenuBar.TrailNewestFirst(app)}");
             Assert.NotEqual(0, Schtasks("/Query", "/TN", task));
 
             ChooseOnceItIsLit(app, "editUndo");
