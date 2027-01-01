@@ -12,8 +12,8 @@ shows `.html`. Reads contracts/shared-rules.json -> folderPageAddresses.
         ends with a slash. Nothing else is tried.
 """
 import hashlib
-import html
 import json
+import launcher_test_trail  # noqa: F401  a launcher is only read here, never run
 import os
 import re
 import shutil

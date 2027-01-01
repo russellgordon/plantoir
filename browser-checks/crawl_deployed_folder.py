@@ -6,14 +6,15 @@ The aim the plan review set (M6, M7): every link the build writes resolves
 here. Cloudflare's redirect codes are not the test; this crawl is.
 
     crawl_deployed_folder.py --app <Plantoir.app> <folder>
-    crawl_deployed_folder.py --plain-server <folder>     # the must-fail
+    crawl_deployed_folder.py --plain-server <folder>     # as a plain web host
     crawl_deployed_folder.py --url <address> <folder>    # a server already running
 
 --app starts `<app>/Contents/MacOS/Plantoir --serve-deployed-folder <folder>`
 and FAILS (exit 2) when the bundle is not there: a check that was asked to
 run and could not is a failure, never a skip. --plain-server serves the same
-folder with `python3 -m http.server`, which adds no `.html`, and is expected
-to FAIL at the first page link: that is the proof this crawl can fail.
+folder with `python3 -m http.server`, which adds no `.html`. A deployed folder
+passes there too (#849); a site as built (`public/`) FAILS at the first page
+link, and that is the proof this crawl can fail.
 --url crawls a server that is ALREADY serving <folder> at <address>
 (http://127.0.0.1:<port>/) and starts nothing: how Windows measures its own
 server (#889), which has no --serve-deployed-folder; nothing is stopped at

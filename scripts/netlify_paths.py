@@ -8,7 +8,7 @@ same path in lower case (measured 2026-10-23: `/Concepts/Functions` ->
 styles, scripts, data - in any case with a 200. Quartz writes every page link
 with the page's own capitals, so every click on a Netlify site paid one
 redirect before the page came back. Cloudflare Pages is case-sensitive, and a
-folder publish and the preview serve the files as they are named, so nothing
+folder deploy (folder_site.py) and the preview keep the capitals, so nothing
 there changes.
 
 So, for Netlify ONLY, and in memory as the files are hashed and uploaded
@@ -18,7 +18,7 @@ lower-cased, ASCII letters only, and the page is marked with
 router (build_site.py -> PLANTOIR-SERVED-CASE) to ask for the lower-case
 address too when it builds a link itself (the explorer, search, the graph).
 `public/` is never written: a Cloudflare destination in the same publish, a
-folder publish and the preview see the bytes the build made.
+folder deploy's own form and the preview see the bytes the build made.
 
 What is rewritten, and nothing else (contracts/shared-rules.json ->
 netlifyPageAddresses):

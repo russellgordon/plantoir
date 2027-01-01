@@ -926,6 +926,16 @@ else
   cat /tmp/verify_isolation_headers_test.log
 fi
 
+# A folder deploy's links name real files (#849): each page is its folder's
+# index page, every address in a page and every address the site's scripts make
+# is written from there, and public/ is never touched. Stdlib only.
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_folder_site.py)") >/tmp/verify_folder_site_test.log 2>&1; then
+  pass "a folder deploy's links: every folderPageAddresses case, each link names a file, the built site is untouched, and a script that finds the site's root another way stops the build (#849)"
+else
+  fail "a folder deploy's links: the folderPageAddresses rule does not hold (scripts/test_folder_site.py, #849)"
+  cat /tmp/verify_folder_site_test.log
+fi
+
 # Page addresses on Netlify (#628): a Netlify publish lower-cases the path of
 # each same-site link in memory (never public/), leaving references, %-escapes,
 # the query, the fragment, data-slug, <guid> and every script alone; the bytes
@@ -6544,6 +6554,17 @@ else
   fail "live input: the built pages are not isolated as codeRunnerBlocks.isolation says (#583)"
 fi
 
+# ---- 6j, continued: a folder deploy's links (#849), over the built site ----
+# The folder form of the REAL built site, made again in a temporary folder:
+# every link, and every address the scripts make (run by node), is looked up on
+# the disk as a host with no settings looks. The built site must fail it.
+if (cd scripts && python3 "$(ran_by_name test_folder_site.py)" --site "../$SITE_PUBLIC") >/tmp/verify_folder_site_site.log 2>&1; then
+  pass "a folder deploy's links name real files on any web host: $(tail -1 /tmp/verify_folder_site_site.log) (#849)"
+else
+  fail "a folder deploy of the built site has a link that names no file, or an address that shows .html (#849)"
+  cat /tmp/verify_folder_site_site.log
+fi
+
 # ---- 6j, continued: page addresses on Netlify (#628), as the build left them ----
 # The REAL built site, transformed as a Netlify publish would send it: every
 # page keeps its inline scripts' hashes, changes nothing on a second pass,
@@ -8969,7 +8990,23 @@ fi
 # an application or take the front (3 of 3, check_headless_modes.py). What
 # took the teacher's key window that day is unknown, so still never set
 # PLANTOIR_APP while the teacher is at the keyboard.
-# against python3 -m http.server, which adds no .html.
+#
+# #849: first, from a server that adds no .html, as a plain web host is: the
+# deployed folder must answer every link there too. The site as built, from the
+# same server, must not: that is the proof the crawl can fail.
+if python3 -I browser-checks/crawl_deployed_folder.py --plain-server "$TC_OUT/section1" \
+     >/tmp/verify_deployed_folder_plain.log 2>&1; then
+  pass "the deployed folder, on a web server with no settings, answers every link it writes: $(head -1 /tmp/verify_deployed_folder_plain.log) (#849)"
+else
+  fail "the deployed folder, on a web server with no settings, did not answer every link (#849)"
+  head -12 /tmp/verify_deployed_folder_plain.log
+fi
+if python3 -I browser-checks/crawl_deployed_folder.py --plain-server "$TC_SECTION/public" \
+     >/tmp/verify_deployed_folder_mustfail.log 2>&1; then
+  fail "the crawl's must-fail passed: the site as built answered every link from a server that adds no .html, so the crawl proves nothing (#850)"
+else
+  pass "and the crawl's must-fail failed as it should: $(head -1 /tmp/verify_deployed_folder_mustfail.log) for the site as built (#850)"
+fi
 if [[ -n "${PLANTOIR_APP:-}" ]]; then
   if python3 -I browser-checks/crawl_deployed_folder.py --app "$PLANTOIR_APP" "$TC_OUT/section1" \
        >/tmp/verify_deployed_folder_crawl.log 2>&1; then
@@ -8977,12 +9014,6 @@ if [[ -n "${PLANTOIR_APP:-}" ]]; then
   else
     fail "the deployed folder, served by the app, did not answer every link (#850)"
     head -12 /tmp/verify_deployed_folder_crawl.log
-  fi
-  if python3 -I browser-checks/crawl_deployed_folder.py --plain-server "$TC_OUT/section1" \
-       >/tmp/verify_deployed_folder_plain.log 2>&1; then
-    fail "the crawl's must-fail passed: a server that adds no .html answered every link, so the crawl proves nothing (#850)"
-  else
-    pass "and the crawl's must-fail failed as it should: $(head -1 /tmp/verify_deployed_folder_plain.log) from a server that adds no .html (#850)"
   fi
 else
   skip "SKIPPED, NOT A PASS: the deployed folder crawl through the app did not run, because PLANTOIR_APP is not set. Run again with PLANTOIR_APP=<the Plantoir.app built from this tree> (#850)"

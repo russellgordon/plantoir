@@ -11,8 +11,9 @@ namespace Plantoir.Tests;
 /// page of a real built site through THIS app's server, started in-process,
 /// with its <c>--url</c> mode; then the same folder through
 /// <c>python -m http.server</c>, which must FAIL (the proof the crawl can).
-/// Skipped unless <c>PLANTOIR_CRAWL_FOLDER</c> names a built section folder
-/// (one holding <c>index.html</c>); <c>PLANTOIR_CRAWL_PYTHON</c> names the
+/// Skipped unless <c>PLANTOIR_CRAWL_FOLDER</c> names a section's site as built
+/// (its <c>public</c>, not a deployed folder, which answers every link from a
+/// plain server too, #849); <c>PLANTOIR_CRAWL_PYTHON</c> names the
 /// Python, else <c>python</c> on PATH. The numbers it prints are recorded in
 /// <c>documentation/12-windows-app.md</c>.
 /// </summary>
