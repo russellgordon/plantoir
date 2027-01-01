@@ -131,16 +131,20 @@ function readPrintSettings(): PrintSettings | null {
   }
 }
 
-// The page box and its four corners for ⌘P, and the faces the page prints in
-// (#499). The browser's own Print reads this from the page (Chrome and Edge
-// print margin boxes; Safari and Firefox do not); the handout writes its own
+// The page box and its four corners for ⌘P (#499). The browser's own Print
+// reads this from the page (Chrome and Edge print margin boxes; Safari and
+// Firefox do not); the handout writes its own
 // from the same rules (printRules.pageBoxRules) with the paper's size and
 // each page's labels. No size here: ⌘P's own dialog decides portrait or
 // landscape (printablePages.paper).
-export function pageRules(corners: Corners, words: Record<string, string>, title: string, root: string): string {
+// The faces a page with the Print menu prints in (#499) are not declared here:
+// this sheet names paper, so the browser reads it again as a print begins, and
+// drops and fetches anew any face declared in it. The page's script adds them
+// (#577). A page that hands out its own PDF (`ownPdf`) has them declared, since
+// the site may not carry their files.
+export function pageRules(corners: Corners, words: Record<string, string>, title: string, root: string, ownPdf: boolean): string {
   return (
-    fontFaceRules(root) +
-    "\n" +
+    (ownPdf ? fontFaceRules(root) + "\n" : "") +
     pageBoxRules(null, {
       topLeft: cssPlainString(corners.topLeft),
       topRight: cssString(corners.topRight),
@@ -266,7 +270,7 @@ export default ((inner: QuartzComponent) => {
         {printable && (
           <style
             id="plantoir-print-page"
-            dangerouslySetInnerHTML={{ __html: pageRules(settings.corners, words, title, root + "/") }}
+            dangerouslySetInnerHTML={{ __html: pageRules(settings.corners, words, title, root + "/", pdf !== null) }}
           />
         )}
       </div>

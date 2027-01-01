@@ -936,6 +936,45 @@ that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
 backgrounds dropped) — before and after.
 
+**The faces are fetched before a print asks for them (#577).** They were
+declared with `font-display: block` in the page's own print sheet and first
+fetched when the print styles came on. Under `block` a word has no ink until its
+face is here, and a browser WINDOW prints without waiting, where a headless
+browser waits: in Edge on Windows the first print was blank but for a formula.
+A second print was no better off, because the sheet names paper: Chrome reads it
+again as a print begins and drops every face declared in it. Now a page with the
+Print menu fetches the six files once the screen has what it needs (next point)
+(`print.inline.ts` → `addPaperFaces`) and adds each `FontFace` once its bytes are
+here, so the faces outlive the change of styles. A print before they come is set
+in the next family of each list (Georgia, Helvetica or Arial, Menlo): every word is
+there, but lines are of other lengths, so a page may end at another word.
+- **Not before the diagram engine:** asked for as the page was read, they shared a
+  slow line with it, low priority or not, and at 1.6 Mbit/s the screen's diagram
+  was drawn at 20.5 s where it had been 17.3 s. So a page opened by its address
+  waits for its `load`. That event comes for the first page only: after a link
+  inside the site (`nav`, in the same document) the faces wait for the `load` or
+  `error` of the engine's own script tag, or for nothing when the engine is here
+  already or the page has no diagram. The tag is there by then because the
+  diagrams' inline module comes before `postscript.js` in every page, so its `nav`
+  listener runs first.
+- **Not by `document.fonts.load`:** Mermaid waits for `document.fonts.ready` before
+  it draws, so it waited for paper's faces.
+- **The price:** the six files, 631,940 bytes, once for each full load of a printable
+  page, printed or not; the browser's cache answers the next.
+- **A page that hands out its own PDF** declares them in its print sheet still, since
+  the site may not carry them, now with `swap`. By the reading above the browser
+  drops them at each print, so from a window ⌘P on such a page is expected in the
+  next family every time, even where the site carries the files (not seen in a
+  window). Its words are never blank, and it has a PDF to print.
+
+The rendered rows `handout words` (by its address) and `handout words by link`
+check when the files are asked for, hold them back and look for ink; the window's own print was looked at by hand on the PC.
+
+From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
+light words for white paper first, so the words came out a pale grey, and those on
+a flowchart's arrows grey on black: the drawing is printed
+`print-color-adjust: exact`, with the `-webkit-` name older Chromes know (#577).
+
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
 of the code font, left of its middle, in Chrome and WebKit, with the image's
@@ -5271,7 +5310,9 @@ on: mermaid (drawn, and drawn again after the site's own dark-mode button),
 diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
-page and a dark one),
+page and a dark one), handout words (#577: the faces of a printable page are there
+as a print begins, and every word has ink before they come), handout words by link
+(the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an
