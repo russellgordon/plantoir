@@ -506,7 +506,7 @@ final class SectionProblemsTests: XCTestCase {
             XCTAssertEqual(explained.place, "Unit 1/Day 1, line 9", name)
             XCTAssertEqual(explained.paragraphs, paragraphs, name)
             let when: Date = try XCTUnwrap(SectionProblemsRecord.date("2026-11-01T13:00:00Z"))
-            XCTAssertEqual(explained.lastFound, "Last found " + table.dateText(when), name)
+            XCTAssertEqual(explained.lastFound, "Last found " + ProblemsTableView.dateText(when), name)
         }
     }
 

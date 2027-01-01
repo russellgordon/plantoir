@@ -52,6 +52,17 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
 /// `DetailTabs`).
 struct ProblemsTableView: View {
 
+    // MARK: - Types
+
+    /// The least each pane is drawn at.
+    struct PaneHeights: Equatable {
+
+        // MARK: - Stored properties
+
+        let list: CGFloat
+        let explanation: CGFloat
+    }
+
     // MARK: - Stored properties
 
     let course: Course
@@ -134,7 +145,7 @@ struct ProblemsTableView: View {
         let chosen: String? = ProblemsTableView.rowToChoose(wanted: chosenID, before: nil, listed: listedIDs)
         for tableRow in tableRows where tableRow.id == chosen {
             return ProblemExplanation(
-                of: tableRow.row, page: tableRow.page, lastSeen: dateText(tableRow.row.lastSeen ?? .distantPast)
+                of: tableRow.row, page: tableRow.page, lastSeen: ProblemsTableView.dateText(tableRow.row.lastSeen ?? .distantPast)
             )
         }
         return nil
@@ -151,15 +162,21 @@ struct ProblemsTableView: View {
             // HIG, Split views: "A split view includes dividers between
             // panes that can support dragging to resize them", and "Set
             // reasonable defaults for minimum and maximum pane sizes."
-            VSplitView {
-                list
-                    .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity)
-                    .layoutPriority(1)
-                // The list has the height to spare; the explanation opens at its
-                // least, which holds an ordinary problem whole.
-                explanationPane
-                    .frame(maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
+            // The two panes share the height there is, so they never ask for
+            // more than the tab has and push the tab bar out of sight.
+            GeometryReader { room in
+                let least: PaneHeights = ProblemsTableView.leastHeights(in: room.size.height)
+                VSplitView {
+                    list
+                        .frame(maxWidth: .infinity, minHeight: least.list, maxHeight: .infinity)
+                        .layoutPriority(1)
+                    // The list has the height to spare; the explanation opens at
+                    // its least, which holds an ordinary problem whole.
+                    explanationPane
+                        .frame(maxWidth: .infinity, minHeight: least.explanation, maxHeight: .infinity)
+                }
             }
+            .background(KeepsTheKeyLoopWhole())
             .background(CopiesWhileShown(text: explanation?.copied))
             if showsFixButtons {
                 fixButtons
@@ -212,7 +229,10 @@ struct ProblemsTableView: View {
         .alertLook(.fixWithCannotStart)
     }
 
-    /// The problems, one in a row.
+    /// The problems, one in a row. The columns open at their least, which fits
+    /// the smallest window, and share out the room a wider one has. HIG, Lists and
+    /// tables: "When a table is narrow [...] you want content to remain
+    /// recognizable and easy to read."
     var list: some View {
         Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
             TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
@@ -222,17 +242,18 @@ struct ProblemsTableView: View {
             }
             .width(54)
             TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
-                .width(min: 110, ideal: 150)
+                .width(min: 70, ideal: 70, max: 150)
             TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
-                .width(min: 110, ideal: 160)
+                .width(min: 70, ideal: 70)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
-            .width(min: 180, ideal: 260)
+            .width(min: 110, ideal: 110)
             TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
-                Text(dateText(tableRow.firstFound))
+                Text(ProblemsTableView.dateText(tableRow.firstFound))
             }
-            .width(min: 90, ideal: 165)
+            // Wide enough for the longest date, which says nothing when cut.
+            .width(ProblemsTableView.dateColumnWidth)
         }
         .accessibilityIdentifier("problemsTable")
     }
@@ -266,6 +287,31 @@ struct ProblemsTableView: View {
     }
 
     // MARK: - Functions
+
+    /// The list at 130 points and the explanation at 180, or less of each
+    /// where the tab has not that much height.
+    static func leastHeights(in height: CGFloat) -> PaneHeights {
+        let list: CGFloat = max(0, min(130, height / 2))
+        let explanation: CGFloat = max(0, min(180, height - list - 1))
+        return PaneHeights(list: list, explanation: explanation)
+    }
+
+    /// As wide as the longest date of a year in the teacher's own format.
+    static let dateColumnWidth: CGFloat = {
+        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        var widest: CGFloat = 0
+        for month in 1...12 {
+            for hour in [10, 22] {
+                let parts: DateComponents = DateComponents(year: 2026, month: month, day: 28, hour: hour, minute: 48)
+                guard let date = Calendar.current.date(from: parts) else {
+                    continue
+                }
+                widest = max(widest, (dateText(date) as NSString).size(withAttributes: [.font: font]).width)
+            }
+        }
+        // A cell keeps a few points clear at each side of its words.
+        return widest.rounded(.up) + 8
+    }()
 
     /// Which row is chosen: the one wanted, else the one chosen before, else
     /// the first, so that one always is while the list has any.
@@ -401,7 +447,7 @@ struct ProblemsTableView: View {
         )
     }
 
-    func dateText(_ date: Date) -> String {
+    static func dateText(_ date: Date) -> String {
         if date == .distantPast {
             return ""
         }
