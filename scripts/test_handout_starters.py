@@ -601,6 +601,21 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
         for words in ("denominator", "Stuck:", "Teacher Set"):
             self.assertIn(words, teacher)
 
+    def test_a_sheet_of_six_sets_its_backs_in_mirrored_order_too(self):
+        source = (self.folder / "Task Cards.tex").read_text(encoding="utf-8")
+        six = source.replace("\n\\widesheet{1}{2}{3}{4}{5}", "\n\\cardsheet{2}{3}{4}{5}{2}{none}", 1)
+        self.assertNotEqual(six, source)
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            (folder / "Six.tex").write_text(six, encoding="utf-8")
+            code, log = compile_tex(folder, "Six.tex")
+            self.assertEqual(code, 0, log[:1500])
+            backs = pdf_text(folder / "Six.pdf").split("\f")[1]
+            labels = re.findall(r"(\d)(?: \(extension\))? — answer", backs)
+            self.assertEqual(labels, ["3", "2", "5", "4", "2"])
+            last = [line for line in backs.splitlines() if "2 — answer" in line][-1]
+            self.assertGreater(last.index("2 — answer"), 30, "the back of a card on the left is on the right")
+
     def test_a_card_that_holds_too_much_stops_the_page(self):
         source = (self.folder / "Task Cards.tex").read_text(encoding="utf-8")
         full = source.replace("  Look at your five cards.", "  Look at your five cards. " * 40, 1)
