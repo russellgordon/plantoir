@@ -231,14 +231,9 @@ nonisolated enum PlantoirTip: String, CaseIterable, Sendable {
 
     /// The issue whose feature this tip is about and which is not finished,
     /// or nil. Until its feature and its Help page are both there, its place
-    /// is never ready, so it never comes.
+    /// is never ready, so it never comes. No tip waits today.
     var waitsFor: String? {
-        switch self {
-        case .writeMusicStudentsCanHear:
-            return "#679"
-        default:
-            return nil
-        }
+        return nil
     }
 
     /// Every tip that waits for its feature.

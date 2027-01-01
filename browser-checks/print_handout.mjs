@@ -603,11 +603,12 @@ async function connect(chunk) {
         }
       }
       if (mode !== "questionsOnly") {
-        // Counted, not typed (ruling 325): the self-check after Question 2 is 3,
-        // so Question 3 prints as 4 and Question 5 as 6.
-        for (const number of ["2.", "3.", "4.", "6.", "a)", "b)"]) {
+        // As typed (ruling 342): the self-check after Question 2 has no number,
+        // and Question 5 is 5.
+        for (const number of ["2.", "3.", "5.", "a)", "b)"]) {
           if (!printed.numbers.includes(number)) here.push(`the answers have no ${number}`)
         }
+        if (printed.numbers.includes("6.")) here.push("the answers have a 6., which nobody typed")
       }
       const file = join(keep || work, `${mode}-${paper}.pdf`)
       await toPdf(printed.html, file)

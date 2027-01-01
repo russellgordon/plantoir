@@ -375,9 +375,11 @@ publishing.
 
 A printed page shows each quiz as its question with empty circles or boxes
 for the choices and lines for blanks. On a printable page the Print button
-also numbers each quiz with the page's other questions and letters its
-choices, and the answer key gives the answer with the explanation under it,
-without the explanation's title.
+also letters its choices. Plantoir adds no number: a quiz has one only when
+the teacher types it, in a heading such as `### Question 3` straight above the
+quiz. The answer key gives the answer under that number, or under the
+question's first line when it has none, then the explanation, without the
+explanation's title.
 Anyone who can open the page can print that key, students included, so say
 so when a teacher asks for a printable page with a quiz. The
 `plantoir-printing` skill says more about printable pages.

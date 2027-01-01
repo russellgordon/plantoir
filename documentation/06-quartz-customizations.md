@@ -732,9 +732,10 @@ answer toggles the same class; plan finding C). On Print:
    and #455 register in).
 3. Clone the title and article; the page's Curriculum connection is taken
    out of the copy first, in every mode (#498, below in F4). The questions
-   are numbered in page order (`printablePages.questionItems`, F8); answers
+   keep the numbers typed in them (`printablePages.questionItems`, F8); answers
    are lifted, with their place (`answerPlace`: "7.", "3. a)",
-   "Practice · 3.", the nearest heading, else "Answer n"), into an answer key
+   "Practice · 3.", the first line of a question with no number, the nearest
+   heading, else "Answer n"), into an answer key
    headed "Title — Answers" on a fresh page — their bodies only, never the
    callout around them, the parts of one question gathered under its number
    in columns; question headings and question callouts become numbered items,
@@ -1064,9 +1065,9 @@ director's rulings 499-1 to 499-6 set the target: his LaTeX handouts
 `completeness`, `labels`, `modes.menu`).** Letter paper, 0.75 in margins and
 0.9 in at the bottom; Latin Modern Roman 10.95 pt, the title in LM Sans bold
 17.28 pt, section headings 12 pt, the page's `description` as a grey
-subtitle; questions numbered "1." in a 2.2 em margin (counted in page order,
-whatever is typed: `### Question n` headings, self-check quizzes and
-`question` callouts), an ordered list inside a question
+subtitle; the number typed in a `### Question n` heading, "3.", in a 2.2 em
+margin (ruling 342: Plantoir adds none, so a self-check quiz or a `question`
+callout has one only straight under such a heading), an ordered list inside a question
 lettered a), b), c) in 3, 2 or 1 columns by length (a formula's characters
 count 1.5 — counted plainly, question 4's parts were squeezed into three
 columns and wrapped); answers in a key headed "Title — Answers" with the
@@ -1149,8 +1150,9 @@ three lines (sized by digits, `nowrap`); the corners sat at the paper's edge
   631,940 bytes) would change the files, which the GUST Font License asks be
   renamed when changed.
 - Numbering an untitled `question` callout after the HIGHEST number so far —
-  page order is what the reader sees. Since ruling 325 every question is
-  counted in page order and a typed number is never read, so no two share one.
+  page order is what the reader sees. Since ruling 342 it has no number.
+- Counting every question 1, 2, 3 in page order (ruling 325, never shipped) —
+  paper then showed numbers other than the ones in the teacher's page.
 
 **Safari, measured after the review (Safari 26.6, the scratch site, Safari driven
 on the Mac with `print()` intercepted, then once with the real
@@ -2852,7 +2854,7 @@ and `![[Quiz Source]]`'s quiz 1) the two have distinct ids, labels and
 radio groups, and the transcluded one is scored as `Quiz-Source#1`. So it is
 interactive, not the not-ready fallback the ruling allowed.
 
-### J5. On paper (rulings Q8, 313.7 to 313.9, and 325)
+### J5. On paper (rulings Q8, 313.7 to 313.9, 325, 342 and 343)
 
 **⌘P, and a page that is not printable:** a quiz prints as its question.
 Buttons, feedback, score, answer, explanation, marks and the not-ready line
@@ -2860,9 +2862,10 @@ are hidden; native boxes hidden and an empty ○ (one answer) or □ (select all
 drawn; a blank an empty line.
 
 **A printable page's handout (#511; contract: `printablePages.quizzes`).** A
-quiz is a numbered question like the page's others, its choices lettered
-after the box (`○ a)`), and the key has its answer and then its explanation
-under the same number. `print.inline.ts`, in `buildHandout`:
+quiz is a question like the page's others, its choices lettered after the box
+(`○ a)`), and the key has its answer and then its explanation, under the
+number typed in the heading straight above the quiz, or under the quiz's first
+line when it has none. `print.inline.ts`, in `buildHandout`:
 
 - `quizzesOnPaper` runs first, on the copy: it takes each quiz's key out (the
   right choices from `data-quiz`, lettered by `printRules.keyLetters`; the
@@ -2870,17 +2873,25 @@ under the same number. `print.inline.ts`, in `buildHandout`:
   then removes what a quiz holds back, sorts the choices back to Markdown
   order, letters them and draws the empty boxes. Before the numbering, so a
   heading inside an explanation is never a question of the page's.
-- `numberQuestions` counts every question in page order, 1, 2, 3, and never
-  reads the number typed in a heading (ruling 325), so the `### Question 2`
-  after a quiz prints as 3. Its folded answer follows it: `answerPlace` is
-  given the number the heading PRINTS with (`printedNumber`), or an open
-  `question` callout's own number when that is what the answer comes after or
-  sits inside (`nearestAbove`). Until then a
-  heading kept its typed number, and that page printed 1, 2, 2 in the
-  questions and in the key. A quiz with nothing between it and a
-  `### Question 3` heading is that heading's own question and shares its
-  number (`straightUnder`); one after other words under that heading takes the next
-  number, as the page the owner chose from drew it.
+- `numberQuestions` gives each question the number typed in its title, or none
+  (ruling 342). Plantoir never adds one, so numbers that skip or repeat print
+  that way. A quiz or a `question` callout with nothing between it and a
+  `### Question 3` heading is that heading's own question and has its number
+  (`straightUnder`); one after other words has none, and starts at the margin
+  (`.plantoir-unnumbered`). A heading that says only "Question"
+  (`noNumberTyped`) prints as typed.
+- An answer is named by the question it comes after or sits inside
+  (`nearestAbove`): its number, or its first line, a copy that keeps formulas
+  and blanks (`firstLineOf`, ruling 343). The first line is what was typed on
+  that line in Markdown, so it can wrap on paper.
+- One folded box with question labels as headings inside it holds several
+  answers (`answersInOneBox`, 340's 6a): each prints under the number typed in
+  the box's own heading, a list in it lettered only when that question has
+  lettered parts on the page (worked steps keep 1., 2.). Those headings are not questions of the page's. Until
+  this the box was one answer that started with a heading, and its number, set
+  in that heading's larger type, ran 7 px off the page, so the completeness
+  check refused the whole page. `print.scss` now sets a number in a heading at
+  the text's size, for any answer that starts with one.
 - The quiz's item is lifted with the page's other answers, in page order. An
   explanation's title is never printed, its own ("Why") or the site's default
   (Explain): the answer, then the explanation alone (ruling 325). A folded
@@ -2899,11 +2910,13 @@ styles and print layout, outside the image):** verify's `Quiz Key` (every
 kind, no other answers) in all three ways of printing, and `Quiz Printable`;
 the same check on the scripts from before #511 fails on every one. What a
 student ticked, typed or was shown changes nothing on the paper. **Verified**
-by `quiz_check.mjs` step 8b, which reads both handouts through
+by `quiz_check.mjs` step 8b, which reads them, and since rulings 342 and 343 a
+page with one Solutions box (`Quiz Solutions`), through
 `browser-checks/lib/quiz_on_paper.mjs`.
 
 **Rejected:** naming the right choice by shading or a tick (colour alone, and
-the choices printed twice); repeating the question in the key.
+the choices printed twice); repeating the whole question in the key (only the
+first line of a question with no number is there).
 
 **A blank on paper is about two lines tall, the room above it (#733,
 v1.9.1).** The house rule for anything printed (#715, 2026-11-01): a line
@@ -6284,13 +6297,37 @@ PC on 2026-12-30, and does on a Mac when the page scrolls between the two at
 a scale of 1.5. No row judges one look: a drawing reaches the screen when the
 machine gets to it, and on a PC on 2026-12-31 the rows below, which then
 looked once, saw an empty picture in WebKit while `model`, which looks again,
-saw the model. An empty picture is never taken for a change. Five more rows turn, zoom and move the first model by
+saw the model. Looking again did not cure those rows on the PC (the same
+day): the drawing's context was alive and the viewer could draw the model,
+but the screenshot stayed empty. An empty picture is
+never taken for a change, and a row that finds nothing says why: how often the
+viewer drew since the last press, whether the browser has taken the drawing's
+context away, and whether the model is in the viewer's picture for paper. Five more rows turn, zoom and move the first model by
 real pointer, wheel, key and touch input (#1237: `model turn`, `model zoom`,
-`model move`, `model moved reset`, `model fingers`, with eleven sabotages).
+`model move`, `model moved reset`, `model fingers`, with fourteen sabotages).
 `browser-checks/lib/model_picture.mjs` reads where the model stands from the
 picture of its canvas, so a moved model is told from a turned one without
-asking the viewer. Fingers are proven in Chromium only: Playwright gives
-Safari's engine no finger but a tap. The two cubes the check
+asking the viewer.
+
+Those five judge the canvas's OWN pixels, in every engine: `keepWhatIsDrawn`
+reads them in the task in which the viewer drew them, before the browser
+empties the drawing. It never asks for a drawing: the picture for paper is
+drawn anew when asked for, so it would hide a Reset that draws nothing. Each
+button press first lets go of the picture before it, and Reset must leave the
+model as the screenshot showed it when it opened, to within 4 px. The
+screenshot is still taken at every look and must show the model where the
+canvas holds it, to within 4 px, which sees a canvas that is covered, hidden
+or not shown. One exception: in Playwright's WebKit on Windows the screenshot
+may be EMPTY (never different). There the canvas must be visible and the
+topmost thing at its middle instead, and the row's line counts those looks;
+a canvas the browser never puts on the screen, or a cover that leaves its
+middle free, is not seen there. Three sabotages break Reset (the canvas left
+empty, the model off the middle, the model too small); they and `model reset`
+name in `mustRed` the rows that MUST go red with the one they aim at, in each
+engine.
+
+Fingers are proven in Chromium only: Playwright gives Safari's engine no
+finger but a tap. The two cubes the check
 opens are made in code (`scripts/model_samples.py`); one begins with `solid`
 and has bytes after its last triangle.
 

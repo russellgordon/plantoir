@@ -93,7 +93,7 @@ Preview the section, answer each question, and press {{control:quizCheck}}. If a
 
 ## On paper
 
-On a page marked as printable, the {{control:printButton}} button treats each quiz as one of the page's questions. It gives the quiz a number and puts a letter beside each choice. {{control:printAnswersOnly}} and {{control:printBoth}} print the answer under the same number, with your explanation below it.
+On a page marked as printable, the {{control:printButton}} button treats each quiz as one of the page's questions, and puts a letter beside each choice. A quiz has a number only when you type one, in a heading such as `### Question 3` straight above it. {{control:printAnswersOnly}} and {{control:printBoth}} print the answer under that number, or under the question's first line when it has none, with your explanation below it.
 
 Anyone who can open the page can print the answers, students included. See [A handout that prints](page:printing).
 

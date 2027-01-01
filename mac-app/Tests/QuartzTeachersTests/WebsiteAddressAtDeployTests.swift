@@ -162,6 +162,41 @@ final class WebsiteAddressAtDeployTests: XCTestCase {
         XCTAssertEqual(cancelled.answer, .goAhead(AnswersAtDeploy(lastName: nil, address: "ics3u-s2-2026-quillfeather")))
     }
 
+    // MARK: - Tests: the record
+
+    /// Ruling 340, 1a: one line for the sheet, with the button pressed, once,
+    /// and nothing that was typed (`websiteAddress.trail`).
+    func testTheRecordSaysWhichButtonAnsweredTheSheet() async throws {
+        let trail: [String: Any] = try XCTUnwrap(try rules.rules()["trail"] as? [String: Any])
+        let cases: [[String: String]] = try XCTUnwrap(trail["cases"] as? [[String: String]])
+        XCTAssertEqual(cases.count, 4)
+        let previous: ProblemReportStore = ActivityTrail.store
+        defer { ActivityTrail.store = previous }
+        for one in cases {
+            let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("address-trail-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            ActivityTrail.store = ProblemReportStore(folderURL: folder)
+            var typed: WebsiteAddressEntry = entry(
+                try XCTUnwrap(WebsiteAddressAtDeploy.Sheet(rawValue: try XCTUnwrap(one["sheet"])))
+            )
+            typed.typeTheLastName("Quillfeather")
+            let question: WebsiteAddressQuestionAtDeploy = WebsiteAddressQuestionAtDeploy(courseName: "ICS3U", entry: typed)
+            if one["pressed"] == "deployButton" {
+                XCTAssertTrue(question.deploy())
+            }
+            _ = await withCheckedContinuation { (continuation: CheckedContinuation<WebsiteAddressAnswer, Never>) in
+                question.wait(on: continuation)
+                question.finish()
+                question.finish()
+            }
+            let written: String = ActivityTrail.store.activityText(includingPrompts: true)
+            let line: String = try XCTUnwrap(one["line"])
+            XCTAssertEqual(written.components(separatedBy: " · ICS3U/2 · \(line)").count, 2, written)
+            XCTAssertEqual(written.components(separatedBy: "ICS3U/2").count, 2, "one line: \(written)")
+            XCTAssertFalse(written.lowercased().contains("quillfeather"), written)
+        }
+    }
+
     // MARK: - Tests: the words
 
     func testBothSheetsHaveTheContractsWords() throws {

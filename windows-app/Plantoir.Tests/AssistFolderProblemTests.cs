@@ -50,6 +50,29 @@ public class AssistFolderProblemTests
         Assert.DoesNotContain("fixable", said);
     }
 
+    /// <summary>
+    /// Ruling 340, 4a: a circuit's faults are a line each, under the sentence
+    /// (<c>siteHealth.detailUnderItsSentence</c>). Any other check keeps its one paragraph.
+    /// </summary>
+    [Fact]
+    public void ACircuitsFaultsAreALineEach()
+    {
+        var health = ContractLoader.LoadJson("shared-rules.json")["siteHealth"]!;
+        var named = new List<string>();
+        foreach (var check in health["detailUnderItsSentence"]!["checks"]!.AsArray()) named.Add(check!.ToString());
+        Assert.Equal(named, SiteHealthFinding.ChecksWithTheDetailUnderTheSentence);
+        var circuits = health["checks"]!.AsArray().Single(check => check!["name"]!.ToString() == "circuitsNotReady")!;
+        foreach (var one in circuits["cases"]!.AsArray())
+        {
+            string sentence = one!["sentence"]!.ToString(), detail = one["detail"]!.ToString();
+            Assert.StartsWith("Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n", detail);
+            var found = new SiteHealthFinding("circuitsNotReady", sentence, detail, false, "SNC2D", 2);
+            Assert.Equal($"Done.\n\n{sentence}\n\n{detail}", SiteHealthFinding.Appending("Done.", new[] { found }));
+        }
+        var other = Finding() with { Sentence = "One.", Detail = "Two." };
+        Assert.Equal("Done.\n\nOne. Two.", SiteHealthFinding.Appending("Done.", new[] { other }));
+    }
+
     [Fact]
     public void EachFindingGetsItsOwnParagraph()
     {

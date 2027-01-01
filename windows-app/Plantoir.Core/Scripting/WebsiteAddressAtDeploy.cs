@@ -45,6 +45,11 @@ public sealed record WebsiteAddressAtDeploy(bool Address, bool LastName, string 
         return namesAWebsiteItself && asksForTheLastName ? new WebsiteAddressAtDeploy(false, true, "") : null;
     }
 
+    /// <summary>The trail's one line for the dialog, answered (<c>websiteAddress.trail</c>). Nothing that was typed is in it.</summary>
+    public string AnsweredLine(bool deployWasPressed) =>
+        $"asked for {(Address ? "the website address" : "a last name")} before deploying — "
+        + (deployWasPressed ? WebsiteAddress.DeployButton : WebsiteAddress.CancelButton);
+
     /// <summary>The last name <c>deploy.py</c> saved in this working folder, or empty. Never written here.</summary>
     internal static string LastNameOnRecord(string workingFolder)
     {

@@ -1737,6 +1737,11 @@ nonisolated enum ActivityTrail {
         /// not the assistant's: a teacher who declined the assistant never
         /// had a chat for it to be "before".
         case sectionMenuBackedUpACourse = "section menu backed up a course"
+        /// The sheet a deploy shows before it starts, for the website address
+        /// or a last name (#1019), was answered: which sheet, and Deploy or
+        /// Cancel. Never the address or the name typed. "I pressed Deploy and
+        /// nothing happened" is answered here.
+        case websiteAddressAskedAtDeploy = "asked for the website address or a last name before deploying"
         /// The teacher was asked about classes dated after the next class
         /// (#475) — at Deploy or the in-app assistant's deploy, never at
         /// Section ▸ Publish Pages… (#694) — and answered: how many were

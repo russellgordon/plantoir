@@ -263,7 +263,8 @@
 // above it as a blank printed from ⌘P (#733, below). Outside @media print so
 // the print layout, which reads this stylesheet itself, applies it whichever
 // way the handout is laid out.
-.plantoir-quiz .plantoir-quiz-paper-blank {
+.plantoir-quiz .plantoir-quiz-paper-blank,
+.plantoir-label .plantoir-quiz-paper-blank {
   line-height: 1.2;
   padding-top: 1.6em;
   vertical-align: baseline;

@@ -11650,7 +11650,8 @@ about classes dated later finds the window busy while a sheet is on it
 (`somethingIsUpOnThisWindow`) and would end the deploy in silence. SwiftUI's
 `onDismiss` and AppKit's `didEndSheet` (`workspace.sheetIsUp`) come in either
 order, so `goOnOnceTheAddressSheetHasGone()` is called at both and answers once
-both are true.
+both are true. `finish()` writes the trail's one line then, with the button and
+nothing typed (`websiteAddress.trail`, ruling 340).
 
 ## A question a script asks: its own sheet, or the task ends (#1019)
 

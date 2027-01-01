@@ -111,7 +111,7 @@ The first time a preview or a deploy meets a sound, Plantoir downloads it onto t
 - **One copy serves the whole working folder.** Every course and section in it shares the sound.
 - **The kept copies stay with this working folder on this {{machine}}.** After you move or rename the working folder, or copy it to another computer, preview each section once with the internet.
 
-With no connection, a preview or a deploy that needs a new sound stops. No website is made, and the last one you deployed is left as it was. Plantoir says the section was not built, and names the sound and the page.
+With no connection, a preview or a deploy that needs a new sound stops. No website is made, and the last one you deployed is left as it was. Plantoir says the section was not built, and lists each sound that was not downloaded in a table, with the page that uses it.
 
 A tune with `% play: no` needs no sound, so it downloads nothing.
 
@@ -140,4 +140,4 @@ Look for a row of the kind {{control:problemsTabKindMusic}} on the section's {{c
 - **The notes are too small to read.** A long stretch has no bar line, so the website could not break it. Add bar lines, typed as `|`.
 - **The page shows the block's lines as you typed them.** The tune could not be drawn.
 - **There is no Play button.** The block says `% play: no`, or a voice with no sound named changes to a percussion clef part of the way through the tune. Name its sound, or write that rhythm in a block of its own.
-- **The preview stopped and Plantoir says the section was not built.** A table under the message lists each sound and the page that uses it. If the sounds could not be downloaded, connect to the internet and preview again. If they did not arrive as expected, your school's network may have sent its sign-in page in place of the download. Open any website in your browser, sign in if a sign-in page appears, then preview again. If they could not be made ready on this {{machine}}, preview again. If it stops the same way, choose {{menu:helpReportAProblem}}.
+- **The preview stopped and Plantoir says the section was not built.** A table under the message lists each sound and the page that uses it. If the sounds could not be downloaded, connect to the internet and preview again. If they did not arrive as expected, your school's network may have sent its sign-in page in place of the download. Open any website in your browser, sign in if a sign-in page appears, then preview again. If they could not be made ready on this {{machine}}, preview again. If it happens again, choose {{menu:helpReportAProblem}}.

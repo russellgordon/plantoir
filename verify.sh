@@ -3692,7 +3692,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Discussions/Overall Backlinks Fixture.md" "$HIT_COURSE/Discussions/Overall Backlinks Specific.md" \
         "$HIT_COURSE/Curriculum/Z1. Planted 100% Overall.md" "$HIT_COURSE/Curriculum/Z1.1.md" \
         "$HIT_COURSE/Quiz Fixture.md" "$HIT_COURSE/Quiz CRLF.md" "$HIT_COURSE/Quiz Lookalikes.md" \
-        "$HIT_COURSE/Quiz Printable.md" "$HIT_COURSE/Quiz Key.md" "$HIT_COURSE/Quiz Hidden.md" "$HIT_COURSE/Quiz Source.md" \
+        "$HIT_COURSE/Quiz Printable.md" "$HIT_COURSE/Quiz Key.md" "$HIT_COURSE/Quiz Solutions.md" "$HIT_COURSE/Quiz Hidden.md" "$HIT_COURSE/Quiz Source.md" \
         "$HIT_COURSE/Quiz Host.md" "$HIT_COURSE/Quiz Playground.md" "$HIT_COURSE/Media/plantoir-quiz-choice.png" \
         "$HIT_COURSE/Quiz Code Shown.md" "$HIT_COURSE/Quiz Summary.md" "$HIT_COURSE/Quiz Twice.md" \
         "$HIT_COURSE/Quiz One Blank.md" "$HIT_COURSE/Quiz Read Differently.md" "$HIT_COURSE/Quiz Wrapped Blank.md" \
@@ -4948,9 +4948,13 @@ printf -- '---\ntitle: Z1.1\n---\nA specific expectation planted by verify.sh un
 # case on a page saved with CR LF (review S1); Quiz Lookalikes: [!question],
 # a top-level [!answer] and [!explain], and quiz syntax shown in a fence -
 # none of them a quiz; Quiz Printable: a printable page with a folded answer
-# of its own and two quizzes between its typed Question 1 and Question 2,
-# which prints as 4 (ruling 325), and two open question boxes, one with its
-# answer after it and one with it inside; Quiz Key (#511): a printable page whose only
+# of its own, two quizzes between its typed Question 1 and Question 2, which
+# prints as 2 (ruling 342), two open question boxes, one with its answer after
+# it and one with it inside, two headings typed Question 7 with a question box
+# straight under each, and a heading that says only Question; Quiz Solutions: a
+# printable page whose answers are all in one folded Solutions box, which was
+# refused as cut off, worked steps 1., 2. for a question with no parts and a
+# list for one with parts; Quiz Key (#511): a printable page whose only
 # answers are its quizzes, one of each kind, for what the handout numbers,
 # letters and puts in its key (browser-checks/lib/quiz_on_paper.mjs); Quiz Hidden: a broken quiz students cannot
 # see (reported nowhere); Quiz Source and Quiz Host: a quiz transcluded onto
@@ -4989,11 +4993,21 @@ crlf = [case for case in rules["recognise"]["cases"] if "\r" in case["markdown"]
     "> [!quiz] Which is a factor of $x^2 - 9$?\n> - [x] $x - 3$\n> - [ ] $x + 9$\n>\n"
     "> > [!explain]- Why\n> > printable-explain-7f3a: a difference of squares.\n\n"
     "> [!quiz] Name the capital of Canada.\n> > [!answer]-\n> > printable-answer-7f3a | Ottawa\n\n"
-    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> It is 1.\n\n"
+    "## Question 2\n\nFind the $y$-intercept.\n\n> [!answer]-\n> ### Method\n> It is 1.\n\n"
     "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n   > [!answer]-\n   >\n   > $2x + 2$\n"
     "2. $3(x + 1)$\n   > [!answer]-\n   >\n   > $3x + 3$\n\n"
     "> [!question] Is zero even?\n\n> [!answer]-\n> Zero is even.\n\n"
-    "> [!question] Is one prime?\n> Say why.\n>\n> > [!answer]-\n> >\n> > One is not prime.\n", encoding="utf-8")
+    "> [!question] Is one prime?\n> Say why.\n>\n> > [!answer]-\n> >\n> > One is not prime.\n\n"
+    "## Question 7\n\n> [!question] Is four square?\n\n> [!answer]-\n> Four is square.\n\n"
+    "## Question 7\n\n> [!question] Double each.\n>\n> 1. 5\n>    > [!answer]-\n>    >\n>    > Ten.\n"
+    "> 2. 6\n>    > [!answer]-\n>    >\n>    > Twelve.\n\n"
+    "## Question\n\nIs nine odd, and how do you know?\nOne sentence will do.\n\n> [!answer]-\n> Nine is odd.\n", encoding="utf-8")
+(course / "Quiz Solutions.md").write_text(
+    "---\ntitle: Quiz Solutions\nprintable: true\n---\nA printable page with one box of answers (plantoir-quiz-solutions-342).\n\n"
+    "## Question 1\n\nFind the slope of $y = 2x$.\n\n## Question 2\n\nFind the $y$-intercept.\n\n"
+    "## Question 3\n\nExpand each.\n\n1. $2(x + 1)$\n2. $3(x + 1)$\n\n"
+    "> [!solution]- Solutions\n> ## Question 1\n>\n> 1. Read the number in front of $x$.\n> 2. The slope is 2.\n>\n> ## Question 2\n> It is 1.\n>\n"
+    "> ## Question 3\n>\n> 1. $2x + 2$\n> 2. $3x + 3$\n", encoding="utf-8")
 (course / "Quiz Key.md").write_text(
     "---\ntitle: Quiz Key\nprintable: true\n---\nA printable page whose only answers are its quizzes (plantoir-quiz-key-511).\n\n"
     "## Question 1\n\nSketch the line $y = 2x$.\n\n"
@@ -7610,7 +7624,7 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   # #563: the self-check quizzes as a student answers them, against a server
   # the check starts itself.
   if run_check node browser-checks/quiz_check.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_quiz_check.log 2>&1; then
-    pass "self-check quizzes in a browser: every kind wrong then right in the contract's words, the explanation's text shown and its graph drawn, Show answer with KaTeX, nothing asked of any website while answering, the shuffle and its print order, keyboard folds and inert folded content, the score kept, cleared and storage refused, five page changes clean, a transcluded quiz on its own, code in a choice and an explanation asking live with Return ticking, checking and folding nothing (#583), paper questions only, every quiz in a printable page's handout numbered with its choices lettered and its answer and explanation in the key alone (#511), every blank on paper drawn and about two lines tall with the room above it (#733) - $(head -1 /tmp/verify_quiz_check.log | sed 's/^OK: //') (#563, browser-checks/quiz_check.mjs)"
+    pass "self-check quizzes in a browser: every kind wrong then right in the contract's words, the explanation's text shown and its graph drawn, Show answer with KaTeX, nothing asked of any website while answering, the shuffle and its print order, keyboard folds and inert folded content, the score kept, cleared and storage refused, five page changes clean, a transcluded quiz on its own, code in a choice and an explanation asking live with Return ticking, checking and folding nothing (#583), paper questions only, only the numbers the teacher typed in a printable page's handout, every quiz's choices lettered and its answer and explanation in the key alone (#511), every blank on paper drawn and about two lines tall with the room above it (#733) - $(head -1 /tmp/verify_quiz_check.log | sed 's/^OK: //') (#563, browser-checks/quiz_check.mjs)"
   else
     fail "self-check quizzes did not answer in a browser as the contract says (browser-checks/quiz_check.mjs, #563)"
     cat /tmp/verify_quiz_check.log

@@ -43,6 +43,8 @@ public sealed class LinksIntoHiddenPagesWordingTests : IDisposable
             Task.FromResult(new LaunchOutcome(true, "Done.", new[]
             {
                 new SiteHealthFinding("linksIntoHiddenPages", "Some links lead to hidden pages.", "Unit 1 → Worksheet", false, "ICS3U", 1),
+                new SiteHealthFinding("circuitsNotReady", "A circuit needs fixing.", "What students see.\n\nThe fault.", false, "ICS3U", 1),
+                new SiteHealthFinding("mediaFolderMissing", "One.", "Two.", false, "ICS3U", 1),
             }, 0, marker));
     }
 
@@ -59,5 +61,19 @@ public sealed class LinksIntoHiddenPagesWordingTests : IDisposable
         string plain = await Rebuilt(null);
         Assert.DoesNotContain(offered, plain);
         Assert.Contains("Some links lead to hidden pages. Unit 1 → Worksheet", plain);
+    }
+
+    /// <summary>
+    /// Ruling 340, 4a: a circuit's faults are a line each under the sentence
+    /// whether or not the same build offers the checklist
+    /// (<c>siteHealth.detailUnderItsSentence</c>); another check's stay on one line.
+    /// </summary>
+    [Fact]
+    public async Task ACircuitsFaultsAreALineEachBesideTheOfferToo()
+    {
+        const string both = "\n\nA circuit needs fixing.\n\nWhat students see.\n\nThe fault.\n\nOne. Two.";
+        string offered = await Rebuilt(new LinksChecklistMarker("ICS3U", 1, "build-2", 1));
+        Assert.Contains(AssistWording.LinksIntoHiddenPagesWillBeOffered("ICS3U", "1") + both, offered);
+        Assert.Contains("Unit 1 → Worksheet" + both, await Rebuilt(null));
     }
 }

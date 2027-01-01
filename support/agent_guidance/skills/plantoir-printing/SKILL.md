@@ -45,19 +45,20 @@ Nothing else about the page changes on screen except the Print button.
 Write each question under a heading `### Question 3` (or `## Question 3`).
 On paper the heading becomes a number in the margin, beside the question's
 words - write the question as the text under the heading, not in the
-heading. Plantoir counts the questions itself, 1., 2., 3., in the order they
-come on the page, and the answer key uses the same numbers. The number typed
-in a heading only says that the heading is a question (one that says anything
-but `Question` and a number is an ordinary heading), and never decides what prints. So never renumber a
-page's headings for paper, and tell a teacher who asks that numbering is
-automatic. A numbered list directly under a question is its PARTS, lettered
-a), b), c); short parts print in two or three columns, as LaTeX's `tasks`
-does.
+heading. **The number typed is the number printed**, in the questions and in
+the answer key. Plantoir adds none of its own, so type the numbers students
+should see, in order: numbers that skip or repeat print that way. When you add
+or take out a question, renumber the headings after it. A heading that says
+anything but `Question` and a number is an ordinary heading, `### Question`
+included: it prints as typed. A numbered list directly under a question is its
+PARTS, lettered a), b), c); short parts print in two or three columns, as
+LaTeX's `tasks` does.
 
 An answer is a callout folded with `-` after the kind. Use `answer`,
 `solution` or `success` as the kind, or any kind whose title starts with
 "Answer" or "Solution". Leave the title off: the answer key labels it by the
-question it belongs to.
+question it belongs to - its number, or, for a question with no number, its
+first line.
 
 ```markdown
 ### Question 3
@@ -74,7 +75,7 @@ Simplify.
    > $7a - 11b$
 ```
 
-As the page's third question, that prints "3. Simplify." with a) and b) side by side, and in the answer
+That prints "3. Simplify." with a) and b) side by side, and in the answer
 key "3. a) 7x - 2y  b) 7a - 11b".
 
 - **Give final answers only**, the way an answer key does: the result, not
@@ -85,8 +86,25 @@ key "3. a) 7x - 2y  b) 7a - 11b".
 - **Always leave an empty `>` line after the callout's first line.** Without
   it, a callout inside a list puts its whole body into the title, so the
   answer shows on screen with the callout closed and prints as the label.
-- An answer straight after an open `question` callout (section 3) has that
-  question's number.
+- An answer straight after an open `question` callout (section 3) belongs to
+  that callout.
+- All the answers can go in ONE folded box at the end of the page instead, each
+  under the same heading as its question. Each prints under the number typed in
+  the box's own heading:
+
+  ```markdown
+  > [!solution]- Solutions
+  > ### Question 1
+  > The slope is 2.
+  >
+  > ### Question 2
+  > It is 1.
+  ```
+
+  A numbered list there prints lettered, a), b), c), only when that question
+  has lettered parts on the page. Otherwise it keeps its numbers, so worked
+  steps can be typed 1., 2., 3.
+
 - An answer under no question is labelled by where it sits: the
   number of its list item ("2."), after the heading above the list when that
   heading is not a question ("Practice · 2."), otherwise the nearest heading,
@@ -119,10 +137,11 @@ key "3. a) 7x - 2y  b) 7a - 11b".
   > A difference of squares factors as $(a - b)(a + b)$.
   ```
 
-- A `question` callout is a numbered question too. Folded, its TITLE is the
+- A `question` callout is a question too. Folded, its TITLE is the
   question and its body goes to the answer key; open, its title and then its
-  body are the question. It takes the next number, however it is
-  titled; a title that is only `Question 4` is not printed.
+  body are the question. It has no number unless it is straight
+  under a heading such as `### Question 4`, whose question it then is, or is
+  itself titled `Question 4`.
 
   ```markdown
   > [!question]- Which of these expansions is a perfect square?
@@ -219,14 +238,12 @@ teacher's code, or the student's own if they changed it before pressing
 Print. How to write them is in the `plantoir-runnable-code` skill.
 
 Self-check quizzes (` > [!quiz] ` callouts) are questions too. Each prints
-with the next number, its choices lettered beside an empty circle or box
-("○ a) ..."), and a line for each blank; a quiz straight under a
-`### Question 3` heading is that heading's question. The answer key gives its
-answer under its number ("2. b) ..."), then its explanation, without the
-explanation's title ("Why"), so never write the same answer again in an
-answer callout. A quiz added in the middle of a page moves every later
-question's number on by one, in the questions and in the key, with nothing
-to renumber. On screen a heading still reads as it was typed. How to write
+with its choices lettered beside an empty circle or box ("○ a) ..."), and a
+line for each blank. It has no number unless it is straight under a heading
+such as `### Question 3`, whose question it then is. The answer key gives its
+answer under that number ("3. b) ..."), or under the quiz's first line when it
+has none, then its explanation, without the explanation's title ("Why"), so
+never write the same answer again in an answer callout. How to write
 quizzes is in the `plantoir-quizzes` skill.
 
 ## 6. The Curriculum connection never prints

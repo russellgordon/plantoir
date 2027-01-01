@@ -33,11 +33,11 @@ nonisolated enum PageUses {
         switch tip {
         case .printAPageAsAHandout, .showAStatisticalPlot, .addAGeoGebraSketch, .writeChemicalFormulas,
              .addAScienceSimulation, .letStudentsRunAProgram, .letStudentsChangeACircuit, .showA3DModel,
-             .putAVideoOnAPage, .drawATimeline:
+             .writeMusicStudentsCanHear, .putAVideoOnAPage, .drawATimeline:
             return true
         case .newToPlantoir, .planYourUnits, .seeWhatYourCourseCovers, .findAnswersInHelp,
              .revisePagesWithAnAssistant, .seeTheWebsiteInYourFolder, .tipsCanBeTurnedOff,
-             .writeMusicStudentsCanHear, .showDatesInFrench:
+             .showDatesInFrench:
             return false
         }
     }
@@ -65,13 +65,15 @@ nonisolated enum PageUses {
             return holdsABlock("circuit", in: text)
         case .showA3DModel:
             return holdsABlock("3d", in: text) || ModelEmbeds.areOn(text)
+        case .writeMusicStudentsCanHear:
+            return holdsABlock("abc", in: text) || holdsABlock("music-abc", in: text)
         case .putAVideoOnAPage:
             return VideoAddresses.areOn(text)
         case .drawATimeline:
             return holdsATimeline(text)
         case .newToPlantoir, .planYourUnits, .seeWhatYourCourseCovers, .findAnswersInHelp,
              .revisePagesWithAnAssistant, .seeTheWebsiteInYourFolder, .tipsCanBeTurnedOff,
-             .writeMusicStudentsCanHear, .showDatesInFrench:
+             .showDatesInFrench:
             return false
         }
     }

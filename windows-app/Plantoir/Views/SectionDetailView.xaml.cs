@@ -3293,6 +3293,8 @@ public sealed partial class SectionDetailView : UserControl
         try
         {
             var pressed = await _window.UnlessItCloses(ShowDialogSafelyAsync(dialog), ContentDialogResult.None);
+            ActivityTrail.Note(ActivityTrail.Event.WebsiteAddressAskedAtDeploy,
+                asks.AnsweredLine(pressed == ContentDialogResult.Primary), _course.Code, _sectionNumber);
             if (_window.IsClosed || pressed != ContentDialogResult.Primary) return LaterClassesAnswer.Cancelled;
             // The folder may have been moved away, or the window to another folder, while it was up.
             if (await _window.UnlessItCloses(_window.AskForTheFolderAsync(), WhereTheFolderIs.Away) == WhereTheFolderIs.Away

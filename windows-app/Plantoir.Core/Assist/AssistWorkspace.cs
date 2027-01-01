@@ -6300,7 +6300,7 @@ public sealed partial class AssistWorkspace
         foreach (var finding in findings)
             parts.Add(finding.Name == LinksIntoHiddenPagesFinding && finding.Section == section
                 ? AssistWording.LinksIntoHiddenPagesWillBeOffered(course.Code, section.ToString())
-                : finding.Sentence + " " + finding.Detail);
+                : finding.AsText);
         return string.Join("\n\n", parts);
     }
 

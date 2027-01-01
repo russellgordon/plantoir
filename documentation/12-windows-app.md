@@ -4613,7 +4613,7 @@ Tests: `FocusSentByAssistiveTechnologyStaysWhereItWasSent` (no key pressed; SetF
 
 ### What did not apply
 
-- **Settings pane heights and the screen cap (D42): not built; ruled on #1024: the Windows Settings window stays resizable, so there is nothing to build here (the mac's change is #1028).** Windows' Settings is a window the person can resize, opened at 760 x 600 effective pixels capped by its own display's work area, and every pane scrolls, so nothing runs off the screen. The mac's pane-fitting needs a window the person does not resize; doing it here means taking the resize away.
+- **Settings pane heights and the screen cap (D42): not built; ruled on #1024: the Windows Settings window stays resizable, so there is nothing to build here (the mac's change is #1028).** Windows' Settings is a window the person can resize, opened at 760 x 820 effective pixels (`SettingsWindowSize`; 600 tall until ruling 340, 8a, so that Other Assistants shows all its buttons with its longest sentences) capped by its own display's work area, and every pane scrolls, so nothing runs off the screen. The mac's pane-fitting needs a window the person does not resize; doing it here means taking the resize away.
 - **The Backups total's margin (D45):** the Windows Backups row draws no total; the summary is the row's tooltip.
 - **The picker's column widths (D48):** already set widths, Folder 140 and Date 170 (`PageTableLayout.PickFolder`, `PickDate`), Page takes the rest.
 - **An empty state with a next step (D12):** Windows' empty Planning tab (#801) has a Plan a Unit button for each assistant installed under its sentence.
@@ -11400,7 +11400,8 @@ name alone, when Cloudflare Pages or GitHub Pages is about to name a website; or
 nothing. `WebsiteAddressAtDeployDialog` shows `shared-rules.json` →
 `websiteAddress`, sheets `atDeploy` and `lastNameOnly`. The address follows the
 last name until the teacher changes it (`OfferedAddress`). Cancel leaves the
-preview and everything else as it was. The answers go to the run
+preview and everything else as it was. The answer is one line on the trail, with
+the button and nothing typed (`websiteAddress.trail`, `AnsweredLine`). The answers go to the run
 (`HeldAnswers`): each place of the deploy has its own copy, and only Netlify's
 has the address. The in-app assistant's deploy asks in the same window, before it
 stops the preview, and is not asked twice (`SectionDeployRun.GivenAtDeploy`). See

@@ -153,6 +153,7 @@ final class KeptDownloadsReportTests: XCTestCase {
         let whatToDo: [String: String] = try XCTUnwrap(stop["whatToDo"] as? [String: String])
         let most: Int = try XCTUnwrap(stop["listedAtMost"] as? Int)
         var formsSeen: Set<String> = []
+        var textsSeen: Int = 0
         for testCase in try XCTUnwrap(stop["cases"] as? [[String: Any]]) {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let reason: String = try XCTUnwrap(testCase["reason"] as? String)
@@ -213,8 +214,14 @@ final class KeptDownloadsReportTests: XCTestCase {
                     .replacingOccurrences(of: "{count}", with: "\(missing.count - most)")
             }
             XCTAssertEqual(read.rowsNotListed, leftOut, name)
+            // Ruling 340, 7a: what a place that shows only text says, whole.
+            if let text = testCase["text"] as? String {
+                XCTAssertEqual(read.text, text, name)
+                textsSeen += 1
+            }
         }
         XCTAssertEqual(formsSeen.count, kinds.count * first.count, "every kind has a case for every reason")
+        XCTAssertEqual(textsSeen, 1, "the contract lost the text a place with no table shows")
     }
 
     /// The window draws the table from a run that ended this way, and shows

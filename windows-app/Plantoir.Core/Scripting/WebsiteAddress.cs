@@ -31,7 +31,7 @@ public static class WebsiteAddress
     public const string LastNameNote = "Asked once, then remembered.";
     public const string AddressLabel = "Website address";
     public const string AddressSuffix = ".netlify.app";
-    public const string AddressCannotBeUsed = "Use only lowercase letters, numbers and hyphens.";
+    public const string AddressCannotBeUsed = "Use only lowercase letters, numbers, and hyphens.";
     public const string CancelButton = "Cancel";
     public const string DeployButton = "Deploy";
     public const string StopButton = "Stop Deploying";

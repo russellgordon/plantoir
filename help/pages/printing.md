@@ -32,8 +32,8 @@ A page marked as printable gets a Print button on the class website. The button 
 printable: true
 ```
 
-2. Write each question under a heading of its own, such as `### Question 3`. The heading is the word Question and a number, with nothing after it. On paper the question's number is printed, not the heading's words. Plantoir numbers the questions itself, in the order they come on the page, so you never need to renumber them. Any number will do in the heading: it is not the one that prints. A box of the kind `question` is a question as well, and so is a [question students check themselves](page:quizzes).
-3. Put each answer in a folded box straight under its question. Give the box no title: the answer key adds the question's number itself. A box is folded when a hyphen follows its kind:
+2. Write each question under a heading of its own, such as `### Question 3`. The heading is the word Question and a number, with nothing after it. On paper the number you typed is printed, not the heading's words. Plantoir adds no question numbers of its own, so type the numbers you want your students to see. A box of the kind `question` is a question as well, and so is a [question students check themselves](page:quizzes). To give one of these a number, type a numbered heading straight above it. A numbered list inside a question prints as its parts, lettered a), b), c).
+3. Put each answer in a folded box straight under its question. Give the box no title: the answer key prints the number you typed for the question. For a question with no number, it prints the question's first line instead. You can also put all the answers in one folded box at the end of the page, each under the same heading as its question. A box is folded when a hyphen follows its kind:
 
 ```text wrap
 ### Question 1
@@ -48,7 +48,7 @@ On paper, folded answers are lifted out of the questions and gathered on a fresh
 
 A box counts as an answer when its kind is `answer`, `solution` or `success`, or when its title begins with Answer or Solution. A folded hint is opened where it stands. A box that is not folded prints where it is.
 
-A question students check themselves needs no answer box of its own. It takes the next number, and so does the question after it. Straight after a question's heading, it is that question. Its answer is gathered with the others, with your explanation under it. An explanation's title is not printed.
+A question students check themselves needs no answer box of its own. Straight after a question's heading, it has that heading's number. Otherwise it has no number. Its answer is gathered with the others, with your explanation under it. An explanation's title is not printed.
 
 ## Set what prints in the corners
 

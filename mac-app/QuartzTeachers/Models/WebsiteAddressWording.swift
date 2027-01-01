@@ -22,7 +22,7 @@ nonisolated enum WebsiteAddressWording {
     ]
     static let addressLabel: String = "Website address"
     static let addressSuffix: String = ".netlify.app"
-    static let addressCannotBeUsed: String = "Use only lowercase letters, numbers and hyphens."
+    static let addressCannotBeUsed: String = "Use only lowercase letters, numbers, and hyphens."
     static let stopButton: String = "Stop Deploying"
     static let useButton: String = "Use This Address"
 

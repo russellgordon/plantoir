@@ -68,7 +68,7 @@ public static class SubjectTips
         new("writeMusicStudentsCanHear", TipAudience.Subject,
             "Write music students can hear",
             "Type a tune in a block in Obsidian. On the class website, students see the notes and can press Play.",
-            Button: ShowHow, ButtonOpensHelpPage: "music-notation", WaitsFor: "#679"),
+            Button: ShowHow, ButtonOpensHelpPage: "music-notation"),
         new("putAVideoOnAPage", TipAudience.Subject,
             "Put a video on a page",
             "In Obsidian, write a YouTube or Vimeo address the way you write a picture. Students see the video’s player.",
