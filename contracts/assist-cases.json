@@ -4025,7 +4025,7 @@
     }
   },
   "outsideAssistantTools" : {
-    "note" : "An outside assistant (Claude Code, Codex, GitHub Copilot) is offered the same Plantoir tools on a Mac as on Windows (#1244, rulings 346 to 348). HAND-WRITTEN, and read by a test on EACH platform that compares `names` with the tools that platform's server really serves: a tool added, removed or renamed on one side alone fails there. `owedOnTheMac` is the ONLY difference allowed and only shrinks: the mac's test fails when a name in it is served. Arguments are held by toolSchemas.mcp, descriptions by toolDescriptions.",
+    "note" : "An outside assistant (Claude Code, Codex, GitHub Copilot) is offered the same Plantoir tools on a Mac as on Windows (#1244, rulings 346 to 348). HAND-WRITTEN, and read by a test on EACH platform that compares `names` with the tools that platform's server really serves: a tool added, removed or renamed on one side alone fails there, and no difference is allowed. Arguments are held by toolSchemas.mcp, descriptions by toolDescriptions.",
     "names" : [
       "add_classes",
       "add_curriculum_mentions",
@@ -4070,9 +4070,6 @@
       "undo_last_change",
       "unpublish_pages",
       "write_how_i_teach"
-    ],
-    "owedOnTheMac" : [
-      "roll_over_section"
     ],
     "recentChanges" : {
       "note" : "list_recent_changes, whole. `changes` are oldest first; the answer is newest first.",
@@ -4352,6 +4349,478 @@
           "refuses" : "“Loops” isn’t a class page, so it can’t anchor anything's date.",
           "dates" : {
             "Concepts/Variables.md" : "2025-11-20"
+          }
+        }
+      ]
+    },
+    "rollingOver" : {
+      "note" : "roll_over_section, on a course ICS3U laid out as in bringingPagesIntoDate, with `sheet` as its timetable, block F unless the case says another, startYear 2026, and the case's `classes` (the tool's `pages`), `meetings` and `firstDay`. `plan` is plan_re_date_classes' own text with the same arguments and no website, which changes nothing. After the rollover the pages carry `dates`, the class dates on file are `onFile`, and the answer says `nothingHidden` and then, when `worthLookingAt` is not empty, `worthLookingAtLead` with one bulleted line for each. `refuses` is the whole answer of both, with no page changed and nothing on file. `tolerance` is how far, in days, a page's date may be from the classes before it is said.",
+      "tolerance" : 21,
+      "sheet" : "A,,F,,\nSep-8,1,Oct-13,1,\nSep-9,2,Oct-20,2,\nSep-10,3,Oct-27,3,\nSep-11,4,Nov-3,4,\n",
+      "nothingHidden" : "Nothing was hidden. Preview the section and check the dates and structure look right, then decide what students should see.",
+      "worthLookingAtLead" : "Worth looking at:",
+      "cases" : [
+        {
+          "name" : "by position: the first class takes the first meeting, and each page goes with the earliest class that uses it",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\n[[Variables]]\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\n[[Variables]] and [[Loops]]\n"
+            },
+            {
+              "path" : "Concepts/Variables.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Loops.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-09T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-20, with “Unit 1, Day 2”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13",
+            "section1/All Classes/Unit 1, Day 2.md" : "2026-10-20",
+            "Concepts/Variables.md" : "2026-10-13",
+            "Concepts/Loops.md" : "2026-10-20"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "from a first day of class: the meetings before it are left out, and the rest keep the sheet's numbers",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "firstDay" : "2026-10-20",
+          "classes" : [
+            "Unit 1, Day 1",
+            "Unit 1, Day 2"
+          ],
+          "meetings" : [
+            2,
+            4
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-11-03 (Tuesday).\n1 recorded date is left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-11-03.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-20",
+            "section1/All Classes/Unit 1, Day 2.md" : "2026-11-03"
+          },
+          "onFile" : [
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "classes matched to meetings out of their order",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1",
+            "Unit 1, Day 2"
+          ],
+          "meetings" : [
+            2,
+            1
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "“Unit 1, Day 2” (2026-10-13) is dated BEFORE “Unit 1, Day 1” (2026-10-20), so the classes would appear out of order."
+          ],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-20",
+            "section1/All Classes/Unit 1, Day 2.md" : "2026-10-13"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "two classes matched to one meeting",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1",
+            "Unit 1, Day 2"
+          ],
+          "meetings" : [
+            1,
+            1
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "2 classes share 2026-10-13: “Unit 1, Day 1”, “Unit 1, Day 2”."
+          ],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13",
+            "section1/All Classes/Unit 1, Day 2.md" : "2026-10-13"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a page no class links to is left alone and said",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "Concepts/Astronomy.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "1 page is still dated outside the course (2026-10-13 to 2026-10-20) — for example Astronomy. No class links to it, so nothing moved it with the lessons. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Astronomy.md" : "2025-09-05"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "more than three pages no class links to, and one that starts with an underscore",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "Concepts/_DUPLICATE ME.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Comets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Moons.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Planets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Stars.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "4 pages are still dated outside the course (2026-10-13 to 2026-10-20) — for example Comets, Moons, Planets, …. No class links to them, so nothing moved them with the lessons. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Stars.md" : "2025-09-05"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a page dated within three weeks of the classes is not said",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "Concepts/Early.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2026-09-22T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Late.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2026-11-10T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [],
+          "dates" : {
+            "Concepts/Early.md" : "2026-09-22"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a class with no number keeps its page's date, and one with no date is said",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Field Trip.md",
+              "text" : "---\ndraft: false\n---\nA day out.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "“Field Trip” has no date, so it will not sort with the other classes."
+          ],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "one class matched: what a class left out uses stays, and is said when it is months or weeks from it",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\n[[Variables]] and [[Loops]]\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 2, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2026-11-03T07:00:00.000-0400\n---\n[[Loops]] and [[Arrays]]\n"
+            },
+            {
+              "path" : "Concepts/Variables.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Loops.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Arrays.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2026-10-04T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1"
+          ],
+          "meetings" : [
+            1
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n3 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-13, with “Unit 1, Day 1”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "“Unit 2, Day 1” (2026-11-03) links to “Arrays”, which is dated 2026-10-04 — about 4 weeks earlier, and no class that links to it falls near that date. A page copied for a new lesson whose date was never changed looks like this."
+          ],
+          "dates" : {
+            "Concepts/Variables.md" : "2026-10-13",
+            "Concepts/Loops.md" : "2026-10-13",
+            "Concepts/Arrays.md" : "2026-10-04",
+            "section1/All Classes/Unit 2, Day 1.md" : "2026-11-03"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a page months from the only class that uses it",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 2, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2026-11-03T07:00:00.000-0400\n---\n[[Arrays]]\n"
+            },
+            {
+              "path" : "Concepts/Arrays.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2027-06-01T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1"
+          ],
+          "meetings" : [
+            1
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n1 page would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "“Unit 2, Day 1” (2026-11-03) links to “Arrays”, which is dated 2027-06-01 — about 7 months later, and no class that links to it falls near that date. A page copied for a new lesson whose date was never changed looks like this.",
+            "1 page is still dated outside the course (2026-10-13 to 2026-10-13) — for example Arrays. No class links to it, so nothing moved it with the lessons. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Arrays.md" : "2027-06-01"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "more classes than meetings: the last share the last day, hidden",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 3.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-10T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 4.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-11T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 5.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-12T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n5 classes run from 2026-10-13 (Tuesday) to 2026-11-03 (Tuesday).\n1 class has no day of its own this year, so it goes on 2026-11-03 with the last one, hidden from students. Move, publish or delete it when you have decided what to do.\n\n5 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Unit 1, Day 3” moves to 2026-10-27.\n“Unit 1, Day 4” moves to 2026-11-03.\n“Unit 1, Day 5” moves to 2026-11-03 and is hidden from students because it has no class date.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "2 classes share 2026-11-03: “Unit 1, Day 4”, “Unit 1, Day 5”."
+          ],
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 5.md" : "2026-11-03"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "a block the sheet does not have",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "block" : "Q",
+          "refuses" : "That timetable has no “Q”. It has A, F.",
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2025-09-08"
+          }
+        },
+        {
+          "name" : "pages and meetings that do not line up",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1"
+          ],
+          "meetings" : [
+            1,
+            2
+          ],
+          "refuses" : "1 pages were given but 2 meeting numbers — they have to line up one for one.",
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2025-09-08"
+          }
+        },
+        {
+          "name" : "a meeting the sheet does not have",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1"
+          ],
+          "meetings" : [
+            99
+          ],
+          "refuses" : "Block F has no meeting 99. It runs 1 to 4.",
+          "dates" : {
+            "section1/All Classes/Unit 1, Day 1.md" : "2025-09-08"
           }
         }
       ]
@@ -5404,6 +5873,7 @@
       "read_timetable" : "Read one block's class meetings out of a school timetable, changing nothing. Returns each meeting's number and date, plus the days that are NOT teaching days (mod breaks, intersessions, exams, closing). Call this before planning a re-date so you can see the shape of the year and decide which lesson belongs on which day — that choice depends on what is in each lesson, and the tools cannot see that.",
       "rebuild_preview" : "TEACHERS SAY: \"preview the site\", \"show me the preview\", \"start the preview\", \"open the preview\", \"rebuild the preview\", \"refresh what I'm looking at\", \"update the preview\", \"build it again\". Build a section's preview and put it on screen, without changing any page.",
       "remember_timetable" : "TEACHERS SAY: \"here are the days we meet\", \"remember our timetable\", \"these are our class dates\", \"save these dates\". Write down the days a section meets, so nothing has to ask for them again. Changes no page.",
+      "roll_over_section" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
       "schedule_deploy" : "TEACHERS SAY: \"deploy tomorrow's class at 6:30 AM\", \"put it live before school\", \"send it out at 7am\", \"schedule the deploy for Monday morning\". Ask this computer to deploy a section at a set time.",
       "sync_page_dates" : "Set the date of the pages a class links to, to match that class. The course is backed up first, automatically. Only call this after plan_sync_page_dates and after the teacher has agreed. This changes dates only — nothing is published, and no page's visibility changes.",
       "undo_last_change" : "TEACHERS SAY: \"undo that\", \"put it back\", \"that was wrong, revert it\", \"never mind, undo\". Take back the most recent change this conversation made — the fix for publishing the wrong class in a hurry.",
@@ -5428,12 +5898,6 @@
     ],
     "measuredDeparturesNote" : "A platform that keeps its own text for a tool records it here: {tool, platform, description, measured, issue}. 'measured' carries the numbers - suite, trials, arms, the hardware and the tier - and may not be empty: a departure is kept only as a MEASURED one (#114, 2026-09-10), never as an argued sentence. A test on the mac refuses an entry without numbers or an issue.",
     "note" : "One description per tool, pinned here and decided by Russell (#114: the mac's text wins, 2026-09-09; converge on one description per tool, 2026-09-26). HAND-WRITTEN on purpose, and the reason is the whole point of the key: toolSchemas beside it is a GENERATED readout of the Swift, and a readout cannot fail when the code changes - a mac edit to a measured description used to regenerate, go green here, and turn red only on Windows weeks later, which is how #114 was found. The mac suite now holds every served description equal to this text byte for byte (AssistToolDescriptionContractTests), so an edit fails HERE first. Do not 'simplify' this away as a duplicate of toolSchemas: deleting it deletes the protection. Descriptions are measured artifacts: a single clarifying sentence in publish_pages once took a routing suite from 110/110 to 90/110.",
-    "notShared" : {
-      "why" : "Tools only the Windows server has until the mac serves them too (#1244): the same names as outsideAssistantTools.owedOnTheMac. Their descriptions are that server's own until then.",
-      "windows" : [
-        "roll_over_section"
-      ]
-    },
     "rule" : "Both MCP servers serve each tool's description exactly as written here. The local model is shown the SAME text - only the example course is rewritten to the window's - never a shortened copy. A change to any of these is a routing change: measure it (documentation/10-local-ai-assistant.md, 'One description per tool') before it ships, on both platforms. Procedural instructions meant only for an MCP client such as Claude Code do not go in a description; they go in the server's MCP instructions field, which the local router never reads."
   },
   "tools" : {
@@ -5554,6 +6018,20 @@
           ]
         },
         {
+          "parameter" : "plan_re_date_classes.meetings",
+          "separator" : ",",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
+          "parameter" : "plan_re_date_classes.pages",
+          "separator" : ";",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
           "parameter" : "plan_remember_timetable.dates",
           "separator" : ";",
           "surfaces" : [
@@ -5590,7 +6068,35 @@
           ]
         },
         {
+          "parameter" : "re_date_classes.meetings",
+          "separator" : ",",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
+          "parameter" : "re_date_classes.pages",
+          "separator" : ";",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
           "parameter" : "remember_timetable.dates",
+          "separator" : ";",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
+          "parameter" : "roll_over_section.meetings",
+          "separator" : ",",
+          "surfaces" : [
+            "mcp"
+          ]
+        },
+        {
+          "parameter" : "roll_over_section.pages",
           "separator" : ";",
           "surfaces" : [
             "mcp"
@@ -5613,7 +6119,7 @@
         }
       ],
       "note" : "How this surface's schemas differ from the Windows server's. Emitted so that side can READ them instead of keeping a hand-written copy — the copy is what made the two surfaces drift in the first place.",
-      "notEnumeratedHere" : "Arguments the Windows server takes that this surface does not DECLARE. Mostly extra parameters on tools BOTH platforms serve — re_date_classes and read_remembered_timetable are the clearest, with the same name and different parameters on the two servers (GUI-IMPROVEMENTS.md row 447). Said precisely because the first version of this key said they were tools the mac does not serve at all, which is false: it serves both. The reason they stay in that platform's own list is that the mac does not declare those arguments, so it can neither test them nor notice when they change."
+      "notEnumeratedHere" : "Arguments the Windows server takes that this surface does not DECLARE. Mostly extra parameters on tools BOTH platforms serve — read_remembered_timetable is the clearest, with the same name and different parameters on the two servers (GUI-IMPROVEMENTS.md row 447). Said precisely because the first version of this key said they were tools the mac does not serve at all, which is false: it serves both. The reason they stay in that platform's own list is that the mac does not declare those arguments, so it can neither test them nor notice when they change."
     },
     "local" : [
       {
@@ -6536,13 +7042,37 @@
           "name" : "plan_re_date_classes",
           "parameters" : {
             "properties" : {
+              "block" : {
+                "description" : "The block or section letter the teacher is timetabled in, for example F.",
+                "type" : "string"
+              },
               "course" : {
                 "description" : "The course code, for example ICS3U.",
+                "type" : "string"
+              },
+              "firstDay" : {
+                "description" : "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs all year, a section does not. Leave empty to use the whole block.",
+                "type" : "string"
+              },
+              "meetings" : {
+                "description" : "Meeting numbers, one for each entry in `pages`, in the same order, separated by commas.",
+                "type" : "string"
+              },
+              "pages" : {
+                "description" : "Class page titles, in the order they are taught, separated by semicolons. Leave empty to give the classes the dates in order, the first class the first date.",
                 "type" : "string"
               },
               "section" : {
                 "description" : "The section number, for example 1.",
                 "type" : "integer"
+              },
+              "startYear" : {
+                "description" : "The calendar year the school year starts in. Leave empty to work it out from today's date.",
+                "type" : "integer"
+              },
+              "timetable" : {
+                "description" : "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. A Google Sheets link works if the sheet is shared so anyone with the link can view it.",
+                "type" : "string"
               }
             },
             "required" : [
@@ -6564,13 +7094,37 @@
                 "description" : "Only with website \"new\", and only after this tool has asked for it: the short word the teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.",
                 "type" : "string"
               },
+              "block" : {
+                "description" : "The block or section letter the teacher is timetabled in, for example F.",
+                "type" : "string"
+              },
               "course" : {
                 "description" : "The course code, for example ICS3U.",
+                "type" : "string"
+              },
+              "firstDay" : {
+                "description" : "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs all year, a section does not. Leave empty to use the whole block.",
+                "type" : "string"
+              },
+              "meetings" : {
+                "description" : "Meeting numbers, one for each entry in `pages`, in the same order, separated by commas.",
+                "type" : "string"
+              },
+              "pages" : {
+                "description" : "Class page titles, in the order they are taught, separated by semicolons. Leave empty to give the classes the dates in order, the first class the first date.",
                 "type" : "string"
               },
               "section" : {
                 "description" : "The section number, for example 1.",
                 "type" : "integer"
+              },
+              "startYear" : {
+                "description" : "The calendar year the school year starts in. Leave empty to work it out from today's date.",
+                "type" : "integer"
+              },
+              "timetable" : {
+                "description" : "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. A Google Sheets link works if the sheet is shared so anyone with the link can view it.",
+                "type" : "string"
               },
               "website" : {
                 "description" : "Either \"new\" or \"same\", when a teacher rolling this section over to a new year has said which website they want. LEAVE THE KEY OUT otherwise — any other text counts as a rollover and asks the teacher which website they want, which an ordinary re-dating must never do.",
@@ -7133,6 +7687,60 @@
             "required" : [
               "course",
               "section"
+            ],
+            "type" : "object"
+          }
+        },
+        "type" : "function"
+      },
+      {
+        "function" : {
+          "description" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
+          "name" : "roll_over_section",
+          "parameters" : {
+            "properties" : {
+              "address_word" : {
+                "description" : "Only after this tool has asked for it: the short word the teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.",
+                "type" : "string"
+              },
+              "block" : {
+                "description" : "The block or section letter the teacher is timetabled in, for example F.",
+                "type" : "string"
+              },
+              "course" : {
+                "description" : "The course code, for example ICS3U.",
+                "type" : "string"
+              },
+              "firstDay" : {
+                "description" : "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs all year, a section does not. Leave empty to use the whole block.",
+                "type" : "string"
+              },
+              "meetings" : {
+                "description" : "Meeting numbers, one for each entry in `pages`, in the same order, separated by commas.",
+                "type" : "string"
+              },
+              "pages" : {
+                "description" : "Class page titles, in the order they are taught, separated by semicolons. Leave empty to give the classes the meetings in order, the first class the first meeting.",
+                "type" : "string"
+              },
+              "section" : {
+                "description" : "The section number, for example 1.",
+                "type" : "integer"
+              },
+              "startYear" : {
+                "description" : "The calendar year the school year starts in. Leave empty to work it out from today's date.",
+                "type" : "integer"
+              },
+              "timetable" : {
+                "description" : "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. A Google Sheets link works if the sheet is shared so anyone with the link can view it.",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "course",
+              "section",
+              "timetable",
+              "block"
             ],
             "type" : "object"
           }
