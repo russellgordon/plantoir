@@ -35,6 +35,13 @@ struct CourseSettingsView: View {
     @State var renames: CourseSettingsRenames = CourseSettingsRenames()
     @State var isRenamingUnitWord: Bool = false
 
+    /// Where Language and region's pop-up is in its row, and how tall the
+    /// row is with its caption: its tip points at the pop-up from under the
+    /// row (#1194).
+    @State var languagePopUpInItsRow: CGRect = .zero
+    @State var languageRowHeight: CGFloat = 0
+    static let languageRowName: String = "languageAndRegionRow"
+
     /// Counts the times this window has become key, so the page is drawn
     /// again — and the course folder walked again for the marks questions —
     /// when the teacher comes back from Finder or Obsidian (issue #152). The
@@ -99,17 +106,37 @@ struct CourseSettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Picker(CourseSettingsWording.localeLabel, selection: CourseSettingsView.chosenLocale(of: configuration, tips: givenTips ?? TipsModel.shared)) {
-                            ForEach(LocaleCatalog.codes, id: \.self) { code in
-                                Text(LocaleCatalog.displayName(forCode: code))
-                                    .tag(code)
+                        // The label apart from the pop-up, so that the
+                        // pop-up's own place can be asked for: a Picker with
+                        // a label is as wide as the row.
+                        LabeledContent(CourseSettingsWording.localeLabel) {
+                            Picker(CourseSettingsWording.localeLabel, selection: CourseSettingsView.chosenLocale(of: configuration, tips: givenTips ?? TipsModel.shared)) {
+                                ForEach(LocaleCatalog.codes, id: \.self) { code in
+                                    Text(LocaleCatalog.displayName(forCode: code))
+                                        .tag(code)
+                                }
+                            }
+                            .labelsHidden()
+                            .accessibilityIdentifier("localePicker")
+                            .onGeometryChange(for: CGRect.self) { (proxy: GeometryProxy) in
+                                return proxy.frame(in: .named(CourseSettingsView.languageRowName))
+                            } action: { (popUp: CGRect) in
+                                languagePopUpInItsRow = popUp
                             }
                         }
-                        .accessibilityIdentifier("localePicker")
-                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
                         ExampleCaption(CourseSettingsWording.localeCaption)
                             .accessibilityIdentifier("localeCaption")
                     }
+                    .coordinateSpace(.named(CourseSettingsView.languageRowName))
+                    .onGeometryChange(for: CGFloat.self) { (proxy: GeometryProxy) in
+                        return proxy.size.height
+                    } action: { (height: CGFloat) in
+                        languageRowHeight = height
+                    }
+                    .subjectTipPlace(
+                        in: SubjectTips.Window(course: course, selected: .courseSettings),
+                        anchor: .rect(.rect(languageTipPointsAt))
+                    )
 
                     Toggle("Show page read-time estimates to students", isOn: $configuration.showReadingTime)
                         .accessibilityLabel(Text("Show page read-time estimates to students"))
@@ -525,6 +552,16 @@ struct CourseSettingsView: View {
     }
 
     // MARK: - Computed properties
+
+    /// What the French tip's arrow points at: as wide as the pop-up, and
+    /// down to the foot of the row, so the tip covers no part of the caption
+    /// however narrow the page is.
+    var languageTipPointsAt: CGRect {
+        return CGRect(
+            x: languagePopUpInItsRow.minX, y: 0,
+            width: languagePopUpInItsRow.width, height: languageRowHeight
+        )
+    }
 
     /// Language and region, as the teacher chooses it here. Choosing French is
     /// using what the tip Show dates in French is about (#1194); an Undo that

@@ -1085,8 +1085,9 @@ final class TipPlacesTests: XCTestCase {
                                     .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", """
-                .accessibilityIdentifier("localePicker")
-                                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
+                .subjectTipPlace(
+                                        in: SubjectTips.Window(course: course, selected: .courseSettings),
+                                        anchor: .rect(.rect(languageTipPointsAt))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", "selection: CourseSettingsView.chosenLocale("),
             ("Views/Wizard/NewCourseWizardView.swift", "TipsModel.shared.noteTheLanguage(ofANewCourse: locale)"),

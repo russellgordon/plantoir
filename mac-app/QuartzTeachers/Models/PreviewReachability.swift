@@ -467,9 +467,8 @@ nonisolated enum PreviewReachability {
                  + "happens again, restarting your \(MachineWord.onThisPlatform) usually puts it right."
         case .plantoirCouldNotTell:
             return "Plantoir could not get your website to appear, and could not tell why.\n\n"
-                 + "Nothing has been lost. Press Preview to try again — and if it happens "
-                 + "again, choose “Report a Problem…” from the Help menu so somebody can "
-                 + "see what happened."
+                 + "Nothing has been lost. Press Preview to try again.\n\n"
+                 + PlanSharingWording.reportIfItHappensAgain
         }
     }
 

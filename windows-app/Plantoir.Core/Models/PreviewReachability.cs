@@ -133,8 +133,8 @@ public static class PreviewReachability
         Verdict.TheSiteNeverAnswered => MachineWord.Fill(TheSiteNeverAnsweredContract),
         _ =>
             "Plantoir could not get your website to appear, and could not tell why.\n\n" +
-            "Nothing has been lost. Press Preview to try again — and if it happens again, choose “Report a Problem…” " +
-            "from the Help menu so somebody can see what happened.",
+            "Nothing has been lost. Press Preview to try again.\n\n" +
+            "If it happens again, choose Report a Problem… from the Help menu.",
     };
 
     /// <summary>The trail line for <c>preview did not appear</c>, without the place (the Note adds it).</summary>
