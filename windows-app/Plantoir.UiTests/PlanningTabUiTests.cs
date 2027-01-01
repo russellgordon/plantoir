@@ -30,7 +30,6 @@ public class PlanningTabUiTests
     private static void WithAssistants(bool codexToo, Action drive)
     {
         string stubs = Directory.CreateTempSubdirectory("plantoir-plan-stubs").FullName;
-        string? path = Environment.GetEnvironmentVariable("PATH");
         string where = Path.Combine(Environment.SystemDirectory, "where.exe");
         File.Copy(where, Path.Combine(stubs, "claude.exe"));
         if (codexToo)
@@ -39,11 +38,10 @@ public class PlanningTabUiTests
             File.WriteAllText(Path.Combine(stubs, "cli.js"), "");
             File.WriteAllText(Path.Combine(stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
         }
-        Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + path);
+        using var standIns = new AssistantStandIns(stubs);
         try { drive(); }
         finally
         {
-            Environment.SetEnvironmentVariable("PATH", path);
             try { Directory.Delete(stubs, recursive: true); } catch { }
         }
     }
@@ -415,9 +413,9 @@ public class PlanningTabUiTests
         string package = Directory.CreateDirectory(Path.Combine(stubs, "node_modules", "@github", "copilot")).FullName;
         File.WriteAllText(Path.Combine(package, "cli.js"), "");
         File.WriteAllText(Path.Combine(stubs, "copilot.cmd"), "@\"%~dp0node.exe\" \"%~dp0node_modules\\@github\\copilot\\cli.js\" %*\r\n@exit\r\n");
-        string? path = Environment.GetEnvironmentVariable("PATH"), told = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
-        Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + path);
+        string? told = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
         Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", output);
+        using var standIns = new AssistantStandIns(stubs);
         try
         {
             using var app = new DrivenApp(WriteTheCourses);
@@ -470,7 +468,6 @@ public class PlanningTabUiTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("PATH", path);
             Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", told);
             try { Directory.Delete(stubs, recursive: true); } catch { }
         }
@@ -629,20 +626,14 @@ public class PlanningTabUiTests
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    /// <summary>The tabs are there exactly when this computer has an assistant.</summary>
+    /// <summary>With no assistant found there are no tabs; that they are there with one is every other test here.</summary>
     [UiFact]
     public void WithNoAssistantThePageIsItsSettingsAlone()
     {
-        bool hasOne = ClaudeCodeLauncher.FindClaude() is not null || CodexLauncher.FindCodex() is not null
-                      || CopilotLauncher.FindCopilot() is not null;
         using var app = new DrivenApp(WriteTheCourses);
         app.SelectCourse(Code);
         WaitToShow(app, "courseSettingsForm");
-        if (hasOne) WaitToShow(app, "courseTabPlanning");
-        else
-        {
-            Thread.Sleep(2000);
-            Assert.False(Showing(app, "courseTabPlanning"), "a Planning tab with no assistant installed");
-        }
+        Thread.Sleep(2000);
+        Assert.False(Showing(app, "courseTabPlanning"), "a Planning tab with no assistant installed");
     }
 }

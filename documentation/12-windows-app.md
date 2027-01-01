@@ -2263,6 +2263,8 @@ sizes itself from `App.Settings`, and the assistant's placements live in
 `AppSettings.AssistWindowPlacements` — all inside the folder `--state-dir`
 moves. No issue, and nothing to mirror.
 
+**Where the assistants are looked for, under test (#1242).** The three doors ask `AssistantSearch.Here` for the search path and the account's folders, and nothing else. In the app that is the account's own. The unit suite points it at an empty folder as it loads (`AssistantStandIns`), and a class that opens a door at its own stand-ins; `DrivenApp` starts every app with `--assistants-only-in-for-tests <folder>` (Debug only) and the pretend set-ups. Putting stand-ins first on PATH is not enough: a `codex.exe` anywhere on PATH is taken before a `codex.cmd` in the first folder, which is how a test started the real Codex on 2026-12-31. `AssistantSearchScanTests` goes red for a test that reaches a door without stand-ins, or a window test that starts the app other than through `DrivenApp`.
+
 ## Reading a test run: the exit code cannot tell you what happened
 
 `dotnet test` exits 1 when a test fails. It also exits 1 when the test HOST

@@ -26,6 +26,10 @@ same file, is the `plantoir-handouts` skill
 usually printed that way; whether it also goes on the class website is the
 teacher's call - ask.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 ## 1. Mark the page printable
 
 Add `printable: true` to the settings block at the top of the page:

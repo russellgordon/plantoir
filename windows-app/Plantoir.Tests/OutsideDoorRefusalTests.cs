@@ -7,8 +7,8 @@ namespace Plantoir.Tests;
 /// <summary>
 /// Each door's REAL <c>Open</c> refuses a command line over its bound (#736,
 /// third review, finding 2): a stub <c>claude.exe</c> and a stub npm-shaped
-/// <c>codex.cmd</c> are first on this process's PATH, so <c>FindClaude</c> and
-/// <c>FindCodex</c> find them; app data is the suite's scratch folder
+/// <c>codex.cmd</c> are the only ones <c>FindClaude</c> and <c>FindCodex</c>
+/// can find (<see cref="AssistantStandIns"/>); app data is the suite's scratch folder
 /// (<c>TestAppDataRedirect</c>); the trail is a file of this class's own.
 /// Over the bound <c>Open</c> returns false, which both callers show as the
 /// door's could-not-start sentence (<see cref="OutsideDoorWording"/>); no
@@ -16,14 +16,15 @@ namespace Plantoir.Tests;
 /// Must-fail: remove <see cref="OutsideDoor.WithinCommandLineLimit"/> from the
 /// doors and the stub runs.
 /// </summary>
-/// <remarks>Serialized with the trail's other writers: it owns PATH, an
-/// environment variable and the trail's path while it runs.</remarks>
+/// <remarks>Serialized with the trail's other writers: it owns the
+/// places looked in, an environment variable and the trail's path while it runs.</remarks>
 [Collection(SharedActivityState.Name)]
 public class OutsideDoorRefusalTests : IDisposable
 {
     private readonly string _scratch = Directory.CreateTempSubdirectory("plantoir-refusal").FullName;
     private readonly string _stubs, _output, _trail, _folder;
-    private readonly string? _oldPath, _oldOutput, _oldTrail;
+    private readonly string? _oldOutput, _oldTrail;
+    private readonly AssistantStandIns _standIns;
 
     public OutsideDoorRefusalTests()
     {
@@ -35,17 +36,16 @@ public class OutsideDoorRefusalTests : IDisposable
         File.Copy(StubProgramCollection.ProbeExe, Path.Combine(_stubs, "node.exe"));
         File.WriteAllText(Path.Combine(_stubs, "cli.js"), "");
         File.WriteAllText(Path.Combine(_stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
-        _oldPath = Environment.GetEnvironmentVariable("PATH");
         _oldOutput = Environment.GetEnvironmentVariable(StubProgramCollection.OutputVariable);
         _oldTrail = ActivityTrail.CurrentLogPath;
-        Environment.SetEnvironmentVariable("PATH", _stubs + Path.PathSeparator + _oldPath);
+        _standIns = new AssistantStandIns(_stubs);
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _output);
         ActivityTrail.SetCustomLogPathForTesting(_trail);
     }
 
     public void Dispose()
     {
-        Environment.SetEnvironmentVariable("PATH", _oldPath);
+        _standIns.Dispose();
         Environment.SetEnvironmentVariable(StubProgramCollection.OutputVariable, _oldOutput);
         ActivityTrail.SetCustomLogPathForTesting(_oldTrail);
         try { Directory.Delete(_scratch, recursive: true); } catch { }

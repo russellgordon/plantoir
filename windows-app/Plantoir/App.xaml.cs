@@ -250,6 +250,9 @@ public partial class App : Application
         // thread, then the doors are asked again. The pane offers nothing until then.
         string pretendSetUps = "";
 #if DEBUG
+        // #1242: the doors look for an assistant in this folder alone, so a window test can never start one this PC really has.
+        string assistantsOnlyIn = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--assistants-only-in-for-tests");
+        if (assistantsOnlyIn.Length > 0) Plantoir.Core.Assist.AssistantSearch.LookOnlyInForTests(assistantsOnlyIn);
         // Nothing is downloaded and no program is run: the engine works in this folder of the test's own.
         pretendSetUps = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--assistant-set-ups-pretend-in-for-tests");
         if (pretendSetUps.Length > 0) AssistantSetUps = Services.PretendSetUps.Centre(pretendSetUps, Plantoir.Core.Models.SetUp.AssistantSetUpTrail.Note);

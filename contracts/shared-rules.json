@@ -11314,11 +11314,13 @@
         "sentence": "A circuit on “{page}” in {course} Section {section} needs fixing.",
         "sentenceForSeveral": "{count} problems with circuits in {course} Section {section} need fixing.",
         "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n{circuits}",
+        "detailWhenEveryCircuitShows": "{circuits}",
+        "circuitStillShows": ["pictureNotFound", "notAPicture"],
         "circuitLine": "“{page}”, circuit {block}, line {line}: {reason}",
         "circuitLineNoLine": "“{page}”, circuit {block}: {reason}",
         "andMore": "And {count} more.",
         "fixable": false,
-        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, each a paragraph of its own (ruling 340, page forty-seven, 4a; ruling 190), then `andMore` as another. Every value is filled in ONE pass. ONE finding per section build.",
+        "fill": "{page} is the page's place in the course folder without .md; {block} counts the page's circuit fences from 1; {line} is the line in the teacher's own file (the setting's line, else the opening fence's) and circuitLineNoLine is used when it cannot be found; {reason} is circuitFences.words.problems' title, cause and fix, joined with one space (ruling 306 gives the parts; the one cell of today's Problems tab joins them). Each is whole sentences, so `detail` names at most ten, each a paragraph of its own (ruling 340, page forty-seven, 4a; ruling 190), then `andMore` as another. `detailWhenEveryCircuitShows` stands in for `detail` when EVERY problem's reason is in `circuitStillShows`, those left out by `andMore` included: students have those circuits, so the sentence about the block's lines would be untrue (ruling 349.4, page forty-nine, 4a). Every value is filled in ONE pass. ONE finding per section build.",
         "why": "#487: a circuit that cannot be shown stays the code block it was, and the teacher, who previews in the app and never reads the build's console, is told where.",
         "cases": [
           {
@@ -11358,6 +11360,38 @@
             ],
             "sentence": "2 problems with circuits in SNC2D Section 2 need fixing.",
             "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 12: “RC charging.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 2: This block doesn’t say which circuit to show. Add a line that names the file, such as “file: RC charging.txt”."
+          },
+          {
+            "name": "one, only its picture not found",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"}
+            ],
+            "sentence": "A circuit on “Unit 2/Capacitors” in SNC2D Section 1 needs fixing.",
+            "detail": "“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page."
+          },
+          {
+            "name": "two, both about a picture",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"},
+              {"page": "Unit 2/Lamps", "block": 2, "line": 9, "reason": "notAPicture", "file": "Lamps.pdf"}
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 1 need fixing.",
+            "detail": "“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 2, line 9: “Lamps.pdf” isn’t a picture a website can show. The circuit shows without it. Save it as a PNG or JPEG file, then name that file on the page."
+          },
+          {
+            "name": "two, a picture and a circuit that cannot be shown",
+            "course": "SNC2D",
+            "section": 1,
+            "circuits": [
+              {"page": "Unit 2/Capacitors", "block": 1, "line": 14, "reason": "pictureNotFound", "file": "RC charging.png"},
+              {"page": "Unit 2/Lamps", "block": 1, "line": 5, "reason": "fileNotFound", "file": "Lamps.txt"}
+            ],
+            "sentence": "2 problems with circuits in SNC2D Section 1 need fixing.",
+            "detail": "Until a circuit can be shown, students see its block’s lines as you wrote them.\n\n“Unit 2/Capacitors”, circuit 1, line 14: The picture “RC charging.png” could not be found. It isn’t beside the page, in the course folder or in Media. The circuit shows without it. Put it in Media, or correct its name on the page.\n\n“Unit 2/Lamps”, circuit 1, line 5: “Lamps.txt” could not be found. It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Put it in Media, or correct its name on the page."
           }
         ]
       }
@@ -30400,7 +30434,7 @@
       ]
     },
     "briefingInInstructions": {
-      "rule": "The MCP server's initialize.instructions names, for each LIVE course in the folder whose page EXISTS, that it has one and that read_how_i_teach reads it. Nothing is added for a course without one, so a folder with no page and no reference course sends only the back-up sentence: every session's instructions open, once, with AssistWording.backUpBeforeTheFirstChange, naming back_up_course (#899 M9, Round 27 number 5: an outside assistant's changes are not on Edit > Undo).",
+      "rule": "The MCP server's initialize.instructions names, for each LIVE course in the folder whose page EXISTS, that it has one and that read_how_i_teach reads it. Nothing is added for a course without one, so a folder with no page and no reference course sends only the paragraph every session's instructions open with, once: app-rules.json -> outsideAgents.toolInstructionsOnEditingPages (#1243), whose first sentence asks for a backup with back_up_course (#899 M9, Round 27 number 5: an outside assistant's changes are not on Edit > Undo).",
       "why": "Covers what the greeting cannot: the greeting names ONE course (outsideAgents.courseIsNamedInTheGreetingOnly), and a teacher who says 'now let's do MPM2D' mid-session is otherwise never told MPM2D has a page. Third channel, not first: whether clients read instructions has never been measured.",
       "appliesOn": [
         "mac"
@@ -37515,6 +37549,7 @@
       "mustSay": {
         "rule": "#758 (2026-11-12). The sentences a skill must keep saying, as data both suites read: each key is a skill folder under support/agent_guidance/skills (or, for a skill named in held.skills, under held.place, where it is kept and not written), and each value the phrases its SKILL.md must contain, as written into BOTH homes (.claude/skills and .agents/skills) by AgentGuidance.write. A phrase is matched after the file is read as UTF-8 and, in the phrase and in the file alike, every run of white space (a line break included) is folded to one space, so re-wrapping a paragraph never breaks a pin; a phrase inside a callout or quote also matches when the file is folded with the `>` markers that begin each of its lines dropped as well (a line break, then white space and `>` marks, becomes one space), so a sentence wrapped inside `> ` lines is found too. Either form matching is a match. A phrase is a sentence or part of one, never a whole section, and it pins a RULE, not a heading. Every phrase was absent from the skill it pins before the piece that added it (a phrase already present proves nothing), and every key must name a skill folder that exists, so a misspelled key fails rather than passing on nothing. A held skill's pins are checked against its folder in held.place by its own Python tests, and the written-homes walk checks that it is NOT written. This is the registry for every skill, not only printing's: it sits under printablePages.agentGuidance because that is where the guidance root (rootFiles, folders, source) lives, and later pieces add their skills' phrases here rather than typing literal checks into each platform's test.",
         "plantoir-page-authoring": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "**Every text block on a page wraps, unless its meaning depends on characters lining up.**",
           "Never a bare `text`: an unwrapped block is always deliberate.",
           "**Anything students copy goes in a text block.**",
@@ -37532,7 +37567,17 @@
           "with its answers opened, in light and in dark appearance",
           "**Never link to, show or print a quiz's or test's solutions on a page**"
         ],
+        "plantoir-math-graphs": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
+        "plantoir-runnable-code": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
+        "plantoir-quizzes": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools."
+        ],
         "plantoir-printing": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "A text block prints wrapped whether or not it says `wrap`.",
           "say plainly that students who press Print will get the answers",
           "is never what the button offers",
@@ -37618,6 +37663,7 @@
           "check it against every background it will sit on"
         ],
         "plantoir-app-recordings": [
+          "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
           "and wait for the teacher's go-ahead",
           "Never record from a student's repository",
           "Capture the window itself, never a region of the screen",
@@ -43000,7 +43046,7 @@
       ]
     },
     "page": {
-      "rule": "The card: the title, the description (the file's name when there is neither), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
+      "rule": "The card: the title, the description (the file's name without its ending when there is neither; ruling 349.8), the teacher's picture if one is named (picture:), and the button. A press ALWAYS opens the model, whatever its size (ruling 305.5), and the button says the size: the file's own bytes and viewer.firstLoadBytes.gzipped, in megabytes to one place. Open, the title and the description stay, the picture and the button give way to the model at its height, and under it are the buttons in `controls`, in that order: they do everything dragging does, by keyboard too (HIG, Accessibility: \"Make sure your UI's core functionality is accessible through more than one type of physical interaction.\"). Dragging turns it and pinching zooms it; a wheel scrolls the page. Nothing can be changed or saved. A download link shows only with download: true (ruling 305.6), before the press and after it.",
       "controls": [
         "turnLeft",
         "turnRight",

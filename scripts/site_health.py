@@ -500,7 +500,9 @@ def circuit_finding(facts: dict, course: str, section, table: dict, most: int = 
     ONE finding for every circuit this build cannot show (#487), never one
     per circuit: phet_finding's shape. Each problem has ruling 306's parts
     (circuits.problem_parts), joined here; each problem is a paragraph of its
-    own (ruling 340, page forty-seven, 4a).
+    own (ruling 340, page forty-seven, 4a). When every circuit still shows,
+    because every fault is about its picture, nothing is said of a block's
+    lines (ruling 349.4): every problem is asked, not only those named.
     """
     import circuits  # here, not at the top: circuits imports this module
     entry = table["circuitsNotReady"]
@@ -523,9 +525,11 @@ def circuit_finding(facts: dict, course: str, section, table: dict, most: int = 
         "count": len(problems),
         "circuits": "\n\n".join(named),
     }
+    every_circuit_shows = all(problem.get("reason") in entry["circuitStillShows"] for problem in problems)
     return finding(
         "circuitsNotReady", course, section, table,
         extra_fill=extra,
+        detail_key="detailWhenEveryCircuitShows" if every_circuit_shows else "detail",
         sentence_key="sentence" if len(problems) == 1 else "sentenceForSeveral",
     )
 

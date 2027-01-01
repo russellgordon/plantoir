@@ -250,12 +250,12 @@ final class ReferenceInterfaceTests: XCTestCase {
         XCTAssertTrue(instructions.contains("ICS3U-2025"))
         XCTAssertTrue(instructions.contains("read-only"))
 
-        // A folder with none says only the back-up sentence (#899 M9): a
+        // A folder with none says only the first paragraph (#899 M9, #1243): a
         // briefing that restates the obvious is one that gets skimmed.
         let quiet: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         XCTAssertEqual(AssistMCPServer.instructions(
             for: AssistToolRunner(workspace: quiet, surface: .mcp)
-        ), AssistWording.backUpBeforeTheFirstChange)
+        ), AssistWording.editingPagesAndBackingUp)
     }
 
     /// M6: a bare code is never guessed at.

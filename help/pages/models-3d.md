@@ -96,7 +96,7 @@ If you rename the model's file later, correct its name in the block too.
 {{picture:models-3d-2}}
 alt: A 3D model opened on the class website, with the buttons that turn it, tilt it, zoom and reset it marked.
 
-- **A button named Open the model**, with the size of what it brings. The model opens in place on the page when a student presses it, and never before.
+- **A button named Open the model**, with the size of what it brings. The size counts what opens the model as well as the model's file, so even a small model says about 0.5 MB. The model opens in place on the page when a student presses it, and never before.
 - **Seven buttons under the model** turn it left and right, tilt it up and down, zoom in and out, and put it back as it opened. They work from the keyboard.
 - **A link to download the file**, only if you asked for one with `download: true`.
 - **On paper**, the title, your description and your picture, if you named one. A model that is open prints as it stands.

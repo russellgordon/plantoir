@@ -4233,7 +4233,7 @@ bodies carried for Claude Code (plan first and read it out; look at the
 preview before deploying; a scheduled deploy needs the computer awake; send
 the WHOLE timetable; `matching`; `publish:` vs `publishForSectionN:` vs
 `draft:`; what undo can and cannot reach; back up before editing files
-directly) moved, as decided, into the MCP `instructions` field —
+directly, which since #1243 is the first paragraph's job) moved, as decided, into the MCP `instructions` field —
 `Plantoir.Mcp/McpInstructions.cs`, set as `ServerInstructions` — which the
 local router never reads. check_section's fourth phrasing went with the rest,
 and `TheTriggerPhrasingsAreTheContractsOwn` became
@@ -8429,6 +8429,26 @@ points the session at is `plantoir-unit-planning`, written into the working
 folder like the others (`documentation/09-mac-app.md` → "Unit planning
 (#707)").
 
+### Assistants are told to edit the page's file (#1243)
+
+Codex on Windows, asked through Revise With to add a quiz to a page, changed
+nothing and answered that Plantoir has no tool for editing page content. The
+opening message had told it to use the plantoir tools for anything to do with
+the course, and no tool rewrites a page's words, by design. The fix is words
+(rulings 345, 347 and 349.1 to 349.3): no new Undo or back-up code and no tool
+that edits a page. Four places now say the same thing, each pinned to the
+contracts on both platforms:
+
+| Where | What it says | Contract |
+|---|---|---|
+| Revise With's opening message | edit the page's file after a backup; the tools for everything else; ask the tools for the `plantoir-page-authoring` guide; show the change first | `app-rules.json` → `outsideAgents.greetingEditingSentence`, `greetingToolsSentence`, `greetingGuideSentence`, `greetingPlanFirstSentence`; whole messages in `greetingHandoutsCases` |
+| Fix with's message | the first two of those, then follow the skill named for each problem, whose text the tools can give | `fixWith.fixGreeting.afterTheRows` |
+| The six guides that end in something on a page | edit the page's file, do not look for a tool, back up first | `shared-rules.json` → `printablePages.agentGuidance.mustSay` |
+| The instructions sent with the tools, first paragraph | the same, naming `back_up_course` | `outsideAgents.toolInstructionsOnEditingPages` |
+
+The rest of the instructions is still each platform's own. Plan a Unit's
+message is unchanged: a plan is built outside the course's pages.
+
 ### What the Revise greeting must say, checked (#791)
 
 `app-rules.json` → `outsideAgents.greetingMustSay` lists what the Revise
@@ -8445,8 +8465,9 @@ defines (`first`, `contains`, `afterPlanFirst`, `whenReferenceCourses`,
 `greetingPlanFirstSentence`. The mac builds the greeting from named
 constants for each (`ClaudeCodeLauncher.openingWithNameTemplate`,
 `toolsGreetingSentence`, `sectionsGreetingSentence`,
-`planFirstGreetingSentence`), and the bytes are unchanged:
-`greetingHandoutsCases` compares whole greetings and did not move.
+`planFirstGreetingSentence`), and the bytes were unchanged then:
+`greetingHandoutsCases` compares whole greetings and did not move. (#1243
+later changed the tools and plan-first sentences and added two.)
 
 `AppRulesContractTests.testEveryDoorsGreetingSaysWhatTheContractSays` runs
 `prepareSession` for each of the three doors in `outsideAgents.agents`, in
@@ -9952,6 +9973,13 @@ only), `outside assistant removed` (counts). No path, account or output.
 
 **The local assistant and the MCP surface are unchanged**: no tool, schema,
 description or prompt byte moved, and no tool can set up or sign in.
+
+**No test starts a real assistant (#1242).** `AssistantNeverStartedScanTests`
+reads the tests' source and goes red for one that names a door's `open` or
+`launchTerminal`, or makes an `AssistantSetUpCentre` without an `openWindow`
+and `dependencies` of its own: left out, they are the real ones. Nor does a
+test name `AssistantSetUpCentre.shared`, or a window test an assistant's menu
+item.
 
 ### On Windows (#903): the engine
 

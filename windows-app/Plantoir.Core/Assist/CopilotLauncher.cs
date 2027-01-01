@@ -52,11 +52,11 @@ public static class CopilotLauncher
     /// <summary>What the last search found, the places it searched, and the program as it was then. Under <see cref="Gate"/>.</summary>
     private static (string Searched, string Program, CopilotIdentity.Mark Mark)? _found;
 
-    private static IReadOnlyList<string> CandidatesHere() =>
-        Candidates(Environment.GetEnvironmentVariable("PATH") ?? "",
-                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                   Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                   Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    private static IReadOnlyList<string> CandidatesHere()
+    {
+        AssistantSearch places = AssistantSearch.Here;
+        return Candidates(places.Path, places.LocalAppData, places.AppData, places.Home);
+    }
 
     /// <summary>
     /// Where GitHub's Copilot is, or null. A <c>copilot</c> that is not

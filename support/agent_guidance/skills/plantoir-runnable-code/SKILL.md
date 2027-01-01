@@ -23,6 +23,10 @@ Two languages can run: **Python** (students edit the code and run it) and
 **Swift** (students run it with their own input; the code itself is
 read-only). The opt-in is the same for both; each has its section below.
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 

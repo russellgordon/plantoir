@@ -53,20 +53,22 @@ public static class ClaudeCodeLauncher
     /// </summary>
     public static string? FindClaude()
     {
-        string? onPath = OnPath("claude.exe") ?? OnPath("claude.cmd") ?? OnPath("claude.bat");
+        AssistantSearch places = AssistantSearch.Here;
+        string? onPath = places.OnPath("claude.exe") ?? places.OnPath("claude.cmd") ?? places.OnPath("claude.bat");
         if (onPath is not null) return onPath;
 
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (string candidate in new[]
-                 {
-                     Path.Combine(home, ".local", "bin", "claude.exe"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                         "Programs", "claude", "claude.exe"),
-                     Path.Combine(home, "AppData", "Roaming", "npm", "claude.cmd"),
-                 })
+        foreach (string candidate in InstalledPlaces(places.Home, places.LocalAppData))
             if (File.Exists(candidate)) return candidate;
         return null;
     }
+
+    /// <summary>Where it is looked for after PATH, in order.</summary>
+    internal static IReadOnlyList<string> InstalledPlaces(string home, string localAppData) =>
+    [
+        Path.Combine(home, ".local", "bin", "claude.exe"),
+        Path.Combine(localAppData, "Programs", "claude", "claude.exe"),
+        Path.Combine(home, "AppData", "Roaming", "npm", "claude.cmd"),
+    ];
 
     /// <summary>
     /// The MCP server, which ships beside the app.
@@ -189,21 +191,6 @@ public static class ClaudeCodeLauncher
         catch { return DateTime.MinValue; }
     }
 
-    private static string? OnPath(string name)
-    {
-        string paths = Environment.GetEnvironmentVariable("PATH") ?? "";
-        foreach (string directory in paths.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                string candidate = Path.Combine(directory.Trim(), name);
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
-    }
-
     /// <summary>
     /// Open a session for one course. Returns false when it could not be
     /// started, so the caller can say so rather than leaving a teacher looking
@@ -322,6 +309,27 @@ public static class ClaudeCodeLauncher
     internal static IReadOnlyList<string> Arguments(string configPath, string greeting) =>
         new[] { "--mcp-config", configPath, "--strict-mcp-config", greeting };
 
+    /// <summary>
+    /// <c>outsideAgents.greetingEditingSentence</c> (#1243): no tool rewrites a
+    /// page's words, so the message says to edit the page's file, after a backup.
+    /// Said on the Revise doors and, after the rows, in Fix with…'s message.
+    /// </summary>
+    internal const string EditingSentence =
+        "To change the words on a page, edit the page's file yourself, and back up the course before your first edit.";
+
+    /// <summary><c>outsideAgents.greetingToolsSentence</c>, straight after <see cref="EditingSentence"/>.</summary>
+    internal const string ToolsSentence =
+        "Use the plantoir tools for the backup and for everything else to do with this course.";
+
+    /// <summary><c>outsideAgents.greetingGuideSentence</c> (#1243): the guide to writing pages, handed over by a tool.</summary>
+    internal const string GuideSentence =
+        "Before you write on a page, ask the plantoir tools for the plantoir-page-authoring guide, and follow it.";
+
+    /// <summary><c>outsideAgents.greetingPlanFirstSentence</c>.</summary>
+    internal const string PlanFirstSentence =
+        "Before changing anything, show me in plain words what you will change, using the matching plan tool "
+        + "where there is one, and wait for me to agree.";
+
     /// <summary><c>outsideAgents.greetingHowITeachSentence</c>.</summary>
     internal const string HowITeachSentence =
         "Then read my How I Teach page for this course, and keep to it in anything you write for me.";
@@ -364,7 +372,8 @@ public static class ClaudeCodeLauncher
 
     /// <summary>
     /// The greeting's opening instructions, ending "…and wait for me to
-    /// agree." It names the course and points at the plan tools, because the
+    /// agree." It names the course, says how a page's words are changed (#1243)
+    /// and points at the plan tools, because the
     /// safety of every write here depends on a plan being shown to the teacher
     /// first — and an assistant that starts by reading is far more useful than
     /// one that starts by asking what to do.
@@ -380,7 +389,7 @@ public static class ClaudeCodeLauncher
         string named = FixWithAssistant.CutToCharacters(courseName.Trim(), FixWithAssistant.CourseNameMaxCharacters);
         if (named.Length > 0 && named != courseCode)
             text.Append($" ({named})");
-        text.Append(" in Plantoir. Use the plantoir tools for anything to do with this course. ");
+        text.Append(" in Plantoir. " + EditingSentence + " " + ToolsSentence + " ");
         text.Append("Start by listing its sections so we both know what's there. ");
         // app-rules.json → outsideAgents.greetingHowITeachSentence, verbatim
         // (#340): the LOAD-BEARING channel for the page — measured on the mac,
@@ -389,8 +398,8 @@ public static class ClaudeCodeLauncher
         // asking for a page with no tool behind it sends the agent to its own
         // file tools, past every guard and the trail.
         text.Append(HowITeachSentence + " ");
-        text.Append("Before changing anything, use the matching plan tool first and show me what it says, ");
-        text.Append("in plain words, and wait for me to agree.");
+        text.Append(GuideSentence + " ");
+        text.Append(PlanFirstSentence);
         return text.ToString();
     }
 

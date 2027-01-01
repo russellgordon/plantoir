@@ -25,6 +25,14 @@ sys.path.insert(0, str(HERE))
 import plant_rendered  # noqa: E402
 import sabotage  # noqa: E402
 
+
+
+def run_node_test(case, name):
+    """One of the Node tests beside this file, which print OK: or FAIL: a case."""
+    ran = subprocess.run(["node", str(HERE / name)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    case.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+
+
 ROWS = json.loads((HERE.parent / "rendered_rows.json").read_text(encoding="utf-8"))
 
 
@@ -198,6 +206,56 @@ class Sabotages(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class ThisDeploysFiles(unittest.TestCase):
+    """#597: on 2026-12-31 a deploy without its diagram engine passed on
+    Cloudflare, whose main address answered from a copy saved before it."""
+
+    def test_a_file_missing_from_the_deploy_fails_whatever_a_saved_copy_answers(self):
+        run_node_test(self, "test_this_deploy.mjs")
+
+    def test_every_file_the_site_was_asked_for_is_judged_on_a_deployed_site(self):
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        self.assertIn('if (request.method() === "GET" && !askedOfTheSite.has(withoutFragment(request.url()))) askedOfTheSite.set(withoutFragment(request.url()), false)', checks)
+        self.assertIn("if (response.ok() && askedOfTheSite.has(withoutFragment(response.url()))) askedOfTheSite.set(withoutFragment(response.url()), true)", checks)
+        self.assertIn("  if (options.base) {\n    const outcome = toOutcome(\"this deploy's files\", saidOfThisDeploy(await judgeThisDeploy(askedOfTheSite, new URL(base).origin)))\n    say(", checks)
+
+    def test_a_linked_file_counts_as_given_only_when_it_was(self):
+        # A PDF or a licence page that is nowhere is never said to be in a
+        # saved copy: its own row says what it answered.
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        for name in ("href", "address"):
+            self.assertIn(f"askedOfTheSite.set(withoutFragment({name}), answer.ok())", checks)
+        self.assertNotIn(", true)\n    const answer", checks)
+
+    def test_the_checks_own_context_writes_down_what_was_asked_and_given(self):
+        # The real openContext, cut from the check, in a stand-in context: no
+        # browser, but every name it uses must be there.
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        begin = checks.index("const askedOfTheSite = new Map()")
+        cut = checks[begin:checks.index("\nfunction watchPage(", begin)]
+        script = """
+const ROWS = { thirdPartyHostsToday: { hosts: [] }, rows: [] }, PAGE_WATCH = "", MEDIA = /[.]mp3$/
+""" + cut + """
+const heard = {}
+let router
+const context = { exposeBinding: async () => {}, addInitScript: async () => {}, on: (name, hear) => { heard[name] = hear }, route: async (_, take) => { router = take } }
+await openContext({ newContext: async () => context }, "webkit", "https://a.example", "Python")
+const ask = async (url, ok) => {
+  const request = { url: () => url, method: () => "GET", isNavigationRequest: () => false, resourceType: () => "script" }
+  await router({ request: () => request, continue: async () => {}, abort: async () => {} })
+  if (ok !== null) heard.response({ ok: () => ok, url: () => url })
+}
+await ask("https://a.example/given.js#x", true)
+await ask("https://a.example/given.js", false)
+await ask("https://a.example/refused.js", false)
+await ask("https://a.example/worker.js", null)
+console.log(JSON.stringify(Object.fromEntries(askedOfTheSite)))
+"""
+        ran = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(json.loads(ran.stdout), {"https://a.example/given.js": True, "https://a.example/refused.js": False, "https://a.example/worker.js": False})
+
+
 class ModelRowsLookAgain(unittest.TestCase):
     """No row judges a 3D model by one look (#1237): on a PC the picture of the
     canvas is empty until the machine has drawn it, and the rows that looked
@@ -233,7 +291,18 @@ class ABrokenResetIsSeen(unittest.TestCase):
         for one in ROWS["sabotages"]:
             self.assertLessEqual(set(one.get("mustRed", [])), set(one["alsoRed"]), one["name"])
         checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
-        self.assertIn("of sabotage.mustRed ?? []", checks)
+        self.assertIn("problems.push(...mustRedProblems(sabotage, outcomes))", checks)
+        # Each says the words the rows that press Reset first fail with.
+        begin = checks.index("    async start() {")
+        start = checks[begin:checks.index("\n    },\n", begin)]
+        for name in self.BREAKS:
+            self.assertIn(by_name[name].get("mustRedReason", by_name[name]["reason"]), start, name)
+
+    def test_a_row_red_for_another_reason_proves_nothing(self):
+        run_node_test(self, "test_must_red.mjs")
+
+    def test_a_canvas_emptied_after_it_was_drawn_has_no_kept_picture(self):
+        run_node_test(self, "test_kept_drawing.mjs")
 
     def test_each_break_finds_its_line_in_the_viewer(self):
         viewer = HERE.parent.parent / "support" / "gated" / "three" / sabotage.VIEWER

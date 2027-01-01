@@ -28,6 +28,10 @@ website:
   CSV file; Plantoir does the counting and the arithmetic and draws it when
   the site is built (section 11).
 
+To change the words on a page, edit the page's file yourself. Do not look
+for a plantoir tool that does it. Before your first edit, back up the course
+with the plantoir tools.
+
 This file is managed by Plantoir and is replaced when Plantoir updates; do
 not edit it.
 
