@@ -5677,9 +5677,9 @@ which removes exactly the names kept, before the lock is let go; the exit
 status is still 129, 130 or 143. The name and not the id, because most are
 made by a launcher, which may remake its container under the same name. A
 container the run has not claimed, this folder's own from before step 5
-included, is never touched, and there is no search of `docker ps`. While it
-removes them the run ignores a second signal, so the HUP of a terminal
-closing after a TERM cannot leave half. A run that reaches its summary,
+included, is never touched, and there is no search of `docker ps`. Once it
+has answered a signal, and while it removes them, the run ignores any other,
+so the HUP of a terminal closing after a TERM cannot leave half. A run that reaches its summary,
 passed or failed, still leaves the checkout's container running
 (`keep_container`), as its notes say. A signal during a launcher's build
 still waits for that step, and the container is removed then.

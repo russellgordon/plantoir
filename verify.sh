@@ -229,8 +229,9 @@ drop_container() {
 
 remove_own_containers() {
   local own
-  # A second signal (a terminal closing after a TERM sends a HUP) must not end
-  # the run between two containers. Ignored here, it is ignored by docker too.
+  # A signal must not end the run between two containers, and stop_for_signal
+  # has not run when the run is ending by itself. Ignored here, it is ignored
+  # by docker too.
   trap '' HUP INT TERM
   for own in $OWN_CONTAINERS; do
     command docker rm -f "$own" >/dev/null 2>&1 || true
@@ -270,6 +271,9 @@ stop_for_signal() {
     wait "$RUNNING_CHECK_PID" 2>/dev/null || true
     RUNNING_CHECK_PID=""
   fi
+  # Bash runs an EXIT trap once, so a second signal answered after this exit
+  # would end the run with the trap's work not done (#934).
+  trap '' HUP INT TERM   # from here on, nothing may cut the EXIT trap short
   exit "$status"
 }
 
