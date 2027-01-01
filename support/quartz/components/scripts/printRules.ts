@@ -519,8 +519,9 @@ export function countedLabel(template: string): string {
 }
 
 // The faces a handout is set in (paperLook), carried in the site beside the
-// print layout (static/pagedjs/fonts) and loaded only when a page is printed.
-// `base` is where the site's root is, as a URL or a path ending in "/".
+// print layout (static/pagedjs/fonts) and fetched once a page with the Print menu
+// has loaded (addPaperFaces). `base` is where the site's root is, as a URL or a path
+// ending in "/".
 export const FONT_FACES: Array<{ family: string; file: string; weight: string; style: string }> = [
   { family: "Plantoir LM Roman", file: "lmroman10-regular.otf", weight: "normal", style: "normal" },
   { family: "Plantoir LM Roman", file: "lmroman10-bold.otf", weight: "bold", style: "normal" },
@@ -530,12 +531,18 @@ export const FONT_FACES: Array<{ family: string; file: string; weight: string; s
   { family: "Plantoir LM Mono", file: "lmmono10-regular.otf", weight: "normal", style: "normal" },
 ]
 
+export function fontFile(base: string, file: string): string {
+  return `${base}static/pagedjs/fonts/${file}`
+}
+
+// `swap`, never `block`: under `block` a word has no ink until its face has
+// come, and a browser window does not wait for one before it prints (#577).
 export function fontFaceRules(base: string): string {
   const rules: string[] = []
   for (const face of FONT_FACES) {
     rules.push(
-      `@font-face { font-family: "${face.family}"; src: url("${base}static/pagedjs/fonts/${face.file}") format("opentype"); ` +
-        `font-weight: ${face.weight}; font-style: ${face.style}; font-display: block; }`,
+      `@font-face { font-family: "${face.family}"; src: url("${fontFile(base, face.file)}") format("opentype"); ` +
+        `font-weight: ${face.weight}; font-style: ${face.style}; font-display: swap; }`,
     )
   }
   return rules.join("\n")

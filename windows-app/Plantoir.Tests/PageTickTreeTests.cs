@@ -413,6 +413,49 @@ public class PageTickTreeTests
         Assert.Contains("public ToggleState ToggleState => StateSaid(_row._box.IsChecked);", row);
     }
 
+    /// <summary>
+    /// A unit's or a folder's row is called by its name and its count (ruling
+    /// 350.6), in the contract's words, over every page under it whatever the
+    /// search shows.
+    /// </summary>
+    [Fact]
+    public void AGroupsRowIsCalledByItsNameAndItsCount()
+    {
+        string words = ContractLoader.LoadJson("assist-wording.json")["wording"]!["menuPageGroupTickedCount"]!.ToString();
+        Assert.Equal("Unit 1, " + words, PageTickTree.SaidOfAGroup("Unit 1", AssistWording.MenuPageGroupTickedCount(5, 12)));
+
+        var choice = AUnit(classes: 3, concepts: 1);
+        Assert.Equal("Unit 1, 0 of 3 ticked", PageTickTree.SaidOfAGroup("Unit 1", choice.CountLine(Unit1)));
+        choice.SearchFor("Day 1");
+        choice.PressGroup(Unit1);
+        Assert.Equal("Unit 1, 1 of 3 ticked", PageTickTree.SaidOfAGroup("Unit 1", choice.CountLine(Unit1)));
+        choice.PressGroup(Concepts);   // the search does not draw it: unchanged
+        Assert.Equal("Concepts, 0 of 1 ticked", PageTickTree.SaidOfAGroup("Concepts", choice.CountLine(Concepts)));
+    }
+
+    /// <summary>
+    /// The count drawn and the count in the row's name are one value, put there
+    /// together, and before the box changes: a screen reader told of the tick
+    /// then finds the new count. The count is nowhere else on the row, or a
+    /// screen reader could say it twice.
+    /// </summary>
+    [Fact]
+    public void TheCountSaidIsTheCountDrawn()
+    {
+        string table = View("TickTable.cs");
+        int from = table.IndexOf("public static void ShowGroup(", StringComparison.Ordinal);
+        string show = table[from..table.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
+        int drawn = show.IndexOf("cell.Text = count;", StringComparison.Ordinal);
+        int said = show.IndexOf("AutomationProperties.SetName(row.Item, PageTickTree.SaidOfAGroup(row.Offer.Title, count));", StringComparison.Ordinal);
+        int box = show.IndexOf("row.Box.IsChecked = ticked;", StringComparison.Ordinal);
+        Assert.True(drawn >= 0, "the count is not drawn");
+        Assert.True(said > drawn, "the count drawn is not in the row's name");
+        Assert.True(box > said, "the box changes before the row's name");
+        Assert.DoesNotContain("SetItemStatus", show);
+        // Every drawing goes that one way.
+        Assert.Contains("TickTable.ShowGroup(row, ticked, choice.CountLine(id), choice.Open.Contains(id));", View("SectionVerbDialog.cs"));
+    }
+
     private static string View(string file) =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", file)).Replace("\r\n", "\n");
 
