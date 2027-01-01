@@ -677,6 +677,22 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
       max-width: 8.5in !important;
       margin: 0 !important;
     }
+
+    // A diagram goes whole to the next sheet where it fits on one: Safari cut
+    // it through a box (#1251).
+    pre:has(> code.mermaid),
+    pre:has(> code.mermaid) svg {
+      break-inside: avoid;
+    }
+
+    // What does something only on a screen, and shows while the pointer is over
+    // it: a diagram's and a code block's buttons, a heading's link to itself.
+    .expand-button,
+    .clipboard-button,
+    a[role="anchor"],
+    #mermaid-container {
+      display: none !important;
+    }
   }
 }
 

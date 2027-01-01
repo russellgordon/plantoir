@@ -1283,6 +1283,14 @@ no ink (page 2, 11–17); landscape, the sidebar's words — and with only
 `:not(.plantoir-print-frame)` taken out, `print_handout.mjs` FAILED: Questions
 only and Both on landscape were refused with `printablePages.words.incomplete`.
 
+**Since #1251** the same block keeps a Mermaid diagram that fits on a sheet
+whole (Safari 27.2 cut one through its last box; Chrome does not break a box
+that can scroll), and prints none of what shows only under the pointer: a
+diagram's and a code block's buttons, a heading's link to itself
+(`everyOtherPage.controls` and `.diagrams`). The rendered check's row
+`diagram paper` judges both, in Chrome and in Safari's engine, which writes no
+PDF: the diagram is moved down past the end of a column instead of a sheet.
+
 **REJECTED, all measured:** sidebars only (Safari kept the grid's tracks and
 printed 7 pages in a quarter-width column); the block with no cap (Safari
 clipped 50 words); a 7 in cap as on printable pages (Chrome clipped more of

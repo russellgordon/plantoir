@@ -600,6 +600,62 @@ ROW_CHECKS.mermaid = async ({ page }) => {
   return { ok: `${first.all} diagram(s) drawn, and drawn again in ${await page.evaluate(() => document.documentElement.getAttribute("saved-theme"))}` }
 }
 
+// #1251: the browser's own Print on an ordinary page. No engine here can be
+// asked where its paper ends (only Chromium writes a PDF, and it never cut a
+// diagram), so the page is laid in columns under its print styles, and the
+// diagram is moved down past the end of the first: break-inside holds a piece
+// whole between columns as it does between sheets.
+ROW_CHECKS["diagram paper"] = async ({ page }) => {
+  const rule = CONTRACT.printablePages.everyOtherPage
+  if (!(await waitInPage(page, () => document.querySelectorAll("article pre > code.mermaid > svg g.node").length > 0, 30000))) return { fail: "no diagram drawn on the page, so the row would prove nothing" }
+  let seen
+  try {
+    await page.emulateMedia({ media: "print" })
+    seen = await page.evaluate(({ controls, step }) => {
+      const shown = []
+      const missing = []
+      for (const selector of controls) {
+        const all = Array.from(document.querySelectorAll(selector))
+        if (all.length === 0) missing.push(selector)
+        if (all.some((one) => getComputedStyle(one).display !== "none")) shown.push(selector)
+      }
+      const pre = document.querySelector("article pre:has(> code.mermaid)")
+      const column = document.createElement("div")
+      const space = document.createElement("div")
+      const high = Math.ceil(pre.getBoundingClientRect().height)
+      const wide = Math.ceil(pre.getBoundingClientRect().width)
+      pre.before(column)
+      column.append(space, pre)
+      column.style.cssText = `columns: ${wide}px; column-gap: 0; column-fill: auto; width: ${wide}px; height: ${high + 60}px`
+      let cut = 0
+      let moved = false
+      for (let down = 0; down <= high + 40; down += step) {
+        space.style.height = `${down}px`
+        const left = column.getBoundingClientRect().left
+        // The column each box of the drawing starts and ends in.
+        const columns = new Set()
+        for (const box of pre.querySelectorAll("svg g.node")) {
+          const place = box.getBoundingClientRect()
+          columns.add(Math.floor((place.left - left) / wide)).add(Math.floor((place.right - left) / wide))
+        }
+        if (pre.getClientRects().length !== 1 || columns.size !== 1) cut += 1
+        else if (columns.has(1)) moved = true
+      }
+      column.replaceWith(pre)
+      return { shown, missing, cut, moved }
+    }, { controls: rule.controls, step: 10 })
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+  const problems = []
+  if (seen.missing.length > 0) problems.push(`the page has none of ${seen.missing.join(", ")}, so the row would prove nothing`)
+  if (seen.shown.length > 0) problems.push(`a button for the screen is on paper: ${seen.shown.join(", ")}`)
+  if (seen.cut > 0) problems.push(`the diagram is cut by the end of a sheet in ${seen.cut} places`)
+  else if (!seen.moved) problems.push("the diagram never came to the end of a sheet, so the row would prove nothing")
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "the diagram goes whole to the next sheet wherever the end of one falls, and its buttons are not on paper" }
+}
+
 ROW_CHECKS.katex = async ({ page }) => {
   // The fixture's own count (rendered_rows.json -> expect), so one formula
   // left as its source among several is seen (implementation review M2).
