@@ -16,7 +16,8 @@ function openedSketch() {
     observe() {}
   }
   const classes = new Set()
-  const box = { id: "sketch-box" }
+  const canvas = { tagName: "CANVAS", addEventListener: (kind, listener) => { canvas.hears = listener } }
+  const box = { id: "sketch-box", contains: (one) => one === box || one === canvas }
   const figure = {
     dataset: { geogebra: JSON.stringify({ commands: new Array(150).fill({ text: "A = (0, 0)" }) }) },
     classList: { contains: (name) => classes.has(name) },
@@ -29,14 +30,22 @@ function openedSketch() {
     setBase64(file, loaded) { this.points = 0; this.loadedWith = file; this.loaded = loaded },
     newConstruction() { this.points = 0 },
   }
-  globalThis.window = { sketch: api }
+  let heard = null
+  globalThis.window = { sketch: api, addEventListener: (kind, listener) => { heard = listener } }
   globalThis.document = { querySelectorAll: () => [figure] }
   watchTheLines(0)
   classes.add("pl-geogebra-loaded")
   changed()
   changed()
   const judge = new LinesJudge()
-  return { api, judge, count: (points) => { if (points !== undefined) api.points = points; judge.take(readTheLines(0)) } }
+  // A Space on its way down the page: the window first, then, unless the
+  // loader holds it back at the sketch's box, what it was pressed on.
+  const space = (held, target = canvas, isTrusted = true) => {
+    const event = { key: " ", isTrusted, target }
+    heard?.(event)
+    if (!held && target === canvas) canvas.hears?.(event)
+  }
+  return { api, judge, figure, box, space, count: (points) => { if (points !== undefined) api.points = points; judge.take(readTheLines(0)) } }
 }
 
 // The PC's run: 149 counted, then the next count falls in the finishing load.
@@ -80,5 +89,29 @@ const marker = openedSketch()
 marker.count(151)
 marker.count(150)
 expect("the loader's own marker taken out is no reset", marker.judge.reset() === null, marker.judge.reset())
+
+const held = openedSketch()
+held.space(true)
+held.space(true, held.box)
+held.space(true, { tagName: "BODY" })
+held.count(80)
+expect("a Space the loader holds back never reached the sketch", held.judge.letThrough() === null && held.judge.aimed === 1, `${held.judge.letThrough()}, aimed ${held.judge.aimed}`)
+
+const let_through = openedSketch()
+let_through.space(true)
+let_through.space(false)
+let_through.count(80)
+expect("a Space that reaches the sketch while its lines run is seen, though no reset came of it", let_through.judge.letThrough()?.includes("1 of 2 presses") && let_through.judge.reset() === null, let_through.judge.letThrough())
+
+const over = openedSketch()
+over.figure.dataset.geogebraCommands = "ran"
+over.space(false)
+over.count(150)
+expect("a Space once the lines are over is the student's own", over.judge.letThrough() === null && over.judge.aimed === 0, over.judge.letThrough())
+
+const scripted = openedSketch()
+scripted.space(false, undefined, false)
+scripted.count(80)
+expect("a key no person pressed is not counted", scripted.judge.letThrough() === null && scripted.judge.aimed === 0, scripted.judge.letThrough())
 
 process.exit(failures > 0 ? 1 : 0)

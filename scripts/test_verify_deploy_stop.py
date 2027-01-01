@@ -517,6 +517,7 @@ class WindowsRenderedTests(unittest.TestCase):
         self.assertIn("a Mac skips nothing", self.mac)
         for script in (self.mac, self.windows):
             self.assertIn("test_allowed_by_ruling.mjs", script)
+            self.assertIn("test_sketch_lines.mjs", script)
             self.assertNotIn("SKIPPED|ALLOWED", script)
 
     def test_every_leg_judges_its_sharing_card(self):

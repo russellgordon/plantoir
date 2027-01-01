@@ -7,14 +7,30 @@
 // the dip only once it had COUNTED every point, and it counts once a press, so a
 // machine slow enough to go from 149 to the dip called it a reset. The calls
 // the loader makes on the applet say which it is, however seldom the row counts.
+//
+// A reset is also a matter of luck: with the loader's hold on Space gone, slow
+// presses miss the reset icon and no reset comes of them (measured 2027-01-01).
+// So the hold is judged itself: no Space may reach the sketch while lines run.
 
 // In the page, before the sketch is opened: notes the loader's calls on the
 // applet in figure `index` from the moment it opens.
 export function watchTheLines(index) {
   const figure = document.querySelectorAll("figure.pl-geogebra")[index]
   const lines = JSON.parse(figure.dataset.geogebra).commands.length
-  const watch = { watching: false, finishing: false, startedAgain: 0 }
+  const watch = { watching: false, finishing: false, startedAgain: 0, aimed: 0, arrived: 0 }
   window.plantoirSketchWatch = watch
+  const personsSpace = (event) => event.isTrusted && event.key === " " && figure.dataset.geogebraCommands !== "ran"
+  const arrives = (event) => {
+    if (personsSpace(event)) watch.arrived += 1
+  }
+  // The window hears a key first. The loader holds it back at the sketch's box,
+  // so a listener on the canvas it was pressed on hears it only if let through.
+  window.addEventListener("keydown", (event) => {
+    const box = figure.querySelector(".pl-geogebra-applet")
+    if (!personsSpace(event) || event.target.tagName !== "CANVAS" || !box?.contains(event.target)) return
+    watch.aimed += 1
+    event.target.addEventListener("keydown", arrives, true)
+  }, true)
   const begin = () => {
     const box = figure.querySelector(".pl-geogebra-applet")
     const api = box && window[box.id.replace(/-box$/, "")]
@@ -42,12 +58,12 @@ export function watchTheLines(index) {
 export function readTheLines(index) {
   const box = document.querySelectorAll("figure.pl-geogebra")[index]?.querySelector(".pl-geogebra-applet")
   const api = box && window[box.id.replace(/-box$/, "")]
-  const { watching, finishing, startedAgain } = window.plantoirSketchWatch
+  const { watching, finishing, startedAgain, aimed, arrived } = window.plantoirSketchWatch
   let points = -1
   try {
     points = api.getAllObjectNames().length
   } catch {}
-  return { points, watching, finishing, startedAgain }
+  return { points, watching, finishing, startedAgain, aimed, arrived }
 }
 
 // What the readings say together.
@@ -56,9 +72,13 @@ export class LinesJudge {
   lowest = null
   falls = 0
   startedAgain = 0
+  aimed = 0
+  arrived = 0
 
-  take({ points, finishing, startedAgain }) {
+  take({ points, finishing, startedAgain, aimed, arrived }) {
     this.startedAgain = startedAgain
+    this.aimed = aimed
+    this.arrived = arrived
     if (finishing) return
     if (points > this.highest) this.highest = points
     // By more than one: the loader takes its own marker out at the end.
@@ -66,6 +86,12 @@ export class LinesJudge {
       this.falls += 1
       if (this.lowest === null || points < this.lowest) this.lowest = points
     }
+  }
+
+  // The Spaces that reached the sketch, in words, or null when none did.
+  letThrough() {
+    if (this.arrived === 0) return null
+    return `the loader let Space reach the sketch while its lines ran: ${this.arrived} of ${this.aimed} presses`
   }
 
   // The reset that got in, in words, or null when none did.
