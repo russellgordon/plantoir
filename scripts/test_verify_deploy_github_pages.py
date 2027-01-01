@@ -358,14 +358,18 @@ class BothComputersTests(unittest.TestCase):
         self.assertIn("$script:GhTestName = 'plantoir-pages-test-'\n", WINDOWS)
         delete = windows_function("Remove-SitesMade")
         name = "if ($site.Kind -eq 'github' -and ($site.Name -cnotmatch '^[a-z0-9-]+$' -or -not $site.Name.StartsWith($script:GhTestName, [StringComparison]::Ordinal))) {"
+        self.assertIn(name, delete)
         self.assertLess(delete.index(name), delete.index("Send-SiteDelete "))
         self.assertIn("$env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -ieq $env:VERIFY_DEPLOY_GITHUB_ACCOUNT", delete)
         self.assertIn('if ($FirstPublish) { Write-FirstRepositoryName ', WINDOWS)
 
     def test_windows_deploys_only_to_the_named_account(self):
         ready = windows_function("Get-GitHubNotReady")
-        places = [ready.index(piece) for piece in ("if (-not $HasToken) { return", "if (-not $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return",
-                                                   "$login = Get-GitHubLogin", "if (-not $login) { return", "if ($login -ine $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return")]
+        places = []
+        for piece in ("if (-not $HasToken) { return", "if (-not $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return", "$login = Get-GitHubLogin",
+                      "if (-not $login) { return", "if ($login -ine $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return"):
+            self.assertIn(piece, ready)
+            places.append(ready.index(piece))
         self.assertEqual(places, sorted(places))
 
     def test_windows_checks_that_the_address_is_a_github_pages_one(self):
