@@ -22,9 +22,9 @@ public class AssistantSearchScanTests
         @"\b(?:(?:ClaudeCode|Codex|Copilot)Launcher\s*\.\s*(?:Open|OpenAsync|Fits|FitsAsync|FindClaude|FindCodex|FindCopilot|CopilotToStart|IsAvailable)\b|OutsideAssistantPresence\s*\.\s*Refresh\b|AssistantSetUp\s*\.\s*DoorFindsIt\b)",
         RegexOptions.CultureInvariant);
 
-    /// <summary>The real account's places for a set-up, its sign-in window, and the places put back to the PC's own.</summary>
+    /// <summary>The real account's places for a set-up, its sign-in window, and the places put back to, or given as, the PC's own.</summary>
     private static readonly Regex NeverInATest = new(
-        @"\b(?:SetUpPlaces\s*\.\s*Live|AssistantSetUpCentre\s*\.\s*OpenSignInWindow|AssistantSearch\s*\.\s*(?:UseForTests|LookOnlyInForTests))\b",
+        @"\b(?:SetUpPlaces\s*\.\s*Live|AssistantSetUpCentre\s*\.\s*OpenSignInWindow|AssistantSearch\s*\.\s*(?:UseForTests|LookOnlyInForTests|ThisAccounts))\b",
         RegexOptions.CultureInvariant);
 
     /// <summary>The world that downloads and runs; one given answers of its own contacts nobody.</summary>
@@ -32,8 +32,18 @@ public class AssistantSearchScanTests
 
     private static readonly Regex HoldsStandIns = new(@"\bnew\s+AssistantStandIns\s*\(", RegexOptions.CultureInvariant);
 
+    /// <summary>The places are the whole process's, so a class that holds them runs beside no other.</summary>
+    private static readonly Regex IsSerialized = new(@"\[\s*Collection\s*\(\s*SharedActivityState\s*\.\s*Name\s*\)\s*\]", RegexOptions.CultureInvariant);
+
+    /// <summary>A program started as the app under test, and the built app started by its path.</summary>
+    private static readonly Regex AnAppLaunched = new(@"\bApplication\s*\.\s*(?:Launch|AttachOrLaunch|LaunchStoreApp)\s*\(", RegexOptions.CultureInvariant);
+    private static readonly Regex TheBuiltAppStarted = new(@"\bnew\s+(?:[\w.]+\.)?ProcessStartInfo\s*\(\s*DrivenApp\s*\.\s*ExecutablePath\b", RegexOptions.CultureInvariant);
+
     /// <summary>The one file that sets the places.</summary>
     private const string TheHelper = "Plantoir.Tests/AssistantStandIns.cs";
+
+    /// <summary>The one file that reads this account's own places, once, to compare them; it searches nothing with them.</summary>
+    private const string TheComparison = "Plantoir.Tests/AssistantStandInsTests.cs";
 
     private static readonly Dictionary<string, (int Count, string Why)> LiveWorlds = new(StringComparer.Ordinal)
     {
@@ -70,7 +80,12 @@ public class AssistantSearchScanTests
                 string source = File.ReadAllText(file);
                 string code = SharedStateScanTests.CodeOnly(source);
                 doors += ADoor.Matches(code).Count;
-                foreach (string reach in Reaches(source, isAWindowTest: project != "Plantoir.Tests")) wrong.Add($"{relative}: {reach}");
+                bool isAWindowTest = project != "Plantoir.Tests";
+                List<string> reaches = Reaches(source, isAWindowTest);
+                if (relative == TheComparison) reaches.Remove("AssistantSearch.ThisAccounts"); // one, and no more
+                foreach (string reach in reaches) wrong.Add($"{relative}: {reach}");
+                if (!isAWindowTest && HoldsStandIns.IsMatch(code) && !IsSerialized.IsMatch(code))
+                    wrong.Add($"{relative}: holds an AssistantStandIns outside [Collection(SharedActivityState.Name)]");
                 int live = TheLiveWorld.Matches(code).Count;
                 int allowed = LiveWorlds.TryGetValue(relative, out var entry) ? entry.Count : 0;
                 if (live != allowed) wrong.Add($"{relative}: {live} of new LiveSetUpWorld(), {allowed} allowed");
@@ -94,6 +109,21 @@ public class AssistantSearchScanTests
         string standIns = File.ReadAllText(Path.Combine(root, "AssistantStandIns.cs"));
         Assert.Contains("\"--assistants-only-in" + "-for-tests\"", standIns);
         Assert.Contains("\"--assistant-set-ups-pretend-in" + "-for-tests\"", standIns);
+
+        // No window test starts the app another way, for that one would search the real PC.
+        // The scheduled deploy's run does its job and ends before any window or door.
+        var launched = new List<string>();
+        var started = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal)) continue;
+            string code = SharedStateScanTests.CodeOnly(File.ReadAllText(file));
+            if (AnAppLaunched.IsMatch(code)) launched.Add(relative);
+            if (TheBuiltAppStarted.IsMatch(code)) started.Add(relative);
+        }
+        Assert.Equal(new[] { "DrivenApp.cs" }, launched);
+        Assert.Equal(new[] { "ScheduledToastWithdrawalUiTests.cs" }, started);
     }
 
     [Theory]
@@ -105,6 +135,7 @@ public class AssistantSearchScanTests
     [InlineData("_held = new AssistantStandIns(_stubs); CodexLauncher.Open(a, b, c);", false, 0)]
     [InlineData("using var held = new AssistantStandIns(stubs); CodexLauncher.FindCodex();", true, 1)]
     [InlineData("_held = new AssistantStandIns(_stubs); AssistantSearch.UseForTests(null);", false, 1)]
+    [InlineData("_held = new AssistantStandIns(AssistantSearch.ThisAccounts); CodexLauncher.Open(a, b, c);", false, 1)]
     [InlineData("var places = SetUpPlaces.Live;", false, 1)]
     [InlineData("ClaudeCodeLauncher.FindServer(a, b, true); CodexLauncher.Arguments(a, b, c, d);", false, 0)]
     [InlineData("Assert.Contains(\"CodexLauncher.Open(\", source); // CodexLauncher.Open(a)", false, 0)]

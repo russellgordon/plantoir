@@ -3432,8 +3432,9 @@ public sealed partial class SectionDetailView : UserControl
 
             // Ticked goes out and is kept; unticked is hidden first (#726).
             var (keeping, hiding) = ClassesDatedLater.AnswerAtDeploy(flagged, boxes.Select(row => row.Box.IsChecked == true).ToList());
-            // Nothing to hide, so nothing below asks for the folder: the record
-            // would make one that was moved anew, empty (#1068, ruling 225.5).
+            // Nothing to hide, so nothing below asks for the folder, and one that
+            // was moved would never be spoken of: the record is refused there, and
+            // KeepAtDeploy says nothing (#1068, ruling 225.5).
             if (hiding.Count == 0 && await AsksForTheFolderAsync() == WhereTheFolderIs.Away) return LaterClassesAnswer.Cancelled;
             if (hiding.Count > 0)
             {
@@ -3489,8 +3490,8 @@ public sealed partial class SectionDetailView : UserControl
             }
 
             // Only now that the deploy goes ahead (#1068, the Mac's order): a hide
-            // that stopped, or a Cancel after it, keeps nothing, and the record cannot
-            // make a folder that was moved anew. ONE step of the record (#899 W7b2-7),
+            // that stopped, or a Cancel after it, keeps nothing, so the next Deploy
+            // asks about these classes again. ONE step of the record (#899 W7b2-7),
             // made by this sheet; one that cannot be written costs the question once more.
             if (!waits.GoesOn()) return LaterClassesAnswer.Cancelled;
             LaterClassesKept.KeepAtDeploy(_window.Workspace.WorkspacePath, _course.Code, _course.DirectoryPath, _sectionNumber, keeping);

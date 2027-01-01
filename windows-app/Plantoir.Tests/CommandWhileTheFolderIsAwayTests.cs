@@ -288,8 +288,8 @@ public class CommandWhileTheFolderIsAwayTests : IDisposable
 
     /// <summary>
     /// The classes left ticked are kept only once the deploy goes ahead (the
-    /// Windows review's W1): kept before the hide, their record made a folder
-    /// that was moved anew, empty, so nothing was said and the deploy went on.
+    /// Windows review's W1): kept before the hide, they would stay kept after a
+    /// hide that stopped or a Cancel, and the next Deploy would not ask again.
     /// With nothing to hide, the folder is asked for by itself. Read from the
     /// source; <c>FolderMovedAwayUiTests</c> presses it.
     /// </summary>
