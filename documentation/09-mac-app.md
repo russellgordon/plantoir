@@ -18923,7 +18923,7 @@ already chose; `open_in_obsidian` (#610), whose measured routing regressed, so
 the window matches its phrasings in code; `remember_timetable`, because dates a model supplies may be
 invented and the schedule sheet records them instead; and `re_date_classes`,
 whose phrasings are matched in code. The other twenty-one are served
-only over MCP, among them: reading the curriculum and pointing a page at the expectations
+only over MCP: reading the curriculum and pointing a page at the expectations
 that fit, and reading or drafting the teacher's How I Teach page (#209), are
 judgements about meaning; listing the folder's courses, explaining what
 publishing means and getting a section ready for the start of the year (#96)
