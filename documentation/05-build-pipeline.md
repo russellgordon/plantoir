@@ -5333,6 +5333,14 @@ sync watcher keeps mirroring the SERVE build to the host every second. A
 finishing, and what gets published is the preview — live-reload client and all.
 So `--build-only` stops the preview serving that section first.
 
+It does so **before its first write into the section's workspace**, which the
+preview's server watches. Until 2027-01-01 the stop came only just before
+Quartz ran, about a minute later: the server spent that minute rebuilding from
+files the deploy was half way through writing, and once, on a PC, read half of
+`base.scss` and ended by itself, so `verify-deploy.ps1` found nothing stopped.
+The later stop stays, for a preview started while the build was under way.
+`scripts/test_deploy_stops_preview_first.py` holds the order.
+
 It is matched by the section's own BUILD DIRECTORY, which is on the serve
 process's command line, and deliberately **not** by port: a build-only run is
 never given one, so an earlier version killed whatever held the default 8081 —
