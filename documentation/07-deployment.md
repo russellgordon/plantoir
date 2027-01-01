@@ -2561,10 +2561,10 @@ waiting for nothing whenever something else answers.
 **Its name is asked for before its address is opened**
 (`proof.aNewWebsite.theNameFirst`, #1245). First shares went on failing now and
 then with `nameNotFound` at the end of the whole wait. The Mac's own record of
-its name lookups (2027-01-01) shows why: the first look came a moment before
-Cloudflare had given the new name an address, the answer "no address" came with
-leave to remember it for 1800 s, and the other 92 looks were answered from that
-memory. The lookup passes from the container through Colima to the Mac, so it is
+its name lookups (2027-01-01) shows why: the first look met a name without an
+address, that answer came with leave to remember it for 1800 s, and the other 92
+looks were answered from that memory. (How soon the address was there is not
+known, because nobody was asked again.) The lookup passes from the container through Colima to the Mac, so it is
 the Mac that remembers; Windows, where the script runs without a container,
 looks names up through its own memory too (not measured). So for a website that
 young `prove` first asks Cloudflare's own name servers, directly, every 2 s
