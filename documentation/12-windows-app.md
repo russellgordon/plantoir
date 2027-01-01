@@ -3593,7 +3593,13 @@ whole computer's: it is a `[TextSizeFact]`, which also needs
 `PLANTOIR_UI_TEXT_SIZE_IN_A_VM=1`, set only by a run in a virtual machine.
 `WindowsTextSize` saves the earlier value in a file first, because a `finally`
 does not run in a killed host, and `PutTextSizeBack.ps1` puts it back at both
-ends of every window run. The project is in the solution so a SOLUTION build compiles it —
+ends of every window run. What Narrator SAYS is tested too (#1217): a
+`[NarratorFact]` starts Narrator and reads its own words beside the app's state
+(`Narrator.cs`; the words are read by `SpokenWords.cs`). It is skipped except in
+a virtual machine whose sound is cut and where a listener with administrator
+rights is running, since Windows closes Narrator's Speech recap window to an
+ordinary program; so a run that skips them has tested nothing of them.
+The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the
 limit, though: the per-project commands used day to day (`dotnet build
 Plantoir/Plantoir.csproj`, `dotnet test Plantoir.Tests/...`, `publish.ps1`)
