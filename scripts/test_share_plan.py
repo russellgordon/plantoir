@@ -1327,9 +1327,9 @@ class TheNameIsAskedForFirstTests(NewWebsiteTestCase):
     # What a name server sends back, byte by byte.
     HOST = "ics3u-plans.pages.dev"
 
-    def message(self, code, answers=(), authorities=()):
+    def message(self, code, answers=(), authorities=(), from_its_own_server=True):
         question = share_plan.name_question(7, self.HOST)
-        flags = 0x8400 | code
+        flags = (0x8400 if from_its_own_server else 0x8000) | code
         out = share_plan.struct.pack(">HHHHHH", 7, flags, 1, len(answers), len(authorities), 0) + question[12:]
         for kind, data in tuple(answers) + tuple(authorities):
             # The name is given by pointing at the one in the question.
@@ -1345,7 +1345,9 @@ class TheNameIsAskedForFirstTests(NewWebsiteTestCase):
             "otherName": self.message(0, [(share_plan.RECORD_OTHER_NAME, b"\x01x\x00")]),
             "noSuchName": self.message(3, [], [zone]),
             "nameWithoutAnAddress": self.message(0, [], [zone]),
-            "sentOn": self.message(0, [], [sent_on]),
+            "noSuchNameFromAnotherServer": self.message(3, [], [zone], from_its_own_server=False),
+            "nameWithoutAnAddressFromAnotherServer": self.message(0, [], [zone], from_its_own_server=False),
+            "sentOn": self.message(0, [], [sent_on], from_its_own_server=False),
             "refused": self.message(5),
         }
         self.assertEqual(sorted(cases), sorted(self.name_rule["answers"]))
@@ -1379,6 +1381,23 @@ class TheNameIsAskedForFirstTests(NewWebsiteTestCase):
             self.servers_answer({"one": sent_on, "two": sent_on, "ns.pages.dev": not_there}), "notPublished")
         self.assertEqual(
             self.servers_answer({"one": sent_on, "two": sent_on, "ns.pages.dev": sent_on}), "couldNotAsk")
+
+    def test_a_server_that_never_answers_could_not_be_asked(self):
+        """A network that drops the question: a silent stand-in, and the real
+        question with its real time limit, made short."""
+        longest = len(share_plan.PAGES_NAME_SERVERS) * share_plan.NAME_SERVER_TRIES * share_plan.NAME_SERVER_SECONDS
+        self.assertEqual(longest, 8, "the contract and documentation/07 say about 8 s")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
+            silent.bind(("127.0.0.1", 0))
+            for name, value in {"NAME_SERVER_PORT": silent.getsockname()[1], "NAME_SERVER_SECONDS": 0.05}.items():
+                original = getattr(share_plan, name)
+                setattr(share_plan, name, value)
+                self.addCleanup(setattr, share_plan, name, original)
+            says = share_plan.what_name_servers_say(self.HOST, ("127.0.0.1", "127.0.0.1"))
+            self.assertEqual(says, "couldNotAsk")
+            silent.settimeout(5)
+            for _ in range(4):
+                silent.recvfrom(4096)
 
     def test_the_question_goes_straight_to_the_server(self):
         """A stand-in name server on this computer alone."""

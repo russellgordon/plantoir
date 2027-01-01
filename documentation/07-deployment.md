@@ -2570,7 +2570,10 @@ looks names up through its own memory too (not measured). So for a website that
 young `prove` first asks Cloudflare's own name servers, directly, every 2 s
 (`what_cloudflare_says_of_the_name`), and opens the address once they have the
 name. Where they cannot be asked (a network that lets no such question out) the
-address is opened at once, as before, and the last look of the wait is always a
+address is opened all the same: at once where the question is refused, and
+after about 8 s, once, where it is silently dropped. "No address" is believed
+only from an answer marked authoritative, which Cloudflare's own servers give
+and a network answering in their place does not. The last look of the wait is always a
 real one, so the name servers can never fail a good share. The log says what
 they said: `PLANTOIR_PLAN_NAME: published 4s`. Rejected: a longer wait, because
 what is remembered outlasts it; and a fixed pause before the first look.

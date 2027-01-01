@@ -433,6 +433,8 @@ RECORD_ADDRESS = 1
 RECORD_NAME_SERVER = 2
 RECORD_OTHER_NAME = 5
 RECORD_START_OF_ZONE = 6
+# The mark of an answer given by a server that holds the name itself.
+AUTHORITATIVE = 0x0400
 
 # What Cloudflare's name servers say of a website's name.
 NAME_PUBLISHED = "published"
@@ -473,7 +475,8 @@ def read_name(message: bytes, place: int) -> tuple:
 def what_the_answer_says(message: bytes) -> tuple:
     """A name server's answer about a name: NAME_PUBLISHED when it gives an
     address, NAME_NOT_PUBLISHED when it says there is none, NAME_NOT_KNOWN
-    otherwise; and the name servers it sends the asker on to, if it does."""
+    otherwise, a "none" that is not Cloudflare's own word included; and the
+    name servers it sends the asker on to, if it does."""
     _, flags, questions, answers, authorities, _ = struct.unpack(">HHHHHH", message[:12])
     code = flags & 0xF
     place = 12
@@ -494,7 +497,9 @@ def what_the_answer_says(message: bytes) -> tuple:
         elif kind == RECORD_NAME_SERVER and code == 0:
             sent_on_to.append(read_name(message, place)[0])
         place += length
-    if says_none:
+    # Some networks answer in the name server's place, from a memory of their
+    # own: their "no" is not Cloudflare's.
+    if says_none and flags & AUTHORITATIVE:
         return NAME_NOT_PUBLISHED, []
     return NAME_NOT_KNOWN, sent_on_to
 
@@ -565,7 +570,8 @@ def prove(address: str, protected: bool, credential: str | None, token: str, acc
     Opening it looks the name up the ordinary way, and "no address" is then
     remembered by this computer for up to half an hour: one look a moment too
     early, and every later one is answered from memory. When those servers
-    cannot be asked, and for the last look of all, it is opened anyway."""
+    cannot be asked (known after about 8 s at most), and for the last look of
+    all, it is opened anyway."""
     start = now()
     longest = max(PROOF_SECONDS, new_website_seconds)
     may_open = new_website_seconds <= 0
