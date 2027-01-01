@@ -205,7 +205,10 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
 
     /// The flags that turn this binary into something other than an app.
     static var headlessFlags: [String] {
-        return [AssistMCPServer.flag, ScheduledDeploy.runFlag, AssistContract.flag]
+        return [
+            AssistMCPServer.flag, ScheduledDeploy.runFlag, ScheduledDeployJob.lookAfterFlag,
+            ScheduledDeployJob.settleFlag, AssistContract.flag,
+        ]
     }
 
     /// Creates the updater and starts its daily check. Called once, from

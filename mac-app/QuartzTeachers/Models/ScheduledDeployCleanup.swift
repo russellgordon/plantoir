@@ -779,8 +779,8 @@ enum ScheduledDeployCleanup {
     /// **Provably harmless, and that is why it is only the overdue ones.** A
     /// job this far past its moment would stand itself down the next time it
     /// tried to fire (`ScheduledDeployLateness`), so removing it destroys
-    /// nothing that could have run — it stops the sidebar and the teacher's
-    /// `LaunchAgents` folder disagreeing with reality, and stops the annual
+    /// nothing that could have run — it stops the sidebar and what is
+    /// written down as waiting disagreeing with reality, and stops the annual
     /// repeat for a job on a Mac whose owner has not opened Plantoir since.
     ///
     /// **One-sided on purpose.** The run's own check is `abs(now − intended)`,

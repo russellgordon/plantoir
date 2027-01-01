@@ -5770,6 +5770,58 @@ empty throwaway folder unless a test names one, and `LaunchControl.run` refuses
 there whether or not the override is set (`documentation/09-mac-app.md`, the
 #240 passage). `momentBeingReplaced`'s own guard stays, as the second of two.
 
+## One job with macOS for every scheduled deploy (#1062)
+
+Added 2027-01-01, ruling 357.1. **Nothing here applies on Windows.** Sections
+of this page written before it speak of a launchd job per section; read them
+with this one.
+
+**Why.** macOS shows an "App Background Activity" banner the first time it
+meets a job, and forgets a job whose file is gone at the next restart. Each
+deploy used to be a job of its own that deleted its file as it ran, so the
+banner came back. Measured in guests on 15.7.7, 26.6.2 and 27.2 (2027-01-01):
+one file that stays, rewritten with other dates or with none, gave one banner
+through changes and restarts. `AssociatedBundleIdentifiers` makes the banner
+and the row in System Settings say "Plantoir" instead of the developer's name.
+
+**The two kinds of file.**
+
+| File | What it is |
+|---|---|
+| `~/Library/LaunchAgents/ca.russellgordon.Plantoir.scheduled-deploys.plist` | The one job. Made at the first scheduled deploy, never at launch, never deleted. Holds the dates of what waits; an empty list when nothing does. |
+| `~/Library/Application Support/Plantoir/scheduled/waiting/<label>.plist` | One waiting deploy, written exactly as its own job was before. macOS never reads this folder. The clock, the card, Cancel, the sweep and Undo do. |
+
+`ScheduledDeployJob` is the whole of it. `LaunchControl` keeps its two calls
+(`bootstrap`, `bootOut`), which now mean "this one waits" and "this one no
+longer does"; both end in `bringUpToDate`, which rewrites the dates and gives
+the job to macOS again. When macOS refuses, the job goes back as it was, so the
+other sections keep their deploys.
+
+**When a date comes**, macOS starts `Plantoir --look-after-scheduled-deploys`.
+It reads the notes and starts a run for each deploy that is due: the same
+`--run-scheduled-deploy` process as before, side by side.
+
+- **It stays until they end.** macOS lets a run read a protected working folder
+  through the program it started. And launchd starts nothing for a job that is
+  already working, so a deploy whose time comes meanwhile is started from here.
+- **A change made while it works only rewrites the file**: taking the job out of
+  launchd would end it. As it ends it leaves `--settle-scheduled-deploys`, which
+  gives macOS the dates as they then stand.
+- **What is due**: its time has come by the clock on the wall (so a Mac in
+  another time zone runs it at that time there, as launchd does), it has not
+  been started (`<label>.started`), and macOS had the job when its time came:
+  since this login, and since the job was last loaded
+  (`PLANTOIR_JOB_LOADED_SINCE`). So a deploy missed while the Mac was off is
+  still not run, and does not ride along with the next one.
+- **Changing the job can swallow a start macOS was about to make** (a Mac waking
+  after the time), so after a change the job is kicked when something is due.
+- **Setting a section again, or cancelling it, while its run works** still ends
+  that run's process (#409): `endTheRun` finds it by its script.
+
+**Jobs set by 1.9 and before** are files of their own in `LaunchAgents`. They
+are found, shown, cancelled, swept, replaced and run under their own names, and
+not converted.
+
 ## A scheduled deploy that outlived its course
 
 Added 2026-09-20, [issue #236](https://github.com/russellgordon/plantoir/issues/236).
