@@ -315,6 +315,26 @@ github_not_ready() {
   fi
 }
 
+# The only repositories this script may delete (the owner's ruling 302.1): a
+# first publish makes one of this name, through the same file Roll Over leaves
+# for a section's next new website, and nothing under another name is deleted.
+GH_TEST_NAME="plantoir-pages-test-"
+name_the_first_repository() {  # name_the_first_repository <address file>
+  mkdir -p "$(dirname "$1")" \
+    && printf '{"name": "%s%s", "word": ""}\n' "$GH_TEST_NAME" "$(printf '%s' "$SURNAME" | tr 'A-Z' 'a-z')" >"$1"
+}
+# The destinations asked to refuse a course kept for reference. GitHub Pages
+# only when its own leg may run: were the refusal ever broken, asking would
+# make a public repository on whichever account the saved token is for.
+reference_cases() {  # sets REFERENCE_CASES
+  REFERENCE_CASES=("--to-folder $FOLDER_TARGET" "--target netlify" "--target cloudflare")
+  if [ -z "$GITHUB_NOT_READY" ]; then
+    REFERENCE_CASES+=("--target github")
+  else
+    skip "a course kept for reference, at GitHub Pages ($GITHUB_NOT_READY)"
+  fi
+}
+
 # A FIRST publish asks for an address that did not exist a few seconds
 # earlier (#712). Measured 2026-10-31 on the first --first-publish run: the
 # moment the first Cloudflare upload returned, the wait above asked this
@@ -487,6 +507,13 @@ fetch_headers() {
     case "$fresh" in
       ""|000|429|5??) echo "       $url could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP ${fresh:-000}, #597)" >&2 ;;
       *) echo "       $url answers from a copy saved earlier; this deploy itself answers HTTP $fresh for it (#597)" >&2 ;;
+    esac
+  fi
+  if [ "$good" != true ] && [ "$saved_only" != true ]; then
+    case "$url" in http://localhost:*) ;; *)
+      case "$code" in
+        ""|000|429|5??) echo "       $url could not be judged, since the host's last answer says nothing about it (HTTP ${code:-000})" >&2 ;;
+      esac ;;
     esac
   fi
   if [ "$tries" -gt 0 ]; then
@@ -803,6 +830,8 @@ for url, raw in sorted(links.items()):
         notes.setdefault("a file link with a trailing slash", []).append(raw)
     elif url in unjudged:
         problems.append(f"{raw} could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP {status}, #597)")
+    elif says_nothing(status):
+        problems.append(f"{raw} could not be judged, since the host's last answer says nothing about it (HTTP {status})")
     else:
         problems.append(f"{raw} -> HTTP {status}{' to ' + target if target else ''}{' from this deploy; its address answers from a copy saved earlier (#597)' if url in saved_only else ''}")
 if host_kind == "netlify":
@@ -2286,6 +2315,17 @@ STUB
   fi
   st_stop
 
+  hdr "Self-test — a course kept for reference, and GitHub Pages (#669)"
+  out=$( GITHUB_NOT_READY="another account's"; reference_cases; printf '%s\n' "${REFERENCE_CASES[@]}" )
+  if ! printf '%s\n' "$out" | grep -q -- '--target github' && printf '%s\n' "$out" | grep -q -- '--target cloudflare' && printf '%s\n' "$out" | grep -q '⏭️ '; then
+    ok "GitHub Pages is not asked to refuse when the account check refused, and that is said"
+  else
+    no "the reference cases with a refused account: $out"
+  fi
+  out=$( GITHUB_NOT_READY=""; reference_cases; printf '%s\n' "${REFERENCE_CASES[@]}" )
+  printf '%s\n' "$out" | grep -q -- '--target github' \
+    && ok "GitHub Pages is asked to refuse on the test account" || no "the reference cases on the test account: $out"
+
   hdr "Self-test — a second deploy with nothing changed (#892), and the sharing card (#799)"
   sd_case() {  # sd_case <host> <want: pass|fail> <wanted words> <what it shows> <log lines...>; SD_RC is the deploy's exit code
     local host="$1" want="$2" words="$3" what="$4"; shift 4
@@ -2576,7 +2616,7 @@ RUNNER_PAGE="$WORKING_FOLDER/courses/$COURSE/section$SECTION/Runner Deploy Check
 
 # ------------------------------------------------- a FIRST publish (#712)
 # What a first publish reads, moved aside so deploy.py asks for a surname and
-# names new sites - the same six paths as Windows' verify-deploy.ps1.
+# names new sites - the same seven paths as Windows' verify-deploy.ps1.
 #
 # THE ORIGINALS ARE NEVER DELETED, only renamed to <path>.verify-deploy-hidden,
 # and the sentinel records, path by path and AFTER each step, whether that
@@ -2594,6 +2634,7 @@ FIRST_PUBLISH_STATE=(
   "$WORKING_FOLDER/courses/$COURSE/.netlify_sites/section$SECTION.json"
   "$WORKING_FOLDER/courses/$COURSE/.cloudflare_sites/section$SECTION.json"
   "$WORKING_FOLDER/courses/$COURSE/.github_sites/section$SECTION.json"
+  "$WORKING_FOLDER/courses/$COURSE/.github_sites/section$SECTION.address.json"
   "$WORKING_FOLDER/courses/$COURSE/section$SECTION/.netlify_site.json"
 )
 FIRST_PUBLISH_SENTINEL="$WORKING_FOLDER/courses/.verify-deploy-first-publish.txt"
@@ -2657,6 +2698,8 @@ if not name:
     sys.exit(0)
 if "cloudflare_sites" in path:
     print("cloudflare\t" + name + "\t" + (record.get("account_id") or ""))
+elif path.endswith(".address.json"):
+    pass  # A name for a website, not a website.
 elif "github_sites" in path:
     print("github\t" + name + "\t" + (record.get("owner") or ""))
 elif "netlify" in path:
@@ -2712,9 +2755,10 @@ hide_first_publish_state() {
 # were hidden and are now back. The token
 # goes to curl on stdin (-H @-), never on a command line.
 delete_sites_made() {
-  local entry kind name id surname code token
+  local entry kind name id surname code token name_allowed
   for entry in ${SITES_MADE[@]+"${SITES_MADE[@]}"}; do
     IFS=$'\t' read -r kind name id surname <<<"$entry"
+    name_allowed=false
     if [ -z "$surname" ]; then
       SITES_REPORT+=("$kind $name: NOT deleted (the run that made it left no surname to check it against) - delete it by hand if it is a test site")
       continue
@@ -2727,6 +2771,16 @@ delete_sites_made() {
       *"$surname"*) ;;
       *) SITES_REPORT+=("$kind $name: NOT deleted (its name does not carry the surname $surname of the run that made it)"); continue ;;
     esac
+    if [ "$kind" = github ]; then
+      case "$name" in
+        *[!a-z0-9-]*) ;;
+        "$GH_TEST_NAME"*) name_allowed=true ;;
+      esac
+      if [ "${name_allowed:-}" != true ]; then
+        SITES_REPORT+=("$kind $name: NOT deleted (only a repository whose name begins $GH_TEST_NAME may be deleted)")
+        continue
+      fi
+    fi
     code=""
     if [ "$kind" = netlify ] && [ -n "$id" ]; then
       token=$(security find-generic-password -s "containerized-quartz-netlify" -w 2>/dev/null)
@@ -3230,11 +3284,20 @@ if [ -z "$GITHUB_NOT_READY" ]; then
   GH_SHOWN=""   # the address, once it shows this deploy
   GH_WHY="its publish printed no address"
   set_destination "github_pages" "" ""
+  if [ "$FIRST_PUBLISH" = true ]; then
+    name_the_first_repository "$WORKING_FOLDER/courses/$COURSE/.github_sites/section$SECTION.address.json"
+  fi
   : >"$WORK/deploy-github.log"
   measure_deploy "GitHub Pages, first publish with the engine" "$WORK/deploy-github.log" "$COURSE" "$SECTION" --target github \
     && ok "publish to GitHub Pages exited 0" || no "publish to GitHub Pages failed"
   snapshot_cloudflare_upload "GitHub Pages" "$WORK/deploy-github.log" "$WORK/github-alone"; GH_SNAPPED=$?
   GH_URL=$(github_url_from_log "$WORK/deploy-github.log")
+  if [ "$FIRST_PUBLISH" = true ] && [ -n "$GH_URL" ]; then
+    case "$GH_URL" in
+      */"$GH_TEST_NAME"*) ;;
+      *) no "the first publish's repository was not given a name that may be deleted ($GH_URL), so it stays on the test account" ;;
+    esac
+  fi
   if [ -z "$GH_URL" ]; then
     no "no GitHub Pages address in the output"
   elif [ "$GH_SNAPPED" -ne 0 ]; then
@@ -3787,7 +3850,8 @@ d["kept_for_reference"] = True
 p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 PY
 rm -rf "$FOLDER_TARGET"; mkdir -p "$FOLDER_TARGET"
-for _case in "--to-folder $FOLDER_TARGET" "--target netlify" "--target cloudflare" "--target github"; do
+reference_cases
+for _case in "${REFERENCE_CASES[@]}"; do
   : >"$WORK/deploy-reference.log"
   run_deploy "$WORK/deploy-reference.log" "$COURSE" "$SECTION" $_case
   _rc=$?

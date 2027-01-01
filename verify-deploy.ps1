@@ -305,6 +305,14 @@ function GitHubUrl-FromLog([string]$Log) {
     if (-not $found) { return '' }
     return $found.Groups[1].Value
 }
+# The only repositories this script may delete (the owner's ruling 302.1): a
+# first publish makes one of this name, through the same file Roll Over leaves
+# for a section's next new website, and nothing under another name is deleted.
+$script:GhTestName = 'plantoir-pages-test-'
+function Write-FirstRepositoryName([string]$File) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $File) | Out-Null
+    [IO.File]::WriteAllText($File, "{`"name`": `"$($script:GhTestName)$($script:Surname.ToLowerInvariant())`", `"word`": `"`"}", (New-Object System.Text.UTF8Encoding($false)))
+}
 # Whose the saved GitHub token is, or ''. Never prints the token.
 function Get-GitHubLogin {
     if (-not (Import-LauncherCredentials)) { return '' }
@@ -457,6 +465,11 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
     if ($savedOnly) {
         $line = "       $Url answers from a copy saved earlier; this deploy itself answers HTTP $($r.Code) for it (#597)"
         if (Test-SaysNothing $r.Code) { $line = "       $Url could not be judged, since the host gave no useful answer twice past any copy it saved (HTTP $($r.Code), #597)" }
+        $script:NsSaid += $line
+        if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
+    }
+    elseif (-not $good -and (Test-SaysNothing $r.Code) -and -not $Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) {
+        $line = "       $Url could not be judged, since the host's last answer says nothing about it (HTTP $($r.Code))"
         $script:NsSaid += $line
         if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
     }
@@ -735,7 +748,7 @@ function Check-Folder {
 # question of contracts/app-rules.json -> credentialPrompts, its prompt() default
 # in brackets allowed, anchored at both ends. The surname questions are given
 # the surname, the site-name questions Enter (the suggested name), and no other
-# question is answered. Fewer than four rules means the contract could not be
+# question is answered. Fewer than five rules means the contract could not be
 # read, and Run-Launcher then runs nothing.
 function Get-PromptRules([string]$Surname) {
     $replies = @{ teacherSurname = $Surname; siteName = '{ENTER}'; siteNameConflict = '{ENTER}'; repositoryNameConflict = '{ENTER}' }
@@ -1678,7 +1691,7 @@ function Restore-FirstPublishState {
                 $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
                 $kind = ''; $id = ''
                 if ($path -like '*\.cloudflare_sites\*') { $kind = 'cloudflare'; $id = [string]$record.account_id }
-                elseif ($path -like '*\.github_sites\*') { $kind = 'github'; $id = [string]$record.owner }
+                elseif ($path -like '*\.github_sites\*' -and $path -notlike '*.address.json') { $kind = 'github'; $id = [string]$record.owner }
                 elseif ($path -like '*\.netlify_sites\*' -or $path -like '*\.netlify_site.json') { $kind = 'netlify'; $id = if ($record.site_id) { [string]$record.site_id } else { [string]$record.id } }
                 $known = @($script:SitesMade | Where-Object { $_.Kind -eq $kind -and $_.Name -eq $record.name }).Count -gt 0
                 if ($kind -and $record.name -and -not $known) { $script:SitesMade += @{ Kind = $kind; Name = [string]$record.name; Id = $id; Surname = $surname } }
@@ -1748,11 +1761,15 @@ function Remove-SitesMade {
             $script:SitesReport += "${what}: NOT deleted (its name does not carry the surname $($site.Surname) of the run that made it)"
             continue
         }
+        if ($site.Kind -eq 'github' -and ($site.Name -cnotmatch '^[a-z0-9-]+$' -or -not $site.Name.StartsWith($script:GhTestName, [StringComparison]::Ordinal))) {
+            $script:SitesReport += "${what}: NOT deleted (only a repository whose name begins $($script:GhTestName) may be deleted)"
+            continue
+        }
         $url = ''
         if ($site.Kind -eq 'netlify' -and $site.Id -match '^[0-9a-f-]{36}$') { $url = "https://api.netlify.com/api/v1/sites/$($site.Id)" }
         if ($site.Kind -eq 'cloudflare' -and $site.Id -match '^[0-9a-f]{32}$' -and $site.Name -match '^[a-z0-9-]+$') { $url = "https://api.cloudflare.com/client/v4/accounts/$($site.Id)/pages/projects/$($site.Name)" }
         # Only ever on the test account this run names.
-        if ($site.Kind -eq 'github' -and $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -ieq $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -match '^[A-Za-z0-9-]+$' -and $site.Name -match '^[a-z0-9-]+$') { $url = "https://api.github.com/repos/$($site.Id)/$($site.Name)" }
+        if ($site.Kind -eq 'github' -and $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -ieq $env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -match '^[A-Za-z0-9-]+$') { $url = "https://api.github.com/repos/$($site.Id)/$($site.Name)" }
         $code = if ($url) { Send-SiteDelete $site.Kind $url } else { 0 }
         if ($code -ge 200 -and $code -lt 300) { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), and DELETED (HTTP $code)" }
         else { $script:SitesReport += "${what}: created by the first publish as $($site.Surname), NOT deleted (HTTP $(if ($code) { $code } else { 'none' })) - delete it by hand" }
@@ -2773,6 +2790,41 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         foreach ($c in @(@('C:\Users\someone\Desktop\Class Websites', $true), @('C:\Users\someone\OneDrive\Desktop\class websites\', $true), @('C:\Users\someone\Desktop\plantoir-deploy-verify', $false))) {
             if ((Test-TeachingFolder $c[0]) -eq $c[1]) { Ok "the teaching folder is refused, a test folder is not: $($c[0])" } else { No "the teaching folder's test is wrong about $($c[0])" }
         }
+        # GitHub Pages (#669): the name, the account, and nothing else, is deleted.
+        $accountBefore = $env:VERIFY_DEPLOY_GITHUB_ACCOUNT
+        $testRepository = 'plantoir-pages-test-vdabcdefgh'
+        foreach ($c in @(
+            @($testRepository, 'test-account', 'Test-Account', "github https://api.github.com/repos/test-account/$testRepository", 'and DELETED (HTTP 204)', "a repository the run made on the test account is deleted"),
+            @($mine, 'test-account', 'test-account', '', 'only a repository whose name begins plantoir-pages-test- may be deleted', "a repository of any other name is never deleted (ruling 302.1)"),
+            @("$testRepository/../own", 'test-account', 'test-account', '', 'only a repository whose name begins plantoir-pages-test- may be deleted', "a name that is not a repository's name sends nothing"),
+            @($testRepository, 'a-teacher', 'test-account', '', 'NOT deleted (HTTP none)', "a repository of another account is never deleted"),
+            @($testRepository, 'test-account', '', '', 'NOT deleted (HTTP none)', "with no test account named, no repository is deleted")
+        )) {
+            $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $c[2]
+            $script:Asked = @(); $script:SitesReport = @()
+            $script:SitesMade = @(@{ Kind = 'github'; Name = $c[0]; Id = $c[1]; Surname = 'vdabcdefgh' })
+            & {
+                function Send-SiteDelete([string]$Kind, [string]$Url) { $script:Asked += "$Kind $Url"; return 204 }
+                Remove-SitesMade
+            }
+            if (($script:Asked -join ' | ') -ceq $c[3] -and ($script:SitesReport -join ' ').Contains($c[4])) { Ok $c[5] }
+            else { No "$($c[5]): asked: $($script:Asked -join ' | ') said: $($script:SitesReport -join ' | ')" }
+        }
+        foreach ($c in @(
+            @($false, 'test-account', 'test-account', 'no GitHub token*', "no saved token: GitHub Pages is not deployed to"),
+            @($true, '', 'test-account', 'VERIFY_DEPLOY_GITHUB_ACCOUNT does not name*', "no test account named: GitHub Pages is not deployed to"),
+            @($true, 'test-account', '', 'GitHub did not say*', "GitHub does not say whose the token is: GitHub Pages is not deployed to"),
+            @($true, 'test-account', 'a-teacher', 'the saved GitHub token is not the test account*', "another account's token: GitHub Pages is not deployed to"),
+            @($true, 'Test-Account', 'test-account', '', "the test account's own token: GitHub Pages may be deployed to")
+        )) {
+            $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $c[1]
+            $why = & {
+                function Get-GitHubLogin { return $c[2] }
+                Get-GitHubNotReady $c[0]
+            }
+            if ("$why" -like $c[3]) { Ok $c[4] } else { No "$($c[4]): said '$why'" }
+        }
+        $env:VERIFY_DEPLOY_GITHUB_ACCOUNT = $accountBefore
         $script:Surname = $surnameBefore
         $script:HideRecord = @{}; $script:HideSurname = ''; $script:SitesReport = @()
 
@@ -3263,6 +3315,7 @@ $script:FirstPublishState = @(
     (Join-Path $WorkingFolder "courses\$Course\.netlify_sites\section$Section.json"),
     (Join-Path $WorkingFolder "courses\$Course\.cloudflare_sites\section$Section.json"),
     (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.json"),
+    (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.address.json"),
     (Join-Path $WorkingFolder "courses\$Course\section$Section\.netlify_site.json")
 )
 $script:Sentinel = Join-Path $WorkingFolder "courses\.verify-deploy-first-publish.json"
@@ -3681,7 +3734,6 @@ function Note-Site([string]$Url) { if ($Url -and $script:SitesUsed -notcontains 
 # netlify.app URL and called it a Cloudflare pass.
 function Expected-Host([string]$destination) {
     if ($destination -eq 'cloudflare_pages') { return 'pages.dev' }
-    if ($destination -eq 'github_pages') { return 'github.io' }
     return 'netlify.app'
 }
 
@@ -4129,18 +4181,22 @@ if (-not $githubNotReady) {
     $githubShown = ''   # the address, once it shows this deploy
     $githubWhy = 'its publish printed no address'
     Set-Destination -Primary "github_pages"
+    if ($FirstPublish) { Write-FirstRepositoryName (Join-Path $WorkingFolder "courses\$Course\.github_sites\section$Section.address.json") }
     $githubRun = Measure-Deploy "GitHub Pages, first publish with the engine" "deploy.bat" @($Course, "$Section", "--target", "github") (Join-Path $work "deploy-github.log")
     if ($githubRun.ExitCode -eq 0) { Ok "publish to GitHub Pages exited 0" } else { No "publish to GitHub Pages exited $($githubRun.ExitCode)" }
     $githubSnapshot = Join-Path $work "github-alone"
     $githubSnapped = Save-CloudflareUpload "GitHub Pages" $githubRun.Log $githubSnapshot
     $githubUrl = GitHubUrl-FromLog ([string]$githubRun.Log)
+    if ($FirstPublish -and $githubUrl -and -not $githubUrl.Contains("/$($script:GhTestName)")) {
+        No "the first publish's repository was not given a name that may be deleted ($githubUrl), so it stays on the test account"
+    }
     if (-not $githubUrl) { No "no GitHub Pages address in the output" }
     else {
         Note-Site $githubUrl
         if (-not $githubSnapped) { $githubWhy = 'could not be checked: what it should show is unknown' }
         elseif (Wait-GitHubPages "GitHub Pages" $githubUrl $githubSnapshot) {
             $githubShown = $githubUrl
-            Check-Url "GitHub Pages" $githubUrl
+            Check-Url "GitHub Pages" $githubUrl -MustEndWith "github.io"
             Check-Engine "GitHub Pages" $githubUrl github
             Check-PageLinks "GitHub Pages" $githubUrl github
             Check-SharingCard "GitHub Pages" $githubUrl "github_pages"

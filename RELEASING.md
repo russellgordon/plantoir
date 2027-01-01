@@ -603,7 +603,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    **Every release runs the publishing verifier on the mac, because it is
    where the really deployed sites are opened in Chrome and in Safari's
    engine** (#597; the owner, 2026-10-19: "checking … in Chrome and Safari"
-   with each cut, against both hosts). Before #597 the rule was narrower,
+   with each cut, against every host). Before #597 the rule was narrower,
    and it still holds on its own: **if the release changes anything under
    `scripts/`, the Dockerfile or a launcher, run the publishing verifier
    rather than smoking it by hand** —
@@ -628,7 +628,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > that account saved through Plantoir. Without the name, or with another
    > account's token, nothing is sent there and the run exits 1.
    >
-   > It needs four credentials, the network and about twenty minutes, and it
+   > It needs four credentials, the network and twenty to forty minutes, and it
    > **creates real, globally unique sites that nothing deletes** — so no suite
    > runs it and none should. Delete the sites it made when you are done.
    >
@@ -636,7 +636,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > the section's saved surname and site records aside (crash-safe, put
    > back on every exit; Ctrl-C stops the run there), answers the surname question with `Testing` and six
    > random letters, and so publishes to a NEW Netlify site, a NEW
-   > Cloudflare project and a NEW GitHub repository, the only way to see a first-ever upload. Unlike the
+   > Cloudflare project and a NEW GitHub repository
+   > named `plantoir-pages-test-…` (the only names it may delete there), the only way to see a first-ever upload. Unlike the
    > plain run, it **deletes the sites it made** at the end, through the
    > hosts' APIs (only names carrying that run's surname), and the Result
    > block says which were deleted and which, if any, need deleting by hand.
@@ -677,8 +678,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > host's site in Chrome for Testing and in Safari's engine, both REQUIRED.
    > Fetch the engines once per Mac with `./browser-checks/fetch-browsers.sh`
    > (Node 22). The Result block's "Rendered in Chrome and in Safari's engine,
-   > per host" lines must read **checked** for BOTH hosts, Netlify and
-   > Cloudflare Pages; one `checked` and one anything else is a failed run: "FAILED" means the rendered check did not pass or the host's leg
+   > per host" lines must read **checked** for ALL THREE hosts, Netlify,
+   > Cloudflare Pages and GitHub Pages; anything else on one is a failed run: "FAILED" means the rendered check did not pass or the host's leg
    > failed before it (said even when the browsers then passed), and "NOT
    > REACHED" means the host gave no address (no credentials, or a publish
    > that printed none). Both are failures of the run. A row the check had to

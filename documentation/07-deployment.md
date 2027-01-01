@@ -4133,15 +4133,20 @@ the same words when something fails. What differs, and why:
 - *The sharing picture* must be under this website's own folder, since every
   website of one account shares a host.
 - *Whose account.* A repository is made in the token's own account, public, and
-  a first publish deletes it again. So the run must name the test account in
+  a first publish deletes it again. The first publish names it
+  `plantoir-pages-test-<surname>` through `section<N>.address.json`, the file
+  Roll Over leaves for a section's next new website, and no repository of any
+  other name is ever deleted (ruling 302.1). So the run must name the test account in
   `VERIFY_DEPLOY_GITHUB_ACCOUNT`, and the saved token must be that account's;
   otherwise nothing is sent and the host is NOT REACHED, with the reason. A
-  teacher's own token is never used.
+  teacher's own token is never used, and a course kept for reference is not
+  tried there either.
 - *No pairing* has a GitHub Pages leg. A run makes three deploys there.
 
 **An answer that says nothing** (none, a 429 or a 5xx) to the asking past a
 saved copy is asked for once more at once, on every host, as the browsers'
-check does, and a second one fails as "could not be judged".
+check does, and a second one fails as "could not be judged". The plain address keeps its
+bounded retries, and fails in the same words when its last answer says nothing.
 
 **The self-test** judges the section against a stub in the checker's place
 and a stub site on 127.0.0.1, offline: both hosts checked (both engines

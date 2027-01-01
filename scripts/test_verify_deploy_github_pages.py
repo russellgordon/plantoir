@@ -32,7 +32,7 @@ WORK="$1"; FIRST_PUBLISH=false; COURSE=ICS3U; SECTION=1; SCRIPT_REPO="$2"; CONFI
 RUN_MARK="plantoir-verify-deploy-run-20270101T000000Z-1"; PUBLIC_DIR="$WORK/public"
 NS_POLL=0; NS_WAIT=0; NS_PLAIN_FIRST=0; NS_CALL_WAIT=60; NS_CALL_DEADLINE=""
 GH_POLL=0; GH_WAIT=5
-NS_RETRY_LOG="$WORK/retries.tsv"
+NS_RETRY_LOG="$WORK/retries.tsv"; GH_TEST_NAME="plantoir-pages-test-"
 MEASURED=(); SECOND_DEPLOY_RESULTS=(); RENDER_TARGETS=(); PASS=0; FAIL=0
 ok() { echo "OK $1"; PASS=$((PASS+1)); }
 no() { echo "NO $1"; FAIL=$((FAIL+1)); }
@@ -70,7 +70,7 @@ class StandInHost(http.server.ThreadingHTTPServer):
 
     def __init__(self, files, old=None, codes=None):
         self.files, self.old, self.codes = files, old or {}, codes or {}
-        self.asked, self.extra = [], {}
+        self.asked, self.extra, self.broken = [], {}, {}
         super().__init__(("127.0.0.1", 0), Answers)
         self.address = f"http://127.0.0.1:{self.server_port}"
 
@@ -85,6 +85,8 @@ class Answers(http.server.BaseHTTPRequestHandler):
             body, status = b"", host.codes[path].pop(0)
         elif not question and host.old.get(path):
             body = host.old[path].pop(0)
+        if path in host.broken:
+            body, status = b"", host.broken[path]
         if body is None:
             body, status = b"", 404
         kind = {"wasm": "application/wasm", "css": "text/css", "mjs": "application/javascript", "js": "application/javascript"}
@@ -150,8 +152,8 @@ class GitHubPagesLegTests(unittest.TestCase):
         said = "\r\n".join((" Deploying from local build: courses/ICS3U/.merged_output/section1/public", f" {deploy_says}: {address}", ""))
         (self.work / "says.log").write_bytes(said.encode())
         needs = ("render_target", "snapshot_cloudflare_upload", "github_page_as_built", "wait_for_github_pages", "github_url_from_log",
-                 "check_engine", "check_page_links")
-        return self.run_script('GITHUB_NOT_READY=""', 'set_destination() { echo "SET $1"; }',
+                 "name_the_first_repository", "check_engine", "check_page_links")
+        return self.run_script('GITHUB_NOT_READY=""; SURNAME=Testingabcdef; WORKING_FOLDER="$WORK/folder"', 'set_destination() { echo "SET $1"; }',
                                'measure_deploy() { echo "DEPLOY ${*:3}"; cat "$WORK/says.log" >>"$2"; }',
                                'check_url() { echo "OK $1 is live ($2, $3)"; }', *before, block("github_leg"),
                                'echo "TARGET ${RENDER_TARGETS[*]:-none} WHY ${RENDER_WHY_github:-}"', needs=needs)
@@ -286,14 +288,54 @@ class GitHubPagesLegTests(unittest.TestCase):
                                "delete_sites_made", 'echo "${SITES_REPORT[0]}"', needs=("delete_sites_made",))
 
     def test_a_first_publish_deletes_only_its_own_repository_on_the_test_account(self):
-        mine = "ics3u-s1-2026-testingabcdef"
+        mine = "plantoir-pages-test-testingabcdef"
         ran = self.delete(mine, "test-account")
         self.assertIn(f"ASKED https://api.github.com/repos/test-account/{mine}\n", ran.stderr)
         self.assertIn("DELETED (HTTP 204)", ran.stdout)
-        for name, owner, allowed in ((mine, "a-teacher", "test-account"), (mine, "test-account", ""), ("ics3u-s1-2026-own", "test-account", "test-account")):
+        for name, owner, allowed in ((mine, "a-teacher", "test-account"), (mine, "test-account", ""), ("plantoir-pages-test-own", "test-account", "test-account")):
             ran = self.delete(name, owner, allowed)
             self.assertNotIn("ASKED", ran.stderr)
             self.assertIn("NOT deleted", ran.stdout)
+
+
+    def test_no_repository_of_another_name_is_ever_deleted(self):
+        for name in ("ics3u-s1-2026-testingabcdef", "my-plantoir-pages-test-testingabcdef", "plantoir-pages-test-testingabcdef/../own"):
+            ran = self.delete(name, "test-account")
+            self.assertNotIn("ASKED", ran.stderr)
+            self.assertIn("NOT deleted (only a repository whose name begins plantoir-pages-test- may be deleted)", ran.stdout)
+
+    def test_a_first_publish_names_its_repository_so_that_it_may_be_deleted(self):
+        ran = self.run_leg(self.host(), "FIRST_PUBLISH=true", 'dig() { echo 127.0.0.1; }')
+        left = self.work / "folder/courses/ICS3U/.github_sites/section1.address.json"
+        self.assertTrue(left.exists(), ran.stderr)
+        self.assertIn("NO the first publish's repository was not given a name that may be deleted", ran.stdout)
+        sys.path.insert(0, str(REPOSITORY / "scripts"))
+        import deploy  # The product's own reading of it, not this test's.
+        self.assertEqual(deploy.load_name_for_a_new_website(self.work / "folder/courses/ICS3U", 1, ".github_sites"),
+                         ("plantoir-pages-test-testingabcdef", ""))
+        left.unlink()
+        self.run_leg(self.host())
+        self.assertFalse(left.exists(), "a plain run keeps the section's own repository")
+
+    def test_github_is_not_tried_with_a_kept_course_when_the_account_was_refused(self):
+        for why, tried in (("another account's", False), ("", True)):
+            ran = self.run_script(f'FOLDER_TARGET=x; GITHUB_NOT_READY="{why}"', "reference_cases",
+                                  'printf "%s\\n" "${REFERENCE_CASES[@]}"', needs=("reference_cases",))
+            self.assertEqual("--target github\n" in ran.stdout, tried)
+            self.assertEqual("SKIP " in ran.stdout, not tried)
+        self.assertIn('\nreference_cases\nfor _case in "${REFERENCE_CASES[@]}"; do\n', MAC)
+
+    def test_a_plain_address_whose_last_answer_says_nothing_could_not_be_judged(self):
+        page = FOLDER + "Lesson-One"
+        host = self.host()
+        host.broken = {page: 503}
+        words = "could not be judged, since the host's last answer says nothing about it (HTTP 503)"
+        ran = self.run_script(f"fetch_headers 200 '{host.address}{page}'")
+        self.assertEqual(ran.stdout.split()[1], "503")
+        self.assertIn(words, ran.stderr)
+        ran = self.run_script(f"check_page_links Host '{host.address}{FOLDER}' github", needs=("check_page_links",))
+        self.assertIn("NO Host's page links", ran.stdout)
+        self.assertIn(words, ran.stdout)
 
 
 class BothComputersTests(unittest.TestCase):
@@ -310,6 +352,24 @@ class BothComputersTests(unittest.TestCase):
         self.assertIn('(Join-Path $WorkingFolder "courses\\$Course\\.github_sites\\section$Section.json")', WINDOWS)
         self.assertIn('print("github\\t"', block("first_publish_state"))
         self.assertIn("$kind = 'github'; $id = [string]$record.owner", windows_function("Restore-FirstPublishState"))
+
+    def test_windows_deletes_by_the_macs_rules(self):
+        self.assertIn('GH_TEST_NAME="plantoir-pages-test-"\n', MAC)
+        self.assertIn("$script:GhTestName = 'plantoir-pages-test-'\n", WINDOWS)
+        delete = windows_function("Remove-SitesMade")
+        name = "if ($site.Kind -eq 'github' -and ($site.Name -cnotmatch '^[a-z0-9-]+$' -or -not $site.Name.StartsWith($script:GhTestName, [StringComparison]::Ordinal))) {"
+        self.assertLess(delete.index(name), delete.index("Send-SiteDelete "))
+        self.assertIn("$env:VERIFY_DEPLOY_GITHUB_ACCOUNT -and $site.Id -ieq $env:VERIFY_DEPLOY_GITHUB_ACCOUNT", delete)
+        self.assertIn('if ($FirstPublish) { Write-FirstRepositoryName ', WINDOWS)
+
+    def test_windows_deploys_only_to_the_named_account(self):
+        ready = windows_function("Get-GitHubNotReady")
+        places = [ready.index(piece) for piece in ("if (-not $HasToken) { return", "if (-not $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return",
+                                                   "$login = Get-GitHubLogin", "if (-not $login) { return", "if ($login -ine $env:VERIFY_DEPLOY_GITHUB_ACCOUNT) { return")]
+        self.assertEqual(places, sorted(places))
+
+    def test_windows_checks_that_the_address_is_a_github_pages_one(self):
+        self.assertIn('Check-Url "GitHub Pages" $githubUrl -MustEndWith "github.io"\n', WINDOWS)
 
     def test_a_run_that_publishes_nothing_never_asks_github(self):
         asked = [line for line in WINDOWS.splitlines() if "Get-GitHubNotReady (" in line and not line.startswith("function")]
@@ -332,6 +392,9 @@ class BothComputersTests(unittest.TestCase):
                       "VERIFY_DEPLOY_GITHUB_ACCOUNT does not name the test account",
                       "the saved GitHub token is not the test account's",
                       "og:image is not this website's own",
+                      "only a repository whose name begins ",
+                      "the first publish's repository was not given a name that may be deleted",
+                      "could not be judged, since the host's last answer says nothing about it",
                       "built nothing (GitHub is sent one fresh copy each deploy, and counts no files)",
                       "no GitHub Pages address in the output"):
             for name, text in (("verify-deploy.sh", MAC), ("verify-deploy.ps1", WINDOWS)):

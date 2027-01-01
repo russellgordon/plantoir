@@ -576,7 +576,7 @@ class WindowsRenderedTests(unittest.TestCase):
         delete = self.function("Remove-SitesMade")
         self.in_order(delete, "foreach ($site in $script:SitesMade)", "-cnotmatch '^vd[a-z]{8}$'", ".Contains($site.Surname)", "Send-SiteDelete ")
         self.assertEqual(delete.count("Send-SiteDelete "), 1)
-        self.assertEqual(delete.count("            continue\n"), 2)
+        self.assertEqual(delete.count("            continue\n"), 3)
         # Sites come from the records alone, and the surname from the sentinel.
         self.assertEqual(len(re.findall(r"\$script:SitesMade \+= ", self.windows)), 1)
         self.assertIn("Surname = $surname }", self.function("Restore-FirstPublishState"))
@@ -736,7 +736,8 @@ class FirstPublishStateTests(unittest.TestCase):
         self.netlify = courses / "ICS3U/.netlify_sites/section1.json"
         self.cloudflare = courses / "ICS3U/.cloudflare_sites/section1.json"
         self.github = courses / "ICS3U/.github_sites/section1.json"
-        self.records = [self.profile, self.netlify, self.cloudflare, self.github]
+        self.address = courses / "ICS3U/.github_sites/section1.address.json"
+        self.records = [self.profile, self.netlify, self.cloudflare, self.github, self.address]
         self.sentinel = courses / ".verify-deploy-first-publish.txt"
         self.plant_a_killed_run()
 
