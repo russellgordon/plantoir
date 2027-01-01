@@ -74,15 +74,28 @@ final class DeployFolderChoice {
         return answer
     }
 
-    /// The system's folder chooser, as a sheet on `window`.
+    /// The system's folder chooser for a deploy folder.
     static func askWithTheSystemsChooser(on window: NSWindow?) async -> String? {
+        return await askWithTheSystemsChooser(
+            on: window,
+            message: "Choose the folder this course's sections deploy into.",
+            rule: DeployFolderChooserRule()
+        )
+    }
+
+    /// The system's folder chooser, as a sheet on `window`. `rule` says what
+    /// it greys and what Choose refuses.
+    static func askWithTheSystemsChooser(
+        on window: NSWindow?, message: String?, rule: any NSOpenSavePanelDelegate
+    ) async -> String? {
         let panel: NSOpenPanel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
-        panel.message = "Choose the folder this course's sections deploy into."
-        let rule: DeployFolderChooserRule = DeployFolderChooserRule()
+        if let message {
+            panel.message = message
+        }
         panel.delegate = rule
         let response: NSApplication.ModalResponse
         if let window {

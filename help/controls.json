@@ -2264,7 +2264,7 @@
   "deployingPartChooseFolderButton": {
    "label": "Choose\u2026",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/ChosenFolderRow.swift"
    },
    "windows": {
     "label": "Choose\u2026",

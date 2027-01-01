@@ -6147,7 +6147,8 @@ rejected:
   draw.
 - **Where a course's handouts live: `courses/<CODE>/.internal/handouts/handouts.json`**
   (`{folder, teacherSaid, recorded}`), read and written by the assistant
-  only. (Since #707 it is one of the places under a dot folder an
+  and, since #1257, by Course Settings (`MaterialsFolder.swift`; no second
+  copy of the value anywhere). (Since #707 it is one of the places under a dot folder an
   assistant writes; the other is `.internal/planning/`: "Unit planning (#707)" below. The marking skill's `.internal/marking/marking.json` is a third when that skill ships; it is held from v2.0.0: "Held from v2.0.0" under "Tests, marking and report comments" below.) It sits inside the course so it travels with a backup, an archive
   and a restore, as `.internal/timetable/` does; a reference import keeps
   `.internal` minus `activity`. It never reaches a site: discovery skips

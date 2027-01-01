@@ -43,6 +43,15 @@ final class OutsideAssistantPresence {
         )
     }
 
+    // MARK: - Initializer
+
+    /// Nothing set up until `refresh()` has asked the Mac. A test says which.
+    init(claudeIsInstalled: Bool = false, codexIsInstalled: Bool = false, copilotIsInstalled: Bool = false) {
+        self.claudeIsInstalled = claudeIsInstalled
+        self.codexIsInstalled = codexIsInstalled
+        self.copilotIsInstalled = copilotIsInstalled
+    }
+
     // MARK: - Functions
 
     /// The rule behind `anyReviseTargetExists`, apart from this Mac, so a

@@ -63,12 +63,7 @@ struct CourseDetailView: View {
 
     /// `unitPlanning.tab.tabCases`.
     var showsTheTabs: Bool {
-        return PlanningTab.isShown(
-            claudeIsInstalled: presence.claudeIsInstalled,
-            codexIsInstalled: presence.codexIsInstalled,
-            copilotIsInstalled: presence.copilotIsInstalled,
-            courseIsKeptForReference: course.isKeptForReference
-        )
+        return PlanningTab.isShown(for: course, presence: presence)
     }
 
     /// Whether the Planning tab is on screen: chosen, and still offered. A

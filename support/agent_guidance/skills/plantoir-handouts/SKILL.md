@@ -82,7 +82,9 @@ the same file is at `.agents/skills/plantoir-unit-planning/SKILL.md`).
     ```
 
     `folder` is the full path, `teacherSaid` their own words, `recorded`
-    today's date. A new answer replaces the file. The places under a folder
+    today's date. A new answer replaces the file. The teacher can also
+    choose the folder in Plantoir, in the course's settings, which writes
+    this same file without `teacherSaid`. The places under a folder
     whose name starts with a dot that a Plantoir skill may write are two:
     `.internal/handouts/handouts.json` (this skill's) and `.internal/planning/`
     (the `plantoir-unit-planning` skill's); leave everything else under
