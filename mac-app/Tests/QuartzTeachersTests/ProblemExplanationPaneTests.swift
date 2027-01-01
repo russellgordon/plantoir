@@ -179,6 +179,83 @@ final class ProblemExplanationPaneTests: XCTestCase {
         XCTAssertLessThanOrEqual(table.frame.width, 900, "\(widths)")
     }
 
+    /// At the smallest window, and at the sidebar's widest beside it, every
+    /// column is in sight as the tab opens and no date is cut.
+    func testEveryDateIsWholeInTheSmallestWindow() throws {
+        let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
+        for width in [WindowChrome.minimumWindowWidth - sidebar, WindowChrome.narrowestDetailColumn] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560))
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            let dates: NSTableColumn = try XCTUnwrap(table.tableColumns.last)
+            // Two-digit day and hour: as long as a date gets in most months.
+            for month in 1...12 {
+                let parts: DateComponents = DateComponents(year: 2026, month: month, day: 28, hour: 12, minute: 48)
+                let date: Date = try XCTUnwrap(Calendar.current.date(from: parts))
+                let said: String = date.formatted(date: .abbreviated, time: .shortened)
+                let needed: CGFloat = (said as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
+                XCTAssertGreaterThanOrEqual(dates.width, needed, "\(said) at \(width)")
+            }
+            host?.close()
+        }
+    }
+
+    /// In an ordinary window a problem's repair button is beside its name,
+    /// and every kind is whole.
+    func testARepairButtonIsBesideTheNameInAnOrdinaryWindow() throws {
+        let table: NSTableView = try showTheTab(size: NSSize(width: 972, height: 560))
+        XCTAssertGreaterThanOrEqual(table.tableColumns[3].width, 270)
+        XCTAssertGreaterThanOrEqual(table.tableColumns[1].width, 130)
+    }
+
+    /// With three notices above it the tab has little height. The list and
+    /// the explanation share what there is, and the tab bar stays whole.
+    func testAShortWindowKeepsTheTabBarWhole() throws {
+        for height in [420, 340] as [CGFloat] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: 672, height: height), underATabBar: true)
+            let content: NSView = try XCTUnwrap(host?.window.contentView)
+            let bar: NSSegmentedControl = try XCTUnwrap(segmentedControl(in: content))
+            let split: NSSplitView = try XCTUnwrap(splitView(holding: table))
+            let barFrame: NSRect = bar.convert(bar.bounds, to: nil)
+            let splitFrame: NSRect = split.convert(split.bounds, to: nil)
+            // The bar's own padding, and the sentence above the list.
+            XCTAssertLessThanOrEqual(splitFrame.maxY, barFrame.minY - 30, "at \(height)")
+            XCTAssertGreaterThanOrEqual(splitFrame.minY, 30, "the Fix with buttons, at \(height)")
+            for pane in split.arrangedSubviews {
+                XCTAssertGreaterThanOrEqual(pane.frame.height, 60, "at \(height)")
+            }
+            host?.close()
+        }
+    }
+
+    /// The Tab key goes into the chosen row and out again, all the way round,
+    /// from the moment the tab opens. AppKit links a row's views in a ring of
+    /// their own when the choice changes, and Tab then never left the row.
+    func testTheTabKeyNeverStaysInTheChosenRow() throws {
+        let table: NSTableView = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1, 0] {
+            if row != table.selectedRow {
+                // As a click does: another row is chosen while the keyboard is elsewhere.
+                table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                host?.pump()
+            }
+            var wasInTheRow: Bool = false
+            var reachedTheExplanation: Bool = false
+            for _ in 1...12 where !reachedTheExplanation {
+                host?.press(keyCode: 48, characters: "\t")
+                let first: NSView = try XCTUnwrap(window.firstResponder as? NSView)
+                let pane: NSView = try XCTUnwrap(splitView(holding: table)).arrangedSubviews[1]
+                if first !== table && first.isDescendant(of: table) {
+                    wasInTheRow = true
+                }
+                reachedTheExplanation = first.isDescendant(of: pane)
+            }
+            XCTAssertTrue(wasInTheRow, "the box in row \(row) is reached")
+            XCTAssertTrue(reachedTheExplanation, "Tab goes on from row \(row)")
+        }
+    }
+
     /// Both panes are really shown, the list above, each with room.
     func testTheListStandsAboveTheExplanation() throws {
         let table: NSTableView = try showTheTab()
@@ -203,7 +280,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     // MARK: - Helpers
 
-    func showTheTab(longWords: Bool = false) throws -> NSTableView {
+    func showTheTab(
+        longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false
+    ) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
         let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
@@ -222,11 +301,21 @@ final class ProblemExplanationPaneTests: XCTestCase {
         let record: SectionProblemsRecord = try XCTUnwrap(
             SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written))
         )
-        let view: some View = ProblemsTableView(
-            course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
-            repair: { (_: SiteHealthFinding) in }
-        ).environment(WorkspaceModel(defaults: TestDefaults.make()))
-        let shown: TableHost = TableHost(view, size: NSSize(width: 900, height: 560))
+        let view: some View = VStack(spacing: 0) {
+            if underATabBar {
+                DetailTabs(
+                    tabs: [(tab: 0, title: "Website"), (tab: 1, title: "Problems")],
+                    selection: .constant(1), name: "ICS3U Section 1", identifier: "tabs"
+                )
+            }
+            TabArea {
+                ProblemsTableView(
+                    course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
+                    repair: { (_: SiteHealthFinding) in }
+                )
+            }
+        }.environment(WorkspaceModel(defaults: TestDefaults.make()))
+        let shown: TableHost = TableHost(view, size: size)
         shown.window.title = "ProblemExplanationPaneTests-\(UUID().uuidString)"
         shown.pump()
         host = shown
@@ -276,6 +365,18 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
         for subview in view.subviews {
             if let found = scrollView(in: subview) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    func segmentedControl(in view: NSView) -> NSSegmentedControl? {
+        if let found = view as? NSSegmentedControl {
+            return found
+        }
+        for subview in view.subviews {
+            if let found = segmentedControl(in: subview) {
                 return found
             }
         }
