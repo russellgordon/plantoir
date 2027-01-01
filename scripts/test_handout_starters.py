@@ -824,7 +824,7 @@ class CodeOnAPrintedPage(unittest.TestCase):
         for starter in ("Handout.tex", "Quiz.tex", "Task Cards.tex"):
             for answers in (False, True):
                 folder, code, log = self.typeset(starter, PAGE_WITH_CODE, answers)
-                self.assertEqual(code, 0, starter + ":\n" + log[:1500])
+                self.assertEqual(code, 0, starter + ":\n" + "\n".join(line for line in log.splitlines() if line.startswith("error:")))
                 left = sorted(entry.name for entry in folder.iterdir())
                 self.assertEqual(left, ["Unit 2 & 3.pdf", "Unit 2 & 3.tex"], "no build file is left")
                 printed = pdf_text(folder / "Unit 2 & 3.pdf")
