@@ -77,6 +77,23 @@ public sealed class DrivenApp : IDisposable
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int count);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+
+    /// <summary>
+    /// Asks the main window to close, once, by the message its own Close button
+    /// ends in, put in the window's queue: Windows says whether it took it, and
+    /// a window that is busy reads it when it is free. FlaUI's
+    /// <c>Window.Close</c> goes by UI Automation, which a window still starting
+    /// may not act on, and nothing says so (#1126).
+    /// </summary>
+    public void AskTheWindowToClose()
+    {
+        const uint close = 0x0010;   // WM_CLOSE
+        if (!PostMessage(Window.Properties.NativeWindowHandle.Value, close, IntPtr.Zero, IntPtr.Zero))
+            throw new InvalidOperationException("Windows did not take the request to close the window: error "
+                                                + System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+    }
 
     /// <summary>
     /// A real mouse click in the middle of an element's bounding rectangle.
@@ -95,6 +112,34 @@ public sealed class DrivenApp : IDisposable
     {
         BringToFront(inWindow);
         FlaUI.Core.Input.Mouse.Click(MiddleOf(element, (inWindow ?? Window).BoundingRectangle));
+    }
+
+    /// <summary>
+    /// <see cref="ClickMiddleOf"/> once the element is laid out and on screen
+    /// (#1126). On a page just made an element is in the tree before it has a
+    /// box, and may be made again, so it is looked for anew each time. A click
+    /// that would miss is never made, so looking again undoes nothing.
+    /// </summary>
+    public void ClickOnceShown(string automationId, string describedAs) =>
+        Until(() => { ClickMiddleOf(Find(automationId, describedAs)); return true; }, $"{describedAs} could never be clicked");
+
+    /// <summary>
+    /// Presses a key that moves the keyboard (Tab, an arrow in a list), and waits
+    /// until something else has it (#1126): where the keyboard is, read before
+    /// that, is where it was. Not for a web page, which need not say.
+    /// </summary>
+    public void MoveTheKeyboard(FlaUI.Core.WindowsAPI.VirtualKeyShort key)
+    {
+        int[] before = WhatHasTheKeyboard();
+        FlaUI.Core.Input.Keyboard.Type(key);
+        Until(() => WhatHasTheKeyboard() is { Length: > 0 } now && !now.SequenceEqual(before), $"{key} moved the keyboard nowhere");
+    }
+
+    /// <summary>UI Automation's own number for the element with the keyboard; empty when it did not say.</summary>
+    internal int[] WhatHasTheKeyboard()
+    {
+        try { return _automation.FocusedElement()?.Properties.RuntimeId.ValueOrDefault ?? []; }
+        catch (Exception) { return []; }
     }
 
     /// <summary>
@@ -663,6 +708,13 @@ public sealed class DrivenApp : IDisposable
             $"Never found {describedAs} (a window holding automation id '{automationId}').");
     }
 
+    /// <summary>
+    /// One look: whether the element is there. Throws when the tree does not
+    /// answer, so that <see cref="Until"/> and <see cref="StaysSo"/> look again;
+    /// <see cref="FindOrNull"/> answers null then, which reads as "gone".
+    /// </summary>
+    internal bool IsThere(string automationId) => FirstInTheWindow(automationId) is not null;
+
     public AutomationElement? FindOrNull(string automationId, TimeSpan? within = null) =>
         Retry.WhileNull(() => FirstOrNullOnce(automationId),
                         within ?? TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(200)).Result;
@@ -816,8 +868,6 @@ public sealed class DrivenApp : IDisposable
     /// settings — there is no other way in.</summary>
     public void SelectCourse(string code)
     {
-        var node = Find("sidebar-" + code, $"the sidebar entry for {code}");
-
         // Clicked, and checked, and clicked again if it did not take. This has
         // to be a PHYSICAL click: the sidebar acts on TreeView.ItemInvoked,
         // which SelectionItem.Select does not raise — so the selection travels
@@ -827,7 +877,7 @@ public sealed class DrivenApp : IDisposable
         // where the problem was.
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            ClickMiddleOf(node);
+            ClickOnceShown("sidebar-" + code, $"the sidebar entry for {code}");
             var arrived = Retry.WhileNull(
                 () => FirstOrNullOnce("openFoldersHelpButton"),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
@@ -925,11 +975,10 @@ public sealed class DrivenApp : IDisposable
     /// for a reference course whose folder is <c>CODE-2025</c>).</summary>
     public void SelectSection(string code, int section, string? shownCode = null)
     {
-        var node = Find($"sidebar-{code}-section{section}", $"the sidebar entry for {code} section {section}");
         string title = $"{shownCode ?? code}-S{section}";
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            ClickMiddleOf(node);
+            ClickOnceShown($"sidebar-{code}-section{section}", $"the sidebar entry for {code} section {section}");
             var arrived = Retry.WhileFalse(
                 () => (Once("SectionTitle", () => Window.FindFirstDescendant(cf => cf.ByAutomationId("SectionTitle"))?.Name) ?? "").StartsWith(title, StringComparison.Ordinal),
                 TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;

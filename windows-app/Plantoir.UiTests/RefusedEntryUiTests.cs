@@ -93,7 +93,7 @@ public sealed class RefusedEntryUiTests
     public void TheNumberOfASectionThatExistsIsSeenBesideTheMark()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
-        app.ClickMiddleOf(app.Find("sidebar-" + Code, "the course's row"));
+        app.ClickOnceShown("sidebar-" + Code, "the course's row");
         EndToEnd.PressMenuBarItem(app, "Course", "courseAddSection");
         MenuBar.Dialog(app, "Course > Add Section…");
         AutomationElement number = app.Find("addSectionNumber", "the section's number");

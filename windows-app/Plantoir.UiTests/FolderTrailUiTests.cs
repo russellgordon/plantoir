@@ -54,10 +54,7 @@ public class FolderTrailUiTests
         bool InTheTrail() => app.Window.Automation.FocusedElement() is { } focused
                              && Trail().BoundingRectangle.Contains(Middle(focused.BoundingRectangle));
         for (int press = 0; press < 60 && !InTheTrail(); press++)
-        {
-            Keyboard.Type(VirtualKeyShort.TAB);
-            Thread.Sleep(120);
-        }
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
         Assert.True(InTheTrail(), "Tab never reaches the trail");
         var first = app.Window.Automation.FocusedElement()!.BoundingRectangle;
         Keyboard.Type(VirtualKeyShort.RIGHT);
@@ -118,14 +115,8 @@ public class FolderTrailUiTests
         AutomationElement TheCrumb() => Crumb(app.Find("deployFolderTrail", "the trail"), name);
         if (TheCrumb().IsOffscreen)
         {
-            var form = app.Find("deployFolderChooseButton", "Choose…").Parent;
-            while (form is not null && !(form.Patterns.Scroll.IsSupported && form.Patterns.Scroll.Pattern.VerticallyScrollable.Value)) form = form.Parent;
-            Assert.True(form is not null, "the settings cannot be scrolled to the folder");
-            for (int page = 0; page < 20 && TheCrumb().IsOffscreen; page++)
-            {
-                form!.Patterns.Scroll.Pattern.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement);
-                Thread.Sleep(300);
-            }
+            app.ShowInCourseSettings("deployFolderTrail", "the trail");
+            DrivenApp.Until(() => !TheCrumb().IsOffscreen, $"the crumb {name} was never scrolled into view");
         }
         app.RightClickMiddleOf(TheCrumb());
         Assert.True(Soon(() => MenuItem(app, "Open Folder") is not null), "the crumb has no menu");

@@ -243,8 +243,13 @@ internal static class UndoReplaceContents
     }
 
     /// <summary>The judgement read from the disk: the course's listing, each zip by its identity alone where it is now, and the course's restore records.</summary>
-    internal static bool IsAvailable(UndoOp op, string root, bool backward, UndoStep? step = null)
+    internal static bool IsAvailable(UndoOp op, string root, bool backward, UndoStep? step = null) =>
+        IsAvailable(op, root, backward, step, out _);
+
+    /// <summary>The same; <paramref name="couldNotTell"/>: the listing or a zip could not be read at that moment (#1240).</summary>
+    private static bool IsAvailable(UndoOp op, string root, bool backward, UndoStep? step, out bool couldNotTell)
     {
+        couldNotTell = false;
         if (!op.Readable || op.Kind != UndoOp.ReplaceContents || op.Path is not { } path
             || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after) return false;
         string courses = Path.Combine(root, "courses");
@@ -258,6 +263,8 @@ internal static class UndoReplaceContents
         UndoHeldByAnswer beforeZip = UndoHeldByZip.IdentityAnswer(root, ZipPlaceNow(step, before.Zip, before.Identity, root), before.Identity);
         UndoHeldByAnswer afterZip = UndoHeldByZip.IdentityAnswer(root, ZipPlaceNow(step, after.Zip, after.Identity, root), after.Identity);
         UndoHeldByAnswer? leftOutZip = op.ContentsLeftOut is { } leftOut ? UndoHeldByZip.IdentityAnswer(root, leftOut.Zip, leftOut.Identity) : null;
+        couldNotTell = listing == ListingNow.CannotTell || beforeZip == UndoHeldByAnswer.CannotTellNow
+            || afterZip == UndoHeldByAnswer.CannotTellNow || leftOutZip == UndoHeldByAnswer.CannotTellNow;
         return Decide(backward, listing, beforeZip, afterZip, leftOutZip, unsettled);
     }
 
@@ -286,12 +293,17 @@ internal static class UndoReplaceContents
     private const string ReplaceContentsKind = UndoOp.ReplaceContents;
 
     /// <summary>The door's 1c (the mac's <c>isAvailable(step:)</c>): every replaceContents of the step judged from the disk; a step with none is not greyed here.</summary>
-    internal static bool IsAvailable(UndoStep step, string root, bool backward)
+    internal static bool IsAvailable(UndoStep step, string root, bool backward) => IsAvailable(step, root, backward, out _);
+
+    /// <summary>The same; <paramref name="couldNotTell"/>: not available because something could not be read at that moment (#1240).</summary>
+    internal static bool IsAvailable(UndoStep step, string root, bool backward, out bool couldNotTell)
     {
+        couldNotTell = false;
         foreach (UndoOp op in step.Ops)
         {
-            if (op.Kind == ReplaceContentsKind && !IsAvailable(op, root, backward, step)) return false;
+            if (op.Kind == ReplaceContentsKind && !IsAvailable(op, root, backward, step, out couldNotTell)) return false;
         }
+        couldNotTell = false;
         return true;
     }
 

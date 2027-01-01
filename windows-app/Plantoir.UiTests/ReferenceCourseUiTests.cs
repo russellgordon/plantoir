@@ -59,7 +59,7 @@ public class ReferenceCourseUiTests
         EndToEnd.Say(EndToEnd.ReferenceWording["neverDeployed"]!, ("course", "ICS3U"));
 
     private static void Click(DrivenApp app, string automationId, string describedAs) =>
-        app.ClickMiddleOf(app.Find(automationId, describedAs));
+        app.ClickOnceShown(automationId, describedAs);
 
     [UiFact]
     public void AReferenceCourseHasNoDeployButtonAndNoRepairButton()
@@ -144,7 +144,7 @@ public class ReferenceCourseUiTests
         app.PressRowMenuItem("sidebar-" + Folder, wording["menuItem"]!.ToString());
         var into = app.Find("copyPageDestination", "Copy into").AsComboBox();
         into.Expand();   // a closed WinUI combo box reports no items
-        var offered = Retry.WhileEmpty(() => into.Items, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(250)).Result;
+        var offered = Retry.WhileEmpty(() => into.Items, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(250)).Result;
         string[] names = offered?.Select(i => i.Text).ToArray() ?? Array.Empty<string>();
         into.Collapse();
         Assert.Equal(new[] { "ICS3U" }, names);
@@ -216,7 +216,7 @@ public class ReferenceCourseUiTests
             return;
         }
         DrivenApp.PressMenuItem(item);
-        var note = app.FindOrNull("referenceCalmNote", TimeSpan.FromSeconds(10));
+        var note = app.FindOrNull("referenceCalmNote", DrivenApp.LongEnough);
         Assert.NotNull(note);   // shown once per course, and this run's state folder is new
         Assert.True(EndToEnd.WritingIsRefused(kept), "the page was still writable when the note came up");
         Assert.Contains(line, MenuBar.Trail(app));
@@ -245,7 +245,7 @@ public class ReferenceCourseUiTests
         var live = MenuOf("sidebar-ICS3U-section1");
         Assert.NotNull(live("Remove Section"));
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
-        Thread.Sleep(500);
+        DrivenApp.Until(() => live("Show in File Explorer") is null, "the live course's menu stayed");
 
         var reference = MenuOf($"sidebar-{Folder}-section1");
         Assert.Null(reference("Remove Section"));

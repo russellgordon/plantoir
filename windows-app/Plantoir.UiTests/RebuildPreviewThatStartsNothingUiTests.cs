@@ -24,12 +24,12 @@ public class RebuildPreviewThatStartsNothingUiTests
     [UiFact]
     public void ARebuildWhoseRunCannotStartIsNotToldAsRebuilding()
     {
-        using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Rebuild Course", new[] { "Concepts" }));
+        string front = EndToEnd.Marker("Front");
+        using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Rebuild Course", new[] { "Concepts" },
+                                                                      frontPage: $"---\ntitle: {Code}\n---\n# Welcome\n\n{front}\n"));
         app.SelectSection(Code, 1);
         app.WillServe(Code, 1);
-        app.Find("previewButton", "the Preview button").AsButton().Invoke();
-        Assert.True(app.WaitAnsweringDialogs(() => app.Find("previewButton", "the Preview button").Name == "Stop Preview", TimeSpan.FromSeconds(60)),
-                    "the first preview never started" + app.AnsweredSoFar);
+        EndToEnd.PreviewUntilItServes(app, front);
 
         string launcher = Path.Combine(app.WorkspacePath, "preview.ps1");
         string aside = launcher + ".aside";
@@ -37,8 +37,8 @@ public class RebuildPreviewThatStartsNothingUiTests
         try
         {
             EndToEnd.PressMenuBarItem(app, "Section", "sectionRebuildPreview");
-            Assert.True(app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, TimeSpan.FromSeconds(90), except: Title),
-                        "no \"Cannot Preview Yet\" came up for a rebuild that could not start" + app.AnsweredSoFar);
+            if (!app.WaitAnsweringDialogs(() => app.OpenDialog() is { } dialog && dialog.Name == Title, TimeSpan.FromSeconds(90), except: Title))
+                throw new Xunit.Sdk.XunitException("no \"Cannot Preview Yet\" came up for a rebuild that could not start." + EndToEnd.WhatThePreviewLastSaid(app));
             Assert.Contains(ScriptRunner.FolderIsMissingAPiece, DrivenApp.TextsUnder(app.OpenDialog()!));
             MenuBar.CloseDialog(app);
             Assert.True(app.WaitAnsweringDialogs(() => MenuBar.Trail(app).Contains(Asked), TimeSpan.FromSeconds(30)),

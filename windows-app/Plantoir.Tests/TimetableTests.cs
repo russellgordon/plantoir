@@ -910,6 +910,47 @@ public class ReDateTests : IDisposable
     }
 
     /// <summary>
+    /// #1068: a change made again for a few seconds (as Re-date Classes is) and
+    /// still left part way, in Plantoir's own window: the tries removed the copy
+    /// kept beside the first page, so the error no longer names it.
+    /// </summary>
+    /// <remarks>
+    /// Asked of the error itself. Bring Pages into Date makes no such tries, and
+    /// the sentences of the changes that do never repeat the error's own words.
+    /// </remarks>
+    [Fact]
+    public void AStepLeftPartWayAfterItsTriesNamesNoCopyTheyRemoved()
+    {
+        Class("Unit 1, Day 1", "2026-10-13");
+        Class("Unit 1, Day 2", "2026-10-14");
+        using var inUse = new EverythingStaysInUse(fileInUseAtSwap: null, putBackFailsAt: 0);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.LocalWindow,
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
+            UndoSeams = inUse.Seams,
+            Patience = EverythingStaysInUse.Brief,
+        };
+        string classes = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes");
+        string first = Path.Combine(classes, "Unit 1, Day 1.md"), second = Path.Combine(classes, "Unit 1, Day 2.md");
+        var step = workspace.NewUndoStep("reDateClasses", "ICS3U", 1);
+        step.Write(first, step.ReadText(first).Replace("2026-10-13", "2026-10-20"));
+        step.Write(second, step.ReadText(second).Replace("2026-10-14", "2026-10-21"));
+        File.SetAttributes(second, FileAttributes.ReadOnly);
+        try
+        {
+            var partWay = Assert.Throws<Plantoir.Core.Undo.UndoStepLeftPartWayException>(
+                () => workspace.MakeTheUndoStep(step, tryingAgain: true));
+            Assert.Contains("2026-10-20", File.ReadAllText(first));
+            Assert.Contains("2026-10-14", File.ReadAllText(second));
+            Assert.Empty(Directory.GetFiles(classes, ".*.plantoir-undo-*-orig"));
+            Assert.Empty(partWay.KeptOriginals);
+            Assert.DoesNotContain(".plantoir-undo-", partWay.Message);
+        }
+        finally { File.SetAttributes(second, FileAttributes.Normal); }
+    }
+
+    /// <summary>
     /// #899 W7b1 review 2, M1 and M2: the timetable a re-date writes down is
     /// a file of the re-date's ONE step, so when its pages are refused the
     /// timetable is as it was and "Nothing was changed." is true of it too
