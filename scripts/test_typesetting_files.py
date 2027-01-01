@@ -134,6 +134,13 @@ class SecondAddressTests(unittest.TestCase):
                 return str(stopped)
         return "went on"
 
+    def test_the_note_beside_the_copy_says_what_is_in_it(self):
+        note = (ROOT / "support" / "typesetting" / "spare-copy.txt").read_text(encoding="utf-8")
+        names = (ROOT / "support" / "typesetting" / "warm" / "files.txt").read_text(encoding="utf-8").split()
+        self.assertIn(f"holds {len(names):,} files", note)
+        for licence in ("The LaTeX Project Public License", "GNU GENERAL PUBLIC LICENSE", "GUST Font License", "SIL OPEN FONT LICENSE", "Bitstream Vera Fonts Copyright"):
+            self.assertIn(licence, note)
+
     def test_with_the_first_refused_the_second_is_used(self):
         for server in (self.refused, self.other_files):
             self.asked = []

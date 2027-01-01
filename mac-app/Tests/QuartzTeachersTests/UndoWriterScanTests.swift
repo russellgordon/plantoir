@@ -143,6 +143,7 @@ final class UndoWriterScanTests: XCTestCase {
         "Models/Assist/AppRulesContract.swift": (1, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
         "Models/Assist/AssistChangeHistory.swift": (3, "notAStep: an outside assistant's own undo (Round 27 number 5), the file it writes back given the permissions it had (#961); the built-in assistant's use goes in u7-16"),
         "Models/Assist/AssistContract.swift": (2, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
+        "Models/Assist/AssistMaterials.swift": (1, "notAStep: runs setup.sh to make a PDF beside an outside assistant's .tex file, or a picture of a page (#1254), in a folder outside every course: one inside a course is refused before the launcher starts (reasonNotToWrite)"),
         "Models/Assist/AssistModelStore.swift": (7, "notAStep: the assistant's model download and removal (class D, plan 7)"),
         "Models/Assist/AssistServerHost.swift": (5, "notAStep: the assistant's own launch files"),
         "Models/Assist/AssistSiteWork.swift": (1, "notAStep: starts preview.sh with --report-preflight-changes and a new report file in the working folder's builds folder, so its preflight writes nothing in a course; everything the file reports lands as one step through PreviewSettingsStep (#899 U4d-5, U4d-P2)"),

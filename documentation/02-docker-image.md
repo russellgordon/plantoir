@@ -512,7 +512,10 @@ Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.47 GB, about
   the build. `typesetting_files.py pack <folder> <archive>` makes the archive,
   the same bytes every time; its name goes in `website/site.json` → `mirror`
   and its addresses in the constant and in `contracts/toolchain.json` →
-  `tectonic.filesCopyUrls`, as GeoGebra's are (RELEASING.md step 6).
+  `tectonic.filesCopyUrls`, as GeoGebra's are (RELEASING.md step 6). The
+  archive holds no licence texts, so `support/typesetting/spare-copy.txt` goes
+  beside it at both addresses: where the files come from, that only part of each
+  package is there, and the licences in full.
 - **The licences are beside the programs**: Tectonic's in `tectonic-licences`
   (MIT, with GPL 2 or later and LGPL parts, and where the source is), the
   fonts' in `fonts`, ICU's in `line-breaks`.
