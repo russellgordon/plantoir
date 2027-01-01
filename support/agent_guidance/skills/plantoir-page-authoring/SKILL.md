@@ -1089,7 +1089,10 @@ of these pages, whether or not anything is printed.
   inside the tint and its letters black so they read in dark appearance:
   `\: \colorbox{#FFDDB2}{\(\color{black}-\:11x\)}`. A Markdown table cannot
   tint a cell, so a table with tinted cells, and a cross-method layout, are
-  drawn as a diagram (`plantoir-math-graphs`).
+  drawn as a diagram (`plantoir-math-graphs`). A tint must still show inside
+  an answer box: before you settle one, check it on the plain page and inside
+  each callout the page uses, in the light theme and the dark theme, then look
+  at the built page with its folded callouts open.
 - **Notes on the divisions in a factoring answer** come after the answer: a
   line reading *Divisions:* in italics, then one division per line with no
   gaps between them.
