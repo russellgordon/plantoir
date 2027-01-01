@@ -308,7 +308,11 @@ class AByteOrderMark(unittest.TestCase):
 
     def test_its_swift_blocks_are_compiled(self):
         self.page_of_the_teacher("Concepts/Strings.md", "---\ncodeRunner: yes\n---\n\n```swift run\nprint(1)\n```\n")
-        planned = swift_blocks.plan(self.folder / "TEST", self.folder / "cache", windows=False)
+        recipe = self.folder / "recipe"
+        recipe.mkdir()
+        for name in swift_blocks.RECIPE_FILES:
+            (recipe / name).write_text("any recipe", encoding="utf-8")
+        planned = swift_blocks.plan(self.folder / "TEST", self.folder / "cache", swift_dir=recipe, windows=False)
         self.assertEqual(planned["count"], 1, "its codeRunner setting was not read")
 
     def test_a_figure_drawing_reads_its_words_without_the_mark(self):
