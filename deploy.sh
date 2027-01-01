@@ -6692,17 +6692,20 @@ docker exec $_EXEC_TTY \
     fi;
     # The course in double quotes: a code may carry one space ("AP CALC"),
     # and unquoted it reached deploy.py as two words (#378 review N1).
+    # exec: a Cancel reaches this shell as well as the Python, and the shell
+    # would end 130 whatever the Python makes of it. deploy.py ends well when
+    # the Cancel comes after the website has gone out (#1136).
     if [ "$TARGET" = "cloudflare" ]; then
-      # exec: a Cancel reaches this shell as well as the Python, and the shell
-      # would end 130 whatever the Python makes of it. deploy.py ends well when
-      # the Cancel comes after the website has gone out (#1136).
       export CLOUDFLARE_API_TOKEN="$tok" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT";
       exec python3 /opt/scripts/deploy.py --host-os mac --target cloudflare --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     elif [ "$TARGET" = "github" ]; then
-      GITHUB_PAGES_TOKEN="$tok" \
-        python3 /opt/scripts/deploy.py --host-os mac --target github --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
+      export GITHUB_PAGES_TOKEN="$tok";
+      exec python3 /opt/scripts/deploy.py --host-os mac --target github --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     else
-      NETLIFY_AUTH_TOKEN="$tok" \
-        python3 /opt/scripts/deploy.py --host-os mac --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
+      export NETLIFY_AUTH_TOKEN="$tok";
+      exec python3 /opt/scripts/deploy.py --host-os mac --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     fi
   '
+# Only a deploy that went out gets here (set -e). A Cancel while the clean-up
+# below runs must not turn it into one that was cancelled (#1136).
+trap '' INT

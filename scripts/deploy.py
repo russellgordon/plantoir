@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1064,9 +1065,60 @@ CLOUDFLARE_REMADE_MARKER = "PLANTOIR_CLOUDFLARE_REMADE:"
 # PLANTOIR_…: line out of the console (transcriptStripping.machineLines).
 DEPLOY_REPLACED_MARKER = "PLANTOIR_DEPLOY_REPLACED:"
 BEFORE_UNKNOWN = "unknown"
+DEPLOY_COMPLETE = "✅ Deploy complete."
+
+def line_of_what_the_deploy_replaced(details: dict) -> str:
+    return f"{DEPLOY_REPLACED_MARKER} {json.dumps(details, separators=(',', ':'))}"
 
 def print_what_the_deploy_replaced(details: dict) -> None:
-    print(f"{DEPLOY_REPLACED_MARKER} {json.dumps(details, separators=(',', ':'))}")
+    print(line_of_what_the_deploy_replaced(details))
+
+class CancelAfterTheWebsiteIsOut:
+    """What a Cancel (Control-C, the app's Stop) does from the moment a deploy
+    says it is complete (#1136): it is taken down and no longer ends the
+    program, which ends 0. Only the deleting of old Cloudflare versions can
+    still be cut short, and a Cancel heard before it has it not begin."""
+
+    def __init__(self):
+        self.was_heard = False
+        self._cuts_short = False
+        signal.signal(signal.SIGINT, self._hear)
+
+    def _hear(self, *_):
+        self.was_heard = True
+        if self._cuts_short:
+            # Once: a second Cancel must not get past the handler of the first.
+            self._cuts_short = False
+            raise KeyboardInterrupt
+
+    def may_cut_short(self, work) -> None:
+        try:
+            self._cuts_short = True
+            if not self.was_heard:
+                work()
+            self._cuts_short = False
+        except KeyboardInterrupt:
+            pass
+
+    def nothing_is_left(self) -> None:
+        # Python puts a handler of its own back to "end the program" as it
+        # shuts down, and leaves "ignore" as it is.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+def say_the_deploy_is_complete(done: str, replaced: dict, record=None) -> CancelAfterTheWebsiteIsOut:
+    """The one place a deploy says it is complete. From here a Cancel can no
+    longer end the program, and the line Undo needs goes out in the same write
+    as the words, so neither is ever seen without the other (#1136).
+
+    `record` notes the pages the website now shows. It runs first, so a run
+    ended outright never counts as deployed without it. (GitHub Pages' are
+    noted before its wait.)"""
+    cancel = CancelAfterTheWebsiteIsOut()
+    if record:
+        record()
+    sys.stdout.write(f"\n{done}\n{line_of_what_the_deploy_replaced(replaced)}\n")
+    sys.stdout.flush()
+    return cancel
 
 def netlify_live_deploy(site_id: str, token: str) -> tuple:
     """The deploy a Netlify site shows now, as (id, created_at): the Site
@@ -1482,7 +1534,6 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     # The marker's subdomain is authoritative when Cloudflare has given one;
     # otherwise the production address is <project>.pages.dev by construction.
     print(f" Live URL: https://{host}")
-    print("\n✅ Deploy complete.")
     return {"destination": "cloudflare_pages", "project": project_name,
             "before": before, "after": after}, account_id
 
@@ -1673,8 +1724,6 @@ def publish_to_github(public_dir: Path, course_dir: Path, course_code: str, sect
     except github_pages.GitHubProblem as problem:
         stop_for_github(problem)
     say_github("live", address=record["address"])
-    print()
-    say_github("done")
     return {"destination": "github_pages", "repository": repository, "before": before, "after": version.identity}
 
 
@@ -2433,12 +2482,14 @@ def main():
             teacher_last_name=teacher_last_name,
         )
         # Only reached when the upload succeeded: every failure above exits.
-        record_published_pages(course_dir, section_dir, args.section, "cloudflare")
-        print_what_the_deploy_replaced(replaced)
+        cancel = say_the_deploy_is_complete(
+            DEPLOY_COMPLETE, replaced,
+            lambda: record_published_pages(course_dir, section_dir, args.section, "cloudflare"))
         # Last of all, once everything the deploy has to say is said (#1136).
         sys.stdout.flush()
-        delete_old_cloudflare_versions(course_dir, args.section, account_id,
-                                       replaced["project"], replaced["after"])
+        cancel.may_cut_short(lambda: delete_old_cloudflare_versions(
+            course_dir, args.section, account_id, replaced["project"], replaced["after"]))
+        cancel.nothing_is_left()
         return
 
     if args.target == "github":
@@ -2450,9 +2501,10 @@ def main():
             teacher_last_name=teacher_last_name,
             keep_in=keep_in,
         )
-        print_what_the_deploy_replaced(replaced)
+        cancel = say_the_deploy_is_complete(github_pages.rules()["progress"]["done"], replaced)
         if not deploys_to_cloudflare(course_dir):
             note_cloudflare_refusals(section_dir, args.course, args.section, [])
+        cancel.nothing_is_left()
         return
 
     # --- Token handling (new, simplified) ---
@@ -2617,17 +2669,18 @@ def main():
         print(" Tip: Check for unusual filenames (control chars) and ensure your token has access to this team/site.")
         sys.exit(1)
 
-    print("\n✅ Deploy complete.")
-    # After the upload succeeded, never before (#379): the record says what
-    # has been on a site students could reach.
-    record_published_pages(course_dir, section_dir, args.section, "netlify")
-    print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
-                                    "beforeCreated": before_created, "after": deploy_id})
+    cancel = say_the_deploy_is_complete(DEPLOY_COMPLETE, {
+        "destination": "netlify", "site": site_id, "before": before,
+        "beforeCreated": before_created, "after": deploy_id},
+        # After the upload succeeded, never before (#379): the record says what
+        # has been on a site students could reach.
+        lambda: record_published_pages(course_dir, section_dir, args.section, "netlify"))
     # A Cloudflare refusal kept in the section's Problems record (#717) goes
     # once the section no longer deploys there: nothing else would ever
     # reach the check that clears it.
     if not deploys_to_cloudflare(course_dir):
         note_cloudflare_refusals(section_dir, args.course, args.section, [])
+    cancel.nothing_is_left()
 
 def run_until_stopped():
     """Run main(); a Cancel in the app (its ^C) or Ctrl-C at a terminal leaves
@@ -2639,7 +2692,9 @@ def run_until_stopped():
     test_deploy_netlify_headers.py reads main()'s own source, so main()'s
     body has to stay where it is. One handler here covers every place a
     publish can be waiting when the Cancel arrives: the production rebuild,
-    either question at the keyboard, an upload, and wrangler."""
+    either question at the keyboard, an upload, and wrangler. Once the deploy
+    has said it is complete a Cancel no longer arrives here: the website is out
+    (#1136, CancelAfterTheWebsiteIsOut)."""
     try:
         main()
     except KeyboardInterrupt:

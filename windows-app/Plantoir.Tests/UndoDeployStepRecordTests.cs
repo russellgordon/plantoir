@@ -792,11 +792,15 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     /// deleting of old Cloudflare versions does. It prints one line more,
     /// because the console holds a line's end back until the next is drawn.
     /// </summary>
-    private async Task<(MultiDestinationDeployRunner Run, List<UndoFoldedStep> Made)> CancelledOnceItPrints(
-        string lastLine, params CourseConfiguration.DeployDestination[] destinations)
+    private Task<(MultiDestinationDeployRunner Run, List<UndoFoldedStep> Made)> CancelledOnceItPrints(
+        string lastLine, params CourseConfiguration.DeployDestination[] destinations) =>
+        CancelledAt(lastLine, $"Write-Output '{lastLine}'\r\nWrite-Output 'Still at work.'\r\n", destinations);
+
+    private async Task<(MultiDestinationDeployRunner Run, List<UndoFoldedStep> Made)> CancelledAt(
+        string lastLine, string prints, params CourseConfiguration.DeployDestination[] destinations)
     {
         File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName),
-                          $"Write-Output '{lastLine}'\r\nWrite-Output 'Still at work.'\r\nwhile ($true) {{ Start-Sleep 60 }}\r\n");
+                          prints + "while ($true) { Start-Sleep 60 }\r\n");
         Course? course = null;
         foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
         {
@@ -838,6 +842,24 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.Equal("deploySection", step.Step.ActionKey);
         Assert.Equal(ContractTarget("ICS3U", 1, "cloudflare_pages"), Assert.Single(ExternalOps(step)).Target);
         Assert.Contains("courses/ICS3U/.publish_state/section1.json", WrittenPaths(step));
+    }
+
+    /// <summary>
+    /// (25) A Cancel the instant "Deploy complete" is read: deploy.py writes
+    /// those words and its replaced line together, so the deploy counts. The
+    /// stand-in is no deploy.py: what Control-C does to that on Windows is not
+    /// shown here.
+    /// </summary>
+    [Fact]
+    public async Task ACancelTheInstantTheDeployIsCompleteKeepsTheUndoStep()
+    {
+        (MultiDestinationDeployRunner run, List<UndoFoldedStep> made) = await CancelledAt(
+            "Deploy complete.",
+            $"[Console]::Out.Write(\"Deploy complete.`n\" + '{CloudflareLine}' + \"`nStill at work.`n\")\r\n",
+            new CourseConfiguration.DeployDestination("cloudflare_pages", ""));
+
+        Assert.True(run.CurrentOutcome.AllSucceeded, "a website that went out does not count as deployed");
+        Assert.Equal(ContractTarget("ICS3U", 1, "cloudflare_pages"), Assert.Single(ExternalOps(Assert.Single(made))).Target);
     }
 
     /// <summary>(19) A Cancel before the website has gone out: not deployed, no step, no stamp.</summary>

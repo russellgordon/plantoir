@@ -5439,6 +5439,10 @@ reaches `main()`, so no node server is left behind. Pinned by
 `scripts/test_stop_quietly.py`, which Windows' `PythonToolchainTests` runs too
 (its real-SIGINT case skips there).
 
+- **A deploy that has said "Deploy complete" ends 0, not 130 (#1136).** The
+  website is out, so a Cancel from then on does not end the program: 07, "Versions
+  Undo can no longer use are deleted". Pinned by
+  `scripts/test_cancel_after_deploy_complete.py`.
 - **Why 130 and not 0.** 130 is what a shell reports for a program killed by
   SIGINT, and what `docker exec` passed on before, so every reader of the exit
   status sees exactly what it saw. 0 was REJECTED: `deploy.py` runs this build

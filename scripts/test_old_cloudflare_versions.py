@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 import tempfile
 import unittest
@@ -337,6 +338,15 @@ class ACancelReachesTheLaunchersShellToo(unittest.TestCase):
     Cancel is given to both. The deploy's end is the Python's to say."""
 
     def test_the_deploy_ends_as_the_python_does(self):
+        self.the_deploy_ends_as_the_python_does("cloudflare", "CLOUDFLARE_API_TOKEN")
+
+    def test_netlifys_deploy_ends_as_the_python_does(self):
+        self.the_deploy_ends_as_the_python_does("netlify", "NETLIFY_AUTH_TOKEN")
+
+    def test_githubs_deploy_ends_as_the_python_does(self):
+        self.the_deploy_ends_as_the_python_does("github", "GITHUB_PAGES_TOKEN")
+
+    def the_deploy_ends_as_the_python_does(self, target: str, token_name: str):
         launcher = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
         start = launcher.rindex('sh -lc "$TAKE_THE_TOKEN"\'') + len('sh -lc "$TAKE_THE_TOKEN"\'')
         end = launcher.index("\n  '", start) + len("\n  ")
@@ -350,14 +360,16 @@ class ACancelReachesTheLaunchersShellToo(unittest.TestCase):
         stand_in.write_text(f"#!{sys.executable}\n"
                             "import os, time\n"
                             "try:\n"
-                            "    print('ready ' + os.environ['CLOUDFLARE_API_TOKEN'], flush=True)\n"
+                            f"    print('ready ' + os.environ['{token_name}'], flush=True)\n"
                             "    time.sleep(20)\n"
                             "except KeyboardInterrupt:\n"
                             "    pass\n", encoding="utf-8")
         stand_in.chmod(0o755)
-        environment = {"PATH": f"{folder}:/usr/bin:/bin", "TARGET": "cloudflare", "CF_ACCOUNT": "an-account"}
+        environment = {"PATH": f"{folder}:/usr/bin:/bin", "TARGET": target, "CF_ACCOUNT": "an-account"}
         child, terminal = pty.fork()
         if child == 0:
+            # However these tests were started: "&" in a script has it ignored.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
             os.execve(shutil.which("dash"), ["dash", "-c", "tok=a-token\n" + command], environment)
         said = b""
         try:
