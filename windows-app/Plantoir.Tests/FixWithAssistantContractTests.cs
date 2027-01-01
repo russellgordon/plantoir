@@ -146,7 +146,11 @@ public class FixWithAssistantContractTests
             }).ToList();
         }
         return testCase["rows"]!.AsArray().Select((r, i) =>
-            Row(r!["kind"]!.ToString(), r["page"]!.ToString(), r["prompt"]!.ToString(), id: "row" + i)).ToList();
+            Row(r!["kind"]!.ToString(), r["page"]!.ToString(), r["prompt"]!.ToString(), id: "row" + i) with
+            {
+                Name = r["name"]?.ToString() ?? "", Place = r["place"]?.ToString() ?? "", WhatWentWrong = r["whatWentWrong"]?.ToString() ?? "",
+                LikelyCause = r["likelyCause"]?.ToString() ?? "", WhatToDo = r["whatToDo"]?.ToString() ?? "",
+            }).ToList();
     }
 
     private static void AssertOneCleanLine(string text)
@@ -196,6 +200,8 @@ public class FixWithAssistantContractTests
         Assert.Equal(pieces.OrderBy(p => p.Key), ours.OrderBy(p => p.Key));
         foreach (var piece in pieces.Values) Assert.DoesNotContain(";", piece);
 
+        Assert.Equal(fixWith["promptFromTheParts"]!["withTheCause"]!.ToString(), FixWithAssistant.PromptWithTheCause);
+        Assert.Equal(fixWith["promptFromTheParts"]!["withoutTheCause"]!.ToString(), FixWithAssistant.PromptWithoutTheCause);
         Assert.Equal(fixWith["mostRowsInThePrompt"]!.GetValue<int>(), FixWithAssistant.MostRowsInThePrompt);
         Assert.Equal(fixWith["greetingMaxCharacters"]!.GetValue<int>(), FixWithAssistant.GreetingMaxCharacters);
         Assert.Equal(fixWith["pagePlaceMaxCharacters"]!.GetValue<int>(), FixWithAssistant.PagePlaceMaxCharacters);

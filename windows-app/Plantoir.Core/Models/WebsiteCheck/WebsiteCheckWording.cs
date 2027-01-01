@@ -15,12 +15,18 @@ public static class WebsiteCheckWording
 {
     /// <summary>A Problems row's words, as templates.</summary>
     /// <param name="Prompt">What an outside assistant is handed, for a row whose item names neither the thing nor its page; null hands on the item.</param>
-    public sealed record RowTemplate(string Kind, string Item, string Sentence, string Detail, string? Prompt = null);
+    public sealed record RowTemplate(string Kind, string Item, string Sentence, string Detail,
+                                     string Name, string Place, string WhatWentWrong, string? LikelyCause, string WhatToDo,
+                                     string? Prompt = null);
 
     /// <summary>The same, filled in for one row.</summary>
     /// <param name="Item">What the row says, the section's front page by its name.</param>
-    /// <param name="HandedOn">What an outside assistant is handed: every page by its place.</param>
-    public sealed record RowWords(string Kind, string Item, string HandedOn, string Sentence, string Detail);
+    /// <param name="HandedOn">The row's <c>prompt</c>: every page by its place.</param>
+    /// <param name="Name">The few words of the Problem column, with the line when it is known (<c>sectionProblems.problemParts</c>, #1235).</param>
+    /// <param name="Place">The explanation's grey line, the page as the Page column says it.</param>
+    /// <param name="LikelyCause">Null when there is nothing to say.</param>
+    public sealed record RowWords(string Kind, string Item, string HandedOn, string Sentence, string Detail,
+                                  string Name, string Place, string WhatWentWrong, string? LikelyCause, string WhatToDo);
 
     // ---- Words ------------------------------------------------------------------------
 
@@ -51,53 +57,101 @@ public static class WebsiteCheckWording
         ["sketch"] = new("sketchNotOpenOnTheWebsite",
             "“{page}”, sketch {number}: it did not open on the website.",
             "A GeoGebra sketch on “{page}” in {course} Section {section} did not open on the website.",
-            "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again."),
+            "Part of the page may not have arrived. Open the page on the website. If the sketch is missing there too, deploy the section again.",
+            Name: "Did not open on the website", Place: "{page}, sketch {number}",
+            WhatWentWrong: "A GeoGebra sketch did not open on the website.",
+            LikelyCause: "Part of the page may not have arrived.",
+            WhatToDo: "Open the page on the website. If the sketch is missing there too, deploy the section again."),
         ["sketchLine"] = new("sketchLineNotUnderstood",
             "“{page}”, sketch {number}, line {line}: GeoGebra did not understand “{text}”.",
             "GeoGebra did not understand a line of a sketch on “{page}” in {course} Section {section}.",
-            "Correct the line in your notes, then deploy the section again."),
+            "Correct the line in your notes, then deploy the section again.",
+            Name: "Command not understood", Place: "{page}, sketch {number}, line {line}",
+            WhatWentWrong: "GeoGebra did not understand “{text}”.",
+            LikelyCause: null,
+            WhatToDo: "Correct the line in your notes, then deploy the section again."),
         ["simulation"] = new("simulationNotStartedOnTheWebsite",
             "“{page}”, simulation {number}: it did not start on the website.",
             "A science simulation on “{page}” in {course} Section {section} did not start on the website.",
-            "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again."),
+            "Part of the page may not have arrived. Open the page on the website. If the simulation does not start there either, deploy the section again.",
+            Name: "Did not start on the website", Place: "{page}, simulation {number}",
+            WhatWentWrong: "A science simulation did not start on the website.",
+            LikelyCause: "Part of the page may not have arrived.",
+            WhatToDo: "Open the page on the website. If the simulation does not start there either, deploy the section again."),
         ["code"] = new("codeNotStartedOnTheWebsite",
             "“{page}”: {language} did not start on the website, so its programs cannot run.",
             "{language} did not start on “{page}” in {course} Section {section}.",
-            "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again."),
+            "Part of the page may not have arrived. Open the page on the website and press Run. If nothing happens there either, deploy the section again.",
+            Name: "{language} did not start on the website", Place: "{page}",
+            WhatWentWrong: "{language} did not start on the website, so its programs cannot run.",
+            LikelyCause: "Part of the page may not have arrived.",
+            WhatToDo: "Open the page on the website and press Run. If nothing happens there either, deploy the section again."),
         ["diagram"] = new("diagramNotDrawnOnTheWebsite",
             "“{page}”, diagram {number}: it was not drawn on the website.",
             "A diagram on “{page}” in {course} Section {section} was not drawn on the website.",
-            "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."),
+            "Part of the page may not have arrived, or the diagram may have a typing mistake. Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again.",
+            Name: "Not drawn on the website", Place: "{page}, diagram {number}",
+            WhatWentWrong: "A diagram was not drawn on the website.",
+            LikelyCause: "Part of the page may not have arrived, or the diagram may have a typing mistake.",
+            WhatToDo: "Open the page on the website. If the diagram is missing there too, check it in your notes, then deploy the section again."),
         ["graph"] = new("graphNotDrawnOnTheWebsite",
             "“{page}”, graph {number}: it was not drawn on the website.",
             "A graph on “{page}” in {course} Section {section} was not drawn on the website.",
-            "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again."),
+            "Part of the page may not have arrived. Open the page on the website. If the graph is missing there too, deploy the section again.",
+            Name: "Not drawn on the website", Place: "{page}, graph {number}",
+            WhatWentWrong: "A graph was not drawn on the website.",
+            LikelyCause: "Part of the page may not have arrived.",
+            WhatToDo: "Open the page on the website. If the graph is missing there too, deploy the section again."),
         ["question"] = new("questionNotAnsweredOnTheWebsite",
             "“{page}”, question {number}: it could not be answered on the website.",
             "A self-check question on “{page}” in {course} Section {section} could not be answered on the website.",
-            "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again."),
+            "Part of the page may not have arrived. Open the page on the website. If the question does not work there either, deploy the section again.",
+            Name: "Could not be answered on the website", Place: "{page}, question {number}",
+            WhatWentWrong: "A self-check question could not be answered on the website.",
+            LikelyCause: "Part of the page may not have arrived.",
+            WhatToDo: "Open the page on the website. If the question does not work there either, deploy the section again."),
         ["mathematics"] = new("mathematicsNotShownOnTheWebsite",
             "“{page}”: some mathematics did not show properly on the website.",
             "Some mathematics on “{page}” in {course} Section {section} did not show properly on the website.",
-            "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."),
+            "The mathematics may have a typing mistake, or use a command the website does not know. Open the page on the website and look for words in red. Change them in your notes, then deploy the section again.",
+            Name: "Did not show properly on the website", Place: "{page}",
+            WhatWentWrong: "Some mathematics did not show properly on the website.",
+            LikelyCause: "The mathematics may have a typing mistake, or use a command the website does not know.",
+            WhatToDo: "Open the page on the website and look for words in red. Change them in your notes, then deploy the section again."),
         ["picture"] = new("pictureMissingOnTheWebsite",
             "“{page}”, picture {number}: it is missing from the website.",
             "A picture on “{page}” in {course} Section {section} is missing from the website.",
-            "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again."),
+            "The picture may have been moved or renamed. Check that it shows in your notes, then deploy the section again.",
+            Name: "Missing from the website", Place: "{page}, picture {number}",
+            WhatWentWrong: "A picture is missing from the website.",
+            LikelyCause: "The picture may have been moved or renamed.",
+            WhatToDo: "Check that it shows in your notes, then deploy the section again."),
         ["video"] = new("videoNotLoadedOnTheWebsite",
             "“{page}”: the {host} video did not load.",
             "A {host} video on “{page}” in {course} Section {section} did not load.",
-            "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."),
+            "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
+            Name: "Did not load on the website", Place: "{page}",
+            WhatWentWrong: "A {host} video did not load.",
+            LikelyCause: "The video’s owner may have removed it.",
+            WhatToDo: "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."),
         ["model"] = new("modelNotOpenOnTheWebsite",
             "Did not open on the website",
             "A 3D model did not open on the website.",
             "{page}, model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
-            "{page}, model {number}: A 3D model did not open on the website."),
+            Name: "Did not open on the website", Place: "{page}, model {number}",
+            WhatWentWrong: "A 3D model did not open on the website.",
+            LikelyCause: "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.",
+            WhatToDo: "Open the page on the website. If the model does not open there either, deploy the section again.",
+            Prompt: "{page}, model {number}: A 3D model did not open on the website."),
         ["tune"] = new("tuneNotPlayedOnTheWebsite",
             "Did not play on the website",
             "A tune did not play on the website.",
             "{page}, tune {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\nOpen the page on the website. If the tune does not play there either, deploy the section again.",
-            "{page}, tune {number}: A tune did not play on the website."),
+            Name: "Did not play on the website", Place: "{page}, tune {number}",
+            WhatWentWrong: "A tune did not play on the website.",
+            LikelyCause: "Part of the page may not have arrived. Until it is fixed, students may not be able to play the tune.",
+            WhatToDo: "Open the page on the website. If the tune does not play there either, deploy the section again.",
+            Prompt: "{page}, tune {number}: A tune did not play on the website."),
     };
 
     // ---- Functions ----------------------------------------------------------------------
@@ -129,9 +183,15 @@ public static class WebsiteCheckWording
             ("pageNamed", named), ("page", page), ("number", Number(item.Number)), ("line", Number(item.Line ?? 0)), ("course", courseShown),
             ("section", Number(section)), ("language", LanguageNames.GetValueOrDefault(item.Language ?? "", "")),
             ("host", HostNames.GetValueOrDefault(item.Host ?? "", "")), ("text", item.Text ?? ""));
+        // Where the template has the bare {page}, it is the page as the Page column says it.
+        string FilledAsShown(string words) =>
+            Filled(pageNamed == SaveThatStopped.FrontPage ? words.Replace("{page}", pageNamed) : words, pageNamed);
+        string name = Filled(template.Name, pageNamed);
+        if (item.Line is { } line) name = Fill(SectionProblemsWording.NameWithItsLine, ("name", name), ("line", Number(line)));
         return new RowWords(template.Kind, Filled(template.Item, pageNamed), Filled(template.Prompt ?? template.Item, $"“{page}”"),
-                            Filled(template.Sentence, pageNamed),
-                            Filled(pageNamed == SaveThatStopped.FrontPage ? template.Detail.Replace("{page}", pageNamed) : template.Detail, pageNamed));
+                            Filled(template.Sentence, pageNamed), FilledAsShown(template.Detail),
+                            name, FilledAsShown(template.Place), Filled(template.WhatWentWrong, pageNamed),
+                            template.LikelyCause is { } cause ? Filled(cause, pageNamed) : null, Filled(template.WhatToDo, pageNamed));
     }
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);

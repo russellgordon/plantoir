@@ -109,6 +109,12 @@ public static class FixWithAssistant
         return state.CanPress(assistant) ? "" : NotEnabledHelp;
     }
     public const int MostRowsInThePrompt = 10;
+
+    /// <summary><c>promptFromTheParts.withTheCause</c>.</summary>
+    public const string PromptWithTheCause = "{place}: {whatWentWrong} {likelyCause} {whatToDo}";
+
+    /// <summary><c>promptFromTheParts.withoutTheCause</c>.</summary>
+    public const string PromptWithoutTheCause = "{place}: {whatWentWrong} {whatToDo}";
     public const int GreetingMaxCharacters = 6500;
     public const int PagePlaceMaxCharacters = 300;
     public const int CourseNameMaxCharacters = 80;
@@ -297,11 +303,31 @@ public static class FixWithAssistant
         return deploy && preview ? ClosingBoth : deploy ? ClosingDeploy : ClosingPreview;
     }
 
+    /// <summary>
+    /// What is said of a row (<c>fixWith.promptFromTheParts</c>, ruling 306.4):
+    /// the page and the place, what is wrong, its cause and what to do, never
+    /// the list's short name. The cause is left out when there is none, and
+    /// when with it what to do would be cut off. A row with no parts, from an
+    /// earlier Plantoir's record, is handed over as its <c>prompt</c>.
+    /// </summary>
+    public static string PromptOf(SectionProblemRow row)
+    {
+        if (row.WhatWentWrong.Length == 0)
+            return row.Prompt.Length > 0 ? row.Prompt : row.Item.Length > 0 ? row.Item : row.Sentence;
+        var parts = new Dictionary<string, string>
+        {
+            ["{place}"] = row.Place, ["{whatWentWrong}"] = row.WhatWentWrong, ["{likelyCause}"] = row.LikelyCause, ["{whatToDo}"] = row.WhatToDo,
+        };
+        string withTheCause = Fill(PromptWithTheCause, parts);
+        return WebsiteCheckRules.PromptLine(row.LikelyCause.Length > 0 && WebsiteCheckRules.PromptIsWhole(withTheCause)
+            ? withTheCause
+            : Fill(PromptWithoutTheCause, parts));
+    }
+
     /// <summary>One numbered row. A prompt's own closing full stop is dropped, so the row never reads ". (".</summary>
     public static string RowText(SectionProblemRow row, int number, string courseCode)
     {
-        string prompt = row.Prompt;
-        if (prompt.Length == 0) prompt = row.Item.Length == 0 ? row.Sentence : row.Item;
+        string prompt = PromptOf(row);
         if (prompt.EndsWith('.')) prompt = prompt[..^1];
         if (row.Page.Length == 0)
             return Fill(RowWithoutAPage, new() { ["{number}"] = number.ToString(CultureInfo.InvariantCulture), ["{prompt}"] = prompt, ["{skill}"] = SkillFor(row.Kind) });

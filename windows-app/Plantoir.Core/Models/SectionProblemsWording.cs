@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Plantoir.Core.Assist;
 
 namespace Plantoir.Core.Models;
@@ -15,8 +16,8 @@ namespace Plantoir.Core.Models;
 /// key with a capital, the arrangement <c>LinksChecklistWording</c> uses. A
 /// word with a <c>{placeholder}</c> is kept as its template and filled by
 /// <see cref="Fill"/>, in one pass. The ROWS' own words are not here: the
-/// shared Python writes them into the record, worded by the folder problem's
-/// own makers.</para>
+/// shared Python writes them into the record, short name and explanation
+/// alike (<c>problemParts</c>), and this app shows them as they are.</para>
 ///
 /// <para>Close and Not Now are not here either: they are
 /// <see cref="SiteHealthRepair.CloseTitle"/>'s, as on every folder-problem
@@ -36,11 +37,18 @@ public static class SectionProblemsWording
     public const string ColumnPage = "Page";
     public const string ColumnProblem = "Problem";
     public const string ColumnFirstFound = "First found";
-    public const string ColumnLastFound = "Last found";
     public const string WholeSection = "Whole section";
     public const string WholeCourse = "Whole course";
     public const string Intro = "What the last preview, deploy or check of {course} Section {section} found. A problem leaves this list when Plantoir no longer finds it.";
     public const string FixedInTheSource = "Fixed on the page — preview or deploy this section to update it.";
+
+    // ---- A problem in parts (sectionProblems.problemParts, #1235)
+
+    /// <summary><c>problemParts.lastFound</c>: the explanation's last line.</summary>
+    public const string LastFound = "Last found {when}";
+
+    /// <summary><c>problemParts.line.line</c>: a short name with its line. The shared Python adds it to its own rows; it is here for the website check's.</summary>
+    public const string NameWithItsLine = "{name}, line {line}";
 
     // ---- The band (#991)
 
@@ -193,11 +201,13 @@ public static class SectionProblemsWording
 
     /// <summary>
     /// What the Problem column says: the contract's sentence for a row fixed
-    /// in the source, else the row's item, else its sentence (a row with no
-    /// page has no item).
+    /// in the source, else the row's short name with its line (ruling 306.1).
+    /// A row an earlier Plantoir wrote has no name, and says its item, or its
+    /// sentence when it has no page (<c>problemParts.note</c>).
     /// </summary>
     public static string ProblemColumn(SectionProblemRow row, SectionProblemsRules.RowState state) =>
         state == SectionProblemsRules.RowState.FixedInTheSource ? FixedInTheSource
+        : row.Name.Length > 0 ? row.Name
         : row.Item.Length > 0 ? row.Item
         : row.Sentence;
 
@@ -205,28 +215,66 @@ public static class SectionProblemsWording
     /// A row's name as Narrator reads it, in the order ruled on #777: the kind
     /// of problem, the page's title, what is wrong, and the page's path LAST,
     /// kept because two pages can share a title. The record holds the page's
-    /// place and no title, so the title here is the last part of the place.
-    /// The item's own words name the page by its whole path; here they name it
-    /// by its title, and are left out when they say nothing else. The section's
-    /// own front page has a name for a title, "Front page" (ruling 274.5), and
-    /// its item begins with it, so there the title is not said before it.
+    /// place and no title, so the title here is the last part of the place;
+    /// the section's own front page has a name for a title, "Front page"
+    /// (ruling 274.5).
     /// </summary>
     public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state, int section)
     {
         string kind = LabelOfKind(row.Kind);
         string said = ProblemColumn(row, state);
         if (row.Page.Length == 0) return $"{kind}, {PageColumn(row, section)}, {said}";
-        bool isTheFrontPage = IsTheFrontPage(row.Page, section);
-        if (isTheFrontPage && said.StartsWith(SaveThatStopped.FrontPage, StringComparison.Ordinal)) return $"{kind}, {said}, {row.Page}";
-        string title = isTheFrontPage ? SaveThatStopped.FrontPage : row.Page[(row.Page.LastIndexOf('/') + 1)..];
-        string wrong = said.Replace(row.Page, title, StringComparison.Ordinal);
-        var parts = new List<string> { kind, title };
-        if (wrong != title && wrong != $"“{title}”") parts.Add(wrong);
-        if (title != row.Page) parts.Add(row.Page);
-        return string.Join(", ", parts);
+        string title = IsTheFrontPage(row.Page, section) ? SaveThatStopped.FrontPage : row.Page[(row.Page.LastIndexOf('/') + 1)..];
+        return title == row.Page ? $"{kind}, {title}, {said}" : $"{kind}, {title}, {said}, {row.Page}";
     }
 
-    /// <summary>The whole of what the folder problem says — the row's tooltip and its help text.</summary>
-    public static string Help(SectionProblemRow row) =>
-        row.Detail.Length == 0 ? row.Sentence : row.Sentence + "\n\n" + row.Detail;
+    /// <summary>
+    /// What a row's box and repair button call their row: its kind and page;
+    /// and when another row has both the same, its kind, its whole place
+    /// ("Unit 1/Circles, sketch 2") and what is wrong, because two rows can
+    /// have the same short name.
+    /// </summary>
+    public static string NameOfTheRow(SectionProblemRow row, SectionProblemsRules.RowState state, int section, bool anotherHasItsKindAndPage) =>
+        anotherHasItsKindAndPage
+            ? $"{LabelOfKind(row.Kind)}, {ExplanationOf(row, section).Place}, {ProblemColumn(row, state)}"
+            : $"{LabelOfKind(row.Kind)}, {PageColumn(row, section)}";
+
+    // ---- The explanation under the list (#1235, rulings 306 and 313.4)
+
+    /// <summary>What stands under the list for the chosen row: a bold sentence, the grey line, then a paragraph each.</summary>
+    public sealed record Explanation(string WhatWentWrong, string Place, IReadOnlyList<string> Paragraphs);
+
+    /// <summary>
+    /// A row's explanation: its parts as the record has them, the likely cause
+    /// left out when there is none. A row an earlier Plantoir wrote has no
+    /// parts, and is explained by its sentence and detail
+    /// (<c>problemParts.note</c>).
+    /// </summary>
+    public static Explanation ExplanationOf(SectionProblemRow row, int section)
+    {
+        bool hasParts = row.WhatWentWrong.Length > 0;
+        var paragraphs = hasParts ? new[] { row.LikelyCause, row.WhatToDo } : new[] { row.Detail };
+        return new Explanation(hasParts ? row.WhatWentWrong : row.Sentence,
+                               hasParts ? row.Place : PageColumn(row, section),
+                               paragraphs.Where(paragraph => paragraph.Length > 0).ToList());
+    }
+
+    /// <summary>The explanation's last line (ruling 306.3), its date as the First found column writes one.</summary>
+    public static string LastFoundOn(string when) => Fill(LastFound, new Dictionary<string, string> { ["when"] = when });
+
+    /// <summary>The explanation as Narrator reads it: its lines in the order shown, the two that are no sentence closed with a full stop.</summary>
+    public static string SpokenExplanation(Explanation explanation, string when)
+    {
+        var lines = new List<string> { explanation.WhatWentWrong, explanation.Place + "." };
+        lines.AddRange(explanation.Paragraphs);
+        if (when.Length > 0) lines.Add(LastFoundOn(when) + ".");
+        return string.Join(" ", lines);
+    }
+
+    /// <summary>What Edit ▸ Copy copies of a row (<c>problemParts.copied</c>, ruling 306.4): the place, which begins with the page, then every paragraph, an empty line between them.</summary>
+    public static string Copied(SectionProblemRow row, int section)
+    {
+        var explanation = ExplanationOf(row, section);
+        return string.Join("\n\n", new[] { explanation.Place, explanation.WhatWentWrong }.Concat(explanation.Paragraphs));
+    }
 }

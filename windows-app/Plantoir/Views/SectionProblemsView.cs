@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -11,6 +12,8 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace Plantoir.Views;
 
@@ -23,6 +26,13 @@ namespace Plantoir.Views;
 /// build.
 /// </summary>
 /// <remarks>
+/// <para><b>A row names its problem; the chosen one is explained below the
+/// list</b> (#1235, rulings 306 and 313.4, drawn on page forty-two): what went
+/// wrong in bold, the page and the place in grey, a paragraph each for the
+/// likely cause and what to do, and when it was last found. A row is always
+/// chosen, so the space is never empty. Tab goes on to it from the list. The
+/// line between the two does not move.</para>
+///
 /// <para><b>Drawn OVER the section's site</b>, as the last child of the
 /// section's content grid, with an opaque background; the
 /// <c>WebView2</c> underneath is never removed from the tree and its source
@@ -51,7 +61,7 @@ namespace Plantoir.Views;
 internal sealed class SectionProblemsView : UserControl
 {
     /// <summary>The columns that sort, and how (the mac's: every column but the tick and the Problem).</summary>
-    internal enum SortColumn { Kind, Page, FirstFound, LastFound }
+    internal enum SortColumn { Kind, Page, FirstFound }
 
     private sealed class Row
     {
@@ -65,7 +75,7 @@ internal sealed class SectionProblemsView : UserControl
         public Button? Repair { get; init; }
     }
 
-    // Column widths: the tick, Kind, Page, Problem (the rest), First found, Last found.
+    // Column widths: the tick, Kind, Page, Problem (the rest), First found.
     private const double TickWidth = 64, KindWidth = 170, PageWidth = 180, DateWidth = 150;
 
     private Course _course;
@@ -82,6 +92,7 @@ internal sealed class SectionProblemsView : UserControl
     private readonly TextBlock _intro;
     private readonly Grid _header;
     private readonly ListView _list;
+    private readonly ScrollViewer _explanation;
     private readonly Dictionary<SortColumn, Button> _sortButtons = new();
     private readonly List<Row> _rows = new();
     private SectionProblemsRecord? _shownRecord;
@@ -121,7 +132,6 @@ internal sealed class SectionProblemsView : UserControl
         AddHeader(SortButton(SortColumn.Page, SectionProblemsWording.ColumnPage), 2);
         AddHeader(Plain(SectionProblemsWording.ColumnProblem), 3);
         AddHeader(SortButton(SortColumn.FirstFound, SectionProblemsWording.ColumnFirstFound), 4);
-        AddHeader(SortButton(SortColumn.LastFound, SectionProblemsWording.ColumnLastFound), 5);
 
         _list = new ListView
         {
@@ -143,6 +153,21 @@ internal sealed class SectionProblemsView : UserControl
                 TickTable.TickWithSpace(args, _list, row.Item, row.Box);
         };
 
+        _list.SelectionChanged += (_, _) => ShowTheExplanation();
+
+        // A tab stop, so the keyboard can scroll a long explanation and
+        // Narrator reads it there (drawn: "The Tab key goes on to it").
+        _explanation = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            UseSystemFocusVisuals = true,
+            Padding = new Thickness(PageTableLayout.TableBorder + PageTableLayout.RowPadding, 6, 16, 6),
+        };
+        AutomationProperties.SetAutomationId(_explanation, "problemExplanation");
+        // The line over the buttons; the list's own border is the one above.
+        var explained = new Border { Child = _explanation, BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = _list.BorderBrush };
+
         Footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         _fixWithClaude = FixButton(FixWithAssistant.Assistant.Claude, "fixWithClaudeButton", fix);
         _fixWithCodex = FixButton(FixWithAssistant.Assistant.Codex, "fixWithCodexButton", fix);
@@ -162,17 +187,23 @@ internal sealed class SectionProblemsView : UserControl
         var layout = new Grid { Padding = new Thickness(16, 12, 16, 12), RowSpacing = 6 };
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        // Shares of the height, so the line stays where it is from one row to
+        // the next; an explanation longer than its share scrolls.
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 150 });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(_intro, 0);
         Grid.SetRow(_header, 1);
         Grid.SetRow(_list, 2);
-        Grid.SetRow(Footer, 3);
+        Grid.SetRow(explained, 3);
+        Grid.SetRow(Footer, 4);
         layout.Children.Add(_intro);
         layout.Children.Add(_header);
         layout.Children.Add(_list);
+        layout.Children.Add(explained);
         layout.Children.Add(Footer);
         Content = layout;
+        KeyDown += CopyWithItsKey;
         ShowTheSort();
     }
 
@@ -207,6 +238,7 @@ internal sealed class SectionProblemsView : UserControl
         _shownOthers = others;
 
         var clock = Stopwatch.StartNew();
+        string? chosenId = TheChosenRow?.Problem.Id;
         _rows.Clear();
         _list.Items.Clear();
         var duplicates = record.Rows
@@ -222,14 +254,12 @@ internal sealed class SectionProblemsView : UserControl
             string kind = SectionProblemsWording.LabelOfKind(problem.Kind);
             string page = SectionProblemsWording.PageColumn(problem, record.Section);
             string said = SectionProblemsWording.ProblemColumn(problem, state);
-            // Unique, and naming its row: kind and page, and the problem's own
-            // words when another row has the same kind on the same page.
-            string rowName = duplicates.Contains((problem.Kind, page))
-                ? $"{kind}, {page}, {Shortened(said, 80)}"
-                : $"{kind}, {page}";
+            string rowName = SectionProblemsWording.NameOfTheRow(problem, state, record.Section, duplicates.Contains((problem.Kind, page)));
             _rows.Add(MakeRow(problem, state, order, kind, page, said, rowName, repairsOffered));
         }
         Sort();
+        // The row that was chosen, while it is still a problem; else the first.
+        _list.SelectedItem = _rows.FirstOrDefault(row => row.Problem.Id == chosenId)?.Item ?? _list.Items.FirstOrDefault();
         ShowTheFixButtons();
         LastBuild = (record.Rows.Count, clock.Elapsed.TotalMilliseconds);
         // For a test run ONLY (--state-dir): how many rows were built, and how
@@ -290,9 +320,7 @@ internal sealed class SectionProblemsView : UserControl
         grid.Children.Add(problemCell);
 
         Cell(grid, DateText(problem.FirstSeen), 4);
-        Cell(grid, DateText(problem.LastSeen), 5);
 
-        string help = SectionProblemsWording.Help(problem);
         var item = new TickRow(box)
         {
             Content = grid,
@@ -300,11 +328,8 @@ internal sealed class SectionProblemsView : UserControl
             Padding = new Thickness(PageTableLayout.RowPadding, 4, PageTableLayout.RowPadding, 4),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        if (help.Length > 0) ToolTipService.SetToolTip(item, help);
         AutomationProperties.SetAutomationId(item, "problemRow-" + problem.Id);
         AutomationProperties.SetName(item, SectionProblemsWording.SpokenName(problem, state, _sectionNumber));
-        // The whole of what the folder problem says, where Narrator reads it.
-        AutomationProperties.SetHelpText(item, help);
         TickTable.Status(item, box);
         box.Checked += (_, _) => Ticked(problem.Id, item, box);
         box.Unchecked += (_, _) => Ticked(problem.Id, item, box);
@@ -317,6 +342,71 @@ internal sealed class SectionProblemsView : UserControl
         TickTable.Status(item, box);
         TicksChanged?.Invoke();
     }
+
+    // ---- The chosen row, explained and copied (#1235) --------------------------
+
+    /// <summary>The row chosen in the list, or null.</summary>
+    private Row? TheChosenRow => _rows.FirstOrDefault(row => ReferenceEquals(row.Item, _list.SelectedItem));
+
+    /// <summary>The chosen row's explanation, drawn as the approved messages are: a bold sentence, the place in grey, then short paragraphs, with no small headings (ruling 306.2).</summary>
+    private void ShowTheExplanation()
+    {
+        var chosen = TheChosenRow;
+        _explanation.IsTabStop = chosen is not null;
+        if (chosen is null)
+        {
+            _explanation.Content = null;
+            AutomationProperties.SetName(_explanation, "");
+            return;
+        }
+        var explanation = SectionProblemsWording.ExplanationOf(chosen.Problem, _sectionNumber);
+        string lastFound = DateText(chosen.Problem.LastSeen);
+        var words = new StackPanel { Spacing = 8, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        var heading = new StackPanel { Spacing = 2 };
+        var wentWrong = Paragraph(explanation.WhatWentWrong);
+        wentWrong.FontWeight = FontWeights.SemiBold;
+        heading.Children.Add(wentWrong);
+        heading.Children.Add(InGrey(explanation.Place));
+        words.Children.Add(heading);
+        foreach (string paragraph in explanation.Paragraphs) words.Children.Add(Paragraph(paragraph));
+        if (lastFound.Length > 0) words.Children.Add(InGrey(SectionProblemsWording.LastFoundOn(lastFound)));
+        _explanation.Content = words;
+        _explanation.ChangeView(null, 0, null, disableAnimation: true);
+        AutomationProperties.SetName(_explanation, SectionProblemsWording.SpokenExplanation(explanation, lastFound));
+    }
+
+    private static TextBlock Paragraph(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    private static TextBlock InGrey(string text)
+    {
+        var words = Paragraph(text);
+        if (Quiet() is { } quiet) words.Foreground = quiet;
+        return words;
+    }
+
+    /// <summary>Whether Edit ▸ Copy has a problem to copy: a row is chosen (ruling 306.4).</summary>
+    internal bool HasAChosenProblem => TheChosenRow is not null;
+
+    /// <summary>Puts the chosen problem on the clipboard. A copy the clipboard refuses is tried again for a moment and then shows nothing, as Copy List's is.</summary>
+    internal async void CopyTheChosenProblem()
+    {
+        if (TheChosenRow is not { } chosen) return;
+        // Windows' own line ending, which classic edit boxes need.
+        string text = SectionProblemsWording.Copied(chosen.Problem, _sectionNumber).Replace("\n", Environment.NewLine);
+        await ClipboardCopy.CopyAsync(new PicturesMissingDialog.WindowsClipboard(), text);
+    }
+
+    /// <summary>Ctrl+C with the keyboard anywhere in this tab, which has no text box: the key Edit ▸ Copy shows.</summary>
+    private void CopyWithItsKey(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.C || !HasAChosenProblem) return;
+        if (!IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift) || IsDown(VirtualKey.Menu)) return;
+        args.Handled = true;
+        if (!args.KeyStatus.WasKeyDown) CopyTheChosenProblem();
+    }
+
+    private static bool IsDown(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
     // ---- Fix with Claude… / Fix with Codex… (#736) ------------------------------
 
@@ -476,7 +566,6 @@ internal sealed class SectionProblemsView : UserControl
     {
         SortColumn.Page => row.Page.ToLower(CultureInfo.CurrentCulture),
         SortColumn.FirstFound => row.Problem.FirstSeen ?? DateTimeOffset.MinValue,
-        SortColumn.LastFound => row.Problem.LastSeen ?? DateTimeOffset.MinValue,
         _ => row.Kind.ToLower(CultureInfo.CurrentCulture),
     };
 
@@ -520,7 +609,6 @@ internal sealed class SectionProblemsView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PageWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 160 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DateWidth) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DateWidth) });
         return grid;
     }
 
@@ -552,7 +640,4 @@ internal sealed class SectionProblemsView : UserControl
     /// <summary>A local short date and time, as the mac's abbreviated date and shortened time; empty for none.</summary>
     internal static string DateText(DateTimeOffset? when) =>
         when is { } moment ? moment.ToLocalTime().ToString("d MMM yyyy, h:mm tt", CultureInfo.CurrentCulture) : "";
-
-    private static string Shortened(string text, int most) =>
-        text.Length <= most ? text : text[..(most - 1)] + "…";
 }

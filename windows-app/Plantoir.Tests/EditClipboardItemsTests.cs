@@ -15,25 +15,33 @@ public class EditClipboardItemsTests
     [Fact]
     public void NoTextBoxGreysAllThree()
     {
-        Assert.Equal((false, false, false), EditClipboardItems.Enabled(null));
+        Assert.Equal((false, false, false), EditClipboardItems.Enabled(null, aProblemIsChosen: false));
     }
 
     [Fact]
     public void NothingSelectedLeavesOnlyPaste()
     {
-        Assert.Equal((false, false, true), EditClipboardItems.Enabled(new EditClipboardBox(0, false, true)));
+        Assert.Equal((false, false, true), EditClipboardItems.Enabled(new EditClipboardBox(0, false, true), aProblemIsChosen: true));
     }
 
     [Fact]
     public void NothingToPasteGreysPaste()
     {
-        Assert.Equal((true, true, false), EditClipboardItems.Enabled(new EditClipboardBox(4, false, false)));
+        Assert.Equal((true, true, false), EditClipboardItems.Enabled(new EditClipboardBox(4, false, false), aProblemIsChosen: false));
     }
 
     [Fact]
     public void AReadOnlyBoxOnlyCopies()
     {
-        Assert.Equal((false, true, false), EditClipboardItems.Enabled(new EditClipboardBox(4, true, true)));
+        Assert.Equal((false, true, false), EditClipboardItems.Enabled(new EditClipboardBox(4, true, true), aProblemIsChosen: false));
+    }
+
+    /// <summary>#1235 (ruling 306.4): with no text box, Copy, and only Copy, acts on the chosen problem.</summary>
+    [Fact]
+    public void AChosenProblemCanBeCopied()
+    {
+        Assert.Equal((false, true, false), EditClipboardItems.Enabled(null, aProblemIsChosen: true));
+        Assert.Contains("section?.CopyTheChosenProblem();", EditMenu);
     }
 
     [Fact]
