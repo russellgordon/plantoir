@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models.SetUp;
 using Xunit;
@@ -86,6 +88,10 @@ public sealed class AssistantStandInsTests : IDisposable
     [Fact]
     public void ATestThatSaysNothingFindsNoAssistant()
     {
+        // Set as the suite is loaded, not by whichever test ran before this one.
+        MethodInfo start = typeof(AssistantStandIns).GetMethod(nameof(AssistantStandIns.NoneIsFoundUntilATestSaysSo), BindingFlags.Static | BindingFlags.NonPublic)!;
+        Assert.NotNull(start.GetCustomAttribute<ModuleInitializerAttribute>());
+        Assert.StartsWith(TestAppDataRedirect.ScratchRoot, AssistantSearch.Here.Path, StringComparison.OrdinalIgnoreCase);
         foreach (AssistantSetUpAgent agent in AssistantSetUp.Agents)
         {
             Assert.Null(Found(agent.Key));
