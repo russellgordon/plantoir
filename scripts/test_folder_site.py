@@ -178,14 +178,15 @@ def check_site(public: Path) -> tuple:
         for name in sorted(site.pages):
             old = (public / name).read_text(encoding="utf-8")
             new = (made / site.new_name(name)).read_text(encoding="utf-8")
-            # An alias page's refresh is the one <meta> that leads somewhere.
             for (attribute, was), (_, now) in zip(data_values(old), data_values(new)):
                 compared += 1
-                if attribute != "content" and without_addresses(attribute, was) != without_addresses(attribute, now):
+                if without_addresses(attribute, was) != without_addresses(attribute, now):
                     problems.append(f"{name}: {attribute} holds no address, and was changed: {was[:80]}")
-                elif attribute == "content" and was != now and "url=" not in was:
-                    problems.append(f"{name}: a <meta> was changed: {was[:80]}")
-                left = json.dumps(without_addresses(attribute, was)) if attribute != "content" else ""
+                left = json.dumps(without_addresses(attribute, was))
+                if attribute.startswith("meta ") and without_addresses(attribute, was) is None and attribute != "meta refresh" and own(was):
+                    here = "http://site" + address_of(site.new_name(name))
+                    if urljoin("http://site/" + name, was) != urljoin(here, now):
+                        problems.append(f"{name}: {attribute} led to {was} and leads to {now}")
                 if re.search(r'"(\.\.?/)+static/', left.replace('\\"', '"')):
                     problems.append(f"{name}: {attribute} holds an address addressesInData does not name: {was[:80]}")
             if re.findall(r'data-slug="([^"]*)"', old) != re.findall(r'data-slug="([^"]*)"', new):
@@ -270,16 +271,22 @@ def data_values(text: str) -> list:
     <meta>'s content, in the order written."""
     found = []
     for tag, attributes in tags_of(text):
+        given = dict(attributes)
         for attribute, value in attributes:
-            if attribute.startswith("data-") or (tag == "meta" and attribute == "content"):
+            if attribute.startswith("data-"):
                 found.append((attribute, value or ""))
+            elif tag == "meta" and attribute == "content":
+                called = given.get("property") or given.get("name") or given.get("http-equiv") or ""
+                found.append(("meta " + called.lower(), value or ""))
     return found
 
 
 def without_addresses(attribute: str, value: str) -> object:
     """A data- value with the addresses the contract names taken out of it."""
     named = the_rule()["addressesInData"]
-    if attribute in named["whole"]:
+    if attribute in named["whole"] or attribute == "meta refresh":
+        return None
+    if attribute.startswith("meta ") and attribute[len("meta "):] in named["metas"]:
         return None
     if attribute in named["keys"]:
         held = json.loads(value)
@@ -328,6 +335,7 @@ class TheContract(unittest.TestCase):
     def test_the_attributes_that_hold_addresses(self):
         named = the_rule()["addressesInData"]
         self.assertEqual(sorted(folder_site.ADDRESS_DATA), named["whole"])
+        self.assertEqual(sorted(folder_site.ADDRESS_METAS), named["metas"])
         self.assertEqual({name: sorted(keys) for name, keys in folder_site.ADDRESS_KEYS.items()}, named["keys"])
 
     def test_deploy_sh_knows_this_builds_folder_form(self):

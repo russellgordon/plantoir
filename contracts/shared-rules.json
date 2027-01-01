@@ -46657,7 +46657,8 @@
     },
     "scriptMarker": "PLANTOIR-FOLDER-PAGES",
     "addressesInData": {
-      "rule": "The only data- attributes, and the only keys of the JSON in them, whose values are addresses. Every other one may hold a teacher's own words (a quiz's answers in data-quiz, a runnable program in data-original, a GeoGebra figure's commands, a tune's abc) and keeps every byte: an answer of `..` is an answer. A new attribute or key that holds an address is added here.",
+      "rule": "The only data- attributes, and the only keys of the JSON in them, whose values are addresses. Every other one may hold a teacher's own words (a quiz's answers in data-quiz, a runnable program in data-original, a GeoGebra figure's commands, a tune's abc) and keeps every byte: an answer of `..` is an answer. The same goes for a <meta>: only those metas names have an address for content (and an alias page's refresh); a description is a teacher's words. A new attribute, key or meta that holds an address is added here.",
+      "metas": ["msapplication-tileimage", "og:image", "og:image:url", "og:url", "twitter:image"],
       "whole": ["data-figure-root", "data-root"],
       "keys": {
         "data-circuit": ["circuit", "url"],

@@ -83,7 +83,7 @@ ADDRESS_KEYS = {
 # escaped, so a teacher's own text is never taken for a key.
 _KEY_AND_TEXT = re.compile(r'("([^"\\]+)"\s*:\s*")((?:[^"\\]|\\.)*)(")|"(?:[^"\\]|\\.)*"')
 # The <meta> names whose content is an address.
-_ADDRESS_METAS = {"og:image", "og:image:url", "og:url", "twitter:image", "msapplication-tileimage"}
+ADDRESS_METAS = {"og:image", "og:image:url", "og:url", "twitter:image", "msapplication-tileimage"}
 # A relative address inside a page's own script: a whole quoted string that
 # starts with a dot.
 _QUOTED_RELATIVE = re.compile(r'"(\.\.?(?:/[^"\\\s]*)?)"')
@@ -287,7 +287,7 @@ def _served_attribute(tag: str, name: str, decoded: dict, page: str, site: Site)
                 address, tail = address[:-1], parts.group(2)
             return parts.group(1) + parts.group(2) + served_address(address, page, site) + tail
         named = (decoded.get("property") or decoded.get("name") or "").strip().lower()
-        if named in _ADDRESS_METAS:
+        if named in ADDRESS_METAS:
             return served_address(value, page, site, is_link=False)
         return None
     if name in ADDRESS_DATA:
