@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -75,11 +76,19 @@ public class PicturesMissingDialogUiTests
     }
 
     /// <summary>The clipboard's text, read by another process so this one needs no clipboard of its own; line ends as "\n".</summary>
-    internal static string ClipboardText()
+    internal static string ClipboardText() => TextFromPowerShell("Get-Clipboard -Raw");
+
+    /// <summary>
+    /// What a PowerShell command writes, in UTF-8 at both ends: without <c>StandardOutputEncoding</c>
+    /// a dash or a curly quotation mark comes back as the console's code page reads it (#1235).
+    /// The command has no double quotation marks.
+    /// </summary>
+    internal static string TextFromPowerShell(string command)
     {
-        var start = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw\"")
+        var start = new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; {command}\"")
         {
             RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
         };
