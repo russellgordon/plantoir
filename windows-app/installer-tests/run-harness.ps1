@@ -725,7 +725,9 @@ $mustFails = @(
     @{ Name = 'no grace after ending a preview (hand-run)'; Case = 'hand-preview'
        From = "  RwGraceAfterEndingMs = {#RunningWorkGraceAfterEndingMs};"
        To = "  RwGraceAfterEndingMs = 0;"
-       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'round three''s W-preview: the box asks "still building or deploying" about a preview, and Cancel refuses' },
+       # A hand-run preview is ended only at ssInstall (#781), so the box's Cancel
+       # is an Abort there: exit 3, not the 7 a refusal before the last look gives.
+       Expect = { param($r) $r.Exit -eq 3 -and $r.Detail -like '*the Retry/Cancel box asked: True*' } ; Says = 'round three''s W-preview: the box asks "still building or deploying" about a preview, and Cancel refuses' },
     @{ Name = 'a launcher not looked for'; Case = 'typed-launcher'
        From = "          Found := RwIsLauncher(Path, RwCommandLineOf(Handle));"
        To = "          Found := False;"
@@ -793,7 +795,8 @@ try {
             $extra = if ($mf.Case -in $handRunCases) { @($handRunDefine) } else { @() }
             $setupBroken = Invoke-Compile '2' $payload2 (Join-Path $work "out-broken-$i") $broken $extra
             $outcome = @(& $cases[$mf.Case] $setupBroken | Where-Object { $_ -is [PSCustomObject] -and $_.PSObject.Properties['Pass'] })[-1]
-            $r = [PSCustomObject]@{ Exit = [int](([regex]::Match($outcome.Detail, 'exit (-?\d+)')).Groups[1].Value)
+            $r = [PSCustomObject]@{ Detail = $outcome.Detail
+                                    Exit = [int](([regex]::Match($outcome.Detail, 'exit (-?\d+)')).Groups[1].Value)
                                     Seconds = [double](([regex]::Match($outcome.Detail, 'in ([\d.]+) s')).Groups[1].Value) }
             $wentWrong = & $mf.Expect $r
             Add-Result "must-fail: $($mf.Name)" ([bool]$wentWrong -and -not $outcome.Pass) "case $($mf.Case) went wrong as expected ($($mf.Says)): $($outcome.Detail)"
