@@ -84,6 +84,13 @@ final class StateDirectoryUITests: XCTestCase {
         // A setting changed twice, so the teacher's value is never at stake
         // and the redirected file must hold the key.
         application.typeKey(",", modifierFlags: .command)
+        // Settings opens on General (#851), or on the pane last chosen: the
+        // switch is on the Assistant pane, so that pane is chosen first.
+        let settingsWindow: XCUIElement = application.windows
+            .containing(.any, identifier: "plantoirSettings").firstMatch
+        let assistantPane: XCUIElement = settingsWindow.toolbars.buttons["Assistant"].firstMatch
+        XCTAssertTrue(assistantPane.waitForExistence(timeout: 15), "Settings never showed its Assistant pane's button.")
+        assistantPane.click()
         let asks: XCUIElement = application.descendants(matching: .any)
             .matching(identifier: "assistantAsksBeforeChanging").firstMatch
         XCTAssertTrue(asks.waitForExistence(timeout: 15), "Settings never showed the assistant's ask-first switch.")

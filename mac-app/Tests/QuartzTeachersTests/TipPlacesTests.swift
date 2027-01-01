@@ -818,6 +818,51 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// What the tip points at is as wide as the pop-up, stands where the
+    /// pop-up is, and reaches down past the caption, in the narrowest page a
+    /// window allows as in a usual one.
+    ///
+    /// Read from the popover's own rectangle, not from where the tip is
+    /// drawn: a test's windows are kept off the displays
+    /// (`UnitTestHostWindows`), and macOS moves a popover it cannot fit on one.
+    func testTheFrenchTipPointsAtThePopUpAndCoversNothingOfItsRow() throws {
+        for width in [WindowChrome.narrowestDetailColumn, 760] {
+            var popover: NSPopover?
+            let watcher: NotificationWatcher = NotificationWatcher(NSPopover.didShowNotification) { notification in
+                popover = notification.object as? NSPopover
+            }
+            defer {
+                watcher.stop()
+            }
+            let made = try AssistFixture.makeRunner()
+            fixtures.append(made.root)
+            made.course.configuration.values["course_code"] = "FSF1D"
+            let model: TipsModel = try model(leaving: .showDatesInFrench)
+            let page: some View = CourseSettingsView(course: made.course).frame(width: width)
+            let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
+            assertDrawnAndRead(.showDatesInFrench, on: screen)
+            screen.wait("the popover has opened") {
+                return popover != nil
+            }
+            let pointsAt: CGRect = try XCTUnwrap(popover).positioningRect
+            let shown: AccessibilityTree = tree(screen)
+            let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
+            let caption: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localeCaption")).frame
+            // SwiftUI gives the rectangle in the window's content, from its
+            // top left; the two frames are on the display, from its top left.
+            let window: NSWindow = screen.window
+            let contentHeight: CGFloat = try XCTUnwrap(window.contentView).frame.height
+            let contentTop: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY - window.frame.minY - contentHeight
+            let middle: CGFloat = window.frame.minX + pointsAt.midX
+            let foot: CGFloat = contentTop + pointsAt.maxY
+            let measured: String = "page \(width), points at \(pointsAt), pop-up \(popUp), caption \(caption), window \(window.frame)"
+            XCTAssertEqual(pointsAt.width, popUp.width, accuracy: 4, "not as wide as the pop-up: " + measured)
+            XCTAssertEqual(middle, popUp.midX, accuracy: 2, "not at the pop-up: " + measured)
+            XCTAssertEqual(foot, caption.maxY, accuracy: 1, "not at the caption's foot: " + measured)
+            screen.close()
+        }
+    }
+
     /// 237.1 in the French tip's place, which stays when French is chosen.
     func testWhatFollowsTheFrenchTipOpensWhereItWas() throws {
         let made = try AssistFixture.makeRunner()
@@ -1061,8 +1106,9 @@ final class TipPlacesTests: XCTestCase {
                                     .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .section))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", """
-                .accessibilityIdentifier("localePicker")
-                                        .subjectTipPlace(in: SubjectTips.Window(course: course, selected: .courseSettings))
+                .subjectTipPlace(
+                                        in: SubjectTips.Window(course: course, selected: .courseSettings),
+                                        anchor: .rect(.rect(languageTipPointsAt))
                 """),
             ("Views/CourseSettings/CourseSettingsView.swift", "selection: CourseSettingsView.chosenLocale("),
             ("Views/Wizard/NewCourseWizardView.swift", "TipsModel.shared.noteTheLanguage(ofANewCourse: locale)"),

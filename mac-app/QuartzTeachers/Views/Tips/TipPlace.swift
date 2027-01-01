@@ -150,10 +150,13 @@ extension View {
 
     /// Makes this control the place of the tip that suits the course this
     /// window shows, if one does (`tips.subjectTips.place`, #1194).
-    func subjectTipPlace(in window: SubjectTips.Window) -> some View {
+    func subjectTipPlace(
+        in window: SubjectTips.Window, anchor: PopoverAttachmentAnchor = .rect(.bounds)
+    ) -> some View {
         return tipPlace(
             SubjectTips.tipWithItsControlHere(in: window),
-            isReady: SubjectTips.tipWithItsPlaceReady(in: window) != nil
+            isReady: SubjectTips.tipWithItsPlaceReady(in: window) != nil,
+            anchor: anchor
         )
     }
 }
