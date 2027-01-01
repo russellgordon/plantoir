@@ -1,0 +1,107 @@
+% Plantoir house style: a planning grid, two copies to a letter sheet with a
+% cut line between them. Compile this file for the student copy, or
+% "planning_grid - Answers.tex" (two lines: \def\showanswers{} and
+% \input{planning_grid.tex}) for the copy filled in.
+%
+% Students plan a picture made of characters, a map, a seating plan, or any
+% layout with rows and columns, before they write or build it. Change
+% \gridcolumns and \gridrows, the line of instructions, and the table's
+% headings. Each half carries its own corners, laid out as the course's print
+% settings do (the skill's section 5).
+\documentclass[11pt]{article}
+\usepackage[letterpaper, left=0.75in, right=0.75in, top=0in, bottom=0in, nohead, nofoot]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{nicematrix}
+\usepackage{pifont}   % the scissors
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% ---------- Fill in ----------
+% The school's name comes ONLY from print_school_name in the course's
+% settings, or from the teacher in this conversation. Never a placeholder.
+\newcommand{\schoolname}{}
+\newcommand{\coursecode}{COURSE}
+\newcommand{\handouttitle}{Picture Planning Grid}
+\newcommand{\gridcolumns}{16}
+\newcommand{\gridrows}{8}
+
+% ---------- Student copy or answers ----------
+\newif\ifanswers
+\ifdefined\showanswers \answerstrue \fi
+\newcommand{\qa}[2]{\ifanswers #2\else #1\fi}
+\newcommand{\onlya}[1]{\ifanswers #1\fi}
+\newcommand{\doctitle}{\handouttitle\onlya{ --- Answers}}
+\definecolor{tablehead}{RGB}{225,232,245}
+\definecolor{written}{RGB}{20,50,140}
+\newcommand{\hand}[1]{\onlya{{\color{written}#1}}}
+
+% ---------- Each half's corners ----------
+\newcommand{\fillblank}[2]{#1 \rule[-0.15em]{#2}{0.4pt}}
+\newcommand{\cornertopleft}{\schoolname}
+\newcommand{\cornertopright}{\fillblank{Name}{3.2cm}\quad\fillblank{Date}{2.2cm}}
+\newcommand{\cornerbottomleft}{\doctitle\ $\cdot$ \coursecode}
+\newcommand{\corners}[2]{{\small\sffamily\color{gray}#1\hfill #2}\par}
+
+% ---------- The grid ----------
+% \place{row}{columns}{character} writes a character in the answers, in every
+% column listed: \place{5}{3,...,10}{=}.
+\newlength{\sq}\setlength{\sq}{6mm}
+\newcommand{\place}[3]{\foreach \c in {#2} {\node[inner sep=0pt] at (\c+0.5, #1+0.5) {\large\ttfamily\color{written}#3\vphantom{/}};}}
+\newcommand{\planninggrid}[1]{%
+\begin{tikzpicture}[x=\sq, y=-\sq, font=\sffamily\footnotesize]
+  \onlya{#1}
+  \foreach \i in {0,...,\gridcolumns} {\draw[gray!60, line width=0.35pt] (\i,0) -- (\i,\gridrows);}
+  \foreach \j in {0,...,\gridrows} {\draw[gray!60, line width=0.35pt] (0,\j) -- (\gridcolumns,\j);}
+  \draw[line width=0.9pt] (0,0) rectangle (\gridcolumns,\gridrows);
+  \foreach \i in {1,...,\gridcolumns} {\node at (\i-0.5,-0.5) {\number\numexpr\i-1\relax};}
+  \foreach \j in {1,...,\gridrows} {\node at (-0.5,\j-0.5) {\number\numexpr\j-1\relax};}
+  \node[anchor=west, inner sep=1pt] at (\gridcolumns+0.2,-0.5) {$\leftarrow$ column};
+  \node[anchor=east, inner sep=1pt] at (-0.9,-0.5) {row $\downarrow$};
+\end{tikzpicture}}
+
+% ---------- The table under it: room to write in every row ----------
+\newcommand{\writingstrut}{\rule[-0.3cm]{0pt}{0.9cm}}
+\newcommand{\headingstrut}{\rule[-0.35em]{0pt}{1.4em}\sffamily\bfseries}
+\newcommand{\layerrow}[4]{\writingstrut\hand{#1} & \writingstrut\hand{#2} & \writingstrut\hand{\ttfamily #3} & \hand{\small #4} \\}
+
+% ---------- One half of the sheet ----------
+\newcommand{\halfsheet}{%
+\begin{minipage}[t][5.5in][t]{7in}
+\vspace{0.32in}
+\corners{\cornertopleft}{\cornertopright}
+\vspace{0.08in}
+{\Large\bfseries\sffamily \doctitle}\par\smallskip
+{\color{gray}\sffamily\small Write one character in each square, in pencil. Name each layer, give its character and
+its rule in words, and number the layers from front to back: number 1 is the front.\par}\smallskip
+{\centering\planninggrid{%
+  \place{1}{12,13}{*}
+  \place{2}{5,6}{/}\place{3}{5,6}{/}\place{4}{5,6}{/}
+  \place{5}{2,...,9}{\#}\place{6}{3,...,8}{\#}
+  \place{6}{0,...,2,9,10,...,15}{-}\place{7}{0,...,15}{-}}\par}
+\smallskip
+\begin{NiceTabular}{>{\centering\arraybackslash}m{1.3cm}>{\raggedright\arraybackslash}m{3.2cm}>{\centering\arraybackslash}m{1.9cm}>{\raggedright\arraybackslash}m{9.6cm}}[hvlines]
+\CodeBefore \rowcolor{tablehead}{1} \Body
+\headingstrut Order & \headingstrut Layer name & \headingstrut Character & \headingstrut Rule in words \\
+\layerrow{1}{Hull}{\#}{Row 5, columns 2 to 9, and row 6, columns 3 to 8.}
+\layerrow{2}{Sail}{/}{Rows 2 to 4, and columns 5 and 6.}
+\layerrow{3}{Water}{-}{Every square in rows 6 and 7 that the hull does not take.}
+\layerrow{4}{Sun}{*}{Row 1, columns 12 and 13.}
+\end{NiceTabular}\par
+\vfill
+\corners{\cornerbottomleft}{Page 1 of 1}
+\vspace{0.3in}
+\end{minipage}}
+
+\begin{document}
+\begin{tikzpicture}[remember picture, overlay]
+  \node[anchor=north west, inner sep=0pt] at ([xshift=0.75in]current page.north west) {\halfsheet};
+  \node[anchor=north west, inner sep=0pt] at ([xshift=0.75in]current page.west) {\halfsheet};
+  \draw[gray, dashed, line width=0.5pt] ([xshift=0.4in]current page.west) -- ([xshift=-0.4in]current page.east);
+  \node[gray, fill=white, inner sep=2pt] at ([xshift=0.65in]current page.west) {\ding{34}};
+\end{tikzpicture}%
+\null
+\end{document}

@@ -1,6 +1,6 @@
 ---
 name: plantoir-handouts
-description: Use when a teacher asks for help making something to print and hand out - a worksheet, warmup, review sheet, practice set, quiz, test, answer key or solutions - or asks for one to be made, in any course. Offers the house style (a LaTeX source compiled to a PDF, with its answer key from the same file), says where the files go (and remembers the folder for the course), how the page looks, how tables are bordered, aligned and turned, how far a graph is drawn and when it has arrowheads, how the answer key keeps the question copy's layout, worked examples with substituted values and side notes, a hints sheet from the same source, the finite-difference scaffold, task cards, lesson materials (warmups, task cards, summaries, exercises with hints) and plain wording, how working is set out in a key, what each colour means, a package for a student working alone, how quizzes and tests differ, and how every answer is checked, every page rendered and looked at, and the checker run before handing over.
+description: Use when a teacher asks for help making something to print and hand out - a worksheet, warmup, review sheet, practice set, quiz, test, task cards, answer key or solutions - or asks for one to be made, in any course. Offers the house style (a LaTeX source compiled to a PDF, with its answer key from the same file), says where the files go (and remembers the folder for the course), how the page looks, how tables are bordered and aligned, how far a graph is drawn, how the answer key keeps the question copy's layout, worked examples with substituted values and side notes, a hints sheet from the same source, the finite-difference scaffold, double-sided task cards, coloured code (Swift, Python), lesson materials (warmups, summaries, exercises) and plain wording, how working is set out in a key, what each colour means, a package for a student working alone, how quizzes and tests differ, and how every answer is checked, every page rendered and looked at, and the checker run before handing over.
 ---
 
 # Making a printed handout in the house style
@@ -58,8 +58,10 @@ the same file is at `.agents/skills/plantoir-unit-planning/SKILL.md`).
   macros and look rather than writing a new preamble. With nothing to start
   from, copy the starters beside this file: `starters/Handout.tex` with
   `starters/Handout - Answers.tex`, or `starters/Quiz.tex` with
-  `starters/Quiz - Solutions.tex` for a quiz or test. Copy them, never edit
-  them here.
+  `starters/Quiz - Solutions.tex` for a quiz or test, or
+  `starters/Task Cards.tex` with `starters/Task Cards - Answers.tex` for
+  task cards (section 11). A paper with code on it also takes a block from
+  `patterns/code.tex` (section 18). Copy them, never edit them here.
 - **Where the files go: never inside `courses/`.** A file in a course
   folder that is not a page goes on the class website as soon as a page
   students can see links to it or shows it, so a `.tex` source or an answer
@@ -353,8 +355,23 @@ blanks, that is:
 
 ## 6. Quizzes and tests
 
-- A wider left margin holds a marks column, with slash-style category
-  totals such as `\score{K 10}` beside each question.
+- **The marks stand in a column of their own, at the left.** `\pagemarks`
+  prints its underlined heading, Marks, once at the top of each page.
+  `\score{K 4}`, straight after a question's number, prints that question's
+  marks in the column, in bold, level with its first line.
+- **Each category's total is beside the title, under a slash.**
+  `\slashtotal{K 10}` prints one, with room above the slash for the mark the
+  student earned. The totals are the sums of the questions' marks: add them
+  up again after every change.
+- **A test is in parts.** `\parthead{Part A: Multiple choice}{...}` prints
+  the part's name, then a grey line with its category and what to do. One
+  category to a part, and one part to a page, where the questions allow it.
+- **Multiple choice**: `\ch{a}{...}` is an option and `\rch{b}{...}` the right
+  one, which the solutions ring. `\optsrow` sets four options in a row,
+  `\optsgrid` two by two, and `\optsstack` one under another.
+- **Every question has the same room in both copies** (`\answerroom`,
+  `\partbox`), so a page of the solutions lies over its page of the test.
+- A longer test may be on legal paper: write `legalpaper` for `letterpaper`.
 - A second version is a separate source with parallel questions, never a
   switch inside one file.
 - A unit test with versions, a marking guide and a marking kit is
@@ -563,6 +580,17 @@ tectonic "Name - Hints.tex"      # only when the exercise has hints
 
 `tectonic` writes only the PDF beside the source.
 
+**A paper with coloured code needs one thing more** (section 18): Pygments, the
+free program that colours the code, and leave for the page to run it. Plantoir's
+`typeset_pdf` tool, where you have it, does both. With `tectonic` itself, check
+first with `pygmentize -V`, then write:
+
+```bash
+tectonic -Z shell-escape "Name.tex"
+```
+
+Without `-Z shell-escape`, or without Pygments, the page stops and says so.
+
 ### Looking at the pages
 
 Render every page of every PDF into a temporary folder OUTSIDE the working
@@ -603,8 +631,10 @@ course's `Media` folder, an answers file there while the hints page is
 published, an "- Answers" copy of an exercise page that would publish beside
 its hints page, and any page of the course that links to, shows or prints a
 quiz's or test's solutions. It also finds full solutions with a different
-number of pages from the blank paper. A graph found only in the key, and a
-key whose `tasks` column count differs, are printed as notes, for your
+number of pages from the blank paper. It finds coloured code in a multiple-choice
+option, a paper whose code has lost its width check, and a task card that is on no
+sheet or missing from the teacher set. Code set as a plain listing, a graph found only in the key, and a
+key whose `tasks` column count differs are printed as notes, for your
 judgement, and never count as problems. Run it, never import it, from the
 working folder, when Python is on the computer:
 
@@ -657,6 +687,10 @@ Go through every line, on the rendered pages of every copy:
   summary, no page but the last has a large blank space, no heading sits
   alone at the foot of a page, and no page opens with a stray sentence or two
   (section 13).
+- Every block of code is on pale yellow and in colour, no option's code is
+  coloured, and every program was run (section 18).
+- Each card's answer is on the back of its own card (section 11): the backs
+  page shows each row the other way round.
 - The corners come from the course's settings, with no placeholder left
   (section 5).
 - Every answer was solved again independently, and new questions had their
@@ -842,6 +876,42 @@ These rules hold whenever a teacher asks for task cards. How the cards are
 used in class (alone, in pairs, in groups, at desks or at whiteboards) is
 the teacher's (section 13). The rules for cards done at whiteboards with
 four empty grids each are part of the template at the end of section 13.
+
+**Start from `starters/Task Cards.tex`.** One source makes two PDFs:
+
+- `Name.pdf`, for students: two cards across and three down, each in a
+  rounded grey frame to cut along. A page of fronts is followed by the page of
+  their backs, and each answer is on the back of its own card. Tell the teacher
+  to print it double-sided, flipping on the long edge.
+- `Name - Answers.pdf`, the teacher set: single-sided, each card with its
+  answer in red and a grey note under it. The note says what to listen for, a
+  question for a group that is stuck, and a question for a group that is fast.
+
+Each card is written once:
+`\definecard{key}{label}{face}{answer}{note to the teacher}`. Then place
+it by its key:
+
+- `\cardsheet{1}{2}{3}{4}{5}{6}` is a sheet of six cards, its backs
+  included. Write `none` for an empty place.
+- `\widesheet{1}{2}{3}{4}{5}` starts with one card as wide as the page, for a
+  picture or for three short steps.
+- `\teacherpage{what these cards are for}{1}{2}` is a page of the teacher set,
+  and `\teacherwide{...}{1}` is one with a wide card.
+
+**Never place a back by hand.** The sheets set the backs in mirrored order, so
+that each answer lands behind its card. Print the first sheet and check one card
+before printing a class set.
+
+A card that holds too much stops the page with "too tall for its card". Cut
+words, or make it a wide card; never shrink the type.
+
+Playing cards are ready to use: `\suit{h}` prints a suit (`h`, `s`, `d` or `c`)
+in a sentence, and `\playingcard{0}{7}{h}` draws a card.
+
+`patterns/planning_grid.tex` is a planning sheet to go with cards: a grid with
+numbered rows and columns over a table to fill in, two copies to a letter sheet
+with a cut line between them. Students plan a picture, a map or any layout on it
+before they write or build it.
 
 - A table on a card has a full border, as every table does (section 9).
 - Where a card's graph compares width or steepness, it is printed with the
@@ -1414,3 +1484,48 @@ The cover page has:
 
 Join the pieces as section 3 says. The package holds answers, so before a
 page's Print button hands it out, say so, as section 2 does.
+
+## 18. Code on a printed page
+
+Code on paper, in any course, is set as `patterns/code.tex` sets it: on a pale
+yellow box, in the colours Xcode uses, so that it stands apart from the words
+of the question. Swift and Python are shown there. Any other language Pygments
+knows works the same way, by its name: `java`, `javascript`, `html`, `sql`, `c`.
+
+Copy the whole block between "Coloured code" and "End of the coloured code" into
+the preamble of a copy of `starters/Handout.tex`, `starters/Quiz.tex` or
+`starters/Task Cards.tex`. Section 8 says how the page is then typeset.
+
+- **A block of code** goes in `codebox`, with its language:
+
+  ```latex
+  \begin{codebox}{python}
+  for name in names:
+      print(name)
+  \end{codebox}
+  ```
+
+- **All code is coloured, in a sentence and in a table too**: `\cd{let score = 4}`.
+  Set the language once for the paper (`\renewcommand{\codelanguage}{python}`),
+  or for one piece (`\cd[python]{...}`). Inside `\cd` write `\{`, `\}`, `\%`,
+  `\&` and `\#` for those signs, and `\\` for a backslash.
+- **The options of a multiple-choice question are never coloured.** Their code is
+  plain and black, with `\cdplain{...}`, so that no option stands out.
+- **An answer in the key is never coloured either.** It keeps the answer's own
+  dark blue: `\cdplain` inside `\work`, or `\answercode` for several lines.
+- **A blank inside code** goes between two `~` signs:
+  `while ~\codeblank{lives > 0}{3cm}~:`. The key writes the answer on it. It
+  cannot go inside quotation marks.
+- **Code inside another macro** (`\qa`, `\answerroom`, a task card) is saved
+  first and shown by its name: `\begin{savecode}{loop}{python}` above it, and
+  `\showcode{loop}` inside. On a card, make it smaller:
+  `\renewcommand{\codesize}{\fontsize{8pt}{10pt}\selectfont}`.
+- **No line of code is wider than its box.** TeX says nothing when a line runs
+  past the edge, so the block measures every line and stops the page with "A line
+  of code is ... wider than its yellow box". Break the line where a programmer
+  would, or give the box more room. Never make the type smaller, and never take
+  the check out.
+- **Run every program on the page** before you hand over, and copy what it prints
+  into the key from what it really printed. Where you cannot run it, say so to the
+  teacher.
+- A test on code is printed in colour. Say so to the teacher.

@@ -6268,6 +6268,35 @@ comments 12:58-14:22 UTC), landed on `issue/715-graph-and-key-rules`:
   more room than that. Known, not fixed (#737 review): a guard that asks
   `ps -p` still counts a zombie process in the instant before it is reaped.
 
+**Papers with code, marks in a column, and task cards (#1262, #1265, #1264,
+v2.0.0).** What the handouts skill gained so that its papers look like the
+owner's own. The layout is his; every question, program and card is new.
+
+- **Coloured code** is `patterns/code.tex`, a block to copy into a starter's
+  preamble. It does not use `minted`. Version 2.6 is carried, but it looks for
+  Pygments with `which ... && touch ...` on a Mac and other commands on
+  Windows, and says nothing about a line too wide for its box. Here `fancyvrb` writes each piece of code to
+  a file, ONE command (`\colourcode`) runs `pygmentize` on it with the `xcode`
+  style, and the result is read back. No pipe and no Unix-only command, so it
+  should run on a PC too (not yet run there). `\cd` reads its argument as typed, and so cannot
+  sit inside another macro's argument: `savecode` and `\showcode` are for
+  that.
+- **Two silent faults stop the page instead.** A line wider than its box
+  raises `code-width` (fancyvrb lines overflow with no warning), and
+  Pygments missing, refused or given an unknown language raises
+  `code-colour`. A card whose words are taller than its frame raises
+  `card-height`.
+- **The marks column** replaces the reversed margin note of #631: `\score`
+  joins the list label, so a box can start the question on the same line, and
+  `\pagemarks` heads the column. `\slashtotal{K 10}` replaces
+  `\totals{...}`; `check_kit.py` reads the new form only.
+  Every question keeps its own `\score`, where the owner's tests may print one
+  for a whole part, because the kit is compared question by question.
+- **Task cards** are `starters/Task Cards.tex`: each card is defined once
+  and placed by key, and the sheets set the backs in mirrored order.
+- `test_every_package_used_is_one_plantoir_carries` reads #1254's
+  `support/typesetting/warm/files.txt` and is skipped until that is merged.
+
 **Lettered parts hang, and questions are worded plainly (#754, v2.0.0).**
 Ruled 2026-11-09, written into the skill on 2026-11-12. On a quiz or test a part a), b),
 c) that runs to more than one line hangs under its first word, as a
