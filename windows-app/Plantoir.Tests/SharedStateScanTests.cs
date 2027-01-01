@@ -101,7 +101,7 @@ public class SharedStateScanTests
     /// </summary>
     internal static List<string> WrittenWithNoLock(string source)
     {
-        string code = TextOrComment.Replace(source.Replace("\r\n", "\n"), WithItsLinesKept);
+        string code = CodeOnly(source);
         var isLocked = new bool[code.Length];
         var statementBegins = new int[code.Length];
         var blocks = new Stack<bool>();
@@ -156,6 +156,9 @@ public class SharedStateScanTests
         }
         return found;
     }
+
+    /// <summary>The source with its comments gone and its texts empty, every line where it was.</summary>
+    internal static string CodeOnly(string source) => TextOrComment.Replace(source.Replace("\r\n", "\n"), WithItsLinesKept);
 
     private static string WithItsLinesKept(Match part)
     {

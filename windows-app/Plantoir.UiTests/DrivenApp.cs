@@ -578,6 +578,8 @@ public sealed class DrivenApp : IDisposable
         var psi = new ProcessStartInfo(ExecutablePath) { UseShellExecute = true };
         psi.ArgumentList.Add("--state-dir");
         psi.ArgumentList.Add(stateDir);   // ArgumentList quotes for us
+        // #1242: never an assistant this PC really has, nor a maker's own set-up.
+        foreach (string argument in AssistantStandIns.ArgumentsFor(_root, extraArguments)) psi.ArgumentList.Add(argument);
         foreach (string argument in extraArguments ?? Array.Empty<string>()) psi.ArgumentList.Add(argument);
         _app = Application.Launch(psi);
         _automation = new UIA3Automation();

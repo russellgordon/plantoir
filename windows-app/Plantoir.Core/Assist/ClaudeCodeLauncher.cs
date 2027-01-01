@@ -53,20 +53,22 @@ public static class ClaudeCodeLauncher
     /// </summary>
     public static string? FindClaude()
     {
-        string? onPath = OnPath("claude.exe") ?? OnPath("claude.cmd") ?? OnPath("claude.bat");
+        AssistantSearch places = AssistantSearch.Here;
+        string? onPath = places.OnPath("claude.exe") ?? places.OnPath("claude.cmd") ?? places.OnPath("claude.bat");
         if (onPath is not null) return onPath;
 
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (string candidate in new[]
-                 {
-                     Path.Combine(home, ".local", "bin", "claude.exe"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                         "Programs", "claude", "claude.exe"),
-                     Path.Combine(home, "AppData", "Roaming", "npm", "claude.cmd"),
-                 })
+        foreach (string candidate in InstalledPlaces(places.Home, places.LocalAppData))
             if (File.Exists(candidate)) return candidate;
         return null;
     }
+
+    /// <summary>Where it is looked for after PATH, in order.</summary>
+    internal static IReadOnlyList<string> InstalledPlaces(string home, string localAppData) =>
+    [
+        Path.Combine(home, ".local", "bin", "claude.exe"),
+        Path.Combine(localAppData, "Programs", "claude", "claude.exe"),
+        Path.Combine(home, "AppData", "Roaming", "npm", "claude.cmd"),
+    ];
 
     /// <summary>
     /// The MCP server, which ships beside the app.
@@ -187,21 +189,6 @@ public static class ClaudeCodeLauncher
     {
         try { return File.GetLastWriteTimeUtc(path); }
         catch { return DateTime.MinValue; }
-    }
-
-    private static string? OnPath(string name)
-    {
-        string paths = Environment.GetEnvironmentVariable("PATH") ?? "";
-        foreach (string directory in paths.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                string candidate = Path.Combine(directory.Trim(), name);
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
     }
 
     /// <summary>

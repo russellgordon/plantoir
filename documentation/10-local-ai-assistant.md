@@ -9953,6 +9953,11 @@ only), `outside assistant removed` (counts). No path, account or output.
 **The local assistant and the MCP surface are unchanged**: no tool, schema,
 description or prompt byte moved, and no tool can set up or sign in.
 
+**No test starts a real assistant (#1242).** `AssistantNeverStartedScanTests`
+reads the tests' source and goes red for one that names a door's `open` or
+`launchTerminal`, or makes an `AssistantSetUpCentre` without an `openWindow`
+and `dependencies` of its own: left out, they are the real ones.
+
 ### On Windows (#903): the engine
 
 `windows-app/Plantoir.Core/Models/SetUp/` is the same engine: `SetUpRunner` (the contract's steps, in order), `SetUpRecord`,

@@ -68,11 +68,11 @@ public static class CodexLauncher
     /// </summary>
     public static string? FindCodex()
     {
+        AssistantSearch places = AssistantSearch.Here;
         foreach (string name in new[] { "codex.exe", "codex.cmd", "codex.bat" })
-            if (OnPath(name) is { } found) return found;
+            if (places.OnPath(name) is { } found) return found;
 
-        return InstalledPlaces(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                               Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)).FirstOrDefault(File.Exists);
+        return InstalledPlaces(places.Home, places.AppData).FirstOrDefault(File.Exists);
     }
 
     /// <summary>Where it is looked for after PATH, in order: OpenAI's own set-up, then the older places, npm's and Bun's.</summary>
@@ -207,20 +207,5 @@ public static class CodexLauncher
             }
         }
         return text.Append('"').ToString();
-    }
-
-    private static string? OnPath(string name)
-    {
-        foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "")
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                string candidate = Path.Combine(directory.Trim(), name);
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
     }
 }
