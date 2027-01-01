@@ -829,6 +829,12 @@ final class TipPlacesTests: XCTestCase {
             let model: TipsModel = try model(leaving: .showDatesInFrench)
             let page: some View = CourseSettingsView(course: made.course).frame(width: width)
             let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
+            // On the display, top left: a popover of a window that is off it
+            // is moved by macOS, and then says nothing of where it points.
+            let display: NSRect = try XCTUnwrap(NSScreen.screens.first).visibleFrame
+            screen.window.setFrame(
+                NSRect(x: display.minX, y: display.maxY - 600, width: 760, height: 600), display: true
+            )
             assertDrawnAndRead(.showDatesInFrench, on: screen)
             let shown: AccessibilityTree = tree(screen)
             let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
