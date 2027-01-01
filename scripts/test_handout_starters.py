@@ -118,15 +118,25 @@ def full_solutions_example():
     return found.group(1)
 
 
-def drawing_commands(pdf):
-    """Every page's drawing commands in a PDF: its compressed streams, opened."""
-    commands = []
+def opened_streams(pdf):
+    """A PDF's compressed streams, opened."""
+    streams = []
     for stream in re.findall(rb"stream\r?\n(.*?)endstream", pdf.read_bytes(), re.DOTALL):
         try:
-            commands.append(zlib.decompressobj().decompress(stream).decode("latin-1"))
+            streams.append(zlib.decompressobj().decompress(stream).decode("latin-1"))
         except zlib.error:
             continue   # a stream that is not compressed this way holds no text
-    return "\n".join(commands)
+    return streams
+
+
+def drawing_commands(pdf):
+    """Every page's drawing commands in a PDF."""
+    return "\n".join(opened_streams(pdf))
+
+
+def pages_drawn(pdf):
+    """The pages alone, to compare two PDFs: the time and the fonts' tags differ from one typesetting to the next."""
+    return [stream for stream in opened_streams(pdf) if re.search(r"/F\d+ [\d.]+ Tf", stream) and "TJ" in stream]
 
 
 def run_checker(*arguments):
@@ -627,6 +637,125 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
             self.assertNotEqual(code, 0)
             self.assertRegex(log, r"Package card-height Error: The face of card 2 is [\d.]+pt too tall")
 
+    def typeset_changed(self, name, old, new, answers=False):
+        """(exit code, log, words, number of pages) of a shipped page with one thing changed."""
+        source = (self.folder / name).read_text(encoding="utf-8")
+        self.assertEqual(source.count(old), 1, old)
+        with tempfile.TemporaryDirectory() as other:
+            folder = Path(other)
+            (folder / "Changed.tex").write_text(("\\def\\showanswers{}\n" if answers else "") + source.replace(old, new), encoding="utf-8")
+            code, log = compile_tex(folder, "Changed.tex")
+            if code != 0:
+                return code, log, "", 0
+            words = pdf_text(folder / "Changed.pdf")
+            return code, log, words, words.count("\f")
+
+    def test_a_title_too_long_for_one_line_stops_the_cards(self):
+        """A title that wrapped would push the last row to a page of its own, and later backs behind the wrong cards."""
+        title = "\\newcommand{\\cardstitle}{Five Playing Cards}"
+        for answers in (False, True):
+            code, log, words, pages = self.typeset_changed("Task Cards.tex", title, title.replace("Five", "Five Well Mixed and Carefully Counted"), answers)
+            self.assertNotEqual(code, 0, "the cards must stop")
+            self.assertRegex(log, r"Package card-title Error: The title of the cards is [\d.]+pt too long for one line")
+        code, log, words, pages = self.typeset_changed("Task Cards.tex", title, title.replace("Five", "The Five Well Mixed"))
+        self.assertEqual((code, pages), (0, 2))
+
+    def test_a_sheet_is_always_two_pages(self):
+        height = "{\\cardheight}{2.72in}"
+        code, log, words, pages = self.typeset_changed("Task Cards.tex", height, "{\\cardheight}{2.9in}")
+        self.assertNotEqual(code, 0, "the sheet must stop")
+        self.assertIn("Package card-sheet Error: This side of a sheet of cards takes more than one page", log)
+        sheet = "\n\\widesheet{1}{2}{3}{4}{5}"
+        code, log, words, pages = self.typeset_changed("Task Cards.tex", sheet, "\nA cover." + sheet + "\\cardsheet{1}{2}{3}{4}{5}{none}")
+        self.assertEqual((code, pages), (0, 6), "a sheet after a cover starts on the front of a new piece of paper")
+        printed = words.split("\f")
+        self.assertEqual(printed[1].split(), ["Five", "Playing", "Cards", "·", "MTH1W", "Page", "2"])
+        self.assertIn("Backs", printed[3])
+        self.assertIn("Backs", printed[5])
+
+    def test_fronts_and_backs_lie_over_each_other(self):
+        """The first card's label is at the same height on both sides of the sheet."""
+        heights = []
+        for page in ("1", "2"):
+            words = run_text(["pdftotext", "-bbox", "-f", page, "-l", page, "Task Cards.pdf", "-"], cwd=self.folder).stdout
+            heights.append(re.search(r'yMin="([\d.]+)"[^>]*>1</word>', words).group(1))
+        self.assertEqual(heights[0], heights[1])
+
+    def test_the_marks_stand_in_their_own_column(self):
+        words = run_text(["pdftotext", "-bbox", "-l", "1", "Quiz.pdf", "-"], cwd=self.folder).stdout
+        lefts = re.findall(r'xMin="([\d.]+)"[^>]*>([^<]*)</word>', words)
+        marks = [float(left) for left, word in lefts if re.fullmatch(r"K\d?", word) and float(left) < 300]
+        numbers = [float(left) for left, word in lefts if word in ("1.", "2.", "3.")]
+        self.assertEqual(len(marks), 3)
+        for mark in marks:
+            self.assertAlmostEqual(mark, 54, delta=2, msg="the marks start at the edge of the corners, 0.75 in")
+        self.assertGreater(min(numbers), max(marks) + 30)
+
+    def test_the_planning_grid_takes_more_rows_or_stops(self):
+        rows = "{\\gridrows}{8}"
+        with_eight = self.typeset_changed("planning_grid.tex", rows, rows)
+        self.assertEqual(with_eight[0], 0)
+        code, log, words, pages = self.typeset_changed("planning_grid.tex", rows, "{\\gridrows}{12}", True)
+        self.assertEqual((code, pages), (0, 1), log[:800])
+        code, log, words, pages = self.typeset_changed("planning_grid.tex", rows, "{\\gridrows}{13}")
+        self.assertNotEqual(code, 0, "the grid must stop")
+        self.assertIn("Package grid-size Error: A grid of 13 rows and 16 columns has squares too small", log)
+        row = "\\layerrow{4}{Sun}{*}{Row 1, columns 12 and 13.}\n"
+        code, log, words, pages = self.typeset_changed("planning_grid.tex", row, row + row)
+        self.assertNotEqual(code, 0, "the half must stop")
+        self.assertRegex(log, r"Package half-sheet Error: Half of the sheet is [\d.]+pt too full")
+
+    def test_no_macro_that_carries_an_answer_prints_it_on_the_student_copy(self):
+        """Each answer-carrying macro of each page, given a word of its own: the key prints it, the question copy never."""
+        carriers = {"qa": "\\qa{}{ANSWER}", "onlya": "\\onlya{ANSWER}", "fillin": "\\fillin{ANSWER}",
+                    "answerroom": "\\answerroom{2cm}{ANSWER}", "partbox": "\\partbox{2cm}{a}{Ask.}{ANSWER}",
+                    "hand": "\\hand{ANSWER}", "markernote": "\\answerroom{2cm}{\\markernote{ANSWER}}"}
+        seen = set()
+        for path in sorted(self.folder.glob("*.tex")):
+            source = path.read_text(encoding="utf-8")
+            if "\n\\begin{document}" not in source:
+                continue
+            uses = []
+            for name, use in carriers.items():
+                if re.search(r"\\newcommand\{\\" + name + r"\}", source):
+                    uses.append((name, use.replace("ANSWER", "ZQ" + name.upper())))
+                    seen.add(name)
+            page = source[:source.index("\n\\begin{document}")] + "\n\\begin{document}\n" + "\n\n".join(use for name, use in uses) + "\nEnd.\n\\end{document}\n"
+            for answers in (False, True):
+                with tempfile.TemporaryDirectory() as other:
+                    (Path(other) / "Page.tex").write_text(("\\def\\showanswers{}\n" if answers else "") + page, encoding="utf-8")
+                    code, log = compile_tex(Path(other), "Page.tex")
+                    self.assertEqual(code, 0, path.name + log[:800])
+                    words = pdf_text(Path(other) / "Page.pdf")
+                for name, use in uses:
+                    self.assertEqual("ZQ" + name.upper() in words, answers, path.name + ": an answer in \\" + name
+                                     + (" is missing from the key" if answers else " is on the STUDENT copy"))
+        self.assertEqual(seen, set(carriers))
+
+    def test_nothing_on_the_student_copy_tells_the_right_option_or_a_blanks_answer(self):
+        """The student copy is drawn the same whichever option is right and whatever a blank's answer is."""
+        changes = [("Quiz.tex", "\\rch{", "\\ch{")]
+        if HAVE_PYGMENTS:
+            changes += [("code.tex", "\\rch{", "\\ch{"), ("code.tex", "\ntemperature >= 26\n", "\nx\n")]
+        for name, old, new in changes:
+            source = (self.folder / name).read_text(encoding="utf-8")
+            body = source.index("\n\\begin{document}")
+            changed = source[:body] + source[body:].replace(old, new)
+            self.assertNotEqual(changed, source)
+            with tempfile.TemporaryDirectory() as other:
+                (Path(other) / name).write_text(changed, encoding="utf-8")
+                code, log = compile_tex(Path(other), name)
+                self.assertEqual(code, 0, log[:800])
+                drawn = pages_drawn(Path(other) / (Path(name).stem + ".pdf"))
+                shipped = pages_drawn(self.folder / (Path(name).stem + ".pdf"))
+                self.assertEqual(len(shipped), self.pages(Path(name).stem + ".pdf"), "every page is compared")
+                self.assertTrue(drawn == shipped,
+                                name + ": the STUDENT copy shows which option is right, or a blank's answer")
+        for name in ("Quiz", "code", "planning_grid"):
+            if (self.folder / (name + ".pdf")).exists():
+                self.assertNotRegex(drawing_commands(self.folder / (name + ".pdf")), r"0\.0784?3? 0\.196\d* 0\.549\d*",
+                                    name + ": the answers' blue is on the STUDENT copy")
+
     def test_the_planning_grid_shows_its_answers_only_in_the_key(self):
         self.assertNotIn("Hull", pdf_text(self.folder / "planning_grid.pdf"))
         self.assertEqual(pdf_text(self.folder / "planning_grid - Answers.pdf").count("Hull"), 2)
@@ -651,8 +780,27 @@ int total = 0;
 \begin{savecode}{saved}{sql}
 SELECT name FROM birds;
 \end{savecode}
-\qa{\showcode{saved}}{\answercode{line one\\\ind{1}line two}}
-\cdplain{let plain = 1}
+\begin{saveanswer}{twice}
+func twice(total_score: Int) -> Int {
+    return 2 * total_score   // 50% & #1, ~ "x\n"
+}
+\end{saveanswer}
+\begin{saveanswer}{greeting}
+"Hello" + 'x'  # {a_b}
+\end{saveanswer}
+\begin{codebox}{python}
+print(~\codeblank{greeting}{6cm}~)
+\end{codebox}
+\begin{savecode}{1}{python}
+numbered_one = ~5
+\end{savecode}
+\begin{savecode}{my loop}{python}
+spaced_name = 2
+\end{savecode}
+\cd[python]{after_one = 1}
+\qa{\showcode{saved}}{\answercode{twice}}
+\showcode{1}\showcode{my loop}
+\cdplain{let plain = { total_score }} and \cdplain{\{50\% \& \#1 \\n\}}
 \end{document}
 """
 
@@ -681,10 +829,16 @@ class CodeOnAPrintedPage(unittest.TestCase):
                 self.assertEqual(left, ["Unit 2 & 3.pdf", "Unit 2 & 3.tex"], "no build file is left")
                 printed = pdf_text(folder / "Unit 2 & 3.pdf")
                 for words in ("let score = 4", 'print(f"{a} % b") # c', "struct Boat {", "[1, 2]", "def area(width):",
-                              "int total = 0;", "let plain = 1"):
+                              "int total = 0;", "let plain = { total_score }", "{50% & #1 \\n}",
+                              "numbered_one = ~5", "spaced_name = 2", "after_one = 1"):
                     self.assertIn(words, printed, starter)
                 self.assertEqual("SELECT name" in printed, not answers, starter)
-                self.assertEqual("line two" in printed, answers, starter)
+                for words in ("func twice(total_score: Int) -> Int {", 'return 2 * total_score   // 50% & #1, ~ "x\\n"',
+                              "\"Hello\" + 'x'  # {a_b}"):
+                    # Without spaces: the PDF reader may see one between two colours or boxes.
+                    self.assertEqual(words.replace(" ", "") in printed.replace(" ", ""), answers, starter + ": " + words)
+                self.assertEqual(printed.count("}"), 6 if answers else 4, starter + ": every brace is printed")
+                self.assertNotIn("codeblank", printed, starter)
                 found = self.colours(folder / "Unit 2 & 3.pdf")
                 self.assertIn("1 0.985 0.86", found, "the pale yellow box")
                 for colour, what in (("0.66 0.05 0.57", "a keyword"), ("0.11 0.01 0.81", "a number"),
@@ -704,10 +858,36 @@ class CodeOnAPrintedPage(unittest.TestCase):
         self.assertRegex(log, r"Package code-width Error: A line of code is [\d.]+pt wider than its yellow box")
         self.assertFalse((folder / "Unit 2 & 3.pdf").exists())
 
+    def stops(self, body, words, options=("-Z", "shell-escape")):
+        """The page stops in both copies, and the first error is the line that says what to do."""
+        for answers in (False, True):
+            folder, code, log = self.typeset("Handout.tex", "\n\\begin{document}\n" + body + "\n\\end{document}\n", answers, options)
+            self.assertNotEqual(code, 0, "the page must stop: " + words)
+            self.assertFalse((folder / "Unit 2 & 3.pdf").exists())
+            first = [line for line in log.splitlines() if line.startswith("error:")][0]
+            self.assertRegex(first, words)
+
     def test_without_pygments_the_page_stops_and_says_so(self):
-        folder, code, log = self.typeset("Handout.tex", PAGE_WITH_CODE, options=())
-        self.assertNotEqual(code, 0)
-        self.assertIn("Package code-colour Error: Pygments did not colour the code", log)
+        self.stops("\\begin{codebox}{python}\nx = 1\n\\end{codebox}", "Package code-colour Error: Pygments did not colour the code", ())
+
+    def test_a_language_pygments_does_not_know_stops_the_page(self):
+        self.stops("\\begin{codebox}{swiftt}\nx = 1\n\\end{codebox}", r'Package code-colour Error: .*check the language \("swiftt"\)')
+
+    def test_a_blank_that_cannot_be_made_stops_the_page(self):
+        """Pygments makes no blank inside a string: the page would print the macro as typed."""
+        saved = "\\begin{saveanswer}{hi}\nHello\n\\end{saveanswer}\n"
+        for line in ('print("~\\codeblank{hi}{3cm}~")', "x = '~\\codeblank{hi}{3cm}~'  # hi", 'print(~\\codeblank{"Hello"}{3cm}~)'):
+            self.stops(saved + "\\begin{codebox}{python}\n" + line + "\n\\end{codebox}", "Package code-blank Error: A blank in the code at line \\d+ was not made")
+
+    def test_an_answer_typed_in_the_block_stops_the_page(self):
+        self.stops("\\begin{codebox}{python}\nif ~\\codeblank{x > 1}{3cm}~:\n\\end{codebox}", 'Package code-name Error: No saveanswer above this line is named "x > 1"')
+
+    def test_an_answer_wider_than_its_blank_stops_the_page(self):
+        self.stops("\\begin{saveanswer}{hi}\nHello, every one of you\n\\end{saveanswer}\n"
+                   "\\begin{codebox}{python}\nx = ~\\codeblank{hi}{2cm}~\n\\end{codebox}", r"Package code-blank Error: The answer hi is [\d.]+pt wider than its blank")
+
+    def test_a_block_longer_than_a_page_stops_the_page(self):
+        self.stops("\\begin{codebox}{python}\n" + "x = 1\n" * 60 + "\\end{codebox}", "Package code-height Error: A block of code is longer than a page")
 
     def test_code_on_a_card(self):
         source = fill_in((SKILL / "starters" / "Task Cards.tex").read_text(encoding="utf-8"))

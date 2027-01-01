@@ -6282,11 +6282,24 @@ owner's own. The layout is his; every question, program and card is new.
   should run on a PC too (not yet run there). `\cd` reads its argument as typed, and so cannot
   sit inside another macro's argument: `savecode` and `\showcode` are for
   that.
-- **Two silent faults stop the page instead.** A line wider than its box
-  raises `code-width` (fancyvrb lines overflow with no warning), and
-  Pygments missing, refused or given an unknown language raises
-  `code-colour`. A card whose words are taller than its frame raises
-  `card-height`.
+- **An answer never stands in the code of a question.** The first version
+  wrote `\codeblank{answer}{3cm}` inside the block. Pygments finds strings and
+  comments before it looks between the `~` signs, so an answer that held a
+  quotation mark made no blank, and the students' copy printed the macro,
+  answer included (review M2). Now `saveanswer` keeps the answer by name, in
+  memory and as typed, and `\codeblank{name}{3cm}` names it. The blanks written
+  and the blanks made are counted, and a difference stops the page.
+  `\answercode{name}` shows saved lines in the key, so Swift's braces and a
+  Python name's underscore need nothing. Every piece of code has a numbered
+  file, whatever name it was saved under.
+- **What TeX passes over in silence stops the page instead**, each with one
+  line that says what to do: `code-width`, `code-height` (a block longer than a
+  page), `code-blank`, `code-name`, `code-colour` (Pygments missing, refused or
+  given an unknown language), `card-height`, `card-title`, `card-sheet` (a side
+  of a sheet on two pages would put later backs behind the wrong cards),
+  `grid-size` and `half-sheet`. The commands end in `|| echo stopped`, which
+  both shells know: without it Tectonic stops first, with a line that does not
+  say what to do.
 - **The marks column** replaces the reversed margin note of #631: `\score`
   joins the list label, so a box can start the question on the same line, and
   `\pagemarks` heads the column. `\slashtotal{K 10}` replaces

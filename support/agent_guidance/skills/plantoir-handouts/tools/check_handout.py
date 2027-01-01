@@ -683,6 +683,37 @@ def check_code(text, problems):
 
 
 # ---------------------------------------------------------------------------
+# The marks on a test (starters/Quiz.tex)
+
+def check_marks(text, problems):
+    """The slash totals, and the number of marks under the title, are the sums of the marks column."""
+    body = text[max(text.find("\\begin{document}"), 0):]
+    offset = len(text) - len(body)
+    scores = list(re.finditer(r"\\score\{([^}]*)\}", body))
+    totals = list(re.finditer(r"\\slashtotal\{([^}]*)\}", body))
+    if not scores or not totals:
+        return
+    sums = {}
+    for score in scores:
+        for category, marks in re.findall(r"([A-Za-z]+)\s*(\d+(?:\.\d+)?)", score.group(1)):
+            sums[category] = sums.get(category, 0) + float(marks)
+    named = {}
+    for total in totals:
+        for category, marks in re.findall(r"([A-Za-z]+)\s*(\d+(?:\.\d+)?)", total.group(1)):
+            named[category] = float(marks)
+    for category in sorted(set(sums) | set(named)):
+        if sums.get(category, 0) != named.get(category, 0):
+            problems.append(("marks-total", line_of(text, offset + totals[0].start()),
+                             f"the questions' {category} marks add up to {sums.get(category, 0):g}, and the total beside "
+                             f"the title says {named.get(category, 0):g}"))
+    line = re.search(r"(?<![\d.])(\d+(?:\.\d+)?) marks\b", body[:scores[0].start()])
+    if line is not None and float(line.group(1)) != sum(sums.values()):
+        problems.append(("marks-total", line_of(text, offset + line.start()),
+                         f"the line under the title says {line.group(1)} marks, and the questions' marks add up to "
+                         f"{sum(sums.values()):g}"))
+
+
+# ---------------------------------------------------------------------------
 # Task cards (starters/Task Cards.tex)
 
 CARD_PLACES = {"cardsheet": (0, 6), "widesheet": (0, 5), "teacherpage": (1, 3), "teacherwide": (1, 2)}
@@ -1382,6 +1413,7 @@ def check(source, config_path=None):
     check_blanks(text, problems)
     check_key_layout(text, problems)
     check_code(text, problems)
+    check_marks(text, problems)
     check_cards(text, problems)
     check_graphs(text, problems)
     check_corners(text, config_path, problems)
@@ -1456,6 +1488,8 @@ $0$ & \qa{}{$-3$} \\
 \end{axis}\end{tikzpicture}
 Its slope is \fillin{$-2$}.
 \codeblank{let}{2cm}
+\slashtotal{K 3}\slashtotal{T 2} 5 marks
+\score{K 1}\score{K 2}\score{T 2}
 \rch{a}{\cdplain{let}} and \cd{let}
 \begin{codebox}{swift}
 let a = 17 % 5
@@ -1496,6 +1530,9 @@ BREAKS = [
     ("corners", r"\newcommand{\schoolname}{}", r"\newcommand{\schoolname}{School Name}"),
     ("hints", "\\end{document}\n\\fi", "\\fi"),
     ("hints", r"Its slope is", r"\hint{2}{Try harder.} Its slope is"),
+    ("marks-total", r"\slashtotal{T 2}", r"\slashtotal{T 3}"),
+    ("marks-total", r"\score{K 2}", r"\score{K 2}\score{C 1}"),
+    ("marks-total", "5 marks", "6 marks"),
     ("code-option", r"\rch{a}{\cdplain{let}}", r"\rch{a}{\cd{let}}"),
     ("code-width", r"\let\FancyVerbFormatLine\codeline", ""),
     ("code-plain", r"\cdplain{let}} and", "\\cdplain{let}} and\n\\begin{lstlisting}\nlet\n\\end{lstlisting}"),

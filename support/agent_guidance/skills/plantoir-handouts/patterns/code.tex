@@ -219,11 +219,13 @@
 %   \begin{codebox}{python} ... \end{codebox}   a block of code
 %   \cd{let score = 4}                          code in a sentence or a table
 %   \cdplain{let score = 4}                     code in an option or an answer: black, or the answer's colour
-%   \answercode{line\\line}                     lines of code as an answer in the key
-%   \codeblank{answer}{3cm}                     a blank inside a block, between two ~ signs
 %   \begin{savecode}{loop}{python} ... \end{savecode}, then \showcode{loop}
 %                                               a block for a place codebox cannot stand:
 %                                               inside \qa, \onlya, \answerroom or a card
+%   \begin{saveanswer}{larger} ... \end{saveanswer}
+%                                               code that is an answer, exactly as typed, above its question:
+%   \answercode{larger}                         shows it in the key, inside \onlya or \answerroom
+%   \codeblank{larger}{3cm}                     a blank inside a block, between two ~ signs, with that answer
 \usepackage{fancyvrb}
 \usepackage{catchfile}
 \usepackage{etoolbox}
@@ -235,41 +237,44 @@
 \newcommand{\codefont}{\font\codeface="[lmmono10-regular.otf]" at \f@size pt\hyphenchar\codeface=-1 \codeface}
 \makeatother
 \providecolor{working}{RGB}{20,50,140}
-\newcommand{\cdplain}[1]{{\codesize\codefont #1}}
-% Lines of code as an answer in the key, never coloured:
-% \answercode{def twice(n):\\\ind{1}return 2 * n}. \ind{2} is two steps in.
-\newcommand{\ind}[1]{\hspace*{#1\dimexpr21pt\relax}}
-\newcommand{\answercode}[1]{\par{\color{working}\codesize\codefont\frenchspacing #1\par}}
-\newcommand{\codeblank}[2]{\ifanswers\makebox[0pt][l]{\rule[-0.25em]{#2}{0.4pt}}\makebox[#2][l]{\hspace{0.3em}\color{working}\bfseries\ttfamily #1}\else\rule[-0.25em]{#2}{0.4pt}\fi}
+% A mistake in the code stops the page with one line that says what to do.
+\newcommand{\codestop}[2]{\PackageError{code-#1}{#2}{}}
 % The one step that colours code: Pygments reads #2.txt and writes #2.pyg.
-% Every piece has a file name of its own, because Tectonic hands back the first
-% file when a name is used twice.
+% Where it cannot, the command ends quietly and the page stops here, in words.
+% Every piece has a number of its own in its file's name, because Tectonic
+% hands back the first file when a name is used twice.
 \newcounter{codepiece}
 \ExplSyntaxOn
 \cs_new_protected:Npn \colourcode #1#2#3
   {
-    \sys_shell_now:x { pygmentize ~ -l ~ #1 ~ -f ~ latex ~ -O ~ "encoding=utf-8,#3" ~ -F ~ tokenmerge ~ -o ~ #2.pyg ~ #2.txt }
+    \sys_shell_now:x { pygmentize ~ -l ~ #1 ~ -f ~ latex ~ -O ~ "encoding=utf-8,#3" ~ -F ~ tokenmerge ~ -o ~ #2.pyg ~ #2.txt ~ || ~ echo ~ stopped }
     \file_if_exist:nT { #2.txt } { }   % read back, or Tectonic leaves it beside the page
-    \file_if_exist:nF { #2.pyg } { \PackageError { code-colour } { Pygments ~ did ~ not ~ colour ~ the ~ code:~ typeset ~ this ~ page ~ with ~ typeset_pdf ~ or ~ with ~ tectonic ~ -Z ~ shell-escape,~ and ~ check ~ the ~ language ~ ("#1") } { } }
+    \file_if_exist:nF { #2.pyg } { \codestop { colour } { Pygments ~ did ~ not ~ colour ~ the ~ code:~ typeset ~ this ~ page ~ with ~ typeset_pdf ~ or ~ with ~ tectonic ~ -Z ~ shell-escape,~ and ~ check ~ the ~ language ~ ("#1") } }
   }
 % The colours themselves, once for the page: Xcode's.
-\sys_shell_now:n { pygmentize ~ -S ~ xcode ~ -f ~ latex ~ > ~ code-colours.tex }
+\sys_shell_now:n { pygmentize ~ -S ~ xcode ~ -f ~ latex ~ > ~ code-colours.tex ~ || ~ echo ~ stopped }
 \AtBeginDocument { \file_if_exist:nT { code-colours.tex } { \makeatletter \input { code-colours.tex } \makeatother } }
-% Code in a sentence. Write \{ \} \& \% \# for those five signs, and \\ for a backslash.
+% Code in a sentence, coloured (\cd) or plain (\cdplain). Write \{ \} \& \% \#
+% for those five signs, and \\ for a backslash. Every other sign is itself.
 \str_new:N \l_code_words_str
 \iow_new:N \g_code_file_iow
 \tl_new:N \l_code_coloured_tl
-\cs_generate_variant:Nn \str_replace_all:Nnn { NnV }
+\cs_generate_variant:Nn \str_replace_all:Nnn { NnV , Nxx }
+\cs_new_protected:Npn \code_read_words:n #1
+  {
+    \str_set:Nn \l_code_words_str {#1}
+    \str_replace_all:Nxx \l_code_words_str { \c_hash_str \c_hash_str } { \c_hash_str }
+    \str_replace_all:NnV \l_code_words_str { \{ } \c_left_brace_str
+    \str_replace_all:NnV \l_code_words_str { \} } \c_right_brace_str
+    \str_replace_all:NnV \l_code_words_str { \& } \c_ampersand_str
+    \str_replace_all:NnV \l_code_words_str { \% } \c_percent_str
+    \str_replace_all:NnV \l_code_words_str { \# } \c_hash_str
+    \str_replace_all:NnV \l_code_words_str { \\ } \c_backslash_str
+  }
 \NewDocumentCommand \cd { O{\codelanguage} m }
   {
     \group_begin:
-      \str_set:Nn \l_code_words_str {#2}
-      \str_replace_all:NnV \l_code_words_str { \{ } \c_left_brace_str
-      \str_replace_all:NnV \l_code_words_str { \} } \c_right_brace_str
-      \str_replace_all:NnV \l_code_words_str { \& } \c_ampersand_str
-      \str_replace_all:NnV \l_code_words_str { \% } \c_percent_str
-      \str_replace_all:NnV \l_code_words_str { \# } \c_hash_str
-      \str_replace_all:NnV \l_code_words_str { \\ } \c_backslash_str
+      \code_read_words:n {#2}
       \stepcounter { codepiece }
       \iow_open:Nn \g_code_file_iow { code- \thecodepiece .txt }
       \iow_now:Nx \g_code_file_iow { \l_code_words_str }
@@ -280,10 +285,34 @@
       \l_code_coloured_tl
     \group_end:
   }
+\NewDocumentCommand \cdplain { m }
+  { \group_begin: \code_read_words:n {#1} \codesize \codefont \frenchspacing \str_use:N \l_code_words_str \group_end: }
+% A block. Pygments makes a blank only where it reads code, so a blank inside
+% quotation marks would print as typed: the blanks written and
+% the blanks made are counted, and a page with one missing stops.
+\int_new:N \l_code_written_int
+\int_new:N \l_code_made_int
+\cs_generate_variant:Nn \regex_count:nnN { nV }
+\cs_new_protected:Npn \code_count_blanks:nN #1#2
+  {
+    \file_get:nnN {#1} { \cctab_select:N \c_other_cctab } \l_tmpa_tl
+    \regex_count:nVN { \\codeblank } \l_tmpa_tl #2
+  }
+\cs_new_protected:Npn \colourpiece #1#2
+  {
+    \code_count_blanks:nN { #2.txt } \l_code_written_int
+    \int_compare:nNnTF \l_code_written_int = 0
+      { \colourcode {#1} {#2} { envname=CodeLines } }
+      {
+        \colourcode {#1} {#2} { escapeinside=\c_tilde_str\c_tilde_str,envname=CodeLines }
+        \code_count_blanks:nN { #2.pyg } \l_code_made_int
+        \int_compare:nNnF \l_code_written_int = \l_code_made_int
+          { \codestop { blank } { A ~ blank ~ in ~ the ~ code ~ at ~ line ~ \use:c { code@line@#2 } ~ was ~ not ~ made:~ write ~ \iow_char:N \~ \iow_char:N \\ codeblank{name}{3cm} \iow_char:N \~ \c_space_tl with ~ the ~ name ~ of ~ a ~ saveanswer,~ outside ~ quotation ~ marks } }
+      }
+  }
 \ExplSyntaxOff
-% A block. Its box hangs from a question's number when it starts a question or
+% Its box hangs from a question's number when it starts a question or
 % a [t] minipage: its top edge is level with the top of the number.
-\newcommand{\codename}{}
 \newlength{\qnumtop}\settoheight{\qnumtop}{\normalsize\bfseries\sffamily 0123456789}
 \newlength{\codeboxtop}
 \makeatletter
@@ -295,14 +324,20 @@
   \else\par\vspace{4pt}\fi
   \noindent}
 \newcommand{\codeboxbaseline}{\tcb@height-\codeboxtop}
-\makeatother
-% The width check: TeX says nothing when a line of code runs past the edge of
-% its box, so each line is measured and a line too long stops the page.
+% The size check: TeX says nothing when a line of code runs past the edge of
+% its box, or a block past the foot of the page, so each line is measured and
+% counted, and too much stops the page.
 \newsavebox{\codelinebox}
+\newcount\codelines
+\newcommand{\codeplace}{}
 \newcommand{\codeline}[1]{%
   \sbox{\codelinebox}{\strut#1}%
   \ifdim\wd\codelinebox>\linewidth
-    \PackageError{code-width}{A line of code is \the\dimexpr\wd\codelinebox-\linewidth\relax\space wider than its yellow box (page \thepage, the code at line \csname code@line@\codeshown\endcsname): break the line, or give the box more room}{}%
+    \codestop{width}{A line of code is \the\dimexpr\wd\codelinebox-\linewidth\relax\space wider than \codeplace: break the line, or give the code more room}%
+  \fi
+  \global\advance\codelines by 1
+  \ifdim\dimexpr\codelines\baselineskip+8pt\relax>\textheight
+    \codestop{height}{A block of code is longer than a page (\codeplace): split it into two blocks}%
   \fi
   \usebox{\codelinebox}}
 \DefineVerbatimEnvironment{CodeLines}{Verbatim}{formatcom=\codesize\codefont\let\FancyVerbFormatLine\codeline}
@@ -310,15 +345,45 @@
   boxsep=0pt, left=5pt, right=5pt, top=4pt, bottom=4pt,
   before={}, after={\par\vspace{6pt}}, baseline=\codeboxbaseline,
   before upper={\topsep=0pt\partopsep=0pt\parskip=0pt}}
-\newcommand{\codeshown}{}
-\newcommand{\showcode}[1]{\codeboxbefore\gdef\codeshown{#1}\begin{yellowbox}\input{code-#1.pyg}\end{yellowbox}}
+\newcommand{\codestem}{}
 \newcommand{\codewords}{}
+\newcommand{\showpiece}[1]{\codeboxbefore\global\codelines=0
+  \xdef\codeplace{its yellow box, page \noexpand\thepage, the code at line \csname code@line@#1\endcsname}%
+  \begin{yellowbox}\input{#1.pyg}\end{yellowbox}}
+\newcommand{\showcode}[1]{%
+  \ifcsname code@file@\detokenize{#1}\endcsname
+    \edef\codestem{\csname code@file@\detokenize{#1}\endcsname}\expandafter\showpiece\expandafter{\codestem}%
+  \else\codestop{name}{No savecode above this line is named "\detokenize{#1}"}\fi}
 \newenvironment{savecode}[2]
-  {\VerbatimEnvironment\xdef\codename{#1}\expandafter\xdef\csname code@line@\codename\endcsname{\the\inputlineno}\gdef\codewords{#2}\begin{VerbatimOut}{code-#1.txt}}
-  {\end{VerbatimOut}\expandafter\colourcode\expandafter{\codewords}{code-\codename}{escapeinside=\string~\string~,envname=CodeLines}}
+  {\VerbatimEnvironment\stepcounter{codepiece}\xdef\codestem{code-\thecodepiece}%
+   \expandafter\xdef\csname code@file@\detokenize{#1}\endcsname{\codestem}%
+   \expandafter\xdef\csname code@line@\codestem\endcsname{\the\inputlineno}\gdef\codewords{#2}%
+   \begin{VerbatimOut}{\codestem.txt}}
+  {\end{VerbatimOut}\expandafter\colourpiece\expandafter{\expandafter\codewords\expandafter}\expandafter{\codestem}}
 \newenvironment{codebox}[1]
-  {\stepcounter{codepiece}\VerbatimEnvironment\begin{savecode}{\thecodepiece}{#1}}
-  {\end{savecode}\showcode{\codename}}
+  {\VerbatimEnvironment\begin{savecode}{}{#1}}
+  {\end{savecode}\expandafter\showpiece\expandafter{\codestem}}
+% Code that is an answer, never coloured, exactly as typed between its two
+% lines. It is kept by name, so no answer stands inside the code of a question.
+\newenvironment{saveanswer}[1]
+  {\VerbatimEnvironment\edef\answername{\detokenize{#1}}\begin{SaveVerbatim}{\answername}}
+  {\end{SaveVerbatim}}
+\newcommand{\answersaved}[2]{%
+  \ifcsname FV@SV@\detokenize{#1}\endcsname #2\else
+    \codestop{name}{No saveanswer above this line is named "\detokenize{#1}"}\fi}
+\newcommand{\answercode}[1]{\answersaved{#1}{\par{\topsep=0pt\partopsep=0pt\parskip=0pt\global\codelines=0
+  \gdef\codeplace{the room for the answer \detokenize{#1}}%
+  \UseVerbatim[formatcom=\color{working}\codesize\codefont\let\FancyVerbFormatLine\codeline]{\detokenize{#1}}}\par}}
+% The blank is measured in both copies, so an answer too long for it is found
+% before the question is printed. Only the key writes the answer on it.
+\newsavebox{\blankbox}
+\newcommand{\codeblank}[2]{\answersaved{#1}{%
+  \sbox{\blankbox}{\hspace{0.3em}\BUseVerbatim[formatcom=\color{working}\codefont]{\detokenize{#1}}}%
+  \ifdim\wd\blankbox>\dimexpr#2\relax
+    \codestop{blank}{The answer \detokenize{#1} is \the\dimexpr\wd\blankbox-#2\relax\space wider than its blank: make the blank wider}%
+  \fi
+  \onlya{\makebox[0pt][l]{\usebox{\blankbox}}}\rule[-0.25em]{#2}{0.4pt}}}
+\makeatother
 % ---------- End of the coloured code ----------
 \newlength{\halfwidth}\setlength{\halfwidth}{2.85in}   % two questions side by side, the second's marks between them
 
@@ -375,18 +440,27 @@ Complete one row of the table for each call.\par\medskip
 \end{minipage}
 \answerroom{1.6\baselineskip}{\markernote{One mark for each row. One cell right in a row earns half.}}
 
-% ---------- C. A blank inside code: LaTeX between two ~ signs ----------
+% ---------- C. A blank inside code, between two ~ signs, its answer saved above ----------
 \q{4}\score{A 2} A fan turns on when the temperature is 26 degrees or more. Complete the condition.
+\begin{saveanswer}{fan}
+temperature >= 26
+\end{saveanswer}
 \begin{codebox}{python}
 temperature = 28
-if ~\codeblank{temperature >= 26}{5cm}~:
+if ~\codeblank{fan}{5cm}~:
     print("Fan on")
 \end{codebox}
 \answerroom{1.3\baselineskip}{\markernote{One mark for the comparison, one for 26. \cdplain{>} in place of \cdplain{>=} earns one.}}
 
 % ---------- D. Code as an answer: plain, in the answer's colour ----------
 \q{5}\score{T 3} Write a function \cd{larger(first, second)} that returns the larger of two numbers.
-\answerroom{3.6cm}{\smallskip\answercode{def larger(first, second):\\\ind{1}if first > second:\\\ind{2}return first\\\ind{1}return second}
+\begin{saveanswer}{larger}
+def larger(first, second):
+    if first > second:
+        return first
+    return second
+\end{saveanswer}
+\answerroom{3.6cm}{\smallskip\answercode{larger}
 \markernote{One mark each for the \cdplain{def} line, the comparison, and the two \cdplain{return} lines. \cdplain{print} in place of \cdplain{return} loses one mark.}}
 \end{questions}
 

@@ -108,18 +108,34 @@
 % ---------- Sheets: a page of fronts, then the page of their backs ----------
 \newcommand{\printnote}{Print double-sided, flipping on the long edge. Cut along the frames.}
 \newcommand{\backsnote}{Answers for the cards on the other side of this sheet.}
+% A sheet is two pages and no more, or every later back lands behind the wrong
+% card. So the heading has a fixed height, a title too long for one line stops
+% the page, and so does a sheet that runs on to another page.
+\newsavebox{\titleline}
+\AtBeginDocument{%
+  \sbox{\titleline}{\LARGE\bfseries\sffamily \cardstitle{} --- Teacher Set}%
+  \ifdim\wd\titleline>\textwidth
+    \PackageError{card-title}{The title of the cards is \the\dimexpr\wd\titleline-\textwidth\relax\space too long for one line: shorten it}{}%
+  \fi}
+\newcommand{\sheethead}[2]{\parbox[t][0.7in][t]{\linewidth}{{\LARGE\bfseries\sffamily\strut #1}\par\medskip{\color{why}\strut #2}}\par}
+\newcounter{sheetpage}
+\newcommand{\sheetstart}{\newpage\ifodd\value{page}\else\null\newpage\fi\setcounter{sheetpage}{\value{page}}}
+\newcommand{\sheetturn}{\newpage\stepcounter{sheetpage}%
+  \ifnum\value{page}=\value{sheetpage}\else
+    \PackageError{card-sheet}{This side of a sheet of cards takes more than one page, so the backs would land behind the wrong cards: give \string\cardheight\space back its height}{}%
+  \fi}
 % Six cards, in rows of two: \cardsheet{1}{2}{3}{4}{5}{6}.
 \newcommand{\cardsheet}[6]{%
-  \pagehead{\doctitle}{\printnote}
-  \front{#1}\hfill\front{#2}\cardrow\front{#3}\hfill\front{#4}\cardrow\front{#5}\hfill\front{#6}\newpage
-  \pagehead{\doctitle{} --- Backs}{\backsnote}
-  \back{#2}\hfill\back{#1}\cardrow\back{#4}\hfill\back{#3}\cardrow\back{#6}\hfill\back{#5}\newpage}
+  \sheetstart\sheethead{\doctitle}{\printnote}
+  \front{#1}\hfill\front{#2}\cardrow\front{#3}\hfill\front{#4}\cardrow\front{#5}\hfill\front{#6}\sheetturn
+  \sheethead{\doctitle{} --- Backs}{\backsnote}
+  \back{#2}\hfill\back{#1}\cardrow\back{#4}\hfill\back{#3}\cardrow\back{#6}\hfill\back{#5}\sheetturn}
 % One card as wide as the page, then four: \widesheet{1}{2}{3}{4}{5}.
 \newcommand{\widesheet}[5]{%
-  \pagehead{\doctitle}{\printnote}
-  \cardface{\linewidth}{#1}\cardrow\front{#2}\hfill\front{#3}\cardrow\front{#4}\hfill\front{#5}\newpage
-  \pagehead{\doctitle{} --- Backs}{\backsnote}
-  \cardback{\linewidth}{#1}\cardrow\back{#3}\hfill\back{#2}\cardrow\back{#5}\hfill\back{#4}\newpage}
+  \sheetstart\sheethead{\doctitle}{\printnote}
+  \cardface{\linewidth}{#1}\cardrow\front{#2}\hfill\front{#3}\cardrow\front{#4}\hfill\front{#5}\sheetturn
+  \sheethead{\doctitle{} --- Backs}{\backsnote}
+  \cardback{\linewidth}{#1}\cardrow\back{#3}\hfill\back{#2}\cardrow\back{#5}\hfill\back{#4}\sheetturn}
 % The teacher set: two cards to a page, or one wide card, under a line that
 % says what the page is for.
 \newcommand{\teacherpage}[3]{\pagehead{\doctitle}{#1}\front{#2}\hfill\front{#3}\newpage}

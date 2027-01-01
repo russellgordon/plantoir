@@ -28,6 +28,8 @@
 \newcommand{\handouttitle}{Planning Grid}
 \newcommand{\gridcolumns}{16}
 \newcommand{\gridrows}{8}
+% The squares shrink so that the grid fits its half: 6 mm for 8 rows, 4 mm for
+% 12 rows. A half too full, or squares too small to write in, stops the page.
 
 % ---------- Student copy or answers ----------
 \newif\ifanswers
@@ -50,17 +52,24 @@
 % \place{row}{columns}{character} writes a character in the answers, in every
 % column listed: \place{5}{3,...,10}{=}.
 \newlength{\sq}\setlength{\sq}{6mm}
+\ifdim\sq>\dimexpr48mm/\gridrows\relax \setlength{\sq}{\dimexpr48mm/\gridrows\relax}\fi
+\ifdim\sq>\dimexpr128mm/\gridcolumns\relax \setlength{\sq}{\dimexpr128mm/\gridcolumns\relax}\fi
+\ifdim\sq<3.99mm
+  \PackageError{grid-size}{A grid of \gridrows\space rows and \gridcolumns\space columns has squares too small to write in: use 12 rows and 32 columns at most}{}
+\fi
+\newcommand{\labelsize}{\ifdim\sq<5mm\scriptsize\else\footnotesize\fi}
 \newcommand{\place}[3]{\foreach \c in {#2} {\node[inner sep=0pt] at (\c+0.5, #1+0.5) {\large\ttfamily\color{written}#3\vphantom{/}};}}
 \newcommand{\planninggrid}[1]{%
-\begin{tikzpicture}[x=\sq, y=-\sq, font=\sffamily\footnotesize]
+\begin{tikzpicture}[x=\sq, y=-\sq, font=\sffamily\footnotesize,
+  gridlabel/.style={inner sep=0pt, font=\sffamily\labelsize}]
   \onlya{#1}
   \foreach \i in {0,...,\gridcolumns} {\draw[gray!60, line width=0.35pt] (\i,0) -- (\i,\gridrows);}
   \foreach \j in {0,...,\gridrows} {\draw[gray!60, line width=0.35pt] (0,\j) -- (\gridcolumns,\j);}
   \draw[line width=0.9pt] (0,0) rectangle (\gridcolumns,\gridrows);
-  \foreach \i in {1,...,\gridcolumns} {\node at (\i-0.5,-0.5) {\number\numexpr\i-1\relax};}
-  \foreach \j in {1,...,\gridrows} {\node at (-0.5,\j-0.5) {\number\numexpr\j-1\relax};}
-  \node[anchor=west, inner sep=1pt] at (\gridcolumns+0.45,-0.5) {$\leftarrow$ column};
-  \node[anchor=east, inner sep=1pt] at (-0.9,-0.5) {row $\downarrow$};
+  \foreach \i in {1,...,\gridcolumns} {\node[gridlabel, anchor=base] at ([yshift=1.2mm]\i-0.5,0) {\number\numexpr\i-1\relax};}
+  \foreach \j in {1,...,\gridrows} {\node[gridlabel, anchor=east] at ([xshift=-1.4mm]0,\j-0.5) {\number\numexpr\j-1\relax};}
+  \node[anchor=base west, inner sep=1pt] at ([xshift=2.4mm, yshift=1.2mm]\gridcolumns,0) {$\leftarrow$ column};
+  \node[anchor=base east, inner sep=1pt] at ([xshift=-5.4mm, yshift=1.2mm]0,0) {row $\downarrow$};
 \end{tikzpicture}}
 
 % ---------- The table under it: room to write in every row ----------
@@ -69,8 +78,9 @@
 \newcommand{\layerrow}[4]{\writingstrut\hand{#1} & \writingstrut\hand{#2} & \writingstrut\hand{\ttfamily #3} & \hand{\small #4} \\}
 
 % ---------- One half of the sheet ----------
+\newsavebox{\halfwords}
 \newcommand{\halfsheet}{%
-\begin{minipage}[t][5.5in][t]{7in}
+\sbox{\halfwords}{\begin{minipage}[t]{7in}
 \vspace{0.32in}
 \corners{\cornertopleft}{\cornertopright}
 \vspace{0.08in}
@@ -91,6 +101,12 @@ row of the table for each layer. Layer 1 is in front of the others.\par}\smallsk
 \layerrow{3}{Water}{-}{Every square in rows 6 and 7 that the hull does not take.}
 \layerrow{4}{Sun}{*}{Row 1, columns 12 and 13.}
 \end{NiceTabular}\par
+\end{minipage}}%
+\ifdim\dimexpr\ht\halfwords+\dp\halfwords\relax>\dimexpr5.5in-0.48in\relax
+  \PackageError{half-sheet}{Half of the sheet is \the\dimexpr\ht\halfwords+\dp\halfwords-5.02in\relax\space too full: use fewer rows in the grid or the table}{}%
+\fi
+\begin{minipage}[t][5.5in][t]{7in}
+\usebox{\halfwords}\par
 \vfill
 \corners{\cornerbottomleft}{Page 1 of 1}
 \vspace{0.3in}

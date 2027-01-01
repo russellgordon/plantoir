@@ -362,7 +362,8 @@ blanks, that is:
 - **Each category's total is beside the title, under a slash.**
   `\slashtotal{K 10}` prints one, with room above the slash for the mark the
   student earned. The totals are the sums of the questions' marks: add them
-  up again after every change.
+  up again after every change, with the number of marks under the title. The
+  checker compares all three.
 - **A test is in parts.** `\parthead{Part A: Multiple choice}{...}` prints
   the part's name, then a grey line with its category and what to do. One
   category to a part, and one part to a page, where the questions allow it.
@@ -387,7 +388,7 @@ blanks, that is:
   mark. Under the answer, a short grey italic note, `\markernote{...}`,
   tells the marker what earns each mark, what earns half, and what follows
   through from an earlier slip. The answer itself stays in the answer
-  colour. The starter's three questions show it.
+  colour. The starter's questions 3 to 5 show it.
 - **A lettered part hangs under its first word.** When a part a), b), c)
   runs to more than one line, every line after the first starts under the
   part's first word, and the letter stands alone to the left, as a numbered
@@ -403,7 +404,7 @@ blanks, that is:
   `\qpart`'s (both 1.8em in, `\partindent`).
 - **Questions are worded in plain English**, as section 14 says.
 
-`starters/Quiz.tex` has all of these; its question 3 is a worked example
+`starters/Quiz.tex` has all of these; its question 5 is a worked example
 of hanging parts. The four part macros (`\partindent`, `\qlabel`, `\qpart`
 and `\partbox`) are a starting point, not a rule about their shape: if the
 teacher's own quizzes set parts another way, or their house style differs,
@@ -582,14 +583,18 @@ tectonic "Name - Hints.tex"      # only when the exercise has hints
 
 **A paper with coloured code needs one thing more** (section 18): Pygments, the
 free program that colours the code, and leave for the page to run it. Plantoir's
-`typeset_pdf` tool, where you have it, does both. With `tectonic` itself, check
-first with `pygmentize -V`, then write:
+`typeset_pdf` tool, where you have it, does both: use it. Only where you do not
+have it, and `pygmentize -V` answers, write:
 
 ```bash
 tectonic -Z shell-escape "Name.tex"
 ```
 
 Without `-Z shell-escape`, or without Pygments, the page stops and says so.
+**If you have neither `typeset_pdf` nor Pygments, install nothing.** Tell the
+teacher in one sentence that this computer cannot print code in colour yet, leave
+the source in its folder, and ask whether to wait or to make the paper without
+coloured code.
 
 ### Looking at the pages
 
@@ -632,7 +637,8 @@ published, an "- Answers" copy of an exercise page that would publish beside
 its hints page, and any page of the course that links to, shows or prints a
 quiz's or test's solutions. It also finds full solutions with a different
 number of pages from the blank paper. It finds coloured code in a multiple-choice
-option, a paper whose code has lost its width check, and a task card that is on no
+option set with `\ch` or `\rch` (look at options set with `\task` yourself), marks
+that do not add up to their totals, a paper whose code has lost its width check, and a task card that is on no
 sheet or missing from the teacher set. Code set as a plain listing, a graph found
 only in the key, and a key whose `tasks` column count differs are printed as notes, for your
 judgement, and never count as problems. Run it, never import it, from the
@@ -900,7 +906,9 @@ it by its key:
 
 **Never place a back by hand.** The sheets set the backs in mirrored order, so
 that each answer lands behind its card. Print the first sheet and check one card
-before printing a class set.
+before printing a class set. A sheet is always two pages. The title of the cards is
+one line: a title too long for it stops the page with the amount to cut. So does
+anything that makes a sheet run on to a third page.
 
 A card that holds too much stops the page with "too tall for its card". Cut
 words, or make it a wide card; never shrink the type.
@@ -910,7 +918,8 @@ in a sentence, and `\playingcard{0}{7}{h}`, inside a `tikzpicture`, draws a card
 
 `patterns/planning_grid.tex` is a planning sheet to go with cards: a grid with
 numbered rows and columns over a table to fill in, two copies to a letter sheet
-with a cut line between them. Students plan a picture, a map or any layout on it
+with a cut line between them. Set `\gridrows` and `\gridcolumns`, up to 12 and 32:
+the squares shrink to fit, and a half that is too full stops the page. Students plan a picture, a map or any layout on it
 before they write or build it.
 
 - A table on a card has a full border, as every table does (section 9).
@@ -1507,15 +1516,34 @@ the preamble of a copy of `starters/Handout.tex`, `starters/Quiz.tex` or
 
 - **All code is coloured, in a sentence and in a table too**: `\cd{let score = 4}`.
   Set the language once for the paper (`\renewcommand{\codelanguage}{python}`),
-  or for one piece (`\cd[python]{...}`). Inside `\cd` write `\{`, `\}`, `\%`,
-  `\&` and `\#` for those signs, and `\\` for a backslash.
+  or for one piece (`\cd[python]{...}`).
 - **The options of a multiple-choice question are never coloured.** Their code is
   plain and black, with `\cdplain{...}`, so that no option stands out.
+- **Inside `\cd` and `\cdplain`**, write `\{`, `\}`, `\%`, `\&` and `\#` for those
+  signs, and `\\` for a backslash. Every other sign is typed as itself, an
+  underscore too: `\cdplain{total_score}`.
 - **An answer in the key is never coloured either.** It keeps the answer's own
-  dark blue: `\cdplain` inside `\work`, or `\answercode` for several lines.
-- **A blank inside code** goes between two `~` signs:
-  `while ~\codeblank{lives > 0}{3cm}~:`. The key writes the answer on it. It
-  cannot go inside quotation marks.
+  dark blue. A short one is `\cdplain{...}` where the answer goes
+  (`\work{\cdplain{...}}` on a test). Lines of code are saved by name
+  above the question, exactly as they are typed in an editor, and shown by that
+  name in the key:
+
+  ```latex
+  \begin{saveanswer}{twice}
+  func twice(number: Int) -> Int {
+      return 2 * number
+  }
+  \end{saveanswer}
+  \answerroom{3cm}{\answercode{twice}}
+  ```
+
+- **A blank inside code** goes between two `~` signs, with the name of its saved
+  answer and its width: `while ~\codeblank{again}{3cm}~:`. Save the answer above
+  the block, as `\begin{saveanswer}{again}`. Never type the answer itself in the
+  block. The key writes the answer on the blank, and the students' copy has the
+  blank alone. A blank cannot go inside quotation marks: make the blank
+  the whole string, and put the quotation marks in the saved answer. The
+  page stops if a blank was not made, or if its answer is wider than it.
 - **Code inside another macro** (`\qa`, `\answerroom`, a task card) is saved
   first and shown by its name: `\begin{savecode}{loop}{python}` above it, and
   `\showcode{loop}` inside. On a card, make it smaller:
@@ -1525,6 +1553,8 @@ the preamble of a copy of `starters/Handout.tex`, `starters/Quiz.tex` or
   of code is ... wider than its yellow box". Break the line where a programmer
   would, or give the box more room. Never make the type smaller so that a line
   fits, and never take the check out.
+- **No block is longer than a page**, about 45 lines. Split a long program into
+  two blocks, with a sentence between them; the page stops if you do not.
 - **Run every program on the page** before you hand over, and copy what it prints
   into the key from what it really printed. Where you cannot run it, say so to the
   teacher.
