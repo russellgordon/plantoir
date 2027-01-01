@@ -33,6 +33,7 @@ import contracts  # noqa: E402
 import folder_site  # noqa: E402
 
 ADDRESSES = {"href", "src", "poster"}
+INLINE = re.compile(r"(?is)<script(?![^>]*\ssrc)[^>]*>(.*?)</script>")
 
 
 def the_rule() -> dict:
@@ -97,7 +98,7 @@ def links_that_name_no_file(root: Path) -> tuple:
             for attribute, value in attributes:
                 if attribute in ADDRESSES and value is not None and own(value):
                     wanted.append(value)
-        for body in re.findall(r'(?is)<script(?![^>]*\ssrc)[^>]*>(.*?)</script>', text):
+        for body in INLINE.findall(text):
             wanted.extend(re.findall(r'fetch\("([^"]+)"\)', body))
         for link in wanted:
             looked_up += 1
@@ -194,12 +195,21 @@ def check_site(public: Path) -> tuple:
                             problems.append(f"{name}: {attribute} led to /{old_place} and leads to /{new_place}")
         slugs = [name[:-len(".html")] for name in sorted(site.pages) if name != "404.html"]
         pairs = [(a, b) for a in slugs[::7] + ["index"] for b in slugs]
-        scripts = (made / "postscript.js").read_text(encoding="utf-8")
-        said = script_addresses(scripts, pairs)
-        if said is None:
-            addresses = "no node here, so the scripts' addresses were NOT run"
-        else:
-            addresses = f"{len(pairs)} addresses the scripts make"
+        scripts = {(made / "postscript.js").read_text(encoding="utf-8")}
+        for name in sorted(site.pages):
+            page_text = (made / site.new_name(name)).read_text(encoding="utf-8")
+            for body in INLINE.findall(page_text):
+                if "dataset.slug" in body:
+                    scripts.add(body)
+        addresses = "no node here, so the scripts' addresses were NOT run"
+        for script in sorted(scripts):
+            if script.count('".."') != script.count("plantoirPagePlace(") - 1:
+                problems.append("a script finds the site's root without the folder form's help: " + script[:120])
+                continue
+            said = script_addresses(script, pairs)
+            if said is None:
+                break
+            addresses = f"{len(pairs)} addresses in each of {len(scripts)} scripts"
             for (a, b), (link, root) in zip(pairs, said):
                 base = "http://site" + address_of(site.new_name(a + ".html"))
                 if file_at(made, urljoin(base, link)) != site.new_name(b + ".html"):
@@ -331,6 +341,20 @@ class AWholeSite(unittest.TestCase):
         self.assertIn('{&quot;url&quot;:&quot;../../static/c/index.html?x=1&quot;}', text)
         self.assertIn("data-clipboard='\"../Media/p.png\"'", text)
         self.assertIn('<pre>href="../Concepts/Loops"</pre>', text)
+
+    def test_quartzs_own_script_inside_a_page_finds_the_root_too(self):
+        """Its script for a diagram is in every page; a teacher's own script,
+        which never reads the slug, keeps every byte."""
+        own_script = '<script>const up = ".."</script>'
+        diagram = ('<script type="module">function j(e){return e.document.body.dataset.slug}function H(e){let u=e.split("/")'
+                   '.filter(n=>n!=="").slice(0,-1).map(n=>"..").join("/");return u.length===0&&(u="."),u}</script>')
+        self.write({"Concepts/Loops.html": a_page("Concepts/Loops", own_script + diagram)})
+        text = (self.made() / "Concepts/Loops/index.html").read_text(encoding="utf-8")
+        self.assertIn(own_script, text)
+        self.assertIn('plantoirPagePlace(e).split("/")', text)
+        self.write({"Concepts/Loops.html": a_page("Concepts/Loops", diagram.replace('.filter(n=>n!=="")', ""))})
+        with self.assertRaises(folder_site.ScriptsHaveChangedShape):
+            folder_site.make_for_section(self.public, self.section, "build-2")
 
     def test_an_alias_page_leads_to_the_page(self):
         text = (self.made() / "Old/index.html").read_text(encoding="utf-8")

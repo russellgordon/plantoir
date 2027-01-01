@@ -290,6 +290,11 @@ def served_page(text: str, page: str, site: Site) -> str:
     for script in _INLINE_SCRIPT.finditer(text):
         body = script.group(2)
         served_body = _quoted_addresses(body, page, site, files_only=True)
+        # Quartz's own script for a diagram is written into every page, and
+        # finds the site's root as the others do. A teacher's own script never
+        # reads the page's slug, and is left alone.
+        if "dataset.slug" in body:
+            served_body = for_scripts(served_body, site)
         if served_body != body:
             edits.append((script.start(2), script.end(2), served_body))
     pieces: list[str] = []
@@ -334,14 +339,13 @@ _PROGRESS_LINK = re.compile(r"(\.href=[\w$]+\+)([\w$]+\.page\.slug)")
 _A_SLUG_AS_AN_ADDRESS = re.compile(r"\.href=[\w$]+\+[\w$.]+\.slug\b")
 
 _SCRIPT_HEAD = """/* %(marker)s (#849, folderPageAddresses): in a folder deploy each page is its folder's index page. */
-const plantoirKeptPages = new Set(%(kept)s)
 function plantoirPagePlace(slug) {
-  return slug === "" || slug === "404" || /(^|\\/)index$/.test(slug) || plantoirKeptPages.has(slug) ? slug : slug + "/index"
+  return slug === "" || slug === "404" || /(^|\\/)index$/.test(slug) || %(kept)s.includes(slug) ? slug : slug + "/index"
 }
 function plantoirPageAddress(slug) {
   const page = slug.replace(/(^|\\/)index$/, "$1")
   if (page === "" || page.endsWith("/")) return page
-  return plantoirKeptPages.has(page) ? page + ".html" : page + "/"
+  return %(kept)s.includes(page) ? page + ".html" : page + "/"
 }
 """
 
@@ -362,7 +366,8 @@ def for_scripts(text: str, site: Site) -> str:
         return text
     if "explorer" in text and links == 0:
         raise ScriptsHaveChangedShape("no script makes a link to a page")
-    kept = json.dumps(sorted(site.kept), ensure_ascii=False)
+    # Also written inside a page, where "</" could end the script.
+    kept = json.dumps(sorted(site.kept), ensure_ascii=False).replace("</", "<\\/")
     return _SCRIPT_HEAD % {"marker": SCRIPT_MARKER, "kept": kept} + edited
 
 
