@@ -17070,7 +17070,7 @@ contract's sentences, and `list_pages` for ICS3U lists Section 1.
   and `addClassesNeedsACount` (a count of 0 or less included). Another tool that requires `unit` keeps the
   SDK's answer. A named section is untouched, one that is not there
   included. What a tool requires is read off its own parameters by
-  reflection: 36 of the 43 tools require a section (`back_up_course`
+  reflection: 36 of the 44 tools require a section (`back_up_course`
   among them on Windows; on the mac it is course-wide).
 - **Rejected: `int? section`.** It would change `tools/list`, which the
   built-in assistant's window reads too (its surface is frozen), and the

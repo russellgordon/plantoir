@@ -34645,7 +34645,7 @@
       "canGoForward": "The preview can go forward a page.",
       "deployedFolderReady": "The selected section's deployed folder can be opened in the browser: deployedFolderInBrowser.offeredCases decides 'offered' (#850).",
       "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850).",
-      "hasWebsiteToCheck": "The selected section has a website on Netlify or Cloudflare Pages whose address Plantoir knows (websiteCheck.website).",
+      "hasWebsiteToCheck": "The selected section has a website on Netlify, Cloudflare Pages or GitHub Pages whose address Plantoir knows (websiteCheck.website).",
       "websiteCheckIsRunning": "Plantoir is checking the selected section's website now (websiteCheck, #1233).",
       "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
       "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
