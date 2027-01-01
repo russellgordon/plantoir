@@ -57,6 +57,16 @@ for (const [status, words] of [[0, "no answer"], [429, "429"], [503, "503"]]) {
   expect(`${words} once is asked again, and the file passes`, once.ok !== undefined, once)
 }
 
+// A file the deploy lacks, which a page asked for and no browser was seen to be
+// given, at a plain address whose first answers are these, then 200 for ever.
+const plainSays = async (...answers) => saidOfThisDeploy(await judgeThisDeploy(onlyAskedFor("https://a.example/x"), "https://a.example", async (address) => address.includes("plantoir-check") ? 404 : answers.shift() ?? 200))
+for (const [status, words] of [[0, "no answer"], [429, "429"], [503, "503"]]) {
+  const twice = await plainSays(status, status)
+  expect(`${words} twice at the plain address could not be judged: a failure`, twice.fail?.includes("could not be judged") === true && twice.fail.includes(`(${words})`), twice)
+  const once = await plainSays(status)
+  expect(`${words} once at the plain address is asked again, and the file is missing`, once.fail?.includes("not in this deploy") === true, once)
+}
+
 host.close()
 host.closeAllConnections()
 process.exit(failures === 0 ? 0 : 1)
