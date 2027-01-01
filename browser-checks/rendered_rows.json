@@ -133,7 +133,7 @@
   ],
   "sabotages": [
     { "name": "handout diagram words", "aims": "handout diagram", "page": "Handout", "reason": "not in the middle of their boxes", "alsoRed": [], "does": "a print rule on the page that sets a diagram's words smaller than they were measured, as the handout's type did before #1252" },
-    { "name": "handout diagram dark", "aims": "handout diagram", "page": "Handout", "reason": "a diagram's words are only", "alsoRed": [], "does": "a print rule on the page that sets a dark diagram's words in black, which prints white (#1252)" },
+    { "name": "handout diagram dark", "aims": "handout diagram", "page": "Handout", "reason": "a diagram's words are only", "alsoRed": ["print theme"], "does": "a print rule on the page that sets a dark diagram's words in black, which prints white (#1252)" },
     { "name": "print theme taken", "aims": "print theme", "page": "Handout", "reason": "its diagram is drawn again while it prints", "alsoRed": [], "does": "a script that takes every word about the computer's look for the visitor's own choice, as Quartz did before #1261" },
     { "name": "handout words blank", "aims": "handout words", "page": "Handout", "reason": "pieces of text print blank", "alsoRed": ["handout words by link"], "does": "the paper's faces declared on the page with font-display: block, as before #577: a word has no ink until its face comes" },
     { "name": "handout words early", "aims": "handout words", "page": "Handout", "reason": "asked for before the page has loaded", "alsoRed": [], "does": "a script that asks for one of the paper's faces as the page is read, as #577 first did" },
