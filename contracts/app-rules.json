@@ -7378,9 +7378,9 @@
         },
         {
           "answer" : "the question could not be put, or nothing came back from putting it",
-          "sentence" : "Plantoir could not get your website to appear, and could not tell why.\n\nNothing has been lost. Press Preview to try again — and if it happens again, choose “Report a Problem…” from the Help menu so somebody can see what happened.",
+          "sentence" : "Plantoir could not get your website to appear, and could not tell why.\n\nNothing has been lost. Press Preview to try again.\n\nIf it happens again, choose Report a Problem… from the Help menu.",
           "verdict" : "plantoirCouldNotTell",
-          "why" : "Added after review, because the first version asserted 'your website did not come up' for every answer that was not a site - the programs not being found, the builder gone, an engine that never replied inside the question's own deadline. A teacher can read `Started a Quartz server listening at …` in the console directly above that sentence, so it contradicts what is on their screen. An app that does not know says so, and points at the one thing that lets somebody else find out."
+          "why" : "Added after review, because the first version asserted 'your website did not come up' for every answer that was not a site - the programs not being found, the builder gone, an engine that never replied inside the question's own deadline. A teacher can read `Started a Quartz server listening at …` in the console directly above that sentence, so it contradicts what is on their screen. An app that does not know says so, and points at the one thing that lets somebody else find out. Its last paragraph is the one form every message has for reporting a problem that comes back (ruling 340, 9a)."
         }
       ],
       "measured" : "On the development Mac, 2026-09-20: a site that answers inside the builder answers out here 0.026 s later, and one question put to the builder costs 0.03 s (five runs). On the Mac that met the fault, 2026-09-19: a first setup took 132.0 s and a first preview 109.3 s — which is why the RUN is never what is bounded.",

@@ -538,6 +538,15 @@ final class PreviewReachabilityTests: XCTestCase {
         }
     }
 
+    /// What to do when a problem comes back is said in one form everywhere
+    /// (ruling 340, 9a), in a paragraph of its own.
+    func testReportingItHasTheOneFormInAParagraphOfItsOwn() {
+        let paragraphs: [String] = PreviewReachability.sentence(for: .plantoirCouldNotTell)
+            .components(separatedBy: "\n\n")
+        XCTAssertEqual(paragraphs.count, 3)
+        XCTAssertEqual(paragraphs.last, PlanSharingWording.reportIfItHappensAgain)
+    }
+
     /// The line the clock starts at is Quartz's own, so it is checked against
     /// what the build pipeline actually prints rather than remembered.
     func testTheClockStartsAtALineQuartzReallyPrints() throws {

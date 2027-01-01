@@ -818,6 +818,30 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// The tip is under the pop-up, and below everything in its own row, the
+    /// caption included, in the narrowest page a window allows as in a
+    /// usual one.
+    func testTheFrenchTipPointsAtThePopUpAndCoversNothingOfItsRow() throws {
+        for width in [WindowChrome.narrowestDetailColumn, 760] {
+            let made = try AssistFixture.makeRunner()
+            fixtures.append(made.root)
+            made.course.configuration.values["course_code"] = "FSF1D"
+            let model: TipsModel = try model(leaving: .showDatesInFrench)
+            let page: some View = CourseSettingsView(course: made.course).frame(width: width)
+            let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
+            assertDrawnAndRead(.showDatesInFrench, on: screen)
+            let shown: AccessibilityTree = tree(screen)
+            let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
+            let caption: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localeCaption")).frame
+            let tip: CGRect = try XCTUnwrap(shown.elements(identifiedAs: "tip-showDatesInFrench").first).frame
+            let measured: String = "page \(width), pop-up \(popUp), caption \(caption), tip \(tip)"
+            XCTAssertEqual(tip.midX, popUp.midX, accuracy: 2, "not under the pop-up: " + measured)
+            XCTAssertGreaterThanOrEqual(tip.minY, popUp.maxY, "over the pop-up: " + measured)
+            XCTAssertGreaterThanOrEqual(tip.minY, caption.maxY, "over the caption: " + measured)
+            screen.close()
+        }
+    }
+
     /// 237.1 in the French tip's place, which stays when French is chosen.
     func testWhatFollowsTheFrenchTipOpensWhereItWas() throws {
         let made = try AssistFixture.makeRunner()
