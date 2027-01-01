@@ -66,6 +66,32 @@ def starter_preamble():
     return text[text.index("\\documentclass"):text.index("\n\\begin{document}") + 1]
 
 
+def options_around(text, position):
+    """The options an axis setting stands among: a graph style's braces, or the brackets after
+    `\\begin{axis}`. None when it stands in a sentence."""
+    depth = 0
+    start = position - 1
+    while start >= 0:
+        if text[start] in "}]":
+            depth += 1
+        elif text[start] in "{[":
+            if depth == 0:
+                break
+            depth -= 1
+        start -= 1
+    if start < 0 or not text[:start].endswith((".style=", "\\begin{axis}")):
+        return None
+    depth = 0
+    for end in range(start, len(text)):
+        if text[end] in "{[":
+            depth += 1
+        elif text[end] in "}]":
+            depth -= 1
+            if depth == 0:
+                return text[start:end + 1]
+    return None
+
+
 def run_text(command, **options):
     """A tool's output as text. Every tool here writes UTF-8, whatever this
     computer's own encoding is (cp1252 on Windows, #910)."""
@@ -146,7 +172,7 @@ class TheContractNamesWhatShips(unittest.TestCase):
 
     def test_the_handouts_and_printing_skills_say_what_they_must(self):
         must_say = guidance()["mustSay"]
-        for name in ("plantoir-handouts", "plantoir-printing"):
+        for name in ("plantoir-handouts", "plantoir-math-graphs", "plantoir-printing"):
             skill = fold((SKILLS / name / "SKILL.md").read_text(encoding="utf-8"))
             for phrase in must_say[name]:
                 self.assertIn(fold(phrase), skill, name + " must say: " + phrase)
@@ -229,6 +255,26 @@ class TheContractNamesWhatShips(unittest.TestCase):
         for used in re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", page):
             self.assertIn(used, values.values(), "plantoir-page-authoring")
 
+
+    def test_every_axis_shown_has_an_arrowhead_at_both_ends(self):
+        """#859 (the owner's ruling of 2026-12-31): "the axes (everywhere) should have arrows on both ends".
+        `axis lines=middle` alone, or with {-latex}, draws one; an assistant copies whichever it is shown."""
+        shown = {}
+        for path in sorted(SKILLS.rglob("*")):
+            if path.suffix not in (".md", ".tex"):
+                continue
+            name = path.relative_to(SKILLS).as_posix()
+            text = path.read_text(encoding="utf-8")
+            for found in re.finditer(r"axis lines\s*=\s*(?:middle|center)", text):
+                options = options_around(text, found.start())
+                if options is None:
+                    continue   # a sentence that speaks of the setting, not an axis
+                shown[name] = shown.get(name, 0) + 1
+                where = name + " line " + str(text.count("\n", 0, found.start()) + 1)
+                self.assertRegex(options, r"axis line style=\{latex-latex\b", where + " draws one arrowhead on an axis")
+        for name in ("plantoir-handouts/starters/Handout.tex", "plantoir-handouts/patterns/graphs.tex",
+                     "plantoir-handouts/patterns/worked_examples.tex", "plantoir-math-graphs/SKILL.md"):
+            self.assertIn(name, shown, name + " shows no axis, so nothing was checked there")
 
     def test_a_full_solutions_side_note_is_red(self):
         """#859 (the owner's ruling A3 of 2026-11-15): side notes beside a line of working in full solutions

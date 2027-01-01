@@ -866,7 +866,7 @@ context?**
   7 and $y = -6$ to 5:
 
   ```latex
-  % \begin{axis}[..., xmin=-1, xmax=7, ymin=-6, ymax=5]
+  % \begin{axis}[gridgraph, xmin=-1, xmax=7, ymin=-6, ymax=5]
   \addplot[thick, <->, >=latex, domain=-0.16:6.16, samples=50] {-x^2 + 6*x - 5};
   \addplot[only marks, mark=*] coordinates {(1,0) (2,3) (3,4) (4,3) (5,0)};
   ```
@@ -899,14 +899,30 @@ context?**
   Mark an end point with a dot where it matters (`\addplot[only marks,
   mark=*] coordinates {(0,0) (40,0)};`).
 
-The same rule holds on a page of the class website: `plantoir-math-graphs`
+**Every axis has an arrowhead at both ends**, x and y, on a grid and on a
+rough sketch:
+
+- In `pgfplots`, `axis line style={latex-latex}`; the starters' `gridgraph`
+  style has it. `axis lines=middle` with no arrow setting, or
+  `axis line style={-latex}`, draws one arrowhead only.
+- In plain TikZ, `\draw[<->, >=latex]` for each axis.
+- **Every curve of an abstract relation has its two arrowheads however small
+  the picture is**, a tiny parabola in a table cell included.
+- A sketch that labels a vertex with its coordinates shows both axes, with
+  the y-axis on the correct side of the vertex. A sketch with only an x-axis
+  is for a picture that shows no coordinates.
+- A graph that models a context and starts at the origin is the one case
+  with no settled rule: ask the teacher how its axes should end. The
+  starters' `contextgraph` draws an arrowhead at the far end of each.
+
+The same rules hold on a page of the class website: `plantoir-math-graphs`
 section 4 says how. Whatever the graph, the answer key draws it on the
 same grid the question copy gives (section 3).
 
 **How a graph looks** (the starters' `gridgraph` and `contextgraph`
 styles carry it): tick labels on a layer above the curves, on a white
 patch, so no curve runs through a digit; axes that run 0.25 cm past the
-grid, so an arrowhead at the edge is clear of the axis arrow; a grid unit
+grid at both ends, so an arrowhead at the edge is clear of the axis arrow; a grid unit
 of at least 0.35 cm, the same on both axes where a graph compares
 steepness; a tick label left out where an arrowhead ends on it
 (`yticklabels={$-6$,$-4$,$-2$,,$2$,$4$,}`); several relations on one grid
@@ -1369,6 +1385,14 @@ the only thing that says so.
 - The three tints differ in lightness, so they can be told apart in
   greyscale; a tint you add should differ from its neighbours too. The page
   of the class website that goes with a sheet uses the same colours.
+- **A tint must still show inside an answer box.** A tint chosen for paper is
+  not automatically right for a page. Before you settle a tint for a page,
+  check it against every background it will sit on: the plain page, and the
+  inside of each callout the page uses (answer, tip, example), in the light
+  theme and the dark theme. A pale tint needs a clear step away from the
+  callout's background, not only from white: on Plantoir's default theme a
+  blue of `#CFE0FB` reads inside an answer callout, and `#E8F0FC` nearly
+  disappears. Then look at the built page with its folded callouts open.
 
 ## 17. A package for working alone
 

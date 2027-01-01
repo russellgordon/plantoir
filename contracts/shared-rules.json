@@ -37603,7 +37603,19 @@
           "**Room comes before page count.**",
           "**Show a method's layout, never describe it in words**",
           "**Supporting notes look the same in every question**",
-          "does not check either download"
+          "does not check either download",
+          "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
+          "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
+          "ask the teacher how its axes should end",
+          "**A tint must still show inside an answer box.**",
+          "check it against every background it will sit on"
+        ],
+        "plantoir-math-graphs": [
+          "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
+          "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
+          "ask the teacher how its axes should end",
+          "**A tint must still show inside an answer box.**",
+          "check it against every background it will sit on"
         ],
         "plantoir-app-recordings": [
           "and wait for the teacher's go-ahead",
