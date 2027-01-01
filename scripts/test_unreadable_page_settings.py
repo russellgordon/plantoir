@@ -53,6 +53,8 @@ sys.dont_write_bytecode = True
 
 import build_site
 import contracts
+import figures
+import swift_blocks
 import toolchain_paths
 
 # Words that would mean the console is quoting the reader or naming the
@@ -303,6 +305,19 @@ class AByteOrderMark(unittest.TestCase):
         shown = build_site._front_page_embed_source(front, content, course)
         self.assertIsNotNone(shown, "the front page's settings were taken for words on it")
         self.assertEqual(shown[0], "section1/All Classes/Unit 1, Day 1.md")
+
+    def test_its_swift_blocks_are_compiled(self):
+        self.page_of_the_teacher("Concepts/Strings.md", "---\ncodeRunner: yes\n---\n\n```swift run\nprint(1)\n```\n")
+        planned = swift_blocks.plan(self.folder / "TEST", self.folder / "cache", windows=False)
+        self.assertEqual(planned["count"], 1, "its codeRunner setting was not read")
+
+    def test_a_figure_drawing_reads_its_words_without_the_mark(self):
+        source = self.page_of_the_teacher("Concepts/Lines.md", "```tikz\nx\n```\n")
+        content = self.folder / "content"
+        content.mkdir()
+        shutil.copy2(source, content / "Lines.md")
+        pages = figures.pages_students_see(content, lambda text: False, lambda page: "Lines", lambda page: source)
+        self.assertEqual([page["source"] for page in pages], ["```tikz\nx\n```\n"])
 
 
 class WhenHidingItselfIsHard(unittest.TestCase):
