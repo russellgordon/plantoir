@@ -16,7 +16,8 @@ is lost). Copy from it instead.
 The paper itself is made in the house style of the `plantoir-handouts`
 skill (`.claude/skills/plantoir-handouts/SKILL.md`, the same file is at
 `.agents/skills/plantoir-handouts/SKILL.md`): read its sections 2 to 8,
-14 and 15, and 18 for a test with code in it, before writing a question, and section 6 for its solutions. A single quiz with no versions and no kit is
+14 and 15, and 18 for a test with code in it, before writing a question, and
+section 6 for its solutions. A single quiz with no versions and no kit is
 a handout, and that skill alone is enough for it.
 
 ## 1. The teacher decides

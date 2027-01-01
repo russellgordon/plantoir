@@ -633,8 +633,8 @@ its hints page, and any page of the course that links to, shows or prints a
 quiz's or test's solutions. It also finds full solutions with a different
 number of pages from the blank paper. It finds coloured code in a multiple-choice
 option, a paper whose code has lost its width check, and a task card that is on no
-sheet or missing from the teacher set. Code set as a plain listing, a graph found only in the key, and a
-key whose `tasks` column count differs are printed as notes, for your
+sheet or missing from the teacher set. Code set as a plain listing, a graph found
+only in the key, and a key whose `tasks` column count differs are printed as notes, for your
 judgement, and never count as problems. Run it, never import it, from the
 working folder, when Python is on the computer:
 
@@ -906,7 +906,7 @@ A card that holds too much stops the page with "too tall for its card". Cut
 words, or make it a wide card; never shrink the type.
 
 Playing cards are ready to use: `\suit{h}` prints a suit (`h`, `s`, `d` or `c`)
-in a sentence, and `\playingcard{0}{7}{h}` draws a card.
+in a sentence, and `\playingcard{0}{7}{h}`, inside a `tikzpicture`, draws a card.
 
 `patterns/planning_grid.tex` is a planning sheet to go with cards: a grid with
 numbered rows and columns over a table to fill in, two copies to a letter sheet
@@ -1523,8 +1523,8 @@ the preamble of a copy of `starters/Handout.tex`, `starters/Quiz.tex` or
 - **No line of code is wider than its box.** TeX says nothing when a line runs
   past the edge, so the block measures every line and stops the page with "A line
   of code is ... wider than its yellow box". Break the line where a programmer
-  would, or give the box more room. Never make the type smaller, and never take
-  the check out.
+  would, or give the box more room. Never make the type smaller so that a line
+  fits, and never take the check out.
 - **Run every program on the page** before you hand over, and copy what it prints
   into the key from what it really printed. Where you cannot run it, say so to the
   teacher.
