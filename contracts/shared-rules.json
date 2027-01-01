@@ -37566,7 +37566,8 @@
           "sized by the amount and difficulty of its work, never by its length",
           "with its answers opened, in light and in dark appearance",
           "**Never link to, show or print a quiz's or test's solutions on a page**",
-          "A tint must still show inside an answer box"
+          "A tint must still show inside an answer box",
+          "A class page uses the sheets' blue"
         ],
         "plantoir-math-graphs": [
           "To change the words on a page, edit the page's file yourself. Do not look for a plantoir tool that does it. Before your first edit, back up the course with the plantoir tools.",
@@ -37574,6 +37575,7 @@
           "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
           "ask the teacher how its axes should end",
           "so the rule for axes is for a `tikz` fence",
+          "**A class page uses the sheets' blue**",
           "**A tint must still show inside an answer box.**",
           "check it against every background it will sit on"
         ],
@@ -37659,6 +37661,7 @@
           "**Every axis has an arrowhead at both ends**, x and y, on a grid and on a rough sketch",
           "**Every curve of an abstract relation has its two arrowheads however small the picture is**",
           "ask the teacher how its axes should end",
+          "**A class page uses the sheets' blue.**",
           "**A tint must still show inside an answer box.**",
           "check it against every background it will sit on"
         ],

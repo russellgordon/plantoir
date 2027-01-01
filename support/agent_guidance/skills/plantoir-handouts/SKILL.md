@@ -1383,16 +1383,20 @@ the only thing that says so.
 - **Marks that tie two figures together are letters** (white, on dark
   circles), never colour alone.
 - The three tints differ in lightness, so they can be told apart in
-  greyscale; a tint you add should differ from its neighbours too. The page
-  of the class website that goes with a sheet uses the same colours.
-- **A tint must still show inside an answer box.** A tint chosen for paper is
-  not automatically right for a page. Before you settle a tint for a page,
-  check it against every background it will sit on: the plain page, and the
-  inside of each callout the page uses (answer, tip, example), in the light
-  theme and the dark theme. A pale tint needs a clear step away from the
-  callout's background, not only from white. As a starting point for a pale
-  blue on Plantoir's default theme, `#CFE0FB` reads inside an answer
-  callout; `#E8F0FC` does not. Then look at the built page with its folded callouts open.
+  greyscale; a tint you add should differ from its neighbours too.
+- **A class page uses the sheets' blue.** The pale blue above marks the
+  squared term and its part of a drawing on a page of the class website too:
+  on the plain page, inside an answer box, and in light and dark appearance.
+  Never give a page a lighter blue of its own. The orange and the green are
+  the same on a page as well. On a page the letters on a tint stay dark in
+  both appearances: `\color{black}` in maths, `text=black!80` in a diagram.
+- **A tint must still show inside an answer box.** Any other tint, chosen for
+  paper, is not automatically right for a page. Before you settle one for a
+  page, check it against every background it will sit on: the plain page, and
+  the inside of each callout the page uses (answer, tip, example), in the
+  light theme and the dark theme. A pale tint needs a clear step away from the
+  callout's background, not only from white. Then look at the built page with
+  its folded callouts open.
 
 ## 17. A package for working alone
 

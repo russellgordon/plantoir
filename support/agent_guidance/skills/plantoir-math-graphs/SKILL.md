@@ -167,15 +167,16 @@ y = -x + 4
   mean one thing, and every part keeps its label. Write a label that sits on
   a pale tint in a dark grey of its own (`text=black!80`): plain black turns
   light in dark appearance, and would be hard to read there.
-- **A tint must still show inside an answer box.** A tint chosen for paper is
-  not automatically right for a page. Before you settle a tint, check it
-  against every background it will sit on: the plain page, and the inside of
+- **A class page uses the sheets' blue**, the pale blue of that section: on
+  the plain page, inside an answer box, and in light and dark appearance.
+  Never give a page a lighter blue of its own.
+- **A tint must still show inside an answer box.** Any other tint, chosen for
+  paper, is not automatically right for a page. Before you settle one, check
+  it against every background it will sit on: the plain page, and the inside of
   each callout the page uses (answer, tip, example), in the light theme and
   the dark theme. A pale tint needs a clear step away from the callout's
-  background, not only from white. As a starting point for a pale blue on
-  Plantoir's default theme, `#CFE0FB` reads inside an answer callout;
-  `#E8F0FC` does not.
-  Use one colour value for a term and for its part of the drawing, defined
+  background, not only from white.
+- Use one colour value for a term and for its part of the drawing, defined
   once in the fence, so a later change keeps them matched:
   `\colorbox{#BED7F5}{\(\color{black}x^2\)}` in the page's maths goes with
   `\definecolor{squaredtint}{RGB}{190,215,245}` and

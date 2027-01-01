@@ -266,6 +266,19 @@ class TheContractNamesWhatShips(unittest.TestCase):
             drawn.append("#%02X%02X%02X" % (int(red), int(green), int(other)))
         self.assertEqual(drawn, [blue], "its part of the drawing")
 
+    def test_no_guide_names_another_blue(self):
+        """#859 (ruling 350.2): a class page uses the sheets' blue, so the guides name no second tint for a page."""
+        reserved = []
+        handouts = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for name in ("squaredtint", "firsttint", "constanttint"):
+            reserved.append(re.search(r"`" + name + r"`,\s+`(#[0-9A-F]{6})`", handouts).group(1))
+        for path in sorted(SKILLS.glob("*/SKILL.md")):
+            guide = path.read_text(encoding="utf-8")
+            # The two paler blues of the 2026-12-28 comment, written the way a diagram writes them.
+            self.assertNotRegex(guide, r"\b(?:207,\s*224,\s*251|232,\s*240,\s*252)\b", path.parent.name)
+            # A colour in backticks, or one that fills a term; a front matter value is neither.
+            for colour in re.findall(r"(?:`|\\colorbox\{)(#[0-9A-Fa-f]{6})\b", guide):
+                self.assertIn(colour.upper(), reserved, path.parent.name + " names a colour that is not one of the three")
 
     def test_every_axis_shown_has_an_arrowhead_at_both_ends(self):
         """#859 (the owner's ruling of 2026-12-31): "the axes (everywhere) should have arrows on both ends".

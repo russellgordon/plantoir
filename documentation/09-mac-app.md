@@ -6534,6 +6534,8 @@ working alone). The other skills point there rather than repeat them.
 - **The three tints' exact values are ours**: he ruled pale blue, pale
   orange and pale green, and that they differ in lightness. `#BED7F5`,
   `#FFDDB2` and `#DEF5D6` have luminances of about 212, 225 and 238 of 255.
+  He accepted them for sheets (ruling 154), and the blue for class pages too,
+  answer boxes and dark appearance included (ruling 350.2, 2027-01-01).
 - **Two rulings read together.** On the 18th: no text names a thing by
   colour alone. On the 20th: name a part by its colour ("the blue region").
   The skill says to name it by colour, and that every part carries its
