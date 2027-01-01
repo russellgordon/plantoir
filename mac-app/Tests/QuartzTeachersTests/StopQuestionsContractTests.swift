@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import XCTest
 @testable import QuartzTeachers
@@ -237,6 +238,159 @@ final class StopQuestionsContractTests: XCTestCase {
         XCTAssertEqual(settings.asksBeforeStoppingAShare, try XCTUnwrap(after["share"] as? Bool, name), "\(name): the share's setting after")
         let expectedTrail: [String] = try XCTUnwrap(testCase["trail"] as? [String], name)
         XCTAssertEqual(trailLinesWritten(), expectedTrail, "\(name): the trail lines")
+    }
+
+    // MARK: - Tests: too late to cancel (#1136, ruling 350.3)
+
+    /// The section window's panel for a deploy with these legs, `current`
+    /// (counted from 0) the one shown.
+    func deployPanel(
+        legs: [MultiDestinationDeployRunner.Leg], current: Int, settings: AppSettings
+    ) -> (panel: TaskProgressView, run: SectionDeployRun) {
+        let run: SectionDeployRun = SectionDeployRun()
+        run.runner.legs = legs
+        run.runner.currentLegIndex = current
+        run.runner.isRunning = true
+        let panel: TaskProgressView = TaskProgressView(
+            runner: run.runner.activeRunner,
+            title: "Deploying ICS3U Section 1",
+            takesTheCancelKeys: false,
+            stopQuestion: .deploy,
+            settings: settings,
+            onCancel: {
+                run.runner.cancel()
+            },
+            deployRun: run
+        )
+        return (panel: panel, run: run)
+    }
+
+    /// `stopQuestions.tooLateToCancel`, as its `howToRunACase` says.
+    func testEveryTooLateToCancelCaseIsTheMacs() throws {
+        let section: [String: Any] = try XCTUnwrap(
+            try StopQuestionsContractTests.stopQuestions()["tooLateToCancel"] as? [String: Any]
+        )
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        for testCase in cases {
+            try playTooLateToCancelCase(testCase)
+        }
+    }
+
+    func playTooLateToCancelCase(_ testCase: [String: Any]) throws {
+        let name: String = try XCTUnwrap(testCase["name"] as? String)
+        let legEntries: [[String: Any]] = try XCTUnwrap(testCase["legs"] as? [[String: Any]], name)
+        var legs: [MultiDestinationDeployRunner.Leg] = []
+        for entry in legEntries {
+            let type: String = try XCTUnwrap(entry["type"] as? String, name)
+            var leg: MultiDestinationDeployRunner.Leg = MultiDestinationDeployRunner.Leg(
+                destination: CourseConfiguration.DeployDestination(type: type, path: type == "local_folder" ? "/sites" : "")
+            )
+            let state: String = try XCTUnwrap(entry["state"] as? String, name)
+            switch state {
+            case "uploading":
+                leg.runner.isRunning = true
+                leg.runner.receiveOutput("Uploading the built site\n")
+            case "websiteIsOut":
+                leg.runner.isRunning = true
+                leg.runner.receiveOutput("✅ Deploy complete.\nPLANTOIR_DEPLOY_REPLACED: {\"destination\":\"\(type)\"}\n")
+            case "deployed":
+                leg.runner.lastExitCode = 0
+                leg.isFinished = true
+                leg.succeeded = true
+            case "failed":
+                leg.runner.lastExitCode = 1
+                leg.isFinished = true
+            case "notReached":
+                break
+            default:
+                XCTFail("\(name): the contract names a leg state \(state), which this runner does not know")
+            }
+            legs.append(leg)
+        }
+        let current: Int = try XCTUnwrap(testCase["current"] as? Int, name) - 1
+        let made = deployPanel(legs: legs, current: current, settings: try freshSettings())
+        let cancelIsGrey: Bool = try XCTUnwrap(testCase["cancelIsGrey"] as? Bool, name)
+        XCTAssertEqual(made.panel.cancelIsGrey, cancelIsGrey, "\(name): Cancel is grey")
+        if cancelIsGrey {
+            XCTAssertTrue(made.panel.cancelIsShowing, "\(name): grey, not gone")
+            XCTAssertFalse(made.panel.cancelKeysAreLive, "\(name): the keys")
+            made.run.runner.cancel()
+            XCTAssertFalse(made.run.runner.wasCancelled, "\(name): there was nothing left to cancel")
+        }
+
+        // The press had come just before, and the run has ended by it.
+        let shown: ScriptRunner = made.run.runner.activeRunner
+        shown.wasCancelled = true
+        shown.wasStoppedByUser = true
+        shown.isRunning = false
+        shown.lastExitCode = 130
+        made.run.runner.legs[current].isFinished = true
+        if made.run.runner.legs[current].websiteHasGoneOut {
+            made.run.runner.legs[current].succeeded = true
+        }
+        made.run.runner.isRunning = false
+        let endsAs: String = try XCTUnwrap(testCase["aCancelJustBeforeEndsAs"] as? String, name)
+        XCTAssertEqual(made.panel.endedAsDone(exitCode: 130), endsAs == "Done", "\(name): ends as \(endsAs)")
+        XCTAssertEqual(made.panel.wasCancelledInTime, endsAs == "Cancelled", "\(name): ends as \(endsAs)")
+    }
+
+    /// An open "Stop the deploy?" closes, and Cancel greys, as the real panel
+    /// reads the last place's line: nothing is stopped.
+    func testTheOpenQuestionClosesAndCancelGreysOnceTheWebsiteIsOut() throws {
+        let leg: MultiDestinationDeployRunner.Leg = MultiDestinationDeployRunner.Leg(
+            destination: CourseConfiguration.DeployDestination(type: "cloudflare_pages", path: "")
+        )
+        leg.runner.milestones = TaskMilestones.deployToCloudflare
+        leg.runner.isRunning = true
+        let made = deployPanel(legs: [leg], current: 0, settings: try freshSettings())
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: made.panel)
+        defer {
+            screen.close()
+        }
+        screen.press("taskCancelButton")
+        screen.wait("the question opens") {
+            return screen.window.attachedSheet != nil
+        }
+        leg.runner.receiveOutput("✅ Deploy complete.\n" + UndoDeployStepTests.cloudflareLine + "\n")
+        screen.wait("the question closes by itself") {
+            return screen.window.attachedSheet == nil
+        }
+        screen.wait("Cancel is there, and grey") {
+            guard let button = StopQuestionsContractTests.cancelButton(in: screen.window) else {
+                return false
+            }
+            return !button.isEnabled
+        }
+        XCTAssertTrue(leg.runner.isRunning)
+        XCTAssertFalse(made.run.runner.wasCancelled)
+        XCTAssertFalse(leg.runner.wasCancelled)
+    }
+
+    /// The panel's visible Cancel, as AppKit has it.
+    static func cancelButton(in window: NSWindow) -> CancelKeyNSButton? {
+        var waiting: [NSView] = []
+        if let content = window.contentView {
+            waiting.append(content)
+        }
+        while !waiting.isEmpty {
+            let view: NSView = waiting.removeFirst()
+            if let button = view as? CancelKeyNSButton {
+                return button
+            }
+            waiting.append(contentsOf: view.subviews)
+        }
+        return nil
+    }
+
+    /// The website's address is drawn by the same rule as "Done".
+    func testTheAddressIsDrawnWhereverThePanelSaysDone() throws {
+        let source: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Console/TaskProgressView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("} else if endedAsDone(exitCode: exitCode) {\n                                Label(\"Done\""))
+        XCTAssertTrue(source.contains("} else if endedAsDone(exitCode: exitCode), let siteURL = runner.publishedSiteURL {"))
     }
 
     // MARK: - Tests: what a stopped deploy ends as

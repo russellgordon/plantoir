@@ -16314,7 +16314,10 @@ stop lands in does (since #1136, unless that one's website had already gone
 out: a web host's destination counts as deployed once its run has printed
 `PLANTOIR_DEPLOY_REPLACED:`, even when it was then cancelled,
 `UndoDeployRecord.WebsiteWentOut`; a folder is judged by its run's ending
-alone): the case is `shared-rules.json` → `stopQuestions` →
+alone; once every place has the new website Cancel and the console's Stop are
+grey, an open question closes, and a Cancel that landed just before ends as
+"Done", `EveryPlaceHasTheNewWebsite`, `stopQuestions.tooLateToCancel`, ruling
+350.3): the case is `shared-rules.json` → `stopQuestions` →
 `aStoppedDeploy`, added from here and played by both suites through their
 own runner's outcome and `MultiDestinationDeployRunner.Result` (the mac's
 `outcome` and `result`, changed the same way). The sentence for a stop

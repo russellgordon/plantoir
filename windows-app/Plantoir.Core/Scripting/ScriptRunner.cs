@@ -1288,6 +1288,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(line))
         {
             _deployReplacedLines.Add(line.Trim());
+            Notify(nameof(DeployReplacedLines));   // the website is out: the panel greys its Cancel (#1136)
             return;
         }
         // One dispatch for every machine line a build prints (#660): the

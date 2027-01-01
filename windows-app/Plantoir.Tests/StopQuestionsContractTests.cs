@@ -341,7 +341,7 @@ public sealed class StopQuestionsContractTests : IDisposable
     public void ThePanelDecidesEveryStopByOneUnderWayRule_AndTheConsolesStopAsksToo()
     {
         string panel = AppSource("Views", "TaskProgressView.xaml.cs");
-        Assert.Contains("private bool TaskIsUnderWay => MultiDestinationDeployRunner.ShownTaskIsUnderWay(_runner, _multiRunner);", panel);
+        Assert.Contains("private bool TaskIsUnderWay => !CancelIsGrey && MultiDestinationDeployRunner.ShownTaskIsUnderWay(_runner, _multiRunner);", panel);
         Assert.Contains("taskIsRunning: TaskIsUnderWay,", panel);
         Assert.Contains("if (asking.PressCancel(TaskIsUnderWay))", panel);
         Assert.Contains("if (TaskIsUnderWay) StopTheTask();", panel);
@@ -350,7 +350,7 @@ public sealed class StopQuestionsContractTests : IDisposable
         Assert.Contains("if (TaskIsUnderWay || _openStopQuestion is not { } stopQuestion) return;", panel);
         Assert.Equal(3, CountOf(panel, "TakeDownTheStopQuestionIfTheTaskEnded()"));
         Assert.DoesNotContain("!runner.IsUnderWay", panel);
-        Assert.Contains("RunningActionsRow.Visibility = TaskIsUnderWay ?", panel);
+        Assert.Contains("RunningActionsRow.Visibility = TaskIsUnderWay || showsAGreyCancel ?", panel);
         // Working or its outcome, by the same rule as Cancel's row (#1009's third review).
         Assert.Contains("if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _deployRun))\n        {\n            OutcomeIcon.Visibility = Visibility.Collapsed;", panel);
         Assert.DoesNotContain("if (_runner.IsUnderWay)", panel);
@@ -360,6 +360,117 @@ public sealed class StopQuestionsContractTests : IDisposable
         // The console's own Stop goes the way Cancel goes: it asks, it is swept, it reads "Cancelled".
         Assert.Contains("private void ConsoleStop_Click(object sender, RoutedEventArgs e) => _ = PressCancelAsync();", panel);
         Assert.DoesNotContain("Terminate()", panel);
+    }
+
+    // ---- too late to cancel (#1136, ruling 350.3) ----------------------------------
+
+    /// <summary>
+    /// <c>stopQuestions.tooLateToCancel</c>, as its <c>howToRunACase</c> says:
+    /// what the panel's Cancel is greyed by, and its "Done", is the run's own
+    /// <see cref="MultiDestinationDeployRunner.EveryPlaceHasTheNewWebsite"/>.
+    /// </summary>
+    [Fact]
+    public void EveryTooLateToCancelCaseHolds()
+    {
+        var cases = Contract["tooLateToCancel"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10, $"only {cases.Count} tooLateToCancel cases");
+        foreach (var c in cases)
+        {
+            string name = c!["name"]!.ToString();
+            var legs = new List<MultiDestinationDeployRunner.Leg>();
+            foreach (var entry in c["legs"]!.AsArray())
+            {
+                string type = entry!["type"]!.ToString();
+                var leg = new MultiDestinationDeployRunner.Leg(
+                    new CourseConfiguration.DeployDestination(type, type == "local_folder" ? @"C:\sites" : ""), null);
+                switch (entry["state"]!.ToString())
+                {
+                    case "uploading":
+                        leg.Runner.StageARunForTests(null);
+                        leg.Runner.ReceiveOutput("Uploading the built site\n");
+                        break;
+                    case "websiteIsOut":
+                        leg.Runner.StageARunForTests(null);
+                        leg.Runner.ReceiveOutput(WebsiteIsOut(type));
+                        break;
+                    case "deployed": leg.IsFinished = true; leg.Succeeded = true; break;
+                    case "failed": leg.IsFinished = true; break;
+                    case "notReached": break;
+                    case var other: throw new Xunit.Sdk.XunitException($"{name}: unknown leg state {other}");
+                }
+                legs.Add(leg);
+            }
+            int current = c["current"]!.GetValue<int>() - 1;
+            bool grey = c["cancelIsGrey"]!.GetValue<bool>();
+            var run = new MultiDestinationDeployRunner();
+            run.SetLegsForTests(legs, current, running: true, cancelled: false);
+            Assert.True(grey == run.EveryPlaceHasTheNewWebsite, $"{name}: Cancel is grey");
+            if (grey)
+            {
+                Assert.False(run.CanStillBeStopped, $"{name}: it could still be stopped");
+                run.Cancel();
+                Assert.False(run.WasCancelled, $"{name}: there was nothing left to cancel");
+            }
+
+            // The press had come just before, and the run has ended by it.
+            legs[current].IsFinished = true;
+            legs[current].Succeeded = legs[current].Succeeded || legs[current].WebsiteHasGoneOut;
+            run.SetLegsForTests(legs, current, running: false, cancelled: true);
+            bool done = c["aCancelJustBeforeEndsAs"]!.ToString() == "Done";
+            Assert.True(done == run.EveryPlaceHasTheNewWebsite, $"{name}: ends as {c["aCancelJustBeforeEndsAs"]}");
+            Assert.True(done == run.CurrentOutcome.AllSucceeded, $"{name}: every place deployed");
+        }
+    }
+
+    private static string WebsiteIsOut(string type) =>
+        "Deploy complete.\nPLANTOIR_DEPLOY_REPLACED: {\"destination\":\"" + type + "\"}\n";
+
+    /// <summary>The runner says so the moment it reads the line: the panel closes an open question by it.</summary>
+    [Fact]
+    public void TheRunnerSaysThatTheWebsiteIsOutAsItReadsTheLine()
+    {
+        var leg = new MultiDestinationDeployRunner.Leg(new CourseConfiguration.DeployDestination("cloudflare_pages", ""), null);
+        var run = new MultiDestinationDeployRunner();
+        run.SetLegsForTests([leg], 0, running: true, cancelled: false);
+        leg.Runner.StageARunForTests(null);
+        bool? everyPlaceHasIt = null;
+        leg.Runner.PropertyChanged += (_, changed) =>
+        {
+            if (changed.PropertyName == nameof(ScriptRunner.DeployReplacedLines)) everyPlaceHasIt = run.EveryPlaceHasTheNewWebsite;
+        };
+        leg.Runner.ReceiveOutput("Uploading the built site\n");
+        Assert.Null(everyPlaceHasIt);
+        leg.Runner.ReceiveOutput(WebsiteIsOut("cloudflare_pages"));
+        Assert.True(everyPlaceHasIt == true, "nothing said that the website is out");
+    }
+
+    /// <summary>The open question comes down at that moment.</summary>
+    [Fact]
+    public void AnOpenStopQuestionClosesOnceTheWebsiteIsOut()
+    {
+        string panel = AppSource("Views", "TaskProgressView.xaml.cs");
+        Assert.Contains("or nameof(ScriptRunner.DeployReplacedLines)\n            && ReferenceEquals(runner, _runner))\n            TakeDownTheStopQuestionIfTheTaskEnded();", panel);
+    }
+
+    /// <summary>Cancel, and the console's Stop, are greyed by that one rule.</summary>
+    [Fact]
+    public void CancelAndTheConsolesStopAreGreyOnceTheWebsiteIsOut()
+    {
+        string panel = AppSource("Views", "TaskProgressView.xaml.cs");
+        Assert.Contains("private bool CancelIsGrey => _deployRun is { EveryPlaceHasTheNewWebsite: true };", panel);
+        Assert.Contains("TaskCancelButton.IsEnabled = ConsoleStopButton.IsEnabled = !CancelIsGrey;", panel);
+    }
+
+    /// <summary>A Cancel that landed just before ends as "Done", with the address, for one place and for several.</summary>
+    [Fact]
+    public void ACancelThatCameTooLateIsDrawnAsDoneWithTheAddress()
+    {
+        string panel = AppSource("Views", "TaskProgressView.xaml.cs");
+        Assert.Contains("bool wasCancelledInTime = _runner.WasCancelled && !CancelIsGrey;", panel);
+        Assert.Contains("if (wasCancelledInTime || (multi.WasCancelled && !CancelIsGrey)) Outcome(\"Cancelled\"", panel);
+        Assert.Contains("if (wasCancelledInTime) Outcome(\"Cancelled\"", panel);
+        Assert.Contains("else if (endedAsDone) Outcome(\"Done\"", panel);
+        Assert.Contains("else if (endedAsDone && _runner.PublishedSiteUrl is { } url)", panel);
     }
 
     private static int CountOf(string text, string part)

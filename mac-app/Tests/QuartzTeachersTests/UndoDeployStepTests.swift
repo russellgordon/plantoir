@@ -304,6 +304,9 @@ final class UndoDeployStepTests: XCTestCase {
                     "the panel said how the deploy ended while Deploy was still greyed for it"
                 )
                 XCTAssertFalse(panel(for: run).runIsUnderWay, "nothing is left for Cancel to stop")
+                if lastLeg.succeeded {
+                    XCTAssertTrue(panel(for: run).cancelIsGrey, "every place has the new website")
+                }
             }
             await Task.yield()
         }
@@ -349,7 +352,7 @@ final class UndoDeployStepTests: XCTestCase {
         )
         XCTAssertTrue(panelSource.contains("if showsAsWorking {"))
         XCTAssertTrue(panelSource.contains("Text(milestoneLine(asOf: context.date))"))
-        XCTAssertTrue(panelSource.contains("if cancelIsShowing && runIsUnderWay {"))
+        XCTAssertTrue(panelSource.contains("if cancelIsShowing {"))
         let windowSource: String = try String(
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Section/SectionDetailView.swift"),
             encoding: .utf8

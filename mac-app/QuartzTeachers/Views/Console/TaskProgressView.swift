@@ -211,9 +211,37 @@ struct TaskProgressView: View {
         return runIsUnderWay
     }
 
-    /// Whether the Cancel button is showing.
+    /// Cancel is grey once every place a deploy goes to has the new website
+    /// (#1136, ruling 350.3, `stopQuestions.tooLateToCancel`).
+    var cancelIsGrey: Bool {
+        guard let deployRun else {
+            return false
+        }
+        return deployRun.runner.everyPlaceHasTheNewWebsite
+    }
+
+    /// Whether the task was cancelled before it had done its work. A Cancel
+    /// that landed when the website was already out everywhere stopped
+    /// nothing, and that deploy ends as any other does (#1136).
+    var wasCancelledInTime: Bool {
+        return runner.wasCancelled && !cancelIsGrey
+    }
+
+    /// The same for a run the teacher stopped; a Cancel marks both.
+    var wasStoppedInTime: Bool {
+        return runner.wasStoppedByUser && !cancelIsGrey
+    }
+
+    /// Whether the Cancel button is showing. Grey, it stays until the panel
+    /// says how the deploy ended.
     var cancelIsShowing: Bool {
-        if !canCancel || runner.wasCancelled {
+        if !canCancel {
+            return false
+        }
+        if cancelIsGrey {
+            return true
+        }
+        if !runIsUnderWay || runner.wasCancelled {
             return false
         }
         return !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
@@ -229,7 +257,7 @@ struct TaskProgressView: View {
         return TaskProgressView.cancelHoldsTheKeys(
             takesTheCancelKeys: takesTheCancelKeys,
             cancelIsShowing: cancelIsShowing,
-            runIsUnderWay: runIsUnderWay,
+            runIsUnderWay: runIsUnderWay && !cancelIsGrey,
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
         )
@@ -299,6 +327,16 @@ struct TaskProgressView: View {
         return runner.milestoneText(asOf: now, taskGoesOn: showsAsWorking)
     }
 
+    /// Whether a run that ended with `exitCode` is drawn as "Done". One that
+    /// was cancelled too late may have been ended by that Cancel, whatever
+    /// its exit code: its website is out.
+    func endedAsDone(exitCode: Int32) -> Bool {
+        if wasCancelledInTime || wasStoppedInTime {
+            return false
+        }
+        return exitCode == 0 || runner.wasCancelled
+    }
+
     /// The rule `cancelKeysAreLive` reads, on its own so a test can read
     /// every case of it without drawing the panel.
     static func cancelHoldsTheKeys(
@@ -327,7 +365,7 @@ struct TaskProgressView: View {
     /// task. (The fifth #988 review: reading `NSApp.currentEvent` here took
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
-        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
         asking.question = stopQuestion
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
@@ -345,9 +383,10 @@ struct TaskProgressView: View {
 
     /// Stops the task: what Cancel does for a preview, and what Stop Deploy
     /// does in its question. Once per run, and never for a run that
-    /// has already ended while the question was open.
+    /// has already ended, or got its website out everywhere, while the
+    /// question was open.
     func stopTheTask() {
-        if !runIsUnderWay {
+        if !runIsUnderWay || cancelIsGrey {
             return
         }
         if !cancelOnce.pressOnce(forRunStartedAt: runner.startedAt) {
@@ -432,8 +471,10 @@ struct TaskProgressView: View {
                             Spacer()
 
                             // Nothing is left to stop once the launcher has
-                            // ended, though the deploy has not (#1148).
-                            if cancelIsShowing && runIsUnderWay {
+                            // ended, though the deploy has not (#1148): gone
+                            // then, or grey where every place has the new
+                            // website (#1136).
+                            if cancelIsShowing {
                                 // The visible button holds Escape and
                                 // Command-Period itself (#988), and lets go
                                 // of them whenever something else has a use
@@ -443,6 +484,7 @@ struct TaskProgressView: View {
                                     title: "Cancel",
                                     accessibilityIdentifier: "taskCancelButton",
                                     holdsTheCancelKeys: cancelKeysAreLive,
+                                    isEnabled: !cancelIsGrey,
                                     action: {
                                         pressCancel()
                                     }
@@ -468,13 +510,13 @@ struct TaskProgressView: View {
                             Text(title)
                                 .font(.headline)
                             Spacer()
-                            if runner.wasCancelled {
+                            if wasCancelledInTime {
                                 // A state, not a problem (#994): the primary
                                 // label colour, readable everywhere (#1005).
                                 Label("Cancelled", systemImage: "xmark.circle.fill")
                                     .foregroundStyle(.primary)
                                     .accessibilityIdentifier("cancelledNotice")
-                            } else if runner.wasStoppedByUser {
+                            } else if wasStoppedInTime {
                                 Label("Stopped", systemImage: "stop.circle.fill")
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("stoppedNotice")
@@ -482,7 +524,7 @@ struct TaskProgressView: View {
                                 Label(ScriptRunner.closedForADeployOutcome, systemImage: "stop.circle.fill")
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("closedForADeployNotice")
-                            } else if exitCode == 0 {
+                            } else if endedAsDone(exitCode: exitCode) {
                                 Label("Done", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(StatusColour.finished.style)
                             } else {
@@ -490,7 +532,7 @@ struct TaskProgressView: View {
                             }
                         }
 
-                        if runner.wasCancelled {
+                        if wasCancelledInTime {
                             Text("\(title) was cancelled.")
                                 .foregroundStyle(.secondary)
                         }
@@ -534,7 +576,7 @@ struct TaskProgressView: View {
                             if let allLegs {
                                 DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
                             }
-                        } else if !runner.wasCancelled, exitCode == 0, let siteURL = runner.publishedSiteURL {
+                        } else if endedAsDone(exitCode: exitCode), let siteURL = runner.publishedSiteURL {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Your website is live.")
                                 Link(GitHubPagesAddress.shown(siteURL), destination: siteURL)
@@ -543,7 +585,7 @@ struct TaskProgressView: View {
                                     GitHubPagesTenMinuteNote()
                                 }
                             }
-                        } else if !runner.wasCancelled, exitCode == 0, let folderURL = runner.publishedFolderURL {
+                        } else if endedAsDone(exitCode: exitCode), let folderURL = runner.publishedFolderURL {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Your website was deployed to a folder — upload it to your web host whenever you're ready.")
                                 // No `fixedSize` on this note, on purpose —
@@ -604,7 +646,7 @@ struct TaskProgressView: View {
                     }
 
                     // The task is stopping itself; say so while it does.
-                    if runner.wasCancelled && runner.isRunning {
+                    if wasCancelledInTime && runner.isRunning {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
                             .foregroundStyle(.primary)
@@ -673,6 +715,12 @@ struct TaskProgressView: View {
             // A deploy that ends while its question is open has nothing
             // left to stop: the question goes.
             if !runIsUnderWay {
+                asking.taskEnded()
+            }
+        }
+        .onChange(of: cancelIsGrey) {
+            // The website is out everywhere: an open question goes (#1136).
+            if cancelIsGrey {
                 asking.taskEnded()
             }
         }

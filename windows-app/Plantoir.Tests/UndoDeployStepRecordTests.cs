@@ -820,8 +820,10 @@ public sealed class UndoDeployStepRecordTests : IDisposable
             {
                 if (cancelled || !line.Contains(lastLine, StringComparison.Ordinal)) return;
                 cancelled = true;
-                // Its turn comes once this line has been taken whole.
-                context.Post(_ => run.Cancel(), null);
+                // Its turn comes once this line has been taken whole. The
+                // leg's own cancel: a Cancel pressed just before the line was
+                // read. The run's refuses one that comes after (#1136).
+                context.Post(_ => { run.Legs[0].Runner.CancelByUser(); }, null);
             };
         };
         await RunOn(context, () => run.RunAsync(course!, 1, destinations, "0123456789abcdef0123456789abcdef", _folder, buildReason: null));
