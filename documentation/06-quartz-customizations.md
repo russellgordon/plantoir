@@ -954,6 +954,10 @@ before, now with `swap`, since the site may not carry them. The rendered row
 `handout words` holds the files back and looks for ink; the window's own print
 was looked at by hand on the PC.
 
+From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
+light words for white paper first, so the words came out a pale grey: the drawing
+is printed `print-color-adjust: exact` (#577).
+
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
 of the code font, left of its middle, in Chrome and WebKit, with the image's

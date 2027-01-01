@@ -2283,6 +2283,9 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
       await page.emulateMedia({ media: "print" })
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
       seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+      // What the styles say is not yet what is printed: a browser darkens light
+      // words for white paper unless told not to, and these are then inverted.
+      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll("code.mermaid svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await page.emulateMedia({ media: null })
@@ -2290,6 +2293,7 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
     if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
     if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
     if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
+    if (theme === "dark" && !seen.asDrawn) problems.push("printed from a dark page, a diagram's light words may be darkened before they are inverted, and come out pale")
   }
   await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
   await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
