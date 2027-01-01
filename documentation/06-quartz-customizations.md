@@ -329,7 +329,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-14 | **Mermaid label hyphenation off** | `quartz/styles/base.scss` (appended) | Quartz hyphenates body text, and it leaked into diagram labels — WebKit acts on it, Chromium ignores it, so the same flowchart read "Ca-reers" in a preview and correctly in Chrome. `.mermaid, .mermaid *` now set `hyphens: none`. |
 | C2-15 | **Mermaid waits for the code font** | `quartz/components/scripts/mermaid.inline.ts` | Mermaid sizes each box by measuring its label in the course's code font. It now calls `document.fonts.load()` for weights 400 and 700 and awaits `document.fonts.ready` before `mermaid.run()`, so boxes are never sized for a fallback face. |
 | C2-16 | **Pie chart viewBox re-fit** | `mermaid.inline.ts` | Mermaid centres a pie title on the pie, which the legend pushes leftward, and never widens the chart — the overflow fell outside the viewBox and was clipped. Every pie's viewBox is re-fitted from `getBBox()` after render, so a long title widens the chart instead of losing its first words. |
-| C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. |
+| C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. `patch_mermaid_two_looks`, after it, gives the other kinds of diagram colours from the same tints and keeps a light drawing for paper on a dark page (#1261, #1272; F4). |
 | C2-18 | **Right sidebar column sharing** | `base.scss` (appended) | On a much-linked page the backlinks crowded out the table of contents. The contents are capped at 50% of the column (only when they have a sibling), the backlinks take the rest, and both lists scroll. |
 | C2-19 | **The site's own fonts** (#566) | `quartz/components/Head.tsx`, `quartz/static/fonts/` | Quartz links Google's font stylesheet on every page. `patches/Head.tsx` links the site's own `static/fonts/fonts.css` instead, written on every build by `scripts/site_fonts.py` (05 → "A site serves its own fonts"). This replaced the patch that filtered system stacks out of Google's request (Google refused the whole request over one unknown family, HTTP 400, so NO fonts came, including the code font mermaid measures in); a section whose `theme.ts` still carries that filter is unharmed, since nothing calls it. The font VARIABLES in `theme.ts` are C2-31's. |
 | C2-20 | **mhchem enabled** | `quartz/plugins/transformers/latex.ts` | Adds `import "katex/contrib/mhchem"`, so `$\ce{CaCO3(s) <=> CaO(s) + CO2(g)}$` renders. KaTeX runs at build time here, and the `katex` package Quartz already installs ships the extension, so this downloads nothing. |
@@ -676,6 +676,7 @@ on its next preview:
 | `components/scripts/pictureEnlarger.inline.ts`, `components/styles/pictureEnlarger.scss` | Not print: a picture shown smaller than it is opens larger, over the page (#1060, U). Ride on `PlantoirMetaLine` the same way. |
 | `plugins/transformers/plantoirPictureSizes.ts` | Not print: writes each local picture's real `width` and `height` and the marker `data-pl-sized` at the html stage, straight after `PlantoirTasks` (#612, N). Exported by the transformers index and wired into `quartz.config.ts` by `wire_quartz_additions`. |
 | `plugins/transformers/pictureSizes.js` | Not print: the dependency-free reader of a picture's own size and the attribute rule (#612, N). Plain JS so `scripts/check_picture_sizes_against_the_site.py` imports the same file in Node and holds it to Pillow. |
+| `components/scripts/diagramLooks.ts` | A Mermaid diagram's light and dark colours, its light drawing for paper, and what is put right in each drawing (#1261, #1272; F4). Imported by `mermaid.inline.ts` as the build patches it, and by `print.inline.ts` |
 | `components/styles/print.scss` | On-screen button styles, ⌘P rules under `@media print { html.plantoir-printable … }`, and handout rules under `html.plantoir-print-frame`. No bare `@page` anywhere (review B2: it cannot be scoped). |
 
 Two marker edits wire them in (`wire_quartz_additions`, idempotent, ALWAYS):
@@ -924,10 +925,9 @@ landscape in every browser — measured with Chrome's printer asked for
 landscape: 792 × 612 now, 612 × 792 before (the page's `size: letter` won).
 Not restructured: no numbered items or lettered parts, which the handout
 builds from a copy. A dark page prints light, since #1261 on EVERY page
-(`print.inline.ts` → `darkPageForPaper`); Mermaid diagrams already drawn
-dark cannot be redrawn between `beforeprint` and the print, so they keep the
-dark colours they were drawn with and are inverted as a whole (review S5).
-Measured: flipping only the page's colours left light words on light shapes.
+(`print.inline.ts` → `darkPageForPaper`), on white, also when the browser is told
+to print backgrounds. Ruling 380: whatever the screen shows, the paper is the light
+look.
 
 **A print is not a change of the computer's look (#1261, #577).** On a computer in
 dark mode a browser says `prefers-color-scheme` is light while it prints and dark
@@ -936,24 +936,58 @@ again afterwards: Safari before `afterprint`, Chrome and Edge after it. Quartz's
 switched to light was dark, and dark was kept as the visitor's choice; and the first
 word drew every diagram again IN the print. There Chrome and Edge measure words at
 the screen's zoom and lay them out without it, so at 125% or 200% the words were cut
-off ("Read the q"), and a dark page's diagram, drawn light and then inverted, came
-out black. `build_site._wire_print_theme` makes that script answer nothing between
+off ("Read the q"). `build_site._wire_print_theme` makes that script answer nothing between
 `beforeprint` and `afterprint`, nor when the computer is as it was all along. So no
 diagram is ever drawn again during a print. One first drawn in the middle of it, on a
-slow line, is drawn light and so not inverted, and is drawn again for the dark page
-at `afterprint`. `window.print()` from a script showed none of
+slow line, is drawn light, and is drawn again for the dark page at `afterprint`. `window.print()` from a script showed none of
 this in Edge: try the real keys, or headless Chrome's `Page.printToPDF` with
 `--force-dark-mode --force-device-scale-factor=2`. Row `print theme`.
 
-**Inverted, not drawn light, and its words given an edge.** Inverting keeps two
-colours as far apart as they were, and Mermaid's dark drawing has words that cannot
-be told from what is behind them: in a box the teacher coloured, a journey, a Git
-branch, a finished bar of a Gantt chart, an entity-relationship line. Drawing it
-light for the paper would need a second drawing kept ready of every diagram on a dark
-page, and is no better: the light drawing loses other words (a timeline's second
-section, most of a mind map). So on paper from a dark page every word of a diagram is
-black with a white edge, which reads on any colour, with nothing measured. Row
-`diagram words from dark` reads the picture of one diagram of each kind.
+**A dark page has each diagram's light drawing ready (#1261, ruling 380).** A diagram
+cannot be drawn again as a print begins: Mermaid works a little at a time, and its
+words are measured wrongly then (above). So on a dark page
+`build_site.patch_mermaid_two_looks` has each drawn twice as the page opens, by an
+in-site link too, and when the look is changed: light first, moved beside the
+diagram as `code.plantoir-diagram-for-paper`, then dark (`diagramLooks.ts`). Light first, so that a diagram to
+be seen always has its paper ready. The print styles show the one and hide the
+other; `display: none` keeps the spare one from the screen, a screen reader, the
+Tab key and a search of the page, and the dark one from a PDF's tags. A light page draws once.
+
+| | Light page | Dark page |
+|---|---|---|
+| 20 diagrams, drawn in | 234 ms | 333 ms |
+| The same, processor slowed 6 times | 1785 ms | 2655 ms |
+| One flowchart and the like, drawn in | 27 ms | 37 ms |
+
+Headless Chrome on the Mac, the middle of five. Nothing more is downloaded.
+
+- **The light colours** are read from the site's stylesheet (`lookColour`), so the
+  page is not turned light for an instant to ask for them.
+- **Each drawing has names of its own.** Mermaid names a drawing by the clock, and two
+  drawn within a thousandth of a second had one name: one was put inside the other
+  (seen on a dark page with 20). It counts now. And names within a drawing, an
+  arrowhead's for one, are made its own (`ownNames`): a sequence diagram had taken a
+  timeline's smaller ones, on a light page too.
+- **Links** change colour over a moment, and Safari printed them in the dark page's:
+  nothing changes slowly while `plantoir-printing-from-dark` is on.
+- **Words keep their colour** (`print-color-adjust: exact`): a browser darkens light
+  ones for white paper, and lost those on a box the teacher made dark.
+- **Rejected:** inverting the dark drawing (colours far from the light page's, and no
+  word is easier to read than it was), and words with a white edge: withdrawn by
+  ruling 380.
+
+Rows `print theme`, `diagrams on paper` (the paper from a dark page against a light
+page's).
+
+**Every kind of diagram can be read, light and dark (#1272).** Quartz gives Mermaid a
+few colours and Mermaid works out the rest from the accents: dark words on dark shapes
+in a timeline, a mind map, a Git graph, a journey, a Gantt chart. `everyKindsColours`
+names them all, from the pie's tints (C2) brought nearer the page's colour until the
+page's words are 7 to 1 from them. Two more causes: the site's own colour for `text`, `tspan` and
+`p` overrode the diagram's (`print.scss` gives it back; a C4 box's words in
+`finishDrawings`), and a box the teacher coloured without a colour for its words had
+the page's (black or white now, when the page's cannot be read). Row `diagram words`
+reads a picture of 19 kinds in both looks.
 
 **Safari limit, measured:** Safari lays a printed page out at the WINDOW's
 width (`innerWidth` 1512 while printing from a 1512 px window) and shrinks it
@@ -998,17 +1032,10 @@ there, but lines are of other lengths, so a page may end at another word.
 The rendered rows `handout words` (by its address) and `handout words by link`
 check when the files are asked for, hold them back and look for ink; the window's own print was looked at by hand on the PC.
 
-From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
-light words for white paper first, so the words came out a pale grey, and those on
-a flowchart's arrows grey on black: the drawing is printed
-`print-color-adjust: exact`, with the `-webkit-` name older Chromes know (#577).
-
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
 of the code font, left of its middle, in Chrome and WebKit, with the image's
-fonts or any others. They now keep the type they were measured in; under ⌘P
-from a dark page their black was turned to white on light boxes, so they are
-white there, with a black edge, before they are inverted (#1261). The rendered check's rows `handout diagram` (⌘P) and `print` (the
+fonts or any others. They now keep the type they were measured in. The rendered check's rows `handout diagram` (⌘P) and `print` (the
 handout) measure them.
 
 Quartz draws an `<hr>` under every article, above the footer. ⌘P on a printable
@@ -5339,8 +5366,7 @@ diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
 page and a dark one), print theme (#1261: a print leaves a
-page's light or dark look as it was), diagram words from dark (#1261: one diagram of
-each kind, every word readable on paper), handout words (#577: the faces of a printable page are there
+page's light or dark look as it was), diagram words (#1272: one diagram of each kind, every word readable in both looks), diagrams on paper (#1261: the same from a dark page as from a light one), handout words (#577: the faces of a printable page are there
 as a print begins, and every word has ink before they come), handout words by link
 (the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a

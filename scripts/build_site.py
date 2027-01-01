@@ -7595,6 +7595,114 @@ def patch_mermaid_pie_title_fit(mermaid_ts_path: Path):
         print(f"⚠️ Error patching mermaid pie title fit: {e}")
 
 
+# Each place in mermaid.inline.ts patch_mermaid_two_looks edits, as the three
+# patches above leave it, and what it becomes.
+MERMAID_TWO_LOOKS_MARKER = "PLANTOIR-MERMAID-TWO-LOOKS"
+_MERMAID_TWO_LOOKS_EDITS = (
+    (_MERMAID_ESCAPE_IMPORT, _MERMAID_ESCAPE_IMPORT + """// PLANTOIR-MERMAID-TWO-LOOKS (#1261, #1272)
+import {
+  DRAWING,
+  everyKindsColours,
+  finishDrawings,
+  keepForPaper,
+  lookColour,
+  takeFromPaper,
+} from "./diagramLooks"
+import type { Look } from "./diagramLooks"
+"""),
+    ("  async function renderMermaid() {\n", "  async function drawIn(look: Look, nodes: HTMLElement[]) {\n"),
+    ("window.getComputedStyle(document.documentElement).getPropertyValue(key)", "lookColour(key, look)"),
+    ('const darkMode = document.documentElement.getAttribute("saved-theme") === "dark"', 'const darkMode = look === "dark"'),
+    ("        ...pieSliceColours,\n", "        ...everyKindsColours(computedStyleMap, sliceColours),\n        ...pieSliceColours,\n"),
+    # Mermaid names a drawing by the clock, a thousandth of a second apart at
+    # best: two drawn sooner had one name, and one was put inside the other.
+    ("      startOnLoad: false,\n", """      startOnLoad: false,
+      deterministicIds: true,
+      deterministicIDSeed: " ".repeat(drawings),
+"""),
+    ("    await mermaid.run({ nodes })\n", "    drawings += nodes.length\n    await mermaid.run({ nodes })\n"),
+    ('document.addEventListener("nav", async () => {\n', """// How many have been drawn since the site was opened. Mermaid counts on from the
+// length of its seed.
+let drawings = 1
+document.addEventListener("nav", async () => {
+"""),
+    ("""  await renderMermaid()
+  document.addEventListener("themechange", renderMermaid)
+  window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
+""", """  // One after another, each in the look the page had when it was asked for. A
+  // diagram asked for again meanwhile is left to the later one.
+  const asked: WeakMap<HTMLElement, number> = new WeakMap()
+  let times = 0
+  let turn: Promise<void> = Promise.resolve()
+  function drawDiagrams(wanted: HTMLElement[]): Promise<void> {
+    const look: Look = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
+    times += 1
+    const mine = times
+    for (const node of wanted) {
+      asked.set(node, mine)
+      node.setAttribute(DRAWING, "")
+      takeFromPaper(node)
+    }
+    const drawn = turn.then(async () => {
+      const still = wanted.filter((node) => asked.get(node) === mine)
+      if (still.length === 0) return
+      try {
+        if (look === "dark") {
+          // A diagram that cannot be drawn says so again below.
+          await drawIn("light", still).catch(() => {})
+          finishDrawings(still)
+          keepForPaper(still)
+        }
+        await drawIn(look, still)
+      } finally {
+        finishDrawings(still)
+        for (const node of still) {
+          if (asked.get(node) === mine) node.removeAttribute(DRAWING)
+        }
+      }
+    })
+    turn = drawn.catch(() => {})
+    return drawn
+  }
+  const renderMermaid = () => drawDiagrams(Array.from(nodes))
+  // For a quiz's explanation, drawn again as it is shown (quiz.inline.ts).
+  ;(window as any).plantoirDrawDiagrams = drawDiagrams
+  window.addCleanup(() => delete (window as any).plantoirDrawDiagrams)
+
+  await renderMermaid()
+  document.addEventListener("themechange", renderMermaid)
+  window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
+"""),
+)
+
+
+def patch_mermaid_two_looks(mermaid_ts_path: Path):
+    """
+    Draw each diagram so that its words can be read in the light look and in
+    the dark (#1272), and on a dark page keep a light drawing of it ready for
+    paper (#1261, ruling 380). What it calls is in diagramLooks.ts.
+
+    After the three patches above, whose lines it edits. Idempotent; all of
+    its edits or none.
+    """
+    if not mermaid_ts_path.exists():
+        print(f"⚠️ mermaid.inline.ts not found at {mermaid_ts_path}")
+        return
+    try:
+        text = mermaid_ts_path.read_text(encoding="utf-8")
+        if MERMAID_TWO_LOOKS_MARKER in text:
+            return
+        for old, _ in _MERMAID_TWO_LOOKS_EDITS:
+            if text.count(old) != 1:
+                print("⚠️ Could not give diagrams their light and dark looks: the site's diagram script has changed shape.")
+                return
+        for old, new in _MERMAID_TWO_LOOKS_EDITS:
+            text = text.replace(old, new)
+        mermaid_ts_path.write_text(text, encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        print(f"⚠️ Could not give diagrams their light and dark looks: {error}")
+
+
 # The five steps of the map, each as (fill, label). CHOSEN BY MEASUREMENT,
 # not by eye: two shades that look obviously different in a list of
 # swatches can be nearly the same colour in fact, which is how a deep red
@@ -12997,6 +13105,7 @@ def build_section_site(
     patch_mermaid_font_wait(mermaid_ts)
     patch_mermaid_pie_title_fit(mermaid_ts)
     patch_mermaid_pie_colours(mermaid_ts)
+    patch_mermaid_two_looks(mermaid_ts)
 
     # Patch Explorer expansion behaviour (idempotent)
     explorer_tsx = output_dir / "quartz" / "components" / "Explorer.tsx"

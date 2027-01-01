@@ -66,7 +66,7 @@ import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
 import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
-import { furthestApart, hasInk, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
+import { hasInk, inkFromBehind, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { answersFrom, pathAsked } from "./lib/site_path.mjs"
@@ -2215,7 +2215,7 @@ const DIAGRAM_WORDS = `((doc) => {
   const offMiddle = []
   let words = 0
   let contrast = Infinity
-  for (const node of doc.querySelectorAll("code.mermaid svg g.node")) {
+  for (const node of doc.querySelectorAll(":is(code.mermaid, .plantoir-diagram-for-paper) svg g.node")) {
     const shape = node.querySelector("rect, polygon")
     const label = node.querySelector("foreignObject p")
     if (!shape || !label || shape.getBoundingClientRect().width === 0) continue
@@ -2271,7 +2271,7 @@ const PRINT_PROBE = `(() => {
 })()`
 
 // The browser's own Print on a printable page (#1252), from a light page and
-// from a dark one, whose diagram is turned to light as it prints.
+// from a dark one, which prints the light drawing kept beside the dark one (#1261).
 ROW_CHECKS["handout diagram"] = async ({ page }) => {
   const problems = []
   for (const theme of ["light", "dark"]) {
@@ -2284,8 +2284,8 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
       seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
       // What the styles say is not yet what is printed: a browser darkens light
-      // words for white paper unless told not to, and these are then inverted.
-      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll("code.mermaid svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
+      // words for white paper unless told not to, also those on a dark box.
+      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll(":is(code.mermaid, .plantoir-diagram-for-paper) svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await page.emulateMedia({ media: null })
@@ -2293,7 +2293,7 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
     if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
     if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
     if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
-    if (theme === "dark" && !seen.asDrawn) problems.push("printed from a dark page, a diagram's light words may be darkened before they are inverted, and come out pale")
+    if (!seen.asDrawn) problems.push(`printed from a ${theme} page, a diagram's light words may be darkened, and lost on a dark box`)
   }
   await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
   await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
@@ -2318,7 +2318,14 @@ async function theComputerSays(page, look, media) {
 const LOOK = () => ({ shown: document.documentElement.getAttribute("saved-theme"), kept: localStorage.getItem("theme"), turned: window.__plantoirRenderedTurned })
 ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
   const problems = []
-  const drawn = () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0
+  const drawn = () => document.querySelectorAll("article code.mermaid:not([data-plantoir-drawing]) > svg g.node").length > 0
+  // The colour of a diagram's first box where it is to be seen, and how many
+  // drawings of that one diagram are; and the colour of a link of the page.
+  const seen = () => {
+    const shown = Array.from(document.querySelectorAll("article pre:has(> code.mermaid)")[0].querySelectorAll(":scope > code > svg")).filter((svg) => svg.getBoundingClientRect().width > 0)
+    return { drawings: shown.length, box: shown.length === 0 ? "" : getComputedStyle(shown[0].querySelector("g.node rect")).fill, link: getComputedStyle(document.querySelector("footer a, .breadcrumb-container a")).color }
+  }
+  const light = {}
   const open = async (name, chosen) => {
     await untilTheIndexHasArrived(page, record)
     await page.evaluate((theme) => (theme === null ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme)), chosen)
@@ -2336,7 +2343,14 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
       await open(name, chosen)
       const was = await page.evaluate(LOOK)
       if (was.shown !== (chosen ?? "dark")) return { fail: `${what}: it opened ${was.shown}, so the row would prove nothing` }
-      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      const onScreen = await page.evaluate(seen)
+      if (chosen === "light") light[name] = onScreen
+      else if (onScreen.box === light[name].box) return { fail: `${what}: its diagram is drawn light, so the row would prove nothing` }
+      if (onScreen.drawings !== 1) problems.push(`${what}: ${onScreen.drawings} drawings of one diagram on the screen`)
+      const linkAtOnce = await page.evaluate(() => {
+        window.dispatchEvent(new Event("beforeprint"))
+        return getComputedStyle(document.querySelector("footer a, .breadcrumb-container a")).color
+      })
       await theComputerSays(page, "light", "print")
       const paper = await page.evaluate(LOOK)
       if (paper.shown !== "light") problems.push(`${what}: it prints ${paper.shown}`)
@@ -2344,9 +2358,11 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
       else {
         const words = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
         if (words.words === 0 || words.contrast < 4.5) problems.push(`${what}: a diagram's words are only ${words.contrast} to 1 from their box`)
-        const filter = await page.evaluate(() => getComputedStyle(document.querySelector("article code.mermaid > svg")).filter)
-        if ((filter !== "none") !== (was.shown === "dark")) problems.push(`${what}: a diagram drawn ${was.shown} is ${filter === "none" ? "not " : ""}turned for the paper`)
+        const onPaper = await page.evaluate(seen)
+        if (onPaper.drawings !== 1) problems.push(`${what}: ${onPaper.drawings} drawings of one diagram on paper`)
+        if (onPaper.box !== light[name].box) problems.push(`${what}: its diagram's boxes are ${onPaper.box} on paper, not the light page's ${light[name].box}`)
       }
+      if (linkAtOnce !== light[name].link) problems.push(`${what}: a link is still ${linkAtOnce} as it prints, not the light page's ${light[name].link}`)
       if (told === "after") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await theComputerSays(page, "dark", null)
       if (told === "before") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
@@ -2354,8 +2370,8 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
       if (now.shown !== was.shown) problems.push(`${what}: it is ${now.shown} after the print`)
       if (now.kept !== was.kept) problems.push(`${what}: ${now.kept} is kept as the visitor's choice after the print`)
     }
-    // A diagram first drawn in the middle of a print: drawn light, so not turned,
-    // and drawn again for the dark page afterwards.
+    // A diagram first drawn in the middle of a print: drawn light, and drawn again
+    // for the dark page afterwards.
     await open("Diagrams", "dark")
     const box = () => getComputedStyle(document.querySelector("article code.mermaid > svg g.node rect")).fill
     const dark = await page.evaluate(box)
@@ -2371,8 +2387,6 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
       release()
       if (!(await waitInPage(page, drawn, 30000))) return { fail: "no diagram drawn in the middle of a print, so the row would prove nothing" }
       if ((await page.evaluate(box)) === dark) problems.push("a diagram first drawn in the middle of a print is drawn dark")
-      await theComputerSays(page, "dark", "print")
-      if ((await page.evaluate(() => getComputedStyle(document.querySelector("article code.mermaid > svg")).filter)) !== "none") problems.push("a diagram first drawn in the middle of a print, light, is turned dark")
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await theComputerSays(page, "dark", null)
       const again = (wanted) => { const shape = document.querySelector("article code.mermaid > svg g.node rect"); return shape !== null && getComputedStyle(shape).fill === wanted }
@@ -2396,47 +2410,115 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
   return { ok: "on a dark computer a page prints light without drawing its diagram again, and is afterwards as the visitor left it; the computer's own change is still followed" }
 }
 
-// Every kind of diagram, from a dark page to paper (#1261): the picture is read,
-// since what is behind a word is a shape of its own, drawn anywhere before it.
-ROW_CHECKS["diagram words from dark"] = async ({ page }) => {
-  const drawn = () => Array.from(document.querySelectorAll("article code.mermaid")).every((diagram) => diagram.querySelector(":scope > svg") !== null)
-  if (!(await waitInPage(page, drawn, 30000))) return { fail: "not every diagram is drawn" }
-  await page.evaluate(() => { for (const old of document.querySelectorAll("article code.mermaid > svg")) old.setAttribute("data-drawn-before", "") })
-  await theComputerSays(page, "dark", null)
-  let words
-  let picture
-  try {
-    if (!(await waitInPage(page, () => document.querySelector("article svg[data-drawn-before]") === null, 30000)) || !(await waitInPage(page, drawn, 30000))) return { fail: "not every diagram is drawn for a dark page" }
-    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
-    await theComputerSays(page, "light", "print")
-    words = await page.evaluate(() => {
-      const found = []
-      for (const diagram of document.querySelectorAll("article code.mermaid > svg")) {
-        const walker = document.createTreeWalker(diagram, NodeFilter.SHOW_TEXT)
-        while (walker.nextNode()) {
-          const node = walker.currentNode
-          if (node.textContent.trim() === "" || node.parentElement.closest("style, title, desc, defs")) continue
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          const box = range.getBoundingClientRect()
-          if (box.width < 1 || box.height < 1) continue
-          found.push({ kind: diagram.getAttribute("aria-roledescription"), text: node.textContent.trim(), left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
-        }
+// Every kind of diagram, in both looks and on paper (#1261, #1272). What is behind
+// a word is a shape of its own, drawn anywhere before it, so pictures are read: the
+// page, and the page again without the diagrams' words.
+const EVERY_DRAWN = () => {
+  const diagrams = Array.from(document.querySelectorAll("article code.mermaid"))
+  return diagrams.length > 0 && diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute("data-plantoir-drawing"))
+}
+const DIAGRAM_PICTURE = { fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }
+async function wordsOfDiagrams(page) {
+  const words = await page.evaluate(() => {
+    const found = []
+    for (const drawing of document.querySelectorAll("article pre:has(> code.mermaid) > code > svg")) {
+      const walker = document.createTreeWalker(drawing, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        if (node.textContent.trim() === "" || node.parentElement.closest("style, title, desc, defs")) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const box = range.getBoundingClientRect()
+        if (box.width < 1 || box.height < 1) continue
+        found.push({ kind: drawing.getAttribute("aria-roledescription"), text: node.textContent.trim(), left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
       }
-      return found
-    })
-    picture = readPng(await page.screenshot({ fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }))
+    }
+    return found
+  })
+  const picture = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  await page.evaluate(() => {
+    const away = document.createElement("style")
+    away.id = "plantoir-rendered-no-words"
+    away.textContent = "article pre > code svg :is(text, tspan, foreignObject *) { visibility: hidden !important }"
+    document.head.append(away)
+  })
+  const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  await page.evaluate(() => document.getElementById("plantoir-rendered-no-words").remove())
+  const kinds = new Set(words.map((one) => one.kind)).size
+  const unread = words.map((one) => ({ ...one, apart: inkFromBehind(picture, without, one) })).filter((one) => one.apart < 4.5)
+  const said = unread.map((one) => `${one.kind} "${one.text}" ${one.apart.toFixed(1)}`).join(", ")
+  return { words: words.length, kinds, unread: unread.length, said, picture }
+}
+
+ROW_CHECKS["diagram words"] = async ({ page }) => {
+  const problems = []
+  let seen
+  try {
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      seen = await wordsOfDiagrams(page)
+      if (seen.kinds < 18) return { fail: `words in only ${seen.kinds} kinds of diagram on a ${look} page, so the row would prove nothing` }
+      if (seen.unread > 0) problems.push(`on a ${look} page ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
+      // A name two drawings share: one takes the other's arrowheads.
+      const shared = await page.evaluate(() => {
+        const first = new Map()
+        const twice = new Set()
+        for (const drawing of document.querySelectorAll("article pre:has(> code.mermaid) > code > svg")) {
+          for (const named of [drawing, ...drawing.querySelectorAll("[id]")]) {
+            if (first.has(named.id) && first.get(named.id) !== drawing) twice.add(named.id)
+            first.set(named.id, drawing)
+          }
+        }
+        return [...twice]
+      })
+      if (shared.length > 0) problems.push(`on a ${look} page two drawings share the name ${shared.slice(0, 3).join(", ")}`)
+    }
+  } finally {
+    await theComputerSays(page, "light", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
+}
+
+ROW_CHECKS["diagrams on paper"] = async ({ page }) => {
+  const problems = []
+  const papers = []
+  let seen
+  try {
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      await theComputerSays(page, "light", "print")
+      seen = await wordsOfDiagrams(page)
+      papers.push(seen.picture)
+      if (seen.kinds < 18) problems.push(`words in only ${seen.kinds} kinds of diagram on paper from a ${look} page`)
+      if (seen.unread > 0) problems.push(`on paper from a ${look} page ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
+      const corner = Array.from(seen.picture.pixels.slice(0, 3)).join(", ")
+      if (corner !== "255, 255, 255") problems.push(`the paper from a ${look} page is ${corner}, not white`)
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await theComputerSays(page, look, null)
+    }
   } finally {
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
-    await theComputerSays(page, "dark", null)
     await theComputerSays(page, "light", null)
-    await waitInPage(page, drawn, 30000)
+    await waitInPage(page, EVERY_DRAWN, 30000)
   }
-  const kinds = new Set(words.map((one) => one.kind))
-  if (kinds.size < 18) return { fail: `words in only ${kinds.size} kinds of diagram, so the row would prove nothing` }
-  const unread = words.map((one) => ({ ...one, apart: furthestApart(picture, one) })).filter((one) => one.apart < 4.5)
-  if (unread.length > 0) return { fail: `${unread.length} of ${words.length} words of a diagram cannot be read on paper: ${unread.map((one) => `${one.kind} "${one.text}" ${one.apart.toFixed(1)}`).join(", ")}` }
-  return { ok: `from a dark page, all ${words.length} words of ${kinds.size} kinds of diagram can be read on paper` }
+  const [light, dark] = papers
+  if (light.width !== dark.width || light.height !== dark.height) problems.push(`the paper from a dark page is ${dark.width} by ${dark.height}, from a light one ${light.width} by ${light.height}`)
+  else {
+    // WebKit sets a hairline a part of a dot aside now and then: 24 dots at most, and
+    // one word is more than 200.
+    let other = 0
+    for (let at = 0; at < light.pixels.length; at += light.channels) if ([0, 1, 2].some((part) => Math.abs(light.pixels[at + part] - dark.pixels[at + part]) > 48)) other += 1
+    if (other > 100) problems.push(`the paper from a dark page is not the light page's: ${other} dots are another colour`)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `from a dark page the same white paper as from a light one, and all ${seen.words} words of ${seen.kinds} kinds of diagram can be read on it` }
 }
 
 // What a printable page is set in on paper, by the browser's own Print (#577).

@@ -86,21 +86,22 @@ export function hasInk({ width, height, channels, pixels }, part) {
   return false
 }
 
-// How far apart the lightest and the darkest pixel of a part are, as the
-// contrast of two colours is counted: 1 is none, 21 is black on white.
-export function furthestApart({ width, height, channels, pixels }, part) {
+// How far a word's ink is from what is right behind it, as the contrast of two
+// colours is counted: 1 is none, 21 is black on white. Two pictures of one view,
+// the words in the first and not in the second.
+export function inkFromBehind(withWords, without, part) {
   const linear = (value) => (value <= 10.31 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4)
-  let darkest = 1
-  let lightest = 0
+  const light = ({ pixels }, here) => 0.2126 * linear(pixels[here]) + 0.7152 * linear(pixels[here + 1]) + 0.0722 * linear(pixels[here + 2])
+  const { width, height, channels } = withWords
+  let most = 1
   for (let y = Math.max(0, Math.floor(part.top)); y < Math.min(height, Math.ceil(part.bottom)); y += 1) {
     for (let x = Math.max(0, Math.floor(part.left)); x < Math.min(width, Math.ceil(part.right)); x += 1) {
-      const here = (y * width + x) * channels
-      const light = 0.2126 * linear(pixels[here]) + 0.7152 * linear(pixels[here + 1]) + 0.0722 * linear(pixels[here + 2])
-      darkest = Math.min(darkest, light)
-      lightest = Math.max(lightest, light)
+      const one = light(withWords, (y * width + x) * channels)
+      const two = light(without, (y * width + x) * channels)
+      most = Math.max(most, (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05))
     }
   }
-  return lightest < darkest ? 1 : (lightest + 0.05) / (darkest + 0.05)
+  return most
 }
 
 // The model in a screenshot of its canvas: how wide and tall it is, and how
