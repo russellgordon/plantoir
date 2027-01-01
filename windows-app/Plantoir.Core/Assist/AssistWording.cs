@@ -823,6 +823,21 @@ public static partial class AssistWording
     public static string ReDatingOntoTheDatesOnFile(string course, string section) =>
         $"{course} Section {section}: re-dating onto the class dates on file.";
 
+    /// <summary>The same line when a timetable came with the call (ruling 350.4).</summary>
+    public static string ReDatingOntoTheNewTimetable(string course, string section) =>
+        $"{course} Section {section}: re-dating onto the dates in the new timetable.";
+
+    /// <summary>What becomes of the dates on file when a timetable came with the call.</summary>
+    public const string ReDatingReplacesTheDatesOnFile = "They would replace the class dates on file.";
+
+    /// <summary>What "undo that" does not bring back after that re-date.</summary>
+    public const string ReDatingUndoLeavesTheDatesOnFile =
+        "“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…";
+
+    /// <summary>The same when the section also rolls over to a new website, which "undo that" takes back first.</summary>
+    public const string ReDatingUndoTwiceLeavesTheDatesOnFile =
+        "“Undo that”, said twice, would put the website and the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…";
+
     public static string TheNextWouldFallOn(string day, string dayName) =>
         $"The next class would fall on {day} ({dayName}).";
 

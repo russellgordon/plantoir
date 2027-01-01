@@ -1578,7 +1578,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 if (!isRollover || !WouldStartANewWebsite(website))
                     return Proposing(plan.Describe(), plan.Describe(noun: found.Configuration.ClassNoun));
                 string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord) ?? AssistWording.RollOverPlanWouldAlsoStartANewWebsite);
-                return Proposing(plan.Describe() + after, plan.Describe(noun: found.Configuration.ClassNoun) + after);
+                return Proposing(plan.Describe(startsANewWebsite: true) + after,
+                                 plan.Describe(noun: found.Configuration.ClassNoun, startsANewWebsite: true) + after);
             }
 
             if (plan.ChangesNothing && isRollover && workspace.SpeaksFromTheMenu)

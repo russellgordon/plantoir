@@ -339,6 +339,7 @@ enum SectionReDatePlanner {
             leftBy: daysGiven, graph: graph, classes: everyClass, in: course
         )
         if brought.timetable != nil {
+            plan.bringsATimetable = true
             plan.datesToWriteDown = SectionTimetableStore.datesBroughtWithACall(
                 SectionReDatePlanner.classDays(of: timetable), source: "block \(timetable.block)",
                 forSection: sectionNumber, in: course, today: brought.today
@@ -596,6 +597,10 @@ struct SectionReDatePlan {
     /// said by `roll_over_section`, never in the sheets.
     var worthLookingAt: [String] = []
 
+    /// Whether the plan goes by a timetable that came with the call, in place
+    /// of the dates on file.
+    var bringsATimetable: Bool = false
+
     /// The dates that came with the call, to be written down with the pages;
     /// nil when the plan goes by the dates on file.
     var datesToWriteDown: RememberTimetablePlan? = nil
@@ -616,11 +621,30 @@ struct SectionReDatePlan {
     /// `noun` is what the course calls one of its pages (#267). The model is
     /// always given the `.class` form; a club's CARD says "meeting" — see
     /// `AssistToolOutcome.planned(_:plan:card:)`.
-    func describe(mostListed: Int = 15, noun: ClassNoun = .class) -> String {
+    ///
+    /// `startsANewWebsite` is a rollover onto a new website, which "undo that"
+    /// takes back first: said only when a timetable came with the call.
+    func describe(mostListed: Int = 15, noun: ClassNoun = .class, startsANewWebsite: Bool = false) -> String {
         var lines: [String] = []
-        lines.append(AssistWording.reDatingOntoTheDatesOnFile(
-            course: courseCode, section: "\(sectionNumber)", noun: noun
-        ))
+        if bringsATimetable {
+            lines.append(AssistWording.reDatingOntoTheNewTimetable(
+                course: courseCode, section: "\(sectionNumber)"
+            ))
+            // A plan that moves nothing writes no dates down.
+            if !changesNothing {
+                lines.append(AssistWording.reDatingReplacesTheDatesOnFile(noun: noun))
+                lines.append("")
+                if startsANewWebsite {
+                    lines.append(AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile(noun: noun))
+                } else {
+                    lines.append(AssistWording.reDatingUndoLeavesTheDatesOnFile(noun: noun))
+                }
+            }
+        } else {
+            lines.append(AssistWording.reDatingOntoTheDatesOnFile(
+                course: courseCode, section: "\(sectionNumber)", noun: noun
+            ))
+        }
         lines.append("")
 
         if changesNothing {

@@ -6083,8 +6083,8 @@ final class AssistToolRunner {
                     + (askingForAWord(arguments, asked.located) ?? AssistToolRunner.menuRolloverStartsANewWebsite)
                 return AssistToolOutcome.planned(
                     AssistWording.workedOutRollingOver,
-                    plan: asked.plan.describe() + newWebsite,
-                    card: asked.plan.describe(noun: noun) + newWebsite
+                    plan: asked.plan.describe(startsANewWebsite: true) + newWebsite,
+                    card: asked.plan.describe(noun: noun, startsANewWebsite: true) + newWebsite
                 )
             }
             return AssistToolOutcome.planned(

@@ -38,6 +38,9 @@ public sealed class Timetable
     /// <summary>How the dates in this sheet were read, so a mis-read is visible.</summary>
     public required string DateFormat { get; init; }
 
+    /// <summary>True for the class dates on file (<see cref="FromDates"/>), false for a sheet that came with the call.</summary>
+    public bool IsTheDatesOnFile { get; init; }
+
     /// <summary>
     /// The academic year that a date with no year belongs to, worked out from
     /// today. A school year is named for the calendar year it starts in, and
@@ -267,6 +270,7 @@ public sealed class Timetable
             NonTeachingDays = Array.Empty<NonTeachingDay>(),
             AvailableBlocks = Array.Empty<string>(),
             DateFormat = "yyyy-MM-dd",
+            IsTheDatesOnFile = true,
         };
     }
 
@@ -294,6 +298,7 @@ public sealed class Timetable
             NonTeachingDays = NonTeachingDays.Where(d => d.Date >= firstDay).ToList(),
             AvailableBlocks = AvailableBlocks,
             DateFormat = DateFormat,
+            IsTheDatesOnFile = IsTheDatesOnFile,
         };
     }
 

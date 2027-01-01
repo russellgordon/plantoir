@@ -20,6 +20,9 @@ public sealed class PlanAUnitTests
     {
         var block = Block();
         Assert.Equal(block["message"]!.ToString(), PlanAUnit.Message);
+        // The Revise greeting's two sentences about editing, word for word (ruling 350.1).
+        var outside = ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!;
+        Assert.Contains($" {outside["greetingEditingSentence"]} {outside["greetingToolsSentence"]} ", PlanAUnit.Message);
         // {handouts} is greetingHandoutsSentence, verbatim (planAUnit.courseIsNamedAs, the mac's #859).
         Assert.Equal(ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["greetingHandoutsSentence"]!.ToString(),
                      ClaudeCodeLauncher.HandoutsSentence);

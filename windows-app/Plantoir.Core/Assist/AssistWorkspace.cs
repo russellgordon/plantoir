@@ -3177,6 +3177,7 @@ public sealed partial class AssistWorkspace
             CourseCode = course.Code,
             SectionNumber = section,
             Block = timetable.Block,
+            BringsATimetable = !timetable.IsTheDatesOnFile,
             Dates = dates,
             AllMeetings = timetable.Meetings.Select(meeting => meeting.Date).ToList(),
             Materials = materials,
@@ -3325,8 +3326,13 @@ public sealed partial class AssistWorkspace
         if (newDates.Count > 0)
         {
             var others = graph.Pages.Where(p => !classPages.Contains(p)).ToList();
+            // A class the graph leaves out, not UTF-8, is no class here either (#1187).
+            var inTheGraph = new HashSet<string>(graph.Pages, StringComparer.OrdinalIgnoreCase);
+            var classes = classPages.Select(Path.GetFullPath).Where(inTheGraph.Contains).ToList();
             problems.AddRange(DateAudit.Stragglers(
-                others, newDates.Min(), newDates.Max(), Resolve, Relative));
+                others, newDates.Min(), newDates.Max(), Resolve, Relative,
+                daysOfTheClassesMoved: classes.Where(planned.ContainsKey).Select(each => planned[each]).ToList(),
+                classesInAll: classes.Count));
         }
         return problems;
     }

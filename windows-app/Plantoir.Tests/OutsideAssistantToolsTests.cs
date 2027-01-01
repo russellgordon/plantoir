@@ -287,6 +287,42 @@ public sealed class OutsideAssistantToolsTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Onto a new website, "undo that" takes the website back first, so the plan
+    /// says it is said twice; keeping the website, once (ruling 350.4).
+    /// </summary>
+    [Fact]
+    public async Task APlanOntoANewWebsiteSaysUndoThatIsSaidTwice()
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        string once = "\n\n" + wording["reDatingUndoLeavesTheDatesOnFile"] + "\n\n";
+        string twice = "\n\n" + wording["reDatingUndoTwiceLeavesTheDatesOnFile"] + "\n\n";
+        foreach (string website in new[] { "new", "same" })
+        {
+            Lay(RollingOver["cases"]![0]!);
+            string said = Body(await Tools().PlanReDateClasses("ICS3U", 1, TheSheet(), "F", CancellationToken.None,
+                startYear: 2026, website: website, rollover: "yes"));
+            Assert.Contains(website == "new" ? twice : once, said);
+            Assert.DoesNotContain(website == "new" ? once : twice, said);
+        }
+    }
+
+    /// <summary>With no timetable in the call the plan goes by the dates on file, and nothing replaces them.</summary>
+    [Fact]
+    public async Task APlanOnTheDatesOnFileSaysNothingIsReplaced()
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        string onFile = wording["reDatingOntoTheDatesOnFile"]!.ToString().Replace("{course}", "ICS3U").Replace("{section}", "1");
+        Lay(RollingOver["cases"]![0]!);
+        string file = PathOf(".internal/timetable/section1.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{"section": 1, "dates": ["2026-12-01", "2026-12-02"], "source": "typed"}""");
+        string said = Body(await Tools().PlanReDateClasses("ICS3U", 1));
+        Assert.StartsWith(onFile + "\n\n2 classes run from ", said);
+        Assert.DoesNotContain(wording["reDatingReplacesTheDatesOnFile"]!.ToString(), said);
+        Assert.DoesNotContain("Undo that", said);
+    }
+
     [Fact]
     public async Task RollingOverWritesTheDatesAndSaysWhatIsWorthLookingAt()
     {

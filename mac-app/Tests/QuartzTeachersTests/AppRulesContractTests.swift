@@ -956,6 +956,10 @@ final class AppRulesContractTests: XCTestCase {
         let planAUnit: [String: Any] = try XCTUnwrap(section["planAUnit"] as? [String: Any])
         let message: String = try XCTUnwrap(planAUnit["message"] as? String)
         XCTAssertTrue(message.hasSuffix("Do not build anything until I say go. {handouts}"), message)
+        // The Revise greeting's two sentences about editing, word for word (ruling 350.1).
+        let editing: String = try XCTUnwrap(section["greetingEditingSentence"] as? String)
+        let tools: String = try XCTUnwrap(section["greetingToolsSentence"] as? String)
+        XCTAssertTrue(message.contains(" " + editing + " " + tools + " "), message)
         let messageCases: [[String: Any]] = try XCTUnwrap(planAUnit["messageCases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(messageCases.count, 6)
         for testCase in messageCases {

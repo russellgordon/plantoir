@@ -45,6 +45,9 @@ public sealed class ReDatePlan
     /// <summary>Classes with no day of their own, all sitting on the last one.</summary>
     public int Overflowing { get; init; }
 
+    /// <summary>Whether the plan goes by a timetable that came with the call, in place of the dates on file.</summary>
+    public bool BringsATimetable { get; init; }
+
     public IReadOnlyList<ReDateMove> Moves { get; init; } = Array.Empty<ReDateMove>();
     public DateOnly FirstDay { get; init; }
     public DateOnly LastDay { get; init; }
@@ -57,12 +60,30 @@ public sealed class ReDatePlan
     public bool ChangesNothing => Moves.Count > 0 ? Moves.Count == 0 : !Changing.Any();
 
     /// <summary>The class form, which the model reads; the meeting form is the TEACHER's copy only (#267, #1031).</summary>
-    public string Describe(int mostListed = 15, ClassNoun noun = ClassNoun.Class)
+    /// <param name="startsANewWebsite">A rollover onto a new website, which "undo that" takes back first: said only when a timetable came with the call.</param>
+    public string Describe(int mostListed = 15, ClassNoun noun = ClassNoun.Class, bool startsANewWebsite = false)
     {
         bool meeting = noun == ClassNoun.Meeting;
         var lines = new List<string>();
-        lines.Add(meeting ? AssistWording.ReDatingOntoTheDatesOnFileForAMeeting(CourseCode, SectionNumber.ToString())
-                          : AssistWording.ReDatingOntoTheDatesOnFile(CourseCode, SectionNumber.ToString()));
+        if (BringsATimetable)
+        {
+            lines.Add(AssistWording.ReDatingOntoTheNewTimetable(CourseCode, SectionNumber.ToString()));
+            // A plan that moves nothing writes no dates down.
+            if (!ChangesNothing)
+            {
+                lines.Add(meeting ? AssistWording.ReDatingReplacesTheDatesOnFileForAMeeting : AssistWording.ReDatingReplacesTheDatesOnFile);
+                lines.Add("");
+                if (startsANewWebsite)
+                    lines.Add(meeting ? AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFileForAMeeting : AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFile);
+                else
+                    lines.Add(meeting ? AssistWording.ReDatingUndoLeavesTheDatesOnFileForAMeeting : AssistWording.ReDatingUndoLeavesTheDatesOnFile);
+            }
+        }
+        else
+        {
+            lines.Add(meeting ? AssistWording.ReDatingOntoTheDatesOnFileForAMeeting(CourseCode, SectionNumber.ToString())
+                              : AssistWording.ReDatingOntoTheDatesOnFile(CourseCode, SectionNumber.ToString()));
+        }
         lines.Add("");
 
         if (ChangesNothing)
