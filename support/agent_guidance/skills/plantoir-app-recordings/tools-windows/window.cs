@@ -1,0 +1,571 @@
+// window: a still or a short silent video of ONE window, by its handle, on
+// Windows 10 version 2004 or later. Nothing else on the screen can come into the picture:
+// the only thing it can ask Windows for is a window, and the desktop, the
+// taskbar and a part of a window are refused.
+//
+// Usage: window windows processID              lists that app's windows
+//        window still out.png handle           a picture of one of them
+//        window record out.mp4 seconds handle  a video of it, with the pointer
+//        window frames take.mp4 frames.png     looks at a finished video
+//        window click handle x y               clicks inside it (pointer.cs)
+//
+// Build it, in a scratch folder that holds window.cs and pointer.cs, with the
+// compiler that is part of Windows (one line):
+//   %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -optimize+
+//   -out:window.exe -lib:%WINDIR%\System32\WinMetadata
+//   -r:System.Runtime.dll -r:System.Runtime.WindowsRuntime.dll -r:System.Runtime.InteropServices.WindowsRuntime.dll
+//   -r:System.Drawing.dll -r:Windows.Foundation.winmd -r:Windows.Graphics.winmd -r:Windows.Media.winmd
+//   -r:Windows.Storage.winmd -r:Windows.System.winmd -r:Windows.UI.winmd -r:Windows.ApplicationModel.winmd
+//   window.cs pointer.cs
+//
+// That compiler knows C# 5 only: no "$" strings, no "?.", no "out var".
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Graphics;
+using Windows.Graphics.Capture;
+using Windows.Graphics.DirectX;
+using Windows.Graphics.DirectX.Direct3D11;
+using Windows.Graphics.Imaging;
+using Windows.Media;
+using Windows.Media.Core;
+using Windows.Media.Editing;
+using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Storage;
+using Windows.Storage.Streams;
+
+/// <summary>A plain sentence to print in place of doing what was asked.</summary>
+public sealed class Refused : Exception
+{
+    public Refused(string sentence) : base(sentence) { }
+}
+
+/// <summary>What Windows says about one window, and which windows may be pictured or clicked at all.</summary>
+public static class OneWindow
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Edges { public int Left, Top, Right, Bottom; }
+
+    public delegate bool EachWindow(IntPtr window, IntPtr unused);
+
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint which);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int room);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int room);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EachWindow each, IntPtr unused);
+    [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Edges edges, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
+    private const uint Root = 2;              // GA_ROOT
+    private const int ExtendedFrame = 9;      // DWMWA_EXTENDED_FRAME_BOUNDS
+    private const int Cloaked = 14;           // DWMWA_CLOAKED
+
+    /// <summary>Windows' own windows that stand for the whole screen or its edge: the desktop, its wallpaper and the taskbars.</summary>
+    private static readonly string[] TheScreenItself = { "#32769", "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
+
+    /// <summary>Every place and size in real pixels, whatever the display's scale. Before anything else is asked.</summary>
+    public static void UseRealPixels()
+    {
+        if (!SetProcessDpiAwarenessContext(new IntPtr(-4)))
+            throw new Refused("Windows would not give places in real pixels, so nothing was done.");
+    }
+
+    /// <summary>The one rule: a window of an app, whole and showing. Anything else is refused.</summary>
+    public static void MustBe(IntPtr window)
+    {
+        if (!IsWindow(window)) throw new Refused("There is no window with the handle " + window.ToInt64() + ".");
+        if (IsTheScreenItself(window)) throw new Refused("The handle " + window.ToInt64() + " is the desktop or the taskbar, not an app's window.");
+        if (RootOf(window) != window) throw new Refused("The handle " + window.ToInt64() + " is a part of a window, not a window.");
+        if (!IsShowing(window)) throw new Refused("The window " + window.ToInt64() + " is not showing.");
+    }
+
+    private static bool IsTheScreenItself(IntPtr window)
+    {
+        var name = new StringBuilder(256);
+        GetClassName(window, name, name.Capacity);
+        return Array.IndexOf(TheScreenItself, name.ToString()) >= 0;
+    }
+
+    public static IntPtr RootOf(IntPtr window) { return GetAncestor(window, Root); }
+
+    public static bool IsShowing(IntPtr window)
+    {
+        int cloaked;
+        if (DwmGetWindowAttribute(window, Cloaked, out cloaked, sizeof(int)) != 0) cloaked = 0;
+        return IsWindowVisible(window) && cloaked == 0;
+    }
+
+    /// <summary>Where the window's picture is on the screen: its edges as drawn, without the unseen border a mouse can drag.</summary>
+    public static Edges FrameOf(IntPtr window)
+    {
+        Edges edges;
+        Marshal.ThrowExceptionForHR(DwmGetWindowAttribute(window, ExtendedFrame, out edges, Marshal.SizeOf(typeof(Edges))));
+        return edges;
+    }
+
+    public static uint ProcessOf(IntPtr window)
+    {
+        uint process;
+        GetWindowThreadProcessId(window, out process);
+        return process;
+    }
+
+    /// <summary>Every window on the screen, the one in front first.</summary>
+    public static List<IntPtr> FrontToBack()
+    {
+        var windows = new List<IntPtr>();
+        EachWindow each = delegate(IntPtr window, IntPtr unused) { windows.Add(window); return true; };
+        EnumWindows(each, IntPtr.Zero);
+        GC.KeepAlive(each);
+        return windows;
+    }
+
+    public static int List(uint process)
+    {
+        int listed = 0;
+        foreach (IntPtr window in FrontToBack())
+        {
+            if (ProcessOf(window) != process || !IsShowing(window) || IsTheScreenItself(window)) continue;
+            Edges edges = FrameOf(window);
+            if (edges.Right <= edges.Left || edges.Bottom <= edges.Top) continue;
+            var title = new StringBuilder(512);
+            GetWindowText(window, title, title.Capacity);
+            Console.WriteLine("window " + window.ToInt64() + ": at " + edges.Left + ", " + edges.Top +
+                              ", size " + (edges.Right - edges.Left) + " by " + (edges.Bottom - edges.Top) + ", title \"" + title + "\"");
+            listed++;
+        }
+        if (listed == 0) throw new Refused("The process " + process + " has no window showing.");
+        return 0;
+    }
+}
+
+/// <summary>
+/// One window's frames, as Windows sends them: the newest is kept, and copied
+/// out on request. Frames arrive on a thread of Windows' own, so every field
+/// that changes is read and written under the one lock.
+/// </summary>
+public sealed class WindowFrames : IDisposable
+{
+    /// <summary>The one way in. Windows' interface has a second method, for a whole display: it is left out here, so it cannot be called.</summary>
+    [ComImport, Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IItemOfAWindow
+    {
+        IntPtr CreateForWindow([In] IntPtr window, [In] ref Guid kind);
+    }
+
+    /// <summary>ID3D11Multithread: the capture, the copying and the video's encoder share one device.</summary>
+    [ComImport, Guid("9B7E4E00-342C-4106-A19F-4F2704F689F0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISharedByThreads
+    {
+        [PreserveSig] void Enter();
+        [PreserveSig] void Leave();
+        [PreserveSig] int SetMultithreadProtected(int protect);
+    }
+
+    [DllImport("d3d11.dll")]
+    private static extern int D3D11CreateDevice(IntPtr adapter, int driver, IntPtr software, uint flags, IntPtr levels, uint levelCount,
+                                                uint version, out IntPtr device, out int level, out IntPtr context);
+
+    [DllImport("d3d11.dll")]
+    private static extern int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr device);
+
+    private readonly object gate = new object();
+    private readonly TaskCompletionSource<bool> first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly IDirect3DDevice device;
+    private readonly GraphicsCaptureItem item;
+    private readonly SizeInt32 size;
+    private readonly Direct3D11CaptureFramePool pool;
+    private readonly GraphicsCaptureSession session;
+    private Direct3D11CaptureFrame newest;
+    private bool changedSize, ended;
+
+    public int Width { get { return size.Width; } }
+    public int Height { get { return size.Height; } }
+
+    public WindowFrames(IntPtr window, bool withThePointer)
+    {
+        if (!GraphicsCaptureSession.IsSupported()) throw new Refused("This computer cannot take a picture of a window.");
+        item = ItemFor(window);
+        size = item.Size;
+        device = MakeDevice();
+        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, DirectXPixelFormat.B8G8R8A8UIntNormalized, 3, size);
+        session = pool.CreateCaptureSession(item);
+        session.IsCursorCaptureEnabled = withThePointer;
+        LeaveOutTheYellowEdge(session);
+        pool.FrameArrived += Arrived;
+    }
+
+    private static GraphicsCaptureItem ItemFor(IntPtr window)
+    {
+        OneWindow.MustBe(window);
+        var items = (IItemOfAWindow)WindowsRuntimeMarshal.GetActivationFactory(typeof(GraphicsCaptureItem));
+        Guid kind = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760");   // IGraphicsCaptureItem
+        IntPtr pointer = items.CreateForWindow(window, ref kind);
+        try { return (GraphicsCaptureItem)Marshal.GetObjectForIUnknown(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    /// <summary>
+    /// Windows 11 can leave out the yellow edge it draws round a window being
+    /// captured. Asked for only where there is such a setting, and never by
+    /// putting a question to the person at the computer.
+    /// </summary>
+    private static void LeaveOutTheYellowEdge(GraphicsCaptureSession session)
+    {
+        PropertyInfo edge = typeof(GraphicsCaptureSession).GetProperty("IsBorderRequired");
+        if (edge == null) return;
+        try { edge.SetValue(session, false, null); }
+        catch (TargetInvocationException) { Console.WriteLine("Windows keeps its yellow edge round the window."); }
+    }
+
+    private static IDirect3DDevice MakeDevice()
+    {
+        const int graphicsCard = 1, software = 5;
+        const uint bgra = 0x20, video = 0x800, version = 7;
+        IntPtr made, context, wrapped;
+        int level;
+        int result = D3D11CreateDevice(IntPtr.Zero, graphicsCard, IntPtr.Zero, bgra | video, IntPtr.Zero, 0, version, out made, out level, out context);
+        if (result < 0)
+            result = D3D11CreateDevice(IntPtr.Zero, software, IntPtr.Zero, bgra, IntPtr.Zero, 0, version, out made, out level, out context);
+        Marshal.ThrowExceptionForHR(result);
+        Marshal.Release(context);
+        try
+        {
+            ((ISharedByThreads)Marshal.GetObjectForIUnknown(made)).SetMultithreadProtected(1);
+            Guid dxgiKind = new Guid("54EC77FA-1377-44E6-8C32-88FD5F44C84C");   // IDXGIDevice
+            IntPtr dxgi;
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(made, ref dxgiKind, out dxgi));
+            try { Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi, out wrapped)); }
+            finally { Marshal.Release(dxgi); }
+        }
+        finally { Marshal.Release(made); }
+        try { return (IDirect3DDevice)Marshal.GetObjectForIUnknown(wrapped); }
+        finally { Marshal.Release(wrapped); }
+    }
+
+    private void Arrived(Direct3D11CaptureFramePool sender, object unused)
+    {
+        lock (gate)
+        {
+            if (ended) return;
+            Direct3D11CaptureFrame frame = sender.TryGetNextFrame();
+            if (frame == null) return;
+            if (frame.ContentSize.Width != size.Width || frame.ContentSize.Height != size.Height)
+            {
+                // What lies past a smaller window's edge is undefined: such a frame is never used.
+                changedSize = true;
+                frame.Dispose();
+            }
+            else
+            {
+                if (newest != null) newest.Dispose();
+                newest = frame;
+            }
+        }
+        first.TrySetResult(true);
+    }
+
+    /// <summary>Starts, and comes back when the window's first picture is here.</summary>
+    public async Task Start()
+    {
+        session.StartCapture();
+        if (await Task.WhenAny(first.Task, Task.Delay(TimeSpan.FromSeconds(3))) != first.Task)
+            throw new Refused("The window sent no picture in 3 seconds. A minimised window sends none.");
+    }
+
+    private Direct3D11CaptureFrame Newest()
+    {
+        if (changedSize) throw new Refused("The window changed size while its picture was being taken. Take it again.");
+        return newest;
+    }
+
+    /// <summary>The window as it is now, with its own see-through corners.</summary>
+    public SoftwareBitmap Still()
+    {
+        lock (gate)
+            return SoftwareBitmap.CreateCopyFromSurfaceAsync(Newest().Surface, BitmapAlphaMode.Premultiplied).AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <summary>The window as it is now, in a surface of its own for the video's encoder.</summary>
+    public VideoFrame ForAVideo(int width, int height)
+    {
+        // The wrapper round the newest frame is not closed here: the frame itself is, when the next one comes.
+        VideoFrame copy = VideoFrame.CreateAsDirect3D11SurfaceBacked(DirectXPixelFormat.B8G8R8A8UIntNormalized, width, height, device);
+        var whole = new BitmapBounds { X = 0, Y = 0, Width = (uint)width, Height = (uint)height };
+        lock (gate)
+            VideoFrame.CreateWithDirect3D11Surface(Newest().Surface).CopyToAsync(copy, whole, whole).AsTask().GetAwaiter().GetResult();
+        return copy;
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (ended) return;
+            ended = true;
+            if (newest != null) newest.Dispose();
+            newest = null;
+        }
+        // Outside the lock: Windows may wait here for a frame that is arriving.
+        session.Dispose();
+        pool.Dispose();
+    }
+}
+
+/// <summary>A video of one window, thirty pictures a second, with no sound: there is no sound in it to begin with.</summary>
+public static class Recording
+{
+    private const int PicturesASecond = 30;
+
+    public static async Task<int> Make(string path, double seconds, IntPtr window)
+    {
+        if (seconds <= 0 || seconds > 120) throw new Refused("A video is from 1 to 120 seconds long.");
+        int count = Math.Max(1, (int)Math.Round(seconds * PicturesASecond));
+        string wrong = null;
+        StorageFile file = null;
+        try
+        {
+            using (var frames = new WindowFrames(window, true))
+            {
+                await frames.Start();
+                // Made only now: a window that was refused leaves no empty file behind.
+                file = await NewFile(path);
+                using (IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.ReadWrite))
+                    wrong = await Write(frames, count, stream);
+            }
+        }
+        catch (Exception error) { wrong = error.Message; }
+        if (wrong == null)
+        {
+            Console.WriteLine("done");
+            return 0;
+        }
+        if (file != null)
+        {
+            try { await file.DeleteAsync(StorageDeleteOption.PermanentDelete); }
+            catch (Exception) { wrong += " Part of it is left in " + file.Path + "."; }
+        }
+        throw new Refused(Program.OneLine(wrong));
+    }
+
+    private static async Task<StorageFile> NewFile(string path)
+    {
+        string whole = Path.GetFullPath(path);
+        if (File.Exists(whole)) throw new Refused("There is already a file " + whole + ". Give each take a new name.");
+        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(whole));
+        return await folder.CreateFileAsync(Path.GetFileName(whole), CreationCollisionOption.FailIfExists);
+    }
+
+    /// <summary>Null when the file is finished, or what went wrong.</summary>
+    private static async Task<string> Write(WindowFrames frames, int count, IRandomAccessStream stream)
+    {
+        // An encoder wants even sides: an odd window loses its last row or column.
+        int width = frames.Width & ~1, height = frames.Height & ~1;
+        VideoEncodingProperties picture = VideoEncodingProperties.CreateUncompressed(MediaEncodingSubtypes.Bgra8, (uint)width, (uint)height);
+        picture.FrameRate.Numerator = PicturesASecond;
+        picture.FrameRate.Denominator = 1;
+        var source = new MediaStreamSource(new VideoStreamDescriptor(picture));
+        source.BufferTime = TimeSpan.Zero;
+
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD1080p);
+        profile.Audio = null;
+        profile.Video.Width = (uint)width;
+        profile.Video.Height = (uint)height;
+        profile.Video.FrameRate.Numerator = PicturesASecond;
+        profile.Video.FrameRate.Denominator = 1;
+
+        var take = new Take(frames, count, width, height);
+        source.Starting += delegate(MediaStreamSource sender, MediaStreamSourceStartingEventArgs arguments)
+        {
+            arguments.Request.SetActualStartPosition(TimeSpan.Zero);
+        };
+        source.SampleRequested += async delegate(MediaStreamSource sender, MediaStreamSourceSampleRequestedEventArgs arguments)
+        {
+            MediaStreamSourceSampleRequestDeferral later = arguments.Request.GetDeferral();
+            arguments.Request.Sample = await take.Next();
+            later.Complete();
+        };
+
+        PrepareTranscodeResult prepared = await new MediaTranscoder().PrepareMediaStreamSourceTranscodeAsync(source, stream, profile);
+        if (!prepared.CanTranscode) return "Windows cannot make a video of this window: " + prepared.FailureReason + ".";
+        Task finished = prepared.TranscodeAsync().AsTask();
+        // Never for ever: ten seconds past the video's own length.
+        if (await Task.WhenAny(finished, Task.Delay(TimeSpan.FromSeconds(10 + (double)count / PicturesASecond))) != finished)
+            return "The file was not finished 10 seconds after the recording stopped.";
+        if (take.Wrong != null) return take.Wrong;
+        await finished;
+        return null;
+    }
+
+    /// <summary>
+    /// Gives the encoder the window's picture as it is at each thirtieth of a
+    /// second, the same one again when nothing has changed: so the last state
+    /// is in the file however long it stood still. The encoder asks for one
+    /// picture at a time.
+    /// </summary>
+    private sealed class Take
+    {
+        private readonly WindowFrames frames;
+        private readonly int count, width, height;
+        private readonly Stopwatch clock = new Stopwatch();
+        private int next;
+        private volatile string wrong;
+
+        public Take(WindowFrames frames, int count, int width, int height)
+        {
+            this.frames = frames;
+            this.count = count;
+            this.width = width;
+            this.height = height;
+        }
+
+        public string Wrong { get { return wrong; } }
+
+        /// <summary>The next picture, or null when the video is over.</summary>
+        public async Task<MediaStreamSample> Next()
+        {
+            try
+            {
+                if (next >= count) return null;
+                if (!clock.IsRunning)
+                {
+                    clock.Start();
+                    Console.WriteLine("recording");
+                }
+                // Pictures the computer had no time for are left out, and the last one never is.
+                int number = Math.Min(count - 1, Math.Max(next, (int)(clock.Elapsed.TotalSeconds * PicturesASecond)));
+                TimeSpan at = TimeSpan.FromSeconds((double)number / PicturesASecond);
+                // The video's own pace: this is what makes a second of it last a second.
+                TimeSpan early = at - clock.Elapsed;
+                if (early > TimeSpan.Zero) await Task.Delay(early);
+                next = number + 1;
+                VideoFrame copy = frames.ForAVideo(width, height);
+                MediaStreamSample sample = MediaStreamSample.CreateFromDirect3D11Surface(copy.Direct3DSurface, at);
+                sample.Duration = TimeSpan.FromSeconds(1.0 / PicturesASecond);
+                sample.Processed += delegate(MediaStreamSample sender, object unused) { copy.Dispose(); };
+                return sample;
+            }
+            catch (Exception error)
+            {
+                wrong = error.Message;
+                return null;
+            }
+        }
+    }
+}
+
+/// <summary>A finished video, read back from its file.</summary>
+public static class FinishedVideo
+{
+    /// <summary>Its length and size, six of its frames side by side, and its last frame whole beside them as frames-last.png.</summary>
+    public static async Task<int> Look(string video, string picture)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(video));
+        MediaClip clip = await MediaClip.CreateFromFileAsync(file);
+        VideoEncodingProperties properties = clip.GetVideoEncodingProperties();
+        int width = (int)properties.Width, height = (int)properties.Height;
+        double seconds = clip.OriginalDuration.TotalSeconds;
+        Console.WriteLine("length " + seconds.ToString("0.00", CultureInfo.InvariantCulture) + " seconds, size " + width + " by " + height);
+
+        var film = new MediaComposition();
+        film.Clips.Add(clip);
+        double last = Math.Max(0, seconds - 1.0 / 30);
+        double[] times = { Math.Min(1, seconds / 10), seconds * 0.25, seconds * 0.45, seconds * 0.65, seconds * 0.85, last };
+        string whole = Path.GetFullPath(picture);
+        using (var row = new System.Drawing.Bitmap(width / 2 * times.Length, height / 2))
+        using (var drawing = System.Drawing.Graphics.FromImage(row))
+        {
+            for (int i = 0; i < times.Length; i++)
+            {
+                using (ImageStream stream = await film.GetThumbnailAsync(TimeSpan.FromSeconds(times[i]), width, height, VideoFramePrecision.NearestFrame))
+                using (var memory = new MemoryStream(await Program.BytesOf(stream)))
+                using (var frame = new System.Drawing.Bitmap(memory))
+                {
+                    drawing.DrawImage(frame, i * (width / 2), 0, width / 2, height / 2);
+                    if (i == times.Length - 1)
+                        frame.Save(Path.Combine(Path.GetDirectoryName(whole), Path.GetFileNameWithoutExtension(whole) + "-last.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            row.Save(whole, System.Drawing.Imaging.ImageFormat.Png);
+        }
+        return 0;
+    }
+}
+
+public static class Program
+{
+    private const string Usage = "Usage: window windows processID\n       window still out.png handle\n       window record out.mp4 seconds handle\n" +
+                                 "       window frames take.mp4 frames.png\n       window click handle x y";
+
+    [MTAThread]
+    public static int Main(string[] arguments)
+    {
+        try
+        {
+            OneWindow.UseRealPixels();
+            return Run(arguments).GetAwaiter().GetResult();
+        }
+        catch (Refused refusal) { Console.WriteLine(refusal.Message); }
+        catch (Exception error) { Console.WriteLine("It could not be done: " + OneLine(error.Message)); }
+        return 1;
+    }
+
+    private static async Task<int> Run(string[] given)
+    {
+        string what = given.Length > 0 ? given[0] : "";
+        if (what == "windows" && given.Length == 2) return OneWindow.List(uint.Parse(given[1], CultureInfo.InvariantCulture));
+        if (what == "still" && given.Length == 3) return await Still(given[1], Handle(given[2]));
+        if (what == "record" && given.Length == 4) return await Recording.Make(given[1], double.Parse(given[2], CultureInfo.InvariantCulture), Handle(given[3]));
+        if (what == "frames" && given.Length == 3) return await FinishedVideo.Look(given[1], given[2]);
+        if (what == "click" && given.Length == 4) return Pointer.Click(Handle(given[1]), Whole(given[2]), Whole(given[3]));
+        throw new Refused(Usage);
+    }
+
+    public static string OneLine(string text) { return text.Replace("\r", "").Replace("\n", " "); }
+
+    private static IntPtr Handle(string text) { return new IntPtr(long.Parse(text, CultureInfo.InvariantCulture)); }
+    private static int Whole(string text) { return int.Parse(text, CultureInfo.InvariantCulture); }
+
+    private static async Task<int> Still(string path, IntPtr window)
+    {
+        string whole = Path.GetFullPath(path);
+        if (File.Exists(whole)) throw new Refused("There is already a file " + whole + ". Give each picture a new name.");
+        using (var frames = new WindowFrames(window, false))
+        {
+            await frames.Start();
+            using (SoftwareBitmap picture = frames.Still())
+            using (var stream = new InMemoryRandomAccessStream())
+            {
+                BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+                encoder.SetSoftwareBitmap(picture);
+                await encoder.FlushAsync();
+                File.WriteAllBytes(whole, await BytesOf(stream));
+                Console.WriteLine("size " + picture.PixelWidth + " by " + picture.PixelHeight);
+            }
+        }
+        return 0;
+    }
+
+    public static async Task<byte[]> BytesOf(IRandomAccessStream stream)
+    {
+        var bytes = new byte[stream.Size];
+        using (var reader = new DataReader(stream.GetInputStreamAt(0)))
+        {
+            await reader.LoadAsync((uint)bytes.Length);
+            reader.ReadBytes(bytes);
+        }
+        return bytes;
+    }
+}
