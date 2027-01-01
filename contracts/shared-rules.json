@@ -5723,7 +5723,7 @@
     },
     "missedOnWindows": {
       "appliesOn": ["windows"],
-      "appliesOnWhy": "PERMANENT: launchd runs a missed job at the mac's next wake by itself. Task Scheduler gives up after one try when nobody is signed in.",
+      "appliesOnWhy": "PERMANENT: Task Scheduler gives up after one try when nobody is signed in. The mac keeps the same promise another way, missedOnTheMac.",
       "rule": "Ruling 257.3 (2026-12-27, #1179): a deploy whose time passed while the PC was off or asleep, or while nobody was signed in, goes out by itself soon after the teacher next signs in, whether or not Plantoir is opened. The task keeps its start at the set time, and from then on is tried again every tryAgainEvery for as long as it stands. The run decides everything else, as at the set time: howLateIsTooLate first.",
       "tryAgainEvery": "PT5M",
       "once": "The job is run once only. A run removes its task when it ends. If Windows will not remove the task, the run takes the job away, so a later start finds nothing to do. A run that has begun to deploy says so beside its job, and a later start of the same job deploys nothing and removes the task.",
@@ -5737,6 +5737,13 @@
         ]
       },
       "shownAsSetFor": "A deploy whose time has passed is not shown as still to come: the next try is Windows' business, never the time beside the section."
+    },
+    "missedOnTheMac": {
+      "appliesOn": ["mac"],
+      "appliesOnWhy": "PERMANENT: launchd runs a job missed in sleep at the next wake, and never one missed while the Mac was off or nobody was logged in. Windows keeps the same promise another way, missedOnWindows.",
+      "rule": "Ruling 367.2 (2027-01-01, #1062): a deploy whose time passed while the Mac was asleep, switched off or logged out goes out by itself soon after the teacher next logs in, whether or not Plantoir is opened. macOS starts Plantoir's one job (scheduledPublishStopped's howTheMacNamesIt) at each login, and the job starts every waiting deploy whose time has passed and that has not been started. The run decides everything else, as at the set time: howLateIsTooLate first. Giving macOS the job after a change never starts a deploy whose time is still to come.",
+      "once": "Each is started once only, and one the teacher has turned off since is not started. Two or more are started together, as after a sleep.",
+      "whenPlantoirOpens": "One that is too late is cleared away when Plantoir opens its folder, if the run has not done so already, and the teacher is told as the run tells them (scheduledPublishStopped.kinds.tooLateToRun)."
     },
     "theSetting": {
       "key": "scheduled_deploy_may_run_late_days",
@@ -6040,7 +6047,7 @@
       "removalFailedAfterTurningItOffOneSection": "{sections} of {course} will no longer deploy on its own — that was turned off first. Removing it then failed: {reason}",
       "removalFailedAfterTurningItOffSeveralSections": "{sections} of {course} will no longer deploy on their own — that was turned off first. Removing it then failed: {reason}",
       "settingTitle": "How late a scheduled deploy may still run",
-      "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs when it next wakes, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
+      "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs the next time the Mac is awake and you are logged in, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingCaptionOnWindows": "A scheduled deploy runs at the time you chose. If this PC was off or asleep then, the deploy runs the next time the PC is on and you are signed in, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingChoices": {
         "1": "1 day",
@@ -6479,7 +6486,7 @@
       ],
       "note": "The last two sentences of the plan an assistant reads on the mac, and of the mac's Schedule a deploy sheet, each pinned WHOLE; whenAsleepThenOnWindows closes the plan an assistant reads on Windows. The Windows DIALOG says neither: its facts are rows, dialogRowsOnWindows (ruling 222.11). What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class}, in the mac's sentence only, is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up. Its sentence is ruling 223.16's (2026-12-24), in the words of the dialog's rows: a PC that was switched off is not woken, it is started, and the deploy waits for the teacher to sign in.",
       "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
-      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
+      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, the deploy runs the next time the Mac is awake and you are logged in — which could be well after the {class} it was meant for.",
       "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows deploys the next time the PC is on and you are signed in. If that is more than {window} late, the deploy is cancelled, and the site stays as it is."
     },
     "dialogRowsOnWindows": {
