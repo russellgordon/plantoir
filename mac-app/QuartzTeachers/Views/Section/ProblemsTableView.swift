@@ -10,7 +10,6 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
     let kindLabel: String
     let page: String
     let firstFound: Date
-    let lastFound: Date
 
     // MARK: - Computed properties
 
@@ -23,18 +22,11 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
         if state == .fixedInTheSource {
             return SectionProblemsWording.fixedInTheSource
         }
-        if row.item.isEmpty {
-            return row.sentence
+        if !row.name.isEmpty {
+            return row.name
         }
-        return row.item
-    }
-
-    /// The whole of what the folder problem says, on hover.
-    var help: String {
-        if row.detail.isEmpty {
-            return row.sentence
-        }
-        return row.sentence + "\n\n" + row.detail
+        // Written by an earlier Plantoir, until the next preview or deploy.
+        return row.item.isEmpty ? row.sentence : row.item
     }
 }
 
@@ -49,6 +41,12 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
 /// while this view draws) and a ticked row is still this section's problem.
 /// Since #990 one whose assistant is missing is dimmed, not left out, and a
 /// dimmed button's help tag and VoiceOver hint say why.
+///
+/// The list names each problem in a few words, and the chosen one is explained
+/// under it (#1235, ruling 306), as Mail shows the chosen message below its
+/// list. HIG, Lists and tables: "list item titles only, letting people choose
+/// an item to reveal its content in a detail view." One row is always chosen,
+/// so the explanation is never empty.
 ///
 /// Drawn OVER the section's site, which stays mounted underneath (see
 /// `DetailTabs`).
@@ -68,6 +66,9 @@ struct ProblemsTableView: View {
     @State var sortOrder: [KeyPathComparator<ProblemsTableRow>] = [
         KeyPathComparator(\ProblemsTableRow.kindLabel),
     ]
+
+    /// The row explained under the list.
+    @State var chosenID: String?
 
     @Environment(WorkspaceModel.self) var workspace
 
@@ -113,11 +114,30 @@ struct ProblemsTableView: View {
                 state: SectionProblemsRules.state(of: row, in: record, others: others),
                 kindLabel: SectionProblemsWording.label(ofKind: row.kind),
                 page: SectionProblemsWording.pageColumn(for: row, section: sectionNumber),
-                firstFound: row.firstSeen ?? .distantPast,
-                lastFound: row.lastSeen ?? .distantPast
+                firstFound: row.firstSeen ?? .distantPast
             ))
         }
         return made.sorted(using: sortOrder)
+    }
+
+    /// The rows' ids, in the order the list shows them.
+    var listedIDs: [String] {
+        var ids: [String] = []
+        for tableRow in tableRows {
+            ids.append(tableRow.id)
+        }
+        return ids
+    }
+
+    /// The explanation of the chosen row, or nil when the list is empty.
+    var explanation: ProblemExplanation? {
+        let chosen: String? = ProblemsTableView.rowToChoose(wanted: chosenID, before: nil, listed: listedIDs)
+        for tableRow in tableRows where tableRow.id == chosen {
+            return ProblemExplanation(
+                of: tableRow.row, page: tableRow.page, lastSeen: dateText(tableRow.row.lastSeen ?? .distantPast)
+            )
+        }
+        return nil
     }
 
     // MARK: - Body
@@ -128,37 +148,32 @@ struct ProblemsTableView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal)
                 .padding(.top, 10)
-            Table(tableRows, sortOrder: $sortOrder) {
-                TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
-                    Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
-                        .labelsHidden()
-                        .accessibilityIdentifier("problemTick-\(tableRow.id)")
-                }
-                .width(54)
-                TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
-                    .width(min: 110, ideal: 150)
-                TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
-                    .width(min: 110, ideal: 180)
-                TableColumn(SectionProblemsWording.columnProblem) { tableRow in
-                    problemCell(tableRow)
-                }
-                .width(min: 220, ideal: 420)
-                TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
-                    Text(dateText(tableRow.firstFound))
-                }
-                .width(min: 90, ideal: 130)
-                TableColumn(SectionProblemsWording.columnLastFound, value: \ProblemsTableRow.lastFound) { tableRow in
-                    Text(dateText(tableRow.lastFound))
-                }
-                .width(min: 90, ideal: 130)
+            // HIG, Split views: "A split view includes dividers between
+            // panes that can support dragging to resize them", and "Set
+            // reasonable defaults for minimum and maximum pane sizes."
+            VSplitView {
+                list
+                    .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity)
+                    .layoutPriority(1)
+                // The list has the height to spare; the explanation opens at its
+                // least, which holds an ordinary problem whole.
+                explanationPane
+                    .frame(maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
             }
-            .accessibilityIdentifier("problemsTable")
+            .onCopyCommand(perform: copyCommand)
             if showsFixButtons {
                 fixButtons
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.background)
+        .onChange(of: listedIDs, initial: true) { _, listed in
+            chosenID = ProblemsTableView.rowToChoose(wanted: chosenID, before: nil, listed: listed)
+        }
+        .onChange(of: chosenID) { before, wanted in
+            // A click below the last row chooses nothing: the row stays.
+            chosenID = ProblemsTableView.rowToChoose(wanted: wanted, before: before, listed: listedIDs)
+        }
         .alert(
             doorThatFailed.didNotOpenTitle,
             isPresented: Binding(
@@ -197,6 +212,76 @@ struct ProblemsTableView: View {
         .alertLook(.fixWithCannotStart)
     }
 
+    /// The problems, one in a row.
+    var list: some View {
+        Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
+            TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
+                Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
+                    .labelsHidden()
+                    .accessibilityIdentifier("problemTick-\(tableRow.id)")
+            }
+            .width(54)
+            TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
+                .width(min: 110, ideal: 150)
+            TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
+                .width(min: 110, ideal: 180)
+            TableColumn(SectionProblemsWording.columnProblem) { tableRow in
+                problemCell(tableRow)
+            }
+            .width(min: 220, ideal: 420)
+            TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
+                Text(dateText(tableRow.firstFound))
+            }
+            .width(min: 90, ideal: 130)
+        }
+        .accessibilityIdentifier("problemsTable")
+    }
+
+    /// The chosen problem, set out like Plantoir's messages (ruling 306.2).
+    /// It is one thing to VoiceOver, read from the sentence in bold to the
+    /// last line, and the Tab key goes to it from the list.
+    var explanationPane: some View {
+        ScrollView {
+            if let explanation {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(explanation.whatWentWrong)
+                            .font(.headline)
+                        Text(explanation.place)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(explanation.paragraphs, id: \.self) { paragraph in
+                        Text(paragraph)
+                    }
+                    if let lastFound = explanation.lastFound {
+                        Text(lastFound)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("problemExplanation")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+            }
+        }
+        .focusable()
+    }
+
+    /// Edit ▸ Copy: the chosen problem's place and every paragraph (ruling
+    /// 306.4), or nil, which dims it, when the list is empty.
+    var copyCommand: (() -> [NSItemProvider])? {
+        guard let explanation else {
+            return nil
+        }
+        return {
+            return [NSItemProvider(object: explanation.copied as NSString)]
+        }
+    }
+
     /// Fix with Claude…, Fix with Codex… and Fix with GitHub Copilot…,
     /// trailing under the table, in that order. Each is dimmed while its
     /// assistant is not on this Mac (#990, D11, Russell's ruling Q9) or
@@ -214,6 +299,18 @@ struct ProblemsTableView: View {
     }
 
     // MARK: - Functions
+
+    /// Which row is chosen: the one wanted, else the one chosen before, else
+    /// the first, so that one always is while the list has any.
+    static func rowToChoose(wanted: String?, before: String?, listed: [String]) -> String? {
+        if let wanted, listed.contains(wanted) {
+            return wanted
+        }
+        if let before, listed.contains(before) {
+            return before
+        }
+        return listed.first
+    }
 
     /// One Fix with button: enabled only while its assistant is installed
     /// and a row is handed over, with the hint that says which is missing.
@@ -255,7 +352,6 @@ struct ProblemsTableView: View {
                 .disabled(workspace.folderIsAway)
             }
         }
-        .help(tableRow.help)
     }
 
     /// The folder problem a row is, for the repair: the same name, words and

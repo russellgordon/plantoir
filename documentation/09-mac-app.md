@@ -1173,10 +1173,23 @@ chosen is kept in the store, not the view's `@State`, because
 checklist rule — and rows start ticked; ticks last while the app is open,
 since a fixed row goes by itself on the next build; Fix with Claude… and Fix
 with Codex… act on the ticked rows, below), Kind (`sectionProblems.kinds[].label`), Page
-(the place, or Whole section / Whole course), Problem (the row's `item` — the
-piece of the folder problem naming the page, the fence and what was said —
-with the full sentence and detail on hover), First found and Last found.
-Sorted by Kind to begin with; every column but the tick and the Problem sorts.
+(the place, or Whole section / Whole course), Problem (the row's short `name`,
+with its line) and First found. Sorted by Kind to begin with; every column but
+the tick and the Problem sorts.
+
+**The explanation under it** (#1235, rulings 306 and 313.4). A `VSplitView`:
+the table above, and below it the chosen row's `ProblemExplanation` — what went
+wrong in bold, the place in grey, a paragraph each for the likely cause and
+what to do, then "Last found …", which was a column until then. The row's words
+are its parts, filled by whoever wrote it (`section_problems.py`, or
+`WebsiteCheckWording` for the website check); the view fills nothing. One row is
+always chosen (`rowToChoose`): the first when the tab opens, the same one after
+a click below the rows, the first again when the chosen problem has left the
+list. Edit ▸ Copy copies `ProblemExplanation.copied`. The hover text went: it
+said the same words. A row written by an earlier Plantoir has no parts until
+the section's next preview or deploy, and shows its `item`, `sentence` and
+`detail`.
+
 A problem with a repair (a missing Media folder, a missing front page) has its
 button in the row, because the alert no longer comes with every build; its
 outcome is shown the way the alert's was. A `fixedInTheSource` row reads the
@@ -1340,9 +1353,11 @@ made here in its own words, and nothing opens.
 
 **The message** (`fixWith.fixGreeting`, one line): the course and its name,
 which build of which section found the problems, then each handed row numbered
-`1) … · 2) …` — its `prompt` verbatim (the record's one bounded line,
-`sectionProblems.prompt`, less its own closing full stop so it never reads
-". ("), then `(page: courses/<COURSE>/<page>.md, a page shared by every
+`1) … · 2) …` — its place, what is wrong, the likely cause and what to do
+(`FixWithAssistant.promptText`, `fixWith.promptFromTheParts`, ruling 306.4; one
+bounded line by `sectionProblems.prompt`'s rule, without the cause when the
+whole would be cut short with it, less its own closing full stop so it never
+reads ". ("), then `(page: courses/<COURSE>/<page>.md, a page shared by every
 section, skill: <skill>)`, the middle clause only when the page is not under
 `section<N>/` — then the plantoir tools, the How I Teach sentence verbatim,
 plan-first-and-agree, and a closing that names what clears the rows

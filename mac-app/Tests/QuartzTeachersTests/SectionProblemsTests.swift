@@ -288,7 +288,10 @@ final class SectionProblemsTests: XCTestCase {
 
     /// Every sentence, key by key, each called with its `{placeholder}`.
     func testTheWordsAreTheContracts() throws {
-        let words: [String: String] = try XCTUnwrap(try section()["words"] as? [String: String])
+        var words: [String: String] = try XCTUnwrap(try section()["words"] as? [String: String])
+        // The column went with #1235 (ruling 306.3); the contract keeps its
+        // word until Help's page and Windows no longer name it.
+        words["columnLastFound"] = nil
         let said: [String: String] = [
             "tabWebsite": SectionProblemsWording.tabWebsite,
             "tabProblems": SectionProblemsWording.tabProblems,
@@ -297,7 +300,6 @@ final class SectionProblemsTests: XCTestCase {
             "columnPage": SectionProblemsWording.columnPage,
             "columnProblem": SectionProblemsWording.columnProblem,
             "columnFirstFound": SectionProblemsWording.columnFirstFound,
-            "columnLastFound": SectionProblemsWording.columnLastFound,
             "wholeSection": SectionProblemsWording.wholeSection,
             "wholeCourse": SectionProblemsWording.wholeCourse,
             "intro": SectionProblemsWording.intro(course: "{course}", section: "{section}"),
@@ -312,6 +314,10 @@ final class SectionProblemsTests: XCTestCase {
         for (key, text) in said {
             XCTAssertEqual(text, words[key], key)
         }
+        let parts: [String: Any] = try XCTUnwrap(try section()["problemParts"] as? [String: Any])
+        XCTAssertEqual(SectionProblemsWording.lastFound(when: "{when}"), parts["lastFound"] as? String)
+        let line: [String: Any] = try XCTUnwrap(parts["line"] as? [String: Any])
+        XCTAssertEqual(SectionProblemsWording.nameWithItsLine(name: "{name}", line: "{line}"), line["line"] as? String)
     }
 
     /// Rule 1: nothing the tab, the marker or the alert says names the
@@ -400,87 +406,155 @@ final class SectionProblemsTests: XCTestCase {
         }
     }
 
-    /// Every mistake a plot can have (`plotFences.errors.reasons`, each with
-    /// the sentence the contract says of its own sample) goes from the record
-    /// the build writes to the table's row: the Kind word, the page, and the
-    /// item with its line, whole and as written (#1093, ruling 236.5).
-    func testEveryPlotMistakeIsTheRowTheContractSays() throws {
-        let kindName: String = "figuresCouldNotBeDrawn"
-        let page: String = "Unit 3/Box Plots"
-        var label: String = ""
-        for kind in try XCTUnwrap(try section()["kinds"] as? [[String: Any]]) {
-            if kind["kind"] as? String == kindName {
-                label = try XCTUnwrap(kind["label"] as? String)
+    /// Every row `problemParts` has (each kind's reasons, a plot's, the
+    /// models', the circuits' and the website check's) goes from the record
+    /// to the list as its short name, and to the explanation as its parts,
+    /// whole and as written (#1235, rulings 306 and 313.4).
+    func testEveryProblemIsNamedInTheListAndExplainedUnderIt() throws {
+        let parts: [String: Any] = try XCTUnwrap(try section()["problemParts"] as? [String: Any])
+        var written: [[String: Any]] = []
+        var plots: Int = 0
+        for (kind, value) in try XCTUnwrap(parts["kinds"] as? [String: [String: Any]]) {
+            for table in ["rows", "rowsWhenNotKnown", "rowsWhenNothingWasSaid"] {
+                for (reason, row) in (value[table] as? [String: [String: Any]]) ?? [:] {
+                    written.append(rowWritten(kind: kind, reason: "\(table) \(reason)", parts: row))
+                }
+            }
+            for (reason, held) in (value["plotRows"] as? [String: Any]) ?? [:] {
+                // One row, or a list of them, each said under its own `if`.
+                var list: [[String: Any]] = (held as? [[String: Any]]) ?? []
+                if let only = held as? [String: Any] {
+                    list = [only]
+                }
+                XCTAssertFalse(list.isEmpty, "plot \(reason)")
+                plots += list.count
+                for (index, row) in list.enumerated() {
+                    written.append(rowWritten(kind: kind, reason: "plot \(reason) \(index)", parts: row))
+                }
             }
         }
-        XCTAssertFalse(label.isEmpty)
-        let siteHealth: [String: Any] = try SharedRulesContractTests.section("siteHealth")
-        var foundCheck: [String: Any]? = nil
-        for candidate in try XCTUnwrap(siteHealth["checks"] as? [[String: Any]]) {
-            if candidate["name"] as? String == kindName {
-                foundCheck = candidate
+        let elsewhere: [String: Any] = try XCTUnwrap(parts["elsewhere"] as? [String: Any])
+        for kind in ["modelsNotReady", "circuitsNotReady"] {
+            let place: [String: Any] = try XCTUnwrap(elsewhere[kind] as? [String: Any])
+            let keys: [String: String] = try XCTUnwrap(place["parts"] as? [String: String])
+            let path: [Substring] = try XCTUnwrap(place["rows"] as? String).split(separator: ".")
+            var found: [String: Any] = try SharedRulesContractTests.section(String(path[0]))
+            for step in path.dropFirst() {
+                found = try XCTUnwrap(found[String(step)] as? [String: Any], String(step))
             }
-        }
-        let check: [String: Any] = try XCTUnwrap(foundCheck)
-        let figureLine: String = try XCTUnwrap(check["figureLine"] as? String)
-        let checkSentence: String = try XCTUnwrap(check["sentence"] as? String)
-        let plotWord: String = try XCTUnwrap((check["kinds"] as? [String: String])?["statplot"])
-        let sentence: String = checkSentence
-            .replacingOccurrences(of: "{page}", with: page)
-            .replacingOccurrences(of: "{course}", with: "MPM2D")
-            .replacingOccurrences(of: "{section}", with: "1")
-
-        // The rows, as the build writes them into the record.
-        var items: [String] = []
-        var rows: [[String: Any]] = []
-        let plotFences: [String: Any] = try SharedRulesContractTests.section("plotFences")
-        let errors: [String: Any] = try XCTUnwrap(plotFences["errors"] as? [String: Any])
-        for reason in try XCTUnwrap(errors["reasons"] as? [[String: Any]]) {
-            let reasonName: String = try XCTUnwrap(reason["reason"] as? String)
-            for wording in try XCTUnwrap(reason["words"] as? [[String: Any]]) {
-                guard let says = wording["says"] as? String else {
-                    XCTAssertNotNil(wording["awaits"], "\(reasonName) has no sentence, and nothing says why")
+            for (reason, value) in found {
+                guard let row = value as? [String: Any] else {
                     continue
                 }
-                let item: String = figureLine
-                    .replacingOccurrences(of: "{page}", with: page)
-                    .replacingOccurrences(of: "{kind}", with: plotWord)
-                    .replacingOccurrences(of: "{block}", with: "1")
-                    .replacingOccurrences(of: "{line}", with: "14")
-                    .replacingOccurrences(of: "{reason}", with: says)
-                items.append(item)
-                rows.append([
-                    "id": "\(kindName)|\(page)|statplot|k\(items.count)", "kind": kindName, "page": page,
-                    "reason": reasonName, "item": item, "sentence": sentence, "detail": "d",
-                    "fixable": false, "prompt": "p", "from": "build",
-                ])
+                var named: [String: Any] = [:]
+                for (part, key) in keys {
+                    named[part] = row[key]
+                }
+                written.append(rowWritten(kind: kind, reason: reason, parts: named))
             }
         }
-        XCTAssertGreaterThanOrEqual(items.count, 30)
-        let written: [String: Any] = [
-            "version": 1, "course": "MPM2D", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
-            "occasion": "preview", "rows": rows,
-        ]
-        let data: Data = try JSONSerialization.data(withJSONObject: written)
-        let read: SectionProblemsRecord = try XCTUnwrap(SectionProblemsRecord.parse(data))
-        let (workingFolder, course): (URL, Course) = try makeCourse(sections: [1])
-        let table: ProblemsTableView = ProblemsTableView(
-            course: course, sectionNumber: 1, folder: workingFolder, record: read, others: [],
-            repair: { (_: SiteHealthFinding) in }
-        )
+        XCTAssertGreaterThanOrEqual(written.count, 170)
+        XCTAssertGreaterThanOrEqual(plots, 45)
 
-        // What the table shows of each.
+        let table: ProblemsTableView = try problemsTable(rows: written)
+        XCTAssertEqual(table.tableRows.count, written.count)
         var shown: [String: ProblemsTableRow] = [:]
         for tableRow in table.tableRows {
-            shown[tableRow.problem] = tableRow
+            shown[tableRow.id] = tableRow
         }
-        XCTAssertEqual(table.tableRows.count, items.count)
-        for item in items {
-            let tableRow: ProblemsTableRow = try XCTUnwrap(shown[item], item)
-            XCTAssertEqual(tableRow.kindLabel, label, item)
-            XCTAssertEqual(tableRow.page, page, item)
-            XCTAssertTrue(tableRow.help.hasPrefix(sentence), item)
+        for row in written {
+            let id: String = try XCTUnwrap(row["id"] as? String)
+            let tableRow: ProblemsTableRow = try XCTUnwrap(shown[id], id)
+            XCTAssertEqual(tableRow.problem, row["name"] as? String, id)
+            XCTAssertEqual(tableRow.kindLabel, SectionProblemsWording.kindLabels[tableRow.row.kind], id)
+            let explained: ProblemExplanation = ProblemExplanation(of: tableRow.row, page: tableRow.page, lastSeen: "now")
+            XCTAssertEqual(explained.whatWentWrong, row["whatWentWrong"] as? String, id)
+            XCTAssertEqual(explained.place, row["place"] as? String, id)
+            var paragraphs: [String] = []
+            if let cause = row["likelyCause"] as? String {
+                paragraphs.append(cause)
+            }
+            paragraphs.append(try XCTUnwrap(row["whatToDo"] as? String, id))
+            XCTAssertEqual(explained.paragraphs, paragraphs, id)
+            XCTAssertEqual(explained.lastFound, "Last found now", id)
         }
+    }
+
+    /// Ruling 313.4's own rows: what the list says and, for the row chosen
+    /// (the first, before any click), what stands under it. Last found is
+    /// written as the First found column writes a time.
+    func testTheChosenProblemIsExplainedAsTheRulingDrawsIt() throws {
+        let parts: [String: Any] = try XCTUnwrap(try section()["problemParts"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(parts["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 15)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let paragraphs: [String] = try XCTUnwrap(testCase["paragraphs"] as? [String], name)
+            var row: [String: Any] = [
+                "id": "a", "kind": try XCTUnwrap(testCase["kind"] as? String, name), "page": "Unit 1/Day 1",
+                "name": try XCTUnwrap(testCase["row"] as? String, name), "place": "Unit 1/Day 1, line 9",
+                "whatWentWrong": try XCTUnwrap(testCase["whatWentWrong"] as? String, name),
+                "whatToDo": try XCTUnwrap(paragraphs.last, name), "lastSeen": "2026-11-01T13:00:00Z",
+            ]
+            if paragraphs.count == 2 {
+                row["likelyCause"] = paragraphs[0]
+            }
+            let table: ProblemsTableView = try problemsTable(rows: [row])
+            XCTAssertEqual(table.tableRows.first?.problem, testCase["row"] as? String, name)
+            let explained: ProblemExplanation = try XCTUnwrap(table.explanation, name)
+            XCTAssertEqual(explained.whatWentWrong, testCase["whatWentWrong"] as? String, name)
+            XCTAssertEqual(explained.place, "Unit 1/Day 1, line 9", name)
+            XCTAssertEqual(explained.paragraphs, paragraphs, name)
+            let when: Date = try XCTUnwrap(SectionProblemsRecord.date("2026-11-01T13:00:00Z"))
+            XCTAssertEqual(explained.lastFound, "Last found " + table.dateText(when), name)
+        }
+    }
+
+    /// `problemParts.copied.cases` (ruling 306.4).
+    func testCopyCopiesThePlaceAndEveryParagraph() async throws {
+        let parts: [String: Any] = try XCTUnwrap(try section()["problemParts"] as? [String: Any])
+        let copied: [String: Any] = try XCTUnwrap(parts["copied"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(copied["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            var row: [String: Any] = testCase
+            row["id"] = "a"
+            row["name"] = "a short name"
+            row["lastSeen"] = "2026-11-01T13:00:00Z"
+            let table: ProblemsTableView = try problemsTable(rows: [row])
+            XCTAssertEqual(table.explanation?.copied, testCase["text"] as? String, name)
+            let providers: [NSItemProvider] = try XCTUnwrap(table.copyCommand, name)()
+            XCTAssertEqual(providers.count, 1, name)
+            XCTAssertTrue(try XCTUnwrap(providers.first, name).canLoadObject(ofClass: NSString.self), name)
+        }
+        XCTAssertNil(try problemsTable(rows: []).copyCommand, "nothing chosen: Copy is dimmed")
+    }
+
+    /// One row is always chosen: the one wanted, else the one before, else
+    /// the first.
+    func testOneRowIsAlwaysChosen() {
+        let listed: [String] = ["a", "b", "c"]
+        XCTAssertEqual(ProblemsTableView.rowToChoose(wanted: nil, before: nil, listed: listed), "a")
+        XCTAssertEqual(ProblemsTableView.rowToChoose(wanted: "c", before: "b", listed: listed), "c")
+        XCTAssertEqual(ProblemsTableView.rowToChoose(wanted: nil, before: "b", listed: listed), "b", "a click below the rows")
+        XCTAssertEqual(ProblemsTableView.rowToChoose(wanted: "gone", before: nil, listed: listed), "a", "a problem that left")
+        XCTAssertNil(ProblemsTableView.rowToChoose(wanted: "a", before: nil, listed: []))
+    }
+
+    /// A row an earlier Plantoir wrote has no parts until the section's next
+    /// preview or deploy (`problemParts.note`): nothing in the tab is empty.
+    func testARowWithNoPartsSaysWhatItAlwaysSaid() throws {
+        let table: ProblemsTableView = try problemsTable(rows: [[
+            "id": "a", "kind": "figuresCouldNotBeDrawn", "page": "Unit 1/Graphs", "item": "the item",
+            "sentence": "The sentence.", "detail": "The detail.",
+        ]])
+        XCTAssertEqual(table.tableRows.first?.problem, "the item")
+        let explained: ProblemExplanation = try XCTUnwrap(table.explanation)
+        XCTAssertEqual(explained.whatWentWrong, "The sentence.")
+        XCTAssertEqual(explained.place, "Unit 1/Graphs")
+        XCTAssertEqual(explained.paragraphs, ["The detail."])
+        XCTAssertNil(explained.lastFound)
     }
 
     // MARK: - The store
@@ -707,6 +781,35 @@ final class SectionProblemsTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// A row as the build writes it, with `parts` from the contract.
+    func rowWritten(kind: String, reason: String, parts: [String: Any]) -> [String: Any] {
+        var row: [String: Any] = parts
+        row["id"] = "\(kind)|\(reason)"
+        row["kind"] = kind
+        row["page"] = "Unit 1/Day 1"
+        row["reason"] = reason
+        row["place"] = "Unit 1/Day 1, line 9"
+        row["item"] = "the item"
+        row["sentence"] = "the sentence"
+        row["detail"] = "the detail"
+        return row
+    }
+
+    /// The Problems tab of a section whose record holds `rows`.
+    func problemsTable(rows: [[String: Any]]) throws -> ProblemsTableView {
+        let written: [String: Any] = [
+            "version": 1, "course": "MPM2D", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
+            "occasion": "preview", "rows": rows,
+        ]
+        let data: Data = try JSONSerialization.data(withJSONObject: written)
+        let read: SectionProblemsRecord = try XCTUnwrap(SectionProblemsRecord.parse(data))
+        let (workingFolder, course): (URL, Course) = try makeCourse(sections: [1])
+        return ProblemsTableView(
+            course: course, sectionNumber: 1, folder: workingFolder, record: read, others: [],
+            repair: { (_: SiteHealthFinding) in }
+        )
+    }
 
     static let recordJSON: String = """
     {"version": 1, "course": "MPM2D", "section": 1, "buildId": "B2", "builtAt": "2026-11-01T13:00:00Z",

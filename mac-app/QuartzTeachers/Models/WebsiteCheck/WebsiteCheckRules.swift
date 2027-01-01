@@ -35,6 +35,9 @@ nonisolated enum WebsiteCheckRules {
     static let secondsAPageGivesUpAfter: Int = 50
     static let triesBeforeAProblem: Int = 2
 
+    /// `sectionProblems.prompt.maxCharacters`.
+    static let promptMaxCharacters: Int = 400
+
     /// `websiteCheck.pages.holds`.
     static let holds: [String] = [
         "class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video",
@@ -351,12 +354,18 @@ nonisolated enum WebsiteCheckRules {
                     continue
                 }
                 let id: String = identity(kind: words.kind, page: page.place, item: item)
-                rows.append([
+                var row: [String: Any] = [
                     "id": id, "kind": words.kind, "page": page.place, "reason": item.reason, "item": words.item,
-                    "sentence": words.sentence, "detail": words.detail, "fixable": false,
+                    "sentence": words.sentence, "detail": words.detail,
+                    "name": words.name, "place": words.place, "whatWentWrong": words.whatWentWrong,
+                    "whatToDo": words.whatToDo, "fixable": false,
                     "prompt": promptLine(words.handedOn), "from": "check",
                     "firstSeen": firstSeen[id] ?? checkedAt, "lastSeen": checkedAt, "carried": false,
-                ])
+                ]
+                if let likelyCause = words.likelyCause {
+                    row["likelyCause"] = likelyCause
+                }
+                rows.append(row)
             }
         }
         return rows
@@ -386,17 +395,22 @@ nonisolated enum WebsiteCheckRules {
 
     /// `sectionProblems.prompt`: one bounded line for an outside assistant.
     static func promptLine(_ text: String) -> String {
+        let line: String = onOneLine(text)
+        if line.count <= promptMaxCharacters {
+            return line
+        }
+        return String(line.prefix(promptMaxCharacters - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// The same line before it is cut to its length.
+    static func onOneLine(_ text: String) -> String {
         let replaced: String = text
             .replacingOccurrences(of: "%", with: " percent sign ")
             .replacingOccurrences(of: "\"", with: "'")
         let words: [Substring] = replaced.split(whereSeparator: { character in
             return character.isWhitespace
         })
-        let line: String = words.joined(separator: " ")
-        if line.count <= 400 {
-            return line
-        }
-        return String(line.prefix(399)).trimmingCharacters(in: .whitespaces) + "…"
+        return words.joined(separator: " ")
     }
 
     /// `websiteCheck.record.joinedWithTheBuild`: the one list the Problems

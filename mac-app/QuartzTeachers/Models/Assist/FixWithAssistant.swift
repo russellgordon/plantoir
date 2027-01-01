@@ -22,7 +22,7 @@ import Foundation
 /// **The message is ONE line, with no semicolon in it.** Windows hands it to
 /// `cmd /k`, which cannot carry a newline, so the rows are numbered
 /// `1) … · 2) …` rather than set one per line (plan review, MED 9); each
-/// row's `prompt` is already one bounded line (`shared-rules.json` →
+/// row is one bounded line (`promptText(of:)`; `shared-rules.json` →
 /// `sectionProblems.prompt`). And when Windows Terminal is there, `wt.exe`
 /// splits its command line at EVERY `;`, inside quotes too
 /// (microsoft/terminal #13264; 717b review H1), so a semicolon would end the
@@ -210,6 +210,11 @@ nonisolated enum FixWithAssistant {
     static let rowWithAPage: String = "{number}) {prompt} (page: {file}{shared}, skill: {skill})"
 
     static let rowWithoutAPage: String = "{number}) {prompt} (skill: {skill})"
+
+    /// What a row is handed over as (`fixWith.promptFromTheParts`, #1235).
+    static let promptWithTheCause: String = "{place}: {whatWentWrong} {likelyCause} {whatToDo}"
+
+    static let promptWithoutTheCause: String = "{place}: {whatWentWrong} {whatToDo}"
 
     static let sharedPage: String = ", a page shared by every section"
 
@@ -399,13 +404,36 @@ nonisolated enum FixWithAssistant {
         return closingPreview
     }
 
+    /// What is handed over of one row (ruling 306.4): the place, what is
+    /// wrong, its likely cause and what to do, never the list's short name.
+    /// The cause is left out when the whole would be cut short with it.
+    static func promptText(of row: SectionProblemRow) -> String {
+        if !row.hasParts {
+            // Written by an earlier Plantoir, until the next preview or deploy.
+            if !row.prompt.isEmpty {
+                return row.prompt
+            }
+            return row.item.isEmpty ? row.sentence : row.item
+        }
+        var values: [String: String] = [
+            "{place}": row.place,
+            "{whatWentWrong}": row.whatWentWrong,
+            "{whatToDo}": row.whatToDo,
+        ]
+        if let likelyCause = row.likelyCause {
+            values["{likelyCause}"] = likelyCause
+            let whole: String = WebsiteCheckRules.onOneLine(fill(promptWithTheCause, values))
+            if whole.count <= WebsiteCheckRules.promptMaxCharacters {
+                return whole
+            }
+        }
+        return WebsiteCheckRules.promptLine(fill(promptWithoutTheCause, values))
+    }
+
     /// One numbered row. A prompt's own closing full stop is dropped, so the
     /// row never reads ". (" (717b review L3).
     static func rowText(_ row: SectionProblemRow, number: Int, courseCode: String) -> String {
-        var prompt: String = row.prompt
-        if prompt.isEmpty {
-            prompt = row.item.isEmpty ? row.sentence : row.item
-        }
+        var prompt: String = promptText(of: row)
         if prompt.hasSuffix(".") {
             prompt = String(prompt.dropLast())
         }
