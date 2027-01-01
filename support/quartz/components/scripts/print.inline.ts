@@ -1237,8 +1237,11 @@ function stylesheetsLoaded(doc: Document): Promise<void> {
 // page's own `fonts.ready`, which a diagram waits for before it is drawn, never
 // waits for paper. Added by script, they last from page to page, and through the
 // change to the print styles. What cannot be had prints in the next family.
-// Never asked for before the page's `load`: on a slow line they shared it with
-// the diagram engine, and the screen's diagram came 3 s later.
+// Never asked for before the diagram engine is here: on a slow line they shared
+// it, and the screen's diagram came 3 s later. The first page's `load` waits for
+// the engine. A page reached by a link inside the site has no `load`, so there the
+// engine's own tag is asked: the diagrams' script, which comes before this one in
+// every page, has put it there by now if the page needs it.
 let paperFacesAskedFor = false
 function addPaperFaces(root: string) {
   if (paperFacesAskedFor) {
@@ -1252,10 +1255,14 @@ function addPaperFaces(root: string) {
       void addPaperFace(face, fontFile(base, face.file))
     }
   }
-  if (document.readyState === "complete") {
-    ask()
-  } else {
+  const engine = document.querySelector('script[src*="mermaid.min.js"]')
+  if (document.readyState !== "complete") {
     window.addEventListener("load", ask, { once: true })
+  } else if (engine && (window as any).mermaid === undefined) {
+    engine.addEventListener("load", ask, { once: true })
+    engine.addEventListener("error", ask, { once: true })
+  } else {
+    ask()
   }
 }
 

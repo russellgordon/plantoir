@@ -943,14 +943,20 @@ face is here, and a browser WINDOW prints without waiting, where a headless
 browser waits: in Edge on Windows the first print was blank but for a formula.
 A second print was no better off, because the sheet names paper: Chrome reads it
 again as a print begins and drops every face declared in it. Now a page with the
-Print menu fetches the six files once its `load` event has fired
+Print menu fetches the six files once the screen has what it needs (next point)
 (`print.inline.ts` → `addPaperFaces`) and adds each `FontFace` once its bytes are
 here, so the faces outlive the change of styles. A print before they come is set
 in the next family of each list (Georgia, Helvetica or Arial, Menlo): every word is
 there, but lines are of other lengths, so a page may end at another word.
-- **Not before `load`:** asked for as the page was read, they shared a slow line
-  with the diagram engine, low priority or not, and at 1.6 Mbit/s the screen's
-  diagram was drawn at 20.5 s where it had been 17.3 s.
+- **Not before the diagram engine:** asked for as the page was read, they shared a
+  slow line with it, low priority or not, and at 1.6 Mbit/s the screen's diagram
+  was drawn at 20.5 s where it had been 17.3 s. So a page opened by its address
+  waits for its `load`. That event comes for the first page only: after a link
+  inside the site (`nav`, in the same document) the faces wait for the `load` or
+  `error` of the engine's own script tag, or for nothing when the engine is here
+  already or the page has no diagram. The tag is there by then because the
+  diagrams' inline module comes before `postscript.js` in every page, so its `nav`
+  listener runs first.
 - **Not by `document.fonts.load`:** Mermaid waits for `document.fonts.ready` before
   it draws, so it waited for paper's faces.
 - **The price:** the six files, 631,940 bytes, once for each full load of a printable
@@ -961,8 +967,8 @@ there, but lines are of other lengths, so a page may end at another word.
   next family every time, even where the site carries the files (not seen in a
   window). Its words are never blank, and it has a PDF to print.
 
-The rendered row `handout words` checks when the files are asked for, holds them
-back and looks for ink; the window's own print was looked at by hand on the PC.
+The rendered rows `handout words` (by its address) and `handout words by link`
+check when the files are asked for, hold them back and look for ink; the window's own print was looked at by hand on the PC.
 
 From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
 light words for white paper first, so the words came out a pale grey, and those on
@@ -5305,7 +5311,8 @@ diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
 page and a dark one), handout words (#577: the faces of a printable page are there
-as a print begins, and every word has ink before they come),
+as a print begins, and every word has ink before they come), handout words by link
+(the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an

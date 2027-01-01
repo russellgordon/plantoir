@@ -552,6 +552,12 @@ def handout_words_early(site: Path) -> str:
     return "a face for paper asked for as the page is read"
 
 
+def handout_words_by_link_early(site: Path) -> str:
+    add_script(site, "Wrapped Text", "a-face-at-the-link.js",
+               "document.addEventListener('nav', () => { if (document.querySelector('.plantoir-print-menu-box')) fetch('../static/pagedjs/fonts/lmroman10-regular.otf') })\n")
+    return "a face for paper asked for as a link opens the handout"
+
+
 def handout_words_late(site: Path) -> str:
     add_script(site, "Handout", "no-faces-ahead.js",
                "const add = document.fonts.add.bind(document.fonts)\n"
@@ -953,6 +959,7 @@ DOERS = {
     "handout words blank": handout_words_blank,
     "handout words early": handout_words_early,
     "handout words late": handout_words_late,
+    "handout words by link early": handout_words_by_link_early,
     "print diagram words": print_diagram_words,
     "diagram cut on paper": diagram_cut_on_paper,
     "diagram buttons on paper": diagram_buttons_on_paper,
