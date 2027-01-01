@@ -103,10 +103,11 @@ When a deploy to Cloudflare Pages or Netlify has finished, Plantoir checks that 
 
 - a diagram Plantoir draws from text ([Flowcharts and other diagrams from text](page:diagrams-from-text)), or a graph students can move ([Diagrams and graphs](page:figures));
 - a GeoGebra sketch or a science simulation;
+- a 3D model ([3D models students can turn](page:models-3d)), or a tune with a Play button ([Music notation students can hear](page:music-notation));
 - a self-check question or runnable code;
 - a YouTube or Vimeo video.
 
-On those pages it also looks for mathematics that did not show properly and for pictures that are missing. A drawn diagram and a statistical plot are pictures made with the website, so they do not cause a page to be opened. For runnable code, it makes sure that the language starts. It does not press Run.
+On those pages it also looks for mathematics that did not show properly and for pictures that are missing. A drawn diagram and a statistical plot are pictures made with the website, so they do not cause a page to be opened. For runnable code, it makes sure that the language starts. It does not press Run. It plays each tune with no sound.
 
 The check shows under the website's address, with the page it has reached. The deploy is already finished, so {{control:websiteCheckCancelButton}} there stops only the check. At the end a line says how many pages were checked and how many problems were found. Each problem has a row in the section's {{control:problemsTab}} tab. See [The Problems tab](page:problems).
 

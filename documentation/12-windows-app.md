@@ -20630,6 +20630,9 @@ heading, and the contract's `websiteCheck`. What is Windows' own:
   judgements are wrapped in a look at `window.top`. A video player's frame is
   known by the first address it was given, and asked through its own
   `CoreWebView2Frame`.
+- **A tune is never heard**, twice over: `IsMuted` on the WebView2, and the
+  judgements' own context with no speaker (ruling 318.6), which also lets a tune
+  play on a PC with no sound device.
 - **Where it is drawn.** `WebsiteCheckBand`, last above the tabs, for Section ▸
   Check Website; `WebsiteCheckLines` under the address in `TaskProgressView` for
   a deploy; nothing for a scheduled deploy, whose rows and mark say it.

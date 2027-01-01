@@ -142,6 +142,8 @@ After a deploy to Cloudflare Pages or Netlify, Plantoir checks the website. Thes
 | {{control:problemsTabKindMathematics}} | Some mathematics did not show properly. |
 | {{control:problemsTabKindPicture}} | A picture is missing. |
 | {{control:problemsTabKindVideo}} | A YouTube or Vimeo video did not load. |
+| {{control:problemsTabKind3DModel}} | A 3D model did not open. |
+| {{control:problemsTabKindMusic}} | A tune did not play. |
 
 1. Hold the pointer over the row's {{control:problemsTabColumnProblem}} column and read what to do.
 2. Open the page on the website, and see whether the thing works there.

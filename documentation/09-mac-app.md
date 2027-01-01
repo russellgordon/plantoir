@@ -1491,6 +1491,17 @@ text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
 because Plantoir lower-cases them for Netlify). No marker inside the website
 says which build it is: the build's id stays outside `public/`.
 
+**3D models and tunes** (ruling 318.6). The judgements press a model's button,
+one model at a time, and read the page's own state: its turning buttons are
+shown once it has been drawn. The page says "could not be opened" of a dropped
+connection as well, so it is believed only once the website has answered for
+every file the viewer needs. Before a tune's Play, the page's `AudioContext` is
+replaced by an `OfflineAudioContext`: abcjs fetches and reads every sound and
+runs its timing, and there is no speaker for it to reach, whatever
+the web view does about sound, and a Mac with none plays it too. The two rows carry
+ruling 318.6's few words, which name no page, so each has a `prompt` of its own
+for an assistant, and its place first in what pointing at it says.
+
 **Left to the build.** A Swift program or a self-check question the build could
 not make ready is in the Problems tab already, so the check leaves it out.
 
