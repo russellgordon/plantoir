@@ -11,6 +11,9 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
     let page: String
     let firstFound: Date
 
+    /// Whether another row has the same kind on the same page.
+    let sharesItsKindAndPage: Bool
+
     // MARK: - Computed properties
 
     var id: String {
@@ -27,6 +30,17 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
         }
         // Written by an earlier Plantoir, until the next preview or deploy.
         return row.item.isEmpty ? row.sentence : row.item
+    }
+
+    /// What VoiceOver calls the row's tick box (#778, #1217), as Windows
+    /// names its own (`NameOfTheRow`): the kind and page, and when another row
+    /// has both the same, the whole place and what is wrong.
+    var tickName: String {
+        if sharesItsKindAndPage {
+            let place: String = ProblemExplanation(of: row, page: page, lastSeen: "").place
+            return "\(SectionProblemsWording.columnIncluded): \(kindLabel), \(place), \(problem)"
+        }
+        return "\(SectionProblemsWording.columnIncluded): \(kindLabel), \(page)"
     }
 }
 
@@ -93,6 +107,23 @@ struct ProblemsTableView: View {
     /// busy: the refusal Revise With ▸ makes at the click (#458).
     @State var reviseRefusal: WorkspaceModel.ReviseRefusal?
 
+    /// As wide as the longest date of a year in the teacher's own format.
+    static let dateColumnWidth: CGFloat = {
+        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        var widest: CGFloat = 0
+        for month in 1...12 {
+            for hour in [10, 22] {
+                let parts: DateComponents = DateComponents(year: 2026, month: month, day: 28, hour: hour, minute: 48)
+                guard let date = Calendar.current.date(from: parts) else {
+                    continue
+                }
+                widest = max(widest, (dateText(date) as NSString).size(withAttributes: [.font: font]).width)
+            }
+        }
+        // A cell keeps a few points clear at each side of its words.
+        return widest.rounded(.up) + 8
+    }()
+
     // MARK: - Computed properties
 
     var store: SectionProblems {
@@ -118,14 +149,21 @@ struct ProblemsTableView: View {
 
     /// Every row, in the order the teacher sorted them.
     var tableRows: [ProblemsTableRow] {
+        var rowsOfAKindOnAPage: [[String]: Int] = [:]
+        for row in record.rows {
+            let page: String = SectionProblemsWording.pageColumn(for: row, section: sectionNumber)
+            rowsOfAKindOnAPage[[row.kind, page], default: 0] += 1
+        }
         var made: [ProblemsTableRow] = []
         for row in record.rows {
+            let page: String = SectionProblemsWording.pageColumn(for: row, section: sectionNumber)
             made.append(ProblemsTableRow(
                 row: row,
                 state: SectionProblemsRules.state(of: row, in: record, others: others),
                 kindLabel: SectionProblemsWording.label(ofKind: row.kind),
-                page: SectionProblemsWording.pageColumn(for: row, section: sectionNumber),
-                firstFound: row.firstSeen ?? .distantPast
+                page: page,
+                firstFound: row.firstSeen ?? .distantPast,
+                sharesItsKindAndPage: rowsOfAKindOnAPage[[row.kind, page], default: 0] > 1
             ))
         }
         return made.sorted(using: sortOrder)
@@ -238,6 +276,10 @@ struct ProblemsTableView: View {
             TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
                 Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
                     .labelsHidden()
+                    // HIG, VoiceOver: "System-provided controls have generic
+                    // labels by default, but you should provide more
+                    // descriptive labels that convey your app’s functionality."
+                    .accessibilityLabel(Text(tableRow.tickName))
                     .accessibilityIdentifier("problemTick-\(tableRow.id)")
             }
             .width(54)
@@ -295,23 +337,6 @@ struct ProblemsTableView: View {
         let explanation: CGFloat = max(0, min(180, height - list - 1))
         return PaneHeights(list: list, explanation: explanation)
     }
-
-    /// As wide as the longest date of a year in the teacher's own format.
-    static let dateColumnWidth: CGFloat = {
-        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-        var widest: CGFloat = 0
-        for month in 1...12 {
-            for hour in [10, 22] {
-                let parts: DateComponents = DateComponents(year: 2026, month: month, day: 28, hour: hour, minute: 48)
-                guard let date = Calendar.current.date(from: parts) else {
-                    continue
-                }
-                widest = max(widest, (dateText(date) as NSString).size(withAttributes: [.font: font]).width)
-            }
-        }
-        // A cell keeps a few points clear at each side of its words.
-        return widest.rounded(.up) + 8
-    }()
 
     /// Which row is chosen: the one wanted, else the one chosen before, else
     /// the first, so that one always is while the list has any.
