@@ -2041,8 +2041,8 @@ ROW_CHECKS["geogebra keys"] = async ({ page }) => {
   }
   let presses = 0
   while (presses < 400 && !(await page.evaluate(ran, index))) {
-    // First a Space on the canvas itself: the one press sure to be aimed at
-    // the sketch, since Shift+Tab may take the focus out of it (#1200).
+    // First a Space on the canvas itself, pressed while the canvas is the
+    // focused element, since Shift+Tab may take the focus out of it (#1200).
     await page.evaluate(focusCanvas, index)
     await page.keyboard.press("Space")
     await page.evaluate(focusCanvas, index)

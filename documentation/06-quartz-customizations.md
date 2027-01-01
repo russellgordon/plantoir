@@ -5432,7 +5432,7 @@ both engines; it passes only when the aimed row FAILS with its own reason's
 words and every other row on the page passes, except those the sabotage's
 `alsoRed` names (a missing file is also a console error, so the clean-page
 row is named there, with its reason). Every sabotage in `rendered_rows.json`
-runs on every gate (the keys one in Chromium only, below) except one, three at
+runs on every gate except one, three at
 a time, each in a browser of its own: forty-six sabotages since #597's second
 half and #674 (counted with `len(sabotages)` on the merged tree, 2026-11-14:
 forty on `dev`, 597b's two and PhET's four), of which `embeds refused` runs on
