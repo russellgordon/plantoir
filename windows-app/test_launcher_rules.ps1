@@ -842,6 +842,10 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
         if ($sectionDir) {
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $sectionDir 'public')
             [IO.File]::WriteAllText((Join-Path $sectionDir 'public\index.html'), '<html>a built site</html>')
+            # The folder's form of the site, which a build leaves beside it (#849).
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $sectionDir 'folder-site')
+            [IO.File]::WriteAllText((Join-Path $sectionDir 'folder-site\index.html'), '<html>a built site</html>')
+            foreach ($idFile in @('.build-id', '.folder-site-build-id')) { [IO.File]::WriteAllText((Join-Path $sectionDir $idFile), "a-build`n") }
 
             # #749 and #799: only a plain 'reuse' deploys the last build. Each
             # reason prints its own two lines (their first line here, the pairs
@@ -905,6 +909,18 @@ def site_was_built_by_this_toolchain(section_dir, toolchain_id=None):
             $askedAbout = [IO.File]::ReadAllText((Join-Path $work 'scripts\asked-about.txt'))
             Report 'realDeploy' 'the question is asked about the course folder and the section built for it' ($askedAbout -ceq ((Join-Path $work 'courses\ICS3U') + '|' + $sectionDir)) "asked about $askedAbout"
             Report 'realDeploy' 'a site this version built is published' (Test-Path -LiteralPath (Join-Path $work 'published\section1\index.html')) 'nothing reached the folder'
+
+            # A current site with no folder form, or another build's, is built
+            # again with the toolchain's words (#849); the stand-in build makes
+            # none, so nothing is deployed.
+            foreach ($c in @(@{ name = 'no folder form'; id = $null }, @{ name = "another build's folder form"; id = "an-older-build`n" })) {
+                $formId = Join-Path $sectionDir '.folder-site-build-id'
+                if ($c.id) { [IO.File]::WriteAllText($formId, $c.id) } else { Remove-Item -LiteralPath $formId -Force }
+                $env:STAMP_STUB = 'reuse'; $env:PREVIEW_STUB_EXIT = '0'
+                $run = Invoke-ScratchDeploy @('ICS3U', '1', '--to-folder', (Join-Path $work 'published'))
+                Report 'realDeploy' ("a folder deploy of a site with " + $c.name + " builds first, and stops when there is still none") (($run.Code -eq 1) -and $run.Said.Contains($firstLines['toolchain']) -and $run.Said.Contains('PREVIEW-WAS-ASKED') -and $run.Said.Contains('The rebuilt site has not appeared. Nothing was deployed.')) ("exit $($run.Code); said: " + $run.Said)
+                [IO.File]::WriteAllText($formId, "a-build`n")
+            }
 
             # A build that fails or needs an answer writes no trail line.
             foreach ($c in @(@{ exit = '1'; code = 1 }, @{ exit = '3'; code = 3 })) {

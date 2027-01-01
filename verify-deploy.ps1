@@ -1180,12 +1180,28 @@ function Invoke-RenderedHere {
     }
     $built = Run-Launcher -Script 'deploy.bat' -LauncherArgs @($Course, "$Section", '--to-folder', $folderTarget) -LogFile (Join-Path $work 'rendered-here-deploy.log') -TimeoutSeconds 1800
     $site = Join-Path $folderTarget "section$Section"
-    # A build that failed is a failure, never a skip: the rows never ran.
-    if ($built.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $site 'Rendered-Check\Diagrams.html'))) {
+    # A build that failed is a failure, never a skip: the rows never ran. In a
+    # folder deploy each page is its folder's index page (#849).
+    if ($built.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $site 'Rendered-Check\Diagrams\index.html'))) {
         No "the rendered check's site did not build (exit $($built.ExitCode))"
         return
     }
     Ok "the course was deployed to a folder with the rendered check's pages"
+    # The rows name pages as a host serves the site AS BUILT, and a folder
+    # deploy moves each page into a folder of its own (#849), so the check runs
+    # on a copy of the build that deploy was made from: the one whose folder
+    # form holds the very page the deploy left.
+    $deployedPage = [IO.File]::ReadAllText((Join-Path $site 'Rendered-Check\Diagrams\index.html'))
+    $builtPublic = $null
+    foreach ($folderBuilds in @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Plantoir\builds') -Directory -ErrorAction SilentlyContinue)) {
+        $sectionBuild = Join-Path $folderBuilds.FullName "$Course\section$Section"
+        $formPage = Join-Path $sectionBuild 'folder-site\Rendered-Check\Diagrams\index.html'
+        if ((Test-Path -LiteralPath $formPage) -and [IO.File]::ReadAllText($formPage) -ceq $deployedPage) { $builtPublic = Join-Path $sectionBuild 'public' }
+    }
+    if (-not $builtPublic -or -not (Test-Path -LiteralPath (Join-Path $builtPublic 'Rendered-Check\Diagrams.html'))) { No "the build that folder deploy was made from could not be found, so the rendered check has no site"; return }
+    $site = Join-Path $work 'rendered-here-site'
+    if (Test-Path -LiteralPath $site) { Remove-Item -LiteralPath $site -Recurse -Force }
+    Copy-Item -LiteralPath $builtPublic -Destination $site -Recurse
     # The publish's own two writers, in deploy.py's order, with their contract.
     $writer = Join-Path $work 'write_headers.py'
     [IO.File]::WriteAllText($writer, (@(
@@ -3698,13 +3714,13 @@ function Assert-OnlyExpectedPromptsWereAnswered([string]$log) {
     }
 }
 
-# A folder publish is sent the build's bytes: no marker, links as built. Run
+# A folder deploy is never marked as Netlify's: its links keep their capitals. Run
 # on all three folder legs here (the mac runs it on two), so it is a superset.
 function Check-NoMarkerFolder([string]$What, [string]$Site) {
     $marked = @(Get-ChildItem -LiteralPath $Site -Recurse -File -ErrorAction SilentlyContinue |
                 Select-String -Pattern 'data-plantoir-paths' -SimpleMatch -List | Select-Object -First 1)
     if ($marked.Count -gt 0) { No "$What carries data-plantoir-paths, which only a Netlify publish adds (#628)" }
-    else { Ok "$What carries the build's links as built, with no Netlify marker (#628)" }
+    else { Ok "$What carries no Netlify marker (#628)" }
 }
 
 # The build's own half of #628 reached a Windows-built site: the router, the

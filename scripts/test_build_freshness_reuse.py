@@ -48,6 +48,7 @@ from unittest import mock
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
+import folder_form_stand_in  # noqa: E402  the folder form a build leaves (#849)
 
 os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY_ROOT / "contracts"))
 
@@ -381,7 +382,7 @@ built="$PWD/courses/C/.merged_output/section1"
 printf '%s' '<html>built again</html>' > "$built/public/index.html"
 : > "$built/.build-started"
 printf '%s\\n' '{image}' > "$built/.built-with-toolchain"
-""".format(image=THIS_TOOLCHAIN)
+""".format(image=THIS_TOOLCHAIN) + folder_form_stand_in.IN_A_STAND_IN_BUILD
 
 PREVIEW_CLIENT_PAGE = (
     '<html><body><script type="application/javascript">\n'
@@ -430,6 +431,7 @@ class AHandTypedDeployBuildsOnlyWhenSomethingChanged(unittest.TestCase):
         time.sleep(0.02)
         (self.section / "public" / "index.html").write_text(page, encoding="utf-8")
         (self.section / ".built-with-toolchain").write_text(THIS_TOOLCHAIN + "\n", encoding="utf-8")
+        folder_form_stand_in.made_ready_for_a_folder(self.section)
         time.sleep(0.02)
 
     def _deploy(self):

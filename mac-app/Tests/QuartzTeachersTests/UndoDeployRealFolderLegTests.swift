@@ -153,6 +153,13 @@ final class UndoDeployRealFolderLegTests: XCTestCase {
         try writeBuilt("a new page\n", to: built.appendingPathComponent("new.html"), at: later)
         try writeBuilt("a deep page\n", to: built.appendingPathComponent("extra/deep/page.html"), at: later)
         try writeBuilt("no-such-image\n", to: builds.appendingPathComponent("section1/.built-with-toolchain"), at: later)
+        // What a folder deploy copies is beside it (#849), and is this
+        // build's: the two ids agree. Undo cares for the files, not their
+        // names, so the pages keep the names they have here.
+        let section: URL = builds.appendingPathComponent("section1", isDirectory: true)
+        try FileManager.default.copyItem(at: built, to: section.appendingPathComponent("folder-site", isDirectory: true))
+        try writeBuilt("a-build\n", to: section.appendingPathComponent(".build-id"), at: later)
+        try writeBuilt("a-build\n", to: section.appendingPathComponent(".folder-site-build-id"), at: later)
     }
 
     func writeBuilt(_ text: String, to url: URL, at moment: Date) throws {

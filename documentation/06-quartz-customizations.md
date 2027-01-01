@@ -2369,7 +2369,7 @@ Netlify before the badge rule's block (which keeps it), Cloudflare before
 wrangler; a block between two markers, replaced every publish. Nothing for a
 folder publish; a `_headers` left in `public/` by an earlier host publish
 rides along in the folder copy, as the badge rule already did in 1.8.0
-(review S6, decided: the folder publish stays byte for byte as before). The
+(review S6). The
 preview's server sends the same headers (Quartz's `cli/handlers.js`, marker
 `PLANTOIR-ISOLATION-SERVE`), failing open. Quartz's router (`spa.inline.ts`,
 marker `PLANTOIR-ISOLATION-NAV`) loads a page whole when the fetched page's

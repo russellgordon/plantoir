@@ -991,8 +991,8 @@ So only links that lead to a PAGE pay, and every one of the home page's 17
 same-site links, lower-cased, answered 200 (17/17). Netlify does not let a
 site opt out of the redirect for static files. Cloudflare Pages is
 case-sensitive (06 → I11: a lower-case request is a 404), so nothing there
-may change; nor in a folder publish or the preview, which serve the files as
-named.
+may change; nor in a folder publish (its links are written for a plain web
+host, #849) or the preview, which serves the files as named.
 
 **What happens, in two halves** (`contracts/shared-rules.json` →
 `netlifyPageAddresses`, run by `scripts/test_netlify_paths.py`):
@@ -1003,7 +1003,7 @@ named.
    the SHA-1 is taken; `_upload_required_files` (signature unchanged) sends
    the bytes that digest names, kept by digest in
    `_SERVED_BYTES_BY_DIGEST`. `public/` is NEVER written, so a Cloudflare
-   destination in the same publish, a folder publish and the preview get the
+   destination in the same publish, the folder's form (#849) and the preview get the
    build's bytes. What moves: the path of `href` on `<a>` and `<area>`, of
    `<link rel=canonical>` and `<meta http-equiv=refresh>` (Quartz's alias
    pages), of every sitemap `<loc>` and every feed `<link>` - ASCII A-Z to
@@ -2956,7 +2956,7 @@ ruling 318.5)" under the rendered check.
 
 Chosen with `deploy_target: "local_folder"` plus `deploy_folder_path`. This
 one never reaches the container: the launcher mirrors the already-built
-`public/` folder into `<chosen folder>/section<N>` on the host, copying only
+`folder-site/` folder (below) into `<chosen folder>/section<N>` on the host, copying only
 what changed and propagating deletions.
 
 **Never reaching the container is the thing to remember about this
@@ -2983,11 +2983,68 @@ and feature works, and Section ▸ Open in Browser opens it whenever no
 preview is showing. Nothing is written into the folder for it and the
 deploy is unchanged; the folder is read at each request, so a later deploy
 shows on reload. This shows the site as Plantoir serves it, which is not a
-promise about the host the folder is uploaded to: #849 measured a plain host
-answering 404 for every page link. The design, the measurements and what
+promise about the host the folder is uploaded to (next heading). The design, the measurements and what
 was rejected are in `documentation/09-mac-app.md` → "A deployed folder
 opened in the browser (#850)"; the rules are `shared-rules.json` →
 `deployedFolderInBrowser`.
+
+### A folder deploy's links name real files (#849)
+
+Quartz writes a page as `X.html` and every link to it as `X`. Netlify,
+Cloudflare Pages, GitHub Pages and the preview add the `.html`; a plain web
+host does not. Measured 2027-01-01 on the example course (300 pages, 7,839
+links): 4,193 links answered 404 on nginx as installed, on Apache with
+MultiViews off, on a bucket website (a local stand-in) and on Python's
+`http.server`. Russell's ruling 355: links that work on any host, and no
+`.html` in an address where that can be had.
+
+So every build for deploying also leaves `folder-site/` beside `public/`, and
+the launchers copy that. In it `X.html` is `X/index.html` and a link to it is
+`X/`. All four hosts serve that with no settings: every link answered, and the
+address without its slash is redirected. The rule and its cases are
+`shared-rules.json` → `folderPageAddresses`; the one implementation is
+`scripts/folder_site.py`.
+
+- **Made by the build, not the launcher**, because the Mac's folder deploy runs
+  on the host, which is promised no Python. `build_site._check_mirror_and_mark`
+  makes it after `public/` is mirrored and before the build is marked finished.
+- **`.folder-site-build-id` is written last** and holds the `.build-id` it was
+  made from. A launcher copies the folder only when the two agree
+  (`folder_site_is_this_builds`, `Test-FolderSiteIsThisBuilds`); otherwise it
+  builds first, with the words for a site an earlier Plantoir built. Those words
+  are not always the reason (a preview that never finished, a folder form that
+  could not be made); what is done, a build, is right each time.
+- **`public/` is never written**, so the other destinations and the preview have
+  the bytes they had. A file that does not change is a hard link to its twin in
+  `public/`, so the second form costs the pages and the script: 0.9 s and
+  11.4 MB for the example course's 15.3 MB site. The gate asks that the links
+  hold through the container's shared folder. Made on every build for deploying,
+  whatever the destination: a folder added later, or typed after `--to-folder`,
+  then needs no build of its own.
+- **Only named `data-` attributes and JSON keys are addresses**
+  (`addressesInData`). The rest may be a teacher's words: a quiz whose right
+  answer is `..` must still mark `..` right. The check over the built site
+  fails when any other value moved, and when one not named leads into `static/`.
+- **The site's scripts make addresses too** (sidebar, search and its previews,
+  My Progress, and the site's root for quizzes, tasks, runnable code, KaTeX,
+  diagrams and drawings). The folder's copy of `postscript.js` is edited. An
+  edit that finds a root worked out in a shape it does not know raises
+  `ScriptsHaveChangedShape` and the build fails, so an update of Quartz cannot
+  quietly bring the 404s back.
+- **`data-slug` does not change**, so what a student's browser has kept (ticks,
+  answers) is found under the same name.
+- **Pages that keep `X.html`**: one whose folder is taken (`X/index.html` or a
+  file `X` exists) or whose name ends with a dot. Their links say `X.html`.
+
+Rejected: *links that say `.html`* (works on the same hosts, and shows the
+ending); *`<base href>`* (breaks links to a heading on the same page); *a
+settings file for the host* (`.htaccess`, `web.config`: each host reads its own
+or none); *changing `data-slug`* (it is the page's identity); *a second Quartz
+build* (time).
+
+Checked by `scripts/test_folder_site.py`, by the same file with `--site` over
+the gate's built site, and by `crawl_deployed_folder.py --plain-server` over a
+folder deploy.sh made.
 
 ### A relative folder, and a copy that did not finish
 

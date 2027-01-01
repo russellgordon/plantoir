@@ -3128,6 +3128,24 @@ MERGED_DIR_HOST="${COURSE_DIR_HOST}/.merged_output"
 SECTION_DIR_HOST="${MERGED_DIR_HOST}/section${SECTION_NUM}"
 PUBLIC_DIR_HOST="${SECTION_DIR_HOST}/public"
 
+# ---- The site as a folder deploy copies it (#849) ----
+# Every build for deploying makes a second form of the site beside public/
+# (scripts/folder_site.py, contracts/shared-rules.json -> folderPageAddresses):
+# each page is a folder's index page, so every link names a file that is there
+# and the site works on a web host that adds no ".html". It is made by the
+# build because this branch runs on the host, with no Python (above). Good
+# only when it was made from the build public/ holds: its id is written last.
+FOLDER_SITE_HOST="${SECTION_DIR_HOST}/folder-site"
+# BEGIN folder_site_is_this_builds
+folder_site_is_this_builds() {
+  local built made
+  [[ -d "$1/folder-site" && -f "$1/.build-id" && -f "$1/.folder-site-build-id" ]] || return 1
+  built="$(tr -d '[:space:]' < "$1/.build-id")" || return 1
+  made="$(tr -d '[:space:]' < "$1/.folder-site-build-id")" || return 1
+  [[ -n "$built" && "$built" == "$made" ]]
+}
+# END folder_site_is_this_builds
+
 # Detect host timezone offset in ±HHMM format
 HOST_TZ_OFFSET="$(date +%z)"
 echo "🕒 Host timezone offset: $HOST_TZ_OFFSET"
@@ -3180,6 +3198,11 @@ fi
 
 # -------------------- Build first when something changed (#746, #768) ---
 # What was asked above, before the built site could be moved, acted on now.
+# A folder deploy also needs the folder's form of the site (#849). A site with
+# none was built by an earlier Plantoir, which is what the toolchain's words say.
+if [[ -z "$_REBUILD_FOR" && -n "$TO_FOLDER" ]] && ! folder_site_is_this_builds "$SECTION_DIR_HOST"; then
+  _REBUILD_FOR="toolchain"
+fi
 if [[ -n "$_REBUILD_FOR" ]]; then
   # The words differ by reason; none of the new ones holds an anchor
   # windows-app's LauncherRulesContractTests reads (its toolchain pair is
@@ -3297,13 +3320,13 @@ _json_string() {
 }
 
 # keep_what_this_deploy_replaces <kept>: copies into <kept> every file the
-# copy from PUBLIC_DIR_HOST to TARGET_DIR is about to replace or remove, and
+# copy from FOLDER_SITE_HOST to TARGET_DIR is about to replace or remove, and
 # makes every folder it is about to remove. Returns 1 if any of it fails.
 # The globals by name, as the copy itself names them: test_coverage_tab.py
-# holds every rsync here to copying public/ alone into the target.
+# holds every rsync here to copying the folder form alone into the target.
 keep_what_this_deploy_replaces() {
   local into="${TARGET_DIR}" kept="$1" said line code path
-  said="$(rsync -a --delete --itemize-changes --dry-run "${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/")" || return 1
+  said="$(rsync -a --delete --itemize-changes --dry-run "${FOLDER_SITE_HOST}/" "${TARGET_DIR}/")" || return 1
   mkdir -p "$kept" || return 1
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
@@ -3500,6 +3523,17 @@ if [[ -n "$TO_FOLDER" ]]; then
     note_on_the_trail "${COURSE_CODE}/${SECTION_NUM} · built the website again before deploying it — the last build was made by a preview"
   fi
 
+  # The folder's form is written after public/, its id last of all, so it is
+  # waited for in the same way (#849).
+  for ((_w=0; _w<150; _w++)); do
+    if folder_site_is_this_builds "$SECTION_DIR_HOST"; then break; fi
+    sleep 0.2
+  done
+  if ! folder_site_is_this_builds "$SECTION_DIR_HOST"; then
+    echo "❌ The rebuilt site has not appeared. Nothing was deployed."
+    exit 1
+  fi
+
   echo "📦 Deploying ${COURSE_CODE} section ${SECTION_NUM} to a folder…"
   # -a preserves what matters, --delete mirrors removals, and the
   # itemized output is counted so the teacher sees how little moved.
@@ -3524,7 +3558,7 @@ if [[ -n "$TO_FOLDER" ]]; then
     keep_what_this_deploy_replaces "${_kept_in}" || _kept_in=""
   fi
   _rsync_rc=0
-  _rsync_said="$(rsync -a --delete --itemize-changes "${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/")" || _rsync_rc=$?
+  _rsync_said="$(rsync -a --delete --itemize-changes "${FOLDER_SITE_HOST}/" "${TARGET_DIR}/")" || _rsync_rc=$?
   if [[ $_rsync_rc -ne 0 ]]; then
     echo "❌ Not every page could be copied into the deploy folder, so it is not up to date."
     echo "   Folder: ${TARGET_DIR}"

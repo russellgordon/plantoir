@@ -46650,6 +46650,217 @@
       {"option": "Full-Unicode lower-casing", "why": "Python's lower() makes folds Netlify may not make (`İ` becomes two characters); ASCII only can never produce an address Netlify does not serve."}
     ]
   },
+  "folderPageAddresses": {
+    "note": "GitHub issue #849, ruling 355 (Russell, 2027-01-01): \"just go to option a. I want maximum compatibility\", and the same day \"We if can avoid having unnecessary page endings like .HTML show to end users that would be good\". Quartz writes a page link without `.html`, which a plain web host answers with 404: measured 2027-01-01 on the example course, 4,193 of 4,193 page links failed on nginx as installed, Apache with MultiViews off, a bucket website (a local stand-in) and Python's http.server. Measured the same day on those four: every one serves a folder's index.html at the folder's address, and redirects the address without its slash, so the folder form needs nothing from the host and shows no `.html`. One implementation, scripts/folder_site.py, run by every build for deploying (build_site.py -> _check_mirror_and_mark) because the Mac's folder deploy runs on the host with no Python; deploy.sh and deploy.ps1 copy what it made. Run by scripts/test_folder_site.py. documentation/07-deployment.md -> 'A folder deploy's links name real files (#849)'.",
+    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
+    "made": {
+      "folder": "folder-site",
+      "idFile": ".folder-site-build-id",
+      "rule": "Beside public/ in the section's build folder. idFile holds the .build-id it was made from and is written last; a launcher copies the folder only when the two ids are the same, and otherwise builds again first with the toolchain's words."
+    },
+    "scriptMarker": "PLANTOIR-FOLDER-PAGES",
+    "addressesInData": {
+      "rule": "The only data- attributes, and the only keys of the JSON in them, whose values are addresses. Every other one may hold a teacher's own words (a quiz's answers in data-quiz, a runnable program in data-original, a GeoGebra figure's commands, a tune's abc) and keeps every byte: an answer of `..` is an answer. The same goes for a <meta>: only those metas names have an address for content (and an alias page's refresh); a description is a teacher's words. A new attribute, key or meta that holds an address is added here.",
+      "metas": ["msapplication-tileimage", "og:image", "og:image:url", "og:url", "twitter:image"],
+      "whole": ["data-figure-root", "data-root"],
+      "keys": {
+        "data-circuit": ["circuit", "url"],
+        "data-geogebra": ["root"],
+        "data-model": ["root"],
+        "data-music": ["engine", "sounds"],
+        "data-phet": ["url"]
+      }
+    },
+    "siteForCases": {
+      "pages": [
+        "index.html",
+        "404.html",
+        "Key-Links.html",
+        "Tasks.html",
+        "Tasks/index.html",
+        "Tasks/Final.html",
+        "Vocab-etc..html",
+        "Concepts/index.html",
+        "Concepts/Functions.html",
+        "Concepts/Loops.html",
+        "Concepts/Café.html",
+        "Curriculum/index.html",
+        "Curriculum/A1.1.html",
+        "All-Classes/index.html",
+        "All-Classes/Unit-5,-Day-17.html"
+      ],
+      "otherFiles": [
+        "Media/circuit.png",
+        "Media/Notes.pdf",
+        "Media/applet.html",
+        "postscript.js",
+        "static/contentIndex.json"
+      ]
+    },
+    "cases": [
+      {
+        "name": "a page to a page beside it",
+        "page": "Concepts/Functions.html",
+        "href": "../Concepts/Loops",
+        "expected": "../Loops/",
+        "why": "Each page is one folder deeper, and a link to a page is a link to its folder, with the slash a plain host needs to serve its index page without a redirect."
+      },
+      {
+        "name": "a page to a page in another folder",
+        "page": "All-Classes/Unit-5,-Day-17.html",
+        "href": "../Concepts/Functions",
+        "expected": "../../Concepts/Functions/",
+        "why": "Commas as written."
+      },
+      {
+        "name": "the front page to a page",
+        "page": "index.html",
+        "href": "./Concepts/Functions",
+        "expected": "./Concepts/Functions/",
+        "why": "The front page does not move, so only the slash is added."
+      },
+      {
+        "name": "a folder's page to a page in it",
+        "page": "Concepts/index.html",
+        "href": "../Concepts/Functions",
+        "expected": "./Functions/",
+        "why": "A folder's index page does not move."
+      },
+      {
+        "name": "a page to a folder's page",
+        "page": "Concepts/Functions.html",
+        "href": "../Concepts/",
+        "expected": "../",
+        "why": "The folder's own page."
+      },
+      {
+        "name": "a page to the front page",
+        "page": "Key-Links.html",
+        "href": "./",
+        "expected": "../",
+        "why": "The site's root."
+      },
+      {
+        "name": "the front page, written as Quartz's page title writes it",
+        "page": "Concepts/Functions.html",
+        "href": "..",
+        "expected": "../../",
+        "why": "Quartz's page title links to the root as `..`; the slash is added."
+      },
+      {
+        "name": "a heading on another page",
+        "page": "Concepts/Functions.html",
+        "href": "../Concepts/Loops#Going-Round",
+        "expected": "../Loops/#Going-Round",
+        "why": "The fragment is a heading id and is never touched."
+      },
+      {
+        "name": "a heading on the same page",
+        "page": "Concepts/Functions.html",
+        "href": "#Scope",
+        "expected": "#Scope",
+        "why": "Only a place on the page."
+      },
+      {
+        "name": "a page with a dot in its name",
+        "page": "index.html",
+        "href": "./Curriculum/A1.1",
+        "expected": "./Curriculum/A1.1/",
+        "why": "A dot is not the start of a file's ending."
+      },
+      {
+        "name": "an escaped name",
+        "page": "index.html",
+        "href": "./Concepts/Caf%C3%A9",
+        "expected": "./Concepts/Caf%C3%A9/",
+        "why": "Escapes are left as written."
+      },
+      {
+        "name": "Quartz's own .. chain",
+        "page": "index.html",
+        "href": "./Concepts/Functions/../../Key-Links",
+        "expected": "./Key-Links/",
+        "why": "Walked as a browser walks it."
+      },
+      {
+        "name": "a link written from the site's root",
+        "page": "Concepts/Functions.html",
+        "href": "/Key-Links",
+        "expected": "../../Key-Links/",
+        "why": "Made relative, so it holds when the folder is uploaded inside another folder of a web space."
+      },
+      {
+        "name": "the not-found page",
+        "page": "404.html",
+        "href": "/Key-Links",
+        "expected": "/Key-Links/",
+        "why": "404.html is shown at any address, so only an address from the root can work there, as today."
+      },
+      {
+        "name": "a picture",
+        "page": "Concepts/Functions.html",
+        "href": "../Media/circuit.png",
+        "expected": "../../Media/circuit.png",
+        "why": "A file that is not a page keeps its name."
+      },
+      {
+        "name": "a handout to download",
+        "page": "Key-Links.html",
+        "href": "./Media/Notes.pdf",
+        "expected": "../Media/Notes.pdf",
+        "why": "The same."
+      },
+      {
+        "name": "a page that is not in the site",
+        "page": "Concepts/Functions.html",
+        "href": "../Concepts/Missing",
+        "expected": "../Missing",
+        "why": "It is missing today and stays missing at the same address."
+      },
+      {
+        "name": "a page and a folder of the same name, without the slash",
+        "page": "index.html",
+        "href": "./Tasks",
+        "expected": "./Tasks.html",
+        "why": "Tasks/index.html is the folder's page already, so the page of that name keeps its file and its link names it."
+      },
+      {
+        "name": "a page and a folder of the same name, with the slash",
+        "page": "index.html",
+        "href": "./Tasks/",
+        "expected": "./Tasks/",
+        "why": "The folder's own page."
+      },
+      {
+        "name": "a name that ends with a dot",
+        "page": "index.html",
+        "href": "./Vocab-etc.",
+        "expected": "./Vocab-etc..html",
+        "why": "Windows cannot make a folder whose name ends with a dot, so the page keeps its file."
+      },
+      {
+        "name": "a teacher's own web page",
+        "page": "index.html",
+        "href": "./Media/applet.html",
+        "expected": "./Media/applet.html",
+        "why": "Not a page Quartz made: it keeps its name."
+      },
+      {
+        "name": "another website",
+        "page": "Concepts/Functions.html",
+        "href": "https://example.org/Concepts/Functions",
+        "expected": "https://example.org/Concepts/Functions",
+        "why": "Never touched."
+      },
+      {
+        "name": "an email address",
+        "page": "Concepts/Functions.html",
+        "href": "mailto:teacher@example.org",
+        "expected": "mailto:teacher@example.org",
+        "why": "Never touched."
+      }
+    ]
+  },
   "quizCallouts": {
     "note": "#563, v1.8.0 (the first half of #511). A `> [!quiz]` callout on any page becomes a self-check question a student answers and checks in the browser: multiple choice (one box ticked), select all that apply (two or more), short answer and fill in the blank (an [!answer] callout inside the quiz, one line per blank), with an optional [!explain] shown after the student answers. Self-check only, never a grade book: no accounts, no network, nothing reaches the teacher. The site's half is support/quartz (quizRules.ts - the ONE implementation of these rules, used by the build and by the page's script - plantoirQuizzes.ts, quiz.inline.ts, quiz.scss); the folder check is scripts/quizzes.py, which mirrors recognise and answers.parse and never checks an answer. No frontmatter key: the callout itself opts the page in (documentation/06-quartz-customizations.md -> 'J. Self-check quizzes (#563)'). No trail event: the app does nothing new a teacher sees.",
     "rule": "Only a TOP-LEVEL quiz is interactive (ruling Q3): a blockquote that starts at the page's left edge - outside any list, fenced code or other blockquote - whose first line, after ONE `>` (at most three spaces in, any spaces after), is a callout of kind `quiz` in any case (`[!quiz]`, `[!QUIZ]-`, `[!quiz|shuffle]+`), read as Quartz's ObsidianFlavoredMarkdown reads a callout: `[!` then the kind (letters, digits, `_`, `-`), an optional `|` and settings up to the first `]`, an optional fold mark, then the title. It runs while its lines carry `>` and over lazy lines that continue a paragraph; an empty line ends it. Inside it, the FIRST list holding a task box (`- [ ]`, `- [x]` or `- [X]`, then a space and more on that line - a box with nothing after it is plain text to the site's parser, measured) is the choices; a nested blockquote at the quiz's own level whose first line is `[!answer]` or `[!explain]` is that callout; everything else is the question. Line endings are read as LF (a CR LF or a lone CR is one ending, review S1), and `%%` comments are taken out before anything is counted, as the site takes them out (review S10). `[!question]`, `[!answer]` and `[!explain]` OUTSIDE a quiz, and `[!quizzes]`, are left exactly as they were, byte for byte; so is a page that only shows quiz syntax inside fenced or indented code (review S2; the implementation review's S1: a `>` four or more columns past its container's content opens nothing, at the page's level, in a quote or under a list item). An HTML block - CommonMark's type 6 (a block-level tag) or type 7 (a line holding only one tag, not after a paragraph), to the next empty line - swallows what it holds on both sides: quiz syntax inside one at the page's level is no quiz and is left byte for byte, and a list of choices inside one makes the quiz `choicesInHtml`.",
@@ -58581,7 +58792,7 @@
       "dismissButton": "Dismiss",
       "couldNotOpenButton": "OK"
     },
-    "wordingWhy": "None of these promises how a web host will behave (the plan review's H1): a folder deploy is the one destination whose host is unknown, and #849 measured a plain host answering 404 for every page link. They say what Plantoir shows. renderNote replaces the note that said the pages only display properly once on a web host. No word for what answers the browser (rule 1).",
+    "wordingWhy": "None of these promises how a web host will behave (the plan review's H1): a folder deploy is the one destination whose host is unknown. Its links work on any plain host (folderPageAddresses, #849), but what else a host serves or blocks is not known. They say what Plantoir shows. renderNote replaces the note that said the pages only display properly once on a web host. No word for what answers the browser (rule 1).",
     "offeredWhen": "Read on events, never on a clock: when the section shows, when a deploy ends, when a menu opens, when the pointer reaches the button, and when a show starts or stops. The folder is the course's folder destination (its first destination when that is a folder, else the first other one that is; a course has at most one), resolved exactly as folderPublishTarget resolves --to-folder, from the SAVED settings a deploy uses.",
     "offeredCases": [
       {"name": "no folder destination", "given": {"hasFolderDestination": false}, "expect": "absent", "why": "Netlify or Cloudflare only: the result panel has no button and Section > Open in Browser is greyed with no reason, as every menu item greys (subjectMenus.rule)."},

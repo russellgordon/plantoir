@@ -2089,8 +2089,11 @@ os._exit(0)
 # unconditional: --reset-token and --logout deploy nothing and reach neither
 # (the folder branch is not entered for them, and the token code exits before
 # the native run).
-function Invoke-BuildFirstWhenAsked([string]$Python) {
+function Invoke-BuildFirstWhenAsked([string]$Python, [bool]$ForAFolder = $false) {
   $reason = Get-WhyBuildBeforeDeploying $Python $env:PLANTOIR_SCRIPTS_DIR $COURSE_DIR_HOST $SECTION_DIR_HOST
+  # A folder deploy also needs the folder's form of the site (#849). A site with
+  # none was built by an earlier Plantoir, which is what those words say.
+  if (-not $reason -and $ForAFolder -and -not (Test-FolderSiteIsThisBuilds $SECTION_DIR_HOST)) { $reason = 'toolchain' }
   if (-not $reason) { return }
   if ($reason -eq 'preview') {
     # Plain words (#296, rule 1): this used to say "bakes in a live-reload
@@ -2165,7 +2168,8 @@ function Invoke-BuildFirstWhenAsked([string]$Python) {
   # so after a timeout with no front page the HTML scan found nothing, the
   # loop fell through, and robocopy mirrored an empty directory while
   # reporting success. Found by review on 2026-09-05.
-  if (-not (Test-Path -LiteralPath $publishedIndex)) {
+  # Nor is a folder deploy's own form of the site there, when it needs one (#849).
+  if (-not (Test-Path -LiteralPath $publishedIndex) -or ($ForAFolder -and -not (Test-FolderSiteIsThisBuilds $SECTION_DIR_HOST))) {
     Write-Host "The rebuilt site has not appeared. Nothing was deployed."
     exit 1
   }
@@ -2179,6 +2183,21 @@ function Invoke-BuildFirstWhenAsked([string]$Python) {
   }
   Write-TrailLine ("{0}/{1} {2} built the website again before deploying it {3} {4}" -f $COURSE_CODE, $SECTION_NUM, [char]0x00B7, [char]0x2014, $why)
 }
+
+# BEGIN Test-FolderSiteIsThisBuilds
+# The site as a folder deploy copies it (#849): every build for deploying makes
+# it beside public\ (scripts\folder_site.py, contracts\shared-rules.json ->
+# folderPageAddresses). Good only when it was made from the build public\ holds:
+# its id is written last. deploy.sh's folder_site_is_this_builds.
+function Test-FolderSiteIsThisBuilds([string]$sectionFolder) {
+  $built = [IO.Path]::Combine($sectionFolder, '.build-id')
+  $made = [IO.Path]::Combine($sectionFolder, '.folder-site-build-id')
+  if (-not [IO.Directory]::Exists([IO.Path]::Combine($sectionFolder, 'folder-site'))) { return $false }
+  if (-not [IO.File]::Exists($built) -or -not [IO.File]::Exists($made)) { return $false }
+  $builtId = [IO.File]::ReadAllText($built).Trim()
+  return ($builtId -ne '' -and $builtId -ceq [IO.File]::ReadAllText($made).Trim())
+}
+# END Test-FolderSiteIsThisBuilds
 
 function Test-CarriesLiveReload([string]$root) {
   # Does any page under $root still carry the preview's live-reload client?
@@ -2511,7 +2530,8 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
   # deploy.py, so it is the only check a folder deploy gets. Asked on every
   # path that reaches the mirror below: --reset-token and --logout never
   # enter this branch (above).
-  Invoke-BuildFirstWhenAsked (Enter-NativeRuntime)
+  Invoke-BuildFirstWhenAsked (Enter-NativeRuntime) $true
+  $folderSite = [IO.Path]::Combine($SECTION_DIR_HOST, 'folder-site')
 
   Write-Host ("Deploying {0} section {1} to a folder..." -f $COURSE_CODE, $SECTION_NUM)
   # /MIR mirrors (copies changes, deletes removals); robocopy exit codes
@@ -2520,7 +2540,7 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
   # Resolved as --to-folder is (above); a partly written place keeps nothing.
   if ($KEEP_REPLACED_IN) { $KEEP_REPLACED_IN = Resolve-PublishFolder $KEEP_REPLACED_IN $ScriptDir }
   if (-not $KEEP_REPLACED_IN) { $KEEP_REPLACED_IN = '' }
-  $folderCopy = Copy-SiteToFolder $PUBLIC_DIR_HOST $targetDir $KEEP_REPLACED_IN
+  $folderCopy = Copy-SiteToFolder $folderSite $targetDir $KEEP_REPLACED_IN
   if ($folderCopy.Exit -ge 8) {
     # deploy.sh's own words for the same failure (#304), so the app's one
     # explanation lifts both; the copy's number stays for whoever reads on.

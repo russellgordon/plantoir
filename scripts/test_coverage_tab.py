@@ -1660,16 +1660,16 @@ class NeverOnAWebsite(unittest.TestCase):
         self.assertNotIn("coverage-tab", source)
         self.assertNotIn("coverage_tab", source)
 
-    def test_a_folder_publish_copies_public_alone(self):
+    def test_a_folder_publish_copies_the_folder_form_alone(self):
         source = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
-        self.assertIn('PUBLIC_DIR_HOST="${SECTION_DIR_HOST}/public"\n', source)
+        self.assertIn('FOLDER_SITE_HOST="${SECTION_DIR_HOST}/folder-site"\n', source)
         rsync_lines = []
         for line in source.splitlines():
             if re.search(r"\brsync -a", line) and "#" not in line.split("rsync")[0]:
                 rsync_lines.append(line)
         self.assertTrue(rsync_lines)
         for line in rsync_lines:
-            self.assertIn('"${PUBLIC_DIR_HOST}/" "${TARGET_DIR}/"', line)
+            self.assertIn('"${FOLDER_SITE_HOST}/" "${TARGET_DIR}/"', line)
         self.assertNotIn("coverage-tab", source)
 
     @unittest.skipUnless(shutil.which("rsync"), "no rsync on this machine (a folder publish from deploy.sh needs it)")

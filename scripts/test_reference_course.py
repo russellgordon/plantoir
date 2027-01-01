@@ -39,6 +39,7 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
+import folder_form_stand_in  # noqa: E402
 
 os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY_ROOT / "contracts"))
 
@@ -67,6 +68,7 @@ def _a_working_folder(tmp: str, folder_name: str, values: dict, section: int = 1
     # Built by the image the runs here name (#746), so a deploy publishes it
     # as it is rather than building it again first.
     (built.parent / ".built-with-toolchain").write_text("no-such-image\n", encoding="utf-8")
+    folder_form_stand_in.made_ready_for_a_folder(built.parent)
     return folder
 
 

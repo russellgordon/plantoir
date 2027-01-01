@@ -3083,12 +3083,12 @@ PY
                      || no "$1 lacks or changed: $problems"
 }
 
-# A folder publish is sent the build's bytes: no marker, links as built.
+# A folder deploy is never marked as Netlify's: its links keep their capitals.
 check_no_marker_folder() {  # check_no_marker_folder <label> <dir>
   if grep -rlq 'data-plantoir-paths' "$2" 2>/dev/null; then
     no "$1 carries data-plantoir-paths, which only a Netlify publish adds (#628)"
   else
-    ok "$1 carries the build's links as built, with no Netlify marker (#628)"
+    ok "$1 carries no Netlify marker (#628)"
   fi
 }
 

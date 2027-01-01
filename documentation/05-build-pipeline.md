@@ -2168,7 +2168,7 @@ point at the wrong item when page and record come from different builds.
 output>/.coverage-tab/`, beside `public/`, `.page-sources.json` and
 `.problems.json`: `map-<buildId>.html` and `about.json`. Deploys send `public/`
 alone (deploy.py hands `section_dir / "public"` to wrangler and to the Netlify
-manifest; deploy.sh's folder publish rsyncs `${PUBLIC_DIR_HOST}/`), Quartz
+manifest; deploy.sh's folder publish rsyncs `folder-site/`, #849), Quartz
 reads only `content/`, nothing in `content/` links to it, and the dot name
 keeps it out of every change walk. `test_coverage_tab.py` builds a Netlify
 manifest over a section holding the folder, runs the folder publish's own

@@ -39,6 +39,7 @@ from unittest import mock
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
+import folder_form_stand_in  # noqa: E402
 os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY_ROOT / "contracts"))
 
 import contracts  # noqa: E402
@@ -317,6 +318,7 @@ class AFolderLeg(unittest.TestCase):
         built = self.folder / "courses" / "ICS4U" / ".merged_output" / "section1" / "public"
         (built / "sub").mkdir()
         (built / "sub" / "c.html").write_text("<html>c</html>", encoding="utf-8")
+        folder_form_stand_in.made_ready_for_a_folder(built.parent)
         self.target = Path(self.tmp) / "out"
         published = self.target / "section1"
         published.mkdir(parents=True)
@@ -403,7 +405,7 @@ class AFolderLeg(unittest.TestCase):
         self.assertEqual(len(calls), 1, calls)
         self.assertEqual(calls[0][:3], ["-a", "--delete", "--itemize-changes"])
         self.assertEqual(len(calls[0]), 5, calls[0])
-        self.assertTrue(calls[0][3].endswith("/section1/public/"), calls[0])
+        self.assertTrue(calls[0][3].endswith("/section1/folder-site/"), calls[0])
         self.assertEqual(calls[0][4], str(self.target / "section1") + "/")
         # Nothing the deploy replaced or removed is left anywhere.
         for path in Path(self.tmp).rglob("*.html"):
