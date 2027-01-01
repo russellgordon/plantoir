@@ -25,7 +25,8 @@ from helpbook.render import HelpSource, PageRenderer, pages_in_form  # noqa: E40
 NO_LONGER_TRUE = [
     r"hold the pointer over (it to read all of it|the row's problem column)",
     r"\brow (gives the closest|tells you|names the page, the)\b",
-    r"\brow says (what is wrong|to)\b",
+    # A table's headings, "The row says" and "What is wrong", are not this.
+    r"(?-i:\brow says (what is wrong|to)\b)",
     r"\bfixed in the source\b",
     r"\bbuttons under the table\b",
     r"\bcolumns?\b[^.]{0,40}\blast found\b",
