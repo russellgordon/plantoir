@@ -93,7 +93,7 @@ classDiagram
 stateDiagram-v2
     [*] --> Draft
     Draft --> Review : hand in
-    Review --> Draft : revise
+    Review --> Draft : temperature above 28 °C
     Review --> [*] : accept
     state Review {
       Read --> Mark : slowly

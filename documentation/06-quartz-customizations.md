@@ -975,6 +975,8 @@ Headless Chrome on the Mac, the middle of five. Nothing more is downloaded.
   engine had not come yet. A page just left is not drawn.
 - **Links** change colour over a moment, and Safari printed them in the dark page's:
   nothing changes slowly while `plantoir-printing-from-dark` is on.
+- **No hyphens** in the kept drawing's labels, as in the diagram's: one broke at another
+  place on paper.
 - **Words keep their colour** (`print-color-adjust: exact`): a browser darkens light
   ones for white paper, and lost those on a box the teacher made dark.
 - **Rejected:** inverting the dark drawing (colours far from the light page's, and no

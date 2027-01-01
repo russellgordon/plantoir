@@ -672,6 +672,12 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
 
 .plantoir-diagram-for-paper {
   display: none;
+}
+
+// As the diagram beside it: the site breaks a paragraph's words with hyphens, and
+// a label was then broken at another place than on the screen.
+.plantoir-diagram-for-paper,
+.plantoir-diagram-for-paper :is(p, li) {
   -webkit-hyphens: none;
   hyphens: none;
 }
