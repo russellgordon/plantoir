@@ -76,6 +76,12 @@ public static class MissingArguments
                               IReadOnlyDictionary<string, IReadOnlySet<string>>? required = null)
     {
         var pass = new Outcome(null, arguments);
+        // read_guide's `part` is made a whole number here (#1243): the SDK
+        // answers a null, an empty text or a word with its own error, and the
+        // tool can say which parts there are.
+        if (tool == "read_guide" && arguments is not null && arguments.TryGetValue("part", out var part))
+            return new Outcome(null, new Dictionary<string, JsonElement>(arguments)
+                { ["part"] = JsonSerializer.SerializeToElement(AssistGuides.PartAsked(part)) });
         if (!(required ?? Served.Value).TryGetValue(tool, out var needs)) return pass;
         bool noSection = needs.Contains("section") && Missing(arguments, "section");
         bool asks = AddClassesTools.Contains(tool);

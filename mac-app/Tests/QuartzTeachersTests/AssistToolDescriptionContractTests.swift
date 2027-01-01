@@ -34,7 +34,7 @@ final class AssistToolDescriptionContractTests: XCTestCase {
                 + "measure it (doc 10, 'One description per tool'), then change both."
             )
         }
-        XCTAssertEqual(served.count, 43, "a tool was added or removed; toolDescriptions and doc 10 count them")
+        XCTAssertEqual(served.count, 44, "a tool was added or removed; toolDescriptions and doc 10 count them")
 
         for name in descriptions.keys {
             XCTAssertTrue(served.contains(name), "toolDescriptions pins \(name), which the mac does not serve")

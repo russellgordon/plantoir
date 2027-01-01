@@ -182,6 +182,26 @@ nonisolated enum AgentGuidance {
 
     // MARK: - Functions: the pass
 
+    /// The skills the app ships, one folder each, in the order of their names:
+    /// what a working folder is given, and what `read_guide` serves (#1243).
+    /// Empty when there are none to read.
+    static func skillFolders(in guidanceURL: URL) -> [URL] {
+        let found: [URL] = (try? FileManager.default.contentsOfDirectory(
+            at: guidanceURL.appendingPathComponent("skills"),
+            includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+        )) ?? []
+        var folders: [URL] = []
+        for url in found {
+            let isFolder: Bool = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if isFolder {
+                folders.append(url)
+            }
+        }
+        return folders.sorted { first, second in
+            return first.lastPathComponent < second.lastPathComponent
+        }
+    }
+
     /// Writes the skills and settles the root files. `declined` answers the
     /// stored Not Now signature for a file path, if any; `forgetDeclined` is
     /// called when a file has gone, so a new one is written fresh.
@@ -193,15 +213,7 @@ nonisolated enum AgentGuidance {
     ) -> Outcome {
         let fileManager: FileManager = FileManager.default
         var outcome: Outcome = Outcome()
-        let skills: [URL] = (try? fileManager.contentsOfDirectory(
-            at: guidanceURL.appendingPathComponent("skills"),
-            includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
-        )) ?? []
-        for skillURL in skills {
-            let isFolder: Bool = (try? skillURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            if !isFolder {
-                continue
-            }
+        for skillURL in skillFolders(in: guidanceURL) {
             for home in [".claude", ".agents"] {
                 let destination: URL = workspaceURL
                     .appendingPathComponent(home)

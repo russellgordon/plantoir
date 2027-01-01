@@ -7136,7 +7136,7 @@ stripped before parsing now.
 | 15 | `verify-deploy.ps1` | inherits the above | opt-in, not run by bundle 6b |
 
 **The MCP write gate** reads each tool's OWN `ReadOnly` flag off its
-`[McpServerTool]` attribute, over all 43 tools plantoir-mcp serves (not the
+`[McpServerTool]` attribute, over all 44 tools plantoir-mcp serves (not the
 mac's 22), and takes the three exemptions from the contract. A test adds a
 fake write tool and sees it gated without being named. `undo_last_change` is
 the only write tool with no course argument and is gated by the course its

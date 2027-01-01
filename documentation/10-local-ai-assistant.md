@@ -3126,16 +3126,16 @@ configuration is updated in memory as it is written to disk. Windows'
 deliberately: a server that silently swapped its courses under a conversation
 would be worse than one that has to be restarted.
 
-Claude Code is offered a **longer** list than the local model: 43 tools
+Claude Code is offered a **longer** list than the local model: 44 tools
 against 13 — the twenty-three that exist (twenty-two until #610 added
 `open_in_obsidian`, which the local model is NOT shown; see "#610: Open in
-Obsidian from the assistant"), plus twenty served only over MCP
+Obsidian from the assistant"), plus twenty-one served only over MCP
 (#209's three How I Teach tools and #96's start-of-year pair, both 2026-09-26;
 see "Getting a section ready for the start of the year" below).
-(Windows' separate `plantoir-mcp.exe` serves 43 — 40 since #340 brought the How I
+(Windows' separate `plantoir-mcp.exe` serves 44 — 40 since #340 brought the How I
 Teach tools there on 2026-09-30, 42 since bundle 6a's start-of-year pair, 43 since
-#690 added `open_in_obsidian` (served and refused there, as here) — the same 43
-since #1244; "The two MCP surfaces are not the same
+#690 added `open_in_obsidian` (served and refused there, as here), 44 since
+#1243's `read_guide` — the same tools as the mac since #1244; "The two MCP surfaces are not the same
 product" below names them. [Issue #66](https://github.com/russellgordon/plantoir/issues/66),
 which recorded the gap when the counts differed, is closed.) Six of the extra ones ask for judgement about meaning — reading the
 curriculum and deciding which expectations a page addresses, and reading or
@@ -4082,9 +4082,9 @@ for behaviour only one platform has.
 
 `assist-cases.json` → `toolSchemas` now carries the tool definitions **exactly
 as each client sends them** — name, description and parameter schema, for both
-the 13-tool local surface and the 43-tool MCP one, which both platforms serve
-(#1244; `toolDescriptions` pins all 43). The mac's own test pins the sum: 23 the
-runner has, and 20 only an MCP client is offered. What the two surfaces do and do
+the 13-tool local surface and the 44-tool MCP one, which both platforms serve
+(#1244; `toolDescriptions` pins all 44). The mac's own test pins the sum: 23 the
+runner has, and 21 only an MCP client is offered. What the two surfaces do and do
 not share is item 41 and "The two MCP surfaces are not the same product" below.
 
 The descriptions are the part to take seriously. They are measured artifacts,
@@ -4632,7 +4632,7 @@ bundle 6a's start-of-year pair (42) and `open_in_obsidian` (#610 on the mac,
 mac's 38 plus Windows' five, and the mac now has none Windows lacks.
 
 **Updated 2026-12-31 (#1244, rulings 346 to 348): the two lists are the same,
-43 tools on each.** The September sorting, which left five tools off the mac on
+43 tools on each (44 since `read_guide`, #1243).** The September sorting, which left five tools off the mac on
 purpose, is replaced. The mac now serves `list_recent_changes`, `read_timetable`
 (`SchoolTimetable`, a reader of a whole sheet with blocks; the class dates
 sheet's `SectionScheduleSource` still reads one column, and lends its Google
@@ -8468,6 +8468,30 @@ contracts on both platforms:
 The rest of the instructions is still each platform's own. Plan a Unit's
 message is unchanged: a plan is built outside the course's pages.
 
+**`read_guide` hands over a guide's text (ruling 347).** Those sentences send an
+assistant to a guide, and Codex on Windows could not open the guide's file. The
+tool takes `guide`, a guide's exact name, and answers with that guide's SKILL.md
+out of the app's own copy (`AssistGuides` on both platforms), never the
+working folder's. It is read-only and offered to an outside assistant alone. The
+guides are the folders under `support/agent_guidance/skills`:
+`AgentGuidance.skillFolders` (`SkillFolders` on Windows) lists them for the copy
+into a working folder and for the tool, so a new guide is served with no code.
+The one written list is in the tool's description, because an assistant has to
+see the names, and `GuideToolTests` on each platform holds it equal to the
+folders. Another name is answered with the right ones. The words and limits are
+`assist-cases.json` → `outsideAssistantTools.guides`.
+
+How much of a long answer an assistant is shown is the assistant's own rule:
+Codex is reported to keep about 10,000 tokens and leave out the middle, and
+Claude Code keeps an answer of more than 50,000 characters in a file. So a guide
+of more than 20,000 characters is handed over in numbered parts, cut only where a
+`## ` line starts outside a code block. `part` asks for one (the first when left
+out), and each answer says which part it is, how many there are, and how to ask
+for the next. The parts joined are the file. Three of the nine guides are long
+enough today: `plantoir-page-authoring`, `plantoir-handouts` and
+`plantoir-math-graphs`. A section longer than a part would go over whole; no
+guide has one, and a test on each platform says so.
+
 ### What the Revise greeting must say, checked (#791)
 
 `app-rules.json` → `outsideAgents.greetingMustSay` lists what the Revise
@@ -8936,7 +8960,7 @@ teaching (#765, v2.0.0)".
 
 ## A course kept for reference: the write gate, and the seam it is NOT gated on
 
-> **On Windows** the gate is a call-tool filter in plantoir-mcp (`Plantoir.Mcp/ReferenceWriteGate.cs`), reading each tool's own `ReadOnly` flag over all 43 tools it serves, so it covers the local window (which reaches its tools through plantoir-mcp) and every outside session alike. The local assistant also refuses a deploy before it shows a card or stops a preview. Details: `12-windows-app.md` → "The fifteen doors on Windows".
+> **On Windows** the gate is a call-tool filter in plantoir-mcp (`Plantoir.Mcp/ReferenceWriteGate.cs`), reading each tool's own `ReadOnly` flag over all 44 tools it serves, so it covers the local window (which reaches its tools through plantoir-mcp) and every outside session alike. The local assistant also refuses a deploy before it shows a card or stops a preview. Details: `12-windows-app.md` → "The fifteen doors on Windows".
 
 A reference course is read-only to every tool on both surfaces. The gate is one
 check at the top of `AssistToolRunner.run(call:)`, and three decisions in it are
