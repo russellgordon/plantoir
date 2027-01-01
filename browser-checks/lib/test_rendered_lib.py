@@ -206,6 +206,13 @@ class Sabotages(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class ModelsAndTunesOnAWebsite(unittest.TestCase):
+    """#1233, ruling 318.6: the website check opens 3D models and plays tunes."""
+
+    def test_models_and_tunes_are_judged_by_what_the_page_and_the_website_say(self):
+        run_node_test(self, "test_website_check_models_and_tunes.mjs")
+
+
 class ThisDeploysFiles(unittest.TestCase):
     """#597: on 2026-12-31 a deploy without its diagram engine passed on
     Cloudflare, whose main address answered from a copy saved before it."""

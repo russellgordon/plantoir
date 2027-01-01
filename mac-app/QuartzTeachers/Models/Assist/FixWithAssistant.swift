@@ -173,6 +173,8 @@ nonisolated enum FixWithAssistant {
         "mathematicsNotShownOnTheWebsite",
         "pictureMissingOnTheWebsite",
         "videoNotLoadedOnTheWebsite",
+        "modelNotOpenOnTheWebsite",
+        "tuneNotPlayedOnTheWebsite",
     ]
 
     /// The skill that knows each kind (`fixWith.skillForKind`); every other

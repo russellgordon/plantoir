@@ -144,6 +144,8 @@ public static class FixWithAssistant
         "mathematicsNotShownOnTheWebsite",
         "pictureMissingOnTheWebsite",
         "videoNotLoadedOnTheWebsite",
+        "modelNotOpenOnTheWebsite",
+        "tuneNotPlayedOnTheWebsite",
     };
 
     public static readonly IReadOnlyDictionary<string, string> SkillForKind = new Dictionary<string, string>(StringComparer.Ordinal)

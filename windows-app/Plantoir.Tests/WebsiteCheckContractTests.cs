@@ -235,7 +235,7 @@ public class WebsiteCheckContractTests
     {
         var theirs = Section["rows"]!.AsObject().Where(pair => pair.Value is JsonObject)
             .ToDictionary(pair => pair.Value!["judged"]!.ToString(), pair => new WebsiteCheckWording.RowTemplate(
-                pair.Key, pair.Value!["item"]!.ToString(), pair.Value["sentence"]!.ToString(), pair.Value["detail"]!.ToString()));
+                pair.Key, pair.Value!["item"]!.ToString(), pair.Value["sentence"]!.ToString(), pair.Value["detail"]!.ToString(), pair.Value["prompt"]?.ToString()));
         Assert.Equal(theirs.OrderBy(pair => pair.Key), WebsiteCheckWording.Rows.OrderBy(pair => pair.Key));
 
         var kinds = theirs.Values.Select(row => row.Kind).ToHashSet();
@@ -253,8 +253,35 @@ public class WebsiteCheckContractTests
                      WebsiteCheckWording.RowFor(line, "Unit 1/Circles", "MPM2D", 1)!.Item);
         var front = WebsiteCheckWording.RowFor(line, "section1/index", "MPM2D", 1)!;
         Assert.StartsWith(SaveThatStopped.FrontPage + ", sketch 1", front.Item);
-        Assert.Contains("section1/index", front.ItemWithThePlace);
+        Assert.Contains("section1/index", front.HandedOn);
         Assert.Null(WebsiteCheckWording.RowFor(new WebsiteCheckItem("somethingNew", 1, "broken"), "a", "MPM2D", 1));
+    }
+
+    /// <summary>
+    /// A 3D model's and a tune's row (ruling 318.6): the ruled few words in the
+    /// list, the ruled sentences below, and which one it is, for the teacher
+    /// and for an assistant alike.
+    /// </summary>
+    [Fact]
+    public void AModelsAndATunesRowsAreTheRuledWords()
+    {
+        var tune = WebsiteCheckWording.RowFor(new WebsiteCheckItem("tune", 1, "broken"), "Unit 3/Folk songs", "AMU2O", 1)!;
+        Assert.Equal("Did not play on the website", tune.Item);
+        Assert.Equal("A tune did not play on the website.", tune.Sentence);
+        Assert.Equal("Unit 3/Folk songs, tune 1\n\n"
+                     + "Part of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\n"
+                     + "Open the page on the website. If the tune does not play there either, deploy the section again.", tune.Detail);
+        Assert.Equal("Unit 3/Folk songs, tune 1: A tune did not play on the website.", tune.HandedOn);
+        Assert.Equal("Music", SectionProblemsWording.KindLabels[tune.Kind]);
+
+        var model = WebsiteCheckWording.RowFor(new WebsiteCheckItem("model", 2, "broken"), "section1/index", "AMU2O", 1)!;
+        Assert.Equal("Did not open on the website", model.Item);
+        Assert.Equal("A 3D model did not open on the website.", model.Sentence);
+        Assert.Equal(SaveThatStopped.FrontPage + ", 3D model 2\n\n"
+                     + "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\n"
+                     + "Open the page on the website. If the model does not open there either, deploy the section again.", model.Detail);
+        Assert.Equal("section1/index, 3D model 2: A 3D model did not open on the website.", model.HandedOn);
+        Assert.Equal("3D model", SectionProblemsWording.KindLabels[model.Kind]);
     }
 
     // ---- What the rows are handed on with -------------------------------------------------------

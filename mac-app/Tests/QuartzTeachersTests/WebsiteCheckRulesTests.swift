@@ -346,7 +346,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
             }
             ours[try XCTUnwrap(row["judged"])] = WebsiteCheckWording.RowTemplate(
                 kind: kind, item: try XCTUnwrap(row["item"]), sentence: try XCTUnwrap(row["sentence"]),
-                detail: try XCTUnwrap(row["detail"])
+                detail: try XCTUnwrap(row["detail"]), prompt: row["prompt"]
             )
         }
         XCTAssertEqual(ours, WebsiteCheckWording.rows)
@@ -375,7 +375,13 @@ final class WebsiteCheckRulesTests: XCTestCase {
             XCTAssertFalse(try XCTUnwrap(row["whatWentWrong"], kind).isEmpty, kind)
             XCTAssertTrue(try XCTUnwrap(row["place"], kind).hasPrefix("{page}"), kind)
             var detail: String = try XCTUnwrap(row["whatToDo"], kind)
-            if let cause = row["likelyCause"] {
+            if row["prompt"] != nil {
+                // Its few words name no place, so pointing at it does.
+                let place: String = try XCTUnwrap(row["place"], kind)
+                detail = [place, try XCTUnwrap(row["likelyCause"], kind), detail].joined(separator: "\n\n")
+                XCTAssertEqual(row["name"], row["item"], kind)
+                XCTAssertEqual(row["whatWentWrong"], row["sentence"], kind)
+            } else if let cause = row["likelyCause"] {
                 detail = cause + " " + detail
             }
             XCTAssertEqual(detail, row["detail"], kind)
@@ -394,7 +400,42 @@ final class WebsiteCheckRulesTests: XCTestCase {
             WebsiteCheckWording.row(for: line, page: "section1/index", courseShown: "MPM2D", section: 1)
         )
         XCTAssertTrue(front.item.hasPrefix(SaveThatStopped.Wording.frontPage + ", sketch 1"), front.item)
-        XCTAssertTrue(front.itemWithThePlace.contains("section1/index"))
+        XCTAssertTrue(front.handedOn.contains("section1/index"))
+    }
+
+    /// A 3D model's and a tune's row (ruling 318.6): the ruled few words in
+    /// the list, the ruled sentences below, and which one it is, for the
+    /// teacher and for an assistant alike.
+    func testAModelsAndATunesRowsAreTheRuledWords() throws {
+        let tune: WebsiteCheckWording.RowWords = try XCTUnwrap(WebsiteCheckWording.row(
+            for: WebsiteCheckItem(kind: "tune", number: 1, state: "broken"),
+            page: "Unit 3/Folk songs", courseShown: "AMU2O", section: 1
+        ))
+        XCTAssertEqual(tune.item, "Did not play on the website")
+        XCTAssertEqual(tune.sentence, "A tune did not play on the website.")
+        XCTAssertEqual(
+            tune.detail,
+            "Unit 3/Folk songs, tune 1\n\n"
+                + "Part of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\n"
+                + "Open the page on the website. If the tune does not play there either, deploy the section again."
+        )
+        XCTAssertEqual(tune.handedOn, "Unit 3/Folk songs, tune 1: A tune did not play on the website.")
+        XCTAssertEqual(SectionProblemsWording.kindLabels[tune.kind], "Music")
+
+        let model: WebsiteCheckWording.RowWords = try XCTUnwrap(WebsiteCheckWording.row(
+            for: WebsiteCheckItem(kind: "model", number: 2, state: "broken"),
+            page: "section1/index", courseShown: "AMU2O", section: 1
+        ))
+        XCTAssertEqual(model.item, "Did not open on the website")
+        XCTAssertEqual(model.sentence, "A 3D model did not open on the website.")
+        XCTAssertEqual(
+            model.detail,
+            SaveThatStopped.Wording.frontPage + ", 3D model 2\n\n"
+                + "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\n"
+                + "Open the page on the website. If the model does not open there either, deploy the section again."
+        )
+        XCTAssertEqual(model.handedOn, "section1/index, 3D model 2: A 3D model did not open on the website.")
+        XCTAssertEqual(SectionProblemsWording.kindLabels[model.kind], "3D model")
     }
 
     // MARK: - Tests: what the rows are handed on with

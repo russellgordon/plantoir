@@ -37,6 +37,7 @@ nonisolated enum WebsiteCheckRules {
     /// `websiteCheck.pages.holds`.
     static let holds: [String] = [
         "class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video",
+        "pl-model-open", "pl-music-play",
     ]
 
     /// The destinations that are a website to open.
@@ -306,7 +307,7 @@ nonisolated enum WebsiteCheckRules {
                 rows.append([
                     "id": id, "kind": words.kind, "page": page.place, "reason": item.reason, "item": words.item,
                     "sentence": words.sentence, "detail": words.detail, "fixable": false,
-                    "prompt": promptLine(words.itemWithThePlace), "from": "check",
+                    "prompt": promptLine(words.handedOn), "from": "check",
                     "firstSeen": firstSeen[id] ?? checkedAt, "lastSeen": checkedAt, "carried": false,
                 ])
             }
@@ -417,7 +418,7 @@ nonisolated struct WebsiteCheckItem: Codable, Equatable, Sendable {
     let kind: String
     let number: Int
     /// ok, broken, wait, ask (a video: its host is asked) or notSaid (the
-    /// host's answer does not settle it).
+    /// host's answer does not settle it, or this Mac cannot draw a 3D model).
     var state: String
     var reason: String = ""
     var language: String? = nil

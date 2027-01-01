@@ -16,6 +16,9 @@
   const started = performance.now()
   const seconds = () => (performance.now() - started) / 1000
   const pressedAt = new Map()
+  const saidAt = new Map()
+  // What the website answered for each file asked about: the answer's number,
+  // 0 until there is one.
   const files = new Map()
   const pictures = new Map()
   const engines = new Map()
@@ -26,17 +29,22 @@
   const siteScript = () => document.querySelector('script[src$="postscript.js"]')
   const root = () => new URL("./", siteScript()?.src ?? location.href).href
 
-  // Whether the website says a file is not there. Asked once for each file.
-  // Only 404 and 410 say so: any other answer, and none, settles nothing.
-  const missing = (address) => {
+  // Only 404 and 410 say that a file is not there: any other answer, and
+  // none, settles nothing.
+  const isGone = (status) => status === 404 || status === 410
+  const isThere = (status) => status >= 200 && status < 300
+
+  // What the website answers for a file. Asked once for each file.
+  const answerFor = (address) => {
     if (!files.has(address)) {
-      files.set(address, false)
+      files.set(address, 0)
       fetch(address, { method: "HEAD" })
-        .then((answer) => files.set(address, answer.status === 404 || answer.status === 410))
+        .then((answer) => files.set(address, answer.status))
         .catch(() => {})
     }
     return files.get(address)
   }
+  const missing = (address) => isGone(answerFor(address))
 
   // What to say of an item that has not come up: that a file it needs is not
   // on the website, or only that it is still awaited. Asked after a few
@@ -60,10 +68,44 @@
   // The page's own "could not be opened". Said late it only means a slow line.
   const saidSo = (key, words) => {
     if (words === "") return null
-    const waited = (performance.now() - pressedAt.get(key)) / 1000
+    // When it was FIRST said: something slower on the page may still be awaited.
+    if (!saidAt.has(key)) saidAt.set(key, performance.now())
+    const waited = (saidAt.get(key) - pressedAt.get(key)) / 1000
     return waited < limits.secondsAPageGivesUpAfter
       ? { state: "broken", reason: "the page says it could not be opened" }
       : { state: "wait", reason: "the page stopped waiting" }
+  }
+
+  // The same for a model or a tune, whose page says it of a connection that
+  // dropped as well: it is the website's fault only once the website has
+  // answered for every file the thing needs.
+  const refused = (key, words, addresses) => {
+    const said = saidSo(key, words)
+    if (said?.state !== "broken") return said
+    // Every one is asked before any answer is used.
+    const answers = addresses.map((address) => answerFor(address))
+    if (answers.some(isGone)) return { state: "broken", reason: "a file is not on the website" }
+    return answers.every(isThere) ? said : { state: "wait", reason: "the website has not answered for its files" }
+  }
+
+  // The heaviest things a page can hold are opened one at a time.
+  const oneAtATime = (figures, judgeOne) => {
+    const answers = []
+    let held = false
+    for (const figure of figures) {
+      const answer = held ? { state: "wait", reason: "after the one before it" } : judgeOne(figure)
+      held = held || answer.state === "wait"
+      answers.push(answer)
+    }
+    return answers
+  }
+
+  const settingsOf = (text) => {
+    try {
+      return JSON.parse(text ?? "{}")
+    } catch {
+      return {}
+    }
   }
 
   // ---- Into view ----------------------------------------------------------
@@ -186,17 +228,88 @@
     return hasStarted(inside) ? { state: "ok", reason: "started" } : { state: "wait", reason: "loading" }
   }
 
-  // One at a time: a simulation is the heaviest thing a page can hold.
-  const simulations = () => {
-    const answers = []
-    let held = false
-    for (const figure of all("figure.pl-phet")) {
-      const answer = held ? { state: "wait", reason: "after the one before it" } : simulation(figure)
-      held = held || answer.state === "wait"
-      answers.push(answer)
+  const simulations = () => oneAtATime(all("figure.pl-phet"), simulation)
+
+  // ---- 3D models ----------------------------------------------------------------
+
+  // What the viewer is made of: the page opens no model without every one.
+  const VIEWER_FILES = [
+    "plantoir-viewer.js", "plantoir-view-rules.js", "three.module.js", "three.core.js", "STLLoader.js", "GLTFLoader.js",
+    "OrbitControls.js", "RoomEnvironment.js", "BufferGeometryUtils.js", "SkeletonUtils.js",
+  ].map((name) => `static/three/${name}`)
+
+  const model = (figure) => {
+    const button = figure.querySelector(".pl-model-open")
+    if (button === null) return awaited("no button")
+    pressOnce(figure, button)
+    const needs = [...VIEWER_FILES, figure.dataset.modelFile ?? ""]
+    const words = shownText(figure.querySelector(":scope > .pl-model-message"))
+    if (words !== "" && words === settingsOf(figure.dataset.model).cannotDraw) {
+      // The viewer and the model have both arrived and been read by then. That
+      // THIS computer draws no 3D says nothing about the website.
+      return { state: "notSaid", reason: "this computer cannot draw a 3D model" }
     }
-    return answers
+    const said = refused(figure, words, needs.map((path) => new URL(path, root()).href))
+    if (said !== null) return said
+    // The page shows the buttons that turn the model once it has been drawn.
+    const controls = figure.querySelector(":scope > .pl-model-controls")
+    const isOpen = controls !== null && !controls.hidden && figure.querySelector(".pl-model-view canvas") !== null
+    return isOpen ? { state: "ok", reason: "open" } : awaited("not open", needs)
   }
+  const models = () => oneAtATime(all("figure.pl-model[data-model]"), model)
+
+  // ---- Tunes --------------------------------------------------------------------
+
+  // What the page plays on from here: made to work out sound and never to send
+  // it to a speaker, so a tune is prepared and played in full and nothing is
+  // heard, on a computer with no speaker too. Put in place before the first
+  // Play is pressed, and only on a page that has one.
+  const takeTheSoundAway = () => {
+    if (window.AudioContext?.isPlantoirsOwn) return
+    class ContextWithNoSpeaker extends OfflineAudioContext {
+      static isPlantoirsOwn = true
+      constructor() {
+        super(2, 1, 44100)
+      }
+      get state() {
+        return "running"
+      }
+      async resume() {}
+      async suspend() {}
+      async close() {}
+    }
+    window.AudioContext = ContextWithNoSpeaker
+    window.webkitAudioContext = ContextWithNoSpeaker
+    noteTheSoundsAskedFor()
+  }
+
+  // Every sound the page asks the website for, kept as it asks: a browser's own
+  // list leaves out the ones that never came.
+  const soundsAskedFor = new Set()
+  const noteTheSoundsAskedFor = () => {
+    const open = XMLHttpRequest.prototype.open
+    XMLHttpRequest.prototype.open = function (method, address, ...others) {
+      const asked = new URL(address, location.href).href
+      if (asked.endsWith(".mp3")) soundsAskedFor.add(asked)
+      return open.call(this, method, address, ...others)
+    }
+  }
+
+  const MUSIC_ENGINE = "static/abcjs/abcjs-basic-min.js"
+  const tune = (figure) => {
+    const button = figure.querySelector(".pl-music-play")
+    if (button === null) return awaited("no button")
+    takeTheSoundAway()
+    pressOnce(figure, button)
+    // "stopped" is said only of a tune that has been playing: a short one may
+    // have come to its end, and the next one's Play stops the one before it.
+    const state = figure.dataset.musicState
+    if (state === "playing" || state === "stopped") return { state: "ok", reason: "played" }
+    const needs = state === "failed" ? [root() + MUSIC_ENGINE, ...soundsAskedFor] : []
+    return refused(figure, state === "failed" ? state : "", needs) ?? awaited("not playing", [MUSIC_ENGINE])
+  }
+  // A tune the teacher gave no Play button is a drawing: left out, and counted.
+  const hasPlay = (figure) => figure.dataset.music !== undefined
 
   // ---- Self-check questions ---------------------------------------------------
 
@@ -256,7 +369,7 @@
         const address = root() + block.dataset.runnerWasm
         fetch(address)
           .then(async (answer) => {
-            if (answer.status === 404 || answer.status === 410) files.set(address, true)
+            files.set(address, answer.status)
             if (!answer.ok) return
             await WebAssembly.compile(await answer.arrayBuffer())
             engine.programs += 1
@@ -283,7 +396,7 @@
       ? PYTHON_FILES.map((name) => `${root()}static/pyodide/${name}`)
       : blocks.map((block) => root() + block.dataset.runnerWasm)
     const engine = engines.get(language) ?? start(language, blocks)
-    const gone = language === "python" ? needs.map((address) => missing(address)) : needs.map((address) => files.get(address) === true)
+    const gone = language === "python" ? needs.map((address) => missing(address)) : needs.map((address) => isGone(files.get(address)))
     if (gone.includes(true)) return { state: "broken", reason: "a file is not on the website" }
     if (engine.stopped) return { state: "broken", reason: "it stopped" }
     const prepared = language === "python" || engine.programs === blocks.length
@@ -297,10 +410,10 @@
     ? { state: "ok", reason: "shown" }
     : { state: "broken", reason: "KaTeX shows an error" })
 
-  // Not the small picture on a sketch's, a simulation's or a circuit's card: the number
-  // must count the teacher's own.
+  // Not the picture on a sketch's, a simulation's, a circuit's or a 3D model's
+  // card: the number must count the teacher's own.
   const ownPictures = () => all("article img[src]").filter((picture) => {
-    if (picture.closest("figure.pl-geogebra, figure.pl-phet, figure.pl-circuit") !== null) return false
+    if (picture.closest("figure.pl-geogebra, figure.pl-phet, figure.pl-circuit, figure.pl-model") !== null) return false
     const address = new URL(picture.getAttribute("src"), location.href)
     return address.origin === location.origin
   })
@@ -312,7 +425,7 @@
       fetch(address, { method: "HEAD" })
         .then((answer) => {
           if (answer.ok) pictures.set(address, { state: "ok", reason: "there" })
-          if (answer.status === 404 || answer.status === 410) pictures.set(address, { state: "broken", reason: "not on the website" })
+          if (isGone(answer.status)) pictures.set(address, { state: "broken", reason: "not on the website" })
         })
         .catch(() => {})
     }
@@ -337,14 +450,18 @@
     const graphs = all(".pl-plot")
     const videos = all("iframe.plantoir-video")
     const quizzes = all(".plantoir-quiz")
+    const tunes = all("figure.pl-music")
+    const played = oneAtATime(tunes.filter(hasPlay), tune)
     bringIntoView([...graphs.filter((box) => !isDrawn(box)), ...videos])
     const leftOut = quizzes.filter(isNotReady).length + programs("swift").filter((block) => !isPrepared(block)).length
     const items = [
       ...numbered("diagram", diagrams().map(diagram)),
       ...numbered("graph", graphs.map(graph)),
       ...numbered("simulation", simulations()),
+      ...numbered("model", models()),
       // Numbered as they stand on the page, then the ones left out taken away.
       ...numbered("question", quizzes.map((quiz) => (isNotReady(quiz) ? null : question(quiz)))).filter((item) => item.state !== undefined),
+      ...numbered("tune", tunes.map((figure) => (hasPlay(figure) ? played.shift() : null))).filter((item) => item.state !== undefined),
       ...numbered("picture", ownPictures().map(picture)),
       ...numbered("video", videos.map(video)),
     ]

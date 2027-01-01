@@ -663,6 +663,281 @@
      "outcome": "ok"
     }
    ]
+  },
+  {
+   "name": "a 3D model that opens",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { f.querySelector(\".pl-model-view\").append(document.createElement(\"canvas\")); requestAnimationFrame(() => { f.querySelector(\".pl-model-controls\").hidden = false }) } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "two 3D models, opened one after the other",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { f.querySelector(\".pl-model-view\").append(document.createElement(\"canvas\")); requestAnimationFrame(() => { f.querySelector(\".pl-model-controls\").hidden = false }) } })()</script></figure><figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { f.querySelector(\".pl-model-view\").append(document.createElement(\"canvas\")); requestAnimationFrame(() => { f.querySelector(\".pl-model-controls\").hidden = false }) } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "model",
+     "number": 2,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a 3D model the page says could not be opened, with every file there",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { const m = f.querySelector(\".pl-model-message\"); m.hidden = false; m.textContent = \"This 3D model could not be opened.\" } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a 3D model whose file is not on the website",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { const m = f.querySelector(\".pl-model-message\"); m.hidden = false; m.textContent = \"This 3D model could not be opened.\" } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a 3D model whose viewer is not on the website",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => {  } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a 3D model this computer cannot draw is no problem of the website's",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { const m = f.querySelector(\".pl-model-message\"); m.hidden = false; m.textContent = \"This browser cannot show 3D models.\" } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a 3D model that never comes up, with every file there",
+   "body": "<figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => {  } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {},
+   "runsOutOfTime": true,
+   "couldNotBeChecked": true,
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "unknown"
+    }
+   ]
+  },
+  {
+   "name": "the picture on a 3D model's card is not the teacher's",
+   "body": "<img src=\"./dot.png\"><figure class=\"pl-figure pl-model\" data-model='{\"couldNotOpen\": \"This 3D model could not be opened.\", \"cannotDraw\": \"This browser cannot show 3D models.\"}' data-model-file=\"models/die.stl\"><img src=\"./gone.png\"><button class=\"pl-model-open\">Open the model</button><div class=\"pl-model-view\"></div><div class=\"pl-model-controls\" hidden></div><p class=\"pl-model-message\" hidden></p><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-model-open\").onclick = () => { f.querySelector(\".pl-model-view\").append(document.createElement(\"canvas\")); requestAnimationFrame(() => { f.querySelector(\".pl-model-controls\").hidden = false }) } })()</script></figure>",
+   "files": {
+    "static/three/plantoir-viewer.js": "",
+    "static/three/plantoir-view-rules.js": "",
+    "static/three/three.module.js": "",
+    "static/three/three.core.js": "",
+    "static/three/STLLoader.js": "",
+    "static/three/GLTFLoader.js": "",
+    "static/three/OrbitControls.js": "",
+    "static/three/RoomEnvironment.js": "",
+    "static/three/BufferGeometryUtils.js": "",
+    "static/three/SkeletonUtils.js": "",
+    "models/die.stl": ""
+   },
+   "filesBase64": {
+    "dot.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   },
+   "expect": [
+    {
+     "kind": "model",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "picture",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a tune that plays, where no speaker can hear it",
+   "body": "<figure class=\"pl-figure pl-music\" data-music=\"{}\"><div class=\"pl-music-drawing\"></div><button class=\"pl-music-play\">Play</button><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-music-play\").onclick = () => { f.dataset.musicState = \"loading\"; const c = new AudioContext(); requestAnimationFrame(() => { f.dataset.musicState = c instanceof OfflineAudioContext && c.state === \"running\" ? \"playing\" : \"failed\" }) } })()</script></figure>",
+   "files": {
+    "static/abcjs/abcjs-basic-min.js": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "tune",
+     "number": 1,
+     "outcome": "ok"
+    }
+   ]
+  },
+  {
+   "name": "a tune the page says could not be played, with its engine there",
+   "body": "<figure class=\"pl-figure pl-music\" data-music=\"{}\"><div class=\"pl-music-drawing\"></div><button class=\"pl-music-play\">Play</button><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-music-play\").onclick = () => { f.dataset.musicState = \"failed\" } })()</script></figure>",
+   "files": {
+    "static/abcjs/abcjs-basic-min.js": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "tune",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a tune whose engine is not on the website",
+   "body": "<figure class=\"pl-figure pl-music\" data-music=\"{}\"><div class=\"pl-music-drawing\"></div><button class=\"pl-music-play\">Play</button><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-music-play\").onclick = () => { f.dataset.musicState = \"loading\" } })()</script></figure>",
+   "files": {},
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "tune",
+     "number": 1,
+     "outcome": "broken"
+    }
+   ]
+  },
+  {
+   "name": "a tune with no Play between two that have it is left out and counted",
+   "body": "<figure class=\"pl-figure pl-music\" data-music=\"{}\"><div class=\"pl-music-drawing\"></div><button class=\"pl-music-play\">Play</button><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-music-play\").onclick = () => { f.dataset.musicState = \"loading\"; const c = new AudioContext(); requestAnimationFrame(() => { f.dataset.musicState = c instanceof OfflineAudioContext && c.state === \"running\" ? \"playing\" : \"failed\" }) } })()</script></figure><figure class=\"pl-figure pl-music\"><div class=\"pl-music-drawing\"></div></figure><figure class=\"pl-figure pl-music\" data-music=\"{}\"><div class=\"pl-music-drawing\"></div><button class=\"pl-music-play\">Play</button><script>(() => { const f = document.currentScript.parentElement; f.querySelector(\".pl-music-play\").onclick = () => { f.dataset.musicState = \"loading\"; const c = new AudioContext(); requestAnimationFrame(() => { f.dataset.musicState = c instanceof OfflineAudioContext && c.state === \"running\" ? \"playing\" : \"failed\" }) } })()</script></figure>",
+   "files": {
+    "static/abcjs/abcjs-basic-min.js": ""
+   },
+   "filesBase64": {},
+   "expect": [
+    {
+     "kind": "tune",
+     "number": 1,
+     "outcome": "ok"
+    },
+    {
+     "kind": "tune",
+     "number": 3,
+     "outcome": "ok"
+    }
+   ]
   }
  ]
 }

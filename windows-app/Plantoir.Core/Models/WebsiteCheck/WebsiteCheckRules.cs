@@ -38,6 +38,7 @@ public static class WebsiteCheckRules
     public static readonly IReadOnlyList<string> Holds = new[]
     {
         "class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video",
+        "pl-model-open", "pl-music-play",
     };
 
     /// <summary>The destinations that are a website to open.</summary>
@@ -241,7 +242,7 @@ public static class WebsiteCheckRules
                 {
                     ["id"] = id, ["kind"] = words.Kind, ["page"] = page.Place, ["reason"] = item.Reason ?? "", ["item"] = words.Item,
                     ["sentence"] = words.Sentence, ["detail"] = words.Detail, ["fixable"] = false,
-                    ["prompt"] = PromptLine(words.ItemWithThePlace), ["from"] = "check",
+                    ["prompt"] = PromptLine(words.HandedOn), ["from"] = "check",
                     ["firstSeen"] = firstSeen.GetValueOrDefault(id, checkedAt), ["lastSeen"] = checkedAt, ["carried"] = false,
                 });
             }
