@@ -120,6 +120,7 @@ public class ContractTests
         Assert.Equal(wording["movesAndBecomesADraft"]!.ToString(), AssistWording.MovesAndBecomesADraft("{page}", "2026-12-15"));
         Assert.Equal(wording["publishedTheClassOn"]!.ToString(), AssistWording.PublishedTheClassOn("2026-09-14"));
         Assert.Equal(wording["reDatingOntoTheDatesOnFile"]!.ToString(), AssistWording.ReDatingOntoTheDatesOnFile("{course}", "{section}"));
+        Assert.Equal(wording["reDatingOntoTheNewTimetable"]!.ToString(), AssistWording.ReDatingOntoTheNewTimetable("{course}", "{section}"));
         Assert.Equal(wording["theNextWouldFallOn"]!.ToString(), AssistWording.TheNextWouldFallOn("2026-09-14", "Monday"));
 
         // #352 (mac #197) and #203 / #342 (mac #173 / #201): methods, so the

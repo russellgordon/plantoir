@@ -604,7 +604,10 @@ nonisolated enum PlanAUnit {
     /// (Windows' `cmd /k` and Windows Terminal).
     static let message: String =
         "I'm a teacher working on {course} in Plantoir, and I'd like to plan a unit with you. "
-        + "Follow the plantoir-unit-planning guide, and use the plantoir tools for anything to do with this course. "
+        + "Ask the plantoir tools for the plantoir-unit-planning guide, and follow it. "
+        + "Write the plan's own files yourself, as the guide says. "
+        + "To change the words on a page, edit the page's file yourself, and back up the course before your first edit. "
+        + "Use the plantoir tools for the backup and for everything else to do with this course. "
         + "Start by listing its sections so we both know what's there. "
         + "{howITeach} "
         + "After that, ask me which unit I want to plan, which sections it covers "

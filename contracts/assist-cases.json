@@ -4472,7 +4472,7 @@
       ]
     },
     "rollingOver" : {
-      "note" : "roll_over_section, on a course ICS3U laid out as in bringingPagesIntoDate, with `sheet` as its timetable, block F unless the case says another, startYear 2026, and the case's `classes` (the tool's `pages`), `meetings` and `firstDay`. `plan` is plan_re_date_classes' own text with the same arguments and no website, which changes nothing. After the rollover the pages carry `dates`, the class dates on file are `onFile`, and the answer says `nothingHidden` and then, when `worthLookingAt` is not empty, `worthLookingAtLead` with one bulleted line for each. `refuses` is the whole answer of both, with no page changed and nothing on file. `tolerance` is how far, in days, a page's date may be from the classes before it is said.",
+      "note" : "roll_over_section, on a course ICS3U laid out as in bringingPagesIntoDate, with `sheet` as its timetable, block F unless the case says another, startYear 2026, and the case's `classes` (the tool's `pages`), `meetings` and `firstDay`. `plan` is plan_re_date_classes' own text with the same arguments and no website, which changes nothing. It opens with the sentences for a timetable that came with the call (assist-wording.json -> reDatingOntoTheNewTimetable, reDatingReplacesTheDatesOnFile, then reDatingUndoLeavesTheDatesOnFile, or reDatingUndoTwiceLeavesTheDatesOnFile when website \"new\" is given, as roll_over_section's description asks, and the section has a website now); a plan on the dates on file says reDatingOntoTheDatesOnFile alone (ruling 350.4). When the call leaves a class of the section out, the line about pages that did not move speaks of the classes that moved, not of the course (ruling 350.5); several pages with one class moved keep the older line until it has words of its own. After the rollover the pages carry `dates`, the class dates on file are `onFile`, and the answer says `nothingHidden` and then, when `worthLookingAt` is not empty, `worthLookingAtLead` with one bulleted line for each. `refuses` is the whole answer of both, with no page changed and nothing on file. `tolerance` is how far, in days, a page's date may be from the classes before it is said.",
       "tolerance" : 21,
       "sheet" : "A,,F,,\nSep-8,1,Oct-13,1,\nSep-9,2,Oct-20,2,\nSep-10,3,Oct-27,3,\nSep-11,4,Nov-3,4,\n",
       "nothingHidden" : "Nothing was hidden. Preview the section and check the dates and structure look right, then decide what students should see.",
@@ -4498,7 +4498,7 @@
               "text" : "---\ndraft: false\ncreatedSection1: 2025-09-09T07:00:00.000-0400\n---\nAbout it.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-20, with “Unit 1, Day 2”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-20, with “Unit 1, Day 2”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [],
           "dates" : {
             "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13",
@@ -4534,7 +4534,7 @@
             2,
             4
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-11-03 (Tuesday).\n1 recorded date is left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-11-03.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-11-03 (Tuesday).\n1 recorded date is left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-11-03.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [],
           "dates" : {
             "section1/All Classes/Unit 1, Day 1.md" : "2026-10-20",
@@ -4566,7 +4566,7 @@
             2,
             1
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-20 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-20.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "“Unit 1, Day 2” (2026-10-13) is dated BEFORE “Unit 1, Day 1” (2026-10-20), so the classes would appear out of order."
           ],
@@ -4601,7 +4601,7 @@
             1,
             1
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "2 classes share 2026-10-13: “Unit 1, Day 1”, “Unit 1, Day 2”."
           ],
@@ -4632,7 +4632,7 @@
               "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "1 page is still dated outside the course (2026-10-13 to 2026-10-20) — for example Astronomy. No class links to it, so nothing moved it with the lessons. Run check_section to see them all."
           ],
@@ -4678,7 +4678,7 @@
               "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "4 pages are still dated outside the course (2026-10-13 to 2026-10-20) — for example Comets, Moons, Planets, …. No class links to them, so nothing moved them with the lessons. Run check_section to see them all."
           ],
@@ -4712,7 +4712,7 @@
               "text" : "---\ndraft: false\ncreatedSection1: 2026-11-10T07:00:00.000-0400\n---\nAbout it.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [],
           "dates" : {
             "Concepts/Early.md" : "2026-09-22"
@@ -4740,7 +4740,7 @@
               "text" : "---\ndraft: false\n---\nA day out.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "“Field Trip” has no date, so it will not sort with the other classes."
           ],
@@ -4784,7 +4784,7 @@
           "meetings" : [
             1
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n3 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-13, with “Unit 1, Day 1”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n3 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Variables” moves to 2026-10-13, with “Unit 1, Day 1”.\n“Loops” moves to 2026-10-13, with “Unit 1, Day 1”.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "“Unit 2, Day 1” (2026-11-03) links to “Arrays”, which is dated 2026-10-04 — about 4 weeks earlier, and no class that links to it falls near that date. A page copied for a new lesson whose date was never changed looks like this."
           ],
@@ -4823,13 +4823,152 @@
           "meetings" : [
             1
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n1 page would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n1 page would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "“Unit 2, Day 1” (2026-11-03) links to “Arrays”, which is dated 2027-06-01 — about 7 months later, and no class that links to it falls near that date. A page copied for a new lesson whose date was never changed looks like this.",
-            "1 page is still dated outside the course (2026-10-13 to 2026-10-13) — for example Arrays. No class links to it, so nothing moved it with the lessons. Run check_section to see them all."
+            "1 page is still dated outside the day of the class that moved (2026-10-13) — for example Arrays. It did not move with it. Run check_section to see them all."
           ],
           "dates" : {
             "Concepts/Arrays.md" : "2027-06-01"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "one class of two matched: several pages no class links to",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 2, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2026-11-03T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "Concepts/Comets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Moons.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Planets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1"
+          ],
+          "meetings" : [
+            1
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n1 class runs from 2026-10-13 (Tuesday) to 2026-10-13 (Tuesday).\n3 recorded dates are left over at the end.\n\n1 page would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "3 pages are still dated outside the course (2026-10-13 to 2026-10-13) — for example Comets, Moons, Planets. No class links to them, so nothing moved them with the lessons. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Comets.md" : "2025-09-05",
+            "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "two classes of three matched: a page that did not move with them",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 2, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2026-11-03T07:00:00.000-0400\n---\n[[Arrays]]\n"
+            },
+            {
+              "path" : "Concepts/Arrays.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2027-06-01T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1",
+            "Unit 1, Day 2"
+          ],
+          "meetings" : [
+            1,
+            2
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "“Unit 2, Day 1” (2026-11-03) links to “Arrays”, which is dated 2027-06-01 — about 7 months later, and no class that links to it falls near that date. A page copied for a new lesson whose date was never changed looks like this.",
+            "1 page is still dated outside the days of the classes that moved (2026-10-13 to 2026-10-20) — for example Arrays. It did not move with them. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Arrays.md" : "2027-06-01",
+            "section1/All Classes/Unit 2, Day 1.md" : "2026-11-03"
+          },
+          "onFile" : [
+            "2026-10-13",
+            "2026-10-20",
+            "2026-10-27",
+            "2026-11-03"
+          ]
+        },
+        {
+          "name" : "two classes of three matched: several pages that did not move with them",
+          "pages" : [
+            {
+              "path" : "section1/All Classes/Unit 1, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-08T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 1, Day 2.md",
+              "text" : "---\ndraft: false\ncreated: 2025-09-09T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "section1/All Classes/Unit 2, Day 1.md",
+              "text" : "---\ndraft: false\ncreated: 2026-11-03T07:00:00.000-0400\n---\nNothing linked.\n"
+            },
+            {
+              "path" : "Concepts/Comets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Moons.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            },
+            {
+              "path" : "Concepts/Planets.md",
+              "text" : "---\ndraft: false\ncreatedSection1: 2025-09-05T07:00:00.000-0400\n---\nAbout it.\n"
+            }
+          ],
+          "classes" : [
+            "Unit 1, Day 1",
+            "Unit 1, Day 2"
+          ],
+          "meetings" : [
+            1,
+            2
+          ],
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n2 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "worthLookingAt" : [
+            "3 pages are still dated outside the days of the classes that moved (2026-10-13 to 2026-10-20) — for example Comets, Moons, Planets. Those pages did not move with the classes. Run check_section to see them all."
+          ],
+          "dates" : {
+            "Concepts/Comets.md" : "2025-09-05"
           },
           "onFile" : [
             "2026-10-13",
@@ -4862,7 +5001,7 @@
               "text" : "---\ndraft: false\ncreated: 2025-09-12T07:00:00.000-0400\n---\nNothing linked.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n5 classes run from 2026-10-13 (Tuesday) to 2026-11-03 (Tuesday).\n1 class has no day of its own this year, so it goes on 2026-11-03 with the last one, hidden from students. Move, publish or delete it when you have decided what to do.\n\n5 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Unit 1, Day 3” moves to 2026-10-27.\n“Unit 1, Day 4” moves to 2026-11-03.\n“Unit 1, Day 5” moves to 2026-11-03 and is hidden from students because it has no class date.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n5 classes run from 2026-10-13 (Tuesday) to 2026-11-03 (Tuesday).\n1 class has no day of its own this year, so it goes on 2026-11-03 with the last one, hidden from students. Move, publish or delete it when you have decided what to do.\n\n5 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Unit 1, Day 3” moves to 2026-10-27.\n“Unit 1, Day 4” moves to 2026-11-03.\n“Unit 1, Day 5” moves to 2026-11-03 and is hidden from students because it has no class date.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [
             "2 classes share 2026-11-03: “Unit 1, Day 4”, “Unit 1, Day 5”."
           ],
@@ -4896,7 +5035,7 @@
               "text" : "---\ndraft: false\ncreatedSection1: 2025-09-08T07:00:00.000-0400\n---\nAbout it.\n"
             }
           ],
-          "plan" : "ICS3U Section 1: re-dating onto the class dates on file.\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Handbook” moves to 2026-10-13, the first day of class, because Key Links points at it.\n“Key Links” moves to 2026-10-13, the first day of class, because Key Links points at it.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
+          "plan" : "ICS3U Section 1: re-dating onto the dates in the new timetable.\nThey would replace the class dates on file.\n\n“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…\n\n2 classes run from 2026-10-13 (Tuesday) to 2026-10-20 (Tuesday).\n2 recorded dates are left over at the end.\n\n4 pages would move:\n“Unit 1, Day 1” moves to 2026-10-13.\n“Unit 1, Day 2” moves to 2026-10-20.\n“Handbook” moves to 2026-10-13, the first day of class, because Key Links points at it.\n“Key Links” moves to 2026-10-13, the first day of class, because Key Links points at it.\n\nCurriculum pages are left alone — Plantoir dates those itself every time it builds the site.",
           "worthLookingAt" : [],
           "dates" : {
             "section1/All Classes/Unit 1, Day 1.md" : "2026-10-13",
@@ -6027,7 +6166,7 @@
       "read_timetable" : "Read one block's class meetings out of a school timetable, changing nothing. Returns each meeting's number and date, plus the days that are NOT teaching days (mod breaks, intersessions, exams, closing). Call this before planning a re-date so you can see the shape of the year and decide which lesson belongs on which day — that choice depends on what is in each lesson, and the tools cannot see that.",
       "rebuild_preview" : "TEACHERS SAY: \"preview the site\", \"show me the preview\", \"start the preview\", \"open the preview\", \"rebuild the preview\", \"refresh what I'm looking at\", \"update the preview\", \"build it again\". Build a section's preview and put it on screen, without changing any page.",
       "remember_timetable" : "TEACHERS SAY: \"here are the days we meet\", \"remember our timetable\", \"these are our class dates\", \"save these dates\". Write down the days a section meets, so nothing has to ask for them again. Changes no page.",
-      "roll_over_section" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
+      "roll_over_section" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with website \"new\", and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
       "schedule_deploy" : "TEACHERS SAY: \"deploy tomorrow's class at 6:30 AM\", \"put it live before school\", \"send it out at 7am\", \"schedule the deploy for Monday morning\". Ask this computer to deploy a section at a set time.",
       "sync_page_dates" : "Set the date of the pages a class links to, to match that class. The course is backed up first, automatically. Only call this after plan_sync_page_dates and after the teacher has agreed. This changes dates only — nothing is published, and no page's visibility changes.",
       "undo_last_change" : "TEACHERS SAY: \"undo that\", \"put it back\", \"that was wrong, revert it\", \"never mind, undo\". Take back the most recent change this conversation made — the fix for publishing the wrong class in a hurry.",
@@ -7199,6 +7338,10 @@
           "name" : "plan_re_date_classes",
           "parameters" : {
             "properties" : {
+              "address_word" : {
+                "description" : "Only with website \"new\", and only after this tool has asked for it: the short word the teacher chose to tell the new website's address from the old one, letters and digits, at most 12. Never choose it for them.",
+                "type" : "string"
+              },
               "block" : {
                 "description" : "The block or section letter the teacher is timetabled in, for example F.",
                 "type" : "string"
@@ -7229,6 +7372,10 @@
               },
               "timetable" : {
                 "description" : "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. A Google Sheets link works if the sheet is shared so anyone with the link can view it.",
+                "type" : "string"
+              },
+              "website" : {
+                "description" : "Either \"new\" or \"same\", when a teacher rolling this section over to a new year has said which website they want, and always \"new\" before roll_over_section, which starts a new one. LEAVE THE KEY OUT otherwise — any other text counts as a rollover and asks the teacher which website they want, which an ordinary re-dating must never do.",
                 "type" : "string"
               }
             },
@@ -7852,7 +7999,7 @@
       },
       {
         "function" : {
-          "description" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
+          "description" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with website \"new\", and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
           "name" : "roll_over_section",
           "parameters" : {
             "properties" : {

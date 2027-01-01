@@ -4649,6 +4649,17 @@ then: a re-date on the dates on file leaves that file alone here, where Windows
 writes it again. `DateAudit` is Windows' rules for what is worth looking at, and
 only `roll_over_section` says it, on both; the sheets never do.
 
+A plan made with a timetable from the call says so (ruling 350.4, page fifty):
+"re-dating onto the dates in the new timetable", that they would replace the
+class dates on file, and that "undo that" brings back the pages but not those
+dates (said twice when a new website is part of it and the section is on one
+now). `roll_over_section` always starts a new website, so its description tells
+the assistant to call `plan_re_date_classes` with website "new", and the plan
+offers `website` and `address_word` on both servers. A plan on the dates on file
+keeps its one sentence. When the call leaves a class out, the line about pages
+that did not move speaks of the classes that moved, with their days, because a
+class left out may link to the page (ruling 350.5).
+
 `assist-cases.json` → `outsideAssistantTools` is the one list: `names` is read
 by `OutsideAssistantToolsTests` on EACH platform, which compares it with the
 tools that platform's server really serves, so an addition on one side alone is
@@ -8436,7 +8447,9 @@ that they are on the course's Planning tab, without describing them (since
 #708; until then it named the `.internal/planning` folder). The empty
 Planning tab's Plan a Unit with Claude…, Plan a Unit with Codex… and (since
 #783) Plan a Unit with GitHub Copilot… open the same doors with a message of their own, `outsideAgents.planAUnit`, which
-replaces the greeting as Fix with's does (`documentation/09-mac-app.md` →
+replaces the greeting as Fix with's does, and (ruling 350.1, #1243) tells the
+assistant to ask the plantoir tools for the guide and to write the plan's own
+files itself, since no tool makes a plan (`documentation/09-mac-app.md` →
 "The course page's Planning tab (#708)"). The words, bounds and cases are
 `app-rules.json` → `outsideAgents.greetingUnitPlans` and
 `greetingUnitPlansCases`; the plans are read from each unit's `plan.json`

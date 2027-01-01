@@ -129,10 +129,14 @@ public static class DateAudit
     ///
     /// Index pages and _DUPLICATE ME template pages are skipped: they are
     /// navigation/templates rather than teaching content.
+    ///
+    /// When the re-date left a class out, that class may link to the page, so
+    /// the line speaks of the classes that moved instead (ruling 350.5).
     /// </summary>
     public static List<string> Stragglers(
         IReadOnlyList<string> pages, DateOnly firstClass, DateOnly lastClass,
-        Func<string, DateOnly?> dateOf, Func<string, string> name)
+        Func<string, DateOnly?> dateOf, Func<string, string> name,
+        IReadOnlyList<DateOnly> daysOfTheClassesMoved, int classesInAll)
     {
         var left = new List<string>();
         foreach (string page in pages)
@@ -144,14 +148,29 @@ public static class DateAudit
         }
         if (left.Count == 0) return new List<string>();
 
-        var examples = left.Take(3).Select(Title);
+        bool onePage = left.Count == 1;
+        string them = onePage ? "it" : "them";
+        string examples = string.Join(", ", left.Take(3).Select(Title)) + (left.Count > 3 ? ", …" : "");
+
+        string place = $"outside the course ({DateText.Iso(firstClass)} to {DateText.Iso(lastClass)})";
+        string reason = $"No class links to {them}, so nothing moved {them} with the lessons.";
+        bool someWereLeftOut = daysOfTheClassesMoved.Count < classesInAll;
+        if (someWereLeftOut && daysOfTheClassesMoved.Count > 1)
+        {
+            place = $"outside the days of the classes that moved ({DateText.Iso(daysOfTheClassesMoved.Min())} to {DateText.Iso(daysOfTheClassesMoved.Max())})";
+            reason = onePage ? "It did not move with them." : "Those pages did not move with the classes.";
+        }
+        else if (someWereLeftOut && daysOfTheClassesMoved.Count == 1 && onePage)
+        {
+            // Several pages with one class moved have no words of their own
+            // yet, so they keep the line above.
+            place = $"outside the day of the class that moved ({DateText.Iso(daysOfTheClassesMoved[0])})";
+            reason = "It did not move with it.";
+        }
         return new List<string>
         {
-            $"{left.Count} page{(left.Count == 1 ? " is" : "s are")} still dated outside the course " +
-            $"({DateText.Iso(firstClass)} to {DateText.Iso(lastClass)}) — for example {string.Join(", ", examples)}" +
-            (left.Count > 3 ? ", …" : "") + ". No class links to " +
-            (left.Count == 1 ? "it" : "them") + ", so nothing moved " +
-            (left.Count == 1 ? "it" : "them") + " with the lessons. Run check_section to see them all.",
+            $"{left.Count} page{(onePage ? " is" : "s are")} still dated {place} — for example {examples}. {reason} " +
+            "Run check_section to see them all.",
         };
     }
 

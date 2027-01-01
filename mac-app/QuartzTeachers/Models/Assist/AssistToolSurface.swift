@@ -651,6 +651,13 @@ extension AssistToolRunner {
         needsApproval: false
     )
 
+    private static let addressWordHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .string,
+        description: "Only with website \"new\", and only after this tool has asked for it: the "
+                   + "short word the teacher chose to tell the new website's address from the "
+                   + "old one, letters and digits, at most 12. Never choose it for them."
+    )
+
     private static let planReDateClassesTool: AssistToolDefinition = AssistToolDefinition(
         name: "plan_re_date_classes",
         description: "Work out what re-dating a whole section onto its recorded class dates would do, "
@@ -664,6 +671,20 @@ extension AssistToolRunner {
             "meetings": meetingNumbersHelp,
             "firstDay": firstDayHelp,
             "startYear": startYearHelp,
+            // On the plan as on the change, so an assistant can show what
+            // `roll_over_section` would do: it always starts a new website,
+            // and a plan that is not told so says "undo that" once where it
+            // takes two. Either answer makes the plan a rollover's, so
+            // `rollover` stays off this schema too.
+            "website": AssistSchemaProperty(
+                kind: .string,
+                description: "Either \"new\" or \"same\", when a teacher rolling this section over "
+                           + "to a new year has said which website they want, and always \"new\" before "
+                           + "roll_over_section, which starts a new one. LEAVE THE KEY OUT "
+                           + "otherwise — any other text counts as a rollover and asks the teacher "
+                           + "which website they want, which an ordinary re-dating must never do."
+            ),
+            RollOverAddressWord.argument: addressWordHelp,
         ],
         required: ["course", "section"],
         readOnly: true,
@@ -710,12 +731,7 @@ extension AssistToolRunner {
                            + "otherwise — any other text counts as a rollover and asks the teacher "
                            + "which website they want, which an ordinary re-dating must never do."
             ),
-            RollOverAddressWord.argument: AssistSchemaProperty(
-                kind: .string,
-                description: "Only with website \"new\", and only after this tool has asked for it: the "
-                           + "short word the teacher chose to tell the new website's address from the "
-                           + "old one, letters and digits, at most 12. Never choose it for them."
-            ),
+            RollOverAddressWord.argument: addressWordHelp,
         ],
         required: ["course", "section"],
         readOnly: false,
@@ -1048,7 +1064,8 @@ extension AssistToolRunner {
                    + "Also cuts the section loose from last year's website so the next deploy makes a new one rather "
                    + "than overwriting it. The course is backed up first, automatically. "
                    + "\n\nAsk the teacher two things before calling this: what the first day of class is, and where their "
-                   + "timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. "
+                   + "timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with "
+                   + "website \"new\", and show them the dates. "
                    + "\n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the "
                    + "dates and structure before deciding what students see. Afterwards the section has to be deployed "
                    + "once from Plantoir, where the teacher chooses what the new site is called.",

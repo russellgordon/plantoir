@@ -152,6 +152,76 @@ class RealContractDirectoryTests(unittest.TestCase):
                 )
                 self.assertEqual(filled, case["expect"])
 
+    def test_every_plan_a_unit_case_is_the_message_filled_in(self):
+        """Ruling 350.1: the whole messages, each one line with no semicolon and no double quote."""
+        outside = contracts.section("app-rules", "outsideAgents")
+        block = outside["planAUnit"]
+        editing = outside["greetingEditingSentence"] + " " + outside["greetingToolsSentence"]
+        self.assertIn(" " + editing + " ", block["message"])
+        opening = block["message"].split("{course}")[0]
+        for case in block["messageCases"]:
+            with self.subTest(case=case["name"]):
+                self.assertTrue(case["text"].startswith(opening + case["course"]))
+                named = case["text"][len(opening):].split(" in Plantoir, and ")[0]
+                filled = (
+                    block["message"].replace("{course}", named)
+                    .replace("{howITeach}", outside["greetingHowITeachSentence"])
+                    .replace("{handouts}", outside["greetingHandoutsSentence"])
+                )
+                self.assertEqual(filled, case["text"])
+                for mark in (";", '"', "\n"):
+                    self.assertNotIn(mark, case["text"])
+
+    def test_every_plan_with_a_timetable_opens_with_its_own_sentences(self):
+        """Ruling 350.4: the cases' plans open with assist-wording.json's sentences."""
+        wording = contracts.section("assist-wording", "wording")
+        opening = (
+            wording["reDatingOntoTheNewTimetable"].replace("{course}", "ICS3U").replace("{section}", "1")
+            + "\n" + wording["reDatingReplacesTheDatesOnFile"]
+            + "\n\n" + wording["reDatingUndoLeavesTheDatesOnFile"] + "\n\n"
+        )
+        plans = 0
+        for case in contracts.section("assist-cases", "outsideAssistantTools", "rollingOver", "cases"):
+            if "plan" in case:
+                plans += 1
+                with self.subTest(case=case["name"]):
+                    self.assertTrue(case["plan"].startswith(opening), case["plan"])
+        self.assertGreater(plans, 0)
+
+    def test_a_class_left_out_is_never_said_to_link_to_nothing(self):
+        """Ruling 350.5: with a class left out, the line speaks of the classes that moved."""
+        seen = 0
+        for case in contracts.section("assist-cases", "outsideAssistantTools", "rollingOver", "cases"):
+            classes = [page for page in case["pages"] if "/All Classes/" in page["path"]]
+            if len(case.get("classes", classes)) == len(classes):
+                continue
+            for line in case.get("worthLookingAt", []):
+                if " still dated " in line:
+                    seen += 1
+                    with self.subTest(case=case["name"]):
+                        if len(case["classes"]) == 1 and not line.startswith("1 page "):
+                            # Several pages and one class moved keep the older line.
+                            self.assertIn("No class links to them", line)
+                            continue
+                        self.assertNotIn("No class links to", line)
+                        self.assertNotIn("outside the course", line)
+                        self.assertIn(" that moved (", line)
+        self.assertEqual(seen, 4)
+
+    def test_an_assistant_is_told_to_plan_a_rollover_onto_a_new_website(self):
+        """Ruling 350.4: whatever roll_over_section takes its plan takes too, and is told to give website "new"."""
+        offered = {}
+        for tool in contracts.section("assist-cases", "toolSchemas", "mcp"):
+            offered[tool["function"]["name"]] = tool["function"]
+        rolling = offered["roll_over_section"]
+        plan = offered["plan_re_date_classes"]["parameters"]["properties"]
+        for name in rolling["parameters"]["properties"]:
+            self.assertIn(name, plan)
+        self.assertIn('always "new" before roll_over_section', plan["website"]["description"])
+        told = 'Call plan_re_date_classes first, with the same timetable and with website "new"'
+        self.assertIn(told, rolling["description"])
+        self.assertIn(told, contracts.section("assist-cases", "toolDescriptions", "descriptions")["roll_over_section"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

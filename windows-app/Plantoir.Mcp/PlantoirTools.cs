@@ -1315,7 +1315,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         string firstDay = "",
         [Description("The calendar year the school year starts in. Leave empty to work it out from today's date.")]
         int startYear = 0,
-        [Description("Either \"new\" or \"same\", when a teacher rolling this section over to a new year has said which website they want. Leave empty otherwise.")]
+        [Description("Either \"new\" or \"same\", when a teacher rolling this section over to a new year has said which website they want, and always \"new\" before roll_over_section, which starts a new one. Leave empty otherwise.")]
         string website = "",
         // `rollover` is on THIS server's schema and not on the mac's, and the
         // reason is a platform fact rather than a preference. Plantoir's own
@@ -1354,7 +1354,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "Also cuts the section loose from last year's website so the next deploy makes a new one rather " +
                  "than overwriting it. The course is backed up first, automatically. " +
                  "\n\nAsk the teacher two things before calling this: what the first day of class is, and where their " +
-                 "timetable spreadsheet is. Call plan_re_date_classes first and show them the dates. " +
+                 "timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with " +
+                 "website \"new\", and show them the dates. " +
                  "\n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the " +
                  "dates and structure before deciding what students see. Afterwards the section has to be deployed " +
                  "once from Plantoir, where the teacher chooses what the new site is called.")]
@@ -1577,8 +1578,19 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // does, and why nothing is added here for the bare phrasing.
                 if (!isRollover || !WouldStartANewWebsite(website))
                     return Proposing(plan.Describe(), plan.Describe(noun: found.Configuration.ClassNoun));
-                string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord) ?? AssistWording.RollOverPlanWouldAlsoStartANewWebsite);
-                return Proposing(plan.Describe() + after, plan.Describe(noun: found.Configuration.ClassNoun) + after);
+                // With no website to move away from, none is started now and
+                // "undo that" is said once.
+                string? noWebsite = TheWebsiteRule(found, number) switch
+                {
+                    RollOverFromTheMenu.Website.NotDeployedYet => AssistWording.MenuRollOverNotDeployedYet,
+                    RollOverFromTheMenu.Website.DeploysToAFolder => AssistWording.MenuRollOverDeploysToAFolder,
+                    _ => null,
+                };
+                bool startsANewWebsite = noWebsite is null;
+                string after = "\n\n" + (AskingForAWord(found, number, website, rollover, addressWord)
+                                        ?? noWebsite ?? AssistWording.RollOverPlanWouldAlsoStartANewWebsite);
+                return Proposing(plan.Describe(startsANewWebsite: startsANewWebsite) + after,
+                                 plan.Describe(noun: found.Configuration.ClassNoun, startsANewWebsite: startsANewWebsite) + after);
             }
 
             if (plan.ChangesNothing && isRollover && workspace.SpeaksFromTheMenu)

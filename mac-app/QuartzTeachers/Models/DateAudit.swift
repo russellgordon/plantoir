@@ -69,8 +69,15 @@ enum DateAudit {
             graph: graph, classPages: classPages, dayOfPage: dayOfPage
         ))
         if let first = daysGiven.values.min(), let last = daysGiven.values.max() {
+            var daysOfTheClassesMoved: [CalendarDay] = []
+            for page in classPages {
+                if let day = daysGiven[page.fileURL] {
+                    daysOfTheClassesMoved.append(day)
+                }
+            }
             problems.append(contentsOf: pagesOutsideTheCourse(
-                graph: graph, classPages: classPages, dayOfPage: dayOfPage, first: first, last: last
+                graph: graph, classPages: classPages, dayOfPage: dayOfPage, first: first, last: last,
+                daysOfTheClassesMoved: daysOfTheClassesMoved
             ))
         }
         return problems
@@ -209,10 +216,12 @@ enum DateAudit {
     }
 
     /// Pages the re-date left outside the course's days, as ONE line: fifty
-    /// would bury what needs looking at one by one.
+    /// would bury what needs looking at one by one. When the re-date left a
+    /// class out, that class may link to the page, so the line speaks of the
+    /// classes that moved instead (ruling 350.5).
     private static func pagesOutsideTheCourse(
         graph: AssistSectionGraph, classPages: [AssistSectionPage], dayOfPage: [URL: CalendarDay],
-        first: CalendarDay, last: CalendarDay
+        first: CalendarDay, last: CalendarDay, daysOfTheClassesMoved: [CalendarDay]
     ) -> [String] {
         var classFiles: Set<URL> = []
         for page in classPages {
@@ -235,10 +244,25 @@ enum DateAudit {
         let pages: String = left.count == 1 ? "page is" : "pages are"
         let them: String = left.count == 1 ? "it" : "them"
         let more: String = left.count > 3 ? ", …" : ""
+        let examples: String = "\(left.prefix(3).joined(separator: ", "))\(more)"
+
+        var place: String = "outside the course (\(first.text) to \(last.text))"
+        var reason: String = "No class links to \(them), so nothing moved \(them) with the lessons."
+        let someWereLeftOut: Bool = daysOfTheClassesMoved.count < classPages.count
+        if someWereLeftOut, let firstMoved = daysOfTheClassesMoved.min(), let lastMoved = daysOfTheClassesMoved.max() {
+            if daysOfTheClassesMoved.count > 1 {
+                place = "outside the days of the classes that moved (\(firstMoved.text) to \(lastMoved.text))"
+                reason = left.count == 1 ? "It did not move with them." : "Those pages did not move with the classes."
+            } else if left.count == 1 {
+                // Several pages with one class moved have no words of their
+                // own yet, so they keep the line above.
+                place = "outside the day of the class that moved (\(firstMoved.text))"
+                reason = "It did not move with it."
+            }
+        }
         return [
-            "\(left.count) \(pages) still dated outside the course (\(first.text) to \(last.text)) — "
-            + "for example \(left.prefix(3).joined(separator: ", "))\(more). No class links to \(them), "
-            + "so nothing moved \(them) with the lessons. Run check_section to see them all.",
+            "\(left.count) \(pages) still dated \(place) — for example \(examples). \(reason) "
+            + "Run check_section to see them all.",
         ]
     }
 

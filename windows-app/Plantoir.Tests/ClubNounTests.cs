@@ -277,6 +277,28 @@ public sealed class ClubNounTests : IDisposable
         Assert.Equal(plan.Describe(), plan.Describe(noun: ClassNoun.Class));
     }
 
+    /// <summary>Ruling 350.4: a card made with a timetable that came with the call, in the course's word.</summary>
+    [Fact]
+    public void TheCardWithANewTimetableSaysTheCoursesWord()
+    {
+        DateOnly day = new(2026, 10, 13);
+        var plan = new ReDatePlan
+        {
+            CourseCode = "ICS3U", SectionNumber = 1, Block = "F", Dates = [], Materials = [], Problems = [], NonTeachingDays = [],
+            UnusedMeetings = 0, FirstDay = day, LastDay = day, ClassCount = 1, BringsATimetable = true,
+            Moves = [new ReDateMove("Week 1", "a.md", null, day, ReDateReason.AClass)],
+        };
+        foreach (string ending in new[] { "", "ForAMeeting" })
+        {
+            ClassNoun noun = ending.Length == 0 ? ClassNoun.Class : ClassNoun.Meeting;
+            string replaces = "\n" + Wording["reDatingReplacesTheDatesOnFile" + ending] + "\n\n";
+            Assert.Contains(replaces + Wording["reDatingUndoLeavesTheDatesOnFile" + ending] + "\n\n", plan.Describe(noun: noun));
+            string card = plan.Describe(noun: noun, startsANewWebsite: true);
+            Assert.Contains(replaces + Wording["reDatingUndoTwiceLeavesTheDatesOnFile" + ending] + "\n\n", card);
+            if (ending.Length > 0) Assert.DoesNotMatch(SaysClass, card);
+        }
+    }
+
     /// <summary>#1031: a section with no pages to re-date, refused in the course's word; the model reads the class form.</summary>
     [Fact]
     public void NoPagesToReDateIsRefusedInTheCoursesWord()
