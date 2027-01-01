@@ -1661,7 +1661,7 @@ enum AssistContract {
             "note": "Three lists, deliberately. `all` is what the runner can execute; `local` is what the "
                   + "small model is SHOWN (the plan twins and remember_timetable are taken off, because "
                   + "the model never has to name a plan and dates it supplies are dates it may have "
-                  + "invented); `mcpOnly` is the fifteen offered to Claude Code on top of everything — six "
+                  + "invented); `mcpOnly` is the nineteen offered to Claude Code on top of everything — six "
                   + "asking for judgement about meaning (the three curriculum tools and the three "
                   + "for the How I Teach page), two that get a whole section ready for the start of "
                   + "the year (a change a person should read in full, with a button of its own in the "
@@ -1711,7 +1711,7 @@ enum AssistContract {
                   + "types and will be overwritten: " + generatedCaseKeys.joined(separator: ", ")
                   + ". Every other top-level key — nearMisses, scenarios, promptHistory, "
                   + "deployAtATime, windowBinding, hideIsUnpublish, echoedRequest, linksQuestion, "
-                  + "pagesNamingNoPage, toolDescriptions, scheduleAndCancel, nextClassUnits, undoFiles, "
+                  + "pagesNamingNoPage, toolDescriptions, outsideAssistantTools, scheduleAndCancel, nextClassUnits, undoFiles, "
                   + "openInObsidian, redoThat — "
                   + "is hand-written "
                   + "intent and is PRESERVED by a regeneration, so "

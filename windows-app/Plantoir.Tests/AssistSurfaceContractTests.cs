@@ -901,7 +901,8 @@ public class AssistSurfaceContractTests
         // WHICH — so the two things that should happen next would get the same
         // message.
         //
-        // Twelve as of 2026-09-06; FIVE since 2026-09-08, when the mac built
+        // Twelve as of 2026-09-06; ONE since #1244 (the whole shared list is
+        // OutsideAssistantToolsTests'); FIVE from 2026-09-08, when the mac built
         // seven of them (`add_classes`, `back_up_course`, `explain_publishing`,
         // `list_courses`, `make_room_for_classes`, `plan_add_classes`,
         // `plan_make_room_for_classes`) and the contract began describing them.
@@ -910,8 +911,7 @@ public class AssistSurfaceContractTests
         // closing rather than anything being lost.
         var knownExtras = new[]
         {
-            "list_recent_changes", "plan_sync_page_dates", "read_timetable",
-            "roll_over_section", "sync_page_dates",
+            "roll_over_section",
         };
 
         var extra = served.Except(described).OrderBy(n => n, StringComparer.Ordinal).ToList();

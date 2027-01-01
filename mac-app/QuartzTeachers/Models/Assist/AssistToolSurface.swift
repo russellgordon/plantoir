@@ -1,8 +1,8 @@
 import Foundation
 
 /// The twenty-three tools that exist, and the thirteen of them the local model
-/// is shown — plus the fifteen only an MCP client is offered (`mcpOnlyTools`),
-/// thirty-eight in all on that surface. (This said twenty-two, twelve and
+/// is shown — plus the nineteen only an MCP client is offered (`mcpOnlyTools`),
+/// forty-two in all on that surface. (This said twenty-two, twelve and
 /// thirty-four until #610; the last two were already stale.)
 ///
 /// It was fifteen when routing accuracy was measured, and the seven that came
@@ -212,6 +212,10 @@ extension AssistToolRunner {
         writeHowITeachTool,
         planPrepareForStartOfYearTool,
         prepareForStartOfYearTool,
+        listRecentChangesTool,
+        readTimetableTool,
+        planSyncPageDatesTool,
+        syncPageDatesTool,
     ]
 
     /// Everything the MCP client may call: every tool that exists, plus the
@@ -949,6 +953,90 @@ extension AssistToolRunner {
     private static let howManyClassesHelp: AssistSchemaProperty = AssistSchemaProperty(
         kind: .integer,
         description: "How many class pages to add to that unit."
+    )
+
+    // MARK: - What Windows had first (#1244), MCP only
+
+    private static let listRecentChangesTool: AssistToolDefinition = AssistToolDefinition(
+        name: "list_recent_changes",
+        description: "List what this conversation has changed, newest first, so the teacher can see what could be "
+                   + "taken back. This history is only kept while this conversation is open. Anything older lives in "
+                   + "Plantoir's Backups list, which is made before a conversation's first change.",
+        parameters: [:],
+        required: [],
+        readOnly: true,
+        needsApproval: false
+    )
+
+    private static let readTimetableTool: AssistToolDefinition = AssistToolDefinition(
+        name: "read_timetable",
+        description: "Read one block's class meetings out of a school timetable, changing nothing. Returns each meeting's "
+                   + "number and date, plus the days that are NOT teaching days (mod breaks, intersessions, exams, "
+                   + "closing). Call this before planning a re-date so you can see the shape of the year and decide "
+                   + "which lesson belongs on which day — that choice depends on what is in each lesson, and the tools "
+                   + "cannot see that.",
+        parameters: [
+            "timetable": AssistSchemaProperty(
+                kind: .string,
+                description: "A link to the timetable spreadsheet, or the path to a CSV of it on this computer. "
+                           + "A Google Sheets link works if the sheet is shared so anyone with the link can view it."
+            ),
+            "block": AssistSchemaProperty(
+                kind: .string,
+                description: "The block or section letter the teacher is timetabled in, for example F."
+            ),
+            "firstDay": AssistSchemaProperty(
+                kind: .string,
+                description: "The first day of class, as YYYY-MM-DD. Meetings before it are ignored — a block runs "
+                           + "all year, a section does not. Leave empty to use the whole block."
+            ),
+            "startYear": AssistSchemaProperty(
+                kind: .integer,
+                description: "The calendar year the school year starts in. Leave empty to work it out from "
+                           + "today's date."
+            ),
+        ],
+        required: ["timetable", "block"],
+        readOnly: true,
+        needsApproval: false
+    )
+
+    private static let classesToBringIntoDateHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .separatedList(separator: ";"),
+        description: "Class page titles whose linked pages should be brought into date, separated by semicolons. "
+                   + "Leave empty for all."
+    )
+
+    private static let planSyncPageDatesTool: AssistToolDefinition = AssistToolDefinition(
+        name: "plan_sync_page_dates",
+        description: "Work out what bringing a lesson's materials into date with the lesson would do, WITHOUT changing "
+                   + "anything. This is the fix for the date problems the other tools report — when a class is dated in "
+                   + "June but the concept page it links to is dated in November, this brings the concept to the class. "
+                   + "Name classes to fix just those; name none to bring every page into line with the earliest class "
+                   + "that links to it. Always show the teacher the result before using sync_page_dates.",
+        parameters: [
+            "course": courseHelp,
+            "section": sectionHelp,
+            "classes": classesToBringIntoDateHelp,
+        ],
+        required: ["course", "section"],
+        readOnly: true,
+        needsApproval: false
+    )
+
+    private static let syncPageDatesTool: AssistToolDefinition = AssistToolDefinition(
+        name: "sync_page_dates",
+        description: "Set the date of the pages a class links to, to match that class. The course is backed up first, "
+                   + "automatically. Only call this after plan_sync_page_dates and after the teacher has agreed. "
+                   + "This changes dates only — nothing is published, and no page's visibility changes.",
+        parameters: [
+            "course": courseHelp,
+            "section": sectionHelp,
+            "classes": classesToBringIntoDateHelp,
+        ],
+        required: ["course", "section"],
+        readOnly: false,
+        needsApproval: false
     )
 
     // MARK: - The How I Teach page (#209), MCP only

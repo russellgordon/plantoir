@@ -3126,16 +3126,16 @@ configuration is updated in memory as it is written to disk. Windows'
 deliberately: a server that silently swapped its courses under a conversation
 would be worse than one that has to be restarted.
 
-Claude Code is offered a **longer** list than the local model: 38 tools
+Claude Code is offered a **longer** list than the local model: 42 tools
 against 13 — the twenty-three that exist (twenty-two until #610 added
 `open_in_obsidian`, which the local model is NOT shown; see "#610: Open in
-Obsidian from the assistant"), plus fifteen served only over MCP
+Obsidian from the assistant"), plus nineteen served only over MCP
 (#209's three How I Teach tools and #96's start-of-year pair, both 2026-09-26;
 see "Getting a section ready for the start of the year" below).
 (Windows' separate `plantoir-mcp.exe` serves 43 — 40 since #340 brought the How I
 Teach tools there on 2026-09-30, 42 since bundle 6a's start-of-year pair, 43 since
-#690 added `open_in_obsidian` (served and refused there, as here) — the mac's 38
-plus five of its own; "The two MCP surfaces are not the same
+#690 added `open_in_obsidian` (served and refused there, as here) — the mac's 42
+plus `roll_over_section`, the one #1244 has still to build here; "The two MCP surfaces are not the same
 product" below names them. [Issue #66](https://github.com/russellgordon/plantoir/issues/66),
 which recorded the gap when the counts differed, is closed.) Six of the extra ones ask for judgement about meaning — reading the
 curriculum and deciding which expectations a page addresses, and reading or
@@ -4084,7 +4084,7 @@ for behaviour only one platform has.
 as each client sends them** — name, description and parameter schema, for both
 the 13-tool local surface and the 38-tool MCP one (32 until #209 added three
 How I Teach tools and #96 the start-of-year pair, 37 until #610 added
-`open_in_obsidian`; `toolDescriptions` pins all 38). (It said 23; corrected
+`open_in_obsidian`, 42 with #1244's four; `toolDescriptions` pins all 42). (It said 23; corrected
 2026-09-06 when the list was first run against this side. `plantoir-mcp.exe`
 serves 43: the mac's 38 plus five of its own (40 after #340 on 2026-09-30, 42 after bundle 6a's start-of-year pair, 43 since #690 added `open_in_obsidian`) — see "The two MCP surfaces are not
 the same product" below; `AssistSurfaceContractTests`' own comment there was
@@ -4636,6 +4636,19 @@ by five one way and two the other. **Updated 2026-10-28 (Windows #690):** after
 bundle 6a's start-of-year pair (42) and `open_in_obsidian` (#610 on the mac,
 #690 here, refused by both servers), `plantoir-mcp.exe` declares **43**: the
 mac's 38 plus Windows' five, and the mac now has none Windows lacks.
+
+**Updated 2026-12-31 (#1244, rulings 346 to 348): the two lists are to be the
+same.** The September sorting, which left five tools off the mac on purpose, is
+replaced. The mac now serves `list_recent_changes`, `read_timetable`
+(`SchoolTimetable`, a reader of a whole sheet with blocks; the class dates
+sheet's `SectionScheduleSource` still reads one column, and lends its Google
+Sheet fetching), `plan_sync_page_dates` and `sync_page_dates`
+(`PageDateSyncPlanner`), so it serves **42**; `roll_over_section` is owed.
+`assist-cases.json` → `outsideAssistantTools` is the one list: `names` is read
+by `OutsideAssistantToolsTests` on EACH platform, which compares it with the
+tools that platform's server really serves, so an addition on one side alone is
+red there. `owedOnTheMac` is the only difference allowed, and only shrinks. The
+same key holds the cases both platforms run for the four tools.
 
 **Why neither suite noticed — and how it is now caught.** Not a subset check
 — an earlier write-up said that and was wrong. `Assert.Equal` on `HashSet`s is

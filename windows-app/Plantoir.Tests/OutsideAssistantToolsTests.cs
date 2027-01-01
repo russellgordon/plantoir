@@ -1,0 +1,189 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
+using Plantoir.Mcp;
+using Xunit;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// An outside assistant is offered the same tools on Windows as on a Mac
+/// (#1244): <c>assist-cases.json</c> → <c>outsideAssistantTools</c>, which the
+/// mac's <c>OutsideAssistantToolsTests</c> reads too.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class OutsideAssistantToolsTests : IDisposable
+{
+    private readonly UndoScribe _scribe = new();
+
+    // ---- Computed properties ---------------------------------------------
+
+    private static JsonNode Rule => ContractLoader.LoadJson("assist-cases.json")["outsideAssistantTools"]!;
+
+    private static JsonArray SyncCases => Rule["bringingPagesIntoDate"]!["cases"]!.AsArray();
+
+    private string Folder => _scribe.FullPath("A", "");
+
+    private string Course => Path.Combine(Folder, "courses", "ICS3U");
+
+    // ---- Initializer -----------------------------------------------------
+
+    public OutsideAssistantToolsTests()
+    {
+        File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "# marker");
+        File.WriteAllText(Path.Combine(Folder, "deploy.ps1"), "# marker");
+        ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_scribe.FullPath("A", ".."), "activity.txt"));
+    }
+
+    public void Dispose()
+    {
+        ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+        _scribe.Dispose();
+    }
+
+    // ---- Functions -------------------------------------------------------
+
+    private PlantoirTools Tools() => new(new AssistWorkspace(Folder, new FakeLauncher(), undo: new UndoHistory())
+    {
+        Surface = AssistSurface.Outside,
+        UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
+        UndoDoorOfATest = _scribe.Door(),
+    });
+
+    private static string Plain(string text) => text.Replace("\r\n", "\n");
+
+    private static string Body(CallToolResult result) =>
+        Plain(result.Content.OfType<TextContentBlock>().First().Text);
+
+    private static string[] Classes(JsonNode each) =>
+        each["classes"]!.AsArray().Select(name => name!.ToString()).ToArray();
+
+    /// <summary>A course holding one case's pages and nothing else.</summary>
+    private void Lay(JsonNode each)
+    {
+        if (Directory.Exists(Course)) Directory.Delete(Course, recursive: true);
+        Directory.CreateDirectory(Course);
+        File.WriteAllText(Path.Combine(Course, "course_config.json"), """
+            { "course_code": "ICS3U", "course_name": "A course", "num_sections": 1,
+              "per_section_folders": ["All Classes"], "per_section_files": [], "section_numbers": [1] }
+            """);
+        foreach (var page in each["pages"]!.AsArray())
+        {
+            string path = PathOf(page!["path"]!.ToString());
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, page["text"]!.ToString());
+        }
+    }
+
+    private string PathOf(string relative) =>
+        Path.Combine(Course, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    private Dictionary<string, string> Contents(JsonNode each)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var page in each["pages"]!.AsArray())
+        {
+            string path = page!["path"]!.ToString();
+            found[path] = Plain(File.ReadAllText(PathOf(path)));
+        }
+        return found;
+    }
+
+    private static string WithoutItsDate(string text) =>
+        string.Join("\n", text.Split('\n').Where(line => !line.StartsWith("created", StringComparison.Ordinal)));
+
+    // ---- The list --------------------------------------------------------
+
+    /// <summary>The tools this server really declares are the shared list, and nothing else.</summary>
+    [Fact]
+    public void TheToolsServedAreTheSharedList()
+    {
+        var served = new List<string>();
+        foreach (var method in typeof(PlantoirTools).GetMethods(BindingFlags.Public | BindingFlags.Instance))
+            if (method.GetCustomAttribute<McpServerToolAttribute>() is { } attribute)
+                served.Add(attribute.Name ?? method.Name);
+        served.Sort(StringComparer.Ordinal);
+
+        var names = Rule["names"]!.AsArray().Select(name => name!.ToString()).ToList();
+        names.Sort(StringComparer.Ordinal);
+        Assert.Equal(names, served);
+    }
+
+    // ---- list_recent_changes ---------------------------------------------
+
+    [Fact]
+    public void TheListFollowsWhatTheConversationDid()
+    {
+        Lay(SyncCases[0]!);
+        var tools = Tools();
+        string none = Rule["recentChanges"]!["none"]!.ToString();
+        Assert.Equal(none, tools.ListRecentChanges());
+
+        tools.SyncPageDates("ICS3U", 1);
+        Assert.Matches(new Regex("^most recent: [0-2][0-9]:[0-5][0-9] — brought every class’ pages into date " +
+                                 "in ICS3U Section 1 \\(1 file\\)\n\nThe most recent one can be taken back — say “undo that”\\.$"),
+                       Plain(tools.ListRecentChanges()));
+
+        tools.UndoLastChange();
+        Assert.Equal(none, tools.ListRecentChanges());
+    }
+
+    // ---- read_timetable --------------------------------------------------
+
+    [Fact]
+    public async Task EveryTimetableSheetIsReadAsTheContractSays()
+    {
+        var tools = Tools();
+        string file = Path.Combine(Folder, "timetable.csv");
+        var cases = Rule["timetableSheets"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var each in cases)
+        {
+            await File.WriteAllTextAsync(file, each!["sheet"]!.ToString());
+            string said = await tools.ReadTimetable(file, each["block"]!.ToString(), CancellationToken.None,
+                each["firstDay"]?.ToString() ?? "", each["startYear"]!.GetValue<int>());
+            Assert.True(each["says"]!.ToString() == Plain(said), $"{each["name"]}: {said}");
+        }
+    }
+
+    // ---- plan_sync_page_dates and sync_page_dates ------------------------
+
+    [Fact]
+    public void ThePlanSaysWhatWouldMoveAndChangesNothing()
+    {
+        foreach (var each in SyncCases)
+        {
+            Lay(each!);
+            var before = Contents(each!);
+            string said = Plain(Tools().PlanSyncPageDates("ICS3U", 1, Classes(each!)));
+            string expected = each!["refuses"]?.ToString()
+                ?? each["plan"]!.ToString() + "\n\n" + AssistWording.AskBeforeGoingAhead;
+            Assert.True(expected == said, $"{each["name"]}: {said}");
+            Assert.Equal(before, Contents(each));
+        }
+    }
+
+    [Fact]
+    public void TheWriteMovesOnlyTheDatesThePlanNamed()
+    {
+        foreach (var each in SyncCases)
+        {
+            Lay(each!);
+            var before = Contents(each!);
+            string said = Body(Tools().SyncPageDates("ICS3U", 1, Classes(each!)));
+            Assert.True((each!["says"] ?? each["refuses"])!.ToString() == said, $"{each["name"]}: {said}");
+
+            var after = Contents(each);
+            foreach (var (path, day) in each["dates"]!.AsObject())
+                Assert.Contains($": {day}T07:00:00.000-0400\n", after[path]);
+            foreach (var (path, text) in after)
+                Assert.Equal(WithoutItsDate(before[path]), WithoutItsDate(text));
+        }
+    }
+}

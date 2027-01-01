@@ -332,6 +332,8 @@ final class AssistPlanModeTests: XCTestCase {
             "plan_write_how_i_teach": ["text": "I teach by asking first."],
             // #96: the rich section has later classes to put into draft.
             "plan_prepare_for_start_of_year": [:],
+            // #1244: every class.
+            "plan_sync_page_dates": [:],
         ]
 
         var ranCount: Int = 0

@@ -102,6 +102,10 @@ final class AssistToolRunner {
     /// back.
     private let history: AssistChangeHistory = AssistChangeHistory()
 
+    /// How a timetable's link is fetched. A test replaces it, so no suite
+    /// reaches the network.
+    @ObservationIgnored var fetchATimetable: SectionScheduleSource.Fetch = SectionScheduleSource.networkFetch
+
     /// How the day "tomorrow" is counted from is READ, rather than what it
     /// was when this runner was made.
     ///
@@ -743,6 +747,14 @@ final class AssistToolRunner {
             return await addNextClass(addClassesArguments(from: arguments), actionKey: "addClasses")
         case "list_courses":
             return listCourses()
+        case "list_recent_changes":
+            return listRecentChanges()
+        case "read_timetable":
+            return await readTimetable(arguments)
+        case "plan_sync_page_dates":
+            return planSyncPageDates(arguments)
+        case "sync_page_dates":
+            return await syncPageDates(arguments)
         case "list_curriculum_expectations":
             return listCurriculumExpectations(arguments)
         case "plan_curriculum_mentions":
@@ -7872,6 +7884,118 @@ final class AssistToolRunner {
         var translated: [String: Any] = arguments
         translated["days"] = arguments["howMany"] ?? 0
         return translated
+    }
+
+    /// What this conversation has changed, newest first (#1244).
+    private func listRecentChanges() -> AssistToolOutcome {
+        var entries: [AssistRecentChanges.Entry] = []
+        for change in history.changes {
+            entries.append(AssistRecentChanges.Entry(
+                time: AssistRecentChanges.clockTime(of: change.madeAt ?? Date()),
+                description: change.description,
+                fileCount: change.files.count
+            ))
+        }
+        let said: String = AssistRecentChanges.said(entries)
+        return AssistToolOutcome.read(said, detail: said)
+    }
+
+    private struct PlannedPageDates {
+        let located: Located
+        let plan: PageDateSyncPlan
+    }
+
+    private func pageDatesPlan(_ arguments: [String: Any]) -> Result<PlannedPageDates, Error> {
+        let found: Result<Located, AssistToolRefusal> = locate(arguments)
+        guard case .success(let located) = found else {
+            return .failure(refusal(from: found))
+        }
+        do {
+            let plan: PageDateSyncPlan = try PageDateSyncPlanner.plan(
+                classesNamed: names("classes", in: arguments), forSection: located.sectionNumber,
+                in: located.course, workspaceURL: workspace.workspaceURL
+            )
+            return .success(PlannedPageDates(located: located, plan: plan))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// What bringing pages into date with their classes would do (#1244).
+    private func planSyncPageDates(_ arguments: [String: Any]) -> AssistToolOutcome {
+        switch pageDatesPlan(arguments) {
+        case .failure(let problem):
+            return AssistToolOutcome.couldNotRead(problem.localizedDescription)
+        case .success(let asked):
+            let said: String = asked.plan.describe()
+            return AssistToolOutcome.planned(said, plan: said)
+        }
+    }
+
+    /// Bring the pages classes link to into date with them (#1244).
+    private func syncPageDates(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        switch pageDatesPlan(arguments) {
+        case .failure(let problem):
+            return AssistToolOutcome.refused(problem.localizedDescription)
+        case .success(let asked):
+            if asked.plan.changesNothing {
+                return AssistToolOutcome.wrote(
+                    PageDateSyncPlanner.everyPageAlreadyMatches, detail: PageDateSyncPlanner.everyPageAlreadyMatches
+                )
+            }
+            let course: Course = asked.located.course
+            let section: Int = asked.located.sectionNumber
+            let backedUp: Bool = await backUpOnceForThisConversation(course, forSection: section)
+            if !backedUp {
+                return refusedWithoutABackup(course, notDone: .noDatesChanged)
+            }
+            // Held again to the plan after the copy (#351's plan/write gap).
+            guard case .success(let again) = pageDatesPlan(arguments),
+                  again.plan.describe() == asked.plan.describe() else {
+                return changedWhileSavingACopy(asked.located)
+            }
+            let applied: (change: AssistChange, moved: Int)
+            do {
+                applied = try await PageDateSyncPlanner.apply(again.plan, in: course, by: undoMaker("syncPageDates"))
+            } catch {
+                return AssistToolOutcome.refused(saidWhenAPageOfTheTeachersStopped(
+                    error, what: "the pages’ dates", course: course, sectionNumber: section
+                ))
+            }
+            history.record(applied.change)
+            let said: String = PageDateSyncPlanner.said(
+                moved: applied.moved, courseCode: course.code, sectionNumber: section
+            )
+            return AssistToolOutcome.wrote(said, detail: said)
+        }
+    }
+
+    /// One block of a school's timetable, changing nothing (#1244).
+    private func readTimetable(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        do {
+            let sheet: String = try await SchoolTimetable.sheetText(
+                from: text("timetable", in: arguments), fetch: fetchATimetable
+            )
+            var startYear: Int = SchoolYear.startingYear(on: today)
+            if let asked = number("startYear", in: arguments), asked > 0 {
+                startYear = asked
+            }
+            var timetable: SchoolTimetable = try SchoolTimetable.read(
+                csv: sheet, block: text("block", in: arguments), startYear: startYear
+            )
+            let firstDayText: String = text("firstDay", in: arguments).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !firstDayText.isEmpty {
+                guard let firstDay = CalendarDay(text: firstDayText) else {
+                    return AssistToolOutcome.couldNotRead(
+                        AssistToolRefusal.unreadableDate(firstDayText, "firstDay").message
+                    )
+                }
+                timetable = try timetable.from(firstDay)
+            }
+            return AssistToolOutcome.read(timetable.said, detail: timetable.said)
+        } catch {
+            return AssistToolOutcome.couldNotRead(error.localizedDescription)
+        }
     }
 
     /// Every course in this working folder, with what a caller needs to pick
