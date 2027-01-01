@@ -93,6 +93,8 @@ enum SectionReDatePlanner {
     enum Problem: LocalizedError, SaidInACoursesNoun {
         case noTimetable(String, Int)
         case noClasses(String, Int)
+        case doNotLineUp(pages: Int, meetings: Int)
+        case noSuchMeeting(Int, block: String, last: Int)
 
         var errorDescription: String? {
             return sentence(noun: .class)
@@ -106,8 +108,55 @@ enum SectionReDatePlanner {
                 return AssistWording.cannotReDateWithoutDates(code: code, number: number, noun: noun)
             case .noClasses(let code, let number):
                 return AssistWording.noNumberedClassPagesToReDate(code: code, number: number, noun: noun)
+            case .doNotLineUp(let pages, let meetings):
+                return "\(pages) pages were given but \(meetings) meeting numbers — "
+                     + "they have to line up one for one."
+            case .noSuchMeeting(let number, let block, let last):
+                return "Block \(block) has no meeting \(number). It runs 1 to \(last)."
             }
         }
+    }
+
+    /// What an outside assistant brings with the call (#1244): a timetable in
+    /// place of the class dates on file, and which class takes which of its
+    /// meetings. Plantoir's own sheets and windows bring neither.
+    struct BroughtWithTheCall {
+
+        // MARK: - Stored properties
+
+        /// Nil takes the class dates on file.
+        var timetable: SchoolTimetable? = nil
+
+        /// Page names, and the meeting each takes, in step. Empty gives the
+        /// numbered classes the days by position.
+        var pages: [String] = []
+        var meetings: [Int] = []
+
+        /// The day the dates are written down on.
+        var today: CalendarDay = CalendarDay.today()
+    }
+
+    /// One page given a day by the plan.
+    private struct Chosen {
+
+        // MARK: - Stored properties
+
+        /// Nil when the page is one this app cannot read: it keeps its place
+        /// in the count, so the classes after it get the days that are theirs.
+        let page: AssistSectionPage?
+        let day: CalendarDay
+    }
+
+    /// One class of the section once the re-date is made.
+    private struct TaughtClass {
+
+        // MARK: - Stored properties
+
+        let page: AssistSectionPage
+        let day: CalendarDay
+
+        /// False for a class the call left out: what it uses stays with it.
+        let isReDated: Bool
     }
 
     // There is deliberately NO "not enough dates" refusal, and this is the
@@ -132,45 +181,90 @@ enum SectionReDatePlanner {
     // MARK: - Functions
 
     /// What re-dating this section would do. Changes nothing.
-    static func plan(forSection sectionNumber: Int, in course: Course, workspaceURL: URL?) throws
-        -> SectionReDatePlan {
-        guard let remembered = try SectionTimetableStore.read(forSection: sectionNumber, in: course) else {
-            throw Problem.noTimetable(course.code, sectionNumber)
-        }
+    ///
+    /// By position when no page is named, whether the dates are on file or
+    /// came with the call. Those that came are written down whole as the dates
+    /// on file, so any other arrangement would be undone by the teacher's next
+    /// re-date.
+    static func plan(
+        forSection sectionNumber: Int, in course: Course, workspaceURL: URL?,
+        bringing brought: BroughtWithTheCall = BroughtWithTheCall()
+    ) throws -> SectionReDatePlan {
+        let timetable: SchoolTimetable = try brought.timetable
+            ?? datesOnFile(forSection: sectionNumber, in: course)
 
         let everyClass: [ClassPageSummary] = ClassPages.list(forSection: sectionNumber, in: course)
         let classes: [ClassPageSummary] = ClassInsertionPlanner.numberedClasses(among: everyClass)
-        if classes.isEmpty {
+        if classes.isEmpty && (everyClass.isEmpty || brought.pages.isEmpty) {
             throw Problem.noClasses(course.code, sectionNumber)
+        }
+        if brought.pages.count != brought.meetings.count {
+            throw Problem.doNotLineUp(pages: brought.pages.count, meetings: brought.meetings.count)
         }
         let graph: AssistSectionGraph = AssistSectionGraph.read(
             forSection: sectionNumber, in: course, workspaceURL: workspaceURL
         )
-        let firstDay: CalendarDay = remembered.dates[0]
+
+        var chosen: [Chosen] = []
+        var dayCount: Int = timetable.meetings.count
+        if brought.pages.isEmpty {
+            let days: [CalendarDay] = SectionReDatePlanner.classDays(of: timetable)
+            dayCount = days.count
+            for (index, summary) in classes.enumerated() {
+                chosen.append(Chosen(
+                    page: graph.page(titled: summary.title),
+                    day: SectionReDatePlanner.date(at: index, from: days)
+                ))
+            }
+        } else {
+            chosen = try pagesMatchedToMeetings(
+                brought, timetable: timetable, graph: graph, sectionNumber: sectionNumber, course: course
+            )
+        }
 
         var moves: [ReDatedPage] = []
         var spokenFor: Set<String> = []
+        /// Every day the plan gives a page, whether or not it moves: what the
+        /// dates would be afterwards is looked over below.
+        var daysGiven: [URL: CalendarDay] = [:]
 
-        // 1. The classes themselves, by position.
-        for (index, summary) in classes.enumerated() {
+        // 1. The classes themselves.
+        for summary in classes {
             spokenFor.insert(AssistSectionGraph.normalized(summary.title))
-            let day: CalendarDay = SectionReDatePlanner.date(
-                at: index, from: remembered.dates
-            )
-            guard let page = graph.page(titled: summary.title) else {
+        }
+        var taught: [TaughtClass] = []
+        for (index, each) in chosen.enumerated() {
+            guard let page = each.page else {
                 continue
             }
-            let isOverflow: Bool = index >= remembered.dates.count
+            spokenFor.insert(page.lowercasedTitle)
+            taught.append(TaughtClass(page: page, day: each.day, isReDated: true))
+            daysGiven[page.fileURL] = each.day
+            let isOverflow: Bool = index >= dayCount
             let unpublishes: Bool = isOverflow && page.isVisibleToStudents
-            if page.date == day && !unpublishes {
+            if page.date == each.day && !unpublishes {
                 continue
             }
             moves.append(ReDatedPage(
                 title: page.displayTitle, fileURL: page.fileURL,
                 isSectionLocal: page.isSectionLocal,
-                from: page.date, to: day, reason: .aClass,
+                from: page.date, to: each.day, reason: .aClass,
                 unpublishes: unpublishes
             ))
+        }
+        taught = inTheOrderTaught(
+            taught, withTheClassesLeftOutOf: classes, graph: graph,
+            firstMeeting: SectionReDatePlanner.classDays(of: timetable)[0]
+        )
+
+        // The first day of class is the earliest class's day, one left out of
+        // the call included.
+        var firstDayOfClass: CalendarDay = chosen[0].day
+        for each in chosen where each.day < firstDayOfClass {
+            firstDayOfClass = each.day
+        }
+        if let first = taught.first, first.day < firstDayOfClass {
+            firstDayOfClass = first.day
         }
 
         // 3. Year-round pages are settled BEFORE materials, so a page the
@@ -185,31 +279,26 @@ enum SectionReDatePlanner {
                 continue
             }
             spokenFor.insert(page.lowercasedTitle)
-            if page.date == firstDay {
+            if page.date == firstDayOfClass {
                 continue
             }
+            daysGiven[page.fileURL] = firstDayOfClass
             moves.append(ReDatedPage(
                 title: page.displayTitle, fileURL: page.fileURL,
                 isSectionLocal: page.isSectionLocal,
-                from: page.date, to: firstDay, reason: .yearRound,
+                from: page.date, to: firstDayOfClass, reason: .yearRound,
                 unpublishes: false
             ))
         }
 
         // 2. What each class brings, earliest class first.
-        for (index, summary) in classes.enumerated() {
-            guard let classPage = graph.page(titled: summary.title) else {
-                continue
-            }
-            let day: CalendarDay = SectionReDatePlanner.date(
-                at: index, from: remembered.dates
-            )
+        for each in taught {
             // The reach stops at a class page (issue #173), so material
             // reachable only THROUGH another class is claimed by the class
             // that actually brings it rather than by whichever earlier class
             // could see it through that one. Class pages themselves are
             // unaffected: step 1 above dates every numbered class by position.
-            for page in graph.reachFollowingLinks(from: [classPage]).pages {
+            for page in graph.reachFollowingLinks(from: [each.page]).pages {
                 // `isClassPage` is kept on purpose although it can no longer
                 // fire — every class is in `spokenFor` from step 1, and since
                 // #173 the reach does not hand one back either. This is where
@@ -223,28 +312,124 @@ enum SectionReDatePlanner {
                     continue
                 }
                 spokenFor.insert(page.lowercasedTitle)
-                if page.date == day {
+                if !each.isReDated || page.date == each.day {
                     continue
                 }
+                daysGiven[page.fileURL] = each.day
                 moves.append(ReDatedPage(
                     title: page.displayTitle, fileURL: page.fileURL,
                     isSectionLocal: page.isSectionLocal,
-                    from: page.date, to: day, reason: .broughtBy(classPage.displayTitle),
+                    from: page.date, to: each.day, reason: .broughtBy(each.page.displayTitle),
                     unpublishes: false
                 ))
             }
         }
 
-        return SectionReDatePlan(
+        var plan: SectionReDatePlan = SectionReDatePlan(
             courseCode: course.code,
             sectionNumber: sectionNumber,
-            classCount: classes.count,
-            firstDay: firstDay,
-            lastDay: SectionReDatePlanner.date(at: classes.count - 1, from: remembered.dates),
-            spareDates: max(0, remembered.dates.count - classes.count),
-            overflowing: max(0, classes.count - remembered.dates.count),
+            classCount: chosen.count,
+            firstDay: chosen[0].day,
+            lastDay: chosen[chosen.count - 1].day,
+            spareDates: max(0, dayCount - chosen.count),
+            overflowing: max(0, classes.count - dayCount),
             moves: moves
         )
+        plan.worthLookingAt = DateAudit.problems(
+            leftBy: daysGiven, graph: graph, classes: everyClass, in: course
+        )
+        if brought.timetable != nil {
+            plan.datesToWriteDown = SectionTimetableStore.datesBroughtWithACall(
+                SectionReDatePlanner.classDays(of: timetable), source: "block \(timetable.block)",
+                forSection: sectionNumber, in: course, today: brought.today
+            )
+        }
+        return plan
+    }
+
+    /// The class dates on file, as a timetable: the first is meeting 1.
+    private static func datesOnFile(forSection sectionNumber: Int, in course: Course) throws -> SchoolTimetable {
+        guard let remembered = try SectionTimetableStore.read(forSection: sectionNumber, in: course) else {
+            throw Problem.noTimetable(course.code, sectionNumber)
+        }
+        var meetings: [SchoolTimetable.Meeting] = []
+        for (index, date) in remembered.dates.enumerated() {
+            meetings.append(SchoolTimetable.Meeting(number: index + 1, date: date))
+        }
+        let source: String = remembered.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        return SchoolTimetable(
+            block: source.isEmpty ? "Class Dates" : source, meetings: meetings, nonTeachingDays: []
+        )
+    }
+
+    /// One class a day, in date order: a day the sheet gives twice is one day.
+    private static func classDays(of timetable: SchoolTimetable) -> [CalendarDay] {
+        var days: [CalendarDay] = []
+        for meeting in timetable.meetings where !days.contains(meeting.date) {
+            days.append(meeting.date)
+        }
+        days.sort()
+        return days
+    }
+
+    /// Each page named in the call with the meeting given for it. Which lesson
+    /// lands on which day is a judgement about content, so the caller may
+    /// overrule the order.
+    private static func pagesMatchedToMeetings(
+        _ brought: BroughtWithTheCall, timetable: SchoolTimetable, graph: AssistSectionGraph,
+        sectionNumber: Int, course: Course
+    ) throws -> [Chosen] {
+        var chosen: [Chosen] = []
+        for (index, name) in brought.pages.enumerated() {
+            let page: AssistSectionPage = try PageDateSyncPlanner.page(
+                named: name, in: graph, forSection: sectionNumber, course: course
+            )
+            let number: Int = brought.meetings[index]
+            var day: CalendarDay? = nil
+            for meeting in timetable.meetings where meeting.number == number && day == nil {
+                day = meeting.date
+            }
+            guard let day else {
+                throw Problem.noSuchMeeting(number, block: timetable.block, last: timetable.meetings.count)
+            }
+            chosen.append(Chosen(page: page, day: day))
+        }
+        return chosen
+    }
+
+    /// The section's classes in the order they will be taught: the re-dated
+    /// ones on their new days, and the numbered classes the call left out on
+    /// the days they have, so an earlier class still claims what it uses first
+    /// (#1118). A class left out that is dated before the first meeting is
+    /// still on an earlier year's dates, and is no class of this one.
+    private static func inTheOrderTaught(
+        _ reDated: [TaughtClass], withTheClassesLeftOutOf numbered: [ClassPageSummary],
+        graph: AssistSectionGraph, firstMeeting: CalendarDay
+    ) -> [TaughtClass] {
+        var classes: [TaughtClass] = reDated
+        var named: Set<URL> = []
+        for each in reDated {
+            named.insert(each.page.fileURL)
+        }
+        for summary in numbered {
+            guard let page = graph.page(titled: summary.title), !named.contains(page.fileURL),
+                  let day = page.date, day >= firstMeeting else {
+                continue
+            }
+            classes.append(TaughtClass(page: page, day: day, isReDated: false))
+        }
+
+        // Each goes after every class of its own day or earlier, so classes
+        // that share a day keep the order they came in.
+        var ordered: [TaughtClass] = []
+        for each in classes {
+            var position: Int = ordered.count
+            while position > 0 && each.day < ordered[position - 1].day {
+                position -= 1
+            }
+            ordered.insert(each, at: position)
+        }
+        return ordered
     }
 
     /// The date for the class in this position — and the LAST date for every
@@ -258,6 +443,16 @@ enum SectionReDatePlanner {
             return dates[index]
         }
         return dates[dates.count - 1]
+    }
+
+    /// Writes the dates that came with the call down as the class dates on
+    /// file, in the step that moves the pages (#1244): one action is one step,
+    /// so a step refused leaves them as they were. Nothing when none came.
+    static func writeDownTheDates(of plan: SectionReDatePlan, into step: JournaledStep) throws {
+        guard let dates = plan.datesToWriteDown else {
+            return
+        }
+        step.write(try SectionTimetableStore.stored(dates), to: dates.fileURL)
     }
 
     /// Carry it out. Returns the change record so it can be undone, the
@@ -275,7 +470,8 @@ enum SectionReDatePlanner {
     ///
     /// ONE step through the door (#899, U3): every page re-dated together,
     /// all or none; the front page is the rule's (`recompute`). Given a step
-    /// (Roll Over), the caller adds to it and makes it, and repoints the
+    /// (Roll Over), the caller adds to it and makes it, the dates that came
+    /// with the call included (`writeDownTheDates`), and repoints the
     /// front page itself once the step is made; `frontPage` is then nothing
     /// to change, and otherwise how the front page followed (#1175).
     static func apply(
@@ -345,6 +541,9 @@ enum SectionReDatePlanner {
         step.keepsTheFrontPageTrue(
             of: sectionNumber, at: SectionIndexPointer.indexURL(forSection: sectionNumber, in: course)
         )
+        if outerStep == nil {
+            try writeDownTheDates(of: plan, into: step)
+        }
         // Nothing is written before every page is planned, so a page that
         // cannot be read stops it with nothing changed: `StoppedAfterWriting`
         // is no longer thrown from here.
@@ -392,6 +591,14 @@ struct SectionReDatePlan {
     let overflowing: Int
 
     let moves: [ReDatedPage]
+
+    /// What the dates would still leave wrong, in plain words (`DateAudit`):
+    /// said by `roll_over_section`, never in the sheets.
+    var worthLookingAt: [String] = []
+
+    /// The dates that came with the call, to be written down with the pages;
+    /// nil when the plan goes by the dates on file.
+    var datesToWriteDown: RememberTimetablePlan? = nil
 
     static let curriculumPagesAreLeftAlone: String = AssistWording.curriculumPagesAreLeftAlone
 

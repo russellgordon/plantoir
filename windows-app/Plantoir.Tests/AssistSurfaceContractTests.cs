@@ -195,11 +195,6 @@ public class AssistSurfaceContractTests
             "add_next_class.unit", "add_next_class.days",
             "plan_add_next_class.unit", "plan_add_next_class.days",
             "read_remembered_timetable.scope", "read_remembered_timetable.revise",
-            "re_date_classes.timetable", "re_date_classes.block", "re_date_classes.pages",
-            "re_date_classes.meetings", "re_date_classes.firstDay", "re_date_classes.startYear",
-            "plan_re_date_classes.timetable", "plan_re_date_classes.block",
-            "plan_re_date_classes.pages", "plan_re_date_classes.meetings",
-            "plan_re_date_classes.firstDay", "plan_re_date_classes.startYear",
 
             // The rollover's website question. `website` itself IS in the
             // contract and so is not listed here; these three are ours alone,
@@ -604,21 +599,13 @@ public class AssistSurfaceContractTests
     };
 
     /// <summary>
-    /// The contract's MCP surface is a SUBSET of what this app serves, not an
-    /// equality — and the difference is a known one, not drift.
+    /// Every tool the contract's MCP surface describes is served here, taking
+    /// the same arguments. The mac and <c>plantoir-mcp.exe</c> serve the same
+    /// tools since #1244.
     ///
-    /// <para>The contract carries the mac's 38 — counted, not remembered; this
-    /// said 25 until 2026-09-09, which was the number before the rollover
-    /// tools landed, and 37 and 40 until #690 added <c>open_in_obsidian</c> —
-    /// and <c>plantoir-mcp.exe</c> serves 43, the five extras below. So the same
-    /// question asked of Claude Code gets a different toolbox
-    /// depending on the machine, which is written up in documentation/10-local-ai-assistant.md and is
-    /// the mac's to decide. What must hold either way is that every tool the
-    /// contract DOES describe behaves the same here.</para>
-    ///
-    /// <para>A subset check cannot notice an addition, which is exactly how the
-    /// drift went unseen — so the count is asserted too, and a change in it
-    /// fails here saying which tools moved.</para>
+    /// <para>This check cannot notice an addition, which is how the two lists
+    /// once drifted apart unseen:
+    /// <see cref="NoToolIsServedThatTheContractDoesNotDescribe"/> does.</para>
     /// </summary>
 
     [Fact]
@@ -879,56 +866,22 @@ public class AssistSurfaceContractTests
     };
 
     /// <summary>
-    /// How far this app's MCP surface has drifted ahead of the contract's,
-    /// asserted as a NUMBER so that drifting further fails.
-    ///
-    /// <para>The subset test above passes whatever this app adds — which is how
-    /// twelve extra tools accumulated without either suite noticing. Pinning
-    /// the count turns the next addition into a decision: either it belongs in
-    /// the contract, or the number and the reason change together.</para>
+    /// This server offers no tool the contract does not describe (#1244). The
+    /// subset test above passes whatever this app adds, which is how twelve
+    /// extra tools once accumulated without either suite noticing. The shared
+    /// list itself is <c>OutsideAssistantToolsTests</c>'.
     /// </summary>
     [Fact]
-    public void TheExtraToolsThisServerOffersAreTheOnesWeKnowAbout()
+    public void NoToolIsServedThatTheContractDoesNotDescribe()
     {
-        var served = ServedTools().Keys.ToHashSet(StringComparer.Ordinal);
-        var doc = ContractLoader.LoadJson("assist-cases.json");
         var described = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var tool in doc["toolSchemas"]!["mcp"]!.AsArray())
+        foreach (var tool in ContractLoader.LoadJson("assist-cases.json")["toolSchemas"]!["mcp"]!.AsArray())
             described.Add(tool!["function"]!["name"]!.ToString());
 
-        // Named, not counted. A count stays at twelve when one tool is added
-        // and another adopted into the contract, and it cannot tell the reader
-        // WHICH — so the two things that should happen next would get the same
-        // message.
-        //
-        // Twelve as of 2026-09-06; FIVE since 2026-09-08, when the mac built
-        // seven of them (`add_classes`, `back_up_course`, `explain_publishing`,
-        // `list_courses`, `make_room_for_classes`, `plan_add_classes`,
-        // `plan_make_room_for_classes`) and the contract began describing them.
-        // Deleting an adopted name from this list is the whole of what the
-        // "adopted" assertion below asks for, and the list shrinking is the gap
-        // closing rather than anything being lost.
-        var knownExtras = new[]
-        {
-            "list_recent_changes", "plan_sync_page_dates", "read_timetable",
-            "roll_over_section", "sync_page_dates",
-        };
-
-        var extra = served.Except(described).OrderBy(n => n, StringComparer.Ordinal).ToList();
-
-        var unrecorded = extra.Except(knownExtras).OrderBy(n => n, StringComparer.Ordinal).ToList();
-        Assert.True(unrecorded.Count == 0,
-            "This server offers tools the contract does not describe and nobody has recorded: " +
-            string.Join(", ", unrecorded) + ". Add each to assist-cases.json → toolSchemas.mcp " +
-            "so both apps serve it, or list it here and open a `mac` issue saying why it is this " +
-            "platform's alone. A subset check cannot notice an addition, which is how twelve of " +
-            "these accumulated without either suite saying so.");
-
-        var adopted = knownExtras.Except(extra).OrderBy(n => n, StringComparer.Ordinal).ToList();
-        Assert.True(adopted.Count == 0,
-            "The contract now describes tools this list still records as this platform's alone: " +
-            string.Join(", ", adopted) + ". That is the gap closing — delete them from the " +
-            "list, which is the whole of what is owed here.");
+        var extra = ServedTools().Keys.Except(described).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Assert.True(extra.Count == 0,
+            "This server offers tools the contract does not describe: " + string.Join(", ", extra) +
+            ". Both apps serve the same tools: build each on the mac too.");
     }
 
     /// <summary>

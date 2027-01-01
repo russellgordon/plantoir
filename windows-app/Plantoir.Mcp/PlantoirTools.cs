@@ -2132,13 +2132,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "June but the concept page it links to is dated in November, this brings the concept to the class. " +
                  "Name classes to fix just those; name none to bring every page into line with the earliest class " +
                  "that links to it. Always show the teacher the result before using sync_page_dates.")]
-    public string PlanSyncPageDates(
+    public CallToolResult PlanSyncPageDates(
         [Description("The course code, for example ICS3U.")] string course,
         [Description("The section number, for example 1.")] int section,
         [Description("Class page titles whose linked pages should be brought into date. Leave empty for all.")]
         string[]? classes = null)
-        => Guarded(() => workspace.PlanSyncDates(course, section, classes ?? Array.Empty<string>()).Describe() +
-                         "\n\n" + AskBeforeGoingAhead);
+        => Guarded(() => Proposing(workspace.PlanSyncDates(course, section, classes ?? Array.Empty<string>()).Describe()));
 
     [McpServerTool(Name = "sync_page_dates", Title = "Bring materials into date",
                    Destructive = false, Idempotent = true)]

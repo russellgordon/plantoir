@@ -3126,16 +3126,16 @@ configuration is updated in memory as it is written to disk. Windows'
 deliberately: a server that silently swapped its courses under a conversation
 would be worse than one that has to be restarted.
 
-Claude Code is offered a **longer** list than the local model: 38 tools
+Claude Code is offered a **longer** list than the local model: 43 tools
 against 13 — the twenty-three that exist (twenty-two until #610 added
 `open_in_obsidian`, which the local model is NOT shown; see "#610: Open in
-Obsidian from the assistant"), plus fifteen served only over MCP
+Obsidian from the assistant"), plus twenty served only over MCP
 (#209's three How I Teach tools and #96's start-of-year pair, both 2026-09-26;
 see "Getting a section ready for the start of the year" below).
 (Windows' separate `plantoir-mcp.exe` serves 43 — 40 since #340 brought the How I
 Teach tools there on 2026-09-30, 42 since bundle 6a's start-of-year pair, 43 since
-#690 added `open_in_obsidian` (served and refused there, as here) — the mac's 38
-plus five of its own; "The two MCP surfaces are not the same
+#690 added `open_in_obsidian` (served and refused there, as here) — the same 43
+since #1244; "The two MCP surfaces are not the same
 product" below names them. [Issue #66](https://github.com/russellgordon/plantoir/issues/66),
 which recorded the gap when the counts differed, is closed.) Six of the extra ones ask for judgement about meaning — reading the
 curriculum and deciding which expectations a page addresses, and reading or
@@ -4082,16 +4082,10 @@ for behaviour only one platform has.
 
 `assist-cases.json` → `toolSchemas` now carries the tool definitions **exactly
 as each client sends them** — name, description and parameter schema, for both
-the 13-tool local surface and the 38-tool MCP one (32 until #209 added three
-How I Teach tools and #96 the start-of-year pair, 37 until #610 added
-`open_in_obsidian`; `toolDescriptions` pins all 38). (It said 23; corrected
-2026-09-06 when the list was first run against this side. `plantoir-mcp.exe`
-serves 43: the mac's 38 plus five of its own (40 after #340 on 2026-09-30, 42 after bundle 6a's start-of-year pair, 43 since #690 added `open_in_obsidian`) — see "The two MCP surfaces are not
-the same product" below; `AssistSurfaceContractTests`' own comment there was
-corrected to the mac's 38 and Windows' 43 with #690.) The mac's own test has
-pinned that sum for longer than the prose said so; it is 23 + 15 MCP-only = 38 since #610 (22 + 15 = 37 before it): 22 + 10 = 32 once all six of the tools sorted as the mac's landed on 2026-09-08, then #209's three How I Teach tools and #96's start-of-year pair. What the two
-surfaces do and do not share is item 41 and "The two MCP surfaces are not the
-same product" below.
+the 13-tool local surface and the 43-tool MCP one, which both platforms serve
+(#1244; `toolDescriptions` pins all 43). The mac's own test pins the sum: 23 the
+runner has, and 20 only an MCP client is offered. What the two surfaces do and do
+not share is item 41 and "The two MCP surfaces are not the same product" below.
 
 The descriptions are the part to take seriously. They are measured artifacts,
 not commentary: the "TEACHERS SAY:" phrasings came out of the routing suite,
@@ -4637,6 +4631,31 @@ bundle 6a's start-of-year pair (42) and `open_in_obsidian` (#610 on the mac,
 #690 here, refused by both servers), `plantoir-mcp.exe` declares **43**: the
 mac's 38 plus Windows' five, and the mac now has none Windows lacks.
 
+**Updated 2026-12-31 (#1244, rulings 346 to 348): the two lists are the same,
+43 tools on each.** The September sorting, which left five tools off the mac on
+purpose, is replaced. The mac now serves `list_recent_changes`, `read_timetable`
+(`SchoolTimetable`, a reader of a whole sheet with blocks; the class dates
+sheet's `SectionScheduleSource` still reads one column, and lends its Google
+Sheet fetching), `plan_sync_page_dates` and `sync_page_dates`
+(`PageDateSyncPlanner`), and `roll_over_section`.
+
+`roll_over_section` is Classes > Roll Over's own code: `re_date_classes` with
+`rollover` and the website "new", on a timetable the assistant brings.
+`plan_re_date_classes` and `re_date_classes` take the same `timetable`, `block`,
+`pages`, `meetings`, `firstDay` and `startYear`, so the plan shown and the change
+made use one set of dates (`SectionReDatePlanner.BroughtWithTheCall`). Those
+dates are written down as the class dates on file in the same step, and only
+then: a re-date on the dates on file leaves that file alone here, where Windows
+writes it again. `DateAudit` is Windows' rules for what is worth looking at, and
+only `roll_over_section` says it, on both; the sheets never do.
+
+`assist-cases.json` → `outsideAssistantTools` is the one list: `names` is read
+by `OutsideAssistantToolsTests` on EACH platform, which compares it with the
+tools that platform's server really serves, so an addition on one side alone is
+red there. No difference is allowed. The same key holds the cases both platforms
+run for the five tools (`rollingOver` for the last;
+`RollOverSectionToolTests` on the mac).
+
 **Why neither suite noticed — and how it is now caught.** Not a subset check
 — an earlier write-up said that and was wrong. `Assert.Equal` on `HashSet`s is
 set equality in both directions, and it is a good test; it simply pins a
@@ -4706,8 +4725,8 @@ through an MCP binder that DROPS an undeclared key, so the sentence was
 making a blank page. The mac's card and tool runner share a process, so the
 absence costs it nothing except that Claude Code cannot ask for a duplicate.
 And `roll_over_section`
-because of the defect in item 41's first open part. Two are
-Windows-shaped and stay there: `read_timetable`, because the mac puts
+because of the defect in item 41's first open part. Two were thought
+Windows-shaped (all five were built on the mac on 2026-12-31, #1244, above): `read_timetable`, because the mac puts
 spreadsheet reading behind its schedule sheet on purpose and has no file-path
 argument anywhere on its surface; and `list_recent_changes`, because both mac
 clients already show or hold that history. `sync_page_dates` needs a teacher's
