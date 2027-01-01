@@ -5,10 +5,10 @@ import Foundation
 ///
 /// **The fault this exists to close.** A `StartCalendarInterval` agent carries
 /// a month, a day, an hour and a minute — and no year — so a job whose moment
-/// passed while the Mac was OFF came due on the same date twelve months later. Russell's decision, 2026-09-20: a
-/// scheduled deploy is a ONE-OFF and must never recur annually. So the run
-/// re-checks its own moment before it does anything, and a job that is too late
-/// stands down instead of deploying a site set up for a different day.
+/// passed while the Mac was OFF came due on the same date twelve months later.
+/// Russell's decision, 2026-09-20: a scheduled deploy is a ONE-OFF and must
+/// never recur annually. So the run re-checks its own moment before it does
+/// anything, and a job that is too late stands down instead of deploying a site set up for a different day.
 ///
 /// **The window is the TEACHER's, per course.** The default is a week; the
 /// choices are in `offeredDays` and the teacher picks one in Course Settings,

@@ -2671,8 +2671,9 @@ nonisolated enum UndoOutcome: Equatable, Sendable {
     ///
     /// `startsAtTheNextLogin`: the deploys set for later this put back
     /// whose file is written and which macOS would not take now (#1062: the
-    /// one job gets the date at its next change), by target: each starts the next time the teacher logs in, and will
-    /// not run at its moment unless they log out and in before it
+    /// one job reads that file at the next login), by target: each starts the
+    /// next time the teacher logs in, and will not run at its moment unless
+    /// they log out and in before it
     /// (`AssistWording.undoScheduleStartsAtTheNextLogin`; the re-review of U3b's
     /// fixes, LOW 2). Empty for every other step.
     case undone(seq: Int, leftApart: [String] = [], startsAtTheNextLogin: [String] = [])

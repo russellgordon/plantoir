@@ -5815,8 +5815,10 @@ It reads the notes and starts a run for each deploy that is due: the same
 - **What is due**: its time has come by the clock on the wall (so a Mac in
   another time zone runs it at that time there, as launchd does), it has not
   been started (`<label>.started`), and Plantoir had given macOS the job by
-  then (`PLANTOIR_JOB_LOADED_SINCE`), so one missed while the teacher had the
-  job turned off in System Settings does not ride along with the next one.
+  then (`PLANTOIR_JOB_LOADED_SINCE`). Turned off in System Settings over the
+  time and on again, the job goes out with it when macOS next loads it, at the
+  next login at the latest, unless a deploy was set or changed while it was
+  off: then it counts as missed.
 - **One missed while the Mac was off, or nobody was logged in, goes out at the
   next login** (ruling 367.2, `scheduledDeployCancellation.missedOnTheMac`).
   launchd never runs such a date by itself. The file that stays says

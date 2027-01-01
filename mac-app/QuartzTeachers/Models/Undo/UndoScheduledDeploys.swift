@@ -122,9 +122,9 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
 
     /// Sets or removes the deploy. One macOS refuses now whose file cannot be
     /// taken away again still waits (#1062: macOS does not read that file, the
-    /// one job does, and it gets the date at its next change): neither set
-    /// back nor left apart, so it has its own answer, `startsAtTheNextLogin` (the re-review of U3b's
-    /// fixes, LOW 2), and its own trail line, written only once the whole
+    /// one job does, and it reads it at the next login): neither set back nor
+    /// left apart, so it has its own answer, `startsAtTheNextLogin` (the
+    /// re-review of U3b's fixes, LOW 2), and its own trail line, written only once the whole
     /// swap has gone in (`noteItStartsAtTheNextLogin(_:)`, round four, LOW 4).
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
         guard let label = UndoScheduledDeploys.label(of: target) else {
@@ -198,8 +198,8 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         let refusal: String? = runner.bootstrap(plistURL: plistURL)
         if refusal != nil {
             // macOS refused it now. If its file cannot be taken away again,
-            // it still waits, and the one job gets its date at the next
-            // change (#1062): never said to be left apart, never said to be
+            // it still waits, and the one job reads it at the next login
+            // (#1062): never said to be left apart, never said to be
             // back. Its script stays with it.
             // Its trail line waits for the whole swap (`noteItStartsAtTheNextLogin`).
             if (try? FileManager.default.removeItem(at: plistURL)) == nil

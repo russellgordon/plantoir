@@ -1047,6 +1047,35 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         )
     }
 
+    /// Opening the folder is what tells them, not only the function above.
+    func testOpeningTheFolderTellsTheTeacherOfADeployThatIsTooLate() async throws {
+        try prepare()
+        try makeCourse(sections: [1])
+        try writeAgent(sectionNumber: 1, when: Date().addingTimeInterval(-8 * 24 * 3600))
+        let notifications: RecordingNotifications = RecordingNotifications(permission: .allowed)
+        let posterBefore: any NotificationPosting = ScheduledPublishNotice.poster
+        ScheduledPublishNotice.poster = notifications
+        defer {
+            ScheduledPublishNotice.poster = posterBefore
+        }
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: workingFolderURL)
+
+        let told: XCTNSPredicateExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in return !notifications.shown.isEmpty }, object: nil
+        )
+        await fulfillment(of: [told], timeout: 20)
+        XCTAssertEqual(
+            Array(notifications.shown.keys),
+            [ScheduledPublishNotice.identifier(course: "ICS3U", section: 1, folderID: folderID)]
+        )
+        XCTAssertFalse(agentExists(sectionNumber: 1))
+        ScheduledPublishOutcome.clear(
+            inHomeFolder: RealHome.forFiles, course: "ICS3U", section: 1, folderID: folderID
+        )
+    }
+
     /// The sweep uses the course's own window, not a fixed one.
     func testTheSweepHonoursTheCoursesOwnWindow() throws {
         try prepare()
