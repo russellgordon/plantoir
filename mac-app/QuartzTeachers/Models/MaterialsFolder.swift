@@ -8,27 +8,66 @@ import Foundation
 /// writes, `contracts/file-formats.json` → `handoutsFolder`.
 nonisolated enum MaterialsFolder {
 
+    // MARK: - Types
+
+    struct Location: Equatable {
+
+        // MARK: - Stored properties
+
+        /// The folder's full path.
+        let path: String
+
+        /// False for the default, before the first material is made in it.
+        let isRecorded: Bool
+    }
+
     // MARK: - Functions
 
     static func fileURL(courseDirectory: URL) -> URL {
         return courseDirectory.appendingPathComponent(".internal/handouts/handouts.json", isDirectory: false)
     }
 
-    /// The folder's full path, or "" with none chosen.
-    static func path(courseDirectory: URL) -> String {
-        let values: [String: Any] = remembered(courseDirectory: courseDirectory)
-        return values["folder"] as? String ?? ""
+    /// The folder a course has from the start, in the working folder beside
+    /// `courses`. Only an assistant makes it, with the first material.
+    static func defaultLocation(courseDirectory: URL) -> Location {
+        let name: String = courseDirectory.lastPathComponent + " Materials"
+        let folder: URL = workingFolder(courseDirectory: courseDirectory).appendingPathComponent(name)
+        return Location(path: folder.path, isRecorded: false)
+    }
+
+    /// The folder this course uses now. It may not be on the disk.
+    static func location(courseDirectory: URL) -> Location {
+        let recorded: String = remembered(courseDirectory: courseDirectory)["folder"] as? String ?? ""
+        if recorded.isEmpty {
+            return defaultLocation(courseDirectory: courseDirectory)
+        }
+        if recorded.hasPrefix("/") {
+            return Location(path: recorded, isRecorded: true)
+        }
+        let folder: URL = workingFolder(courseDirectory: courseDirectory).appendingPathComponent(recorded)
+        return Location(path: folder.path, isRecorded: true)
+    }
+
+    /// What is written for a folder chosen: from the working folder when it is
+    /// in there, so that it moves with the courses.
+    static func record(forChosen path: String, courseDirectory: URL) -> String {
+        let parts: [String] = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        let workingParts: [String] = workingFolder(courseDirectory: courseDirectory).standardizedFileURL.pathComponents
+        if parts.count > workingParts.count && parts.starts(with: workingParts) {
+            return parts.dropFirst(workingParts.count).joined(separator: "/")
+        }
+        return path
     }
 
     /// Remembers `path`, as one step on the Undo list. Nothing when it is the
-    /// folder remembered already.
+    /// course's folder already.
     @MainActor
     static func choose(_ path: String, for course: Course, on day: CalendarDay) async throws {
-        if path == MaterialsFolder.path(courseDirectory: course.directoryURL) {
+        if path == location(courseDirectory: course.directoryURL).path {
             return
         }
         var values: [String: Any] = remembered(courseDirectory: course.directoryURL)
-        values["folder"] = path
+        values["folder"] = record(forChosen: path, courseDirectory: course.directoryURL)
         values["recorded"] = day.text
         // What the teacher told an assistant was about the folder before.
         values.removeValue(forKey: "teacherSaid")
@@ -40,6 +79,10 @@ nonisolated enum MaterialsFolder {
         )
         step.write(data, to: fileURL(courseDirectory: course.directoryURL))
         try await step.makeOffTheMainActor()
+    }
+
+    private static func workingFolder(courseDirectory: URL) -> URL {
+        return courseDirectory.deletingLastPathComponent().deletingLastPathComponent()
     }
 
     private static func remembered(courseDirectory: URL) -> [String: Any] {
@@ -61,25 +104,17 @@ nonisolated struct MaterialsFolderRow: Equatable {
     /// What is said when the folder is gone, or nil for the caption.
     let line: String?
 
-    let caption: String
-
     // MARK: - Initializer
 
-    /// `trail` is how the deploy folder's rule draws the same folder.
-    init(trail: DeployFolderRow.Trail) {
-        self.trail = trail
-        line = trail == .questioned ? CourseSettingsWording.materialsFolderGone : nil
-        if trail == .none {
-            caption = MaterialsFolderRow.captionWithNothingChosen()
+    /// `trail` is how the deploy folder's rule draws the same folder. A
+    /// default that was never made is not missing.
+    init(location: MaterialsFolder.Location, trail: DeployFolderRow.Trail) {
+        if location.isRecorded && trail == .questioned {
+            self.trail = .questioned
+            line = CourseSettingsWording.materialsFolderGone
         } else {
-            caption = CourseSettingsWording.materialsFolderCaption
+            self.trail = .plain
+            line = nil
         }
-    }
-
-    // MARK: - Functions
-
-    /// The one place that says what a course with no folder chosen shows.
-    static func captionWithNothingChosen() -> String {
-        return CourseSettingsWording.materialsFolderCaption + " " + CourseSettingsWording.materialsFolderNotChosen
     }
 }

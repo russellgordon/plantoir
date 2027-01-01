@@ -1030,37 +1030,107 @@
       }
     ],
     "materialsFolderRow": {
-      "rule": "Course Settings shows, at the end of Printing, the folder where an assistant puts the materials it is asked to make for the course (#1257, rulings 359 and 365.3). The value has ONE home, the file the assistants' handouts skill reads and writes: courses/<CODE>/.internal/handouts/handouts.json (file-formats.json → handoutsFolder). The app reads it again when a window becomes the one in front, when a drive is connected or disconnected, and after Edit > Undo or Redo, never on a timer. Choosing a folder asks nothing, moves no file and is one step on the Undo list under the action saveCourseSettings; an assistant's own change of the file is not on that list. The location is drawn and looked at as the deploy folder's is (deployFolderRow).",
+      "rule": "Course Settings shows, at the end of Printing, the folder where an assistant puts the materials it is asked to make for the course (#1257, rulings 359, 365.3 and 367.1, page fifty-five choice 1a). The value has ONE home, the file the assistants' handouts skill reads and writes: courses/<CODE>/.internal/handouts/handouts.json (file-formats.json → handoutsFolder). With nothing recorded there, the course uses the default, file-formats.json → handoutsFolder.defaultFolder in the working folder beside courses; the row shows it, and neither app makes it. An assistant makes it with the first material and records it then. The app reads the file again when a window becomes the one in front, when a drive is connected or disconnected, and after Edit > Undo or Redo, never on a timer. Choosing a folder asks nothing, moves no file and is one step on the Undo list under the action saveCourseSettings; an assistant's own change of the file is not on that list. The location is drawn and looked at as the deploy folder's is (deployFolderRow).",
       "shownWhen": "Exactly when the Planning tab is: shared-rules.json → unitPlanning.tab.tabCases.",
-      "chooser": "On a Mac the working folder's courses folder, and everything in it, is grey and cannot be picked. A chooser that cannot grey a folder, or that already stands inside courses, refuses the folder with courseSettingsWording.materialsFolderInsideACourse and stays open.",
+      "chooser": "The working folder's courses folder, and everything in it, cannot be picked. On a Mac it is grey, and the system greys the Choose button as well while the chooser stands in a grey folder, so nothing is said. A chooser that cannot grey a folder refuses it with courseSettingsWording.materialsFolderInsideACourse and stays open. On a Mac a folder outside the home folder is grey too, by the rule of shared-rules.json → workingFolderReach: the website builder makes the PDFs, and it is handed a folder inside the home folder or none. Windows has no such limit.",
+      "theCourse": "Nothing in Plantoir deletes a materials folder. A course that is renamed, or removed and restored, keeps what is recorded; with nothing recorded, its default follows its code.",
+      "locations": [
+        {
+          "recorded": null,
+          "course": "ICS3U",
+          "folder": "@WORKING_FOLDER@/ICS3U Materials",
+          "isMissingWhenNotThere": false,
+          "why": "Nothing made yet: the default, which is not missing because it has never been made."
+        },
+        {
+          "recorded": "",
+          "course": "MPM2D",
+          "folder": "@WORKING_FOLDER@/MPM2D Materials",
+          "isMissingWhenNotThere": false,
+          "why": "An empty value is nothing recorded."
+        },
+        {
+          "recorded": "ICS3U Materials",
+          "course": "ICS3U",
+          "folder": "@WORKING_FOLDER@/ICS3U Materials",
+          "isMissingWhenNotThere": true,
+          "why": "Made with the first material. If it is gone now, it was renamed or moved, and it is not quietly made again."
+        },
+        {
+          "recorded": "ICS3U Materials",
+          "course": "ICS4U",
+          "folder": "@WORKING_FOLDER@/ICS3U Materials",
+          "isMissingWhenNotThere": true,
+          "why": "The course was renamed afterwards: the folder keeps its name."
+        },
+        {
+          "recorded": "Paper/ICS3U",
+          "course": "ICS3U",
+          "folder": "@WORKING_FOLDER@/Paper/ICS3U",
+          "isMissingWhenNotThere": true,
+          "why": "Any folder in the working folder."
+        },
+        {
+          "recorded": "@ELSEWHERE@/ICS3U Handouts",
+          "course": "ICS3U",
+          "folder": "@ELSEWHERE@/ICS3U Handouts",
+          "isMissingWhenNotThere": true,
+          "why": "A full path is used as it is."
+        }
+      ],
+      "howARecordIsWritten": [
+        {
+          "chosen": "@WORKING_FOLDER@/Paper/ICS3U",
+          "recorded": "Paper/ICS3U",
+          "why": "Inside the working folder: from there, so the materials move with the courses."
+        },
+        {
+          "chosen": "@WORKING_FOLDER@",
+          "recorded": "@WORKING_FOLDER@",
+          "why": "The working folder itself is not inside itself."
+        },
+        {
+          "chosen": "@WORKING_FOLDER@ 2/ICS3U",
+          "recorded": "@WORKING_FOLDER@ 2/ICS3U",
+          "why": "A folder whose name only begins the same."
+        },
+        {
+          "chosen": "@ELSEWHERE@/ICS3U Handouts",
+          "recorded": "@ELSEWHERE@/ICS3U Handouts",
+          "why": "Anywhere else: the full path."
+        }
+      ],
       "cases": [
         {
-          "input": "@FOLDER@",
+          "recorded": null,
+          "isThere": false,
           "trail": "plain",
-          "says": [
-            "materialsFolderCaption"
-          ],
+          "says": "materialsFolderCaption",
+          "why": "What every teacher sees first."
+        },
+        {
+          "recorded": null,
+          "isThere": true,
+          "trail": "plain",
+          "says": "materialsFolderCaption",
+          "why": "The same after the first material is made."
+        },
+        {
+          "recorded": "ICS3U Handouts",
+          "isThere": true,
+          "trail": "plain",
+          "says": "materialsFolderCaption",
           "why": "A folder that is there."
         },
         {
-          "input": "@MISSING@",
+          "recorded": "ICS3U Handouts",
+          "isThere": false,
           "trail": "questioned",
-          "says": [
-            "materialsFolderGone"
-          ],
-          "why": "Renamed, or on another computer. The line goes by itself when the folder comes back."
-        },
-        {
-          "input": "",
-          "trail": "none",
-          "says": [
-            "materialsFolderCaption",
-            "materialsFolderNotChosen"
-          ],
-          "why": "No folder chosen: there is no location to draw."
+          "says": "materialsFolderGone",
+          "why": "Renamed or moved outside Plantoir. The line goes by itself when the folder comes back."
         }
       ],
-      "howToRead": "says lists the courseSettingsWording keys shown under the row, joined by one space."
+      "howToRead": "recorded is the file's folder value (null: no file). @WORKING_FOLDER@ and @ELSEWHERE@ are two full paths, neither in the other. isThere says whether that folder is on the disk, and isMissingWhenNotThere whether the row then asks for a new one. says is the courseSettingsWording key shown under the row."
     },
     "deployFolderRow" : {
       "cases" : [

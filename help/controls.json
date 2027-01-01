@@ -873,6 +873,12 @@
     "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
+  "materialsFolder": {
+   "label": "Materials",
+   "mac": {
+    "wording": "CourseSettingsWording.materialsFolderLabel"
+   }
+  },
   "printingCourseCodePrints": {
    "label": "Course code prints",
    "mac": {

@@ -65,26 +65,38 @@ the same file is at `.agents/skills/plantoir-unit-planning/SKILL.md`).
   students can see links to it or shows it, so a `.tex` source or an answer
   key kept there is one link away from being one students can download. The sources, their `- Answers` wrappers and every PDF live in
   one folder per course, outside the course, and the course remembers it:
-  - **Read `courses/<CODE>/.internal/handouts/handouts.json` first.** If it
-    is there and the folder it names exists, use that folder, and say it
-    back to the teacher every time ("I'll keep this in ..."), so a folder
-    from last school year is noticed rather than reused unseen.
-  - **If the file is missing, or its folder is not there** (another
-    computer, a renamed folder), ask the teacher where to keep this
-    course's handouts: a folder of their own outside `courses/`, such as
-    `handouts/<CODE>/` in their Documents folder. Inside it they may keep a
-    folder per unit and per day (`Unit 2/Day 3/`); follow what is there.
-    Then write the file - creating the `handouts` folder inside
-    `.internal` - and tell the teacher you did:
+  - **Read `courses/<CODE>/.internal/handouts/handouts.json` first.** Its
+    `folder` is this course's folder: a full path, or a name to find from
+    the working folder (the folder that holds `courses`). If that folder
+    exists, use it.
+  - **If the file is missing, or has no `folder`, use the default without
+    asking:** a folder named `<CODE> Materials` in the working folder,
+    beside `courses` (`ICS3U Materials` for the course in `courses/ICS3U`).
+    Make it only when you save the first file in it, and write the
+    file below at the same time - creating the `handouts` folder inside
+    `.internal`:
 
     ```json
-    {"folder": "/Users/name/Documents/handouts/MPM2D", "teacherSaid": "keep them in Documents, handouts, MPM2D", "recorded": "2026-10-31"}
+    {"folder": "ICS3U Materials", "recorded": "2026-10-31"}
     ```
 
-    `folder` is the full path, `teacherSaid` their own words, `recorded`
-    today's date. A new answer replaces the file. The teacher can also
-    choose the folder in Plantoir, in the course's settings, which writes
-    this same file without `teacherSaid`. The places under a folder
+  - **If the file names a folder that is not there** (renamed, moved, or
+    another computer), do not make it again: ask the teacher where to keep
+    this course's materials, and write their answer.
+  - **Say the folder back every time** ("I'll keep this in ..."), the
+    default too, so a folder from last school year is noticed rather than
+    reused unseen.
+  - **If the teacher wants another folder,** write it: a folder inside the
+    working folder from there (`Paper/ICS3U`), any other as its full path,
+    never one inside `courses/`, and on a Mac only one inside their home
+    folder. Put their own words in `teacherSaid` and today's date in
+    `recorded`. A new answer replaces the file. What is already in the old
+    folder stays there.
+
+    The teacher can also choose the folder in Plantoir, under Materials in
+    the course's settings, which writes this same file without
+    `teacherSaid`. Inside the folder they may keep a folder per unit and
+    per day (`Unit 2/Day 3/`); follow what is there. The places under a folder
     whose name starts with a dot that a Plantoir skill may write are two:
     `.internal/handouts/handouts.json` (this skill's) and `.internal/planning/`
     (the `plantoir-unit-planning` skill's); leave everything else under

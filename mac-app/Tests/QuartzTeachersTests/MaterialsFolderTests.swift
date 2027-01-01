@@ -67,14 +67,80 @@ final class MaterialsFolderTests: XCTestCase {
 
     // MARK: - The one value
 
-    /// What an assistant wrote is what the row reads.
-    func testTheRowReadsTheFileTheAssistantWrites() throws {
-        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
-        XCTAssertEqual(MaterialsFolder.path(courseDirectory: course.directoryURL), "")
-        try writeAsAnAssistant("/Users/teacher/Documents/handouts/ICS3U", for: course)
+    /// Every place the file can name, and the default when it names none.
+    func testEveryContractLocation() throws {
+        let block: [String: Any] = try rowContract()
+        let locations: [[String: Any]] = try XCTUnwrap(block["locations"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(locations.count, 6, "locations has shrunk")
+        for testCase in locations {
+            let code: String = try XCTUnwrap(testCase["course"] as? String)
+            let why: String = try XCTUnwrap(testCase["why"] as? String)
+            let courseDirectory: URL = root.appendingPathComponent(UUID().uuidString + "/courses/" + code)
+            try write(recorded: testCase["recorded"] as? String, courseDirectory: courseDirectory)
+            let location: MaterialsFolder.Location = MaterialsFolder.location(courseDirectory: courseDirectory)
+            XCTAssertEqual(location.path, filled(testCase["folder"], courseDirectory: courseDirectory), why)
+            let gone: MaterialsFolderRow = MaterialsFolderRow(location: location, trail: .questioned)
+            XCTAssertEqual(gone.line != nil, testCase["isMissingWhenNotThere"] as? Bool, why)
+        }
+    }
+
+    /// A folder in the working folder is written from there; any other whole.
+    func testEveryContractRecord() throws {
+        let block: [String: Any] = try rowContract()
+        let records: [[String: Any]] = try XCTUnwrap(block["howARecordIsWritten"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(records.count, 4, "howARecordIsWritten has shrunk")
+        let courseDirectory: URL = root.appendingPathComponent("courses/ICS3U")
+        for testCase in records {
+            XCTAssertEqual(
+                MaterialsFolder.record(
+                    forChosen: filled(testCase["chosen"], courseDirectory: courseDirectory),
+                    courseDirectory: courseDirectory
+                ),
+                filled(testCase["recorded"], courseDirectory: courseDirectory),
+                testCase["why"] as? String ?? ""
+            )
+        }
+    }
+
+    /// The name is one value: the contract's, which the app shows and the
+    /// skill tells an assistant to use without asking.
+    func testTheDefaultIsTheSameFolderInTheSkill() throws {
+        let formats: [String: Any] = try contract("file-formats.json")
+        let format: [String: Any] = try XCTUnwrap(formats["handoutsFolder"] as? [String: Any])
+        let name: String = try XCTUnwrap(format["defaultFolder"] as? String)
         XCTAssertEqual(
-            MaterialsFolder.path(courseDirectory: course.directoryURL), "/Users/teacher/Documents/handouts/ICS3U"
+            MaterialsFolder.defaultLocation(courseDirectory: root.appendingPathComponent("courses/MCV4U")),
+            MaterialsFolder.Location(
+                path: root.path + "/" + name.replacingOccurrences(of: "<CODE>", with: "MCV4U"), isRecorded: false
+            )
         )
+        let skill: String = PrintablePagesTests.foldingWhiteSpace(in: try handoutsSkill())
+        XCTAssertTrue(
+            skill.contains(
+                "use the default without asking:** a folder named `" + name + "` in the working folder, beside `courses`"
+            ),
+            "the skill uses another default"
+        )
+    }
+
+    /// Showing the row makes nothing: the folder comes with the first
+    /// material.
+    func testShowingTheDefaultMakesNoFolder() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let before: [String] = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        let host: TableHost = show(course)
+        defer { host.close() }
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        try await wait("the default shows", until: {
+            return trailNames(in: host) == ["Folder location: " + root.path + "/ICS3U Materials"]
+        })
+        aWindowBecomesKey()
+        host.pump()
+        XCTAssertEqual(problems(in: host), [], "a folder never made is not missing")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), before)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: MaterialsFolder.fileURL(courseDirectory: course.directoryURL).path
+        ))
     }
 
     /// The app writes the very file, and keys, the skill tells an assistant
@@ -97,12 +163,7 @@ final class MaterialsFolderTests: XCTestCase {
             MaterialsFolder.fileURL(courseDirectory: course.directoryURL).path,
             root.path + "/" + place.replacingOccurrences(of: "<CODE>", with: "ICS3U")
         )
-        let skill: String = try String(
-            contentsOf: repositoryRoot.appendingPathComponent(
-                "support/agent_guidance/skills/plantoir-handouts/SKILL.md"
-            ),
-            encoding: .utf8
-        )
+        let skill: String = try handoutsSkill()
         XCTAssertTrue(skill.contains("Read `" + place + "` first"), "the skill reads another file")
     }
 
@@ -125,16 +186,19 @@ final class MaterialsFolderTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
-    /// The first folder a course is given: Undo goes back to none chosen.
-    func testUndoOfTheFirstFolderLeavesNoneChosen() async throws {
+    /// The first folder chosen for a course: Undo goes back to the default.
+    func testUndoOfTheFirstFolderGivesBackTheDefault() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         try await MaterialsFolder.choose("/new", for: course, on: CalendarDay.today())
-        XCTAssertEqual(MaterialsFolder.path(courseDirectory: course.directoryURL), "/new")
+        XCTAssertEqual(MaterialsFolder.location(courseDirectory: course.directoryURL).path, "/new")
         let root: URL = self.root
         XCTAssertEqual(
             UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in root }), .undone(seq: 1)
         )
-        XCTAssertEqual(MaterialsFolder.path(courseDirectory: course.directoryURL), "")
+        XCTAssertEqual(
+            MaterialsFolder.location(courseDirectory: course.directoryURL),
+            MaterialsFolder.defaultLocation(courseDirectory: course.directoryURL)
+        )
     }
 
     /// Choosing the folder that is chosen already is no change.
@@ -151,26 +215,25 @@ final class MaterialsFolderTests: XCTestCase {
     // MARK: - How the row reads
 
     func testEveryContractCase() throws {
-        let rules: [String: Any] = try XCTUnwrap(
-            try contract("app-rules.json")["configurationRules"] as? [String: Any]
-        )
-        let block: [String: Any] = try XCTUnwrap(rules["materialsFolderRow"] as? [String: Any])
+        let block: [String: Any] = try rowContract()
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 3, "materialsFolderRow has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 4, "cases has shrunk")
         let words: [String: Any] = try SharedRulesContractTests.section("courseSettingsWording")
         for testCase in cases {
-            let written: String = try XCTUnwrap(testCase["input"] as? String)
-            let path: String = written
-                .replacingOccurrences(of: "@FOLDER@", with: root.path)
-                .replacingOccurrences(of: "@MISSING@", with: root.appendingPathComponent("nope").path)
-            var sentences: [String] = []
-            for key in try XCTUnwrap(testCase["says"] as? [String]) {
-                sentences.append(try XCTUnwrap(words[key] as? String, key))
+            let why: String = try XCTUnwrap(testCase["why"] as? String)
+            let courseDirectory: URL = root.appendingPathComponent(UUID().uuidString + "/courses/ICS3U")
+            try write(recorded: testCase["recorded"] as? String, courseDirectory: courseDirectory)
+            let location: MaterialsFolder.Location = MaterialsFolder.location(courseDirectory: courseDirectory)
+            if testCase["isThere"] as? Bool == true {
+                try FileManager.default.createDirectory(atPath: location.path, withIntermediateDirectories: true)
             }
-            let isUsable: Bool = DeployFolderLooks.askTheDisk(path: path)
-            let row: MaterialsFolderRow = MaterialsFolderRow(trail: DeployFolderRow(path: path, isUsable: isUsable).trail)
-            XCTAssertEqual(row.trail.rawValue, testCase["trail"] as? String, written)
-            XCTAssertEqual(row.line ?? row.caption, sentences.joined(separator: " "), written)
+            let isUsable: Bool = DeployFolderLooks.askTheDisk(path: location.path)
+            let row: MaterialsFolderRow = MaterialsFolderRow(
+                location: location, trail: DeployFolderRow(path: location.path, isUsable: isUsable).trail
+            )
+            let key: String = try XCTUnwrap(testCase["says"] as? String)
+            XCTAssertEqual(row.trail.rawValue, testCase["trail"] as? String, why)
+            XCTAssertEqual(row.line ?? CourseSettingsWording.materialsFolderCaption, words[key] as? String, why)
         }
     }
 
@@ -183,24 +246,29 @@ final class MaterialsFolderTests: XCTestCase {
         let courses: URL = course.directoryURL.deletingLastPathComponent()
         let beside: URL = root.appendingPathComponent("courses for next year", isDirectory: true)
         try FileManager.default.createDirectory(at: beside, withIntermediateDirectories: true)
-        let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(coursesFolder: courses)
+        let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(coursesFolder: courses, homeFolder: root)
         XCTAssertFalse(rule.panel(self, shouldEnable: courses))
         XCTAssertFalse(rule.panel(self, shouldEnable: course.directoryURL))
         XCTAssertTrue(rule.panel(self, shouldEnable: root))
         XCTAssertTrue(rule.panel(self, shouldEnable: beside))
     }
 
-    /// A chooser already standing inside the courses folder has nothing to
-    /// grey: Choose is refused, in the contract's words.
-    func testChooseInsideTheCoursesIsRefused() throws {
-        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+    /// The website builder makes the PDFs and reaches the home folder only.
+    func testAFolderOutsideTheHomeFolderIsGrey() throws {
+        let home: URL = try makeFolder("teacher")
+        let inside: URL = try makeFolder("teacher/Documents")
+        let outside: URL = try makeFolder("teacher 2")
         let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(
-            coursesFolder: course.directoryURL.deletingLastPathComponent()
+            coursesFolder: home.appendingPathComponent("Teaching/courses"), homeFolder: home
         )
-        XCTAssertThrowsError(try rule.panel(self, validate: course.directoryURL)) { error in
-            XCTAssertEqual(error.localizedDescription, CourseSettingsWording.materialsFolderInsideACourse)
+        XCTAssertTrue(rule.panel(self, shouldEnable: inside))
+        XCTAssertFalse(rule.panel(self, shouldEnable: outside))
+        XCTAssertFalse(rule.panel(self, shouldEnable: root), "the folder the home folder is in")
+        // Another way of writing the same place.
+        let roundabout: URL = URL(fileURLWithPath: "/Volumes/Macintosh HD" + inside.resolvingSymlinksInPath().path)
+        if FileManager.default.fileExists(atPath: roundabout.path) {
+            XCTAssertTrue(rule.panel(self, shouldEnable: roundabout))
         }
-        XCTAssertNoThrow(try rule.panel(self, validate: root))
     }
 
     // MARK: - On screen
@@ -222,7 +290,7 @@ final class MaterialsFolderTests: XCTestCase {
 
         choice.choose(for: .primary)
         try await wait("the folder is remembered", until: {
-            return MaterialsFolder.path(courseDirectory: course.directoryURL) == new.path
+            return MaterialsFolder.location(courseDirectory: course.directoryURL).path == new.path
         })
         XCTAssertTrue(FileManager.default.fileExists(atPath: handout.path))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: new.path), [])
@@ -246,7 +314,7 @@ final class MaterialsFolderTests: XCTestCase {
         defer { host.close() }
         choice.choose(for: .primary)
         try await wait("the alert is raised", until: { return session.couldNotBeSaved })
-        XCTAssertEqual(MaterialsFolder.path(courseDirectory: course.directoryURL), "/old")
+        XCTAssertEqual(MaterialsFolder.location(courseDirectory: course.directoryURL).path, "/old")
     }
 
     /// What VoiceOver is given: the row's name, the folder's location, and
@@ -281,7 +349,7 @@ final class MaterialsFolderTests: XCTestCase {
         let host: TableHost = show(page)
         defer { host.close() }
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
-        XCTAssertEqual(trailNames(in: host), [], "no folder is chosen, so there is no location to draw")
+        XCTAssertEqual(trailNames(in: host), ["Folder location: " + root.path + "/ICS3U Materials"])
 
         let first: URL = try makeFolder("first")
         try writeAsAnAssistant(first.path, for: course)
@@ -340,6 +408,40 @@ final class MaterialsFolderTests: XCTestCase {
     private func contract(_ name: String) throws -> [String: Any] {
         let data: Data = try Data(contentsOf: repositoryRoot.appendingPathComponent("contracts/" + name))
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func rowContract() throws -> [String: Any] {
+        let rules: [String: Any] = try XCTUnwrap(
+            try contract("app-rules.json")["configurationRules"] as? [String: Any]
+        )
+        return try XCTUnwrap(rules["materialsFolderRow"] as? [String: Any])
+    }
+
+    /// A contract path with the two full paths it stands for.
+    private func filled(_ written: Any?, courseDirectory: URL) -> String {
+        let workingFolder: URL = courseDirectory.deletingLastPathComponent().deletingLastPathComponent()
+        return (written as? String ?? "no path")
+            .replacingOccurrences(of: "@WORKING_FOLDER@", with: workingFolder.path)
+            .replacingOccurrences(of: "@ELSEWHERE@", with: root.path + "-elsewhere")
+    }
+
+    /// The course's file with a contract's `recorded` in it; no file for nil.
+    private func write(recorded: String?, courseDirectory: URL) throws {
+        let file: URL = MaterialsFolder.fileURL(courseDirectory: courseDirectory)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let recorded {
+            let values: [String: String] = ["folder": filled(recorded, courseDirectory: courseDirectory)]
+            try JSONSerialization.data(withJSONObject: values).write(to: file)
+        }
+    }
+
+    private func handoutsSkill() throws -> String {
+        return try String(
+            contentsOf: repositoryRoot.appendingPathComponent(
+                "support/agent_guidance/skills/plantoir-handouts/SKILL.md"
+            ),
+            encoding: .utf8
+        )
     }
 
     private func makeFolder(_ name: String) throws -> URL {

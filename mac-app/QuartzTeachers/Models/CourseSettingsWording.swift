@@ -110,15 +110,8 @@ enum CourseSettingsWording {
     nonisolated static let materialsFolderCaption: String =
         "Where an assistant puts the materials you ask it to make for this course, such as handouts and vocabulary sets."
 
-    nonisolated static let materialsFolderNotChosen: String =
-        "With no folder chosen, the assistant asks you the first time."
-
     nonisolated static let materialsFolderGone: String =
         "Select a new folder for this course’s materials."
-
-    /// Said by the chooser when it already stands inside the courses folder.
-    nonisolated static let materialsFolderInsideACourse: String =
-        "Choose a folder outside your courses. A file kept inside a course can reach the class website."
 
     /// The alert's text when a change could not be written, after a second
     /// try (#986; savingSettings.whenAChangeIsWritten).

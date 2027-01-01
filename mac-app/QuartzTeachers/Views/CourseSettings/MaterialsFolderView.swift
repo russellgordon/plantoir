@@ -15,7 +15,7 @@ struct MaterialsFolderView: View {
     let folderIsAway: Bool
 
     /// The folder as last read from the course.
-    @State private var path: String = ""
+    @State private var location: MaterialsFolder.Location
 
     @State private var isWriting: Bool = false
 
@@ -28,7 +28,9 @@ struct MaterialsFolderView: View {
     // MARK: - Computed properties
 
     private var shown: MaterialsFolderRow {
-        return MaterialsFolderRow(trail: DeployFolderLooks.shared.row(forFolder: path).trail)
+        return MaterialsFolderRow(
+            location: location, trail: DeployFolderLooks.shared.row(forFolder: location.path).trail
+        )
     }
 
     /// While something else changes the whole course, or a folder is being
@@ -44,6 +46,7 @@ struct MaterialsFolderView: View {
         self.course = course
         self.session = session
         self.folderIsAway = folderIsAway
+        _location = State(initialValue: MaterialsFolder.defaultLocation(courseDirectory: course.directoryURL))
         let coursesFolder: URL = course.directoryURL.deletingLastPathComponent()
         let usual: DeployFolderChoice = DeployFolderChoice(ask: { (window: NSWindow?) in
             return await DeployFolderChoice.askWithTheSystemsChooser(
@@ -58,10 +61,10 @@ struct MaterialsFolderView: View {
     var body: some View {
         ChosenFolderRow(
             label: CourseSettingsWording.materialsFolderLabel,
-            path: path,
+            path: location.path,
             trail: shown.trail,
             line: shown.line,
-            caption: shown.caption,
+            caption: CourseSettingsWording.materialsFolderCaption,
             chooseIdentifier: "materialsFolderChooseButton",
             trailIdentifier: "materialsFolderTrail",
             problemIdentifier: "materialsFolderProblem",
@@ -92,9 +95,9 @@ struct MaterialsFolderView: View {
     // MARK: - Functions
 
     private func readAgain() {
-        let remembered: String = MaterialsFolder.path(courseDirectory: course.directoryURL)
-        if remembered != path {
-            path = remembered
+        let remembered: MaterialsFolder.Location = MaterialsFolder.location(courseDirectory: course.directoryURL)
+        if remembered != location {
+            location = remembered
         }
     }
 
@@ -121,11 +124,12 @@ struct MaterialsFolderView: View {
 }
 
 /// What the materials folder's chooser greys: the courses folder and all that
-/// is in it, because a file kept there can reach a class website, and a folder
-/// that cannot be opened.
+/// is in it, because a file kept there can reach a class website; what the
+/// website builder cannot reach, because it makes the PDFs; and a folder that
+/// cannot be opened.
 ///
-/// The chooser may open standing inside the courses folder, where Choose with
-/// nothing selected means that folder; Choose then says why not.
+/// The system greys the Choose button too while the chooser stands in a grey
+/// folder, so nothing here has to be refused in words.
 @MainActor
 final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
@@ -133,33 +137,47 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
     private let coursesFolder: URL
 
+    private let homeFolder: URL
+
+    private let canonicalHome: String
+
     private let usualRule: DeployFolderChooserRule = DeployFolderChooserRule()
 
     // MARK: - Initializer
 
-    init(coursesFolder: URL) {
+    init(coursesFolder: URL, homeFolder: URL = WorkingFolderReach.homeFolder) {
         self.coursesFolder = coursesFolder
+        self.homeFolder = homeFolder
+        canonicalHome = WorkingFolderReach.diskSpelling(homeFolder.path)
     }
 
     // MARK: - Functions
 
     func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
-        return !isInsideTheCourses(url) && usualRule.panel(sender, shouldEnable: url)
+        if isInside(coursesFolder, url) || !isReachedByTheWebsiteBuilder(url) {
+            return false
+        }
+        return usualRule.panel(sender, shouldEnable: url)
     }
 
     func panel(_ sender: Any, validate url: URL) throws {
-        if isInsideTheCourses(url) {
-            throw CocoaError(
-                .fileWriteNoPermission,
-                userInfo: [NSLocalizedDescriptionKey: CourseSettingsWording.materialsFolderInsideACourse]
-            )
-        }
         try usualRule.panel(sender, validate: url)
     }
 
-    private func isInsideTheCourses(_ url: URL) -> Bool {
-        let folderParts: [String] = coursesFolder.standardizedFileURL.pathComponents
+    private func isInside(_ folder: URL, _ url: URL) -> Bool {
+        let folderParts: [String] = folder.standardizedFileURL.pathComponents
         let parts: [String] = url.standardizedFileURL.pathComponents
         return parts.starts(with: folderParts)
+    }
+
+    /// Asked for every folder the chooser draws, so the disk is asked its
+    /// spelling only when the path as written is not in the home folder.
+    private func isReachedByTheWebsiteBuilder(_ url: URL) -> Bool {
+        if isInside(homeFolder, url) {
+            return true
+        }
+        return WorkingFolderReach.isInside(
+            canonicalFolderPath: WorkingFolderReach.diskSpelling(url.path), canonicalHomePath: canonicalHome
+        )
     }
 }

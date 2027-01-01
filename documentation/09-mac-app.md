@@ -6154,9 +6154,19 @@ rejected:
   `.internal` minus `activity`. It never reaches a site: discovery skips
   dot-named folders (`_is_hidden` in `build_site.py`), so nothing under
   `.internal` is a page or an asset. The skill says the folder back on every
-  use, because a course outlives a `2026-27` path, and asks again when the
-  folder is gone (another Mac, a rename). The default suggestion is
-  `handouts/<CODE>/` in the teacher's Documents folder. REJECTED: a
+  use, because a course outlives a `2026-27` path, and asks when a folder it
+  recorded is gone (a rename, a move). With nothing recorded it asks
+  nothing (#1257, page fifty-five 1a): it uses `<CODE> Materials` in the
+  working folder (`file-formats.json` → `handoutsFolder.defaultFolder`),
+  made and recorded with the first material. A recorded folder inside the
+  working folder is written from there, so both move together; that is also
+  how a default not made yet (nothing recorded, not missing) differs from
+  one that was made and is gone. The Mac's chooser greys `courses` and what
+  is outside the home folder, and refuses nothing in words: measured
+  2027-01-01, the system greys Choose itself while an open panel stands in a
+  folder `panel(_:shouldEnable:)` disables. Outside the home folder is grey
+  because the builder that typesets (#1254) is handed the materials folder
+  itself, which it reaches only inside the home folder. REJECTED: a
   `course_config.json` key - it would need a `file-formats.json` key both
   apps show in Course Settings, and the skill tells assistants not to edit
   that file (unknown keys are preserved, so it stays possible later); a

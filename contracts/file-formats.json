@@ -2359,10 +2359,24 @@
   "handoutsFolder": {
     "note": "Where an assistant puts the handouts, tests and vocabulary sets it makes for a course (#631, #1257). Written by an assistant (the plantoir-handouts skill) and by Course Settings, and read by both: one value, one file. It travels with the course in a backup, an archive and a restore, and never reaches a website.",
     "path": "courses/<CODE>/.internal/handouts/handouts.json",
+    "defaultFolder": "<CODE> Materials",
+    "defaultFolderRule": "In the working folder, beside courses; <CODE> is the name of the course's own folder in courses. Made by the assistant with the course's first material, and recorded in folder then; until then it is only shown. Course Settings on both platforms and the plantoir-handouts skill all use this one name.",
     "fields": [
-      {"field": "folder", "type": "string", "why": "The folder's full path. Absent or empty: no folder is chosen."},
-      {"field": "teacherSaid", "type": "string", "why": "The teacher's own words, when an assistant asked. The app leaves it out when the folder is chosen in Course Settings, since the old words were about the old folder."},
-      {"field": "recorded", "type": "YYYY-MM-DD string", "why": "The day it was written."}
+      {
+        "field": "folder",
+        "type": "string",
+        "why": "Where the folder is. A folder inside the working folder is written from there, with / between names on both platforms (\"ICS3U Materials\"), so it moves with the working folder; any other is the full path. Absent or empty: nothing is recorded, and the course uses defaultFolder."
+      },
+      {
+        "field": "teacherSaid",
+        "type": "string",
+        "why": "The teacher's own words, when the teacher told an assistant which folder to use. The app leaves it out when the folder is chosen in Course Settings, since the old words were about the old folder."
+      },
+      {
+        "field": "recorded",
+        "type": "YYYY-MM-DD string",
+        "why": "The day it was written."
+      }
     ],
     "otherKeys": "Kept as they are when the app writes the file."
   },

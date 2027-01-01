@@ -6,6 +6,8 @@ covers:
 - contracts/app-rules.json
 keywords:
 - handout
+- materials
+- materials folder
 - handouts
 - worksheet
 - worksheets
@@ -42,7 +44,7 @@ Plantoir needs no assistant, and a page of a class website can be printed withou
 alt: An assistant's window with a teacher's request for a handout typed in it.
 
 4. Say which kind you want, if it asks. The guide has the assistant offer a PDF made only for printing, or a page on the class website that prints. This page is about the first.
-5. Say where to keep the files. The first time, the assistant asks where this course's handouts should go. It should be a folder of your own outside the course, such as a folder for the course inside your Documents folder. The assistant keeps your answer with the course, and says the folder back each time it uses it.
+5. Read where it keeps the files. Each course has a folder for its materials, named for the course, such as ICS3U Materials. It is in your working folder, beside the folder named `courses`. The assistant makes the folder with the first handout, and says which folder it uses each time. To use another one, see Choose the folder for the materials, below.
 6. Answer its other questions. If the course's settings hold no school name, it asks for one. It does not take a school's name from anywhere else.
 
 ## What comes back
@@ -62,11 +64,31 @@ The guide asks the assistant to check every answer and to look at every page of 
 
 For a unit test with a marking guide, see [Write a unit test](page:test-authoring).
 
+## Choose the folder for the materials
+
+1. In the sidebar, select the course. Its settings open.
+2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there only when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}. It shows where the folder is, even before the first handout is made.
+3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like.
+
+New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
+
+{{mac}}
+Some folders are grey and cannot be picked: the ones inside your courses, and the ones outside your home folder.
+{{/mac}}
+
+{{windows}}
+A folder inside your courses cannot be picked. Plantoir says this, and you pick another:
+
+{{say:shared-rules#courseSettingsWording.materialsFolderInsideACourse}}
+{{/windows}}
+
+Renaming or removing the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
+
 ## Why the files are kept outside the course
 
 A file in a course folder that is not a page can reach the class website. It goes there once a page students can see links to it or shows it. An answer key kept in the course would be one link away from students.
 
-So the guide has the assistant keep every source, answer key and PDF in the folder you named, outside the course. Look in that folder and in the course yourself to see that the files are where you expect.
+So the guide has the assistant keep every source, answer key and PDF in the course's materials folder, outside the course. Look in that folder and in the course yourself to see that the files are where you expect.
 
 ## Put a handout on the class website
 
@@ -96,6 +118,8 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant makes a web page or a document of another kind.** Say that you want a PDF for printing, in the house style of its handouts guide.
-- **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved. A question mark shows on it in the course's settings as well, with this line:
+
+  {{say:shared-rules#courseSettingsWording.materialsFolderGone}}
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.
-- **You cannot find the handout.** Ask the assistant where the folder is. It is the folder you named, not the course.
+- **You cannot find the handout.** Look beside {{control:materialsFolder}} in the course's settings. It shows the folder, and a double-click on the folder's name opens it.

@@ -30,6 +30,10 @@ The working folder is the folder that holds your courses. Plantoir shows one wor
 
 Inside the working folder is a folder named `courses`, and each of your courses is a folder inside that. [How Plantoir is organised](page:organised) has more.
 
+{{assistant}}
+An assistant that makes handouts for a course keeps them beside `courses`, in a folder such as ICS3U Materials. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
+
 ## Choose a folder the first time
 
 1. Open Plantoir. With no working folder, the window says {{control:workingFolderPickerTitle}}.
