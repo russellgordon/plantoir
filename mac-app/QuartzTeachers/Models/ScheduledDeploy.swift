@@ -15,9 +15,9 @@ import Foundation
 /// **No wake timer, deliberately.** `pmset schedule` needs administrator
 /// rights and depends on the hardware and the power settings, and when it
 /// fails it fails SILENTLY. Rather than promise a wake-up that may not
-/// happen, the plan states the conditions and says what launchd really
-/// does with a job whose time passed while the Mac was asleep: it runs it
-/// at the next wake, which could be well after the class it was for.
+/// happen, the plan states the conditions and says what becomes of a deploy
+/// whose time passed while the Mac was asleep or off: it runs the next time
+/// the Mac is awake and the teacher is logged in (`ScheduledDeployJob`).
 enum ScheduledDeploy {
 
     // MARK: - Stored properties
@@ -370,6 +370,11 @@ enum ScheduledDeploy {
 
     /// Take the fired agent out of launchd, now that its work is finished.
     ///
+    /// Only a deploy a released version set has a job of its own to take out.
+    /// For one this version set there is none of that name, and this does
+    /// nothing: Plantoir's one job (`ScheduledDeployJob`) let its date go when
+    /// it started the run.
+    ///
     /// Best effort on purpose: the plist is already gone by this point, so an
     /// agent left registered cannot fire again — it is untidy rather than
     /// dangerous, and a failure here must not take a publish's own exit code
@@ -407,11 +412,32 @@ enum ScheduledDeploy {
         return arguments[index + 1]
     }
 
-    /// Where this section's agent is written. `~/Library/LaunchAgents` is
-    /// the teacher's own folder — no administrator rights, and nothing of
-    /// ours outside it.
+    /// Where this section's deploy is written down while it waits. Not in
+    /// `~/Library/LaunchAgents` since #1062: macOS has one job for all of them
+    /// (`ScheduledDeployJob`), which reads these.
     nonisolated static func plistURL(label: String) -> URL {
+        return waitingDeploysDirectoryURL().appendingPathComponent("\(label).plist")
+    }
+
+    /// Where a released version (1.9 and before) wrote the same deploy, as a
+    /// job of its own that macOS still runs. Found, shown, cancelled, run and
+    /// replaced like any other; never written.
+    nonisolated static func ownJobURL(label: String) -> URL {
         return launchAgentsDirectoryURL().appendingPathComponent("\(label).plist")
+    }
+
+    /// The file a deploy of this name really has: the one written now, or
+    /// else a released version's. The first when there is neither.
+    nonisolated static func plistURLOnDisk(label: String) -> URL {
+        let waiting: URL = plistURL(label: label)
+        if FileManager.default.fileExists(atPath: waiting.path) {
+            return waiting
+        }
+        let ownJob: URL = ownJobURL(label: label)
+        if FileManager.default.fileExists(atPath: ownJob.path) {
+            return ownJob
+        }
+        return waiting
     }
 
     /// The same, for the job this working folder would set now. A job
@@ -455,7 +481,25 @@ enum ScheduledDeploy {
         }
     }
 
-    /// Where the agents are.
+    /// A folder for the waiting deploys apart from the agents' folder, for a
+    /// test about the two being different. Without it, a test that moved the
+    /// agents' folder has both in that one.
+    nonisolated static let waitingDeploysDirectoryOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// Where the deploys waiting for their time are written down, one file
+    /// each (#1062). A folder macOS does not read.
+    nonisolated static func waitingDeploysDirectoryURL() -> URL {
+        if let chosen = waitingDeploysDirectoryOverrideSeam.value {
+            return chosen
+        }
+        if let launchAgentsDirectoryOverride {
+            return launchAgentsDirectoryOverride
+        }
+        return scheduledScriptsDirectoryURL().appendingPathComponent("waiting", isDirectory: true)
+    }
+
+    /// Where the agents are: Plantoir's one job (`ScheduledDeployJob`), and
+    /// any deploy a released version set, each with a job of its own.
     ///
     /// **Under the suite with no override, an empty throwaway folder** — never
     /// the teacher's real `~/Library/LaunchAgents` (issue #240). Every test
@@ -683,7 +727,9 @@ enum ScheduledDeploy {
 
     // MARK: - The launchd agent
 
-    /// The agent, as a property list.
+    /// One waiting deploy, as a property list: what to run, when, and where.
+    /// In the shape of a launchd job, which it was until #1062; now Plantoir's
+    /// one job reads it (`ScheduledDeployJob`) and starts what it says.
     ///
     /// Built separately from anything that writes or loads it, so the
     /// exact plist a teacher would get can be inspected in a test without
@@ -754,21 +800,10 @@ enum ScheduledDeploy {
         // Running the app's own signed binary fixes the second outright and
         // the first as far as macOS allows.
         //
-        // **What the notice actually says is the signing certificate's
-        // ORGANISATION — "Russell Gordon" — not "Plantoir", and that is Apple's
-        // design rather than a fault here.** Background Task Management lists
-        // background items by developer, which is why that pane shows "Google
-        // LLC" and "Dropbox, Inc." rather than Chrome and Dropbox. Verified
-        // against the certificate: `O=Russell Gordon`, and that is the string
-        // shown. It is a large improvement on "bash", which named nobody.
-        //
-        // **Getting the app's own name there would mean `SMAppService.agent`,
-        // and it cannot work here.** That API associates an agent with the app
-        // bundle, but only for a plist BAKED INTO the bundle at build time —
-        // and this plist's whole content is a `StartCalendarInterval` chosen
-        // by the teacher, one per course and section. A bundled plist cannot
-        // carry a time that changes. Rejected for that reason, not overlooked;
-        // do not propose it again without a way to express a per-section alarm.
+        // The name macOS shows is set on the one job, by
+        // `AssociatedBundleIdentifiers` (#1062). `SMAppService.agent` was
+        // rejected: it takes only a plist built into the app, which cannot
+        // carry a time the teacher chooses.
         //
         // The permission half is what actually mattered: a script the APP
         // spawns is attributed to the app, which is exactly why pressing
@@ -787,8 +822,8 @@ enum ScheduledDeploy {
         plist["EnvironmentVariables"] = environment
         plist["StandardOutPath"] = logURL(label: label).path
         plist["StandardErrorPath"] = logURL(label: label).path
-        // Loading the agent must not deploy on the spot: the teacher's
-        // "Go ahead" set an alarm, it did not consent to a deploy now.
+        // Setting it must not deploy on the spot: the teacher's "Go ahead"
+        // set an alarm, it did not consent to a deploy now.
         plist["RunAtLoad"] = false
         return plist
     }
@@ -963,7 +998,13 @@ enum ScheduledDeploy {
 
         var lines: [String] = []
         lines.append("/bin/mkdir -p \(shellQuoted(logDirectory))")
-        lines.append("/bin/rm -f \(shellQuoted(plistPath))")
+        var removesTheAlarm: String = "/bin/rm -f \(shellQuoted(plistPath))"
+        let ownJobPath: String = ownJobURL(label: label).path
+        if ownJobPath != plistPath {
+            // A job a released version set has its file there instead.
+            removesTheAlarm += " \(shellQuoted(ownJobPath))"
+        }
+        lines.append(removesTheAlarm)
 
         lines.append("NEEDS_BUILD=1")
         // Why it builds, for the trail (#768): one of
@@ -1984,10 +2025,11 @@ enum ScheduledDeploy {
         // IS THIS STILL THE DAY IT WAS FOR? Asked before anything else
         // happens, because the answer can be no.
         //
-        // `StartCalendarInterval` carries no year, and `RunAtLoad` is false,
-        // so a job whose moment passed while the Mac was OFF is simply loaded
-        // again at the next login and comes due on the same date TWELVE MONTHS
-        // LATER — against whatever is in the working folder by then. Russell's
+        // A deploy missed while the Mac was off is started at the next login,
+        // however long after that is (`ScheduledDeployJob`). And
+        // `StartCalendarInterval` carries no year, so one a released version
+        // set comes due on the same date TWELVE MONTHS LATER — against
+        // whatever is in the working folder by then. Russell's
         // decision, 2026-09-20: a scheduled deploy is a one-off and must never
         // recur annually.
         //
@@ -2538,7 +2580,7 @@ enum ScheduledDeploy {
         label: String,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Bool {
-        let plistURL: URL = launchAgentsDirectoryURL().appendingPathComponent("\(label).plist")
+        let plistURL: URL = plistURLOnDisk(label: label)
         if !FileManager.default.fileExists(atPath: plistURL.path) {
             return false
         }
@@ -2984,9 +3026,7 @@ enum ScheduledDeploy {
         guard let label = label(fromScriptPath: script) else {
             return nil
         }
-        let plistURL: URL = launchAgentsDirectoryURL()
-            .appendingPathComponent("\(label).plist")
-        return agent(readingPlistAt: plistURL)?.scheduledFor
+        return agent(readingPlistAt: plistURLOnDisk(label: label))?.scheduledFor
     }
 
     /// How late this course lets a deploy be, read at the moment it fires.
@@ -3030,9 +3070,8 @@ enum ScheduledDeploy {
     ) -> Never {
         let fileManager: FileManager = FileManager.default
         if let label = label(fromScriptPath: script) {
-            try? fileManager.removeItem(
-                at: launchAgentsDirectoryURL().appendingPathComponent("\(label).plist")
-            )
+            try? fileManager.removeItem(at: plistURL(label: label))
+            try? fileManager.removeItem(at: ownJobURL(label: label))
         }
         // The wrapper goes with it, for the reason `cancelScheduledDeploy`
         // takes it: a job that is off must not leave a runnable copy of
@@ -3040,34 +3079,12 @@ enum ScheduledDeploy {
         try? fileManager.removeItem(at: URL(fileURLWithPath: script))
 
         if let section {
-            let home: URL = RealHome.forFiles
-            let folderID: String = folderIDForRun(label: label(fromScriptPath: script), section: section)
-            // Anything an earlier run left is cleared first — the same thing
-            // the wrapper does with its own first line, and for the same
-            // reason: `recordStopped` keeps the FIRST record, so last week's
-            // would block today's from being written at all.
-            ScheduledPublishOutcome.clear(
-                inHomeFolder: home, course: section.courseCode, section: section.sectionNumber,
-                folderID: folderID
-            )
-            ScheduledPublishOutcome.recordStopped(
-                ScheduledPublishOutcome.Stopped(
-                    kind: kind,
-                    // The record's second line: the unshown stand-in for the
-                    // kinds that attempted nothing, and — for
-                    // `couldNotRunAsSetNow` — the reason, which IS shown
-                    // (#323). One shape for every record either way.
-                    destination: reason ?? ScheduledPublishOutcome.nothingWasDeployedName,
-                    when: now
-                ),
-                inHomeFolder: home,
-                course: section.courseCode,
-                section: section.sectionNumber,
-                folderID: folderID
+            recordTheStandDown(
+                label: label(fromScriptPath: script), section: section, now: now, kind: kind, reason: reason
             )
             ScheduledPublishOutcome.noteOnTrail(
-                inHomeFolder: home, course: section.courseCode, section: section.sectionNumber,
-                folderID: folderID
+                inHomeFolder: RealHome.forFiles, course: section.courseCode, section: section.sectionNumber,
+                folderID: folderIDForRun(label: label(fromScriptPath: script), section: section)
             )
         }
 
@@ -3091,6 +3108,40 @@ enum ScheduledDeploy {
             // in the section's log as an error nobody can act on.
             exit(0)
         }
+    }
+
+    /// Writes down, for the section to show, that a deploy was not run.
+    ///
+    /// By a run that stands down, and by the app when it clears one that is
+    /// too late before its run could (`sweepDeploysThatAreTooLate`).
+    nonisolated static func recordTheStandDown(
+        label: String?,
+        section: (courseDirectory: URL, courseCode: String, sectionNumber: Int),
+        now: Date,
+        kind: ScheduledPublishOutcome.Kind,
+        reason: String? = nil
+    ) {
+        let home: URL = RealHome.forFiles
+        let folderID: String = folderIDForRun(label: label, section: section)
+        // Anything an earlier run left is cleared first — the same thing the
+        // wrapper does with its own first line, and for the same reason:
+        // `recordStopped` keeps the FIRST record, so last week's would block
+        // today's from being written at all.
+        ScheduledPublishOutcome.clear(
+            inHomeFolder: home, course: section.courseCode, section: section.sectionNumber, folderID: folderID
+        )
+        ScheduledPublishOutcome.recordStopped(
+            ScheduledPublishOutcome.Stopped(
+                kind: kind,
+                // The record's second line: the unshown stand-in for the kinds
+                // that attempted nothing, and — for `couldNotRunAsSetNow` —
+                // the reason, which IS shown (#323). One shape for every
+                // record either way.
+                destination: reason ?? ScheduledPublishOutcome.nothingWasDeployedName,
+                when: now
+            ),
+            inHomeFolder: home, course: section.courseCode, section: section.sectionNumber, folderID: folderID
+        )
     }
 
     /// Tell the teacher how the run went (#212), then leave. Never returns.
@@ -3738,12 +3789,13 @@ enum ScheduledDeploy {
         courseCode: String?,
         sectionNumber: Int?
     ) -> [Agent] {
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: launchAgentsDirectoryURL(),
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
+        // The deploys this version set, then those a released version did,
+        // each still a job of its own (#1062). One folder in most tests.
+        let waitingFolder: URL = waitingDeploysDirectoryURL()
+        let agentsFolder: URL = launchAgentsDirectoryURL()
+        var files: [URL] = plistsOfOurs(in: waitingFolder)
+        if agentsFolder.path != waitingFolder.path {
+            files += plistsOfOurs(in: agentsFolder)
         }
         var wantedCode: String?
         if let courseCode {
@@ -3752,11 +3804,8 @@ enum ScheduledDeploy {
         let wanted: String = physicalPath(workingFolderURL.path)
 
         var found: [Agent] = []
-        for entry in entries {
-            let name: String = entry.lastPathComponent
-            if !name.hasPrefix(labelPrefix) || !name.hasSuffix(".plist") {
-                continue
-            }
+        for file in files {
+            let name: String = file.lastPathComponent
             if wantedCode != nil || sectionNumber != nil {
                 let labelFromName: String = String(name.dropLast(".plist".count))
                 guard let named = codeAndSection(fromLabel: labelFromName) else {
@@ -3769,10 +3818,7 @@ enum ScheduledDeploy {
                     continue
                 }
             }
-            // Named in the agents folder's own spelling, the one every other
-            // path here is built from, rather than the listing's (which can
-            // come back with `/private` added).
-            guard let agent = agent(readingPlistAt: launchAgentsDirectoryURL().appendingPathComponent(name)) else {
+            guard let agent = agent(readingPlistAt: file) else {
                 continue
             }
             if physicalPath(agent.workingFolderPath) != wanted {
@@ -3788,6 +3834,25 @@ enum ScheduledDeploy {
                 return first.sectionNumber < second.sectionNumber
             }
             return first.courseCode < second.courseCode
+        }
+        return found
+    }
+
+    /// The scheduled deploys' files in one folder, each named in the folder's
+    /// own spelling, the one every other path here is built from, rather than
+    /// the listing's (which can come back with `/private` added).
+    nonisolated private static func plistsOfOurs(in folder: URL) -> [URL] {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var found: [URL] = []
+        for entry in entries {
+            let name: String = entry.lastPathComponent
+            if name.hasPrefix(labelPrefix) && name.hasSuffix(".plist") {
+                found.append(folder.appendingPathComponent(name))
+            }
         }
         return found
     }
@@ -4092,12 +4157,13 @@ nonisolated protocol LaunchControlRunning: Sendable {
 
     // MARK: - Functions
 
-    /// Loads an agent into the logged-in user's own launchd domain.
-    /// Returns nil on success, or what launchctl said.
+    /// The deploy written in this file now waits for its time, and macOS is
+    /// to know. Returns nil on success, or what launchctl said.
     func bootstrap(plistURL: URL) -> String?
 
-    /// Removes an agent from that domain. Silent about an agent that was
-    /// not there — cancelling something already gone is not a failure.
+    /// The deploy of this name no longer waits; its run, if it is working,
+    /// is ended. Silent about one that was not there: cancelling something
+    /// already gone is not a failure.
     func bootOut(label: String)
 }
 
@@ -4144,11 +4210,21 @@ nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, Sendable {
 
 /// The real `launchctl`.
 ///
+/// macOS has ONE job for every deploy set for later (`ScheduledDeployJob`,
+/// #1062), so both calls bring that one up to date. A deploy a released
+/// version set is still a job of its own, and is handled under its own name.
+///
 /// `bootstrap` and `bootout` rather than the deprecated `load`/`unload`:
 /// the modern pair names the domain explicitly (`gui/<uid>`, the logged-in
 /// user's session), reports real errors, and is what launchd's own
 /// documentation has told people to use for years.
 nonisolated struct LaunchControl: LaunchControlRunning {
+
+    // MARK: - Stored properties
+
+    /// A job with a stand-in `launchctl`, given only by a test. Nil in the
+    /// app, where `launchctl` is the real one and `mayReachLaunchd` decides.
+    let jobInATest: ScheduledDeployJob?
 
     // MARK: - Computed properties
 
@@ -4157,10 +4233,24 @@ nonisolated struct LaunchControl: LaunchControlRunning {
         return "gui/\(getuid())"
     }
 
+    // MARK: - Initializer
+
+    init(jobInATest: ScheduledDeployJob? = nil) {
+        self.jobInATest = jobInATest
+    }
+
     // MARK: - Functions
 
     func bootstrap(plistURL: URL) -> String? {
-        let result = LaunchControl.run(arguments: ["bootstrap", domainTarget, plistURL.path])
+        if jobInATest == nil && !LaunchControl.mayReachLaunchdNow {
+            return LaunchControl.refusedUnderATestRun
+        }
+        let job: ScheduledDeployJob = jobInATest ?? ScheduledDeployJob()
+        if plistURL.deletingLastPathComponent().path != ScheduledDeploy.launchAgentsDirectoryURL().path {
+            return job.bringUpToDate()
+        }
+        // A released version's, handed back after a new one could not be set.
+        let result = job.launchctl(["bootstrap", domainTarget, plistURL.path])
         if result.exitCode == 0 {
             return nil
         }
@@ -4169,7 +4259,14 @@ nonisolated struct LaunchControl: LaunchControlRunning {
     }
 
     func bootOut(label: String) {
-        _ = LaunchControl.run(arguments: ["bootout", "\(domainTarget)/\(label)"])
+        if jobInATest == nil && !LaunchControl.mayReachLaunchdNow {
+            return
+        }
+        let job: ScheduledDeployJob = jobInATest ?? ScheduledDeployJob()
+        // A released version's job of this name, if there is one.
+        _ = job.launchctl(["bootout", "\(domainTarget)/\(label)"])
+        ScheduledDeployJob.endTheRun(label: label)
+        job.bringUpToDate(leavingOut: label)
     }
 
     /// What this says when it refuses to run, because a test is driving.
@@ -4190,6 +4287,15 @@ nonisolated struct LaunchControl: LaunchControlRunning {
             return false
         }
         return true
+    }
+
+    /// The same, for this process as it is.
+    nonisolated static var mayReachLaunchdNow: Bool {
+        return mayReachLaunchd(
+            overrideIsSet: ScheduledDeploy.launchAgentsDirectoryOverride != nil,
+            isRunningTests: BuildOutputLocation.isRunningTests,
+            stateDirectory: RealHome.stateDirectory
+        )
     }
 
     /// Runs launchctl and collects what it said.
@@ -4216,11 +4322,7 @@ nonisolated struct LaunchControl: LaunchControlRunning {
     /// would fire a real publish at a real time; nothing about the folder
     /// the agent was written to stops launchd from running it.
     static func run(arguments: [String]) -> (exitCode: Int32, output: String) {
-        if !mayReachLaunchd(
-            overrideIsSet: ScheduledDeploy.launchAgentsDirectoryOverride != nil,
-            isRunningTests: BuildOutputLocation.isRunningTests,
-            stateDirectory: RealHome.stateDirectory
-        ) {
+        if !mayReachLaunchdNow {
             return (exitCode: -1, output: refusedUnderATestRun)
         }
         let process: Process = Process()

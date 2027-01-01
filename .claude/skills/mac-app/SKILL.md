@@ -355,7 +355,7 @@ Ordinary rebuilding does not clear these. Clear them yourself and say so.
 |---|---|
 | Model tier, download URL or size | `rm -rf ~/Library/Application\ Support/Plantoir/models` — otherwise the OLD weights are found and the new tier never downloads |
 | Plan mode's "stop asking" answer | `defaults delete ca.russellgordon.Plantoir AssistPlanModeTurnedOff` |
-| Scheduled deploys | `launchctl bootout gui/$(id -u)/ca.russellgordon.Plantoir.deploy.<CODE>.section<N>` and delete the plist in `~/Library/LaunchAgents` |
+| Scheduled deploys | Cancel them in the app: macOS has one job for all of them, `ca.russellgordon.Plantoir.scheduled-deploys`, and the app keeps its dates. By hand: delete the files in `~/Library/Application Support/Plantoir/scheduled/waiting/`, then `launchctl bootout gui/$(id -u)/ca.russellgordon.Plantoir.scheduled-deploys` and delete its plist in `~/Library/LaunchAgents` (the macOS banner then comes again at the next one) |
 | Colima's CPU/RAM sizing | Sizing applies when the VM is CREATED, or on a start while it is stopped. `colima stop` then start, or `colima delete` for a clean one. **Ask first** — it is shared with his other toolchains |
 | The Docker image | Rebuilt automatically when the recipe hash changes. `./verify.sh` forces the whole path |
 
