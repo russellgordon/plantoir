@@ -830,6 +830,9 @@ public static partial class AssistWording
     /// <summary>What becomes of the dates on file when a timetable came with the call.</summary>
     public const string ReDatingReplacesTheDatesOnFile = "They would replace the class dates on file.";
 
+    /// <summary>The same for a section with no dates on file yet (ruling 352.1).</summary>
+    public const string ReDatingBecomesTheDatesOnFile = "They would become the class dates on file.";
+
     /// <summary>What "undo that" does not bring back after that re-date.</summary>
     public const string ReDatingUndoLeavesTheDatesOnFile =
         "“Undo that” would put the pages back, but not the class dates. You can change those with Classes ▸ Class Dates…";

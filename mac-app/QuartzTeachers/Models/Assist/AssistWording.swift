@@ -1211,6 +1211,11 @@ nonisolated enum AssistWording {
         return "They would replace the \(noun.singular) dates on file."
     }
 
+    /// The same for a section with no dates on file yet (ruling 352.1).
+    static func reDatingBecomesTheDatesOnFile(noun: ClassNoun = .class) -> String {
+        return "They would become the \(noun.singular) dates on file."
+    }
+
     /// What "undo that" does not bring back after that re-date.
     static func reDatingUndoLeavesTheDatesOnFile(noun: ClassNoun = .class) -> String {
         return "“Undo that” would put the pages back, but not the \(noun.singular) dates. "

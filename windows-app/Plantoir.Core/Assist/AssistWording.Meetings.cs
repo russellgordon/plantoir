@@ -120,6 +120,7 @@ public static partial class AssistWording
     public static string ReDatingOntoTheDatesOnFileForAMeeting(string course, string section) =>
         $"{course} Section {section}: re-dating onto the meeting dates on file.";
 
+    public const string ReDatingBecomesTheDatesOnFileForAMeeting = "They would become the meeting dates on file.";
     public const string ReDatingReplacesTheDatesOnFileForAMeeting = "They would replace the meeting dates on file.";
     public const string ReDatingUndoLeavesTheDatesOnFileForAMeeting =
         "“Undo that” would put the pages back, but not the meeting dates. You can change those with Meetings ▸ Meeting Dates…";

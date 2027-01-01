@@ -48,6 +48,9 @@ public sealed class ReDatePlan
     /// <summary>Whether the plan goes by a timetable that came with the call, in place of the dates on file.</summary>
     public bool BringsATimetable { get; init; }
 
+    /// <summary>Whether the section had no class dates on file when a timetable came with the call, so there are none to replace (ruling 352.1).</summary>
+    public bool HasNoDatesOnFile { get; init; }
+
     public IReadOnlyList<ReDateMove> Moves { get; init; } = Array.Empty<ReDateMove>();
     public DateOnly FirstDay { get; init; }
     public DateOnly LastDay { get; init; }
@@ -71,7 +74,10 @@ public sealed class ReDatePlan
             // A plan that moves nothing writes no dates down.
             if (!ChangesNothing)
             {
-                lines.Add(meeting ? AssistWording.ReDatingReplacesTheDatesOnFileForAMeeting : AssistWording.ReDatingReplacesTheDatesOnFile);
+                if (HasNoDatesOnFile)
+                    lines.Add(meeting ? AssistWording.ReDatingBecomesTheDatesOnFileForAMeeting : AssistWording.ReDatingBecomesTheDatesOnFile);
+                else
+                    lines.Add(meeting ? AssistWording.ReDatingReplacesTheDatesOnFileForAMeeting : AssistWording.ReDatingReplacesTheDatesOnFile);
                 lines.Add("");
                 if (startsANewWebsite)
                     lines.Add(meeting ? AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFileForAMeeting : AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFile);

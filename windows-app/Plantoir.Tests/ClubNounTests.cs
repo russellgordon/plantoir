@@ -282,20 +282,25 @@ public sealed class ClubNounTests : IDisposable
     public void TheCardWithANewTimetableSaysTheCoursesWord()
     {
         DateOnly day = new(2026, 10, 13);
-        var plan = new ReDatePlan
+        ReDatePlan Plan(bool hasNoDatesOnFile) => new()
         {
             CourseCode = "ICS3U", SectionNumber = 1, Block = "F", Dates = [], Materials = [], Problems = [], NonTeachingDays = [],
             UnusedMeetings = 0, FirstDay = day, LastDay = day, ClassCount = 1, BringsATimetable = true,
+            HasNoDatesOnFile = hasNoDatesOnFile,
             Moves = [new ReDateMove("Week 1", "a.md", null, day, ReDateReason.AClass)],
         };
         foreach (string ending in new[] { "", "ForAMeeting" })
         {
             ClassNoun noun = ending.Length == 0 ? ClassNoun.Class : ClassNoun.Meeting;
-            string replaces = "\n" + Wording["reDatingReplacesTheDatesOnFile" + ending] + "\n\n";
-            Assert.Contains(replaces + Wording["reDatingUndoLeavesTheDatesOnFile" + ending] + "\n\n", plan.Describe(noun: noun));
-            string card = plan.Describe(noun: noun, startsANewWebsite: true);
-            Assert.Contains(replaces + Wording["reDatingUndoTwiceLeavesTheDatesOnFile" + ending] + "\n\n", card);
-            if (ending.Length > 0) Assert.DoesNotMatch(SaysClass, card);
+            foreach (bool none in new[] { false, true })
+            {
+                ReDatePlan plan = Plan(none);
+                string dates = "\n" + Wording[(none ? "reDatingBecomesTheDatesOnFile" : "reDatingReplacesTheDatesOnFile") + ending] + "\n\n";
+                Assert.Contains(dates + Wording["reDatingUndoLeavesTheDatesOnFile" + ending] + "\n\n", plan.Describe(noun: noun));
+                string card = plan.Describe(noun: noun, startsANewWebsite: true);
+                Assert.Contains(dates + Wording["reDatingUndoTwiceLeavesTheDatesOnFile" + ending] + "\n\n", card);
+                if (ending.Length > 0) Assert.DoesNotMatch(SaysClass, card);
+            }
         }
     }
 

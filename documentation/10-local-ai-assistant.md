@@ -4651,7 +4651,7 @@ only `roll_over_section` says it, on both; the sheets never do.
 
 A plan made with a timetable from the call says so (ruling 350.4, page fifty):
 "re-dating onto the dates in the new timetable", that they would replace the
-class dates on file, and that "undo that" brings back the pages but not those
+class dates on file (or become them, when the section has none: ruling 352.1), and that "undo that" brings back the pages but not those
 dates (said twice when a new website is part of it and the section is on one
 now). `roll_over_section` always starts a new website, so its description tells
 the assistant to call `plan_re_date_classes` with website "new", and the plan

@@ -173,20 +173,21 @@ class RealContractDirectoryTests(unittest.TestCase):
                     self.assertNotIn(mark, case["text"])
 
     def test_every_plan_with_a_timetable_opens_with_its_own_sentences(self):
-        """Ruling 350.4: the cases' plans open with assist-wording.json's sentences."""
+        """Rulings 350.4 and 352.1: the cases' plans open with assist-wording.json's sentences."""
         wording = contracts.section("assist-wording", "wording")
-        opening = (
-            wording["reDatingOntoTheNewTimetable"].replace("{course}", "ICS3U").replace("{section}", "1")
-            + "\n" + wording["reDatingReplacesTheDatesOnFile"]
-            + "\n\n" + wording["reDatingUndoLeavesTheDatesOnFile"] + "\n\n"
-        )
-        plans = 0
+        seen = set()
         for case in contracts.section("assist-cases", "outsideAssistantTools", "rollingOver", "cases"):
             if "plan" in case:
-                plans += 1
+                key = "reDatingReplacesTheDatesOnFile" if "onFileBefore" in case else "reDatingBecomesTheDatesOnFile"
+                seen.add(key)
+                opening = (
+                    wording["reDatingOntoTheNewTimetable"].replace("{course}", "ICS3U").replace("{section}", "1")
+                    + "\n" + wording[key]
+                    + "\n\n" + wording["reDatingUndoLeavesTheDatesOnFile"] + "\n\n"
+                )
                 with self.subTest(case=case["name"]):
                     self.assertTrue(case["plan"].startswith(opening), case["plan"])
-        self.assertGreater(plans, 0)
+        self.assertEqual(seen, {"reDatingReplacesTheDatesOnFile", "reDatingBecomesTheDatesOnFile"})
 
     def test_a_class_left_out_is_never_said_to_link_to_nothing(self):
         """Ruling 350.5: with a class left out, the line speaks of the classes that moved."""
