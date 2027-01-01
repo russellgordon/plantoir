@@ -578,6 +578,13 @@ def diagram_prints_dark(site: Path) -> str:
     return "a dark page printing its diagrams as they are on the screen"
 
 
+def diagrams_by_link_dark(site: Path) -> str:
+    add_script(site, "Diagrams", "another-colour-for-the-paper.js", "new MutationObserver(() => { if (document.querySelectorAll('article code.mermaid').length < 18) return; "
+               "for (const style of document.querySelectorAll('.plantoir-diagram-for-paper svg > style:not([data-dark])')) { style.dataset.dark = ''; style.append('text{fill:#ccc}') } })"
+               ".observe(document, { subtree: true, childList: true })")
+    return "a page reached by a link whose drawings for the paper are in another colour"
+
+
 def handout_words_late(site: Path) -> str:
     add_script(site, "Handout", "no-faces-ahead.js",
                "const add = document.fonts.add.bind(document.fonts)\n"
@@ -981,6 +988,7 @@ DOERS = {
     "print theme taken": print_theme_taken,
     "diagram words pale": diagram_words_pale,
     "diagram prints dark": diagram_prints_dark,
+    "diagrams by link dark": diagrams_by_link_dark,
     "handout words late": handout_words_late,
     "handout words by link early": handout_words_by_link_early,
     "print diagram words": print_diagram_words,
