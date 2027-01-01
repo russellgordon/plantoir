@@ -389,9 +389,13 @@ nonisolated enum UnitWordRenamer {
         // 1. Read everything first: each class page that moves, then each
         //    other page that links at an old name.
         var movedReads: [Data] = []
+        // Each page's text as Foundation reads it, without a byte-order mark:
+        // kept, one would hide the settings from `settingTitle`, which would
+        // give the page a second block (#1247).
+        var movedTexts: [String] = []
         var movedPlaces: [String] = []
         for rename in plan.renames {
-            guard let read = try? Data(contentsOf: rename.fromURL), String(data: read, encoding: .utf8) != nil else {
+            guard let read = try? Data(contentsOf: rename.fromURL), let text = String(data: read, encoding: .utf8) else {
                 throw UnitWordRenameProblem(
                     sentence: UnitWordRenameWording.problemPageUnreadable(
                         courseCode: plan.courseCode, sectionNumber: rename.sectionNumber, name: rename.from
@@ -400,6 +404,7 @@ nonisolated enum UnitWordRenamer {
                 )
             }
             movedReads.append(read)
+            movedTexts.append(text)
             movedPlaces.append(JournaledStep.key(of: rename.fromURL))
         }
         var linkPages: [UnitWordLinkPage] = []
@@ -425,7 +430,7 @@ nonisolated enum UnitWordRenamer {
         for index in 0..<plan.renames.count {
             let rename: UnitWordPageRename = plan.renames[index]
             let read: Data = movedReads[index]
-            let text: String = String(decoding: read, as: UTF8.self)
+            let text: String = movedTexts[index]
             var updated: String = PageFrontmatter.settingTitle(in: text, to: rename.to)
             if !oldNames.isEmpty {
                 let here: Int = WikiLinkRewriter.countLinks(to: oldNames, in: updated)

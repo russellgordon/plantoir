@@ -40,6 +40,9 @@ set -euo pipefail
 #      the name macOS writes when a teacher types "26/27" in Finder — in a
 #      container of its own, removed before AND after, since a container left
 #      behind would let the next run pass without creating one.
+#      A run ended part way (Ctrl-C, a kill, a hang-up) removes the containers
+#      it started and no other (#934); one that reaches its summary leaves
+#      this folder's container running.
 #
 # Usage:
 #   ./verify.sh [--no-cache] [--skip-build]
@@ -191,6 +194,51 @@ release_verify_lock() {
   fi
 }
 
+# The containers this run started (#934), by name, so that a run ended part way
+# removes exactly those. Most are made by a launcher, which prints no id and
+# may remake its container under the same name, so the NAME is what is kept,
+# and it is kept before anything is started under it: claim_container first
+# removes what an earlier run left there, so from that line on whatever holds
+# the name was made by this run, even if the signal comes while it is being
+# made. A container no claim names is never touched.
+#   claim_container   before the first container of that name is started
+#   drop_container    the step is done with it: removed now
+#   keep_container    left behind on purpose (a run that reached its summary)
+#   remove_own_containers   every EXIT trap in this file calls it
+# `command docker`, because the prune checks replace `docker` with a function.
+OWN_CONTAINERS=""
+
+claim_container() {
+  command docker rm -f "$1" >/dev/null 2>&1 || true
+  keep_container "$1"
+  OWN_CONTAINERS="$OWN_CONTAINERS $1"
+}
+
+keep_container() {
+  local name others=""
+  for name in $OWN_CONTAINERS; do
+    if [[ "$name" != "$1" ]]; then others="$others $name"; fi
+  done
+  OWN_CONTAINERS="$others"
+}
+
+drop_container() {
+  command docker rm -f "$1" >/dev/null 2>&1 || true
+  keep_container "$1"
+}
+
+remove_own_containers() {
+  local own
+  # A signal must not end the run between two containers, and stop_for_signal
+  # has not run when the run is ending by itself. Ignored here, it is ignored
+  # by docker too.
+  trap '' HUP INT TERM
+  for own in $OWN_CONTAINERS; do
+    command docker rm -f "$own" >/dev/null 2>&1 || true
+  done
+  OWN_CONTAINERS=""
+}
+
 # The check running now (#906), started by run_check, so a signal to this
 # run reaches it. Without this a signal waited: bash runs a trap only after
 # its foreground child ends, so a TERM to verify.sh alone left the check
@@ -223,6 +271,9 @@ stop_for_signal() {
     wait "$RUNNING_CHECK_PID" 2>/dev/null || true
     RUNNING_CHECK_PID=""
   fi
+  # Bash runs an EXIT trap once, so a second signal answered after this exit
+  # would end the run with the trap's work not done (#934).
+  trap '' HUP INT TERM   # from here on, nothing may cut the EXIT trap short
   exit "$status"
 }
 
@@ -274,7 +325,7 @@ take_verify_lock() {
       exit 1
     fi
   fi
-  trap release_verify_lock EXIT
+  trap 'remove_own_containers; release_verify_lock' EXIT
   trap 'stop_for_signal HUP 129' HUP
   trap 'stop_for_signal TERM 130' INT
   trap 'stop_for_signal TERM 143' TERM
@@ -2586,7 +2637,7 @@ else
   }
   prune_image_exists() { command docker image inspect "$1" >/dev/null 2>&1; }
 
-  command docker rm -f "$PRUNE_CONTAINER" >/dev/null 2>&1 || true
+  claim_container "$PRUNE_CONTAINER"
   prune_fixture_image "$PRUNE_KEEP"  keep
   prune_fixture_image "$PRUNE_OLD"   old
   prune_fixture_image "$PRUNE_INUSE" inuse
@@ -2674,7 +2725,7 @@ else
   fi
   [[ "$PRUNE_OK" == "true" ]] && pass "Superseded builder images are removed; the current tag, an in-use tag, a recently-built tag, another project's image, and everything under an --image override are left alone"
 
-  command docker rm -f "$PRUNE_CONTAINER" >/dev/null 2>&1 || true
+  drop_container "$PRUNE_CONTAINER"
   for t in "$PRUNE_KEEP" "$PRUNE_OLD" "$PRUNE_INUSE" "$PRUNE_OTHER"; do
     command docker rmi -f "$t" >/dev/null 2>&1 || true
   done
@@ -3625,7 +3676,7 @@ fi
 echo ""
 echo "🧹 Removing existing '$CONTAINER_NAME' container so the launcher recreates it"
 echo "   from ${DEV_TEST_IMAGE}…"
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+claim_container "$CONTAINER_NAME"
 
 # ---- #209: How I Teach pages, planted for the build below ----
 # Three pages, each carrying its own sentinel phrase so the check after the
@@ -3741,7 +3792,7 @@ end_print_server() {
     PRINT_SERVER_PID=""
   fi
 }
-trap 'end_print_server; restore_hit_fixture; release_verify_lock' EXIT
+trap 'end_print_server; remove_own_containers; restore_hit_fixture; release_verify_lock' EXIT
 printf 'I teach by plantoir-hit-sentinel-course-7f3a.\n' > "$HIT_COURSE/How I Teach.md"
 printf 'I teach by plantoir-hit-sentinel-section-7f3a.\n' > "$HIT_COURSE/section1/HOW I TEACH.md"
 printf 'A look-alike page: plantoir-hit-sentinel-lookalike-7f3a.\n' > "$HIT_COURSE/How I Teach 1.md"
@@ -7884,7 +7935,7 @@ RENDERED_CONTAINER="teaching-quartz-${RENDERED_ID}"
 RENDERED_BUILDS="${HOME%/}/Library/Application Support/Plantoir/builds/${RENDERED_ID}"
 RENDERED_SITE="/tmp/plantoir-verify-rendered-site"
 rendered_cleanup() {
-  docker rm -f "$RENDERED_CONTAINER" >/dev/null 2>&1 || true
+  drop_container "$RENDERED_CONTAINER"
   rm -rf "$RENDERED_DIR" "$RENDERED_BUILDS" "$RENDERED_SITE"
 }
 RENDERED_NOT_RUN=""
@@ -7950,6 +8001,7 @@ rendered_phet_copy() {
 echo ""
 echo "🚦 The rendered check, in Chrome and in Safari's engine (#597)…"
 rendered_cleanup
+claim_container "$RENDERED_CONTAINER"
 RENDERED_STARTED=$SECONDS
 if python3 browser-checks/lib/test_rendered_lib.py >/tmp/verify_rendered_lib.log 2>&1; then
   pass "the rendered check's planting and sabotages: the pages planted and taken out leave a course's settings byte for byte, a teacher's own folder is never replaced, every sabotage aims at a real row and every row has one (the deployed-only embeds row's on its hosts only, #692), a real site is refused - $(grep '^Ran ' /tmp/verify_rendered_lib.log) (browser-checks/lib/test_rendered_lib.py, #597)"
@@ -8182,7 +8234,7 @@ else
   fail "a section's record of its problems: one of the checks above failed (#717)"
 fi
 restore_hit_fixture
-trap release_verify_lock EXIT
+trap 'remove_own_containers; release_verify_lock' EXIT
 
 # -------------------- 6c. An existing teacher's container is recreated ------
 # Every container that exists today was made WITHOUT the builds mount, and a
@@ -8197,7 +8249,7 @@ echo "   existing teacher's is, and building again…"
 # Cleared first, so the check after this section can never read a log left by
 # an earlier run.
 rm -f /tmp/verify_old_container.log
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+claim_container "$CONTAINER_NAME"
 # No published ports: this stand-in only has to EXIST without the builds
 # mount, and the launcher replaces it before anything serves. Publishing
 # 8081-8084 here would fail whenever a real preview is running on this Mac —
@@ -8386,7 +8438,7 @@ fi
 echo ""
 echo "🚦 Putting back a website builder whose preview addresses are open to the network (#684)…"
 rm -f /tmp/verify_open_addresses.log
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+claim_container "$CONTAINER_NAME"
 _open_base="$(CONTAINER_NAME="$CONTAINER_NAME" bash -c 'eval "$(sed -n "/^# >>> PREVIEW PORT BLOCK >>>/,/^# <<< PREVIEW PORT BLOCK <<</p" preview.sh)"; find_free_port_block 8081 kept' 2>/dev/null)" || _open_base=""
 if [[ -n "$_open_base" ]] && docker run -dit --name "$CONTAINER_NAME" \
      --mount "$(bind_mount_argument "$(pwd)/courses" /teaching/courses)" \
@@ -8645,7 +8697,7 @@ rm -rf "$VERIFY_COLON_DIR/courses/EXC2O/.merged_output"
 VERIFY_COLON_ID="$(cd "$VERIFY_COLON_DIR" && /bin/pwd -P | shasum -a 256 | cut -c1-8)"
 VERIFY_COLON_CONTAINER="teaching-quartz-${VERIFY_COLON_ID}"
 VERIFY_COLON_BUILDS="${HOME%/}/Library/Application Support/Plantoir/builds/${VERIFY_COLON_ID}"
-docker rm -f "$VERIFY_COLON_CONTAINER" >/dev/null 2>&1 || true
+claim_container "$VERIFY_COLON_CONTAINER"
 rm -rf "$VERIFY_COLON_BUILDS"
 if (cd "$VERIFY_COLON_DIR" && ./preview.sh EXC2O 1 --image "$DEV_TEST_IMAGE" --build-only) \
      >/tmp/verify_colon_folder.log 2>&1; then
@@ -8700,7 +8752,7 @@ else
   fail "the launcher did not name ${VERIFY_COLON_PUBLISHED} as the published folder"
   grep '^PUBLISHED_FOLDER=' /tmp/verify_colon_folder_publish.log || true
 fi
-docker rm -f "$VERIFY_COLON_CONTAINER" >/dev/null 2>&1 || true
+drop_container "$VERIFY_COLON_CONTAINER"
 rm -rf "$VERIFY_COLON_DIR" "$VERIFY_COLON_BUILDS"
 
 # -------------------- 6f. A LOCKED reference course builds ----------------
@@ -8752,7 +8804,7 @@ printf -- '---\ntitle: Out In The Open\npublish: true\n---\n\nFor students.\n' \
 VERIFY_LOCK_ID="$(cd "$VERIFY_LOCK_DIR" && /bin/pwd -P | shasum -a 256 | cut -c1-8)"
 VERIFY_LOCK_CONTAINER="teaching-quartz-${VERIFY_LOCK_ID}"
 VERIFY_LOCK_BUILDS="${HOME%/}/Library/Application Support/Plantoir/builds/${VERIFY_LOCK_ID}"
-docker rm -f "$VERIFY_LOCK_CONTAINER" >/dev/null 2>&1 || true
+claim_container "$VERIFY_LOCK_CONTAINER"
 rm -rf "$VERIFY_LOCK_BUILDS"
 # Exactly what `ReferenceLock` does: every FILE, no directory, and never
 # course_config.json — the build's own preflight rewrites that one.
@@ -8806,7 +8858,7 @@ if ls -lO "$VERIFY_LOCK_SECTION/Held Back.md" | grep -q uchg; then
 else
   fail "the source page came back unlocked"
 fi
-docker rm -f "$VERIFY_LOCK_CONTAINER" >/dev/null 2>&1 || true
+drop_container "$VERIFY_LOCK_CONTAINER"
 chflags -R nouchg "$VERIFY_LOCK_DIR" 2>/dev/null || true
 rm -rf "$VERIFY_LOCK_DIR" "$VERIFY_LOCK_BUILDS"
 
@@ -8853,7 +8905,7 @@ else
   fail "the built site is stamped '${TC_STAMP:-nothing}', not $DEV_TEST_IMAGE (#746)"
 fi
 # An earlier version's image: this run's, with the rule taken out of the recipe.
-docker rm -f "$TC_MAKER" >/dev/null 2>&1 || true
+claim_container "$TC_MAKER"
 TC_MADE="no"
 if docker run -d --name "$TC_MAKER" "$DEV_TEST_IMAGE" tail -f /dev/null >/dev/null 2>&1 \
    && docker exec "$TC_MAKER" sh -c "sed -i 's/vertical-align: calc(0.5cap - 8px);//' '$TC_IMAGE_STYLE'" \
@@ -8861,7 +8913,7 @@ if docker run -d --name "$TC_MAKER" "$DEV_TEST_IMAGE" tail -f /dev/null >/dev/nu
    && docker commit "$TC_MAKER" "$TC_OLD_IMAGE" >/dev/null 2>&1; then
   TC_MADE="yes"
 fi
-docker rm -f "$TC_MAKER" >/dev/null 2>&1 || true
+drop_container "$TC_MAKER"
 if [[ "$TC_MADE" == "yes" ]]; then
   pass "an earlier version's image was made from this run's, without the rule (#748)"
 else
@@ -8956,7 +9008,7 @@ docker rmi "$TC_OLD_IMAGE" >/dev/null 2>&1 || true
 echo "🔁 A workspace that does not name its toolchain is made again once (#748 part 3)…"
 TC_NAMELESS="./.verify-preview-without-the-toolchain-name.sh"
 grep -vF -- '-e "PLANTOIR_TOOLCHAIN_ID=$IMAGE" \' preview.sh > "$TC_NAMELESS"
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+claim_container "$CONTAINER_NAME"
 if bash "$TC_NAMELESS" EXC2O 1 --build-only --non-interactive --image "$DEV_TEST_IMAGE" \
      >/tmp/verify_nameless_workspace_build.log 2>&1 \
    && ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER_NAME" | grep -q '^PLANTOIR_TOOLCHAIN_ID='; then
@@ -9079,6 +9131,10 @@ if [ -z "$_later_mismatch" ]; then
 else
   fail "tests_run_by_name_later does not match the files run by name after step 0.5 (#1052):$_later_mismatch"
 fi
+
+# The run got to its end, so this folder's own container stays, as the notes
+# below say; only a run stopped before here removes it (#934).
+keep_container "$CONTAINER_NAME"
 
 # -------------------- Summary --------------------
 echo ""

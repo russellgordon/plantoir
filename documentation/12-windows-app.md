@@ -3595,7 +3595,18 @@ whole computer's: it is a `[TextSizeFact]`, which also needs
 `PLANTOIR_UI_TEXT_SIZE_IN_A_VM=1`, set only by a run in a virtual machine.
 `WindowsTextSize` saves the earlier value in a file first, because a `finally`
 does not run in a killed host, and `PutTextSizeBack.ps1` puts it back at both
-ends of every window run. The project is in the solution so a SOLUTION build compiles it —
+ends of every window run. What Narrator SAYS is tested too (#1217): a
+`[NarratorFact]` starts Narrator and reads its own words beside the app's state
+(`Narrator.cs`; the words are read by `SpokenWords.cs`). It is skipped except in
+a Parallels virtual machine where a listener with administrator rights is
+running. No code checks that its sound is cut: `winvm.sh wake` cuts it, and
+whoever starts the listener looks first. The listener is needed since Windows
+closes Narrator's Speech recap window to an ordinary program. It also keeps
+Narrator's own windows out of the front. Such a test goes into a dialog by a real
+key, and only once Narrator has said where the dialog put the keyboard: a control
+given the keyboard by code while Narrator reads a dialog out was sometimes never said. A run that skips
+these tests has tested nothing of them.
+The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the
 limit, though: the per-project commands used day to day (`dotnet build
 Plantoir/Plantoir.csproj`, `dotnet test Plantoir.Tests/...`, `publish.ps1`)
@@ -14149,9 +14160,8 @@ Obsidian).
 **Windows' own decisions, each a review finding.**
 
 - **The fence reader is a port of `fenced_blocks`**, not `MarkdownCode`
-  (`FigureFenceScan.cs`): lines split on `\n` only, a lone `\r` is text, a
-  byte-order mark is a character (decoded with `Encoding.UTF8.GetString`, as
-  Python's utf-8 reader keeps it). It agrees with the Python on 2,000 generated
+  (`FigureFenceScan.cs`): lines split on `\n` only, a lone `\r` is text, and the
+  page is decoded without its byte-order mark, as the build reads it (#1247). It agrees with the Python on 2,000 generated
   pages (fixed seed; CR LF, lone CR, BOM, invalid UTF-8, nested containers) and
   on every `figureFences.fences` case. A lone `\r` inside a line is text here
   exactly as it is in the mac's `FigureFenceScan.swift` and the Python (all
@@ -17070,7 +17080,7 @@ contract's sentences, and `list_pages` for ICS3U lists Section 1.
   and `addClassesNeedsACount` (a count of 0 or less included). Another tool that requires `unit` keeps the
   SDK's answer. A named section is untouched, one that is not there
   included. What a tool requires is read off its own parameters by
-  reflection: 36 of the 43 tools require a section (`back_up_course`
+  reflection: 36 of the 44 tools require a section (`back_up_course`
   among them on Windows; on the mac it is course-wide).
 - **Rejected: `int? section`.** It would change `tools/list`, which the
   built-in assistant's window reads too (its surface is frozen), and the

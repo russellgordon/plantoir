@@ -1163,7 +1163,7 @@ function Invoke-SecondDeploys {
 # row proven red on a copy broken one way at a time.
 function Invoke-RenderedHere {
     Hdr "The rendered check on this PC, no publishing host (#893)"
-    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs') {
+    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs', 'test_site_path.mjs', 'test_time_limit.mjs', 'test_website_check_models_and_tunes.mjs') {
         $log = Join-Path $work "$test.log"
         $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 300
         if ($code -eq 0) { Ok "browser-checks/lib/${test}: $(@(Get-LogLines $log '^OK: ').Count) cases" } else { No "browser-checks/lib/$test exited $code"; Write-LogLines $log '^FAIL' }
@@ -2589,7 +2589,7 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         else { No "an earlier deployment: $($case.Words)" }
         Stop-Stub
         # The checker's own judgements, offline, with the real Node.
-        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs') {
+        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs', 'test_site_path.mjs', 'test_time_limit.mjs', 'test_website_check_models_and_tunes.mjs') {
             $log = Join-Path $st "$test.log"
             $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 120
             $cases = @(Get-LogLines $log '^OK: ').Count

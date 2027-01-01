@@ -958,8 +958,7 @@ is not a key is refused rather than given a key that adopts that line; a
 page with no frontmatter gets a block. Not touched at all: a block opened and
 never closed (which since #188 includes one whose only closing-looking line is
 INDENTED — the apps' visibility writer prepends a block on that shape instead,
-and 08 says why the two differ), a tab-indented block, a file starting with a
-byte-order mark.
+and 08 says why the two differ), a tab-indented block.
 A `# note` at the end of the key's line stays (a `#` inside quotes, or in the
 middle of a word, is part of the value). Every write is read back the way the
 build reads it before it is saved, and refused unless this section's date is now
@@ -5332,6 +5331,14 @@ sync watcher keeps mirroring the SERVE build to the host every second. A
 `--build-only` run alongside one is therefore overwritten within a second of
 finishing, and what gets published is the preview — live-reload client and all.
 So `--build-only` stops the preview serving that section first.
+
+It does so **before its first write into the section's workspace**, which the
+preview's server watches. Until 2027-01-01 the stop came only just before
+Quartz ran, about a minute later: the server spent that minute rebuilding from
+files the deploy was half way through writing, and once, on a PC, read half of
+`base.scss` and ended by itself, so `verify-deploy.ps1` found nothing stopped.
+The later stop stays, for a preview started while the build was under way.
+`scripts/test_deploy_stops_preview_first.py` holds the order.
 
 It is matched by the section's own BUILD DIRECTORY, which is on the serve
 process's command line, and deliberately **not** by port: a build-only run is

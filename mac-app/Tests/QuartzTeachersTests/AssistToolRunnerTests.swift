@@ -15,15 +15,15 @@ final class AssistToolRunnerTests: XCTestCase {
 
     // MARK: - The surface
 
-    /// The exact twenty-two. Narrowed from the Windows server's full surface,
+    /// The exact twenty-three. Narrowed from the Windows server's full surface,
     /// which is far larger — 37 tools as of 2026-09-06: a small local model
     /// routes worse the more it is shown, and these are the ones a teacher
     /// actually asks for.
     ///
     /// **The count is a measurement, and it has moved.** Routing accuracy was
-    /// counted against FIFTEEN tools. Seven have been added since — reading and
-    /// recording a section's timetable, the page for the next class, and
-    /// re-dating a whole section — and
+    /// counted against FIFTEEN tools. Eight have been added since — reading and
+    /// recording a section's timetable, the page for the next class,
+    /// re-dating a whole section, and opening it in Obsidian — and
     /// each was a deliberate decision to spend some of that number. Anyone
     /// changing this figure again should say so out loud, and the accuracy is
     /// worth re-measuring rather than assumed to have survived.

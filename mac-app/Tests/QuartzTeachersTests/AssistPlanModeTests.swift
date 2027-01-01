@@ -181,9 +181,9 @@ final class AssistPlanModeTests: XCTestCase {
     /// Reads answer immediately; writes wait. Gating reads would make every
     /// question two clicks and train people to press Go without reading.
     ///
-    /// Over the WHOLE surface — all thirty-two tools either client may call —
+    /// Over the WHOLE surface — all forty-four tools either client may call —
     /// since #327. It used to walk the twenty-two in `tools`, and the one
-    /// write whose twin was named wrong lived in the other ten.
+    /// write whose twin was named wrong lived outside them.
     func testOnlyWritesHaveAPlanTwin() {
         for tool in AssistToolRunner.mcpTools {
             if tool.readOnly {
@@ -201,7 +201,7 @@ final class AssistPlanModeTests: XCTestCase {
     /// named a twin for every write, including four that have none, so plan
     /// mode would have asked the runner for `plan_rebuild_preview`, been told
     /// there is no such tool, and shown the teacher an error where their plan
-    /// should be. Walking all thirty-two found the second (#327):
+    /// should be. Walking every tool found the second (#327):
     /// `add_curriculum_mentions` named `plan_add_curriculum_mentions`, which
     /// does not exist, so the gate ran the write with no plan at all.
     func testEveryWriteIsEitherShowableOrItsOwnReversal() {

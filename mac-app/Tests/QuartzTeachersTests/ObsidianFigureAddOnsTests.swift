@@ -208,6 +208,15 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
         }
     }
 
+    /// A page that begins with a byte-order mark and then a figure uses that
+    /// figure (#1247, `file-formats.json` → `pageText`).
+    func testAFigureAfterAByteOrderMarkIsFound() throws {
+        let courseURL: URL = try makeCourse(named: "MPM2D")
+        let page: Data = Data([0xEF, 0xBB, 0xBF]) + Data("```tikz\n\\begin{document}\n\\end{document}\n```\n".utf8)
+        try page.write(to: courseURL.appendingPathComponent("Figures.md"))
+        XCTAssertEqual(ObsidianFigureAddOns.kindsUsed(inCourseAt: courseURL, among: ["tikz", "functionplot"]), ["tikz"])
+    }
+
     /// A page the cloud has not downloaded is never read — the predicate is
     /// injected, because the dataless flag cannot be set by a test (it is the
     /// file provider's; `chflags` refuses it). The real predicate reads

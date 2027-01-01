@@ -1696,7 +1696,7 @@ section lists (`AssistCurriculumMentions.expectations(forSection:)`), so two
 sections can differ, and the schema REQUIRES `section`. Every MCP tool that
 takes a section goes through `locate` except `back_up_course` (course-wide;
 its `?? 1` only records who made the copy), so the one change answers the
-thirty-two of the thirty-three that take one, measured by reading each tool's path to `locate` and pinned by
+thirty-five of the thirty-six that take one (of 44 tools), measured by reading each tool's path to `locate` and pinned by
 `AssistMissingSectionTests`, which calls each one without a section.
 
 Measured for the same kind of default on the other number arguments:
@@ -5407,7 +5407,7 @@ example, so the entry Windows already implements stays byte-for-byte.
 ### A tool the model was not offered is refused, not run (#327)
 
 The window shows the local model thirteen tools; the runner can run all
-thirty-two, because the same runner answers Claude Code over `--mcp-stdio`,
+forty-four, because the same runner answers Claude Code over `--mcp-stdio`,
 and `AssistToolRunner.definition(named:)` looks through all of them so the
 approval gate can read `needsApproval` off anything. Until #327 nothing in the
 agent asked whether the model had been OFFERED the tool it named, so a local
@@ -5438,7 +5438,7 @@ Three changes, each closing one layer:
   making room, backing up) keep working. A name that exists NOWHERE is left as
   it was ("There is no tool by that name.", back to the model), because that
   is documented behaviour the issue did not set out to change.
-- **The plan-mode structure tests walk all thirty-two tools**, and a new one,
+- **The plan-mode structure tests walk all forty-four tools**, and a new one,
   `testEveryPlanToolIsSomeWritesTwin`, checks the other direction: every
   `plan_` tool is exactly one write's twin, so a plan the gate can never show
   is red by name. Pinned by

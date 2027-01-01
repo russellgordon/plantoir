@@ -36,6 +36,15 @@ otherwise report a skipped test as a pass.
 YAML_TRUE = ("true", "True", "TRUE", "yes", "Yes", "YES", "on", "On", "ON")
 YAML_FALSE = ("false", "False", "FALSE", "no", "No", "NO", "off", "Off", "OFF")
 
+# How a page a teacher may have saved is READ: UTF-8, and a byte-order mark at
+# the very start (EF BB BF, which many Windows programs write) is not part of
+# its text (#1247). Read as plain "utf-8" the mark stays as U+FEFF in front of
+# the opening `---`, so nothing finds the settings: `draft: true` was published
+# and the settings were shown as words on the page. A page is WRITTEN as plain
+# "utf-8", so one Plantoir rewrites loses the mark.
+# contracts/file-formats.json -> pageText.
+PAGE_ENCODING = "utf-8-sig"
+
 VISIBLE = "visible"
 HIDDEN = "hidden"
 CANNOT_TELL = "cannot tell"
