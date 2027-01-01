@@ -2315,6 +2315,12 @@ ROW_CHECKS["handout words"] = async ({ page, record }) => {
   await untilTheIndexHasArrived(page, record)
   await page.reload({ waitUntil: "load", timeout: 60000 })
   const problems = []
+  // On a slow line a file asked for earlier holds the screen's own files back.
+  const early = await page.evaluate(() => {
+    const loaded = performance.getEntriesByType("navigation")[0].loadEventStart
+    return performance.getEntriesByType("resource").filter((file) => file.name.includes("/static/pagedjs/fonts/") && file.startTime < loaded).map((file) => file.name.split("/").pop())
+  })
+  if (early.length > 0) problems.push(`the paper's faces are asked for before the page has loaded: ${early.join(", ")}`)
   for (let tries = 0; tries < 100 && (await page.evaluate(PAPER_FACES_THERE)).length < PAPER_FACES.length; tries += 1) await pause(150)
   try {
     await page.emulateMedia({ media: "print" })
@@ -2330,7 +2336,9 @@ ROW_CHECKS["handout words"] = async ({ page, record }) => {
   const released = new Promise((resolve) => { release = resolve })
   // Each file's first asking, above, went through the context's own router.
   const answers = []
+  let asked = 0
   const held = async (route) => {
+    asked += 1
     await released
     answers.push(route.request().response().catch(() => null))
     await route.continue()
@@ -2343,8 +2351,20 @@ ROW_CHECKS["handout words"] = async ({ page, record }) => {
   await untilTheIndexHasArrived(page, record)
   await page.route(faceFiles, held)
   try {
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 })
-    if (!(await waitInPage(page, drawn, 30000))) return { fail: "the screen waits for the paper's faces: with them held back, no diagram was drawn" }
+    await page.reload({ waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, drawn, 30000))) return { fail: "no diagram drawn on the page" }
+    // The files are asked for once the page has loaded. Now that they are on
+    // their way, the screen must still draw: the dark-mode button, there and back.
+    for (let tries = 0; tries < 40 && asked === 0; tries += 1) await pause(100)
+    for (let press = 0; press < 2; press += 1) {
+      const was = await page.evaluate(() => {
+        for (const old of document.querySelectorAll("article code.mermaid > svg")) old.setAttribute("data-drawn-before", "")
+        return document.documentElement.getAttribute("saved-theme")
+      })
+      await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+      const again = (theme) => document.documentElement.getAttribute("saved-theme") !== theme && document.querySelector("article code.mermaid > svg:not([data-drawn-before]) g.node") !== null
+      if (!(await waitInPage(page, again, 15000, was))) return { fail: "the screen waits for the paper's faces: with them held back, no diagram was drawn" }
+    }
     await page.emulateMedia({ media: "print" })
     words = await page.evaluate(() => {
       const found = []
@@ -2363,9 +2383,10 @@ ROW_CHECKS["handout words"] = async ({ page, record }) => {
       }
       return found
     })
-    // Playwright itself waits for every face before it takes a picture.
+    // Playwright itself waits for every face before it takes a picture. A link's
+    // colour fades from the screen's to the paper's: `disabled` is its end.
     process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1"
-    picture = readPng(await page.screenshot({ fullPage: true, scale: "css", timeout: 30000 }))
+    picture = readPng(await page.screenshot({ fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }))
     faces = await page.evaluate(PAPER_FACES_THERE)
   } finally {
     if (fontsReady === undefined) delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY

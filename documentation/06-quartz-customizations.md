@@ -936,27 +936,38 @@ that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
 backgrounds dropped) — before and after.
 
-**The faces are on the page before a print can be asked for (#577).** They were
+**The faces are fetched before a print asks for them (#577).** They were
 declared with `font-display: block` in the page's own print sheet and first
 fetched when the print styles came on. Under `block` a word has no ink until its
 face is here, and a browser WINDOW prints without waiting, where a headless
 browser waits: in Edge on Windows the first print was blank but for a formula.
 A second print was no better off, because the sheet names paper: Chrome reads it
 again as a print begins and drops every face declared in it. Now a page with the
-Print menu fetches the six files as it opens (`print.inline.ts` → `addPaperFaces`,
-at low priority) and adds each `FontFace` once its bytes are here. So the faces
-outlive the change of styles, a word printed before they come has the next family
-in its list, and `document.fonts.ready`, which Mermaid waits for before it draws,
-never waits for paper (loading them with `document.fonts.load` held the diagram
-back: tried, and rejected). The price is the six files, 631,940 bytes, on the first
-printable page a visitor opens. A page that hands out its own PDF declares them as
-before, now with `swap`, since the site may not carry them. The rendered row
-`handout words` holds the files back and looks for ink; the window's own print
-was looked at by hand on the PC.
+Print menu fetches the six files once its `load` event has fired
+(`print.inline.ts` → `addPaperFaces`) and adds each `FontFace` once its bytes are
+here, so the faces outlive the change of styles. A print before they come is set
+in the next family of each list (Georgia, Helvetica or Arial, Menlo): every word is
+there, but lines are of other lengths, so a page may end at another word.
+- **Not before `load`:** asked for as the page was read, they shared a slow line
+  with the diagram engine, low priority or not, and at 1.6 Mbit/s the screen's
+  diagram was drawn at 20.5 s where it had been 17.3 s.
+- **Not by `document.fonts.load`:** Mermaid waits for `document.fonts.ready` before
+  it draws, so it waited for paper's faces.
+- **The price:** the six files, 631,940 bytes, once for each full load of a printable
+  page, printed or not; the browser's cache answers the next.
+- **A page that hands out its own PDF** declares them in its print sheet still, since
+  the site may not carry them, now with `swap`. By the reading above the browser
+  drops them at each print, so from a window ⌘P on such a page is expected in the
+  next family every time, even where the site carries the files (not seen in a
+  window). Its words are never blank, and it has a PDF to print.
+
+The rendered row `handout words` checks when the files are asked for, holds them
+back and looks for ink; the window's own print was looked at by hand on the PC.
 
 From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
-light words for white paper first, so the words came out a pale grey: the drawing
-is printed `print-color-adjust: exact` (#577).
+light words for white paper first, so the words came out a pale grey, and those on
+a flowchart's arrows grey on black: the drawing is printed
+`print-color-adjust: exact`, with the `-webkit-` name older Chromes know (#577).
 
 The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
 paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px

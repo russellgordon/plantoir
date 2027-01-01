@@ -670,6 +670,7 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
   // these are then inverted, so they came out a pale grey (#577).
   html.plantoir-printable.plantoir-printing-from-dark pre:has(> code.mermaid) svg {
     filter: invert(1) hue-rotate(180deg);
+    -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 

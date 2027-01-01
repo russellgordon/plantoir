@@ -519,8 +519,8 @@ export function countedLabel(template: string): string {
 }
 
 // The faces a handout is set in (paperLook), carried in the site beside the
-// print layout (static/pagedjs/fonts) and fetched when a page with the Print menu
-// opens (addPaperFaces). `base` is where the site's root is, as a URL or a path
+// print layout (static/pagedjs/fonts) and fetched once a page with the Print menu
+// has loaded (addPaperFaces). `base` is where the site's root is, as a URL or a path
 // ending in "/".
 export const FONT_FACES: Array<{ family: string; file: string; weight: string; style: string }> = [
   { family: "Plantoir LM Roman", file: "lmroman10-regular.otf", weight: "normal", style: "normal" },

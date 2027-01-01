@@ -547,6 +547,11 @@ def handout_words_blank(site: Path) -> str:
     return "the paper's words without ink until their faces come"
 
 
+def handout_words_early(site: Path) -> str:
+    add_script(site, "Handout", "a-face-at-once.js", "fetch('../static/pagedjs/fonts/lmroman10-regular.otf')\n")
+    return "a face for paper asked for as the page is read"
+
+
 def handout_words_late(site: Path) -> str:
     add_script(site, "Handout", "no-faces-ahead.js",
                "const add = document.fonts.add.bind(document.fonts)\n"
@@ -946,6 +951,7 @@ DOERS = {
     "handout diagram words": handout_diagram_words,
     "handout diagram dark": handout_diagram_dark,
     "handout words blank": handout_words_blank,
+    "handout words early": handout_words_early,
     "handout words late": handout_words_late,
     "print diagram words": print_diagram_words,
     "diagram cut on paper": diagram_cut_on_paper,

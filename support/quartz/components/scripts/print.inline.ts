@@ -1230,21 +1230,32 @@ function stylesheetsLoaded(doc: Document): Promise<void> {
   return Promise.all(waits).then(() => undefined)
 }
 
-// ⌘P's faces, put on the page when it opens (#577). A browser window prints
+// ⌘P's faces, put on the page once it has loaded (#577). A browser window prints
 // what it has the moment it is asked, so a face first asked for by the print
 // styles is too late: its words printed blank. A face is added only once its
 // file is here, so until then a word has the next family in its list, and the
 // page's own `fonts.ready`, which a diagram waits for before it is drawn, never
 // waits for paper. Added by script, they last from page to page, and through the
 // change to the print styles. What cannot be had prints in the next family.
+// Never asked for before the page's `load`: on a slow line they shared it with
+// the diagram engine, and the screen's diagram came 3 s later.
 let paperFacesAskedFor = false
 function addPaperFaces(root: string) {
   if (paperFacesAskedFor) {
     return
   }
   paperFacesAskedFor = true
-  for (const face of FONT_FACES) {
-    void addPaperFace(face, new URL(fontFile(root, face.file), location.href).href)
+  // The whole address now: by `load` the visitor may be on another page.
+  const base = new URL(root, location.href).href
+  const ask = () => {
+    for (const face of FONT_FACES) {
+      void addPaperFace(face, fontFile(base, face.file))
+    }
+  }
+  if (document.readyState === "complete") {
+    ask()
+  } else {
+    window.addEventListener("load", ask, { once: true })
   }
 }
 
