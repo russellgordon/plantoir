@@ -219,6 +219,14 @@ class ThisDeploysFiles(unittest.TestCase):
         self.assertIn("if (response.ok() && askedOfTheSite.has(withoutFragment(response.url()))) askedOfTheSite.set(withoutFragment(response.url()), true)", checks)
         self.assertIn("  if (options.base) {\n    const outcome = toOutcome(\"this deploy's files\", saidOfThisDeploy(await judgeThisDeploy(askedOfTheSite, new URL(base).origin)))\n    say(", checks)
 
+    def test_a_linked_file_counts_as_given_only_when_it_was(self):
+        # A PDF or a licence page that is nowhere is never said to be in a
+        # saved copy: its own row says what it answered.
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        for name in ("href", "address"):
+            self.assertIn(f"askedOfTheSite.set(withoutFragment({name}), answer.ok())", checks)
+        self.assertNotIn(", true)\n    const answer", checks)
+
     def test_the_checks_own_context_writes_down_what_was_asked_and_given(self):
         # The real openContext, cut from the check, in a stand-in context: no
         # browser, but every name it uses must be there.

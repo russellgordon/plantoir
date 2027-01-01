@@ -38,21 +38,35 @@ const saysNothing = (status) => status === 0 || status === 429 || status >= 500
 // Asks each of the site's own addresses past any saved copy. `asked` maps an
 // address to whether a browser was GIVEN it (answered 2xx). `missing` holds the
 // ones this deploy does not serve though a browser was given them, or the plain
-// address answers; `unjudged` the ones whose answer said nothing, asked twice;
+// address answers; `unjudged` the ones whose answer, past the saved copies or at
+// the plain address, said nothing, asked twice;
 // `nowhere` the ones no browser was given and neither address serves, which
 // the rows have judged already.
 export async function judgeThisDeploy(asked, origin, ask = askStatus) {
   const waiting = []
   for (const [address, given] of asked) if (new URL(address).origin === origin) waiting.push({ address, given })
   const found = { asked: waiting.length, missing: [], unjudged: [], nowhere: [] }
+  // Asked once more, at once, when the first answer says nothing.
+  const answerFrom = async (makeAddress) => {
+    const status = await ask(makeAddress())
+    return saysNothing(status) ? ask(makeAddress()) : status
+  }
   const worker = async () => {
     while (waiting.length > 0) {
       const { address, given } = waiting.shift()
-      let status = await ask(pastSavedCopies(address))
-      if (saysNothing(status)) status = await ask(pastSavedCopies(address))
+      const status = await answerFrom(() => pastSavedCopies(address))
       if (isThere(status)) continue
-      if (saysNothing(status)) found.unjudged.push({ address, status })
-      else if (given || isThere(await ask(address))) found.missing.push({ address, status })
+      if (saysNothing(status)) {
+        found.unjudged.push({ address, status })
+        continue
+      }
+      if (given) {
+        found.missing.push({ address, status })
+        continue
+      }
+      const plainStatus = await answerFrom(() => address)
+      if (isThere(plainStatus)) found.missing.push({ address, status })
+      else if (saysNothing(plainStatus)) found.unjudged.push({ address, status: plainStatus })
       else found.nowhere.push({ address, status })
     }
   }

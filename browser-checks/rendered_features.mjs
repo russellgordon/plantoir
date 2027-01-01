@@ -1240,8 +1240,8 @@ ROW_CHECKS.circuit = async ({ page, context, record }) => {
   if (licenceLinks.length !== 3) return { fail: `the link to the simulator's licence and source is under ${licenceLinks.length} of 3 circuits` }
   for (const address of new Set(licenceLinks)) {
     if (new URL(address).origin !== new URL(page.url()).origin) return { fail: `the link to the simulator's licence and source leaves the site: ${address}` }
-    askedOfTheSite.set(address, true)
     const answer = await context.request.get(address, { failOnStatusCode: false, timeout: 30000 })
+    askedOfTheSite.set(withoutFragment(address), answer.ok())
     if (answer.status() !== 200) return { fail: `the link to the simulator's licence and source answered ${answer.status()}: ${address}` }
     if (!(await answer.text()).includes(CIRCUIT_LICENCE_TITLE)) return { fail: `the link to the simulator's licence and source answered 200 with another page: ${address}` }
   }
@@ -2131,8 +2131,8 @@ ROW_CHECKS.embeds = async ({ page, record }) => {
 ROW_CHECKS.pdf = async ({ page, context }) => {
   const href = await page.evaluate(() => { const link = Array.from(document.querySelectorAll("article a")).find((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") ?? "")); return link ? link.href : null })
   if (!href) return { fail: "the handout has no link to a PDF" }
-  askedOfTheSite.set(href, true)
   const answer = await context.request.get(href, { failOnStatusCode: false, timeout: 30000 })
+  askedOfTheSite.set(withoutFragment(href), answer.ok())
   const type = answer.headers()["content-type"] ?? ""
   if (answer.status() !== 200) return { fail: `the PDF link answered ${answer.status()}` }
   if (!/application\/pdf/.test(type)) return { fail: `the PDF link answered 200 with ${type || "no type"}, not application/pdf` }
