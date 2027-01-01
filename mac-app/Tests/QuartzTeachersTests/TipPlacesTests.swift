@@ -703,14 +703,54 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// The same window of SwiftUI's own, which makes its sidebar in the layout
+    /// the ask brings and hides it after that: the tip does not come and go
+    /// unread, and is there when the sidebar is shown.
+    func testATipIsNotUsedUpWhileASidebarThatOpensHiddenIsMade() throws {
+        try askBeforeTheFirstLayout(withAnotherAskComing: false)
+    }
+
+    /// The same with another ask already on its way, as when the pages have
+    /// just been read.
+    func testNorWithAnotherAskAlreadyComing() throws {
+        try askBeforeTheFirstLayout(withAnotherAskComing: true)
+    }
+
+    private func askBeforeTheFirstLayout(withAnotherAskComing: Bool) throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let shown: Shown = Shown()
+        let page: some View = SplitPage(shown: shown).environment(workspace).environment(model)
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: page)
+        screens.append(screen)
+        workspace.window = screen.window
+        if withAnotherAskComing {
+            model.askSoon()
+        }
+        model.askNow()
+        settle()
+        XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.findAnswersInHelp.rawValue), "it came and went unread")
+        shown.columns = .all
+        assertDrawnAndRead(.findAnswersInHelp, on: screen)
+    }
+
     /// A window opening with its sidebar hidden, asked before its first
     /// layout has made the sidebar at all: no tip comes, and none is used up.
     func testNoTipBeforeAHiddenSidebarIsLaidOut() throws {
         let model: TipsModel = try model(leaving: .findAnswersInHelp)
         let workspace: WorkspaceModel = emptyWorkspace()
         let screen: ScreenUnderTest = show(EmptyView(), workspace: workspace, model: model)
-        screen.window.contentView = MakesAHiddenSidebarWhenLaidOut()
+        // The ask the place brings is over first, in a window behind: with one
+        // still coming, the ask below would leave the answer to it.
+        let front: ScreenUnderTest = ScreenUnderTest(showing: EmptyView())
+        screens.append(front)
+        windowInFront = front.window
         model.placeIsHere(UUID(), for: .findAnswersInHelp, in: workspace, isReady: true)
+        settle()
+        windowInFront = screen.window
+        screen.window.contentView = MakesAHiddenSidebarWhenLaidOut()
         XCTAssertFalse(SidebarVisibility.isHidden(in: screen.window), "there is no sidebar yet")
         model.askNow()
         XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
