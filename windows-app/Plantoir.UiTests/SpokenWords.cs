@@ -17,10 +17,10 @@ public static class SpokenWords
 {
     /// <summary>
     /// The words for each state, as Narrator says them (Windows 11 26H2). Heard
-    /// on 2026-12-27 and 2026-12-31: "on" and "off" for a row with a box
+    /// from 2026-12-27 to 2027-01-01: "on" and "off" for a row with a box
     /// (accepted by the owner, ruling 270), "indeterminate" for a part-ticked
-    /// unit's row, and "unchecked" for a box the keyboard is on. "checked" is
-    /// its pair and has not been heard yet.
+    /// unit's row, and "checked", "unchecked" and "indeterminate" for a box the
+    /// keyboard is on.
     /// </summary>
     private static readonly (string Word, SpokenTick Tick)[] TickWords =
     {
@@ -120,6 +120,57 @@ public static class SpokenWords
                 foreach (var (word, open) in OpenWords)
                     if (part == word) last = open;
         return last;
+    }
+
+    /// <summary>What Narrator still owes of a step, or nothing when it has said all of it, truly.</summary>
+    public static string WhatIsMissing(SpokenChange change, string name, SpokenTick? tick, bool? open, IReadOnlyCollection<string> said)
+    {
+        SpokenTick? tickSaid = LastTick(name, said);
+        bool? openSaid = LastOpen(name, said);
+        bool owesTheName = change is SpokenChange.Reached or SpokenChange.ViewOpened;
+        bool owesTheTick = change != SpokenChange.Opened, owesOpen = change != SpokenChange.Ticked;
+        if (owesTheName && !Names(name, said))
+        {
+            string instead = LastControl(said) is { } other ? $"but \"{other}\"" : "nor any other control";
+            return $"Narrator did not say \"{name}\", {instead}";
+        }
+        if (tick is { } ticked && tickSaid != ticked && (owesTheTick || tickSaid is not null))
+            return $"Narrator should say {Expected(ticked)} of \"{name}\", and said {tickSaid?.ToString() ?? "neither that nor another state"}";
+        if (open is { } isOpen && openSaid != isOpen && (owesOpen || openSaid is not null))
+            return $"Narrator should say {Expected(isOpen)} of \"{name}\"";
+        return "";
+    }
+
+    /// <summary>
+    /// Whether Narrator may be asked: it has said nothing of the control, and, in
+    /// <paramref name="beforeTheAsking"/>, named no other in its place. Right or
+    /// wrong, a word is no silence: asking would cover up a wrong one. What it
+    /// answers may name another control for a moment (the desktop's, 2027-01-01):
+    /// that is where it was, not what it says of this step.
+    /// </summary>
+    public static bool IsSilent(string name, IReadOnlyCollection<string> said, IReadOnlyCollection<string> beforeTheAsking) =>
+        StatesSaidOf(name, said).Count == 0 && LastControl(beforeTheAsking) is null;
+
+    /// <summary>
+    /// The kinds of step that Narrator said only when it was asked; nothing when
+    /// there are none. The step after an asked one proves nothing either way: the
+    /// second answer to the asking may have been heard in it.
+    /// </summary>
+    public static string NeverSaidByItself(IReadOnlyCollection<(SpokenChange Change, bool IsAsked)> steps)
+    {
+        foreach (SpokenChange kind in Enum.GetValues<SpokenChange>())
+        {
+            int asked = 0, byItself = 0;
+            bool isAfterAnAskedOne = false;
+            foreach (var (change, isAsked) in steps)
+            {
+                if (change == kind && isAsked) asked++;
+                if (change == kind && !isAsked && !isAfterAnAskedOne) byItself++;
+                isAfterAnAskedOne = isAsked;
+            }
+            if (asked > 0 && byItself == 0) return $"Narrator said no step of the kind {kind} by itself: it was asked {asked} times";
+        }
+        return "";
     }
 
     /// <summary>The words that would be right, for a failure's message.</summary>

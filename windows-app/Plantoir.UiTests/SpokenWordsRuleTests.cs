@@ -73,6 +73,16 @@ public class SpokenWordsRuleTests
         Assert.Null(SpokenWords.LastTick(box, Said("Unit 2 check box, ")));
     }
 
+    /// <summary>Space on a box: Narrator said the new state alone. Reached again, the box is named with it.</summary>
+    [Fact]
+    public void ABoxesStateIsReadAlsoWhenItIsSaidAlone()
+    {
+        string box = SpokenWords.BoxCalled("Slopes");
+        Assert.Equal(SpokenTick.On, SpokenWords.LastTick(box, Said("Slopes check box checked, ")));
+        Assert.Equal(SpokenTick.Off, SpokenWords.LastTick(box, Said("Slopes check box checked, ", "Space", "unchecked  ")));
+        Assert.Equal(SpokenTick.On, SpokenWords.LastTick(SpokenWords.BoxCalled("Unit 2"), Said(OnABox, "Space", "checked  ")));
+    }
+
     [Fact]
     public void ABoxAndItsRowAreNotTakenForEachOther()
     {
@@ -110,5 +120,79 @@ public class SpokenWordsRuleTests
     {
         Assert.True(SpokenWords.LastOpen("MPM2D", Said("14:54:05.747\tMPM2D, 1 of 1 level 2, expanded, selected, ")));
         Assert.False(SpokenWords.LastOpen("MPM2D", Said("14:54:05.747\tMPM2D, 1 of 1 level 2, expanded, selected, ", "x\tcollapsed, ")));
+    }
+
+    private static string OwedOfATick(params string[] lines) => SpokenWords.WhatIsMissing(SpokenChange.Ticked, Row, SpokenTick.Off, null, Said(lines));
+
+    private static bool IsSilent(params string[] lines) => SpokenWords.IsSilent(Row, Said(lines), Said(lines));
+
+    /// <summary>After Space alone Narrator has said nothing of the row: it may be asked. Once it has said the row, right or wrong, it may not.</summary>
+    [Fact]
+    public void OnlySilenceIsAskedAbout()
+    {
+        const string space = "14:55:15.000\tSpace", withoutItsState = $"14:55:15.059\t{Row}, 1 of 2, selected, ";
+        Assert.Contains("neither that nor another state", OwedOfATick(space));
+        Assert.True(IsSilent(space), "only the key was said");
+
+        Assert.Contains("and said On", OwedOfATick(space, Landed));
+        Assert.False(IsSilent(space, Landed), "a wrong state was said");
+
+        Assert.Contains("neither that nor another state", OwedOfATick(space, withoutItsState));
+        Assert.False(IsSilent(space, withoutItsState), "the row was said without its state");
+
+        Assert.Equal("", OwedOfATick(space, Unticked));
+    }
+
+    /// <summary>A control called by another name is not said, and is never asked about: the right name would cover it up.</summary>
+    [Fact]
+    public void AnotherNameIsNeverTheRightOne()
+    {
+        Assert.Contains($"did not say \"{Row}\", but \"", SpokenWords.WhatIsMissing(SpokenChange.Reached, Row, SpokenTick.On, null, Said(NextRow)));
+        Assert.Contains($"did not say \"{Row}\", but \"", SpokenWords.WhatIsMissing(SpokenChange.ViewOpened, Row, SpokenTick.On, null, Said(NextRow)));
+    }
+
+    [Fact]
+    public void AWrongNameIsNeverAskedAbout() => Assert.False(IsSilent(NextRow), "another row was named");
+
+    /// <summary>Asked, Narrator said the desktop's Recycle Bin first and the right row after the next asking (2027-01-01).</summary>
+    [Fact]
+    public void WhereNarratorWasWhenAskedIsNotAWrongName()
+    {
+        List<string> none = Said(), answer = Said("12:05:10.000\tRecycle Bin, 1 of 3, non-selected, ");
+        Assert.True(SpokenWords.IsSilent(Row, answer, none));
+        Assert.False(SpokenWords.IsSilent(Row, Said(Landed), none), "it has answered of the row itself");
+    }
+
+    /// <summary>One change said only when asked is Narrator's silence; every one of them is a fault.</summary>
+    [Fact]
+    public void AKindOfStepNeverSaidByItselfIsAFault()
+    {
+        var steps = new List<(SpokenChange, bool)> { (SpokenChange.Ticked, false), (SpokenChange.Reached, false), (SpokenChange.Ticked, true) };
+        Assert.Equal("", SpokenWords.NeverSaidByItself(steps));
+        steps[0] = (SpokenChange.Ticked, true);
+        Assert.Contains("no step of the kind Ticked by itself", SpokenWords.NeverSaidByItself(steps));
+    }
+
+    /// <summary>A view that opens in silence every time is a fault, however many rows are said by themselves after it.</summary>
+    [Fact]
+    public void AViewThatAlwaysOpensInSilenceIsAFault()
+    {
+        var steps = new List<(SpokenChange, bool)>
+        {
+            (SpokenChange.ViewOpened, true), (SpokenChange.Reached, false), (SpokenChange.ViewOpened, true), (SpokenChange.Reached, false), (SpokenChange.Reached, false),
+        };
+        Assert.Contains("no step of the kind ViewOpened by itself", SpokenWords.NeverSaidByItself(steps));
+        steps[2] = (SpokenChange.ViewOpened, false);
+        Assert.Equal("", SpokenWords.NeverSaidByItself(steps));
+    }
+
+    /// <summary>The step after an asked one may have heard the second answer to the asking.</summary>
+    [Fact]
+    public void TheStepAfterAnAskedOneIsNotSaidByItself()
+    {
+        var steps = new List<(SpokenChange, bool)> { (SpokenChange.Ticked, true), (SpokenChange.Ticked, false) };
+        Assert.Contains("no step of the kind Ticked by itself", SpokenWords.NeverSaidByItself(steps));
+        steps.Add((SpokenChange.Ticked, false));
+        Assert.Equal("", SpokenWords.NeverSaidByItself(steps));
     }
 }

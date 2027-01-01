@@ -3622,7 +3622,16 @@ whoever starts the listener looks first. The listener is needed since Windows
 closes Narrator's Speech recap window to an ordinary program. It also keeps
 Narrator's own windows out of the front. Such a test goes into a dialog by a real
 key, and only once Narrator has said where the dialog put the keyboard: a control
-given the keyboard by code while Narrator reads a dialog out was sometimes never said. A run that skips
+given the keyboard by code while Narrator reads a dialog out was sometimes never said.
+Each step asks first that Plantoir TOLD Windows, then for the words. About one
+time in ten Narrator keeps the words back though it was told (its own sound
+stops; measured 2027-01-01), so after ten silent seconds the test asks it where
+the keyboard is, as a teacher can: the words must still be right, and a wrong
+state or another control's name is never asked about. `SaidByItself` fails a test
+in which a kind of change was said only on asking; a view's opening is a kind of
+its own, and each view is opened more than once for it. An asked step reads
+`ASKED` in `C:\sr\raw`: green does not mean that every tick was heard, so count
+those lines. A run that skips
 these tests has tested nothing of them.
 The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the

@@ -14,7 +14,9 @@ namespace Plantoir.UiTests;
 /// The classes' titles are not their file names, so that no page's spoken name
 /// begins with its unit's. Every class is behind today, so Unit 2, the last, is
 /// open and Unit 1 is closed. The count ("2 of 3 ticked") is not asked for:
-/// Narrator was not heard to say it (2026-12-31); it is in the step's state.
+/// Narrator was not heard to say it in any step here (to 2027-01-01). It did say
+/// "3 of 3 ticked" after Space once the row was made not to tell of its tick (must-fail
+/// row 3), so it can be spoken. The app's count is in the step's state.
 /// </remarks>
 [Collection("drives the real app")]
 public class SpokenPageTreeUiTests
@@ -55,15 +57,21 @@ public class SpokenPageTreeUiTests
     /// <summary>
     /// Opens the sheet and goes into its list by Tab, as a teacher does. The
     /// sheet puts the keyboard in Find a Page; Tab waits until Narrator has said so.
+    /// The sheet is opened twice, so that one which always opens in silence is red
+    /// (<see cref="Narrator.SaidByItself"/>).
     /// </summary>
     private static void GoIntoTheList(Narrator narrator, DrivenApp app, string menuItem)
     {
-        Narrator.GivesTheFrontTo(app);
+        narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
-        narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.Reached, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
-                      () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
-        DrivenApp.Until(() => UnitRow(app, 2) is not null, "the tree of pages never appeared");
-        narrator.Step("Tab, into the list, to Unit 1, closed", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), () => UnitRow(app, 1), "Unit 1", SpokenTick.Off, open: false);
+        foreach (string time in new[] { "the sheet opens", "the sheet opens again" })
+        {
+            narrator.Step(time + ", with the keyboard in Find a Page", SpokenChange.ViewOpened, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
+                          () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
+            DrivenApp.Until(() => UnitRow(app, 2) is not null, "the tree of pages never appeared");
+            narrator.Step("Tab, into the list, to Unit 1, closed", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), () => UnitRow(app, 1), "Unit 1", SpokenTick.Off, open: false);
+            if (time == "the sheet opens") MenuBar.CloseDialog(app);
+        }
         narrator.Step("Down arrow, to Unit 2, open", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), () => UnitRow(app, 2), "Unit 2", SpokenTick.Off, open: true);
     }
 
@@ -91,6 +99,7 @@ public class SpokenPageTreeUiTests
         narrator.Step("Left arrow closes Unit 1, part-ticked", SpokenChange.Opened, () => narrator.Press(app, VirtualKeyShort.LEFT), One, "Unit 1", SpokenTick.Mixed, open: false);
         narrator.Step("Space ticks all of a part-ticked unit", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), One, "Unit 1", SpokenTick.On, open: false);
         narrator.Step("Space clears the unit", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), One, "Unit 1", SpokenTick.Off, open: false);
+        narrator.SaidByItself();
         MenuBar.CloseDialog(app);
     }
 
@@ -111,7 +120,10 @@ public class SpokenPageTreeUiTests
         narrator.Step("Space ticks it", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.On);
         narrator.Step("the keyboard is put on the box of a class", SpokenChange.Reached, () => narrator.PutTheKeyboardOn(app, Slopes, "the box of Slopes"), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.On);
         narrator.Step("Space unticks it", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.Off);
+        narrator.Step("Space ticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.On);
+        narrator.Step("Space unticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.Off);
         narrator.Step("the keyboard is put on the unit's box, part-ticked", SpokenChange.Reached, () => narrator.PutTheKeyboardOn(app, Two, "Unit 2's box"), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.Mixed);
+        narrator.SaidByItself();
         MenuBar.CloseDialog(app);
     }
 }
