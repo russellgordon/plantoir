@@ -1175,8 +1175,9 @@ tick rules are `TickTable`'s, called rather than copied (`TickTable.TickWithSpac
 Pages… and Start of Year tables use the same three): Space on its way down, a
 held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. Each
 row is a `TickRow` (#777), a `ListViewItem` whose automation peer is also a
-toggle on the row's own box: Narrator reads an `ItemStatus` on arrival but said
-only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
+toggle on the row's own box, and Narrator says "on" or "off" from that. It said
+only "Space" when the `ItemStatus` alone changed (2026-11-12, when it did read one
+on arrival; in none of #1217's listens, to 2027-01-01, did it), and Microsoft's ListItem page requires the Toggle
 pattern of a list item that can be checked apart from being selected. The row
 raises the toggle state's property-changed event, once per change, and no
 notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
@@ -13092,8 +13093,10 @@ takes one row's room from the table, so the dialog keeps its height. Ids:
   main button" and hides the dialog, and the answer is read as the main
   button — Deploy Ticked since #726 (Hide Ticked and Deploy before it).
   Escape needs nothing: it reaches the dialog.
-- **Narrator** hears each page's state: `AutomationProperties.ItemStatus`
-  "ticked" / "not ticked", set on every change (the plan review's amendment 1).
+- **Narrator** says each page's state as "on" or "off", from the row's toggle
+  (`TickRow`, #777). `AutomationProperties.ItemStatus` "ticked" / "not ticked" is
+  set on every change too (the plan review's amendment 1), but do not count on it
+  being heard: it was on arrival on 2026-11-12, and in none of #1217's listens.
   A box is named by its title — "title — folder" for two pages of one title —
   and its row "title, folder, date". **The later-classes box was named
   "title — day"** while the day was in its words; it is the title now, and the
