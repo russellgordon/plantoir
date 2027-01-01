@@ -13051,8 +13051,12 @@ every press, a screen reader's too, comes to `OnToggle` before `Click`, so the
 cycle would already have changed the box. A row tells a screen reader the state
 its box had and the state it has now, mixed among them (`TickRow`). Right opens
 a closed group, else goes to its first row; Left closes an open one, else goes
-to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
-its count as `ItemStatus`. The line that says ticks are hidden by the search
+to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns, and
+its count is part of its name, "Unit 1, 2 of 3 ticked" (ruling 350.6,
+`TickTable.ShowGroup`): one value is drawn and put in the name. It was the row's
+`ItemStatus` until 2027-01-01, which Narrator did not say on arriving there
+(#1217). WinUI itself tells UI Automation of a changed name, so the app raises no
+event of its own. The line that says ticks are hidden by the search
 takes one row's room from the table, so the dialog keeps its height. Ids:
 `sectionVerbGroup-<key>`, `sectionVerbGroupRow-<key>`,
 `sectionVerbGroupChevron-<key>`, the key being the tree's ("unit 1").
@@ -13088,7 +13092,7 @@ takes one row's room from the table, so the dialog keeps its height. Ids:
   main button" and hides the dialog, and the answer is read as the main
   button — Deploy Ticked since #726 (Hide Ticked and Deploy before it).
   Escape needs nothing: it reaches the dialog.
-- **Narrator** hears each row's state: `AutomationProperties.ItemStatus`
+- **Narrator** hears each page's state: `AutomationProperties.ItemStatus`
   "ticked" / "not ticked", set on every change (the plan review's amendment 1).
   A box is named by its title — "title — folder" for two pages of one title —
   and its row "title, folder, date". **The later-classes box was named

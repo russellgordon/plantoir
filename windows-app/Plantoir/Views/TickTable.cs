@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Views;
 
@@ -34,7 +35,7 @@ namespace Plantoir.Views;
 /// arrives has nothing to click on; the test did not read where the focus sat
 /// after the click, so that is the reasoning, not a measurement.</para>
 ///
-/// <para>Each row tells Narrator whether it is ticked
+/// <para>Each page's row tells Narrator whether it is ticked
 /// (<c>AutomationProperties.ItemStatus</c>), updated on every change, so a
 /// teacher moving through the ROWS hears the state the box shows. A change
 /// made while the focus stays on the row is told by the row's own toggle
@@ -266,14 +267,23 @@ internal sealed class TickTable
 
     /// <summary>
     /// A group as the choice says it is: its box ticked, clear or mixed (null),
-    /// its count beside it, and its chevron. The row tells a screen reader its
-    /// name and state, and the count as its status.
+    /// its count beside it, and its chevron. To a screen reader the count is part
+    /// of the row's name (ruling 350.6), as a page's folder and day are of its.
     /// </summary>
+    /// <remarks>
+    /// Rejected: the count as the row's <c>ItemStatus</c>, which Narrator never
+    /// said on arriving at a row (#1217). Not kept beside the name either: Narrator
+    /// did say it once on a change, so the count could be said twice. Nothing here
+    /// raises an event for the name: WinUI tells UI Automation itself when an
+    /// element's name changes, and a second telling could be said as well. The
+    /// name is set before the box, whose change is told at once, so that what a
+    /// screen reader then reads holds the new count.
+    /// </remarks>
     public static void ShowGroup(Row row, bool? ticked, string count, bool open)
     {
-        row.Box.IsChecked = ticked;
         if (row.Count is { } cell) cell.Text = count;
-        AutomationProperties.SetItemStatus(row.Item, count);
+        AutomationProperties.SetName(row.Item, PageTickTree.SaidOfAGroup(row.Offer.Title, count));
+        row.Box.IsChecked = ticked;
         if (row.Chevron is { } chevron) chevron.IsOpen = open;
         row.Item.IsOpen = open;
     }
