@@ -20,7 +20,7 @@ new files.txt and says the new FILES_SHA256.
 
 The pins are `contracts/toolchain.json` -> pins (tectonic, lineBreakRules,
 translationFonts); scripts/test_typesetting_files.py holds the two equal.
-Stdlib only.
+Standard library only, and https_trust.py beside it.
 """
 import hashlib
 import os
@@ -33,11 +33,12 @@ import sys
 import tarfile
 import tempfile
 import time
-import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+
+import https_trust
 
 TECTONIC_VERSION = "0.17.0"
 TECTONIC_ADDRESS = (
@@ -106,7 +107,7 @@ def fetched(address: str, sha256: str) -> bytes:
         if attempt:
             time.sleep(5)
         try:
-            with urllib.request.urlopen(address, timeout=60) as answer:
+            with https_trust.open_address(address, timeout=60) as answer:
                 content = answer.read()
         except OSError as error:
             trouble = str(error)

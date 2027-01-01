@@ -450,7 +450,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' poppler-utils)" ge 25.03.0-5+deb13u4 \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
  && pip install --no-cache-dir Pygments==2.21.1
-COPY scripts/typesetting_files.py /tmp/typesetting/typesetting_files.py
+COPY scripts/typesetting_files.py scripts/https_trust.py /tmp/typesetting/
 RUN python3 /tmp/typesetting/typesetting_files.py programs /opt/vendor/typesetting
 COPY support/typesetting/warm /tmp/typesetting/warm
 RUN python3 /tmp/typesetting/typesetting_files.py files /opt/vendor/typesetting /tmp/typesetting/warm \
