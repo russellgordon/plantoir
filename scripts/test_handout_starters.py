@@ -890,7 +890,7 @@ class CodeOnAPrintedPage(unittest.TestCase):
             self.assertEqual(printed.count(words), 1, "the wrong code prints: " + words)
 
     def test_code_shown_by_a_name_nothing_was_saved_under_stops_the_page(self):
-        self.stops("\\showcode{loop}", 'Package code-name Error: No savecode above this line is named "loop"')
+        self.stops("What does this print?\\par\\showcode{loop}", 'Package code-name Error: No savecode above this line is named "loop"')
 
     def test_an_answer_typed_in_the_block_stops_the_page(self):
         self.stops("\\begin{codebox}{python}\nif ~\\codeblank{x > 1}{3cm}~:\n\\end{codebox}", 'Package code-name Error: No saveanswer above this line is named "x > 1"')
