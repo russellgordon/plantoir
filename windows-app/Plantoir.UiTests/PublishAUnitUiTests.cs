@@ -25,13 +25,16 @@ public class PublishAUnitUiTests
 
     private static string ClassPath(string courses, string title) => Path.Combine(courses, Code, "section1", "All Classes", title + ".md");
 
-    private static void WriteCourse(string courses)
+    private static void WriteCourse(string courses) => WriteCourse(courses, published: false);
+
+    private static void WriteCourse(string courses, bool published)
     {
+        string publish = published ? "true" : "false";
         EndToEnd.WriteCourse(courses, Code, "Whole Unit Course", new[] { "Concepts" });
         foreach (var (title, date) in new[] { ("Unit 1, Day 1", "2026-09-08"), ("Unit 1, Day 2", "2026-09-09"),
                                               ("Unit 1, Day 3", "2026-09-10"), ("Unit 2, Day 1", "2026-09-14") })
-            EndToEnd.WritePage(ClassPath(courses, title), $"title: {title}\npublish: false\ncreated: {date}T07:00:00.000-0400", "A class.");
-        EndToEnd.WritePage(Path.Combine(courses, Code, "Concepts", "Idea.md"), "title: Idea\npublishForSection1: false", "An idea.");
+            EndToEnd.WritePage(ClassPath(courses, title), $"title: {title}\npublish: {publish}\ncreated: {date}T07:00:00.000-0400", "A class.");
+        EndToEnd.WritePage(Path.Combine(courses, Code, "Concepts", "Idea.md"), $"title: Idea\npublishForSection1: {publish}", "An idea.");
     }
 
     private static AutomationElement WaitFor(DrivenApp app, string automationId) =>
@@ -76,9 +79,65 @@ public class PublishAUnitUiTests
     {
         Until(() => StateOf(app, "sectionVerbGroup-unit 1") == box, $"{when}: Unit 1's box is not {box}");
         var row = WaitFor(app, "sectionVerbGroupRow-unit 1");
-        Assert.Equal("Unit 1", row.Name);
+        SaysTheCountItShows(row, "Unit 1", ticked, 3, when);
         Assert.Equal(box, row.Patterns.Toggle.Pattern.ToggleState.Value);
-        Assert.Equal(AssistWording.MenuPageGroupTickedCount(ticked, 3), row.Properties.ItemStatus.ValueOrDefault);
+    }
+
+    /// <summary>The row's name holds its count (ruling 350.6), the one drawn in it, and the count is in no second place to be said from.</summary>
+    private static void SaysTheCountItShows(AutomationElement row, string name, int ticked, int of, string when)
+    {
+        string count = AssistWording.MenuPageGroupTickedCount(ticked, of);
+        Assert.Equal($"{name}, {count}", row.Name);
+        Assert.True(row.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(count))) is not null, $"{when}: {name}'s row does not show \"{count}\"");
+        Assert.Equal("", row.Properties.ItemStatus.ValueOrDefault ?? "");
+    }
+
+    [UiFact]
+    public void TheCountsOfAUnitAndAFolderAreToldInPublishPages() => TheCountsAreTold("sectionPublishPages", published: false);
+
+    [UiFact]
+    public void TheCountsOfAUnitAndAFolderAreToldInHidePages() => TheCountsAreTold("sectionHidePages", published: true);
+
+    /// <summary>
+    /// A box ticked or cleared under a unit or a folder changes the count in that
+    /// row's name, and UI Automation is told the new name, once. What Narrator
+    /// says of it is <c>SpokenUnitCountUiTests</c>'.
+    /// </summary>
+    private static void TheCountsAreTold(string menuItem, bool published)
+    {
+        using var app = new DrivenApp(courses => WriteCourse(courses, published));
+        app.SelectSection(Code, 1);
+        EndToEnd.PressMenuBarItem(app, "Section", menuItem);
+        WaitFor(app, "sectionVerbPickerTable");
+        foreach (var (key, name, page, of) in new[] { ("unit 1", "Unit 1", "Unit 1, Day 2", 3), ("folder Concepts", "Concepts", "Idea", 1) })
+        {
+            PageTablesUiTests.OpenTheGroup(app, key);
+            var row = WaitFor(app, $"sectionVerbGroupRow-{key}");
+            SaysTheCountItShows(row, name, 0, of, "opened");
+            var told = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            using var listener = row.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, value) => told.Enqueue($"{value}"),
+                                                                  app.Window.Automation.PropertyLibrary.Element.Name);
+            foreach (int ticked in new[] { 1, 0 })
+            {
+                string now = $"{name}, {AssistWording.MenuPageGroupTickedCount(ticked, of)}";
+                var box = BoxCalled(app, page).AsCheckBox();
+                told.Clear();
+                box.Toggle();
+                Until(() => told.Contains(now), $"UI Automation was not told \"{now}\"");
+                // A second telling would come at once behind the first: give it the chance to be seen.
+                DrivenApp.StaysSo(() => told.Count <= 1, $"told more than once when {ticked} ticked");
+                SaysTheCountItShows(WaitFor(app, $"sectionVerbGroupRow-{key}"), name, ticked, of, $"{ticked} ticked");
+            }
+        }
+        MenuBar.CloseDialog(app);
+    }
+
+    private static AutomationElement BoxCalled(DrivenApp app, string title)
+    {
+        AutomationElement? box = null;
+        Until(() => (box = WaitFor(app, "sectionVerbPickerTable").FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox).And(cf.ByName(title)))) is not null,
+              $"the box of {title} never appeared");
+        return box!;
     }
 
     [UiFact]

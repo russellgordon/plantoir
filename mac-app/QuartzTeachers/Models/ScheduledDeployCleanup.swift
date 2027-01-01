@@ -102,6 +102,9 @@ enum ScheduledDeployCleanup {
         /// never swallowed, because one of those may still try to run.
         let unstopped: [Int]
 
+        /// The deploys that were turned off.
+        var turnedOff: [ScheduledDeploy.Agent] = []
+
         // MARK: - Computed properties
 
         /// True when nothing happened that anybody needs telling about.
@@ -235,6 +238,7 @@ enum ScheduledDeployCleanup {
     ) -> Outcome {
         var stopped: [Int] = []
         var unstopped: [Int] = []
+        var turnedOff: [ScheduledDeploy.Agent] = []
         for agent in agents {
             // By the agent's OWN name and plist, read off disk — never a label
             // rebuilt from the course, which for a job set before #237 would
@@ -248,6 +252,7 @@ enum ScheduledDeployCleanup {
                     continue
                 }
                 stopped.append(agent.sectionNumber)
+                turnedOff.append(agent)
                 ActivityTrail.note(
                     .scheduledDeployTurnedOff,
                     "turned off a scheduled deploy " + reason.trailPhrase,
@@ -258,7 +263,7 @@ enum ScheduledDeployCleanup {
                 unstopped.append(agent.sectionNumber)
             }
         }
-        return Outcome(stopped: stopped, unstopped: unstopped)
+        return Outcome(stopped: stopped, unstopped: unstopped, turnedOff: turnedOff)
     }
 
     // MARK: - Remove Course with the course open in Obsidian (#1092)
@@ -779,9 +784,14 @@ enum ScheduledDeployCleanup {
     /// **Provably harmless, and that is why it is only the overdue ones.** A
     /// job this far past its moment would stand itself down the next time it
     /// tried to fire (`ScheduledDeployLateness`), so removing it destroys
-    /// nothing that could have run — it stops the sidebar and the teacher's
-    /// `LaunchAgents` folder disagreeing with reality, and stops the annual
+    /// nothing that could have run — it stops the sidebar and what is
+    /// written down as waiting disagreeing with reality, and stops the annual
     /// repeat for a job on a Mac whose owner has not opened Plantoir since.
+    ///
+    /// **The teacher is told, as the run tells them.** At a login macOS can
+    /// open Plantoir before the run that would cancel the deploy has begun,
+    /// so each one cleared here leaves the run's own record for the section;
+    /// `clearDeploysThatAreTooLate` sends the notification after it.
     ///
     /// **One-sided on purpose.** The run's own check is `abs(now − intended)`,
     /// which also allows a job firing EARLY after a time-zone move; the sweep
@@ -816,7 +826,46 @@ enum ScheduledDeployCleanup {
         if overdue.isEmpty {
             return Outcome(stopped: [], unstopped: [])
         }
-        return cancel(agents: overdue, because: .theDayItWasSetForHadGoneBy, runner: runner)
+        let outcome: Outcome = cancel(agents: overdue, because: .theDayItWasSetForHadGoneBy, runner: runner)
+        for agent in outcome.turnedOff {
+            ScheduledDeploy.recordTheStandDown(
+                label: agent.label,
+                section: section(of: agent, inWorkingFolder: workingFolderURL), now: now, kind: .tooLateToRun
+            )
+        }
+        return outcome
+    }
+
+    /// The sweep, and then a notification for each deploy it cleared, in the
+    /// words a run that stood down uses.
+    static func clearDeploysThatAreTooLate(
+        inWorkingFolder workingFolderURL: URL,
+        now: Date = Date(),
+        runner: LaunchControlRunning = LaunchControl()
+    ) async {
+        let outcome: Outcome = sweepDeploysThatAreTooLate(
+            inWorkingFolder: workingFolderURL, now: now, runner: runner
+        )
+        for agent in outcome.turnedOff {
+            await ScheduledPublishNotice.announce(
+                inHomeFolder: RealHome.forFiles, course: agent.courseCode, section: agent.sectionNumber,
+                folderID: ScheduledDeploy.folderIDForRun(
+                    label: agent.label, section: section(of: agent, inWorkingFolder: workingFolderURL)
+                ),
+                workingFolderPath: workingFolderURL.path
+            )
+        }
+    }
+
+    private static func section(
+        of agent: ScheduledDeploy.Agent, inWorkingFolder workingFolderURL: URL
+    ) -> (courseDirectory: URL, courseCode: String, sectionNumber: Int) {
+        return (
+            courseDirectory: workingFolderURL.appendingPathComponent("courses")
+                .appendingPathComponent(agent.courseCode),
+            courseCode: agent.courseCode,
+            sectionNumber: agent.sectionNumber
+        )
     }
 
     /// What a removal that failed AFTER the cancel had worked says.

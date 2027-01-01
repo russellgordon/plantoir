@@ -66,7 +66,7 @@ import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
 import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
-import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
+import { hasInk, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { answersFrom, pathAsked } from "./lib/site_path.mjs"
@@ -2283,6 +2283,9 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
       await page.emulateMedia({ media: "print" })
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
       seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+      // What the styles say is not yet what is printed: a browser darkens light
+      // words for white paper unless told not to, and these are then inverted.
+      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll("code.mermaid svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await page.emulateMedia({ media: null })
@@ -2290,11 +2293,183 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
     if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
     if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
     if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
+    if (theme === "dark" && !seen.asDrawn) problems.push("printed from a dark page, a diagram's light words may be darkened before they are inverted, and come out pale")
   }
   await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
   await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
+}
+
+// What a printable page is set in on paper, by the browser's own Print (#577).
+// A headless browser waits for a face before it prints, and a window does not,
+// so the row judges what the window met, not the print itself: with nothing
+// printed yet, every face is there and stays there as the print styles come on;
+// and with the faces' files held back, as on a slow network, every word still
+// has ink, and the screen waits for none of them. The print from a window was
+// looked at by hand, in Edge.
+const PAPER_FACES = ["Plantoir LM Roman normal normal", "Plantoir LM Roman bold normal", "Plantoir LM Roman normal italic", "Plantoir LM Roman bold italic", "Plantoir LM Sans bold normal", "Plantoir LM Mono normal normal"]
+const PAPER_FACES_THERE = () => Array.from(document.fonts).filter((face) => face.status === "loaded").map((face) => `${face.family.replaceAll('"', "")} ${{ 400: "normal", 700: "bold" }[face.weight] ?? face.weight} ${face.style}`).filter((name) => name.startsWith("Plantoir LM "))
+// On a slow line a face asked for earlier holds the screen's own files back:
+// those asked for before the page's `load` had begun, or, by a link inside the
+// site, where no page loads again, before the diagram engine was here.
+const FACES_ASKED_EARLY = (byLink) => {
+  const files = performance.getEntriesByType("resource")
+  const engine = files.find((file) => file.name.includes("/static/mermaid/mermaid.min.js"))
+  const from = byLink ? engine?.responseEnd : performance.getEntriesByType("navigation")[0].loadEventStart
+  if (!from) return null
+  return files.filter((file) => file.name.includes("/static/pagedjs/fonts/") && file.startTime < from).map((file) => file.name.split("/").pop())
+}
+async function theFacesCome(page) {
+  for (let tries = 0; tries < 100 && (await page.evaluate(PAPER_FACES_THERE)).length < PAPER_FACES.length; tries += 1) await pause(150)
+  const there = await page.evaluate(PAPER_FACES_THERE)
+  return PAPER_FACES.filter((face) => !there.includes(face))
+}
+ROW_CHECKS["handout words"] = async ({ page, record }) => {
+  await untilTheIndexHasArrived(page, record)
+  return handoutWords(page, record, () => page.reload({ waitUntil: "load", timeout: 60000 }), false)
+}
+
+// From `from`, opened by its address, to the Handout page by a link: the site's
+// own page change, in one document.
+async function handoutByLink(page, record, base, from) {
+  await untilTheIndexHasArrived(page, record)
+  await page.goto(pageUrl(base, from), { waitUntil: "load", timeout: 60000 })
+  if (from === "Diagrams" && !(await waitInPage(page, () => window.mermaid !== undefined, 30000))) throw new Error("the Diagrams page did not load the diagram engine, so the row would prove nothing")
+  if (from !== "Diagrams" && (await page.evaluate(() => document.querySelector('script[src*="mermaid.min.js"]') !== null))) throw new Error(`the ${from} page has the diagram engine, so the row would prove nothing`)
+  await untilTheIndexHasArrived(page, record)
+  await page.evaluate(() => { window.__plantoirRenderedByLink = true })
+  await pressALinkTo(page, pageUrl(base, "Handout"))
+  if (!(await waitInPage(page, () => document.querySelector(".plantoir-print-menu-box") !== null && document.documentElement.classList.contains("plantoir-printable"), 30000))) throw new Error("the link did not reach the Handout page")
+  if (!(await page.evaluate(() => window.__plantoirRenderedByLink === true))) throw new Error("the link opened a new document, so the row would prove nothing")
+}
+
+ROW_CHECKS["handout words by link"] = async ({ page, record, base }) => {
+  try {
+    return await handoutWordsByLink(page, record, base)
+  } finally {
+    // The page as the rows after this one expect it: opened by its address.
+    await untilTheIndexHasArrived(page, record)
+    await page.goto(pageUrl(base, "Handout"), { waitUntil: "load", timeout: 60000 })
+  }
+}
+
+async function handoutWordsByLink(page, record, base) {
+  const result = await handoutWords(page, record, () => handoutByLink(page, record, base, "Wrapped Text"), true)
+  if (result.fail) return result
+  // The engine is here already, or the page has no diagram: nothing to wait for.
+  await handoutByLink(page, record, base, "Diagrams")
+  let missing = await theFacesCome(page)
+  if (missing.length > 0) return { fail: `by a link from a page with a diagram, a face the paper needs never came: ${missing.join(", ")}` }
+  const address = pageUrl(base, "Handout").split("/").pop()
+  const noDiagram = async (route) => {
+    const answer = await route.fetch()
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll(/<code class="[^"]*mermaid[^"]*"/g, "<code") })
+  }
+  const handout = (url) => url.pathname.split("/").pop().replace(/\.html$/, "") === address.replace(/\.html$/, "")
+  await page.route(handout, noDiagram)
+  try {
+    await handoutByLink(page, record, base, "Wrapped Text")
+    if (await page.evaluate(() => document.querySelector('code.mermaid, script[src*="mermaid.min.js"]') !== null)) return { fail: "the handout still has its diagram, so the row would prove nothing" }
+    missing = await theFacesCome(page)
+  } finally {
+    await page.unroute(handout, noDiagram, { behavior: "wait" })
+  }
+  if (missing.length > 0) return { fail: `by a link to a handout with no diagram, a face the paper needs never came: ${missing.join(", ")}` }
+  return { ok: `by a link inside the site, ${result.ok}; and they come with the diagram engine here already, and with no diagram` }
+}
+
+async function handoutWords(page, record, open, byLink) {
+  const drawn = () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0
+  await open()
+  const problems = []
+  if (byLink && !(await waitInPage(page, drawn, 30000))) return { fail: "no diagram drawn on the page" }
+  await theFacesCome(page)
+  const early = await page.evaluate(FACES_ASKED_EARLY, byLink)
+  if (early === null) return { fail: "no time to compare the faces with, so the row would prove nothing" }
+  if (early.length > 0) problems.push(`the paper's faces are asked for before ${byLink ? "the diagram engine is here" : "the page has loaded"}: ${early.join(", ")}`)
+  try {
+    await page.emulateMedia({ media: "print" })
+    // Read at once: a window prints what is there as the styles change.
+    const there = await page.evaluate(PAPER_FACES_THERE)
+    const missing = PAPER_FACES.filter((face) => !there.includes(face))
+    if (missing.length > 0) problems.push(`as a print begins, a face the paper needs is not there: ${missing.join(", ")}`)
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+
+  let release
+  const released = new Promise((resolve) => { release = resolve })
+  // Each file's first asking, above, went through the context's own router.
+  const answers = []
+  let asked = 0
+  const held = async (route) => {
+    asked += 1
+    await released
+    answers.push(route.request().response().catch(() => null))
+    await route.continue()
+  }
+  const faceFiles = "**/static/pagedjs/fonts/*"
+  const fontsReady = process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY
+  let words
+  let picture
+  let faces
+  await untilTheIndexHasArrived(page, record)
+  const waits = { fail: "the screen waits for the paper's faces: with them held back, no diagram was drawn" }
+  await page.route(faceFiles, held)
+  try {
+    await open()
+    if (!(await waitInPage(page, drawn, 30000))) return waits
+    // The files are asked for once the page has loaded. Now that they are on
+    // their way, the screen must still draw: the dark-mode button, there and back.
+    for (let tries = 0; tries < 40 && asked === 0; tries += 1) await pause(100)
+    for (let press = 0; press < 2; press += 1) {
+      const was = await page.evaluate(() => {
+        for (const old of document.querySelectorAll("article code.mermaid > svg")) old.setAttribute("data-drawn-before", "")
+        return document.documentElement.getAttribute("saved-theme")
+      })
+      await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+      const again = (theme) => document.documentElement.getAttribute("saved-theme") !== theme && document.querySelector("article code.mermaid > svg:not([data-drawn-before]) g.node") !== null
+      if (!(await waitInPage(page, again, 15000, was))) return waits
+    }
+    await page.emulateMedia({ media: "print" })
+    words = await page.evaluate(() => {
+      const found = []
+      const walker = document.createTreeWalker(document.querySelector(".center"), NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        const within = node.parentElement
+        const text = node.textContent.trim()
+        // Said to a screen reader only: KaTeX's MathML.
+        if (text === "" || within.closest("style, script, .katex-mathml")) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const box = range.getBoundingClientRect()
+        if (box.width < 1 || box.height < 1) continue
+        found.push({ text, left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
+      }
+      return found
+    })
+    // Playwright itself waits for every face before it takes a picture. A link's
+    // colour fades from the screen's to the paper's: `disabled` is its end.
+    process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1"
+    picture = readPng(await page.screenshot({ fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }))
+    faces = await page.evaluate(PAPER_FACES_THERE)
+  } finally {
+    if (fontsReady === undefined) delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY
+    else process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = fontsReady
+    await page.emulateMedia({ media: null })
+    release()
+    await page.waitForLoadState("load", { timeout: 30000 })
+    await page.unroute(faceFiles, held, { behavior: "wait" })
+    await Promise.all(answers)
+  }
+  if (faces.length > 0) return { fail: "a face arrived though its file was held back, so the row would prove nothing" }
+  if (words.length === 0) return { fail: "no words on the paper, so the row would prove nothing" }
+  const blank = words.filter((one) => !hasInk(picture, one)).map((one) => `"${one.text.slice(0, 40)}"`)
+  if (blank.length > 0) problems.push(`while the paper's faces are on their way, ${blank.length} of ${words.length} pieces of text print blank: ${blank.slice(0, 5).join(", ")}`)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `the paper's ${PAPER_FACES.length} faces are there as a print begins, and all ${words.length} pieces of text have ink before they come` }
 }
 
 ROW_CHECKS.print = async ({ page }) => {
@@ -2699,6 +2874,22 @@ async function coldSample(browser, base) {
 // site's own router takes it the way it takes any link; paint is read from
 // the new document's paint entry, or, when the router swaps the page in
 // without one, from the moment the target's title is in the article.
+async function addALinkTo(page, target) {
+  await page.evaluate((href) => {
+    const link = document.createElement("a")
+    link.href = href
+    link.id = "plantoir-rendered-cold-link"
+    link.textContent = "the rendered check's link"
+    link.style.cssText = "position:fixed;top:4px;left:4px;z-index:2147483647;background:#fff;color:#000;padding:6px;font:16px sans-serif"
+    document.body.append(link)
+  }, target)
+}
+
+async function pressALinkTo(page, target) {
+  await addALinkTo(page, target)
+  await page.locator("#plantoir-rendered-cold-link").click({ timeout: 10000 })
+}
+
 async function routeSample(browser, base, fromUrl, toPage) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   try {
@@ -2706,14 +2897,7 @@ async function routeSample(browser, base, fromUrl, toPage) {
     const page = await context.newPage()
     await page.goto(fromUrl, { waitUntil: "load", timeout: 30000 })
     const target = pageUrl(base, toPage)
-    await page.evaluate((href) => {
-      const link = document.createElement("a")
-      link.href = href
-      link.id = "plantoir-rendered-cold-link"
-      link.textContent = "the rendered check's link"
-      link.style.cssText = "position:fixed;top:4px;left:4px;z-index:2147483647;background:#fff;color:#000;padding:6px;font:16px sans-serif"
-      document.body.append(link)
-    }, target)
+    await addALinkTo(page, target)
     // The document pressed in is marked; a new one is not. (Its
     // performance.timeOrigin cannot tell them apart: WebKit answered two
     // values for one document, measured 2026-11-13, and the old document's
