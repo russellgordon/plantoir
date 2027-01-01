@@ -117,11 +117,20 @@ public class SpokenUnitCountUiTests
         AutomationElement? One() => Row(app, "unit 1");
         AutomationElement? Two() => Row(app, "unit 2");
         AutomationElement? Concepts() => Row(app, "folder Concepts");
-        int heardAlone = 0;
+        int heardOnce = 0;
+        string? countBefore = null;
+        void Key(string what, SpokenChange change, VirtualKeyShort key, Func<AutomationElement?> row, string name, SpokenTick tick, bool open)
+        {
+            narrator.Step(what, change, () => narrator.Press(app, key), row, name, tick, open);
+            if (countBefore is { } count) narrator.TheStepBeforeSaidNoMoreThanOnce(count);
+            countBefore = null;
+        }
         void Space(string what, Func<AutomationElement?> row, string name, SpokenTick tick, int ticked, int of)
         {
-            narrator.Step(what, SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), row, name, tick, open: false);
-            if (narrator.SaidNoMoreThanOnce(AssistWording.MenuPageGroupTickedCount(ticked, of))) heardAlone++;
+            Key(what, SpokenChange.Ticked, VirtualKeyShort.SPACE, row, name, tick, open: false);
+            string count = AssistWording.MenuPageGroupTickedCount(ticked, of);
+            if (narrator.SaidNoMoreThanOnce(count)) heardOnce++;
+            countBefore = count;
         }
 
         narrator.GivesTheFrontTo(app);
@@ -129,16 +138,18 @@ public class SpokenUnitCountUiTests
         narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.ViewOpened, () => EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages"),
                       () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
         DrivenApp.Until(() => Concepts() is not null, "the tree of pages never appeared");
-        narrator.Step("Tab, to Unit 1", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), One, "Unit 1", SpokenTick.Off, open: false);
+        Key("Tab, to Unit 1", SpokenChange.Reached, VirtualKeyShort.TAB, One, "Unit 1", SpokenTick.Off, open: false);
         Space("Space ticks Unit 1", One, "Unit 1", SpokenTick.On, 3, 3);
         Space("Space clears Unit 1", One, "Unit 1", SpokenTick.Off, 0, 3);
         Space("Space ticks Unit 1 again", One, "Unit 1", SpokenTick.On, 3, 3);
 
-        narrator.Step("Down arrow, to Unit 2", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Two, "Unit 2", SpokenTick.Off, open: true);
-        narrator.Step("Left arrow closes Unit 2", SpokenChange.Opened, () => narrator.Press(app, VirtualKeyShort.LEFT), Two, "Unit 2", SpokenTick.Off, open: false);
-        narrator.Step("Down arrow, to the folder Concepts", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Concepts, "Concepts", SpokenTick.Off, open: false);
+        Key("Down arrow, to Unit 2", SpokenChange.Reached, VirtualKeyShort.DOWN, Two, "Unit 2", SpokenTick.Off, open: true);
+        Key("Left arrow closes Unit 2", SpokenChange.Opened, VirtualKeyShort.LEFT, Two, "Unit 2", SpokenTick.Off, open: false);
+        Key("Down arrow, to the folder Concepts", SpokenChange.Reached, VirtualKeyShort.DOWN, Concepts, "Concepts", SpokenTick.Off, open: false);
         Space("Space ticks the folder", Concepts, "Concepts", SpokenTick.On, 1, 1);
-        Assert.True(heardAlone > 0, "Narrator was asked at every Space, so how often it says the count by itself was not seen");
+        // One key more, so that a late second saying of the folder's count is heard too.
+        Key("Up arrow, to Unit 2, closed", SpokenChange.Reached, VirtualKeyShort.UP, Two, "Unit 2", SpokenTick.Off, open: false);
+        Assert.True(heardOnce > 0, "after no Space did Narrator say the new count without being asked, so this test heard nothing it is about");
         MenuBar.CloseDialog(app);
     }
 }

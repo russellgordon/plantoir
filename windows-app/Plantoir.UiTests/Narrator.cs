@@ -134,6 +134,9 @@ public sealed class Narrator : IDisposable
     /// <summary>When that was, by the clock the recorder writes beside each string.</summary>
     private DateTime _movedAt;
 
+    /// <summary>Where the record stood when the step before this one moved the keyboard.</summary>
+    private long _fromBefore;
+
     private DrivenApp? _app;
 
     /// <summary>The steps so far, and whether Narrator had to be asked.</summary>
@@ -226,6 +229,7 @@ public sealed class Narrator : IDisposable
         var told = new ConcurrentQueue<Telling>();
         using IDisposable? listening = isAViewOpening ? null : Listen(change, control, told);
         long start = Length();
+        _fromBefore = _from;
         FromHere(start);
         act();
         string wrong = "";
@@ -296,19 +300,41 @@ public sealed class Narrator : IDisposable
     /// <summary>
     /// The step just done made Narrator say these words no more than once. A second
     /// saying can come behind the words the step waited for, so this watches for it
-    /// (<see cref="DrivenApp.StaysSo"/>). False when Narrator was asked in this step
-    /// or the one before: then its answers are among the words, and only one string
-    /// that holds them twice is a fault.
+    /// (<see cref="DrivenApp.StaysSo"/>); one that comes later still is
+    /// <see cref="TheStepBeforeSaidNoMoreThanOnce"/>'s. True when they were heard once
+    /// and nobody asked for them. When Narrator was asked, in this step or the one
+    /// before, its answers are among the words, and only one string that holds them
+    /// twice is a fault.
     /// </summary>
     public bool SaidNoMoreThanOnce(string words)
     {
-        bool isAsked = _steps[^1].IsAsked || (_steps.Count > 1 && _steps[^2].IsAsked);
-        try { DrivenApp.StaysSo(() => SpokenWords.TimesSaid(words, SaidSince(_from), isAsked) <= 1, $"Narrator said \"{words}\" more than once"); }
+        bool isAsked = WasAskedInTheLast(2);
+        int times = 0;
+        try { DrivenApp.StaysSo(() => (times = SpokenWords.TimesSaid(words, SaidSince(_from), isAsked)) <= 1, $"Narrator said \"{words}\" more than once"); }
         catch (InvalidOperationException error)
         {
             throw new Xunit.Sdk.XunitException($"{error.Message}. Heard: {string.Join(" / ", SaidSince(_from))}");
         }
-        return !isAsked;
+        return !isAsked && times == 1;
+    }
+
+    /// <summary>
+    /// The step BEFORE the one just done made Narrator say these words no more than
+    /// once, up to now. That the next step has been heard is what was waited for, so
+    /// a late second saying is not lost. Only for words the next step has no cause to say.
+    /// </summary>
+    public void TheStepBeforeSaidNoMoreThanOnce(string words)
+    {
+        List<string> said = SaidSince(_fromBefore);
+        if (SpokenWords.TimesSaid(words, said, WasAskedInTheLast(3)) > 1)
+            throw new Xunit.Sdk.XunitException($"Narrator said \"{words}\" more than once, by the end of the next step. Heard: {string.Join(" / ", said)}");
+    }
+
+    private bool WasAskedInTheLast(int steps)
+    {
+        for (int index = Math.Max(0, _steps.Count - steps); index < _steps.Count; index++)
+            if (_steps[index].IsAsked) return true;
+        return false;
     }
 
     private static string WhatIsWrongInTheApp(AutomationElement? element, string name, SpokenTick? tick, bool? open)
