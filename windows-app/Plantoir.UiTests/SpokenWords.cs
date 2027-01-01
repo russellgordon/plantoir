@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Plantoir.UiTests;
 
 /// <summary>Whether a box is ticked, as the app has it.</summary>
@@ -29,6 +31,9 @@ public static class SpokenWords
 
     /// <summary>What Narrator says between a box's name and its state.</summary>
     private const string Box = " check box";
+
+    /// <summary>A control's place among its neighbours: "1 of 4".</summary>
+    private static readonly Regex APlace = new(@"^\d+ of \d+( |$)", RegexOptions.CultureInvariant);
 
     private static readonly (string Word, bool Open)[] OpenWords = { ("expanded", true), ("collapsed", false) };
 
@@ -72,6 +77,27 @@ public static class SpokenWords
         foreach (string words in said)
             if (EndOf(nameParts, PartsOf(words)) >= 0) return true;
         return false;
+    }
+
+    /// <summary>
+    /// The control Narrator named last, or null when it named none: the words
+    /// before a place ("Unit 1, 1 of 4"), or a box ("Unit 2 check box"). For a
+    /// failure's message, which so tells a control called by another name from
+    /// one that was never said.
+    /// </summary>
+    public static string? LastControl(IEnumerable<string> said)
+    {
+        string? last = null;
+        foreach (string words in said)
+        {
+            List<string> parts = PartsOf(words);
+            for (int index = 0; index < parts.Count; index++)
+            {
+                if (parts[index].EndsWith(Box, StringComparison.Ordinal)) last = parts[index];
+                else if (index > 0 && APlace.IsMatch(parts[index])) last = parts[index - 1];
+            }
+        }
+        return last;
     }
 
     /// <summary>The last tick state said of the control, or null when none was.</summary>

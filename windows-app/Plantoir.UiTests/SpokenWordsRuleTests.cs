@@ -82,6 +82,20 @@ public class SpokenWordsRuleTests
         Assert.Null(SpokenWords.LastTick(SpokenWords.BoxCalled("Unit 1"), Said(PartTickedOpen)));
     }
 
+    /// <summary>
+    /// A failure says which control was named in place of the one meant, and
+    /// that none was when Narrator only read the dialog (heard 2027-01-01).
+    /// </summary>
+    [Fact]
+    public void TheControlNamedLastIsToldFromADialogBeingRead()
+    {
+        const string sentence = "Tick the pages to publish. The pages they link to are published with them, as far as the next class.";
+        Assert.Null(SpokenWords.LastControl(Said(sentence, "Page", "Folder", "Date", sentence)));
+        Assert.Equal("Unit 1", SpokenWords.LastControl(Said(sentence, PartTickedOpen, sentence)));
+        Assert.Equal("Row", SpokenWords.LastControl(Said(PartTickedOpen, sentence + " list, Row, 2 of 4, off, expanded, ")));
+        Assert.Equal(SpokenWords.BoxCalled("Unit 2"), SpokenWords.LastControl(Said(OnABox, sentence)));
+    }
+
     /// <summary>The physical PC must never make a sound: a listener there changes nothing.</summary>
     [Fact]
     public void NarratorIsStartedOnlyInAVirtualMachineThatIsListening()

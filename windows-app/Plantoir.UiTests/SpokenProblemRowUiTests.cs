@@ -58,15 +58,16 @@ public class SpokenProblemRowUiTests
     {
         using var narrator = Narrator.Started(nameof(ARowsTickIsSaidWhenItIsReachedAndWhenItChanges));
         using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts" }), beforeLaunch: TwoProblems);
+        Narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
         AutomationElement? First() => Row(app, 1);
         AutomationElement? Second() => Row(app, 2);
 
         narrator.Step("Show opens the Problems tab on its first row", SpokenChange.Reached, () => app.Find("newProblemsShow", "Show").AsButton().Invoke(),
                       First, SpokenName(1), SpokenTick.On);
-        narrator.Step("Space unticks the row", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.Off);
-        narrator.Step("Down arrow, to the second row", SpokenChange.Reached, () => Narrator.Press(app, VirtualKeyShort.DOWN), Second, SpokenName(2), SpokenTick.On);
-        narrator.Step("Up arrow, back to the unticked row", SpokenChange.Reached, () => Narrator.Press(app, VirtualKeyShort.UP), First, SpokenName(1), SpokenTick.Off);
-        narrator.Step("Space ticks the row again", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.On);
+        narrator.Step("Space unticks the row", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.Off);
+        narrator.Step("Down arrow, to the second row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Second, SpokenName(2), SpokenTick.On);
+        narrator.Step("Up arrow, back to the unticked row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.UP), First, SpokenName(1), SpokenTick.Off);
+        narrator.Step("Space ticks the row again", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.On);
     }
 }

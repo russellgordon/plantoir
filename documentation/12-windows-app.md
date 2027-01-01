@@ -3599,7 +3599,10 @@ ends of every window run. What Narrator SAYS is tested too (#1217): a
 a Parallels virtual machine where a listener with administrator rights is
 running. No code checks that its sound is cut: `winvm.sh wake` cuts it, and
 whoever starts the listener looks first. The listener is needed since Windows
-closes Narrator's Speech recap window to an ordinary program. A run that skips
+closes Narrator's Speech recap window to an ordinary program. It also keeps
+Narrator's own windows out of the front. Such a test goes into a dialog by a real
+key, and only once Narrator has said where the dialog put the keyboard: a control
+given the keyboard by code while Narrator reads a dialog out was sometimes never said. A run that skips
 these tests has tested nothing of them.
 The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the
