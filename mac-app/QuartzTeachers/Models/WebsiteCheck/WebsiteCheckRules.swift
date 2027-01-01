@@ -31,16 +31,18 @@ nonisolated enum WebsiteCheckRules {
     static let drawingClockMilliseconds: Int = 16
     static let secondsBeforeAskingForFiles: Int = 5
     static let secondsBetweenAsksForTheNewVersion: Int = 3
+    static let secondsGitHubMayShowTheOldVersion: Int = 600
     static let secondsAPageGivesUpAfter: Int = 50
     static let triesBeforeAProblem: Int = 2
 
     /// `websiteCheck.pages.holds`.
     static let holds: [String] = [
         "class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video",
+        "pl-model-open", "pl-music-play",
     ]
 
     /// The destinations that are a website to open.
-    static let destinations: [String] = ["netlify", "cloudflare_pages"]
+    static let destinations: [String] = ["netlify", "cloudflare_pages", "github_pages"]
 
     // MARK: - Functions: when and what
 
@@ -81,6 +83,10 @@ nonisolated enum WebsiteCheckRules {
         if host.isEmpty && destination == "cloudflare_pages" {
             host = tidied(record["subdomain"] as? String ?? "")
         }
+        if host.isEmpty && destination == "github_pages" {
+            // The repository comes after a slash: the website is a folder.
+            host = tidied(record["address"] as? String ?? "")
+        }
         if host.isEmpty {
             return nil
         }
@@ -116,23 +122,65 @@ nonisolated enum WebsiteCheckRules {
 
     // MARK: - Functions: the version just deployed
 
+    /// `websiteCheck.newVersion.asks`: whether each page is compared with the
+    /// built one before it is judged. GitHub may show a page's old version for
+    /// ten minutes after the new one is up (`servedAt` of the deploy's record),
+    /// whatever began the check; a deploy that never saw it up is compared too.
+    static func asksForTheNewVersion(why: WebsiteCheckReason, deploy: String, servedAt: String?, now: Date) -> Bool {
+        if why == .deploy {
+            return true
+        }
+        if !deploy.hasSuffix("-" + UndoWebsite.recordWord(forDestinationType: "github_pages")) {
+            return false
+        }
+        guard let servedAt, let servedMoment = moment(from: servedAt) else {
+            return true
+        }
+        return now.timeIntervalSince(servedMoment) < Double(secondsGitHubMayShowTheOldVersion)
+    }
+
+    /// A moment as `deploy.py` writes it, `yyyyMMddTHHmmssZ`.
+    private static func moment(from text: String) -> Date? {
+        let formatter: DateFormatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        return formatter.date(from: text)
+    }
+
+    /// The folder of its host a website is served from, `/name`, or empty when
+    /// it has the whole address.
+    static func folder(of website: URL) -> String {
+        return website.path == "/" ? "" : website.path
+    }
+
     /// `websiteCheck.newVersion`: whether the page the website serves is the
-    /// one that was built, by its article without the links' addresses.
-    static func isTheSameVersion(built: String, served: String) -> Bool {
-        guard let builtArticle = article(of: built), let servedArticle = article(of: served) else {
+    /// one that was built, by its article without the links' addresses. What a
+    /// deploy to GitHub Pages put in front of a picture's own address, the
+    /// website's `folder`, is taken off first.
+    static func isTheSameVersion(built: String, served: String, folder: String) -> Bool {
+        guard let builtArticle = article(of: built, folder: folder),
+              let servedArticle = article(of: served, folder: folder) else {
             return false
         }
         return builtArticle == servedArticle
     }
 
-    private static func article(of html: String) -> String? {
+    private static func article(of html: String, folder: String) -> String? {
         guard let start = html.range(of: "<article"),
               let end = html.range(of: "</article>", options: .backwards),
               start.lowerBound < end.lowerBound else {
             return nil
         }
-        return html[start.lowerBound..<end.upperBound].replacingOccurrences(
+        let withoutLinks: String = html[start.lowerBound..<end.upperBound].replacingOccurrences(
             of: " href=(\"[^\"]*\"|'[^']*')", with: "", options: .regularExpression
+        )
+        if folder.isEmpty {
+            return withoutLinks
+        }
+        return withoutLinks.replacingOccurrences(
+            of: "(\\s(?:src|poster|data)=[\"']?)" + NSRegularExpression.escapedPattern(for: folder) + "/",
+            with: "$1/", options: .regularExpression
         )
     }
 
@@ -306,7 +354,7 @@ nonisolated enum WebsiteCheckRules {
                 rows.append([
                     "id": id, "kind": words.kind, "page": page.place, "reason": item.reason, "item": words.item,
                     "sentence": words.sentence, "detail": words.detail, "fixable": false,
-                    "prompt": promptLine(words.itemWithThePlace), "from": "check",
+                    "prompt": promptLine(words.handedOn), "from": "check",
                     "firstSeen": firstSeen[id] ?? checkedAt, "lastSeen": checkedAt, "carried": false,
                 ])
             }
@@ -417,7 +465,7 @@ nonisolated struct WebsiteCheckItem: Codable, Equatable, Sendable {
     let kind: String
     let number: Int
     /// ok, broken, wait, ask (a video: its host is asked) or notSaid (the
-    /// host's answer does not settle it).
+    /// host's answer does not settle it, or this Mac cannot draw a 3D model).
     var state: String
     var reason: String = ""
     var language: String? = nil

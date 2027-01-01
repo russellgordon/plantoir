@@ -254,8 +254,13 @@ final class UndoDeployWebHostTests: XCTestCase {
         [[ "$dest" == "cloudflare" ]] && dest=cloudflare_pages
         [[ "$dest" == "github" ]] && dest=github_pages
         leg="\(root.path)/leg-$dest"
+        case "$dest" in
+          cloudflare_pages) word="\(UndoWebsite.recordWord(forDestinationType: "cloudflare_pages"))" ;;
+          github_pages) word="\(UndoWebsite.recordWord(forDestinationType: "github_pages"))" ;;
+          *) word="$dest" ;;
+        esac
         mkdir -p "\(fragmentFolder.path)"
-        echo '{"pages":["index"]}' > "\(fragmentFolder.path)/20261217T010000Z-$dest.json"
+        echo '{"pages":["index"]}' > "\(fragmentFolder.path)/20261217T010000Z-$word.json"
         if [[ -f "$leg.line" ]]; then cat "$leg.line"; echo; fi
         exit 0
         """
@@ -512,8 +517,10 @@ final class UndoDeployWebHostTests: XCTestCase {
         try await choose(.backward)
         XCTAssertEqual(host.everyCall().first, "live cloudflare_pages ics3u-s1")
         XCTAssertEqual(host.rollBacks(), ["makeLive cloudflare_pages ics3u-s1 cf-old"])
+        // The record's name is the one a deploy writes (`publishedPagesRecord.recordNames`).
+        let word: String = UndoWebsite.recordWord(forDestinationType: "cloudflare_pages")
         XCTAssertFalse(FileManager.default.fileExists(
-            atPath: fragmentFolder.appendingPathComponent("20261217T010000Z-cloudflare_pages.json").path
+            atPath: fragmentFolder.appendingPathComponent("20261217T010000Z-\(word).json").path
         ))
         XCTAssertEqual(said, [])
     }

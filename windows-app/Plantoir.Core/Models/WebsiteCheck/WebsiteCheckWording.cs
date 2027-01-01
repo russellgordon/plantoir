@@ -14,12 +14,13 @@ namespace Plantoir.Core.Models;
 public static class WebsiteCheckWording
 {
     /// <summary>A Problems row's words, as templates.</summary>
-    public sealed record RowTemplate(string Kind, string Item, string Sentence, string Detail);
+    /// <param name="Prompt">What an outside assistant is handed, for a row whose item names neither the thing nor its page; null hands on the item.</param>
+    public sealed record RowTemplate(string Kind, string Item, string Sentence, string Detail, string? Prompt = null);
 
     /// <summary>The same, filled in for one row.</summary>
     /// <param name="Item">What the row says, the section's front page by its name.</param>
-    /// <param name="ItemWithThePlace">The same with every page by its place, for an outside assistant.</param>
-    public sealed record RowWords(string Kind, string Item, string ItemWithThePlace, string Sentence, string Detail);
+    /// <param name="HandedOn">What an outside assistant is handed: every page by its place.</param>
+    public sealed record RowWords(string Kind, string Item, string HandedOn, string Sentence, string Detail);
 
     // ---- Words ------------------------------------------------------------------------
 
@@ -87,6 +88,16 @@ public static class WebsiteCheckWording
             "“{page}”: the {host} video did not load.",
             "A {host} video on “{page}” in {course} Section {section} did not load.",
             "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."),
+        ["model"] = new("modelNotOpenOnTheWebsite",
+            "Did not open on the website",
+            "A 3D model did not open on the website.",
+            "{page}, model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
+            "{page}, model {number}: A 3D model did not open on the website."),
+        ["tune"] = new("tuneNotPlayedOnTheWebsite",
+            "Did not play on the website",
+            "A tune did not play on the website.",
+            "{page}, tune {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\nOpen the page on the website. If the tune does not play there either, deploy the section again.",
+            "{page}, tune {number}: A tune did not play on the website."),
     };
 
     // ---- Functions ----------------------------------------------------------------------
@@ -115,11 +126,12 @@ public static class WebsiteCheckWording
         // The section's own front page by its name, without quotation marks (sectionProblems.theFrontPage).
         string pageNamed = page == $"section{Number(section)}/index" ? SaveThatStopped.FrontPage : $"“{page}”";
         string Filled(string words, string named) => Fill(words.Replace("“{page}”", "{pageNamed}"),
-            ("pageNamed", named), ("number", Number(item.Number)), ("line", Number(item.Line ?? 0)), ("course", courseShown),
+            ("pageNamed", named), ("page", page), ("number", Number(item.Number)), ("line", Number(item.Line ?? 0)), ("course", courseShown),
             ("section", Number(section)), ("language", LanguageNames.GetValueOrDefault(item.Language ?? "", "")),
             ("host", HostNames.GetValueOrDefault(item.Host ?? "", "")), ("text", item.Text ?? ""));
-        return new RowWords(template.Kind, Filled(template.Item, pageNamed), Filled(template.Item, $"“{page}”"),
-                            Filled(template.Sentence, pageNamed), template.Detail);
+        return new RowWords(template.Kind, Filled(template.Item, pageNamed), Filled(template.Prompt ?? template.Item, $"“{page}”"),
+                            Filled(template.Sentence, pageNamed),
+                            Filled(pageNamed == SaveThatStopped.FrontPage ? template.Detail.Replace("{page}", pageNamed) : template.Detail, pageNamed));
     }
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);

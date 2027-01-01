@@ -52270,7 +52270,9 @@
       {"kind": "mathematicsNotShownOnTheWebsite", "label": "Mathematics", "scope": "page", "from": "check", "identity": ["page"], "page": "page"},
       {"kind": "pictureMissingOnTheWebsite", "label": "Picture", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
       {"kind": "videoNotLoadedOnTheWebsite", "label": "Video", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
-      {"kind": "circuitsNotReady", "label": "Circuit", "scope": "page", "from": "build", "facts": "circuit_problems", "identity": ["page", "key"], "page": "page", "item": "circuits"}
+      {"kind": "circuitsNotReady", "label": "Circuit", "scope": "page", "from": "build", "facts": "circuit_problems", "identity": ["page", "key"], "page": "page", "item": "circuits"},
+      {"kind": "modelNotOpenOnTheWebsite", "label": "3D model", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"},
+      {"kind": "tuneNotPlayedOnTheWebsite", "label": "Music", "scope": "page", "from": "check", "identity": ["page", "number"], "page": "page"}
     ],
     "theFrontPage": {
       "rule": "Russell, 2026-12-27, ruling 274.5: in the table, for every kind, the section's own front page is undo.savesOfSeveralPages.wording.frontPage (ruling 221.6), without quotation marks. It is the page whose place is section<N>/index, N being the record's own section; an index inside another folder keeps its place. The apps say it in the Page column (`cases`: what the column shows for a row's `page` in a record of `section`). section_problems.py writes it in `item`, which the Problem column shows (rowCases). Only what is SHOWN changes: a row's `id`, `page` and `prompt` keep the place, which the identity, rowState and an outside assistant need, and its `sentence` and `detail` stay as the kind's own maker words them.",
@@ -52413,11 +52415,11 @@
     "note": "GitHub #1233 (rulings 294 and 296, page thirty-eight). Plantoir opens the pages of a DEPLOYED class website that hold something that runs, out of the teacher's sight, and says which of them do not work. Built on a measurement (296.8): 1,535 checks of healthy pages, none called broken. That is the bar: a check that is wrong once teaches a teacher to ignore it, so whatever is not certain is `unknown`, never `broken`.",
     "appliesOn": ["mac", "windows"],
     "when": {
-      "byItself": "After a deploy that put the website on Netlify or Cloudflare Pages, as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
-      "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify or Cloudflare Pages (no fragment for either), while its deploy is running, or while a check of it is running.",
+      "byItself": "After a deploy that put the website on Netlify, Cloudflare Pages or GitHub Pages (318.5), as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
+      "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify, Cloudflare Pages or GitHub Pages (no fragment for any of them), while its deploy is running, or while a check of it is running.",
       "stops": "Cancel stops only the check. A new deploy of the section stops it, and so does quitting. A check that was stopped writes nothing: the Problems tab keeps what the last whole check found.",
       "owed": {
-        "howToRunACase": "`newestDeploy` is the name of the section's newest fragment for netlify or cloudflare_pages, without .json (null: none); `lastChecked` the `deploy` of its .website-check.json (null: no such file).",
+        "howToRunACase": "`newestDeploy` is the name of the section's newest fragment for a website (netlify, cloudflare or github: file-formats.json -> publishedPagesRecord.recordNames), without .json (null: none); `lastChecked` the `deploy` of its .website-check.json (null: no such file).",
         "cases": [
           {"name": "checked since the last deploy", "newestDeploy": "20261228T140000Z-netlify", "lastChecked": "20261228T140000Z-netlify", "owed": false},
           {
@@ -52438,7 +52440,7 @@
       }
     },
     "website": {
-      "rule": "The destination of the newest fragment. Its address: the teacher's own domain for that destination (customDomainReading); else, for Netlify, `ssl_url` or `url` of .netlify_sites/section<N>.json; for Cloudflare Pages, `subdomain` of .cloudflare_sites/section<N>.json. Always https. No address is no website to check.",
+      "rule": "The destination of the newest fragment, read from its name by file-formats.json -> publishedPagesRecord.recordNames. Its address: the teacher's own domain for that destination (customDomainReading); else, for Netlify, `ssl_url` or `url` of .netlify_sites/section<N>.json; for Cloudflare Pages, `subdomain` of .cloudflare_sites/section<N>.json; for GitHub Pages, `address` of .github_sites/section<N>.json, which has the repository after a slash and takes no domain of the teacher's own. Always https. No address is no website to check.",
       "cases": [
         {
           "name": "Netlify",
@@ -52461,6 +52463,7 @@
           "record": {"name": "ics3u-s1", "subdomain": "ics3u-s1.pages.dev"},
           "address": "https://ics3u-s1.pages.dev/"
         },
+        {"name": "GitHub Pages: the website is a folder of its host", "destination": "github_pages", "ownDomain": "", "record": {"name": "ics3u-s1-2026-quillfeather", "owner": "quill", "id": 1, "address": "quill.github.io/ics3u-s1-2026-quillfeather"}, "address": "https://quill.github.io/ics3u-s1-2026-quillfeather/"},
         {
           "name": "the teacher's own domain",
           "destination": "cloudflare_pages",
@@ -52473,13 +52476,16 @@
     },
     "pages": {
       "rule": "Only pages with something that runs are opened: each `places` entry of the newest fragment whose built page (public/<slug>.html, the slug from .page-sources.json) holds one of `holds`. Mathematics and pictures are judged on a page that is opened, and never cause a page to be opened. In the order of their places.",
-      "holds": ["class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video"],
-      "holdsWhy": "Looked for as plain text in the built page's <body>. Every page of a site names its scripts in its head, never these classes. A page that holds one of them only as words costs one page opened, and nothing else: what is on the page is decided by judge().",
+      "holds": ["class=\"mermaid", "pl-plot", "pl-geogebra", "pl-phet", "plantoir-quiz", "plantoir-runner", "plantoir-video", "pl-model-open", "pl-music-play"],
+      "holdsWhy": "A 3D model and a tune by the button that opens or plays it, so a tune the teacher gave no Play (a drawing) opens no page. Looked for as plain text in the built page's <body>. Every page of a site names its scripts in its head, never these classes. A page that holds one of them only as words costs one page opened, and nothing else: what is on the page is decided by judge().",
       "cases": [
         {"name": "a diagram", "html": "<body><pre><code class=\"mermaid\">graph TD</code></pre></body>", "opened": true},
         {"name": "a sketch", "html": "<body><figure class=\"pl-figure pl-geogebra\"></figure></body>", "opened": true},
         {"name": "a video", "html": "<body><iframe class=\"external-embed plantoir-video vimeo\"></iframe></body>", "opened": true},
         {"name": "words, mathematics and a picture", "html": "<body><p>Area</p><span class=\"katex\">A</span><img src=\"a.png\"></body>", "opened": false},
+        {"name": "a 3D model", "html": "<body><figure class=\"pl-figure pl-model\"><button type=\"button\" class=\"pl-model-open\">Open the model</button></figure></body>", "opened": true},
+        {"name": "a tune with Play", "html": "<body><figure class=\"pl-figure pl-music\"><button type=\"button\" class=\"pl-music-play\">Play</button></figure></body>", "opened": true},
+        {"name": "a tune without Play", "html": "<body><figure class=\"pl-figure pl-music\"><div class=\"pl-music-drawing\"></div></figure></body>", "opened": false},
         {"name": "a class named in the head only", "html": "<head><style>.pl-geogebra{}</style></head><body><p>Area</p></body>", "opened": false}
       ]
     },
@@ -52492,13 +52498,26 @@
       "drawingClockMilliseconds": 16,
       "secondsBeforeAskingForFiles": 5,
       "secondsBetweenAsksForTheNewVersion": 3,
+      "secondsGitHubMayShowTheOldVersion": 600,
       "secondsAPageGivesUpAfter": 50,
       "secondsAPageGivesUpAfterWhy": "The site's own page says a sketch or a simulation could not be opened after 60 s, which on a slow line is not the website's fault. Said within 50 s of the press it is a refusal; later it is only time running out.",
       "triesBeforeAProblem": 2,
       "triesWhy": "A page with something broken is opened a second time, after the others and with nothing kept from the first, and only what is broken BOTH times is a problem: a new upload can be slow to arrive (page thirty-eight: Plantoir tries it again before it says anything)."
     },
     "newVersion": {
-      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's.",
+      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. A deploy to GitHub Pages, where the website is a folder of its host, adds /<repository> to a `src`, `poster` or `data` typed from the top of the website as well, so that folder is taken off those before the two are compared. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's. But GitHub may show the old version of a page for up to limits.secondsGitHubMayShowTheOldVersion (318.5), counted from when the deploy saw the website give visitors the new version (the fragment's `servedAt`), since the old one can be kept by a visitor until that moment. So every check that begins within that time asks, whatever began it, and so does one of a deploy that never saw it (`asks.cases`): a page whose build has changed since then could not be checked either, and is never called broken.",
+      "asks": {
+        "howToRunACase": "`why` is what began the check, `deploy` the name of the section's newest fragment, `servedAt` that fragment's (null: it has none), `now` the time the check begins; all in UTC. The time in the name is when the files had been sent, which for GitHub Pages is before anyone is given them.",
+        "cases": [
+          {"name": "a deploy began it, whatever the service", "why": "deploy", "deploy": "20261228T140000Z-netlify", "servedAt": null, "now": "20261228T150000Z", "asks": true},
+          {"name": "the menu, three minutes after GitHub Pages had the new version up", "why": "command", "deploy": "20261228T140000Z-github", "servedAt": "20261228T140050Z", "now": "20261228T140350Z", "asks": true},
+          {"name": "the menu, ten minutes after the files were sent and nine after the new version was up", "why": "command", "deploy": "20261228T140000Z-github", "servedAt": "20261228T140058Z", "now": "20261228T141030Z", "asks": true},
+          {"name": "a slow deploy to GitHub Pages: up only after eleven minutes", "why": "owed", "deploy": "20261228T140000Z-github", "servedAt": "20261228T141100Z", "now": "20261228T141500Z", "asks": true},
+          {"name": "the menu, ten minutes after the new version was up", "why": "command", "deploy": "20261228T140000Z-github", "servedAt": "20261228T140050Z", "now": "20261228T141050Z", "asks": false},
+          {"name": "a deploy to GitHub Pages that never saw the new version", "why": "command", "deploy": "20261228T140000Z-github", "servedAt": null, "now": "20261229T140000Z", "asks": true},
+          {"name": "the menu, three minutes after a deploy to Cloudflare Pages", "why": "command", "deploy": "20261228T140000Z-cloudflare", "servedAt": null, "now": "20261228T140300Z", "asks": false}
+        ]
+      },
       "cases": [
         {
           "name": "the new version",
@@ -52512,11 +52531,13 @@
           "served": "<article><figure data-geogebra='Cirle(A, 3)'></figure></article>",
           "same": false
         },
+        {"name": "a website in a folder of its host: GitHub's deploy moved a poster typed from the top", "website": "https://quill.github.io/ics3u-s1/", "built": "<article><video poster=\"/Media/start.png\"></video><img src=\"../Media/a.png\"></article>", "served": "<article><video poster=\"/ics3u-s1/Media/start.png\"></video><img src=\"../Media/a.png\"></article>", "same": true},
+        {"name": "the same, and the old version's picture", "website": "https://quill.github.io/ics3u-s1/", "built": "<article><video poster=\"/Media/new.png\"></video></article>", "served": "<article><video poster=\"/ics3u-s1/Media/start.png\"></video></article>", "same": false},
         {"name": "another page in its place", "built": "<article><p>y = 2x</p></article>", "served": "<body>Sign in</body>", "same": false}
       ]
     },
     "outOfSight": {
-      "rule": "Each page is opened in a web view that is in no window: nothing appears on the screen, in the window list or to a screen reader, no sound is played (every sound and video of the web view is held still before the page is opened) and nothing is kept on disk. It is not an invisible control: there is nothing to press and nothing to reach.",
+      "rule": "Each page is opened in a web view that is in no window: nothing appears on the screen, in the window list or to a screen reader, no sound is played (every sound and video of the web view is held still before the page is opened, and a tune is played where no speaker can hear it: judged.tune) and nothing is kept on disk. It is not an invisible control: there is nothing to press and nothing to reach.",
       "drawingClock": "Out of sight a page's drawing clock stops, and a PhET simulation then never finishes loading. website-check/drawing-clock.js goes in at each document's start, in every frame, and the app calls window.plantoirFrame() every limits.drawingClockMilliseconds."
     },
     "code": {
@@ -52524,7 +52545,7 @@
       "judgements": "judgements.js: window.plantoirWebsiteCheck.judge() answers a JSON text and may be called again and again. The one source of every judgement of a page, for both apps and for browser-checks/rendered_features.mjs, which calls diagramsDrawn() and simulationStarted() from this same file.",
       "drawingClock": "drawing-clock.js, at each document's start, every frame.",
       "videoPlayer": "video-player.js, run INSIDE the player's own frame, only for the second opinion.",
-      "answer": "{ready, leftOut, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `leftOut` counts what is on the page and is not judged because the BUILD could not make it ready and has listed it itself (a Swift program, a self-check question). `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask). Fields that do not apply are absent."
+      "answer": "{ready, leftOut, items: [{kind, number, state, reason, language, line, text, host, address}]}. `ready` is false until the page has loaded. `kind` is one of `judged`; `number` counts that kind from 1 down the page; `leftOut` counts what is on the page and is not judged because the BUILD could not make it ready and has listed it itself (a Swift program, a self-check question). `state` is ok | broken | wait | ask (a video: the app asks its host, and then calls it ok, broken, notSaid or, with no answer, leaves it ask) | notSaid (a 3D model this computer cannot draw). Fields that do not apply are absent."
     },
     "judged": {
       "sketch": "A GeoGebra sketch. Its button is pressed. ok: it is open, every line has been tried and none refused, and something is drawn on it. broken: the page says it could not be opened (secondsAPageGivesUpAfter). A line GeoGebra refused is an item of its own, sketchLine, with its line and the words the teacher typed there.",
@@ -52535,7 +52556,9 @@
       "question": "A self-check question. One the build could not make ready (data-quiz-kind notReady) is left out: the build has listed it (quizzesNotReady) and it never gets a Check button. Something is chosen or typed, Check is pressed, and ok is that the page answers in words. broken: the question does not know its own answer, or the site's script is not on the website. Nothing a student did is touched.",
       "code": "Python or Swift, one item for each language on the page. A Swift program the build could not prepare (no data-runner-wasm) is left out: the build has listed it (swiftCouldNotBePrepared), and the other programs on the page run without it. Run is NEVER pressed (296.5). ok: the site's own worker says it is ready, and for Swift each compiled program can also be fetched and prepared. broken: a file of the engine is not on the website, or the worker stops.",
       "mathematics": "One item for the page. ok: no formula is KaTeX's own error. broken: one is.",
-      "picture": "A picture kept on the class website, the ones on a sketch's or a simulation's own card left out, so a number counts the teacher's pictures. ok: its file is there. broken: the website answers that it is not. A picture from another website is not judged (253.3).",
+      "model": "A 3D model (#691, ruling 318.6). Its button is pressed, one model at a time. ok: it has been drawn and the buttons that turn it are there. broken: the page says it could not be opened (secondsAPageGivesUpAfter), and the website has answered for every file it needs; or one of those files is not on the website. The page says the same of a connection that dropped, so while a file has no answer, or an answer that settles nothing, the model is still awaited; and when every file is there its button is pressed once more, and only a second refusal is broken. notSaid: the page says that this browser cannot show 3D models, which it says only once the viewer and the model have arrived: it is the computer's doing, not the website's.",
+      "tune": "A tune with Play (#679, ruling 318.6). Play is pressed, one tune at a time. ok: the page plays it, which it does once its engine has loaded and every sound it needs has come and been read. broken: as for a model, its files being the engine and each sound the page asked for; but a sound that did not come when the page asked is never played by a second press (the player keeps the failed answer), so unless the website says that sound is gone the tune is still awaited. A tune the teacher gave no Play is left out and still counted, so a number is the tune's place on the page. NEVER HEARD: before the first press judge() gives the page an audio context that works sound out and has no speaker (an OfflineAudioContext), so nothing can sound on either computer, and a computer with no speaker plays it too.",
+      "picture": "A picture kept on the class website, the ones on a sketch's, a simulation's, a circuit's or a 3D model's own card left out, so a number counts the teacher's pictures. ok: its file is there. broken: the website answers that it is not. A picture from another website is not judged (253.3).",
       "video": "A YouTube or Vimeo video (296.6): see `videos`. Any other frame from another website is not judged (253.3)."
     },
     "outcomes": {
@@ -52678,7 +52701,7 @@
       ]
     },
     "rows": {
-      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt. Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), for the Problems tab's next drawing (#1235): no app shows them yet. `detail` is the likely cause and what to do, one after the other. `name` is wording in the page's style, shown to Russell with #1235's words.",
+      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt; a row with a `prompt` of its own has it made from that, because its `item` is the few words of ruling 318.6, which name neither the thing nor its page (the table's other columns do). Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), for the Problems tab's next drawing (#1235): no app shows them yet. `detail` is the likely cause and what to do, one after the other; a row with a `prompt` of its own, whose `item` names no place, has the place first, each a paragraph to itself, as ruling 318.6 sets them under the bold line. `name` is wording in the page's style, shown to Russell with #1235's words; the 3D model's and the tune's rows are his already, word for word (318.6).",
       "sketchNotOpenOnTheWebsite": {
         "judged": "sketch",
         "item": "“{page}”, sketch {number}: it did not open on the website.",
@@ -52787,6 +52810,30 @@
         "whatWentWrong": "A {host} video did not load.",
         "likelyCause": "The video’s owner may have removed it.",
         "whatToDo": "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
+      },
+      "modelNotOpenOnTheWebsite": {
+        "judged": "model",
+        "item": "Did not open on the website",
+        "sentence": "A 3D model did not open on the website.",
+        "detail": "{page}, model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
+        "prompt": "{page}, model {number}: A 3D model did not open on the website.",
+        "name": "Did not open on the website",
+        "place": "{page}, model {number}",
+        "whatWentWrong": "A 3D model did not open on the website.",
+        "likelyCause": "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.",
+        "whatToDo": "Open the page on the website. If the model does not open there either, deploy the section again."
+      },
+      "tuneNotPlayedOnTheWebsite": {
+        "judged": "tune",
+        "item": "Did not play on the website",
+        "sentence": "A tune did not play on the website.",
+        "detail": "{page}, tune {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to play the tune.\n\nOpen the page on the website. If the tune does not play there either, deploy the section again.",
+        "prompt": "{page}, tune {number}: A tune did not play on the website.",
+        "name": "Did not play on the website",
+        "place": "{page}, tune {number}",
+        "whatWentWrong": "A tune did not play on the website.",
+        "likelyCause": "Part of the page may not have arrived. Until it is fixed, students may not be able to play the tune.",
+        "whatToDo": "Open the page on the website. If the tune does not play there either, deploy the section again."
       }
     },
     "trail": "One 'website checked' line for each check that finished, was cancelled or could not reach the website: counts and kinds, never a page or an address."

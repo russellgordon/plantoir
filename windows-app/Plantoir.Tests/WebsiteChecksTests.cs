@@ -52,6 +52,38 @@ public sealed class WebsiteChecksTests : IDisposable
         Assert.Null(Run(2).Website);
     });
 
+    /// <summary>
+    /// A section deployed to one service only has a website to check, whichever
+    /// it is (ruling 318.5), so Check Website is not greyed for it. Each record
+    /// has the name a deploy writes (<c>publishedPagesRecord.recordNames</c>,
+    /// which <c>scripts/test_published_page_names.py</c> holds to the writer itself).
+    /// </summary>
+    [Theory]
+    [InlineData("netlify", """{"ssl_url": "https://mpm2d-s1.website.invalid"}""", "https://mpm2d-s1.website.invalid/")]
+    [InlineData("cloudflare_pages", """{"name": "mpm2d-s1", "subdomain": "mpm2d-s1.website.invalid"}""", "https://mpm2d-s1.website.invalid/")]
+    [InlineData("github_pages", """{"name": "mpm2d-s1", "owner": "quill", "id": 1, "address": "website.invalid/mpm2d-s1"}""", "https://website.invalid/mpm2d-s1/")]
+    public Task ASectionOnOneServiceHasAWebsiteToCheck(string destination, string record, string address) => OnTheWindowsThread(async () =>
+    {
+        Directory.Delete(Path.Combine(_made.CourseFolder, ".netlify_sites"), true);
+        WebsiteCheckCourse.Write(Path.Combine(_made.CourseFolder, DeployCommand.MarkerFolderName(destination), "section1.json"), record);
+        string name = "20261228T140000Z-" + RecordNames[destination];
+        _made.Deployed(name, 1, "Rocks");
+        await _checks.StartTheOwedAsync(_made.Folder, new[] { _made.Course });
+        Assert.Equal(new WebsiteCheckPlan.Website(name, new Uri(address)), Run().Website);
+    });
+
+    /// <summary>The word each destination has in a record's name, one for both apps and <c>deploy.py</c>.</summary>
+    [Fact]
+    public void TheRecordsNamesAreTheContracts()
+    {
+        Assert.Equal(4, RecordNames.Count);
+        foreach (var (destination, name) in RecordNames) Assert.Equal(name, Plantoir.Core.Undo.UndoWebsite.DestinationFor(destination));
+    }
+
+    private static Dictionary<string, string> RecordNames =>
+        ContractLoader.LoadJson("file-formats.json")["publishedPagesRecord"]!["recordNames"]!.AsObject()
+            .Where(pair => pair.Key != "note").ToDictionary(pair => pair.Key, pair => pair.Value!.ToString());
+
     [Fact]
     public Task ADeployThatReachedAWebsiteIsCheckedOnce() => OnTheWindowsThread(async () =>
     {

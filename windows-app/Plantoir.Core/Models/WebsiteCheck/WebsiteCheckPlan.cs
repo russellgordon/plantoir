@@ -13,7 +13,8 @@ public static class WebsiteCheckPlan
     /// <summary>A page to open.</summary>
     /// <param name="Place">Its place in the course folder, without <c>.md</c>.</param>
     /// <param name="Built">The page as it was built; null when nothing has to be compared.</param>
-    public sealed record Page(string Place, Uri Address, string? Built = null);
+    /// <param name="Folder">The folder of its host the website is served from, <c>/name</c>, or empty: GitHub Pages serves each website from one.</param>
+    public sealed record Page(string Place, Uri Address, string? Built = null, string Folder = "");
 
     /// <summary>The website a section was last deployed to.</summary>
     /// <param name="Deploy">The newest fragment's name, without <c>.json</c>.</param>
@@ -35,7 +36,8 @@ public static class WebsiteCheckPlan
             {
                 if (file.StartsWith('.') || !file.EndsWith(".json", StringComparison.Ordinal)) continue;
                 string name = file[..^".json".Length];
-                if (WebsiteCheckRules.Destinations.FirstOrDefault(one => name.EndsWith("-" + one, StringComparison.Ordinal)) is { } destination)
+                // The record has a word of its own for each destination.
+                if (WebsiteCheckRules.Destinations.FirstOrDefault(one => name.EndsWith("-" + Plantoir.Core.Undo.UndoWebsite.DestinationFor(one), StringComparison.Ordinal)) is { } destination)
                     return (name, destination);
             }
         }
@@ -51,7 +53,7 @@ public static class WebsiteCheckPlan
     public static Website? WebsiteOf(string courseFolder, int section, Func<string, string> ownDomain)
     {
         if (NewestDeploy(courseFolder, section) is not { } newest) return null;
-        string records = newest.Destination == "cloudflare_pages" ? ".cloudflare_sites" : ".netlify_sites";
+        string records = DeployCommand.MarkerFolderName(newest.Destination);
         var record = ObjectAt(Path.Combine(courseFolder, records, $"section{section}.json"));
         return WebsiteCheckRules.Address(newest.Destination, ownDomain(newest.Destination), record) is { } address
             ? new Website(newest.Name, address) : null;
@@ -63,11 +65,12 @@ public static class WebsiteCheckPlan
     /// every built page, so never on the interface thread.
     /// </summary>
     /// <param name="sectionOutput">The section's built output, which holds <c>public</c> and the list of its pages' sources.</param>
-    /// <param name="isJustDeployed">The built page goes with each, to be compared.</param>
+    /// <param name="why">What began the check, at <paramref name="now"/>: while the host may still show the version before, the built page goes with each, to be compared (<c>websiteCheck.newVersion.asks</c>).</param>
     public static IReadOnlyList<Page> Pages(string courseFolder, int section, string sectionOutput, Website website,
-                                            bool isJustDeployed, CancellationToken stop)
+                                            WebsiteCheckReason why, DateTimeOffset now, CancellationToken stop)
     {
         var fragment = ObjectAt(Path.Combine(FragmentFolder(courseFolder, section), website.Deploy + ".json"));
+        bool isCompared = WebsiteCheckRules.AsksForTheNewVersion(why, website.Deploy, SectionProblemsRecord.Text(fragment?["servedAt"]), now);
         var slugs = new Dictionary<string, string>(StringComparer.Ordinal);
         if (ObjectAt(Path.Combine(sectionOutput, PreviewedPageSource.ListFileName))?["pages"] is JsonObject sources)
             foreach (var (slug, entry) in sources)
@@ -81,7 +84,7 @@ public static class WebsiteCheckPlan
             if (!slugs.TryGetValue(place, out string? slug)) continue;
             if (TextAt(Path.Combine(sectionOutput, "public", slug.Replace('/', Path.DirectorySeparatorChar) + ".html")) is not { } html) continue;
             if (WebsiteCheckRules.IsOpened(html))
-                pages.Add(new Page(place, WebsiteCheckRules.PageAddress(slug, website.Address), isJustDeployed ? html : null));
+                pages.Add(new Page(place, WebsiteCheckRules.PageAddress(slug, website.Address), isCompared ? html : null, WebsiteCheckRules.FolderOf(website.Address)));
         }
         return pages;
     }

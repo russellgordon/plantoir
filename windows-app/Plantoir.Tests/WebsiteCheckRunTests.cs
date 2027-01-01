@@ -109,6 +109,21 @@ public sealed class WebsiteCheckRunTests
         Assert.True(website.Asked > 1, "it was asked for once and not again");
     }
 
+    /// <summary>Nor when the teacher asks for the check, in the ten minutes after a deploy to GitHub Pages (ruling 318.5): the page could not be checked.</summary>
+    [Fact]
+    public async Task TheOldVersionGitHubShowsIsNeverJudged()
+    {
+        using var course = ACourse(("Rocks", WebsiteCheckCourse.Diagram));
+        string deploy = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture) + "-" + Plantoir.Core.Undo.UndoWebsite.GitHub;
+        course.Deployed(deploy, 1, "Rocks");
+        var website = new WebsiteCheckStandIn { Says = (place, _) => WebsiteCheckContractTests.Page(place, PictureGone) };
+        website.Serves.Enqueue(WebsiteCheckCourse.Html("<p>The version before</p>"));
+        var request = course.Request(WebsiteCheckReason.Command) with { Website = new WebsiteCheckPlan.Website(deploy, course.Website.Address) };
+        var ended = Assert.IsType<WebsiteCheckEnding.Finished>(await Ending(new WebsiteCheckRun(), request, website.Tools(seconds: 0.1)));
+        Assert.Equal((0, 1, 0), (ended.Checked, ended.NotChecked, ended.Problems));
+        Assert.Empty(website.Opened);
+    }
+
     [Fact]
     public async Task APageIsJudgedOnceItsNewVersionIsServed()
     {
