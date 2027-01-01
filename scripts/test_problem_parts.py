@@ -70,6 +70,8 @@ def own_rows():
             yield kind, reason, row
         for reason, row in entry.get("rowsWhenNothingWasSaid", {}).items():
             yield kind, reason, row
+        for reason, row in entry.get("rowsWhenNotKnown", {}).items():
+            yield kind, reason, row
         for reason, rows in entry.get("plotRows", {}).items():
             for row in as_list(rows):
                 yield kind, "plot " + reason, row
@@ -154,6 +156,22 @@ class EveryProblemHasItsPartsTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 self.assertNotIn("{said}", " ".join(text for _, text in texts(row)))
                 self.assertEqual(row["name"], entry["rows"][reason]["name"])
+
+
+    def test_a_row_for_what_is_not_known_never_asks_for_it(self):
+        fields = {"undefinedCommand": "{name}", "unknownSound": "{value}", "percentPercentLine": "{line}"}
+        found = set()
+        for kind, entry in parts("kinds").items():
+            for reason, row in entry.get("rowsWhenNothingWasSaid", {}).items():
+                with self.subTest(kind=kind, reason=reason):
+                    self.assertNotIn("{said}", " ".join(row.values()))
+                    self.assertIn("{said}", " ".join(entry["rows"][reason].values()))
+            for reason, row in entry.get("rowsWhenNotKnown", {}).items():
+                with self.subTest(kind=kind, reason=reason):
+                    self.assertNotIn(fields[reason], " ".join(row.values()))
+                    self.assertIn(fields[reason], " ".join(entry["rows"][reason].values()))
+                    found.add(reason)
+        self.assertEqual(found, set(fields))
 
 
 class TheShapeTests(unittest.TestCase):
