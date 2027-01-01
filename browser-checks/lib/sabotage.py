@@ -519,6 +519,31 @@ def graph_invisible(site: Path) -> str:
     return "the graph's curves stroked with nothing"
 
 
+def diagram_cut_on_paper(site: Path) -> str:
+    add_style(site, "Diagrams", "@media print { pre:has(> code.mermaid), pre:has(> code.mermaid) svg { break-inside: auto !important; } }")
+    return "a diagram that may be cut on paper"
+
+
+def diagram_buttons_on_paper(site: Path) -> str:
+    add_style(site, "Diagrams", "@media print { html:not(#a):not(#b) pre > .expand-button { display: block !important; } }")
+    return "the expand button shown on paper"
+
+
+def handout_diagram_words(site: Path) -> str:
+    add_style(site, "Handout", "@media print { html.plantoir-printable code.mermaid p { font-size: 11px !important; } }")
+    return "a diagram's words printed smaller than they were measured"
+
+
+def handout_diagram_dark(site: Path) -> str:
+    add_style(site, "Handout", "@media print { html.plantoir-printing-from-dark code.mermaid p { color: #000 !important; } }")
+    return "a dark diagram's words printed from black"
+
+
+def print_diagram_words(site: Path) -> str:
+    add_style(site, "Handout", "html.plantoir-print-frame code.mermaid p { font-size: 11px !important; }")
+    return "a diagram's words smaller in the handout than they were measured"
+
+
 def statplot_colours(site: Path) -> str:
     add_style(site, "Graphs", ".pl-figure.pl-statplot { --secondary: var(--light) !important; }")
     return "the plot's bars painted in the page's own background"
@@ -903,6 +928,11 @@ def cold_visit(site: Path) -> str:
 
 DOERS = {
     "mermaid engine": mermaid_engine,
+    "handout diagram words": handout_diagram_words,
+    "handout diagram dark": handout_diagram_dark,
+    "print diagram words": print_diagram_words,
+    "diagram cut on paper": diagram_cut_on_paper,
+    "diagram buttons on paper": diagram_buttons_on_paper,
     "katex faces": katex_faces,
     "tikz size": tikz_size,
     "graph engine": graph_engine,

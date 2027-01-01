@@ -936,6 +936,19 @@ that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
 backgrounds dropped) — before and after.
 
+The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
+paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
+of the code font, left of its middle, in Chrome and WebKit, with the image's
+fonts or any others. They now keep the type they were measured in, and under ⌘P
+from a dark page their own colour too: their black was turned to white on light
+boxes. The rendered check's rows `handout diagram` (⌘P) and `print` (the
+handout) measure them.
+
+Quartz draws an `<hr>` under every article, above the footer. ⌘P on a printable
+page took the footer and the folded answers away and left that line alone on the
+sheet, where the answer had been; since #1253 it is hidden with them
+(`.center > hr`; a line the teacher types is inside the article, and prints).
+
 **The Curriculum connection is never printed (#498, v1.6.0, Russell
 2026-10-09)** — not in the handout in any mode, not under ⌘P on a printable
 page. It says which expectations a page addresses, for the teacher and the
@@ -1282,6 +1295,14 @@ of `print.scss` through full verify.sh runs:** with the block taken out, both
 no ink (page 2, 11–17); landscape, the sidebar's words — and with only
 `:not(.plantoir-print-frame)` taken out, `print_handout.mjs` FAILED: Questions
 only and Both on landscape were refused with `printablePages.words.incomplete`.
+
+**Since #1251** the same block keeps a Mermaid diagram that fits on a sheet
+whole (Safari 27.2 cut one through its last box; Chrome does not break a box
+that can scroll), and prints none of what shows only under the pointer: a
+diagram's and a code block's buttons, a heading's link to itself
+(`everyOtherPage.controls` and `.diagrams`). The rendered check's row
+`diagram paper` judges both, in Chrome and in Safari's engine, which writes no
+PDF: the diagram is moved down past the end of a column instead of a sheet.
 
 **REJECTED, all measured:** sidebars only (Safari kept the grid's tracks and
 printed 7 pages in a quarter-width column); the block with no cap (Safari
@@ -5247,6 +5268,10 @@ browsers, on the deployed sites (#597)").
 
 **The rows** are `rendered_rows.json` → `rows`, each with the words it passes
 on: mermaid (drawn, and drawn again after the site's own dark-mode button),
+diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
+whole and leaves its buttons off), handout diagram (#1252: on a printable page a
+diagram's words stand in the middle of their boxes and can be read, from a light
+page and a dark one),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an

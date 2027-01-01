@@ -14,6 +14,7 @@ What is $19 + 23$?
 ```mermaid
 graph TD
   A[Read the question] --> B[Answer it]
+  B --> C[Check<br>each<br>of<br>your<br>steps]
 ```
 
 ![[Rendered Check Picture.png]]

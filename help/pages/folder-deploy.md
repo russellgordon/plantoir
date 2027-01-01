@@ -9,6 +9,7 @@ covers:
 - mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift
 - contracts/shared-rules.json
 - contracts/app-rules.json
+- scripts/folder_site.py
 keywords:
 - folder
 - deploy to a folder
@@ -58,6 +59,8 @@ Each section deploys into a folder of its own inside the one you chose, named `s
 A later deploy copies only the files that have changed. It also takes a page you have hidden out of the folder on this {{machine}}. Upload again after each deploy, or students keep seeing the website as it was.
 
 Uploading does not remove a page you have hidden. Delete that page's folder from the web space too, or replace the whole folder there.
+
+If you uploaded the website with a version of Plantoir before 2.0.0, do this once: deploy the section again, delete the website's old files from the web space, then upload the folder. Until you do, a page you hide later can still be read at its old address.
 
 ## Things to know
 
