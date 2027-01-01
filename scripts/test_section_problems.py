@@ -20,6 +20,7 @@ Run with:
 import hashlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -189,6 +190,221 @@ class RowCases(unittest.TestCase):
         record = built({"section_index_exists": False})
         self.assertEqual([row["kind"] for row in record["rows"]], ["sectionIndexMissing"])
         self.assertTrue(record["rows"][0]["fixable"])
+
+
+class RowsInParts(unittest.TestCase):
+    """What the Problems tab shows of each row (#1235, rulings 306 and 313.4):
+    the contract's own words, filled, in every row either app is handed."""
+
+    PARTS = ("name", "place", "whatWentWrong", "likelyCause", "whatToDo")
+    # Every field a fact can have, so that nothing in the words is left to fill.
+    EVERYTHING = {"page": "Unit 1/Graphs", "from": "Unit 1/Graphs", "to": "Unit 1/Answers", "file": "a file",
+                  "block": 2, "n": 3, "line": 14, "key": "k1", "engine": "tikz", "name": "a name", "value": "a value",
+                  "said": "it stopped", "id": "abcd", "megabytes": "40.0", "sim": "gas", "language": "python",
+                  "limit": 5, "more": 0, "fill": {"n": 1, "lines": 2, "blanks": 1, "option": "shuffel", "count": 2}}
+    # Where the full words of each kind's reasons are: a reason added there
+    # with no parts makes a row here that says another reason's words.
+    REASONS = {
+        "figuresCouldNotBeDrawn": ("figureFences", "words", "reasons"),
+        "geogebraSketchesNotReady": ("geogebraFences", "words", "reasons"),
+        "phetSimulationsNotReady": ("phetFences", "words", "reasons"),
+        "musicTunesNotRight": ("musicFences", "words", "reasons"),
+        "swiftCouldNotBePrepared": ("codeRunnerBlocks", "swift", "reasons"),
+        "quizzesNotReady": ("quizCallouts", "words", "problems"),
+        "modelsNotReady": ("modelFences", "words", "reasons"),
+        "circuitsNotReady": ("circuitFences", "words", "problems", "reasons"),
+    }
+
+    def assert_in_parts(self, row):
+        for part in self.PARTS:
+            if part == "likelyCause" and part not in row:
+                continue
+            self.assertTrue(row.get(part, "").strip(), part)
+            left = re.findall(r"\{[A-Za-z]+\}", row[part].replace("\\begin{document}", "").replace("\\end{document}", ""))
+            self.assertEqual(left, [], row[part])
+
+    def row_of(self, kind, fact, section=1):
+        return section_problems._list_rows(kind, [fact], "MPM2D", section, site_health._checks_by_name())[0]
+
+    def reasons_of(self, kind):
+        if kind in self.REASONS:
+            left_out = rules("problemParts", "notInTheList").get(kind, [])
+            return [one for one in contracts.section("shared-rules", *self.REASONS[kind]) if one not in left_out]
+        return list(site_health._checks_by_name()[kind].get("reasons") or [])
+
+    def test_every_kind_and_every_reason_makes_a_row_with_its_own_parts(self):
+        """A row with nothing in the contract cannot be made: every kind the
+        shared code writes, and every reason it has full words for."""
+        made = 0
+        elsewhere = rules("problemParts", "elsewhere")
+        for kind, spec in section_problems.kinds().items():
+            if spec["from"] == "check" or not spec.get("facts"):
+                continue
+            for reason in self.reasons_of(kind) or [""]:
+                with self.subTest(kind=kind, reason=reason):
+                    fact = dict(self.EVERYTHING, reason=reason)
+                    if kind == "printPdfNotFound":
+                        fact["problem"] = "missing"
+                    if kind == "quizzesReadDifferently":
+                        fact["problem"] = "oneChoice"
+                    if reason.endswith("Near"):
+                        fact["near"] = "gas-properties"
+                    row = self.row_of(kind, fact)
+                    self.assert_in_parts(row)
+                    if kind in elsewhere:
+                        words = contracts.section("shared-rules", *elsewhere[kind]["rows"].split("."), reason)
+                        name = words[elsewhere[kind]["parts"]["name"]]
+                    elif reason:
+                        name = rules("problemParts", "kinds", kind, "rows", reason)["name"]
+                    else:
+                        name = None
+                    if name is not None:
+                        line = site_health.filled("{name}, line 14", {"name": name})
+                        self.assertEqual(row["name"], site_health.filled(line, {"language": "Python"}))
+                    made += 1
+        self.assertGreater(made, 90)
+
+    def test_every_sentence_of_a_plot_makes_a_row_with_its_own_parts(self):
+        for entry in contracts.section("shared-rules", "plotFences", "errors", "reasons"):
+            held = rules("problemParts", "kinds", "figuresCouldNotBeDrawn", "plotRows", entry["reason"])
+            held = held if isinstance(held, list) else [held]
+            self.assertEqual(len(held), len(entry["words"]), entry["reason"])
+            for one, words in zip(entry["words"], held):
+                with self.subTest(reason=entry["reason"], given=one["given"]):
+                    facts = {"column": "Minutes", "file": "Survey.csv", "barCount": 3, "bars": "Bus, Walk, Car",
+                             "interval": "5", "seconds": 20}
+                    for name in list(facts):
+                        if name in one.get("if", {}) or name in one["given"]:
+                            del facts[name]
+                    if entry["reason"] in ("noData", "notANumber", "tooManyBars") and "file" not in one["given"]:
+                        del facts["file"]
+                    facts.update(one["given"])
+                    row = self.row_of("figuresCouldNotBeDrawn", {
+                        "page": "Unit 1/Graphs", "engine": "statplot", "key": "k", "block": 1, "line": None,
+                        "blockLine": 3, "reason": entry["reason"], "sentence": one["says"], "facts": facts})
+                    self.assert_in_parts(row)
+                    self.assertEqual(row["name"], words["name"])
+                    self.assertEqual(row["place"], "Unit 1/Graphs, plot 1, line 3 of the plot")
+                    self.assertTrue(row["likelyCause"].endswith("where the plot should be."))
+
+    def test_every_case_of_the_contract_is_a_row_the_build_writes(self):
+        """Ruling 313.4's own seven, word for word, and the rest."""
+        kinds = section_problems.kinds()
+        for case in rules("problemParts", "cases"):
+            with self.subTest(case=case["name"]):
+                if case["kind"] == "mediaFolderMissing":
+                    row, = built({"media_target_exists": False})["rows"]
+                else:
+                    fact = dict({"page": "Unit 3/Day 4", "key": "k", "block": 1, "n": 1}, **case["fill"])
+                    fact["reason"] = case["reason"]
+                    fact["engine"] = "functionplot" if fact.get("kind") == "graph" else "tikz"
+                    if case.get("plot"):
+                        fact.update(engine="statplot", sentence="", facts=case["fill"])
+                    if kinds[case["kind"]]["from"] == "site":
+                        row, = section_problems.site_rows([], [fact], "MPM2D", 1)
+                    else:
+                        row, = built({kinds[case["kind"]]["facts"]: [fact]})["rows"]
+                self.assertEqual(row["name"], case["row"])
+                self.assertEqual(row["whatWentWrong"], case["whatWentWrong"])
+                said = [row[part] for part in ("likelyCause", "whatToDo") if part in row]
+                self.assertEqual(said, case["paragraphs"])
+
+    def test_the_models_and_circuits_cases_are_rows_too(self):
+        for case in contracts.section("shared-rules", "modelFences", "words", "partsCases"):
+            with self.subTest(case=case["name"]):
+                row = self.row_of("modelsNotReady", case["problem"])
+                line = case["problem"]["line"]
+                self.assertEqual(row["name"], case["parts"]["name"] + ("" if line is None else f", line {line}"))
+                self.assertEqual(row["place"], case["problem"]["page"] + ", " + case["parts"]["place"])
+                self.assertEqual(row["whatWentWrong"], case["parts"]["wentWrong"])
+                self.assertEqual(row.get("likelyCause"), case["parts"]["likelyCause"])
+                self.assertEqual(row["whatToDo"], case["parts"]["whatToDo"])
+        for case in contracts.section("shared-rules", "circuitFences", "words", "problems", "cases"):
+            with self.subTest(case=case["name"]):
+                row = self.row_of("circuitsNotReady", case["problem"])
+                self.assertEqual((row["name"], row["place"], row["whatWentWrong"]),
+                                 (case["row"], case["place"], case["title"]))
+                said = [row[part] for part in ("likelyCause", "whatToDo") if part in row]
+                self.assertEqual(said, case["paragraphs"])
+
+    def test_every_problem_of_the_whole_section_or_course_has_its_parts(self):
+        everything = {"media_target_exists": False, "section_index_exists": False, "coverage_wanted": True,
+                      "hand_written_coverage_page": "Skills Map"}
+        found = {}
+        for facts in (dict(everything, curriculum_found=True, class_pages_found=True, graded_folders_found=False),
+                      dict(everything, curriculum_found=False, class_pages_found=True),
+                      dict(everything, curriculum_found=True, class_pages_found=False)):
+            for row in built(facts)["rows"]:
+                self.assert_in_parts(row)
+                found[row["kind"]] = row
+        found["filesTooLargeForCloudflare"], = section_problems.deploy_rows([("Media/talk.mp4", 40 * 1024 * 1024)],
+                                                                            "MPM2D", 1)
+        wanted = {kind for kind, spec in section_problems.kinds().items()
+                  if spec["from"] != "check" and not spec.get("facts")}
+        self.assertEqual(set(found), wanted)
+        self.assertIn("“Skills Map”", found["handWrittenCoveragePage"]["whatWentWrong"])
+        self.assertEqual(found["mediaFolderMissing"]["place"], rules("words", "wholeCourse"))
+        self.assertEqual(found["sectionIndexMissing"]["place"], rules("words", "wholeSection"))
+        large = found["filesTooLargeForCloudflare"]
+        self.assertIn("“Media/talk.mp4”", large["whatWentWrong"])
+        self.assertTrue(large["likelyCause"].startswith("It is 40.0 MB"), large["likelyCause"])
+
+    def test_a_club_hears_its_own_word(self):
+        facts = {"coverage_wanted": True, "curriculum_found": True, "class_pages_found": False}
+        club, = built(dict(facts, class_noun="Meeting"))["rows"]
+        course, = built(facts)["rows"]
+        self.assertEqual(club["name"], "Meeting pages not found")
+        self.assertEqual(course["name"], "Class pages not found")
+
+    def test_the_parts_call_the_front_page_front_page(self):
+        unreadable = self.row_of("pageSettingsUnreadable", {"page": "section2/index", "line": 3}, section=2)
+        self.assertEqual(unreadable["place"], "Front page, near line 3")
+        self.assertIn("The settings of the front page", unreadable["whatWentWrong"])
+        link = self.row_of("linksIntoHiddenPages", {"from": "Unit 3/Day 4", "to": "section2/index"}, section=2)
+        self.assertEqual(link["name"], "Leads to Front page")
+        self.assertEqual(link["whatWentWrong"], "This page links to Front page, which is hidden from students.")
+        self.assertEqual(link["place"], "Unit 3/Day 4")
+
+    def test_the_grey_place_says_what_is_known(self):
+        quiz = {"page": "Unit 1/Quiz", "reason": "oneChoice", "fill": {}}
+        self.assertEqual(self.row_of("quizzesNotReady", dict(quiz, n=2, line=9))["place"],
+                         "Unit 1/Quiz, question 2, line 9")
+        self.assertEqual(self.row_of("quizzesNotReady", dict(quiz, n=2, line=None))["place"], "Unit 1/Quiz, question 2")
+        self.assertEqual(self.row_of("quizzesNotReady", dict(quiz, n=None, line=9))["place"], "Unit 1/Quiz, line 9")
+        self.assertEqual(self.row_of("quizzesNotReady", dict(quiz, n=None, line=None))["place"], "Unit 1/Quiz")
+        self.assertEqual(self.row_of("figuresCouldNotBeDrawn", FIGURE)["place"], "Unit 1/Graphs, diagram 2, line 14")
+        within = self.row_of("figuresCouldNotBeDrawn", dict(FIGURE, line=None))
+        self.assertEqual(within["place"], "Unit 1/Graphs, diagram 2, line 3 of the diagram")
+        self.assertEqual(within["name"], "Command not known", "a line within the block is not the page's")
+
+    def test_what_a_teacher_typed_is_never_filled_again(self):
+        row = self.row_of("figuresCouldNotBeDrawn", dict(FIGURE, page="{kind} notes", name="{line}"))
+        self.assertEqual(row["place"], "{kind} notes, diagram 2, line 14")
+        self.assertIn("“{line}”", row["whatWentWrong"])
+
+    def test_the_record_on_the_disk_has_the_parts_from_all_three_writers(self):
+        folder = Path(tempfile.mkdtemp(prefix="plantoir-parts-"))
+        try:
+            facts = dict(HEALTHY, figure_problems=[FIGURE])
+            section_problems.write_after_build(folder, "MPM2D", 1, "B1", "preview", facts, [], printer=str)
+            path = folder / section_problems.RECORD_FILE
+            section_problems.merge_site_said(
+                path, "B1", [{"page": "Unit 1/Code", "language": "java", "block": 1, "line": 3,
+                              "reason": "blockNotPrepared", "key": "c"}], [], "MPM2D", 1, printer=str)
+            section_problems.record_deploy_refusals(folder, "B1", "MPM2D", "1", [("big.pdf", 26 * 1024 * 1024)],
+                                                    printer=str)
+            found = section_problems.read(path)["rows"]
+            self.assertEqual([row["from"] for row in found], ["build", "site", "deploy"])
+            for row in found:
+                self.assert_in_parts(row)
+        finally:
+            shutil.rmtree(folder)
+
+    def test_the_contract_lists_the_parts_among_a_rows_fields(self):
+        row = self.row_of("figuresCouldNotBeDrawn", FIGURE)
+        for part in self.PARTS:
+            self.assertIn(part, row)
+            self.assertRegex(rules("file", "fields"), rf"\b{part}\b")
 
 
 class Prompts(unittest.TestCase):

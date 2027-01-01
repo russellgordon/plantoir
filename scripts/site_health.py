@@ -757,6 +757,14 @@ def quizzes_read_differently_finding(facts: dict, course: str, section, table: d
     )
 
 
+def hand_written_page(facts: dict) -> str:
+    """The title of the map the teacher's own page is about to be overwritten
+    by (#128: a course can have several maps, each with its own title). An
+    older caller's True still means the one title there used to be."""
+    title = facts.get("hand_written_coverage_page")
+    return title if isinstance(title, str) else "Curriculum Coverage"
+
+
 def findings(facts: dict, course: str, section) -> list:
     """
     Every finding for one section's build.
@@ -886,14 +894,9 @@ def findings(facts: dict, course: str, section) -> list:
     if not facts.get("section_index_exists"):
         found.append(finding("sectionIndexMissing", course, section, table))
 
-    # The title of the map the teacher's own page is about to be overwritten
-    # by (#128: a course can have several maps, each with its own title). An
-    # older caller's True still means the one title there used to be.
-    hand_written = facts.get("hand_written_coverage_page")
-    if hand_written:
-        page = hand_written if isinstance(hand_written, str) else "Curriculum Coverage"
+    if facts.get("hand_written_coverage_page"):
         found.append(finding("handWrittenCoveragePage", course, section, table,
-                             extra_fill={"page": page}))
+                             extra_fill={"page": hand_written_page(facts)}))
 
     # LAST, so the findings above keep their places — the contract's marker
     # examples and #153's console cases are captured in this order.

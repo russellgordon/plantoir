@@ -78,7 +78,8 @@ def work_out(plot: dict, content_root, off_the_website=()) -> None:
             raise plot["fault"]
         worked = plots.work_out(plot["body"], plot["path"], content_root, off_the_website)
         if worked["state"] == "mistake":
-            plot["problem"] = dict(worked["problem"], sentence=plot_words.sentence(worked, plot["body"]))
+            plot["problem"] = dict(worked["problem"], facts=plot_words.facts_of(worked, plot["body"]),
+                                   sentence=plot_words.sentence(worked, plot["body"]))
         elif worked["state"] == "waits":
             plot["problem"] = _not_drawn("drawingStopped", waitsFor=worked["awaits"])
         else:
@@ -97,7 +98,8 @@ def work_out(plot: dict, content_root, off_the_website=()) -> None:
 
 def _not_drawn(reason: str, **more) -> dict:
     """The problem of a plot with nothing wrong in its block."""
-    return dict(more, reason=reason, sentence=plot_words.engine_sentence(reason))
+    facts = plot_words.engine_facts()
+    return dict(more, reason=reason, facts=facts, sentence=plot_words.words_for(reason, facts))
 
 
 def is_a_drawing(answer) -> bool:

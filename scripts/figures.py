@@ -916,9 +916,10 @@ def _located(figure: dict, problem: dict) -> dict:
         "said": problem.get("said"),
     }
     if figure["engine"] == PLOT_JOB:
-        # Its finished words (plot_words.py), what was typed, its row in a CSV
-        # file, and the line of plotFences.ruledNotBuilt the plot waits for.
+        # Its finished words and the facts they were made from (plot_words.py),
+        # what was typed, its row in a CSV file, and the line of plotFences.ruledNotBuilt the plot waits for.
         located["sentence"] = problem["sentence"]
+        located["facts"] = problem["facts"]
         located["value"] = problem.get("value")
         located["fileRow"] = problem.get("fileRow")
         located["waitsFor"] = problem.get("waitsFor")

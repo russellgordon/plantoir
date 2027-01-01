@@ -539,6 +539,21 @@ class PlotPagesTests(unittest.TestCase):
         self.assertIn("plantoir: error: Unit 1/Lesson.md: plot block 1, line 3 of the block: WORDS FOR notANumber six",
                       self.space.said)
 
+    def test_a_plots_row_has_its_parts_from_what_the_block_says(self):
+        """#1235: the facts a plot's words need reach its row, from the block
+        itself and from an engine that took too long."""
+        text = fence("type: histogram\ninterval: 5\n---\n12, 15171820")
+        row, = self.rows(self.prepare([page(text, source=text)]))
+        self.assertEqual(row["name"], "Too many bars, line 1")
+        self.assertEqual(row["whatWentWrong"], "An interval of 5 makes 3,034,363 bars.")
+        self.assertEqual(row["place"], "Unit 1/Lesson, plot 1, line 1")
+        plot = {"place": "Unit 1/Lesson", "engine": figures.PLOT_JOB, "key": "k", "block": 1, "body": ""}
+        late = figures._located(plot, plot_pages.problem_of({"reason": "tookTooLong", "said": ""}))
+        row, = self.rows({"problems": [late]})
+        seconds = contracts.section("shared-rules", "figureFences", "timing", "perDiagramSeconds")
+        self.assertEqual(row["name"], "Took too long to draw")
+        self.assertIn(f"longer than {seconds} seconds", row["whatWentWrong"])
+
     def test_plots_never_change_what_is_said_of_diagrams(self):
         self.prepare([page(fence(HISTOGRAM))])
         self.assertEqual(self.space.said, [])

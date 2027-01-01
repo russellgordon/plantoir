@@ -17,6 +17,11 @@ word a problem differently from the console. Everything else - each kind's
 label, what identifies a row, where its page comes from - is
 contracts/shared-rules.json -> sectionProblems.
 
+Beside those, each row carries what the Problems tab shows of it in parts
+(#1235, rulings 306 and 313.4): `name`, `place`, `whatWentWrong`,
+`likelyCause` when there is one, and `whatToDo`, filled here from
+sectionProblems.problemParts so that neither app fills them (`parts_of`).
+
 **Where.** `<builds root>/<COURSE>/section<N>/.problems.json`, beside
 `.build-id` and `.visible-pages.json` (plan review, MED 4): archiving a
 section removes it with the section's build, and it moves with a renamed
@@ -132,6 +137,189 @@ def now_text() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# ---- A problem in parts (#1235) -------------------------------------------------------
+
+PARTS = ("name", "whatWentWrong", "likelyCause", "whatToDo")
+
+# The reason a problem is given when it has none the contract knows: the one
+# each kind's own maker falls back on (site_health, phet, music, models, circuits).
+_WITHOUT_A_REASON = {
+    "printPdfNotFound": "pageMissing",
+    "figuresCouldNotBeDrawn": "texSaid",
+    "swiftCouldNotBePrepared": "notCompiled",
+    "quizzesNotReady": "nothingToCheck",
+    "runnableCodeShownAsPlainCode": "blockNotPrepared",
+    "quizzesReadDifferently": "countedDifferently",
+    "geogebraSketchesNotReady": "nothingToShow",
+    "phetSimulationsNotReady": "simulationNotNamed",
+    "musicTunesNotRight": "tuneNotDrawn",
+    "modelsNotReady": "nothingToShow",
+    "circuitsNotReady": "notACircuit",
+}
+
+
+def _reason_of(kind: str, fact: dict, section) -> str:
+    """Which of its kind's rows a problem is said with."""
+    if kind == "courseTeachesNothing" and site_health.is_a_club(fact.get("class_noun")):
+        return "aClub"
+    if kind == "pageSettingsUnreadable" and site_health.is_the_front_page(str(fact.get("page") or ""), section):
+        return "theFrontPage"
+    if kind not in _WITHOUT_A_REASON:
+        return "always"
+    if kind == "printPdfNotFound":
+        handouts = {"missing": "pageMissing", "notAPdf": "pageNotAPdf", "hasAPath": "pageHasAPath"}
+        return handouts.get(fact.get("problem"), "")
+    reason = str(fact.get("reason") or "")
+    if fact.get("near") and reason in ("simulationNotFound", "unknownSound"):
+        return reason + "Near"
+    if reason == "abcSaid" and int(fact.get("more") or 0) > 0:
+        return "abcSaidMore"
+    return reason
+
+
+def _row_of_parts(kind: str, fact: dict, section) -> dict:
+    """The contract's parts for one problem, not yet filled, under the names
+    in PARTS."""
+    reason = _reason_of(kind, fact, section)
+    elsewhere = rules("problemParts", "elsewhere")
+    if kind in elsewhere:
+        held = contracts.section(CONTRACT_FILE, *elsewhere[kind]["rows"].split("."))
+        words = held.get(reason) or held[_WITHOUT_A_REASON[kind]]
+        row = {}
+        for part, key in elsewhere[kind]["parts"].items():
+            row[part] = words.get(key)
+        return row
+    entry = rules("problemParts", "kinds", kind)
+    if fact.get("engine") == "statplot":
+        import plot_words  # here, not at the top: a deploy has no plots
+        return plot_words.first_that_holds(entry["plotRows"][reason], fact["facts"])
+    if reason not in entry["rows"]:
+        reason = _WITHOUT_A_REASON[kind]
+    if not str(fact.get("said") or "").strip():
+        without = entry.get("rowsWhenNothingWasSaid", {})
+        if reason in without:
+            return without[reason]
+    return entry["rows"][reason]
+
+
+def _as_it_ends(said) -> str:
+    """What LaTeX, Swift or the notation's reader said, with one full stop."""
+    text = str(said or "").strip()
+    if text and text[-1] not in ".!?…":
+        text += "."
+    return text
+
+
+def _values(kind: str, fact: dict, course: str, section) -> dict:
+    """What a problem's parts are filled with: its own fields, under the names
+    they have in the contract, and what its kind's maker adds to them."""
+    held = fact
+    if kind in ("quizzesNotReady", "quizzesReadDifferently"):
+        # {n} in the words is a line of the answers, never the question's number.
+        held = fact.get("fill") or {}
+    elif fact.get("engine") == "statplot":
+        import plot_words
+        held = plot_words.as_shown(fact.get("reason"), fact["facts"])
+    values = {}
+    for name, value in held.items():
+        values[name] = "" if value is None else value
+    values["course"] = course
+    values["section"] = section
+    if "said" in values:
+        values["said"] = _as_it_ends(values["said"])
+    if values.get("near"):
+        values["near"] = str(values["near"]).split(", ")[0]
+    if kind == "linksIntoHiddenPages":
+        values["to"] = site_health.page_as_the_teacher_knows_it(str(fact.get("to") or ""), section)
+    elif kind == "figuresCouldNotBeDrawn" and fact.get("engine") != "statplot":
+        values["kind"] = _figure_kind(fact)
+        values["seconds"] = contracts.section(CONTRACT_FILE, "figureFences", "timing", "perDiagramSeconds")
+    elif kind == "geogebraSketchesNotReady":
+        values["limit"] = contracts.section(CONTRACT_FILE, "geogebraFences", "files", "largestFileMegabytes")
+    elif kind == "swiftCouldNotBePrepared":
+        swift = contracts.section(CONTRACT_FILE, "codeRunnerBlocks", "swift")
+        values["gigabytes"] = swift["room"]["needGigabytes"]
+        values["downloadGigabytes"] = swift["downloadGigabytes"]["windows" if os.name == "nt" else "mac"]
+    elif kind == "runnableCodeShownAsPlainCode":
+        values["language"] = _language_name(fact)
+    elif kind == "quizzesReadDifferently" and fact.get("reason") == "shownWithNote":
+        # The problem the WEBSITE found, in that problem's own words.
+        found = {"reason": fact.get("problem"), "fill": fact.get("fill")}
+        words = _row_of_parts("quizzesNotReady", found, section)
+        own = _values("quizzesNotReady", found, course, section)
+        values["problem"] = site_health.filled(words["whatWentWrong"], own)
+        values["whatToDo"] = site_health.filled(words["whatToDo"], own)
+    return values
+
+
+def _figure_kind(fact: dict) -> str:
+    return site_health._checks_by_name()["figuresCouldNotBeDrawn"]["kinds"][fact["engine"]]
+
+
+def _language_name(fact: dict) -> str:
+    for language in contracts.section(CONTRACT_FILE, "codeRunnerBlocks", "languages"):
+        if language["fence"] == fact.get("language"):
+            return language["displayName"]
+    return str(fact.get("language") or "")
+
+
+def _place(kind: str, spec: dict, fact: dict, section) -> str:
+    """The grey line under what went wrong: the page as the Page column says
+    it, and where on it."""
+    if not spec.get("page"):
+        return rules("words", "wholeCourse" if spec["scope"] == "course" else "wholeSection")
+    values = {}
+    for name, value in fact.items():
+        if value is not None:
+            values[name] = value
+    values[spec["page"]] = site_health.page_as_the_teacher_knows_it(str(fact.get(spec["page"]) or ""), section)
+    values.setdefault("block", 1)
+    has_line = fact.get("line") is not None
+    if kind == "modelsNotReady":
+        words = contracts.section(CONTRACT_FILE, "modelFences", "words")
+        return values["page"] + ", " + site_health.filled(words["place" if has_line else "placeNoLine"], values)
+    if kind == "circuitsNotReady":
+        words = contracts.section(CONTRACT_FILE, "circuitFences", "words", "problems")
+        return site_health.filled(words["place" if has_line else "placeNoLine"], values)
+    places = rules("problemParts", "kinds", kind, "place")
+    if kind == "figuresCouldNotBeDrawn":
+        values["kind"] = _figure_kind(fact)
+    elif kind == "runnableCodeShownAsPlainCode":
+        values["language"] = _language_name(fact)
+    shape = "line" if has_line and "line" in places else "noLine"
+    if "pageOnly" in places and fact.get("n") is None:
+        shape = "lineNotNumbered" if has_line else "pageOnly"
+    elif "lineInBlock" in places and not has_line and fact.get("blockLine") is not None:
+        shape = "lineInBlock"
+    return site_health.filled(places[shape], values)
+
+
+def parts_of(kind: str, fact: dict, course: str, section) -> dict:
+    """
+    What the Problems tab says of one problem (sectionProblems.problemParts):
+    {"name" with its line, "place", "whatWentWrong", "likelyCause" (left out
+    when there is none), "whatToDo"}, each filled in one pass. A problem the
+    contract has no words for raises: scripts/test_section_problems.py makes every
+    kind and every reason, so that none reaches a teacher.
+    """
+    row = _row_of_parts(kind, fact, section)
+    values = _values(kind, fact, course, section)
+    made = {"place": _place(kind, kinds()[kind], fact, section)}
+    for part in PARTS:
+        if row.get(part):
+            made[part] = site_health.filled(row[part], values)
+    if kind == "linksIntoHiddenPages" and site_health.is_the_front_page(str(fact.get("to") or ""), section):
+        # The front page is named without quotation marks (theFrontPage).
+        for part in PARTS:
+            if part in made:
+                made[part] = made[part].replace(f"“{values['to']}”", values["to"])
+    if fact.get("line") is not None:
+        line = rules("problemParts", "line")
+        shape = line["near"] if kind in line["nearKinds"] else line["line"]
+        made["name"] = site_health.filled(shape, {"name": made["name"], "line": fact["line"]})
+    return made
+
+
 # ---- Rows -----------------------------------------------------------------------------
 
 def prompt_line(text: str) -> str:
@@ -176,10 +364,10 @@ def _item_as_shown(item: str, fact: dict, section) -> str:
     return item
 
 
-def _row(kind: str, spec: dict, fact: dict, made, item: str) -> dict:
+def _row(kind: str, spec: dict, fact: dict, made, item: str, parts: dict) -> dict:
     page_field = spec.get("page")
     page = str(fact.get(page_field) or "") if page_field else ""
-    return {
+    row = {
         "id": _identity(kind, spec, fact),
         "kind": kind,
         "page": page,
@@ -191,6 +379,8 @@ def _row(kind: str, spec: dict, fact: dict, made, item: str) -> dict:
         "prompt": prompt_line(item if page else made.sentence),
         "from": spec.get("from", "build"),
     }
+    row.update(parts)
+    return row
 
 
 def _list_rows(kind: str, items: list, course: str, section, table: dict) -> list:
@@ -213,7 +403,7 @@ def _list_rows(kind: str, items: list, course: str, section, table: dict) -> lis
         single = {spec["facts"]: [fact]}
         made = make(single, course, section, table)
         piece = make(single, course, section, item_table).detail
-        row = _row(kind, spec, fact, made, piece)
+        row = _row(kind, spec, fact, made, piece, parts_of(kind, fact, course, section))
         # After the prompt is made from it: an assistant needs the page's place.
         row["item"] = _item_as_shown(piece, fact, section)
         found.append(row)
@@ -233,6 +423,16 @@ def _no_two_alike(found: list) -> list:
     return found
 
 
+def _whole_section_fact(kind: str, facts: dict) -> dict:
+    """What a problem of the whole section or course has of its own: the noun
+    a club uses, and the title of the map a teacher's page is in the way of."""
+    if kind == "courseTeachesNothing":
+        return {"class_noun": facts.get("class_noun")}
+    if kind == "handWrittenCoveragePage":
+        return {"page": site_health.hand_written_page(facts)}
+    return {}
+
+
 def rows(facts: dict, course: str, section) -> list:
     """Every row a build's folder checks found, in the findings' own order
     (site_health.findings), each list check's items in their order."""
@@ -246,7 +446,8 @@ def rows(facts: dict, course: str, section) -> list:
         if spec.get("facts"):
             found.extend(_list_rows(finding.name, facts.get(spec["facts"]) or [], course, section, table))
         else:
-            found.append(_row(finding.name, spec, {}, finding, finding.sentence))
+            parts = parts_of(finding.name, _whole_section_fact(finding.name, facts), course, section)
+            found.append(_row(finding.name, spec, {}, finding, finding.sentence, parts))
     return _no_two_alike(found)
 
 
@@ -273,7 +474,8 @@ def deploy_rows(oversized: list, course: str, section) -> list:
         item = site_health.filled(words["item"], fill)
         made = site_health.Finding(kind, site_health.filled(words["sentence"], fill),
                                    site_health.filled(words["detail"], fill), False, course, section)
-        row = _row(kind, spec, {"file": str(path)}, made, item)
+        fact = {"file": str(path), "megabytes": fill["megabytes"]}
+        row = _row(kind, spec, fact, made, item, parts_of(kind, fact, course, section))
         row["prompt"] = prompt_line(made.sentence + " " + item)
         found.append(row)
     return _no_two_alike(found)
