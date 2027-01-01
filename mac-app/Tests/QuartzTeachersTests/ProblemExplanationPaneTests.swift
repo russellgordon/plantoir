@@ -200,6 +200,65 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// No kind and no page is cut with dots, from the smallest window with the
+    /// widest sidebar up. Kind is whole on one line in the smallest window as
+    /// it opens; words with no room beside them go on to another line, and the
+    /// row is high enough for them.
+    func testEveryKindAndPageIsWhole() throws {
+        let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
+        let usual: CGFloat = WindowChrome.minimumWindowWidth - sidebar
+        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        for width in [WindowChrome.narrowestDetailColumn, usual, 972] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), longNames: true)
+            let kinds: NSTableColumn = table.tableColumns[1]
+            let pages: NSTableColumn = table.tableColumns[2]
+            print("COLUMNS at \(width): table \(table.frame.width), kind \(kinds.width), page \(pages.width), problem \(table.tableColumns[3].width)")
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            let longestKind: CGFloat = ("Diagram, graph or plot" as NSString).size(withAttributes: [.font: font]).width
+            if width >= usual {
+                XCTAssertGreaterThanOrEqual(kinds.width, longestKind, "at \(width)")
+            }
+            for row in try XCTUnwrap(shownRecord).record.rows {
+                let kind: String = SectionProblemsWording.label(ofKind: row.kind)
+                // The list opens sorted by kind.
+                let place: Int = kind.hasPrefix("Diagram") ? 0 : 1
+                for (said, column) in [(kind, kinds), (row.page, pages)] {
+                    let needed: NSRect = (said as NSString).boundingRect(
+                        with: NSSize(width: column.width, height: 1000), options: [.usesLineFragmentOrigin],
+                        attributes: [.font: font]
+                    )
+                    XCTAssertGreaterThanOrEqual(table.rect(ofRow: place).height, needed.height, "\(said) at \(width)")
+                }
+            }
+            host?.close()
+        }
+    }
+
+    /// All the way round and back: Shift+Tab stops where Tab did, in the
+    /// opposite order, and passes nothing by.
+    func testShiftTabGoesRoundAsTabDoes() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1] {
+            let table: NSTableView = try showTheTab(underATabBar: true)
+            host?.select(row: row, in: table)
+            let onward: [ObjectIdentifier] = try placesRound(from: table, shift: false)
+            var back: [ObjectIdentifier] = try placesRound(from: table, shift: true)
+            XCTAssertGreaterThanOrEqual(onward.count, 4, "the box, the explanation, the tabs, the list")
+            back.removeLast()
+            let opposite: [ObjectIdentifier] = back.reversed() + [ObjectIdentifier(table)]
+            XCTAssertEqual(opposite, onward, "from row \(row)")
+            // And from the box, as after a click on a row and one Tab.
+            host?.press(keyCode: 48, characters: "\t")
+            XCTAssertTrue(hasTheKeyboardInARow(of: table))
+            pressShiftTab()
+            XCTAssertTrue(host?.window.firstResponder === table, "from the box to the list")
+            pressShiftTab()
+            let before: NSView = try XCTUnwrap(host?.window.firstResponder as? NSView)
+            XCTAssertEqual(ObjectIdentifier(before), onward[onward.count - 2], "from the list to what stands before it")
+            host?.close()
+        }
+    }
+
     /// In an ordinary window a problem's repair button is beside its name,
     /// and every kind is whole.
     func testARepairButtonIsBesideTheNameInAnOrdinaryWindow() throws {
@@ -388,6 +447,21 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Every stop from the list until the keyboard is at the list again.
+    func placesRound(from table: NSTableView, shift: Bool) throws -> [ObjectIdentifier] {
+        var places: [ObjectIdentifier] = []
+        for _ in 1...20 where places.last != ObjectIdentifier(table) {
+            if shift {
+                pressShiftTab()
+            } else {
+                host?.press(keyCode: 48, characters: "\t")
+            }
+            places.append(ObjectIdentifier(try XCTUnwrap(host?.window.firstResponder)))
+        }
+        XCTAssertEqual(places.last, ObjectIdentifier(table), "the list is reached again")
+        return places
+    }
+
     func pressShiftTab() {
         host?.press(keyCode: 48, characters: "\u{19}", modifiers: .shift)
     }
@@ -441,12 +515,19 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     func showTheTab(
         longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
-        withARepair: Bool = false
+        withARepair: Bool = false, longNames: Bool = false
     ) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
         let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
-        let written: [String: Any] = written(rows: rows(more: more, withARepair: withARepair))
+        var shownRows: [[String: Any]] = rows(more: more, withARepair: withARepair)
+        if longNames {
+            shownRows[0]["kind"] = "figuresCouldNotBeDrawn"
+            shownRows[0]["page"] = "Concepts/Charging by induction"
+            shownRows[1]["kind"] = "linksIntoHiddenPages"
+            shownRows[1]["page"] = "Portfolios/Semester 1/What I learned about moving charges"
+        }
+        let written: [String: Any] = written(rows: shownRows)
         let record: SectionProblemsRecord = try XCTUnwrap(
             SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written))
         )

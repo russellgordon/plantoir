@@ -77,6 +77,16 @@ struct ProblemsTableView: View {
         let explanation: CGFloat
     }
 
+    /// What Kind, Page and the problem's own column open at.
+    struct ColumnWidths: Equatable {
+
+        // MARK: - Stored properties
+
+        let kind: CGFloat
+        let page: CGFloat
+        let problem: CGFloat
+    }
+
     // MARK: - Stored properties
 
     let course: Course
@@ -110,20 +120,25 @@ struct ProblemsTableView: View {
 
     /// As wide as the longest date of a year in the teacher's own format.
     static let dateColumnWidth: CGFloat = {
-        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-        var widest: CGFloat = 0
+        var dates: [String] = []
         for month in 1...12 {
             for hour in [10, 22] {
                 let parts: DateComponents = DateComponents(year: 2026, month: month, day: 28, hour: hour, minute: 48)
                 guard let date = Calendar.current.date(from: parts) else {
                     continue
                 }
-                widest = max(widest, (dateText(date) as NSString).size(withAttributes: [.font: font]).width)
+                dates.append(dateText(date))
             }
         }
-        // A cell keeps a few points clear at each side of its words.
-        return widest.rounded(.up) + 8
+        return widthHolding(dates)
     }()
+
+    /// The Include column, and the least the problem's own column is drawn at.
+    static let includedColumnWidth: CGFloat = 54
+    static let problemColumnLeast: CGFloat = 110
+
+    /// What the table keeps clear between and beside its five columns.
+    static let clearOfTheColumns: CGFloat = 5 * 17 + 15
 
     // MARK: - Computed properties
 
@@ -208,7 +223,7 @@ struct ProblemsTableView: View {
             GeometryReader { room in
                 let least: PaneHeights = ProblemsTableView.leastHeights(in: room.size.height)
                 VSplitView {
-                    list
+                    list(in: room.size.width)
                         .frame(maxWidth: .infinity, minHeight: least.list, maxHeight: .infinity)
                         .layoutPriority(1)
                     // The list has the height to spare; the explanation opens at
@@ -270,12 +285,15 @@ struct ProblemsTableView: View {
         .alertLook(.fixWithCannotStart)
     }
 
-    /// The problems, one in a row. The columns open at their least, which fits
-    /// the smallest window, and share out the room a wider one has. HIG, Lists and
+    /// The problems, one in a row. The columns fit the smallest window, and the
+    /// problem's own has the room a wider one leaves. A kind or
+    /// a page is never cut: its column is as wide as its words where there is
+    /// room, and they go on to another line where there is not. HIG, Lists and
     /// tables: "When a table is narrow [...] you want content to remain
     /// recognizable and easy to read."
-    var list: some View {
-        Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
+    func list(in width: CGFloat) -> some View {
+        let widths: ColumnWidths = ProblemsTableView.columnWidths(in: width, rows: tableRows)
+        return Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
             TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
                 Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
                     .labelsHidden()
@@ -285,15 +303,21 @@ struct ProblemsTableView: View {
                     .accessibilityLabel(Text(tableRow.tickName))
                     .accessibilityIdentifier("problemTick-\(tableRow.id)")
             }
-            .width(54)
-            TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
-                .width(min: 70, ideal: 70, max: 150)
-            TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
-                .width(min: 70, ideal: 70)
+            .width(ProblemsTableView.includedColumnWidth)
+            TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel) { tableRow in
+                Text(tableRow.kindLabel)
+                    .lineLimit(nil)
+            }
+            .width(min: widths.kind, ideal: widths.kind, max: 150)
+            TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page) { tableRow in
+                Text(tableRow.page)
+                    .lineLimit(nil)
+            }
+            .width(min: widths.page, ideal: widths.page)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
-            .width(min: 110, ideal: 110)
+            .width(min: ProblemsTableView.problemColumnLeast, ideal: widths.problem)
             TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
                 Text(ProblemsTableView.dateText(tableRow.firstFound))
             }
@@ -341,6 +365,34 @@ struct ProblemsTableView: View {
     }
 
     // MARK: - Functions
+
+    /// Kind as wide as its longest words, then Page, from the room the other
+    /// columns leave at their least; neither under 70. The problem has the rest.
+    static func columnWidths(in width: CGFloat, rows: [ProblemsTableRow]) -> ColumnWidths {
+        var kinds: [String] = []
+        var pages: [String] = []
+        for row in rows {
+            kinds.append(row.kindLabel)
+            pages.append(row.page)
+        }
+        let least: CGFloat = 70
+        let room: CGFloat = width - includedColumnWidth - problemColumnLeast - dateColumnWidth - clearOfTheColumns
+        let kind: CGFloat = max(least, min(widthHolding(kinds), 150, room - least))
+        let page: CGFloat = max(least, min(widthHolding(pages), room - kind))
+        let problem: CGFloat = max(problemColumnLeast, problemColumnLeast + room - kind - page)
+        return ColumnWidths(kind: kind, page: page, problem: problem)
+    }
+
+    /// A column this wide cuts none of `words`, each on one line.
+    static func widthHolding(_ words: [String]) -> CGFloat {
+        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        var widest: CGFloat = 0
+        for said in words {
+            widest = max(widest, (said as NSString).size(withAttributes: [.font: font]).width)
+        }
+        // A cell keeps a few points clear at each side of its words.
+        return widest.rounded(.up) + 8
+    }
 
     /// The list at 130 points and the explanation at 180, or less of each
     /// where the tab has not that much height.
