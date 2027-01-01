@@ -150,7 +150,7 @@ public class FixWithButtonsUiTests
             Assert.EndsWith($"mcp-{Code}-copilot.json", copilotArgv[2]);
             Assert.Equal(expected, copilotArgv[^1]);
 
-            string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+            string trail = MenuBar.Trail(app);
             Assert.Contains($"{Code}/1 · asked Claude to fix 2 problems (pageSettingsUnreadable); named in the message: 2; left out: 0 unticked, 0 fixed in the source", trail);
             Assert.Contains($"{Code}/1 · asked Codex to fix 2 problems", trail);
             Assert.Contains($"{Code}/1 · asked GitHub Copilot to fix 2 problems", trail);

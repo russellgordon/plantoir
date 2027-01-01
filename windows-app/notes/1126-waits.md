@@ -74,3 +74,11 @@ Nothing to write: the audit, its fixes and `SharedStateScanTests` are in `dev` (
 - `PressMenuBarItem` waits until the item is lit, so two callers that press a GREYED one no longer use it: `ReturningToASectionMidDeploy` (the end of its deploy would have lit it, and a second deploy begun) and `PageTables.OpenThePicker` (it opens the menu again until the item is lit).
 - `ChangeLeftPartWayTable.AtTheSmallestWindow...` could not fail: a ContentDialog cuts off what is above its buttons, never the buttons. It now makes the same dialog taller, and asks that the list grows and that the likely cause under it was whole.
 - `MenuAccessKey.AnEditItemActs...` types C or P once that letter is drawn. Its red ("Copy did not give the keyboard back") came in one go of two; by reading only.
+
+## Seven window tests red at tree thirty-two, 2026-12-31 (written, not built)
+
+- **A removal's band:** the test waits for the clock on the section's row before it removes, as the deploy was set behind the app's back; a red says whether Task Scheduler still holds the deploy.
+- **Settings' Help button** is waited for until it is on screen: each pane is given a new one.
+- **The new browser's page:** a stop clears what the pane last loaded (`ForgetWhatThePaneLoaded`, a test run only), so "loaded" is the new browser's own.
+- **A look the tree refuses** (E_UNEXPECTED) in the assistant's remove question is asked again, and is never "gone". `CoverageTab` reads the trail through `MenuBar.Trail`, beside the app's own writing.
+- **Two that were out of date:** the folders sheet's "Done" is read as text since #886; the Section menu's gaps round three ways, and its separators are read all the same.

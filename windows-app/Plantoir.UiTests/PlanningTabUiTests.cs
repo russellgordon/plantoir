@@ -261,7 +261,7 @@ public class PlanningTabUiTests
         Assert.Equal(PlanningTabWording.AllPlans, Listed(app));
 
         // One line for each of the two appearances, however many looks there were; no unit is named.
-        string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+        string trail = MenuBar.Trail(app);
         Assert.Equal(2, trail.Split('\n').Count(line => line.Contains(Code + UnitPlans.TrailSeparator + "opened the Planning tab: ")));
         Assert.Contains(PlanningTrail.UnitPlans.Replace("{n}", "2"), trail);
         Assert.DoesNotContain("Cells", trail);
@@ -321,7 +321,7 @@ public class PlanningTabUiTests
         Assert.False(app.Find("courseTabSettings", "the Settings tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "two tabs are marked");
         Assert.False(Showing(app, "courseSettingsForm"), "Settings is drawn under Planning");
         Assert.True(app.Find("planShareProtect", "Protect").AsCheckBox().IsChecked, "the tick for a password came off by itself");
-        string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+        string trail = MenuBar.Trail(app);
         Assert.Single(trail.Split('\n'), line => line.Contains(Code + UnitPlans.TrailSeparator + "opened the Planning tab: "));
     });
 
@@ -392,7 +392,7 @@ public class PlanningTabUiTests
         Assert.Equal(PlanningTabWording.OpenInBrowserPageIsGone, app.Find("planningOpenInBrowser", "Open in Browser").HelpText);
         Assert.Single(File.ReadAllLines(opened));
 
-        string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+        string trail = MenuBar.Trail(app);
         Assert.Single(trail.Split('\n'), line => line.Contains(PlanInTheBrowser.TrailText(Code, PlanInTheBrowser.Kind.Correlation)));
     });
 
@@ -460,7 +460,7 @@ public class PlanningTabUiTests
             DrivenApp.PressMenuItem(withCopilot!);
             Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
 
-            string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+            string trail = MenuBar.Trail(app);
             Assert.Contains(PlanAUnit.TrailText(WithNone, FixWithAssistant.Assistant.Claude), trail);
             Assert.Contains(PlanAUnit.TrailText(WithNone, FixWithAssistant.Assistant.Codex), trail);
             Assert.Contains(" · reminded of 2 unit plans", trail);

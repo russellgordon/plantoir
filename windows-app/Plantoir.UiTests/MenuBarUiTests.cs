@@ -479,7 +479,10 @@ public class SectionAndClassesUiTests
     /// most: below that jump are the gaps inside a group, above it the gaps
     /// across a separator. The split counts only when it is unambiguous: the
     /// jump must be wider than the spread inside either set (the spread being
-    /// the device-pixel rounding of one drawn spacing), or the test fails
+    /// the device-pixel rounding of one drawn spacing), or each set must be one
+    /// spacing's rounding at most (<see cref="OneSpacingSpan"/>) with no second
+    /// jump as wide: 3, 4, 5 and 7, 8, 9, as the Section menu's nineteen gaps
+    /// are. Otherwise the test fails
     /// saying it cannot tell the two apart, rather than guess. Gaps that are
     /// all of ONE kind fail too (#990 review 3, low 2): gaps that span no more
     /// than <see cref="OneSpacingSpan"/> can all be one spacing rounded to
@@ -497,13 +500,18 @@ public class SectionAndClassesUiTests
             throw new Xunit.Sdk.XunitException(
                 $"the menu's gaps are all of one kind, so whether they are all separators or none cannot be read: {string.Join(", ", gaps)}");
         var sorted = gaps.Distinct().OrderBy(gap => gap).ToList();
-        int widest = 0, splitAbove = 0;
+        int widest = 0, splitAbove = 0, jumpsAsWide = 0;
         for (int index = 1; index < sorted.Count; index++)
-            if (sorted[index] - sorted[index - 1] > widest) { widest = sorted[index] - sorted[index - 1]; splitAbove = sorted[index - 1]; }
+        {
+            int jump = sorted[index] - sorted[index - 1];
+            if (jump == widest) jumpsAsWide++;
+            if (jump > widest) { widest = jump; splitAbove = sorted[index - 1]; jumpsAsWide = 1; }
+        }
         var inside = gaps.Where(gap => gap <= splitAbove).ToList();
         var between = gaps.Where(gap => gap > splitAbove).ToList();
         int spread = Math.Max(inside.Max() - inside.Min(), between.Max() - between.Min());
-        if (widest <= spread)
+        bool eachIsOneSpacing = spread <= OneSpacingSpan && jumpsAsWide == 1;
+        if (widest <= spread && !eachIsOneSpacing)
             throw new Xunit.Sdk.XunitException(
                 $"the menu's gaps do not fall into two clear sets, so its separators cannot be read: {string.Join(", ", gaps)}");
         for (int index = 0; index < gaps.Count; index++)

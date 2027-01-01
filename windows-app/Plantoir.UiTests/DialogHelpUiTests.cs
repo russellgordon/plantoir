@@ -18,7 +18,7 @@ public class DialogHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement dialog, string id) =>
-        Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => DrivenApp.Once(id, () => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id))), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
 
     /// <summary>
@@ -31,12 +31,18 @@ public class DialogHelpUiTests
     {
         AutomationElement help = Part(dialog, "dialogHelpButton");
         Assert.Equal(PlantoirHelp.HelpButtonName, help.Name);
-        Assert.False(help.IsOffscreen, "the Help button is not on the screen");
+        DrivenApp.Until(() => !help.IsOffscreen && !help.BoundingRectangle.IsEmpty, "the Help button is not on the screen");
         var place = help.BoundingRectangle;
         foreach (string id in new[] { "PrimaryButton", "SecondaryButton", "CloseButton" })
         {
-            if (dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not { IsOffscreen: false } other) continue;
-            var beside = other.BoundingRectangle;
+            // "Not there" is an answer, and passes the button over; a look the tree refuses is none, and is made again.
+            System.Drawing.Rectangle? seen = null;
+            DrivenApp.Until(() =>
+            {
+                seen = dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)) is { IsOffscreen: false } other ? other.BoundingRectangle : null;
+                return true;
+            }, $"whether the dialog shows {id} could not be read");
+            if (seen is not { } beside) continue;
             Assert.True(place.Right <= beside.Left, $"Help ({place}) is not left of {id} ({beside})");
             Assert.InRange(place.Top + place.Height / 2, beside.Top, beside.Bottom);
         }

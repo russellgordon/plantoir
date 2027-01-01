@@ -47,11 +47,8 @@ public class ProblemsTabUiTests
             try { File.AppendAllText(file, $"{DateTime.Now:HH:mm:ss} {what}{Environment.NewLine}"); } catch { }
     }
 
-    private static string TrailOf(DrivenApp app)
-    {
-        string path = Path.Combine(app.StateDirectory, "Logs", "activity.txt");
-        return File.Exists(path) ? File.ReadAllText(path) : "";
-    }
+    /// <summary>Read beside the app, which may be writing a line at that moment.</summary>
+    private static string TrailOf(DrivenApp app) => MenuBar.Trail(app);
 
     /// <summary>The dialog on screen named <paramref name="title"/>; any other ordinary dialog met meanwhile is answered with Close and noted.</summary>
     private static AutomationElement WaitForDialog(DrivenApp app, string title, TimeSpan within)

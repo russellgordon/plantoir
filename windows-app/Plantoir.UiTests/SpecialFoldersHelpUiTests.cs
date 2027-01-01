@@ -124,7 +124,7 @@ public class SpecialFoldersHelpUiTests
     /// <summary>
     /// The strongest assertion in the suite: the ordered text a teacher reads
     /// equals the intro plus, for every contract row in order, its name, what
-    /// and why.
+    /// and why, and then the button that closes the sheet.
     ///
     /// <para>It is expressed as a SEQUENCE rather than as seven row objects
     /// because UIA has no rows to offer — a StackPanel raises no automation
@@ -165,6 +165,10 @@ public class SpecialFoldersHelpUiTests
             expected.Add(row["what"]!.ToString());
             expected.Add(row["why"]!.ToString());
         }
+        // The words of the sheet's one button, last. A dialog with a Help button
+        // draws its buttons' words so that a long one wraps (DialogHelp), and
+        // UI Automation then reads them as text too.
+        expected.Add(Contract()["dismissedBy"]!.ToString());
 
         var rendered = DrivenApp.TextsUnder(dialog);
         Assert.Equal(expected, rendered);
