@@ -97,6 +97,42 @@ public sealed class SectionProblemsSourceTests
             File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs")));
     }
 
+    /// <summary>
+    /// #1235: a row's words are not repeated as a tooltip or as help text, they
+    /// are below the list, where a tab stop reads them; a row is chosen as soon
+    /// as the rows are made; and Last found is no column.
+    /// </summary>
+    [Fact]
+    public void TheChosenRowIsExplainedBelowTheList()
+    {
+        string table = Source("Views", "SectionProblemsView.cs");
+        string row = Body(table, "    private Row MakeRow(");
+        Assert.DoesNotContain("SetHelpText", row);
+        Assert.DoesNotContain("SetToolTip(item", row);
+        Assert.Contains("_list.SelectionChanged += (_, _) => ShowTheExplanation();", table);
+        Assert.Contains("_list.SelectedItem = _rows.FirstOrDefault(row => row.Problem.Id == chosenId)?.Item ?? _list.Items.FirstOrDefault();",
+                        Body(table, "    internal void Show("));
+        string explained = Body(table, "    private void ShowTheExplanation(");
+        Assert.Contains("SectionProblemsWording.ExplanationOf(chosen.Problem, _sectionNumber)", explained);
+        Assert.Contains("_explanation.IsTabStop = chosen is not null;", explained);
+        Assert.Contains("AutomationProperties.SetName(_explanation, SectionProblemsWording.SpokenExplanation(explanation, lastFound));", explained);
+        Assert.DoesNotContain("LastFound }", table);
+    }
+
+    /// <summary>Ruling 306.2 and page forty-two: what went wrong is the one bold line; the place and when it was last found are grey.</summary>
+    [Fact]
+    public void TheExplanationsBoldAndGreyAreAsDrawn()
+    {
+        string table = Source("Views", "SectionProblemsView.cs");
+        string explained = Body(table, "    private void ShowTheExplanation(");
+        Assert.Contains("var wentWrong = Paragraph(explanation.WhatWentWrong);\n        wentWrong.FontWeight = FontWeights.SemiBold;", explained);
+        Assert.Equal(1, Times(explained, "FontWeight = "));
+        Assert.Contains("heading.Children.Add(InGrey(explanation.Place));", explained);
+        Assert.Contains("words.Children.Add(InGrey(SectionProblemsWording.LastFoundOn(lastFound)));", explained);
+        Assert.Equal(2, Times(explained, "InGrey("));
+        Assert.Contains("if (Quiet() is { } quiet) words.Foreground = quiet;", Body(table, "    private static TextBlock InGrey("));
+    }
+
     private static int Times(string text, string what) => text.Split(what).Length - 1;
 
     /// <summary>The per-build dialog, its queue and the route that fed them are gone.</summary>

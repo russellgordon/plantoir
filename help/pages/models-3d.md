@@ -130,11 +130,11 @@ A model works in the question, above the choices, and in the explanation. It is 
 
 ## If it does not work
 
-Look for a row of the kind {{control:problemsTabKind3DModel}} on the section's {{control:problemsTab}} tab. It names the page, and says what is wrong and what to do. See [The Problems tab](page:problems).
+Look for a row of the kind {{control:problemsTabKind3DModel}} on the section's {{control:problemsTab}} tab, and click it. The explanation below the table names the page, and says what is wrong and what to do. See [The Problems tab](page:problems).
 
-When the model cannot be shown, the page shows the block's lines, and no button. The row is one of these:
+When the model cannot be shown, the page shows the block's lines, and no button. The row says one of these, often with the line after it:
 
-| The row says | What is wrong | What the row tells you to do |
+| The row says | What is wrong | What to do |
 |---|---|---|
 | {{say:shared-rules#modelFences.words.reasons.fileNotFound.name}} | The file is not beside the page, in the course folder or in Media. | {{say:shared-rules#modelFences.words.reasons.fileNotFound.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.notAKind.name}} | The file is of a kind the website cannot show. | {{say:shared-rules#modelFences.words.reasons.notAKind.whatToDo}} |
@@ -145,9 +145,9 @@ When the model cannot be shown, the page shows the block's lines, and no button.
 | {{say:shared-rules#modelFences.words.reasons.nothingToShow.name}} | The block does not name a model. | {{say:shared-rules#modelFences.words.reasons.nothingToShow.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.viewerMissing.name}} | {{say:shared-rules#modelFences.words.reasons.viewerMissing.likelyCause}} | {{say:shared-rules#modelFences.words.reasons.viewerMissing.whatToDo}} |
 
-When the model opens, but not as you asked, one of the settings could not be used. The model opens as if you had left that setting out. The row is one of these:
+When the model opens, but not as you asked, one of the settings could not be used. The model opens as if you had left that setting out. The row says one of these, often with the line after it:
 
-| The row says | What is wrong | What the row tells you to do |
+| The row says | What is wrong | What to do |
 |---|---|---|
 | {{say:shared-rules#modelFences.words.reasons.pictureNotFound.name}} | The file named by `picture` is not beside the page, in the course folder or in Media. | {{say:shared-rules#modelFences.words.reasons.pictureNotFound.whatToDo}} |
 | {{say:shared-rules#modelFences.words.reasons.pictureNotAPicture.name}} | The file named by `picture` is of a kind the website cannot show. | {{say:shared-rules#modelFences.words.reasons.pictureNotAPicture.whatToDo}} |

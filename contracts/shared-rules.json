@@ -52442,7 +52442,7 @@
       "name": ".problems.json",
       "where": "<builds root>/<COURSE>/section<N>/.problems.json - beside .build-id and .visible-pages.json, outside public/ (plan review, MED 4): archiving a section removes it with the section's build, it moves with a renamed course and goes with a discarded one, and it survives --full-rebuild and a recreated workspace. On the mac reached through the course's .merged_output link; on Windows it is PLANTOIR_BUILD_ROOT's.",
       "version": 1,
-      "fields": "{version, course, section, buildId, builtAt (UTC, ISO 8601), occasion: preview | deploy (a build that is not a preview: --build-only), rows, pagesShown (the build's visible pages by place in the course folder, the .visible-pages.json rule), before (the ids of the previous record's rows), changed: {new, gone} (ids, against before), siteSaidComplete, alertKey}. A row: {id, kind, page, reason (the item's reason key, or empty), item (the one piece of the finding's list that names it), sentence, detail (the finding's, for this item alone), fixable, prompt (prompt's rule), from: build | site | deploy, firstSeen, lastSeen, carried (true when this build did not check it)}.",
+      "fields": "{version, course, section, buildId, builtAt (UTC, ISO 8601), occasion: preview | deploy (a build that is not a preview: --build-only), rows, pagesShown (the build's visible pages by place in the course folder, the .visible-pages.json rule), before (the ids of the previous record's rows), changed: {new, gone} (ids, against before), siteSaidComplete, alertKey}. A row: {id, kind, page, reason (the item's reason key, or empty), item (the one piece of the finding's list that names it), sentence, detail (the finding's, for this item alone), name (with its line), place, whatWentWrong, likelyCause (absent when there is none), whatToDo (problemParts, filled by section_problems.parts_of: an app shows them as they are and fills nothing), fixable, prompt (prompt's rule), from: build | site | deploy, firstSeen, lastSeen, carried (true when this build did not check it)}.",
       "writers": "Three writers, each owning the rows whose `from` is its own. build_site.py writes the record afresh once the pages the build shows are known and BEFORE Quartz (plan review, HIGH 3; #153's mid-build timing holds, and it is printed before the links checklist's marker, so an app that reads at the second marker finds both): every row its checks found, plus the previous record's site and deploy rows CARRIED unchanged with `carried` true, because this build has not checked them yet. site_said.py, run by the site's emitter on its first emit of EVERY site build (plan review, HIGH 1: before #717 it ran only when something disagreed, so a fixed block's row would have stayed for ever), replaces the site rows and sets siteSaidComplete - only in a record whose buildId is its own. deploy.py replaces the deploy rows when a deploy reaches the check that refuses (Cloudflare's largest file), and clears them when a Netlify deploy succeeds for a course that no longer goes to Cloudflare; build_site.py drops them at the next build of such a course (deployRefusals.filesTooLargeForCloudflare.carryOver). Every write is atomic, never fails a build, and prints the marker.",
       "firstSeen": "carried from the previous record's row with the same id; otherwise the record's builtAt. lastSeen is the builtAt of the build that last found it, so a carried row shows when it was really last seen."
     },
@@ -52498,8 +52498,1412 @@
       ]
     },
     "kindsRule": "The kinds whose `from` is check are the website check's: the APP writes their rows, in a file of its own, and the shared Python never sees them (websiteCheck.record). Every siteHealth.checks name is a kind, plus filesTooLargeForCloudflare (a deploy's refusal, worded by deployRefusals - not a siteHealth check, because no build reports it and nothing about it is a PLANTOIR_HEALTH: line). `facts` names the list a list check reads (siteHealth.findings' facts); its maker is called once per item with that item alone, and `item` is the placeholder of the check's detail that the item fills, so the row's `item` is exactly the piece the folder problem names, except that the section's own front page is named as theFrontPage says. A kind with no `facts` is one row, the finding as it stands, with no page. A row's id is the kind and each `identity` field's value joined by |, an absent value as nothing - never a line number, which moves when the teacher types above it. A figure, a GeoGebra sketch, a Swift program and a block of runnable code are identified by their content - the fence's key, the program's key, the code hashed (site_said.facts_from_site) - rather than their place among the page's blocks (plan review, MED 5; implementation review L7: inserting a block above a broken one renumbers it, which would read as one new problem and one gone, and raise the alert for nothing). A self-check question keeps its place (`n`): its content is not in hand where either the folder check or the site's safety net reports it, and a nested one has no number at all, so inserting a question above a broken one still reads as one new and one gone - a named limit (knownLimits). An id met a second time in one record gets #2, #3 after it (two quizzes nested on one page have no number; plan review, LOW 10). `page` is the field the table's Page column shows; `scope` says what it shows for a kind with no page (words.wholeSection, words.wholeCourse).",
+    "problemParts": {
+      "note": "#1235, rulings 306 and 313.4: what the Problems tab says of every problem, in parts, the same on both platforms. A row with no parts (a record an earlier Plantoir wrote, until the section's next preview or deploy) says its `item`, and is explained by its `sentence` and `detail`.",
+      "rule": "One entry for each kind (sectionProblems.kinds) not in `elsewhere`, and in its `rows` one for each reason, by the key the reason has where its full words are: figureFences.words.reasons, geogebraFences.words.reasons, phetFences.words.reasons, musicFences.words.reasons, codeRunnerBlocks.swift.reasons, quizCallouts.words.problems, the check's own `reasons`, and for a handout the check's pageMissing, pageNotAPdf and pageHasAPath. A kind with no reasons has one row, `always`; `aClub` is said in its place for a club (siteHealth courseTeachesNothing's sentenceForAMeeting), and `theFrontPage` for the section's own front page (sectionProblems.theFrontPage). A plot's are in `plotRows`, because a plot and a diagram share some keys (engineMissing, tookTooLong, drawingStopped): a list is one row for each of plotFences.errors.reasons' `words`, in their order, with the same `if`, and the first that holds is said. A problem whose {said} is empty takes its row from `rowsWhenNothingWasSaid` (a figure's are figureFences.words.reasonsWithoutDetail's), and one whose {name}, {value} or {line} is not known from `rowsWhenNotKnown`, so that no row shows a placeholder or an empty quotation. A setting with nothing after it that has a row for nothing given takes that one: simulationNotNamed for an empty simulationNotUnderstood, nothingToShow for an empty materialNotUnderstood.",
+      "parts": "`name` is the few words of the row in the list. `whatWentWrong` is the bold sentence under the list, `place` the grey line under it, `likelyCause` and `whatToDo` a paragraph each, in that order, and `lastFound` the last line. `likelyCause` is left out when there is nothing to say; when students see something different until the problem is fixed it ends by saying so, in one of the kind's `endsWith` (a reason in `endsOtherwise` does not). No small headings, and nothing in bold but whatWentWrong.",
+      "namesRule": "A name says what is wrong in a few plain words: the thing at fault, then what is wrong with it. When the Kind column already says what is at fault, only what is wrong with it. A capital on the first word only, no full stop, never the page, never what to do. The same fault has the same name in every kind; two different problems of one kind share a name only where `sameToATeacher` lists them.",
+      "line": {
+        "rule": "Plantoir adds the line to the name: `line` when it is known, `near` for a page's settings, and nothing when it is not known. A figure's line within its block (blockLine) is not added; only its place says it.",
+        "line": "{name}, line {line}",
+        "near": "{name}, near line {line}",
+        "nearKinds": ["pageSettingsUnreadable"]
+      },
+      "fill": "Filled in one pass, with the values the kind's full words take (each check's `fill`). Five differ here. {said}, what LaTeX, Swift or the notation's reader said, ends with a full stop: one is added when it ends with none of . ! ? … and none is when it does, because the sentence ends inside its quotation marks. {near} is the FIRST of the close names only, which is the closest. {value} of tooManyParts has commas, as plotFences.errors.saying says. For shownWithNote, {problem} is the whatWentWrong and {whatToDo} the whatToDo of the problem the WEBSITE found, from quizzesNotReady's rows, each filled with the website's own values. {page} and {from} in a `place` are as the Page column says them (theFrontPage). A link that leads to the section's own front page (theFrontPage) has {to} as “the front page”, and the marks around {to} are left out, in the name, whatWentWrong and whatToDo alike. `place`: `line` when the line is known, `noLine` when not; `lineInBlock`, `lineNotNumbered` and `pageOnly` as figureLineInBlock, quizLineNotNumbered and quizPageOnly. A kind with no `place` has no page, and its grey line is the Page column's words, words.wholeSection or words.wholeCourse.",
+      "lastFound": "Last found {when}",
+      "lastFoundRule": "{when} is the date and time as the First found column writes them: “Last found Dec 30, 2026 at 4:10 PM” on a mac, “Last found 30 Dec 2026, 4:10 PM” on Windows (ruling 313.4).",
+      "copied": {
+        "rule": "Ruling 306.4: with a row chosen, Edit > Copy copies the page, the place and every paragraph: `place` (which begins with the page), then whatWentWrong, likelyCause when there is one, and whatToDo, an empty line between each two. Not the short name, and not lastFound.",
+        "cases": [
+          {
+            "name": "a problem with a likely cause",
+            "place": "Unit 2/Capacitors, circuit 1, line 12",
+            "whatWentWrong": "“RC charging.txt” could not be found.",
+            "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.",
+            "whatToDo": "Put it in Media, or correct its name on the page.",
+            "text": "Unit 2/Capacitors, circuit 1, line 12\n\n“RC charging.txt” could not be found.\n\nIt isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.\n\nPut it in Media, or correct its name on the page."
+          },
+          {
+            "name": "a problem with none",
+            "place": "Front page, sketch 1, line 2",
+            "whatWentWrong": "GeoGebra did not understand “Cirle(A, 3)”.",
+            "whatToDo": "Correct the line in your notes, then deploy the section again.",
+            "text": "Front page, sketch 1, line 2\n\nGeoGebra did not understand “Cirle(A, 3)”.\n\nCorrect the line in your notes, then deploy the section again."
+          }
+        ]
+      },
+      "elsewhere": {
+        "rule": "Kinds whose parts are beside their own words, in the same four parts; `parts` gives each part's key there.",
+        "modelsNotReady": {
+          "rows": "modelFences.words.reasons",
+          "parts": {"name": "name", "whatWentWrong": "wentWrong", "likelyCause": "likelyCause", "whatToDo": "whatToDo"}
+        },
+        "circuitsNotReady": {
+          "rows": "circuitFences.words.problems.reasons",
+          "parts": {"name": "name", "whatWentWrong": "title", "likelyCause": "cause", "whatToDo": "fix"}
+        },
+        "theWebsiteCheck": {
+          "rule": "Every kind whose `from` is check, by the kind's own name.",
+          "rows": "websiteCheck.rows",
+          "parts": {
+            "name": "name",
+            "whatWentWrong": "whatWentWrong",
+            "likelyCause": "likelyCause",
+            "whatToDo": "whatToDo"
+          }
+        }
+      },
+      "notInTheList": {
+        "rule": "Reasons with full words that are not problems or never reach the list, so they have no row: remarks the build prints, and quizCallouts.words.problems' note.",
+        "figuresCouldNotBeDrawn": ["unknownSetting", "missingAlt"],
+        "geogebraSketchesNotReady": ["missingAlt", "unknownSetting", "settingAmongCommands"],
+        "phetSimulationsNotReady": ["missingAlt", "unknownSetting", "notInThisLanguage"],
+        "musicTunesNotRight": ["settingAfterTheTune", "moreThanOneTune"],
+        "quizzesNotReady": ["note"]
+      },
+      "sameToATeacher": [
+        {"kind": "Page settings", "name": "Can’t be read", "reasons": ["always", "theFrontPage"]},
+        {
+          "kind": "Diagram, graph or plot",
+          "name": "Took too long to draw",
+          "reasons": ["tookTooLong", "plot tookTooLong"]
+        },
+        {
+          "kind": "Diagram, graph or plot",
+          "name": "Could not be drawn",
+          "reasons": ["drawingStopped", "drawingEnded", "plot drawingStopped"]
+        },
+        {
+          "kind": "Diagram, graph or plot",
+          "name": "Too many bars",
+          "reasons": ["plot tooManyBars", "plot tooManyParts"]
+        },
+        {
+          "kind": "Science simulation",
+          "name": "Simulation not found",
+          "reasons": ["simulationNotFound", "simulationNotFoundNear"]
+        },
+        {"kind": "Music", "name": "Sound not known", "reasons": ["unknownSound", "unknownSoundNear"]},
+        {"kind": "Music", "name": "Mistake in the notation", "reasons": ["abcSaid", "abcSaidMore"]},
+        {"kind": "Music", "name": "Could not be drawn", "reasons": ["drawingStopped", "tuneNotDrawn"]},
+        {
+          "kind": "Self-check question",
+          "name": "Read differently on the website",
+          "reasons": ["readDifferently", "shownWorking", "nestedReadDifferently"]
+        },
+        {
+          "kind": "Circuit",
+          "name": "Setting not understood",
+          "reasons": ["trueOrFalseExpected", "currentNotUnderstood"]
+        },
+        {
+          "kind": "Diagram, graph or plot",
+          "name": "Not drawn on the website",
+          "reasons": ["diagramNotDrawnOnTheWebsite", "graphNotDrawnOnTheWebsite"]
+        }
+      ],
+      "kinds": {
+        "curriculumCoverageFoundNothing": {
+          "rows": {
+            "always": {
+              "name": "Expectation pages not found",
+              "whatWentWrong": "No expectation pages could be found for {course}.",
+              "likelyCause": "The curriculum folder may have been renamed or moved, or it may have no expectation pages in it yet. Until some are found, the website has no curriculum map.",
+              "whatToDo": "Put the folder back under its old name, or add a page for each expectation to it. Then preview again."
+            }
+          }
+        },
+        "courseTeachesNothing": {
+          "rows": {
+            "always": {
+              "name": "Class pages not found",
+              "whatWentWrong": "No class pages could be found for {course} Section {section}.",
+              "likelyCause": "Their folder may have been renamed or moved, or no class pages may have been added yet. Until some are found, the curriculum map counts every published page, so it shows more expectations as addressed than it should.",
+              "whatToDo": "Put the folder back, or add a class page. Then preview again."
+            },
+            "aClub": {
+              "name": "Meeting pages not found",
+              "whatWentWrong": "No meeting pages could be found for {course} Section {section}.",
+              "likelyCause": "Their folder may have been renamed or moved, or no meeting pages may have been added yet. Until some are found, the curriculum map counts every published page, so it shows more expectations as addressed than it should.",
+              "whatToDo": "Put the folder back, or add a meeting page. Then preview again."
+            }
+          }
+        },
+        "handWrittenCoveragePage": {
+          "rows": {
+            "always": {
+              "name": "Page name already used",
+              "whatWentWrong": "You have a page called “{page}”, the name Plantoir uses for its curriculum map.",
+              "likelyCause": "When the map is on, the website shows the map in place of your page.",
+              "whatToDo": "Rename your page, then preview again."
+            }
+          }
+        },
+        "noGradedFolders": {
+          "rows": {
+            "always": {
+              "name": "Nothing counts for marks",
+              "whatWentWrong": "Nothing in {course} Section {section} counts for marks.",
+              "likelyCause": "The folders that count may have been renamed or moved, or none may be ticked. Until one is found, the curriculum map shows every expectation as not yet evaluated.",
+              "whatToDo": "In Course Settings, tick the folders under “Folders whose work counts for marks”. Then preview again."
+            }
+          }
+        },
+        "mediaFolderMissing": {
+          "rows": {
+            "always": {
+              "name": "Media folder missing",
+              "whatWentWrong": "The Media folder for {course} is not there.",
+              "likelyCause": "It may have been renamed or moved. Until it is back, pictures and files from it are missing from the website.",
+              "whatToDo": "Press “Put the Media folder back”."
+            }
+          }
+        },
+        "sectionIndexMissing": {
+          "rows": {
+            "always": {
+              "name": "Front page missing",
+              "whatWentWrong": "{course} Section {section} has no front page.",
+              "likelyCause": "It may have been renamed, moved, or deleted. Until it is back, a preview opens on another page, and this section can’t be deployed.",
+              "whatToDo": "Press “Add the missing page”."
+            }
+          }
+        },
+        "filesTooLargeForCloudflare": {
+          "rows": {
+            "always": {
+              "name": "Too large for Cloudflare Pages",
+              "whatWentWrong": "“{file}” is too large for Cloudflare Pages, so the section was not deployed there.",
+              "likelyCause": "It is {megabytes} MB, and Cloudflare refuses any file bigger than 25 MB.",
+              "whatToDo": "Shorten or compress the file, then deploy again. A shorter or lower-resolution video is usually enough. Or deploy this section to Netlify, which allows larger files."
+            }
+          }
+        },
+        "pageSettingsUnreadable": {
+          "place": {"line": "{page}, near line {line}", "noLine": "{page}"},
+          "rows": {
+            "always": {
+              "name": "Can’t be read",
+              "whatWentWrong": "The settings of this page can’t be read, so it is hidden from students.",
+              "likelyCause": "It might be a page you meant to keep from students, so Plantoir hides it until its settings are fixed.",
+              "whatToDo": "Correct the lines at the top of the page in Obsidian, then preview again."
+            },
+            "theFrontPage": {
+              "name": "Can’t be read",
+              "whatWentWrong": "The settings of the front page can’t be read, so it is hidden from students.",
+              "likelyCause": "Until they are fixed, the website has no front page and can’t be deployed.",
+              "whatToDo": "Correct the lines at the top of the page in Obsidian, then preview again."
+            }
+          }
+        },
+        "linksIntoHiddenPages": {
+          "place": {"noLine": "{from}"},
+          "rows": {
+            "always": {
+              "name": "Leads to {to}",
+              "whatWentWrong": "This page links to “{to}”, which is hidden from students.",
+              "likelyCause": "Students who follow the link will find nothing there.",
+              "whatToDo": "Publish “{to}”, or take the link off the page."
+            }
+          }
+        },
+        "printPdfNotFound": {
+          "place": {"noLine": "{page}"},
+          "endsWith": [
+            "Until it is fixed, Print makes a handout from the page if the page is printable. If it isn’t, the page has no Print button."
+          ],
+          "rows": {
+            "pageMissing": {
+              "name": "File not found",
+              "whatWentWrong": "“{file}” could not be found.",
+              "likelyCause": "It isn’t in the Media folder. It may have been renamed or moved. Until it is fixed, Print makes a handout from the page if the page is printable. If it isn’t, the page has no Print button.",
+              "whatToDo": "Put it in Media, or correct its name on the page."
+            },
+            "pageNotAPdf": {
+              "name": "Not a PDF",
+              "whatWentWrong": "“{file}” isn’t a PDF.",
+              "likelyCause": "The Print button can open only a PDF. Until it is fixed, Print makes a handout from the page if the page is printable. If it isn’t, the page has no Print button.",
+              "whatToDo": "Save it as a PDF in Media, then name that file on the page."
+            },
+            "pageHasAPath": {
+              "name": "Folder given with the file name",
+              "whatWentWrong": "“{file}” gives a folder as well as a file name.",
+              "likelyCause": "Plantoir looks for the file in Media, by its name alone. Until it is fixed, Print makes a handout from the page if the page is printable. If it isn’t, the page has no Print button.",
+              "whatToDo": "Put the file in Media, and write only its name on the page."
+            }
+          }
+        },
+        "figuresCouldNotBeDrawn": {
+          "place": {
+            "line": "{page}, {kind} {block}, line {line}",
+            "lineInBlock": "{page}, {kind} {block}, line {blockLine} of the {kind}",
+            "noLine": "{page}, {kind} {block}"
+          },
+          "endsWith": [
+            "Until it is fixed, students see a short note where the diagram should be.",
+            "Until it is fixed, students see a short note where the graph should be.",
+            "Until it is fixed, students see a short note where the {kind} should be.",
+            "Until it is drawn, students see a short note where the {kind} should be.",
+            "Until it is fixed, students see a short note where the plot should be.",
+            "Until it is drawn, students see a short note where the plot should be."
+          ],
+          "rowsWhenNothingWasSaid": {
+            "texSaid": {
+              "name": "Mistake in the diagram",
+              "whatWentWrong": "LaTeX stopped at a mistake in this diagram.",
+              "likelyCause": "LaTeX didn’t say why. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Correct the mistake on the page. It can be just before the place where LaTeX stopped."
+            },
+            "drawingStopped": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This {kind} could not be drawn.",
+              "likelyCause": "Drawing it stopped part-way. Until it is fixed, students see a short note where the {kind} should be.",
+              "whatToDo": "Change the {kind} on the page, then preview again. Plantoir won’t try it again until it has changed."
+            },
+            "drawingEnded": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This {kind} could not be drawn.",
+              "likelyCause": "Drawing it stopped part-way. Until it is drawn, students see a short note where the {kind} should be.",
+              "whatToDo": "Preview again."
+            },
+            "expressionNotUnderstood": {
+              "name": "Function can’t be read",
+              "whatWentWrong": "This function can’t be read.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Correct the function on the page."
+            }
+          },
+          "plotRows": {
+            "settingMissing": [
+              {
+                "if": {"name": "type"},
+                "name": "No type given",
+                "whatWentWrong": "This plot doesn’t say what type it is.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with the type, such as “type: histogram”."
+              },
+              {
+                "if": {"name": "mean"},
+                "name": "No mean given",
+                "whatWentWrong": "This normal curve has no mean.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with the mean, such as “mean: 32”."
+              },
+              {
+                "if": {"name": "standard deviation"},
+                "name": "No standard deviation given",
+                "whatWentWrong": "This normal curve has no standard deviation.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with the standard deviation, such as “standard deviation: 10.2”."
+              },
+              {
+                "if": {"name": "column"},
+                "name": "No column named",
+                "whatWentWrong": "This plot doesn’t say which column of its file to use.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with a word from the top row of the file, such as “column: Minutes”."
+              },
+              {
+                "if": {"name": "xColumn"},
+                "name": "No x column named",
+                "whatWentWrong": "This plot doesn’t say which column of its file to use for x.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with a word from the top row of the file, such as “xColumn: Hours”."
+              },
+              {
+                "if": {"name": "yColumn"},
+                "name": "No y column named",
+                "whatWentWrong": "This plot doesn’t say which column of its file to use for y.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with a word from the top row of the file, such as “yColumn: Mark”."
+              },
+              {
+                "if": {"name": "file"},
+                "name": "No file named",
+                "whatWentWrong": "This plot names a column, but not the file it is in.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add a line with the file’s name, such as “file: Commute Survey.csv”."
+              }
+            ],
+            "unknownKind": {
+              "name": "Type not known",
+              "whatWentWrong": "“{value}” isn’t a type of plot.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Write histogram, boxplot, scatter, residuals, dotplot, stemleaf, normal, bar, or probability."
+            },
+            "notASetting": {
+              "name": "Colon missing",
+              "whatWentWrong": "This line of the plot has no colon.",
+              "likelyCause": "It may be a setting that needs one, or data with no line of three dashes above it. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Write a setting with a colon, such as “title: Friday’s quiz”. Put data under a line of three dashes."
+            },
+            "unknownSetting": {
+              "name": "Setting not known",
+              "whatWentWrong": "“{name}” isn’t a setting of a plot.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Correct its spelling, or take the line out."
+            },
+            "settingTwice": {
+              "name": "Setting given twice",
+              "whatWentWrong": "“{name}” is there twice.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Keep one of the two lines, and take the other out."
+            },
+            "settingNotForThisKind": {
+              "name": "Setting for another kind of plot",
+              "whatWentWrong": "“{name}” isn’t a setting of a {kind}.",
+              "likelyCause": "It is for another type of plot. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Take the line out, or change the line that gives the type."
+            },
+            "badValue": [
+              {
+                "if": {"name": "interval"},
+                "name": "Interval not understood",
+                "whatWentWrong": "“interval: {value}” isn’t understood.",
+                "likelyCause": "The interval has to be a number above 0. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write a number, such as “interval: 10”."
+              },
+              {
+                "if": {"name": "mean"},
+                "name": "Mean not a number",
+                "whatWentWrong": "“mean: {value}” isn’t understood.",
+                "likelyCause": "The mean has to be a number and nothing else. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write a number, such as “mean: 32”."
+              },
+              {
+                "if": {"name": "standard deviation"},
+                "name": "Standard deviation not understood",
+                "whatWentWrong": "“standard deviation: {value}” isn’t understood.",
+                "likelyCause": "The standard deviation has to be a number above 0. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write a number, such as “standard deviation: 10.2”."
+              },
+              {
+                "if": {"name": "shade"},
+                "name": "Shading not understood",
+                "whatWentWrong": "“shade: {value}” isn’t understood.",
+                "likelyCause": "It doesn’t say which part to shade. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write the part with your own numbers, such as “shade: 24 to 38”, “shade: below 24”, or “shade: above 38”."
+              },
+              {
+                "if": {"name": "line"},
+                "name": "Line setting not understood",
+                "whatWentWrong": "“line: {value}” isn’t understood.",
+                "likelyCause": "The only line it can ask for is the line of best fit. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write “line: best fit”, or take the line out."
+              },
+              {
+                "if": {"name": ["outliers", "polygon", "stacked"]},
+                "name": "Setting not yes or no",
+                "whatWentWrong": "“{name}: {value}” isn’t understood.",
+                "likelyCause": "It can only be yes or no. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write “{name}: yes” or “{name}: no”."
+              },
+              {
+                "if": {"name": "data"},
+                "name": "Data setting not understood",
+                "whatWentWrong": "“data: {value}” isn’t understood.",
+                "likelyCause": "It can only be hide. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write “data: hide”, or take the line out."
+              }
+            ],
+            "noData": [
+              {
+                "if": {"file": true, "holds": "words"},
+                "name": "Nothing in the column",
+                "whatWentWrong": "“{file}” has nothing under “{column}”.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add the words to the file, or name another column on the page."
+              },
+              {
+                "if": {"file": true},
+                "name": "Nothing in the column",
+                "whatWentWrong": "“{file}” has nothing under “{column}”.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add the numbers to the file, or name another column on the page."
+              },
+              {
+                "name": "No data given",
+                "whatWentWrong": "This plot has no data.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add the data under a line of three dashes."
+              }
+            ],
+            "dataAndFile": {
+              "name": "Both a file and typed data",
+              "whatWentWrong": "This plot has both a file and typed data.",
+              "likelyCause": "It can use only one of them. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Keep one, and take the other out."
+            },
+            "dataNotUsed": {
+              "name": "Data not needed",
+              "whatWentWrong": "This normal curve has data, which it doesn’t need.",
+              "likelyCause": "A normal curve is drawn from its mean and standard deviation. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Take out the numbers under the dashes."
+            },
+            "notANumber": [
+              {
+                "if": {"fileRow": true},
+                "name": "Cell not a number",
+                "whatWentWrong": "Row {fileRow} of “{file}” has something that isn’t a number under “{column}”.",
+                "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Open the file, then type a number there or leave the cell empty."
+              },
+              {
+                "if": {"value": ""},
+                "name": "Number missing",
+                "whatWentWrong": "There is no number between two commas.",
+                "likelyCause": "A number may have been left out, or there may be one comma too many. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Add the number, or take out a comma."
+              },
+              {
+                "name": "Not a number",
+                "whatWentWrong": "“{value}” isn’t a number.",
+                "likelyCause": "It may be written in words, or have a unit after it. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Write it in digits, with no unit."
+              }
+            ],
+            "notAPair": {
+              "name": "Point without two numbers",
+              "whatWentWrong": "This point doesn’t have two numbers.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Write both, with a comma between them, such as “2, 58”."
+            },
+            "notABar": {
+              "name": "Bar without a name or number",
+              "whatWentWrong": "This bar doesn’t have both a name and a number.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Write both, with a colon between them, such as “Bus: 11”."
+            },
+            "stackedNeedsGroups": {
+              "name": "No groups to stack",
+              "whatWentWrong": "This bar chart has no groups to stack.",
+              "likelyCause": "“stacked” needs a second column, which says what group each answer is in. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Add a line that names that column, such as “groupColumn: Grade”, or take the “stacked” line out."
+            },
+            "barsNotNamed": {
+              "name": "Bars not named",
+              "whatWentWrong": "“{name}” has {value} numbers, and its bars have no names.",
+              "likelyCause": "Without names for the bars, each line is one bar, with one number. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Name the bars on a line above the dashes, such as “bars: Bus, Walk, Car”."
+            },
+            "barsDoNotMatch": {
+              "name": "Numbers don’t match the bars",
+              "whatWentWrong": "“{name}” doesn’t have one number for each bar.",
+              "likelyCause": "It has {value} of them, and there are {barCount} bars. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Give one number for each of these bars: {bars}."
+            },
+            "tooManyBars": [
+              {
+                "if": {"name": "bars"},
+                "name": "Too many bars",
+                "whatWentWrong": "This bar chart names {value} bars.",
+                "likelyCause": "Each group can have at most 6. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Put some of them together under one name, such as “Other”."
+              },
+              {
+                "if": {"file": true},
+                "name": "Too many bars",
+                "whatWentWrong": "“{column}” has {value} different answers.",
+                "likelyCause": "Each answer is a bar, and each group can have at most 6. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Put some of them together under one name, such as “Other”."
+              }
+            ],
+            "sameAcross": {
+              "name": "First numbers all the same",
+              "whatWentWrong": "Every point has the same first number, so there is no line of best fit.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Check the first number of each point."
+            },
+            "negativeInStemAndLeaf": {
+              "name": "Number below 0",
+              "whatWentWrong": "A stem-and-leaf plot can’t show a number below 0.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Use a histogram or a dot plot."
+            },
+            "tooManyParts": [
+              {
+                "if": {"kind": "histogram"},
+                "name": "Too many bars",
+                "whatWentWrong": "An interval of {interval} makes {value} bars.",
+                "likelyCause": "A comma may be missing between two numbers, or the interval may be too small. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Check the numbers, or write a larger interval."
+              },
+              {
+                "if": {"kind": "stem-and-leaf plot"},
+                "name": "Too many rows",
+                "whatWentWrong": "These numbers make {value} rows.",
+                "likelyCause": "A comma may be missing between two numbers. Until it is fixed, students see a short note where the plot should be.",
+                "whatToDo": "Check the numbers, or use a histogram."
+              }
+            ],
+            "fileNotFound": {
+              "name": "File not found",
+              "whatWentWrong": "“{file}” could not be found.",
+              "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Put it in Media, or correct its name on the page."
+            },
+            "notCsvFile": {
+              "name": "Not a CSV file",
+              "whatWentWrong": "“{file}” isn’t a CSV file.",
+              "likelyCause": "It may be a spreadsheet that was not saved as CSV. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Save the spreadsheet as CSV, then name that file on the page."
+            },
+            "columnNotFound": {
+              "name": "Column not found",
+              "whatWentWrong": "“{file}” has no column named “{value}”.",
+              "likelyCause": "The name may have been mistyped, or changed in the file. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Write a word from the top row of the file."
+            },
+            "quotationMarkInFile": {
+              "name": "Quotation mark out of place",
+              "whatWentWrong": "Row {fileRow} of “{file}” has a quotation mark out of place.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Open the file and take it out."
+            },
+            "engineMissing": {
+              "name": "Plots can’t be drawn",
+              "whatWentWrong": "This copy of Plantoir can’t draw plots.",
+              "likelyCause": "Part of Plantoir may be missing. Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            },
+            "tookTooLong": {
+              "name": "Took too long to draw",
+              "whatWentWrong": "This plot took longer than {seconds} seconds to draw, so Plantoir stopped it.",
+              "likelyCause": "The computer may have been busy. Until it is drawn, students see a short note where the plot should be.",
+              "whatToDo": "Preview or deploy again."
+            },
+            "drawingStopped": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "Plantoir couldn’t draw this plot.",
+              "likelyCause": "Until it is fixed, students see a short note where the plot should be.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            }
+          },
+          "rowsWhenNotKnown": {
+            "undefinedCommand": {
+              "name": "Command not known",
+              "whatWentWrong": "This diagram has a command LaTeX doesn’t know.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Correct the command on the page."
+            }
+          },
+          "rows": {
+            "undefinedCommand": {
+              "name": "Command not known",
+              "whatWentWrong": "“{name}” isn’t a command LaTeX knows here.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Correct the command on the page."
+            },
+            "missingPackage": {
+              "name": "Package not available",
+              "whatWentWrong": "The package “{name}” isn’t available for diagrams.",
+              "likelyCause": "Its name may have been mistyped, or it may not be one Plantoir has. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Correct its name, or take the line out and draw the diagram without it."
+            },
+            "missingDocument": {
+              "name": "\\begin{document} missing",
+              "whatWentWrong": "LaTeX found no \\begin{document} line before the drawing.",
+              "likelyCause": "The line may be missing, or something that belongs below it may be written above it. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Put \\begin{document} just before the drawing, and \\end{document} after it. Above \\begin{document}, leave only lines that set up the diagram, such as \\usepackage lines."
+            },
+            "documentClassNotNeeded": {
+              "name": "\\documentclass not needed",
+              "whatWentWrong": "This diagram has a \\documentclass line, which a diagram doesn’t need.",
+              "likelyCause": "It may have been copied from a whole LaTeX document. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Take the line out."
+            },
+            "texSaid": {
+              "name": "Mistake in the diagram",
+              "whatWentWrong": "LaTeX stopped at a mistake in this diagram.",
+              "likelyCause": "LaTeX said “{said}” Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Correct the mistake on the page. It can be just before the place where LaTeX stopped."
+            },
+            "tookTooLong": {
+              "name": "Took too long to draw",
+              "whatWentWrong": "This {kind} took longer than {seconds} seconds to draw, so Plantoir stopped it.",
+              "likelyCause": "The computer may have been busy, or the {kind} may be one that never finishes. Until it is drawn, students see a short note where the {kind} should be.",
+              "whatToDo": "Preview again. If it happens again, make the {kind} simpler."
+            },
+            "fontMissing": {
+              "name": "Symbol can’t be drawn",
+              "whatWentWrong": "A symbol in this diagram can’t be drawn.",
+              "likelyCause": "A symbol written as text, such as \\$, \\textdegree, or \\pounds, needs lettering that diagrams don’t have. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo": "Write it as mathematics, such as $^\\circ$ for a degree sign, or by its number, such as \\char36 for a dollar sign."
+            },
+            "drawingStopped": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This {kind} could not be drawn.",
+              "likelyCause": "Drawing it stopped part-way, with the message “{said}” Until it is fixed, students see a short note where the {kind} should be.",
+              "whatToDo": "Change the {kind} on the page, then preview again. Plantoir won’t try it again until it has changed."
+            },
+            "drawingEnded": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This {kind} could not be drawn.",
+              "likelyCause": "Drawing it stopped part-way, with the message “{said}” Until it is drawn, students see a short note where the {kind} should be.",
+              "whatToDo": "Preview again."
+            },
+            "engineMissing": {
+              "name": "Diagrams and graphs can’t be drawn",
+              "whatWentWrong": "This copy of Plantoir can’t draw diagrams and graphs.",
+              "likelyCause": "Part of Plantoir may be missing. Until it is fixed, students see a short note where the {kind} should be.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            },
+            "settingsMustComeFirst": {
+              "name": "Settings not at the top",
+              "whatWentWrong": "This graph’s settings are below its functions.",
+              "likelyCause": "Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Move the settings, and the --- lines around them, to the top of the block."
+            },
+            "settingsDoNotParse": {
+              "name": "Settings can’t be read",
+              "whatWentWrong": "The settings of this graph can’t be read.",
+              "likelyCause": "A value may have a colon in it, with no quotation marks around the value. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Put quotation marks around a value that has a colon, such as “title: \"Speed: bus and car\"”."
+            },
+            "boundsNeedFour": {
+              "name": "Bounds not understood",
+              "whatWentWrong": "The bounds of this graph aren’t understood.",
+              "likelyCause": "They need four numbers, [xMin, xMax, yMin, yMax], with the smaller number of each pair first. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Write all four, such as “bounds: [-5, 5, -10, 10]”."
+            },
+            "noEquals": {
+              "name": "Equals sign missing",
+              "whatWentWrong": "A line of this graph has no equals sign.",
+              "likelyCause": "Each line under the settings must be a function. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Write the line as a function, such as “y = x^2”."
+            },
+            "noFunctions": {
+              "name": "No function given",
+              "whatWentWrong": "This graph has no function to draw.",
+              "likelyCause": "Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Add a line with a function, such as “y = x^2”."
+            },
+            "unknownName": {
+              "name": "Name not known",
+              "whatWentWrong": "“{name}” isn’t something a graph understands.",
+              "likelyCause": "It may have been mistyped, or a graph may have another name for it. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Correct it on the page. Write log for the natural logarithm, log10 for base 10, and PI and E in capitals."
+            },
+            "needsTimesSign": {
+              "name": "Multiplication sign missing",
+              "whatWentWrong": "There is no multiplication sign between “{name}” and the bracket after it.",
+              "likelyCause": "Without one, a graph reads “{name}” as the name of a function. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Put * between them, as in “x*(x-1)”."
+            },
+            "logTakesOneArgument": {
+              "name": "Too many values for log",
+              "whatWentWrong": "This function gives log more than one value.",
+              "likelyCause": "In a graph, log takes one value, and is the natural logarithm. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "For another base, divide. A base-2 logarithm is “log(x)/log(2)”."
+            },
+            "drawsNothing": {
+              "name": "Nothing to draw between the bounds",
+              "whatWentWrong": "This function has nothing to draw between the graph’s bounds.",
+              "likelyCause": "Its brackets may be missing, or the bounds may leave it out. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Check the brackets, as in “sin(x)”, then check the bounds."
+            },
+            "expressionNotUnderstood": {
+              "name": "Function can’t be read",
+              "whatWentWrong": "This function can’t be read.",
+              "likelyCause": "It may have been mistyped. The message was “{said}” Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Correct the function on the page."
+            },
+            "graphEngineMissing": {
+              "name": "Graphs can’t be checked",
+              "whatWentWrong": "This copy of Plantoir can’t check graphs.",
+              "likelyCause": "Part of Plantoir may be missing. Until it is fixed, students see a short note where the graph should be.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            }
+          }
+        },
+        "geogebraSketchesNotReady": {
+          "place": {"line": "{page}, sketch {block}, line {line}", "noLine": "{page}, sketch {block}"},
+          "endsWith": [
+            "Until it is fixed, students see the sketch’s lines as you wrote them.",
+            "Until it is downloaded, students see the sketch’s lines as you wrote them."
+          ],
+          "rows": {
+            "fileNotFound": {
+              "name": "File not found",
+              "whatWentWrong": "“{file}” could not be found.",
+              "likelyCause": "It isn’t beside the page, in the course folder or in Media. It may have been renamed or moved. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Put it in Media, or correct its name on the page."
+            },
+            "notAGeoGebraFile": {
+              "name": "Not a GeoGebra file",
+              "whatWentWrong": "“{file}” isn’t a GeoGebra file.",
+              "likelyCause": "It may be another kind of file, or part of it may be missing. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Open the sketch in GeoGebra, and save it as a .ggb file."
+            },
+            "fileTooLarge": {
+              "name": "File too large",
+              "whatWentWrong": "“{file}” is too large to show.",
+              "likelyCause": "It is {megabytes} MB, and a sketch can be at most {limit} MB. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Take out the parts it doesn’t need, then save it again."
+            },
+            "fileAndMaterialBoth": {
+              "name": "Both a file and an address",
+              "whatWentWrong": "This block gives both a file and an address on geogebra.org.",
+              "likelyCause": "It can show only one of them. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Keep the “file” line or the “material_id” line, and take the other out."
+            },
+            "materialNotUnderstood": {
+              "name": "Address not understood",
+              "whatWentWrong": "“{value}” isn’t the address of a sketch on geogebra.org.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Copy the sketch’s address from geogebra.org, and put it on the page."
+            },
+            "materialNotFound": {
+              "name": "Sketch not found",
+              "whatWentWrong": "GeoGebra has no sketch “{id}” that anyone can open.",
+              "likelyCause": "Its address may have been mistyped, or its owner may have made it private. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Check the sketch’s address on geogebra.org, then correct it on the page."
+            },
+            "materialCouldNotBeFetched": {
+              "name": "Sketch not downloaded",
+              "whatWentWrong": "The sketch “{id}” could not be downloaded from geogebra.org.",
+              "likelyCause": "This computer may be offline, or geogebra.org may not be answering. Until it is downloaded, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Check the internet connection, then preview again."
+            },
+            "materialHasSeveralSketches": {
+              "name": "Several sketches at this address",
+              "whatWentWrong": "“{id}” on geogebra.org holds several sketches.",
+              "likelyCause": "A block can show only one. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Copy the address of the one you want from geogebra.org, and put it on the page."
+            },
+            "materialHasNoSketch": {
+              "name": "Not a sketch",
+              "whatWentWrong": "“{id}” on geogebra.org isn’t a sketch.",
+              "likelyCause": "It may be the address of something else. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Copy the sketch’s address from geogebra.org, and put it on the page."
+            },
+            "appNotKnown": {
+              "name": "App not known",
+              "whatWentWrong": "“app: {value}” isn’t understood.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Write “app: classic”, “app: graphing”, “app: geometry”, or “app: 3d”."
+            },
+            "numberExpected": {
+              "name": "Size not a number",
+              "whatWentWrong": "“{name}: {value}” isn’t understood.",
+              "likelyCause": "It has to be a number of pixels. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Write a number, such as “{name}: 480”."
+            },
+            "trueOrFalseExpected": {
+              "name": "Setting not true or false",
+              "whatWentWrong": "“{name}: {value}” isn’t understood.",
+              "likelyCause": "It can only be true or false. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Write “{name}: true” or “{name}: false”."
+            },
+            "nothingToShow": {
+              "name": "No sketch given",
+              "whatWentWrong": "This block doesn’t say which sketch to show.",
+              "likelyCause": "Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Add a “file” line with the file’s name, a “material_id” line with an address on geogebra.org, or GeoGebra commands."
+            },
+            "engineMissing": {
+              "name": "Sketches can’t be shown",
+              "whatWentWrong": "This copy of Plantoir can’t show GeoGebra sketches.",
+              "likelyCause": "Part of Plantoir may be missing. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            },
+            "settingsNotClosed": {
+              "name": "Settings not closed",
+              "whatWentWrong": "The settings of this sketch are never closed.",
+              "likelyCause": "They open with a --- line and have no --- line after them, so everything below would be read as settings. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Add a --- line after the last setting."
+            },
+            "fileHasNoName": {
+              "name": "No file named",
+              "whatWentWrong": "This block doesn’t say which file to show.",
+              "likelyCause": "The “file” line has no name on it. Until it is fixed, students see the sketch’s lines as you wrote them.",
+              "whatToDo": "Write the name of a .ggb file, such as “file: Parabola.ggb”."
+            }
+          }
+        },
+        "phetSimulationsNotReady": {
+          "place": {"line": "{page}, simulation {block}, line {line}", "noLine": "{page}, simulation {block}"},
+          "endsWith": ["Until it is fixed, students see the block’s lines as you wrote them."],
+          "rows": {
+            "simulationNotNamed": {
+              "name": "No simulation named",
+              "whatWentWrong": "This block doesn’t say which simulation to show.",
+              "likelyCause": "Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Add a line with its name, such as “sim: gas-properties”. The name is the last part of the simulation’s address on phet.colorado.edu."
+            },
+            "simulationNotUnderstood": {
+              "name": "Name not understood",
+              "whatWentWrong": "“{value}” isn’t a PhET simulation’s name or its address.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Write the last part of the simulation’s address on phet.colorado.edu, such as “gas-properties”."
+            },
+            "simulationNotFound": {
+              "name": "Simulation not found",
+              "whatWentWrong": "PhET has no simulation called “{sim}”.",
+              "likelyCause": "The name may have been mistyped. Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Copy the name from the simulation’s address. It is the last part of the address on phet.colorado.edu."
+            },
+            "simulationNotFoundNear": {
+              "name": "Simulation not found",
+              "whatWentWrong": "PhET has no simulation called “{sim}”.",
+              "likelyCause": "The name may have been mistyped. Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Write “{near}”, the closest name PhET has, or copy the name from the simulation’s address."
+            },
+            "screensNotUnderstood": {
+              "name": "Screens not understood",
+              "whatWentWrong": "“screens: {value}” isn’t understood.",
+              "likelyCause": "It needs the numbers of the screens. Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Write the numbers, such as “screens: 1, 2”."
+            },
+            "localeNotUnderstood": {
+              "name": "Language not understood",
+              "whatWentWrong": "“locale: {value}” isn’t understood.",
+              "likelyCause": "It needs the short form of a language. Until it is fixed, students see the block’s lines as you wrote them.",
+              "whatToDo": "Write a language, such as “locale: fr” or “locale: fr-CA”."
+            }
+          }
+        },
+        "musicTunesNotRight": {
+          "place": {"line": "{page}, tune {block}, line {line}", "noLine": "{page}, tune {block}"},
+          "endsWith": [
+            "Until it is fixed, the tune plays as if no sound were named.",
+            "Until it is fixed, part of the tune may be missing or wrong.",
+            "Until they are fixed, part of the tune may be missing or wrong.",
+            "Until there is one, students see the block as text.",
+            "Until it is fixed, students see the block as text.",
+            "Until it is drawn, students see the block as text.",
+            "Until it is fixed, students see it too small to read."
+          ],
+          "endsOtherwise": ["percentPercentLine", "noKey"],
+          "rowsWhenNotKnown": {
+            "percentPercentLine": {
+              "name": "Part of the tune may be left out",
+              "whatWentWrong": "Part of this tune may be left out.",
+              "likelyCause": "A line of this tune has %% in it. The website reads %% as the start or end of a hidden note, and leaves out what lies between two of them.",
+              "whatToDo": "To name a sound, put “% sound: flute”, with one %, at the top of the tune in place of “%%MIDI program”."
+            },
+            "unknownSound": {
+              "name": "No sound named",
+              "whatWentWrong": "This line doesn’t say which sound to use.",
+              "likelyCause": "Until it is fixed, the tune plays as if no sound were named.",
+              "whatToDo": "After the colon, write a name from the General MIDI list, such as flute. Or take the line out."
+            }
+          },
+          "rowsWhenNothingWasSaid": {
+            "abcSaid": {
+              "name": "Mistake in the notation",
+              "whatWentWrong": "There is a mistake in this tune’s notation.",
+              "likelyCause": "Until it is fixed, part of the tune may be missing or wrong.",
+              "whatToDo": "Correct the notation on the page."
+            },
+            "abcSaidMore": {
+              "name": "Mistake in the notation",
+              "whatWentWrong": "There is a mistake in this tune’s notation.",
+              "likelyCause": "{more} more came after it. Until they are fixed, part of the tune may be missing or wrong.",
+              "whatToDo": "Correct the notation on the page, then preview again to see what is left."
+            }
+          },
+          "rows": {
+            "percentPercentLine": {
+              "name": "Part of the tune may be left out",
+              "whatWentWrong": "Part of this tune may be left out.",
+              "likelyCause": "Line {line} has %% in it. The website reads %% as the start or end of a hidden note, and leaves out what lies between two of them.",
+              "whatToDo": "To name a sound, put “% sound: flute”, with one %, at the top of the tune in place of “%%MIDI program”."
+            },
+            "unknownSound": {
+              "name": "Sound not known",
+              "whatWentWrong": "There is no sound called “{value}”.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, the tune plays as if no sound were named.",
+              "whatToDo": "Write a name from the General MIDI list, such as flute or acoustic grand piano."
+            },
+            "unknownSoundNear": {
+              "name": "Sound not known",
+              "whatWentWrong": "There is no sound called “{value}”.",
+              "likelyCause": "It may have been mistyped. Until it is fixed, the tune plays as if no sound were named.",
+              "whatToDo": "Write “{near}”, the closest name, or another from the General MIDI list."
+            },
+            "abcSaid": {
+              "name": "Mistake in the notation",
+              "whatWentWrong": "There is a mistake in this tune’s notation.",
+              "likelyCause": "The message was “{said}” Until it is fixed, part of the tune may be missing or wrong.",
+              "whatToDo": "Correct the notation on the page."
+            },
+            "abcSaidMore": {
+              "name": "Mistake in the notation",
+              "whatWentWrong": "There is a mistake in this tune’s notation.",
+              "likelyCause": "The first message was “{said}” {more} more came after it. Until they are fixed, part of the tune may be missing or wrong.",
+              "whatToDo": "Correct the notation on the page, then preview again to see what is left."
+            },
+            "noKey": {
+              "name": "No key given",
+              "whatWentWrong": "This tune has no key, so it is drawn in C major.",
+              "likelyCause": "The line that begins “K:” is missing.",
+              "whatToDo": "Add one after the header, such as “K:G”."
+            },
+            "emptyTune": {
+              "name": "No tune given",
+              "whatWentWrong": "There is no tune in this block.",
+              "likelyCause": "Until there is one, students see the block as text.",
+              "whatToDo": "Write the tune in the block, or take the block out."
+            },
+            "engineMissing": {
+              "name": "Tunes can’t be drawn",
+              "whatWentWrong": "This copy of Plantoir can’t draw tunes.",
+              "likelyCause": "Part of Plantoir may be missing. Until it is fixed, students see the block as text.",
+              "whatToDo": "Choose Report a Problem… from the Help menu."
+            },
+            "drawingStopped": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This tune could not be drawn.",
+              "likelyCause": "Drawing it stopped part-way. Until it is drawn, students see the block as text.",
+              "whatToDo": "Preview again. If it happens again, check the notation on the page."
+            },
+            "tooLongToRead": {
+              "name": "Bar lines missing",
+              "whatWentWrong": "Part of this tune is too long for one line of the page.",
+              "likelyCause": "It has no bar lines, so it can’t be split. Until it is fixed, students see it too small to read.",
+              "whatToDo": "Add bar lines (|) to it."
+            },
+            "tuneNotDrawn": {
+              "name": "Could not be drawn",
+              "whatWentWrong": "This tune could not be drawn.",
+              "likelyCause": "Until it is drawn, students see the block as text.",
+              "whatToDo": "Preview again. If it happens again, check the notation on the page."
+            }
+          }
+        },
+        "runnableCodeShownAsPlainCode": {
+          "place": {
+            "line": "{page}, {language} block {block}, line {line}",
+            "noLine": "{page}, {language} block {block}"
+          },
+          "endsWith": ["Until it is fixed, students can read the code but can’t run it."],
+          "rows": {
+            "blockAfterUnclosedFence": {
+              "name": "Block above not closed",
+              "whatWentWrong": "A block of code above this one is never closed.",
+              "likelyCause": "Its last line may be missing, or may not match its first. Until it is fixed, students can read the code but can’t run it.",
+              "whatToDo": "Close that block with a line like the one that opened it: the same ``` or ~~~, indented the same, inside the same list item or callout. Then preview again."
+            },
+            "blockNotPrepared": {
+              "name": "Website made without {language}",
+              "whatWentWrong": "The website was made without {language}.",
+              "likelyCause": "Until it is fixed, students can read the code but can’t run it.",
+              "whatToDo": "Preview again. If the block is still plain code, put its opening ``` on a line of its own."
+            },
+            "blockNotCompiled": {
+              "name": "Not ready to run",
+              "whatWentWrong": "This block of code is not ready to run.",
+              "likelyCause": "Until it is fixed, students can read the code but can’t run it.",
+              "whatToDo": "Preview again. If the block is still plain code, put its opening ``` on a line of its own, and indent every line of it alike."
+            }
+          }
+        },
+        "swiftCouldNotBePrepared": {
+          "place": {"line": "{page}, Swift block {block}, line {line}", "noLine": "{page}, Swift block {block}"},
+          "endsWith": [
+            "Until it is fixed, students see the code with no working Run button.",
+            "Until the program is ready, students see the code with no working Run button."
+          ],
+          "rowsWhenNothingWasSaid": {
+            "compileError": {
+              "name": "Mistake in the program",
+              "whatWentWrong": "Swift found a mistake in this program.",
+              "likelyCause": "Swift didn’t say why. Until it is fixed, students see the code with no working Run button.",
+              "whatToDo": "Correct the program on the page, then preview again."
+            }
+          },
+          "rows": {
+            "compileError": {
+              "name": "Mistake in the program",
+              "whatWentWrong": "Swift found a mistake in this program.",
+              "likelyCause": "Swift said “{said}” Until it is fixed, students see the code with no working Run button.",
+              "whatToDo": "Correct the program on the page, then preview again."
+            },
+            "notCompiled": {
+              "name": "Not ready to run",
+              "whatWentWrong": "This program is not ready to run.",
+              "likelyCause": "Getting it ready may not have finished. Until the program is ready, students see the code with no working Run button.",
+              "whatToDo": "Preview again."
+            },
+            "notDownloaded": {
+              "name": "Swift not downloaded",
+              "whatWentWrong": "Swift could not be downloaded to this computer.",
+              "likelyCause": "This computer may be offline. Until the program is ready, students see the code with no working Run button.",
+              "whatToDo": "Check the internet connection, then preview again. The first time downloads about {downloadGigabytes} GB."
+            },
+            "noRoom": {
+              "name": "Not enough free space",
+              "whatWentWrong": "This computer doesn’t have enough free space to get Swift programs ready.",
+              "likelyCause": "Plantoir needs about {gigabytes} GB free. Until the program is ready, students see the code with no working Run button.",
+              "whatToDo": "Make some space on the disk, then preview again."
+            }
+          }
+        },
+        "quizzesNotReady": {
+          "place": {
+            "line": "{page}, question {n}, line {line}",
+            "noLine": "{page}, question {n}",
+            "lineNotNumbered": "{page}, line {line}",
+            "pageOnly": "{page}"
+          },
+          "endsWith": [
+            "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+            "Until it is fixed, students may see something different from what Plantoir checked."
+          ],
+          "rows": {
+            "nothingToCheck": {
+              "name": "Nothing to check",
+              "whatWentWrong": "This question has nothing to check.",
+              "likelyCause": "It has no choice ticked and no answer. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Mark the right choice with [x], or add an [!answer] inside the question."
+            },
+            "noCorrectChoice": {
+              "name": "No right answer marked",
+              "whatWentWrong": "None of this question’s choices is marked as right.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Mark the right choice with [x]."
+            },
+            "oneChoice": {
+              "name": "Only one choice",
+              "whatWentWrong": "This question has only one choice.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Give it at least two."
+            },
+            "choiceWithoutBox": {
+              "name": "Choice without a box",
+              "whatWentWrong": "One of this question’s choices has no box.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Start every choice with [ ] or [x]."
+            },
+            "twoChoiceLists": {
+              "name": "Two lists of choices",
+              "whatWentWrong": "This question has two lists of choices.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Keep the choices in one list."
+            },
+            "choicesAndAnswer": {
+              "name": "Both choices and an answer",
+              "whatWentWrong": "This question has both choices and an [!answer].",
+              "likelyCause": "It can use only one of them. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Keep one, and take the other out."
+            },
+            "twoAnswers": {
+              "name": "Two answer callouts",
+              "whatWentWrong": "This question has two [!answer] callouts.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put every answer in one of them, and take the other out."
+            },
+            "noAnswerLine": {
+              "name": "No answer given",
+              "whatWentWrong": "This question’s [!answer] has no answer in it.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Write the answer on the line under its title."
+            },
+            "oneAnswerLine": {
+              "name": "No blanks for the answers",
+              "whatWentWrong": "This question has {lines} lines of answers, but no blanks.",
+              "likelyCause": "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put every answer you accept on one line, with “ | ” between them. Or add a `____` blank to the question for each line."
+            },
+            "blanksAndLines": {
+              "name": "Answers don’t match the blanks",
+              "whatWentWrong": "This question’s answers don’t match its blanks.",
+              "likelyCause": "The number of blanks is {blanks}, and the number of answer lines is {lines}. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Write one line of answers for each blank, in the same order."
+            },
+            "emptyAlternative": {
+              "name": "Empty answer",
+              "whatWentWrong": "Line {n} of the answers has an empty answer.",
+              "likelyCause": "There is nothing on one side of a | mark. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Write the missing answer, or take out the | mark."
+            },
+            "badTolerance": {
+              "name": "Number after ± not understood",
+              "whatWentWrong": "Line {n} of the answers has a ± with no number Plantoir can use after it.",
+              "likelyCause": "What follows ± has to be a number, and not below 0. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Write a number on each side, such as “3.14 ± 0.01”."
+            },
+            "unknownOption": {
+              "name": "Setting not known",
+              "whatWentWrong": "“{option}” isn’t a setting of a question.",
+              "likelyCause": "It may have been mistyped. The only setting is shuffle. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Write “shuffle”, or take the word out."
+            },
+            "sketchInAChoice": {
+              "name": "Sketch inside a choice",
+              "whatWentWrong": "A GeoGebra sketch is inside one of this question’s choices.",
+              "likelyCause": "Dragging the sketch would pick that choice. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put the sketch in the question, above the choices, or in its explanation."
+            },
+            "simulationInAChoice": {
+              "name": "Simulation inside a choice",
+              "whatWentWrong": "A PhET simulation is inside one of this question’s choices.",
+              "likelyCause": "A tap on the simulation would pick that choice. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put the simulation in the question, above the choices, or in its explanation."
+            },
+            "tuneInAChoice": {
+              "name": "Tune inside a choice",
+              "whatWentWrong": "A tune is inside one of this question’s choices.",
+              "likelyCause": "A press on its Play button would pick that choice. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put the tune in the question, above the choices, or in its explanation."
+            },
+            "modelInAChoice": {
+              "name": "3D model inside a choice",
+              "whatWentWrong": "A 3D model is inside one of this question’s choices.",
+              "likelyCause": "Turning the model would pick that choice. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put the model in the question, above the choices, or in its explanation."
+            },
+            "circuitInAChoice": {
+              "name": "Circuit inside a choice",
+              "whatWentWrong": "A circuit is inside one of this question’s choices.",
+              "likelyCause": "A tap on the circuit would pick that choice. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Put the circuit in the question, above the choices, or in its explanation."
+            },
+            "choicesInHtml": {
+              "name": "HTML above the choices",
+              "whatWentWrong": "There is a line of HTML just above this question’s choices.",
+              "likelyCause": "The choices are read as part of the HTML. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Leave an empty line, with only > on it, after the HTML. Or take the HTML out."
+            },
+            "notAtTopLevel": {
+              "name": "Inside a list or callout",
+              "whatWentWrong": "This question is inside a list or another callout.",
+              "likelyCause": "A question works only on its own. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "Move it out of the list or callout, to the left edge of the page."
+            },
+            "readDifferently": {
+              "name": "Read differently on the website",
+              "whatWentWrong": "Plantoir and the website read this question differently.",
+              "likelyCause": "Until it is fixed, students may see something different from what Plantoir checked.",
+              "whatToDo": "Preview again. If this problem comes back, write the question as plainly as you can: the question, then its choices or its [!answer]."
+            }
+          }
+        },
+        "quizzesReadDifferently": {
+          "place": {
+            "line": "{page}, question {n}, line {line}",
+            "noLine": "{page}, question {n}",
+            "lineNotNumbered": "{page}, line {line}",
+            "pageOnly": "{page}"
+          },
+          "endsWith": [
+            "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+            "Until it is fixed, students may see something different from what Plantoir checked."
+          ],
+          "rows": {
+            "shownWithNote": {
+              "name": "Can’t be checked on the website",
+              "whatWentWrong": "The website can’t check this question.",
+              "likelyCause": "Plantoir found nothing wrong with it, but the website did. {problem} Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+              "whatToDo": "{whatToDo} Then preview again."
+            },
+            "shownWorking": {
+              "name": "Read differently on the website",
+              "whatWentWrong": "The website can check this question, but Plantoir can’t.",
+              "likelyCause": "Students can answer it. Plantoir may have read it differently from the website.",
+              "whatToDo": "Write it as plainly as you can: the question, then its choices or its [!answer]. Then preview again."
+            },
+            "countedDifferently": {
+              "name": "Counted differently on the website",
+              "whatWentWrong": "The website found a different number of questions on this page.",
+              "likelyCause": "One of them may not be on its own, at the left edge of the page. Until it is fixed, students may see something different from what Plantoir checked.",
+              "whatToDo": "Start each question on its own, at the left edge of the page. Then preview again."
+            },
+            "nestedReadDifferently": {
+              "name": "Read differently on the website",
+              "whatWentWrong": "The website reads a question on this page differently.",
+              "likelyCause": "It is inside a list or another callout. Until it is fixed, students may see something different from what Plantoir checked.",
+              "whatToDo": "Put it after the list or callout, at the left edge of the page. Then preview again."
+            }
+          },
+          "endsOtherwise": ["shownWorking"]
+        }
+      },
+      "casesRule": "`fill` is what the row is filled with (`line` its line, absent when not known); `row` the words in the list, `paragraphs` what stands under the grey line. The first seven are ruling 313.4's own, word for word. `plot` true: from plotRows.",
+      "cases": [
+        {
+          "name": "ruling 313.4: a sketch",
+          "kind": "geogebraSketchesNotReady",
+          "reason": "materialNotFound",
+          "fill": {"id": "abcd1234", "line": 12},
+          "row": "Sketch not found, line 12",
+          "whatWentWrong": "GeoGebra has no sketch “abcd1234” that anyone can open.",
+          "paragraphs": [
+            "Its address may have been mistyped, or its owner may have made it private. Until it is fixed, students see the sketch’s lines as you wrote them.",
+            "Check the sketch’s address on geogebra.org, then correct it on the page."
+          ]
+        },
+        {
+          "name": "ruling 313.4: a simulation",
+          "kind": "phetSimulationsNotReady",
+          "reason": "simulationNotFoundNear",
+          "fill": {"sim": "gas-propertys", "near": "gas-properties", "line": 8},
+          "row": "Simulation not found, line 8",
+          "whatWentWrong": "PhET has no simulation called “gas-propertys”.",
+          "paragraphs": [
+            "The name may have been mistyped. Until it is fixed, students see the block’s lines as you wrote them.",
+            "Write “gas-properties”, the closest name PhET has, or copy the name from the simulation’s address."
+          ]
+        },
+        {
+          "name": "ruling 313.4: a diagram",
+          "kind": "figuresCouldNotBeDrawn",
+          "reason": "undefinedCommand",
+          "fill": {"name": "\\vectr", "kind": "diagram", "line": 7},
+          "row": "Command not known, line 7",
+          "whatWentWrong": "“\\vectr” isn’t a command LaTeX knows here.",
+          "paragraphs": [
+            "It may have been mistyped. Until it is fixed, students see a short note where the diagram should be.",
+            "Correct the command on the page."
+          ]
+        },
+        {
+          "name": "ruling 313.4: a question",
+          "kind": "quizzesNotReady",
+          "reason": "noCorrectChoice",
+          "fill": {"line": 14},
+          "row": "No right answer marked, line 14",
+          "whatWentWrong": "None of this question’s choices is marked as right.",
+          "paragraphs": [
+            "Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+            "Mark the right choice with [x]."
+          ]
+        },
+        {
+          "name": "ruling 313.4: a tune",
+          "kind": "musicTunesNotRight",
+          "reason": "noKey",
+          "fill": {"line": 9},
+          "row": "No key given, line 9",
+          "whatWentWrong": "This tune has no key, so it is drawn in C major.",
+          "paragraphs": ["The line that begins “K:” is missing.", "Add one after the header, such as “K:G”."]
+        },
+        {
+          "name": "ruling 313.4: page settings",
+          "kind": "pageSettingsUnreadable",
+          "reason": "always",
+          "fill": {"line": 4},
+          "row": "Can’t be read, near line 4",
+          "whatWentWrong": "The settings of this page can’t be read, so it is hidden from students.",
+          "paragraphs": [
+            "It might be a page you meant to keep from students, so Plantoir hides it until its settings are fixed.",
+            "Correct the lines at the top of the page in Obsidian, then preview again."
+          ]
+        },
+        {
+          "name": "ruling 313.4: the Media folder",
+          "kind": "mediaFolderMissing",
+          "reason": "always",
+          "fill": {"course": "MPM2D", "section": 1},
+          "row": "Media folder missing",
+          "whatWentWrong": "The Media folder for MPM2D is not there.",
+          "paragraphs": [
+            "It may have been renamed or moved. Until it is back, pictures and files from it are missing from the website.",
+            "Press “Put the Media folder back”."
+          ]
+        },
+        {
+          "name": "page forty-two's link: no line, and a name that holds a page",
+          "kind": "linksIntoHiddenPages",
+          "reason": "always",
+          "fill": {"from": "Unit 1/Day 3", "to": "Unit 1/Answers"},
+          "row": "Leads to Unit 1/Answers",
+          "whatWentWrong": "This page links to “Unit 1/Answers”, which is hidden from students.",
+          "paragraphs": [
+            "Students who follow the link will find nothing there.",
+            "Publish “Unit 1/Answers”, or take the link off the page."
+          ]
+        },
+        {
+          "name": "a link to the front page: named in words, without marks",
+          "kind": "linksIntoHiddenPages",
+          "reason": "always",
+          "fill": {"from": "Unit 1/Day 3", "to": "section1/index"},
+          "row": "Leads to the front page",
+          "whatWentWrong": "This page links to the front page, which is hidden from students.",
+          "paragraphs": [
+            "Students who follow the link will find nothing there.",
+            "Publish the front page, or take the link off the page."
+          ]
+        },
+        {
+          "name": "what LaTeX said already ends with a full stop: one, never two",
+          "kind": "figuresCouldNotBeDrawn",
+          "reason": "texSaid",
+          "fill": {"said": "Missing $ inserted.", "kind": "diagram", "line": 5},
+          "row": "Mistake in the diagram, line 5",
+          "whatWentWrong": "LaTeX stopped at a mistake in this diagram.",
+          "paragraphs": [
+            "LaTeX said “Missing $ inserted.” Until it is fixed, students see a short note where the diagram should be.",
+            "Correct the mistake on the page. It can be just before the place where LaTeX stopped."
+          ]
+        },
+        {
+          "name": "what Swift said has none: it is given one",
+          "kind": "swiftCouldNotBePrepared",
+          "reason": "compileError",
+          "fill": {"said": "cannot find 'nmae' in scope", "line": 3},
+          "row": "Mistake in the program, line 3",
+          "whatWentWrong": "Swift found a mistake in this program.",
+          "paragraphs": [
+            "Swift said “cannot find 'nmae' in scope.” Until it is fixed, students see the code with no working Run button.",
+            "Correct the program on the page, then preview again."
+          ]
+        },
+        {
+          "name": "several close names: only the first, which is the closest",
+          "kind": "musicTunesNotRight",
+          "reason": "unknownSoundNear",
+          "fill": {"value": "flut", "near": "flute, pan flute", "line": 4},
+          "row": "Sound not known, line 4",
+          "whatWentWrong": "There is no sound called “flut”.",
+          "paragraphs": [
+            "It may have been mistyped. Until it is fixed, the tune plays as if no sound were named.",
+            "Write “flute”, the closest name, or another from the General MIDI list."
+          ]
+        },
+        {
+          "name": "the drawing said nothing",
+          "kind": "figuresCouldNotBeDrawn",
+          "reason": "drawingEnded",
+          "fill": {"kind": "graph", "said": ""},
+          "row": "Could not be drawn",
+          "whatWentWrong": "This graph could not be drawn.",
+          "paragraphs": [
+            "Drawing it stopped part-way. Until it is drawn, students see a short note where the graph should be.",
+            "Preview again."
+          ]
+        },
+        {
+          "name": "a plot: the first row whose `if` holds",
+          "kind": "figuresCouldNotBeDrawn",
+          "reason": "badValue",
+          "plot": true,
+          "fill": {"name": "outliers", "value": "none", "line": 3},
+          "row": "Setting not yes or no, line 3",
+          "whatWentWrong": "“outliers: none” isn’t understood.",
+          "paragraphs": [
+            "It can only be yes or no. Until it is fixed, students see a short note where the plot should be.",
+            "Write “outliers: yes” or “outliers: no”."
+          ]
+        },
+        {
+          "name": "the website found a problem Plantoir did not: that problem's own parts",
+          "kind": "quizzesReadDifferently",
+          "reason": "shownWithNote",
+          "fill": {"problem": "choicesInHtml", "line": 6},
+          "row": "Can’t be checked on the website, line 6",
+          "whatWentWrong": "The website can’t check this question.",
+          "paragraphs": [
+            "Plantoir found nothing wrong with it, but the website did. There is a line of HTML just above this question’s choices. Until it is fixed, students see the question with a short note instead of Check and Show answer.",
+            "Leave an empty line, with only > on it, after the HTML. Or take the HTML out. Then preview again."
+          ]
+        }
+      ]
+    },
     "prompt": {
-      "rule": "A row's `prompt` is the text an outside assistant is handed for it (717b, Fix with Claude / Codex): the row's item, with the front page by its place (theFrontPage) - or its sentence, for a row with no page - on ONE line (every run of white space, newlines included, one space), each `replace` pair written as given (white space is collapsed after it, so 50% reads as 50 percent sign; implementation review L2), and at most maxCharacters (cut with …). Windows hands the prompt to cmd /k, which cannot carry a newline and expands %, the TeX comment character, which appears in what an engine says (plan review, MED 9); a \" would end its quoting. Ten rows at the most stay under cmd's 8,191 characters with room for the rest of the prompt.",
+      "rule": "An outside assistant is handed a row's parts (app-rules.json -> outsideAgents.fixWith.promptFromTheParts, #1235), put on one line and cut by this rule; its `prompt`, made by the same rule, is handed over only for a row with no parts (717b, Fix with Claude / Codex). `prompt` is the row's item, with the front page by its place (theFrontPage) - or its sentence, for a row with no page - on ONE line (every run of white space, newlines included, one space), each `replace` pair written as given (white space is collapsed after it, so 50% reads as 50 percent sign; implementation review L2), and at most maxCharacters (cut with …). Windows hands the prompt to cmd /k, which cannot carry a newline and expands %, the TeX comment character, which appears in what an engine says (plan review, MED 9); a \" would end its quoting. Ten rows at the most stay under cmd's 8,191 characters with room for the rest of the prompt.",
       "maxCharacters": 400,
       "replace": [["%", " percent sign "], ["\"", "'"]]
     },
@@ -52914,7 +54318,7 @@
       ]
     },
     "rows": {
-      "rule": "`item` is what the row says and `sentence` and `detail` what pointing at it says, as in every other row of the Problems tab. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt; a row with a `prompt` of its own has it made from that, because its `item` is the few words of ruling 318.6, which name neither the thing nor its page (the table's other columns do). Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), for the Problems tab's next drawing (#1235): no app shows them yet. `detail` is the likely cause and what to do, one after the other; a row with a `prompt` of its own, whose `item` names no place, has the place first, each a paragraph to itself, as ruling 318.6 sets them under the bold line. `name` is wording in the page's style, shown to Russell with #1235's words; the 3D model's and the tune's rows are his already, word for word (318.6).",
+      "rule": "`item`, `sentence` and `detail` are written as in every other row of the record, and the Problems tab shows none of them for a row with parts. The section's own front page is named without quotation marks (sectionProblems.theFrontPage). `prompt` is made from `item` by sectionProblems.prompt; a row with a `prompt` of its own has it made from that, because its `item` is the few words of ruling 318.6, which name neither the thing nor its page (the table's other columns do). Never fixable. `name`, `place`, `whatWentWrong`, `likelyCause` (left out when there is none) and `whatToDo` are the same facts in parts (306), and are what the Problems tab shows (#1235; sectionProblems.problemParts); each app fills them as it writes the row, {page} in `place` as the Page column says it, and `name` with its line (problemParts.line) for a sketch's line. `detail` is the likely cause and what to do, one after the other; a row with a `prompt` of its own, whose `item` names no place, has the place first, each a paragraph to itself, as ruling 318.6 sets them under the bold line. `name` follows sectionProblems.problemParts.namesRule (ruling 313.5: written to the pattern and reviewed, not shown to Russell first); the 3D model's and the tune's rows are his, word for word (318.6).",
       "sketchNotOpenOnTheWebsite": {
         "judged": "sketch",
         "item": "“{page}”, sketch {number}: it did not open on the website.",
@@ -52931,7 +54335,7 @@
         "item": "“{page}”, sketch {number}, line {line}: GeoGebra did not understand “{text}”.",
         "sentence": "GeoGebra did not understand a line of a sketch on “{page}” in {course} Section {section}.",
         "detail": "Correct the line in your notes, then deploy the section again.",
-        "name": "A line GeoGebra did not understand",
+        "name": "Command not understood",
         "place": "{page}, sketch {number}, line {line}",
         "whatWentWrong": "GeoGebra did not understand “{text}”.",
         "whatToDo": "Correct the line in your notes, then deploy the section again."
@@ -53018,7 +54422,7 @@
         "item": "“{page}”: the {host} video did not load.",
         "sentence": "A {host} video on “{page}” in {course} Section {section} did not load.",
         "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
-        "name": "The {host} video did not load",
+        "name": "Did not load on the website",
         "place": "{page}",
         "whatWentWrong": "A {host} video did not load.",
         "likelyCause": "The video’s owner may have removed it.",

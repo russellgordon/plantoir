@@ -32,10 +32,10 @@ The Fix with buttons hand problems from a section's {{control:problemsTab}} tab 
 
 1. In the sidebar, select the section, then click {{control:problemsTab}} at the top of its window.
 2. In the {{control:problemsTabColumnInclude}} column, see that the problems you want fixed are ticked. Only ticked rows are handed over.
-3. Press one of the buttons under the table: {{control:fixWithClaudeButton}}, {{control:fixWithCodexButton}} or {{control:fixWithGitHubCopilotButton}}. A button whose program is not installed on this {{machine}} is greyed.
+3. Press one of the buttons at the bottom of the tab: {{control:fixWithClaudeButton}}, {{control:fixWithCodexButton}} or {{control:fixWithGitHubCopilotButton}}. A button whose program is not installed on this {{machine}} is greyed.
 
 {{picture:fix-with-1}}
-alt: The Problems tab with rows ticked, and the Fix with buttons under the table.
+alt: The Problems tab with rows ticked, one problem explained below the table, and the Fix with buttons at the bottom.
 
 4. Wait for the window. A terminal window opens in your working folder with the assistant started, as it does for Revise With. The opening message lists the problems.
 5. Read what the assistant says it will change, and agree or say what to change. It has been told to show you this in plain words and wait.
@@ -49,10 +49,10 @@ The opening message reads as your own words. It names:
 
 - the course and the section;
 - whether a preview, a deploy or a check of the website found the problems;
-- each ticked problem, numbered, in the tab's own words, with the page it is on;
+- each ticked problem, numbered, in the tab's own words: where it is, what is wrong and what to do;
 - which of Plantoir's guides to use for each kind of problem.
 
-At most ten problems are named. When more are ticked, the message says how many more are on the tab. A problem that is already fixed in the page is left out.
+At most ten problems are named. When more are ticked, the message says how many more are on the tab. A problem that is already fixed on the page is left out.
 
 For most problems the assistant is told to preview the section again. Two sorts can be cleared only by a deploy:
 
@@ -69,7 +69,7 @@ Plantoir holds the course, as it does for any session opened from Plantoir. [Rev
 
 - **There are no Fix with buttons.** The course is kept for reference.
 - **A button is greyed and the others are not.** That assistant was not found on this {{machine}}. Hold the pointer over the button to read why. To have Plantoir set it up, choose {{menu:reviseWithSetUpAnAssistant}}.
-- **The buttons cannot be pressed.** They need at least one ticked row for a problem the section still has. A row that says the problem is fixed in the source does not count.
+- **The buttons cannot be pressed.** They need at least one ticked row for a problem the section still has. A row that says the problem is fixed on the page does not count.
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
 {{windows}}
 - **Codex says it cannot read or change your pages.** This happens in the session where Codex asked you to set up protection for your files. End that session, then press the button again. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).

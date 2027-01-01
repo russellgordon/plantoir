@@ -17,7 +17,7 @@ public class SpokenProblemRowUiTests
 {
     private const string Code = "MPM2D";
 
-    private static string SpokenName(int lesson) => $"Page settings, Lesson {lesson}, Unit 1/Lesson {lesson}";
+    private static string SpokenName(int lesson) => $"Page settings, Lesson {lesson}, Can’t be read, Unit 1/Lesson {lesson}";
 
     private static AutomationElement? Row(DrivenApp app, int lesson) =>
         app.FindOrNull($"problemRow-pageSettingsUnreadable|Unit 1/Lesson {lesson}", DrivenApp.LongEnough);
@@ -36,7 +36,9 @@ public class SpokenProblemRowUiTests
             {
                 ["id"] = id, ["kind"] = "pageSettingsUnreadable", ["page"] = page, ["reason"] = "", ["item"] = $"“{page}”",
                 ["sentence"] = $"The settings at the top of “{page}” in {Code} Section 1 could not be read.",
-                ["detail"] = "Check the lines between the two --- lines.", ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
+                ["detail"] = "Check the lines between the two --- lines.", ["name"] = "Can’t be read", ["place"] = page,
+                ["whatWentWrong"] = "The settings of this page can’t be read, so it is hidden from students.",
+                ["whatToDo"] = "Correct the lines at the top of the page in Obsidian, then preview again.", ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
                 ["firstSeen"] = now, ["lastSeen"] = now,
             });
         }

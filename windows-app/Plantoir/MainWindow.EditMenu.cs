@@ -287,11 +287,11 @@ public sealed partial class MainWindow
         return null;
     }
 
-    /// <summary>Cut, Copy and Paste greyed or not for the box an item would act on.</summary>
+    /// <summary>Cut, Copy and Paste greyed or not for the box an item would act on, or for the chosen problem.</summary>
     private void ApplyTheClipboardItems(Control? box)
     {
         if (IsClosed || _editCutItem is null) return;
-        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box));
+        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box), SelectedSectionDetail()?.HasAProblemToCopy == true);
         _editCutItem.IsEnabled = cut;
         _editCopyItem.IsEnabled = copy;
         _editPasteItem.IsEnabled = paste;
@@ -302,19 +302,27 @@ public sealed partial class MainWindow
     /// <summary>
     /// An item chosen: the box the menus took the keyboard from does it with
     /// its own selection, asked again first (the clipboard may have changed),
-    /// and the keyboard goes back to it.
+    /// and the keyboard goes back to it. With no box, Copy copies the problem
+    /// chosen on the section's Problems tab.
     /// </summary>
     private void UseTheClipboard(EditClipboardAction action)
     {
         Control? box = TheBoxToActOn();
-        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box));
+        SectionDetailView? section = SelectedSectionDetail();
+        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box), section?.HasAProblemToCopy == true);
         bool can = action switch
         {
             EditClipboardAction.Cut => cut,
             EditClipboardAction.Copy => copy,
             _ => paste,
         };
-        if (!can || box is null) return;
+        if (!can) return;
+        if (box is null)
+        {
+            // Only Copy can act with no text box: on the chosen problem (#1235).
+            section?.CopyTheChosenProblem();
+            return;
+        }
         if (box is TextBox text)
         {
             if (action == EditClipboardAction.Cut) text.CutSelectionToClipboard();

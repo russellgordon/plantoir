@@ -251,7 +251,9 @@ public class WebsiteCheckContractTests
     {
         var theirs = Section["rows"]!.AsObject().Where(pair => pair.Value is JsonObject)
             .ToDictionary(pair => pair.Value!["judged"]!.ToString(), pair => new WebsiteCheckWording.RowTemplate(
-                pair.Key, pair.Value!["item"]!.ToString(), pair.Value["sentence"]!.ToString(), pair.Value["detail"]!.ToString(), pair.Value["prompt"]?.ToString()));
+                pair.Key, pair.Value!["item"]!.ToString(), pair.Value["sentence"]!.ToString(), pair.Value["detail"]!.ToString(),
+                pair.Value["name"]!.ToString(), pair.Value["place"]!.ToString(), pair.Value["whatWentWrong"]!.ToString(),
+                pair.Value["likelyCause"]?.ToString(), pair.Value["whatToDo"]!.ToString(), pair.Value["prompt"]?.ToString()));
         Assert.Equal(theirs.OrderBy(pair => pair.Key), WebsiteCheckWording.Rows.OrderBy(pair => pair.Key));
 
         var kinds = theirs.Values.Select(row => row.Kind).ToHashSet();
@@ -298,6 +300,38 @@ public class WebsiteCheckContractTests
                      + "Open the page on the website. If the model does not open there either, deploy the section again.", model.Detail);
         Assert.Equal("section1/index, model 2: A 3D model did not open on the website.", model.HandedOn);
         Assert.Equal("3D model", SectionProblemsWording.KindLabels[model.Kind]);
+    }
+
+    /// <summary>
+    /// The check writes each row's parts into its own record (#1235), and the
+    /// record reads them back: the front page by its name, a sketch's line on
+    /// the name, and no likely cause where there is none.
+    /// </summary>
+    [Fact]
+    public void TheChecksRowsCarryTheirParts()
+    {
+        static SectionProblemRow Written(WebsiteCheckItem item, string page)
+        {
+            var row = WebsiteCheckRules.Rows(new[] { new WebsiteCheckPageResult(page, WasReached: true, new[] { item }) }, "MPM2D", 1, "2026-12-28T20:14:00Z",
+                                             Array.Empty<JsonObject>()).Single();
+            Assert.Equal(item.Kind != "sketchLine", row.ContainsKey("likelyCause"));
+            return SectionProblemsRecord.Parse(new JsonObject { ["version"] = 1, ["rows"] = new JsonArray(row) }.ToJsonString())!.Rows.Single();
+        }
+        var line = Written(new WebsiteCheckItem("sketchLine", 1, "broken", Line: 2, Text: "Cirle(A, {page})"), "section1/index");
+        Assert.Equal("Command not understood, line 2", line.Name);
+        Assert.Equal(SaveThatStopped.FrontPage + ", sketch 1, line 2", line.Place);
+        Assert.Equal("GeoGebra did not understand “Cirle(A, {page})”.", line.WhatWentWrong);
+        Assert.Equal("", line.LikelyCause);
+        Assert.Equal("Correct the line in your notes, then deploy the section again.", line.WhatToDo);
+
+        var picture = Written(new WebsiteCheckItem("picture", 2, "broken"), "Unit 1/Welcome");
+        Assert.Equal("Missing from the website", picture.Name);
+        Assert.Equal("Unit 1/Welcome, picture 2", picture.Place);
+        Assert.Equal("A picture is missing from the website.", picture.WhatWentWrong);
+        Assert.Equal("The picture may have been moved or renamed.", picture.LikelyCause);
+
+        Assert.Equal("Python did not start on the website", Written(new WebsiteCheckItem("code", 1, "broken", Language: "python"), "a").Name);
+        Assert.Equal("A YouTube video did not load.", Written(new WebsiteCheckItem("video", 1, "broken", Host: "youtube"), "a").WhatWentWrong);
     }
 
     // ---- What the rows are handed on with -------------------------------------------------------

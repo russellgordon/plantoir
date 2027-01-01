@@ -370,7 +370,10 @@ final class WebsiteCheckRulesTests: XCTestCase {
             }
             ours[try XCTUnwrap(row["judged"])] = WebsiteCheckWording.RowTemplate(
                 kind: kind, item: try XCTUnwrap(row["item"]), sentence: try XCTUnwrap(row["sentence"]),
-                detail: try XCTUnwrap(row["detail"]), prompt: row["prompt"]
+                detail: try XCTUnwrap(row["detail"]), prompt: row["prompt"],
+                name: try XCTUnwrap(row["name"]), place: try XCTUnwrap(row["place"]),
+                whatWentWrong: try XCTUnwrap(row["whatWentWrong"]), likelyCause: row["likelyCause"],
+                whatToDo: try XCTUnwrap(row["whatToDo"])
             )
         }
         XCTAssertEqual(ours, WebsiteCheckWording.rows)
@@ -388,8 +391,8 @@ final class WebsiteCheckRulesTests: XCTestCase {
         XCTAssertEqual(kinds, fromACheck)
     }
 
-    /// The parts of a row (306) say what today's row says, so the two cannot
-    /// drift apart before the Problems tab uses them (#1235).
+    /// The parts of a row (306) say what its `item`, `sentence` and `detail`
+    /// say, so the two cannot drift apart (#1235).
     func testTheRowsPartsAreTodaysWords() throws {
         for (kind, value) in try part("rows") {
             guard let row = value as? [String: String] else {
@@ -425,6 +428,50 @@ final class WebsiteCheckRulesTests: XCTestCase {
         )
         XCTAssertTrue(front.item.hasPrefix(SaveThatStopped.Wording.frontPage + ", sketch 1"), front.item)
         XCTAssertTrue(front.handedOn.contains("section1/index"))
+    }
+
+    /// Every row the check writes carries its short name and explanation
+    /// (#1235): filled, the front page by its name, the line on the name of a
+    /// sketch's line only, and no likelyCause where the contract gives none.
+    func testEveryRowTheCheckWritesCarriesItsParts() throws {
+        for place in ["Unit 1/Circles", "section1/index"] {
+            let shown: String = place == "section1/index" ? "Front page" : place
+            for (kind, value) in try part("rows") {
+                guard let words = value as? [String: String] else {
+                    continue
+                }
+                let judged: String = try XCTUnwrap(words["judged"])
+                let isALine: Bool = judged == "sketchLine"
+                let item: WebsiteCheckItem = WebsiteCheckItem(
+                    kind: judged, number: 2, state: "broken", language: "python", line: isALine ? 5 : nil,
+                    text: isALine ? "Cirle({page}, 3)" : nil, host: "youtube"
+                )
+                let rows: [[String: Any]] = WebsiteCheckRules.rows(
+                    pages: [WebsiteCheckPageResult(place: place, wasReached: true, items: [item])],
+                    courseShown: "MPM2D", section: 1, checkedAt: "2026-11-01T13:00:00Z", before: []
+                )
+                XCTAssertEqual(rows.count, 1, kind)
+                let row: SectionProblemRow = try XCTUnwrap(SectionProblemRow(try XCTUnwrap(rows.first)), kind)
+                var expected: [String: String] = [:]
+                for key in ["name", "place", "whatWentWrong", "likelyCause", "whatToDo"] {
+                    expected[key] = words[key]?
+                        .replacingOccurrences(of: "{page}", with: shown)
+                        .replacingOccurrences(of: "{number}", with: "2")
+                        .replacingOccurrences(of: "{line}", with: "5")
+                        .replacingOccurrences(of: "{language}", with: "Python")
+                        .replacingOccurrences(of: "{host}", with: "YouTube")
+                        .replacingOccurrences(of: "{text}", with: "Cirle({page}, 3)")
+                }
+                if isALine {
+                    expected["name"] = try XCTUnwrap(expected["name"]) + ", line 5"
+                }
+                XCTAssertEqual(row.name, expected["name"], kind)
+                XCTAssertEqual(row.place, expected["place"], kind)
+                XCTAssertEqual(row.whatWentWrong, expected["whatWentWrong"], kind)
+                XCTAssertEqual(row.likelyCause, expected["likelyCause"], kind)
+                XCTAssertEqual(row.whatToDo, expected["whatToDo"], kind)
+            }
+        }
     }
 
     /// A 3D model's and a tune's row (ruling 318.6): the ruled few words in

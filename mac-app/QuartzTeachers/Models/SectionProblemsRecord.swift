@@ -140,6 +140,16 @@ nonisolated struct SectionProblemRow: Equatable, Hashable, Identifiable, Sendabl
     let item: String
     let sentence: String
     let detail: String
+    /// The problem in a few words, with its line: what the list says
+    /// (`sectionProblems.problemParts`, #1235). Empty, with the four after
+    /// it, in a row an earlier Plantoir wrote.
+    let name: String
+    /// The page as the Page column says it, and where on it.
+    let place: String
+    let whatWentWrong: String
+    /// Nil when there is no likely cause to give.
+    let likelyCause: String?
+    let whatToDo: String
     let fixable: Bool
     /// One bounded line for an outside assistant (717b).
     let prompt: String
@@ -149,6 +159,13 @@ nonisolated struct SectionProblemRow: Equatable, Hashable, Identifiable, Sendabl
     let lastSeen: Date?
     /// True when the build that wrote the record did not check it.
     let carried: Bool
+
+    // MARK: - Computed properties
+
+    /// Whether the row carries its explanation in parts.
+    var hasParts: Bool {
+        return !whatWentWrong.isEmpty
+    }
 
     // MARK: - Initializer
 
@@ -163,6 +180,11 @@ nonisolated struct SectionProblemRow: Equatable, Hashable, Identifiable, Sendabl
         self.item = (object["item"] as? String) ?? ""
         self.sentence = (object["sentence"] as? String) ?? ""
         self.detail = (object["detail"] as? String) ?? ""
+        self.name = (object["name"] as? String) ?? ""
+        self.place = (object["place"] as? String) ?? ""
+        self.whatWentWrong = (object["whatWentWrong"] as? String) ?? ""
+        self.likelyCause = object["likelyCause"] as? String
+        self.whatToDo = (object["whatToDo"] as? String) ?? ""
         self.fixable = (object["fixable"] as? Bool) ?? false
         self.prompt = (object["prompt"] as? String) ?? ""
         self.source = (object["from"] as? String) ?? "build"
@@ -179,6 +201,11 @@ nonisolated struct SectionProblemRow: Equatable, Hashable, Identifiable, Sendabl
         self.item = ""
         self.sentence = ""
         self.detail = ""
+        self.name = ""
+        self.place = ""
+        self.whatWentWrong = ""
+        self.likelyCause = nil
+        self.whatToDo = ""
         self.fixable = false
         self.prompt = ""
         self.source = source

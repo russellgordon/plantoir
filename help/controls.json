@@ -3294,17 +3294,6 @@
     "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
-  "problemsTabColumnLastFound": {
-   "label": "Last found",
-   "mac": {
-    "say": "shared-rules#sectionProblems.words.columnLastFound"
-   },
-   "windows": {
-    "label": "Last found",
-    "say": "shared-rules#sectionProblems.words.columnLastFound",
-    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
-   }
-  },
   "problemsTabPageWholeSection": {
    "label": "Whole section",
    "mac": {

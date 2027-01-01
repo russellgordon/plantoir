@@ -4065,7 +4065,7 @@
     "doorCourseVariable" : "PLANTOIR_DOOR_COURSE",
     "doorCourseVariableWhy" : "The one name both platforms read: both doors write it into their server's environment (each agent's serverEnvironment: the Claude door in its configuration's env, the Codex door as a -c override), and the server - Plantoir --mcp-stdio on the mac since #458, plantoir-mcp on Windows since #430 - holds an assist lease on that course when the folder has it. An environment variable rather than an argument because the argv is the folder alone (serverArguments) and #430's trap was a course in the argv being read as a lock.",
     "fixWith" : {
-      "note" : "Fix with Claude…, Fix with Codex… and Fix with GitHub Copilot… on a section's Problems tab (#717 part two, 717b; Russell's rulings 3, 5 and 6 on #717; the third door #783): the problems a teacher ticked, handed to an outside assistant through the SAME doors as Revise With ▸ (agents, above), with an opening message that lists them in place of the plain greeting. AUTHORED, not generated. The rows' own words are the record's `prompt` (shared-rules.json -> sectionProblems.prompt), used verbatim.",
+      "note" : "Fix with Claude…, Fix with Codex… and Fix with GitHub Copilot… on a section's Problems tab (#717 part two, 717b; Russell's rulings 3, 5 and 6 on #717; the third door #783): the problems a teacher ticked, handed to an outside assistant through the SAME doors as Revise With ▸ (agents, above), with an opening message that lists them in place of the plain greeting. AUTHORED, not generated. The rows' own words are {prompt} (promptFromTheParts).",
       "buttons" : [
         {
           "key" : "claude",
@@ -4108,7 +4108,7 @@
       "fixGreetingIsOneLine" : "A command line cannot carry a newline (Windows starts an npm shim through cmd /k, and the mac's script is one line per command), so rows are numbered on one line (1) … · 2) …) rather than set one per line (plan review, MED 9), and with no semicolon anywhere (replaceInTheMessageWhy).",
       "fixGreetingMustSay" : [
         "the course, by code, and its name when that differs, and whether a preview or a deploy found the problems, and of which section",
-        "each handed row's prompt, verbatim, numbered",
+        "each handed row, numbered: the page, the place, what is wrong and what to do (ruling 306.4; promptFromTheParts)",
         "for a row with a page, the page's place from the working folder (courses/<COURSE>/<page>.md), and that the page is shared by every section when it is not under section<N>/",
         "the skill for each row's kind (skillForKind)",
         "greetingEditingSentence and greetingToolsSentence, verbatim, straight after the rows: a page's words are changed by editing its file, after a backup, and the plantoir tools are for the backup and everything else (#1243)",
@@ -4118,6 +4118,11 @@
         "greetingHandoutsSentence, verbatim, straight after planFirst and before the closing (#859)",
         "that when it is done this section is previewed - or deployed to Cloudflare again, for a refusal only a deploy clears - so its Problems tab clears (closingWhy)"
       ],
+      "promptFromTheParts" : {
+        "rule" : "{prompt} of rowWithAPage and rowWithoutAPage (#1235, ruling 306.4: an assistant is handed the page, the place, what is wrong and what to do, never the short name of the list). Made by the app from the row's own parts (shared-rules.json -> sectionProblems.problemParts): `withTheCause` when the row has a likelyCause, `withoutTheCause` when it has none, or when the first would be longer than sectionProblems.prompt's maxCharacters, so that what to do is not cut off. Then sectionProblems.prompt's rule is applied to the whole: one line, its `replace` pairs, its maxCharacters. A row with no whatWentWrong (a record an earlier Plantoir wrote) is handed over as its `prompt`, as it is.",
+        "withTheCause" : "{place}: {whatWentWrong} {likelyCause} {whatToDo}",
+        "withoutTheCause" : "{place}: {whatWentWrong} {whatToDo}"
+      },
       "deployOnlyKinds" : [
         "filesTooLargeForCloudflare"
       ],
@@ -4608,9 +4613,80 @@
             "rowsNotNamed" : 0,
             "text" : "I'm a teacher working on ICS4U (Grade 12 'Computer' Science) in Plantoir. The last preview of Section 3 found problems on its website that I'd like your help to fix: 1) “Unit 2/Worksheet” names {section}.pdf, which is not in the Media folder (page: courses/ICS4U/Unit 2/Worksheet.md, a page shared by every section, skill: plantoir-printing) · 2) “section3/Class 9”, a Python block: it is shown as plain code (page: courses/ICS4U/section3/Class 9.md, skill: plantoir-runnable-code). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 3 so its Problems tab clears."
           }
+        },
+        {
+          "name" : "a row with its parts is handed over as the place, what is wrong, its cause and what to do, never its short name",
+          "course" : "MPM2D",
+          "courseName" : "Grade 10 Academic Math",
+          "section" : 1,
+          "occasion" : "preview",
+          "rows" : [
+            {
+              "kind" : "figuresCouldNotBeDrawn",
+              "page" : "Unit 1/Graphs",
+              "prompt" : "the prompt the build wrote",
+              "name" : "Command not known, line 13",
+              "place" : "Unit 1/Graphs, diagram 1, line 13",
+              "whatWentWrong" : "“\\foo” isn’t a command LaTeX knows here.",
+              "likelyCause" : "It may have been mistyped. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo" : "Correct the command on the page."
+            }
+          ],
+          "expect" : {
+            "rowsNamed" : 1,
+            "rowsNotNamed" : 0,
+            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Math) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) Unit 1/Graphs, diagram 1, line 13: “\\foo” isn’t a command LaTeX knows here. It may have been mistyped. Until it is fixed, students see a short note where the diagram should be. Correct the command on the page (page: courses/MPM2D/Unit 1/Graphs.md, a page shared by every section, skill: plantoir-math-graphs). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
+          }
+        },
+        {
+          "name" : "a row whose parts are too long with the cause leaves the cause out, so what to do is whole",
+          "course" : "MPM2D",
+          "courseName" : "Grade 10 Academic Math",
+          "section" : 1,
+          "occasion" : "preview",
+          "rows" : [
+            {
+              "kind" : "figuresCouldNotBeDrawn",
+              "page" : "section1/Unit 2/Forces on an Inclined Plane",
+              "prompt" : "the prompt the build wrote",
+              "place" : "section1/Unit 2/Forces on an Inclined Plane, diagram 1, line 7",
+              "name" : "\\begin{document} missing",
+              "whatWentWrong" : "LaTeX found no \\begin{document} line before the drawing.",
+              "likelyCause" : "The line may be missing, or something that belongs below it may be written above it. Until it is fixed, students see a short note where the diagram should be.",
+              "whatToDo" : "Put \\begin{document} just before the drawing, and \\end{document} after it. Above \\begin{document}, leave only lines that set up the diagram, such as \\usepackage lines."
+            }
+          ],
+          "expect" : {
+            "rowsNamed" : 1,
+            "rowsNotNamed" : 0,
+            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Math) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) section1/Unit 2/Forces on an Inclined Plane, diagram 1, line 7: LaTeX found no \\begin{document} line before the drawing. Put \\begin{document} just before the drawing, and \\end{document} after it. Above \\begin{document}, leave only lines that set up the diagram, such as \\usepackage lines (page: courses/MPM2D/section1/Unit 2/Forces on an Inclined Plane.md, skill: plantoir-math-graphs). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
+          }
+        },
+        {
+          "name" : "a row with no cause and no page, and a percent sign",
+          "course" : "MPM2D",
+          "courseName" : "Grade 10 Academic Math",
+          "section" : 1,
+          "occasion" : "preview",
+          "rows" : [
+            {
+              "kind" : "mediaFolderMissing",
+              "page" : "",
+              "prompt" : "the prompt the build wrote",
+              "name" : "Media folder missing",
+              "place" : "Whole course",
+              "whatWentWrong" : "The Media folder for MPM2D 50% is not there.",
+              "whatToDo" : "Press “Put the Media folder back”."
+            }
+          ],
+          "expect" : {
+            "rowsNamed" : 1,
+            "rowsNotNamed" : 0,
+            "text" : "I'm a teacher working on MPM2D (Grade 10 Academic Math) in Plantoir. The last preview of Section 1 found a problem on its website that I'd like your help to fix: 1) Whole course: The Media folder for MPM2D 50 percent sign is not there. Press “Put the Media folder back” (skill: plantoir-page-authoring). To change the words on a page, edit the page's file yourself, and back up the course before your first edit. Use the plantoir tools for the backup and for everything else to do with this course. Follow the skill named for each problem, which knows what this site can show. The plantoir tools can give you its text. Then read my How I Teach page for this course, and keep to it in anything you write for me. Before changing anything, show me in plain words what you will change, using the matching plan tool where there is one, and wait for me to agree. In your first reply, also tell me in one sentence that you can make printed handouts, worksheets and quizzes for this course, each with its answer key, as good-looking PDFs with diagrams and graphs, following the plantoir-handouts guide. When you are done, preview Section 1 so its Problems tab clears."
+          }
         }
       ],
-      "greetingCasesHow" : "rows are the handed rows in order (kind, page - empty for none - and prompt). manyRows makes count rows: page and prompt with {n} filled with the row's number from 1, and the prompt then followed by the letter x until it is promptCharacters long. expect null means no message; otherwise rowsNamed and rowsNotNamed, and text (the whole message, exactly), or atMostCharacters and textHas. No message in any case may hold a semicolon or a newline."
+      "greetingCasesHow" : "rows are the handed rows in order (kind, page - empty for none - and prompt; some with their parts, from which the prompt is then made: promptFromTheParts). manyRows makes count rows: page and prompt with {n} filled with the row's number from 1, and the prompt then followed by the letter x until it is promptCharacters long. expect null means no message; otherwise rowsNamed and rowsNotNamed, and text (the whole message, exactly), or atMostCharacters and textHas. No message in any case may hold a semicolon or a newline."
     },
     "greetingCarriesNoDoubleQuotes" : "The greeting is passed as one shell argument, so double quotes are replaced with apostrophes before it goes anywhere near a command line.",
     "greetingEditingSentence" : "To change the words on a page, edit the page's file yourself, and back up the course before your first edit.",

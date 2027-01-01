@@ -34,15 +34,29 @@ def words_for(reason: str, facts: dict):
     for entry in plots.rules("errors", "reasons"):
         if entry["reason"] != reason:
             continue
-        for one in entry["words"]:
-            if _holds(one.get("if", {}), facts):
-                if one["words"] is None:
-                    return None
-                shown = dict(facts)
-                if reason == "tooManyParts":
-                    shown["value"] = f"{int(facts['value']):,}"
-                return filled(one["words"], shown)
+        one = first_that_holds(entry["words"], facts)
+        if one is None or one["words"] is None:
+            return None
+        return filled(one["words"], as_shown(reason, facts))
     return None
+
+
+def first_that_holds(rows, facts: dict):
+    """The first of `rows` whose `if` holds, or None: a reason's sentences,
+    or its parts for the Problems tab (sectionProblems.problemParts.plotRows,
+    where a reason with one row has it without a list)."""
+    for one in rows if isinstance(rows, list) else [rows]:
+        if _holds(one.get("if", {}), facts):
+            return one
+    return None
+
+
+def as_shown(reason: str, facts: dict) -> dict:
+    """`facts` as they are filled in: {value} of tooManyParts has commas."""
+    shown = dict(facts)
+    if reason == "tooManyParts":
+        shown["value"] = f"{int(facts['value']):,}"
+    return shown
 
 
 def _holds(conditions: dict, facts: dict) -> bool:
@@ -59,9 +73,9 @@ def _holds(conditions: dict, facts: dict) -> bool:
     return True
 
 
-def sentence(worked: dict, body: str):
-    """The sentence for the mistake `plots.work_out` answered for the block
-    `body`, or None when there is none yet."""
+def facts_of(worked: dict, body: str) -> dict:
+    """The facts of plotFences.errors.saying, for the mistake `plots.work_out`
+    answered for the block `body`."""
     settings = worked["settings"]
     problem = worked["problem"]
     facts = {}
@@ -80,7 +94,13 @@ def sentence(worked: dict, body: str):
         facts["column"] = settings[named_by]
         if plots._holds_words(named_by, worked["type"]):
             facts["holds"] = "words"
-    return words_for(problem["reason"], facts)
+    return facts
+
+
+def sentence(worked: dict, body: str):
+    """The sentence for the mistake `plots.work_out` answered for the block
+    `body`, or None when there is none yet."""
+    return words_for(worked["problem"]["reason"], facts_of(worked, body))
 
 
 def _setting_with_the_mistake(settings: dict, problem: dict, body: str):
@@ -93,11 +113,10 @@ def _setting_with_the_mistake(settings: dict, problem: dict, body: str):
     return None
 
 
-def engine_sentence(reason: str) -> str:
-    """The sentence when nothing is wrong with the block and the plot could
-    not be drawn all the same."""
-    seconds = contracts.section("shared-rules", "figureFences", "timing", "perDiagramSeconds")
-    return words_for(reason, {"seconds": seconds})
+def engine_facts() -> dict:
+    """The facts when nothing is wrong with the block and the plot could not
+    be drawn all the same."""
+    return {"seconds": contracts.section("shared-rules", "figureFences", "timing", "perDiagramSeconds")}
 
 
 # ---- What a screen reader says -------------------------------------------------------

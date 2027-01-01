@@ -48,6 +48,13 @@ final class FixWithAssistantTests: XCTestCase {
             "closingDeployAgain": FixWithAssistant.closingDeployAgain,
         ]
         XCTAssertEqual(swiftPieces, pieces)
+        let fromTheParts: [String: String] = try XCTUnwrap(fixWith["promptFromTheParts"] as? [String: String])
+        XCTAssertEqual(FixWithAssistant.promptWithTheCause, fromTheParts["withTheCause"])
+        XCTAssertEqual(FixWithAssistant.promptWithoutTheCause, fromTheParts["withoutTheCause"])
+        let prompt: [String: Any] = try XCTUnwrap(
+            try SharedRulesContractTests.section("sectionProblems")["prompt"] as? [String: Any]
+        )
+        XCTAssertEqual(WebsiteCheckRules.promptMaxCharacters, prompt["maxCharacters"] as? Int)
 
         XCTAssertEqual(fixWith["skillForKind"] as? [String: String], FixWithAssistant.skillForKind)
         XCTAssertEqual(fixWith["otherwiseSkill"] as? String, FixWithAssistant.otherwiseSkill)
@@ -223,7 +230,7 @@ final class FixWithAssistantTests: XCTestCase {
     /// goes.
     func testGreetingCases() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try FixWithAssistantTests.fixWith()["greetingCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        XCTAssertGreaterThanOrEqual(cases.count, 13)
         var sawTen: Bool = false
         var sawEleven: Bool = false
         for testCase in cases {

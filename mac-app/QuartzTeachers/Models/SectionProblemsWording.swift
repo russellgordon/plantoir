@@ -6,8 +6,8 @@ import Foundation
 /// Retyped from `contracts/shared-rules.json` → `sectionProblems.words` and
 /// `sectionProblems.kinds` (each kind's label) and pinned against them key
 /// by key (`SectionProblemsTests`), the arrangement `LinksChecklistWording`
-/// uses. The ROWS' own words are not here: the shared Python writes them into
-/// the record, worded by the folder problem's own makers.
+/// uses. The ROWS' own words are not here: the shared Python, or the website
+/// check, writes them into the record.
 ///
 /// **The parameters are Strings** so the pin can call each one with its
 /// `{placeholder}` and get the contract's template back.
@@ -31,8 +31,6 @@ nonisolated enum SectionProblemsWording {
 
     static let columnFirstFound: String = "First found"
 
-    static let columnLastFound: String = "Last found"
-
     static let wholeSection: String = "Whole section"
 
     static let wholeCourse: String = "Whole course"
@@ -43,6 +41,18 @@ nonisolated enum SectionProblemsWording {
     }
 
     static let fixedInTheSource: String = "Fixed on the page — preview or deploy this section to update it."
+
+    // MARK: - The explanation under the table
+
+    /// `problemParts.lastFound`.
+    static func lastFound(when: String) -> String {
+        return "Last found \(when)"
+    }
+
+    /// A name with its line (`problemParts.line.line`).
+    static func nameWithItsLine(name: String, line: String) -> String {
+        return "\(name), line \(line)"
+    }
 
     // MARK: - The band
 

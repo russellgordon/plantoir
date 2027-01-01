@@ -1165,9 +1165,8 @@ after the section's page is up. An Undo reaches the page by `ShowTheUndoResult`.
 
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the
-row's item, or `fixedInTheSource` in secondary text; the whole sentence and
-detail as the row's tooltip AND its `HelpText`), First found, Last found. Sorted
-by Kind; Kind, Page, First found and Last found sort, as on the mac (header
+row's short name with its line, or `fixedInTheSource` in secondary text), First
+found. Sorted by Kind; Kind, Page and First found sort, as on the mac (header
 buttons; the sorted one carries an arrow and `ItemStatus` "sorted ascending" /
 "sorted descending" — a plain button has no `SortDirection`, which belongs to a
 table's column header, and a `ListView` exposes none; that is the limit). The
@@ -1183,21 +1182,40 @@ raises the toggle state's property-changed event, once per change, and no
 notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
 kind, page title, what is wrong, path last. The section's own front page is
 "Front page" in the Page column and in that name
-(`sectionProblems.theFrontPage`, ruling 274.5); its item, which the shared
-Python writes, begins with the same words, so they are said once, and the row's
-`id`, `page` and `prompt` keep "section1/index". The
+(`sectionProblems.theFrontPage`, ruling 274.5); the row's `id` and `page` keep
+"section1/index". The
 builder was NOT generalised — this table's first column is a box with no title,
 its Problem cell carries a button and its headers sort — which is a deviation
 from the plan, made so the three existing tables' builder did not change. A
 fixable row carries its repair inline (`SiteHealthRepair.ButtonTitle`), never on
 a course kept for reference, its outcome shown as the alert's is. Every box and
 button is named for its row ("Include: Media folder, Whole course", "Put the
-Media folder back: Media folder, Whole course"), with the problem's own words
-added when two rows share a kind and a page. A page or course name carrying
+Media folder back: Media folder, Whole course"), by its whole place and short
+name when two rows share a kind and a page (two sketches that did not open have
+one short name; `SectionProblemsWording.NameOfTheRow`). A page or course name carrying
 `%`, `&`, `|`, `<`, `>`, `^`, `"`, `;` or a newline is shown as written
 (`SectionProblemsContractTests.AnAwkwardPageNameIsShownAsWritten`, and the
 seeded UI test); handing such text to a terminal is #736's, below ("What the
 outside doors hand to Windows, and how").
+
+**The explanation (#1235, rulings 306 and 313.4).** A row only names its problem;
+the chosen one is explained between the list and the buttons, as page forty-two
+draws it: what went wrong in bold, the place in secondary text, the likely cause
+if there is one, what to do, and "Last found …", which is no column any more. The
+words are the record's parts (`sectionProblems.problemParts`), filled by the
+shared Python, or by `WebsiteCheckWording.RowFor` for the website check's rows; a
+row an earlier Plantoir wrote has none, and shows its item, sentence and detail.
+The list and the explanation share the height two to one, so the line between
+them stays put as the choice moves, and a long explanation scrolls. A row is
+chosen as soon as the rows are made, and the same problem stays chosen when they
+are made again. The explanation is a tab stop, for the keyboard to scroll it, and
+its UI Automation name is the whole of it (`SpokenExplanation`), so Narrator reads
+it when Tab reaches it. The row's tooltip and `HelpText`, which said the same, are
+gone. Microsoft's List/details page recommends the two side by side from 641 wide;
+below was ruled, for the table's width and to match the mac. Edit ▸ Copy, with no
+text box holding the keyboard, copies the chosen problem while the tab shows
+(`problemParts.copied`), and Ctrl+C does with the keyboard anywhere in the tab;
+neither is registered as an accelerator, so a text box keeps its own.
 
 **300 rows, measured** (same PC, `ProblemsTabUiTests.ThreeHundredRowsShowInTime`):
 every row's `ListViewItem` (its box, cells and button) is BUILT up front when the

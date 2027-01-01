@@ -1783,6 +1783,16 @@ step. A check with no list (a missing Media folder, a section with no front
 page…) is one row with no page; its `scope` says whether the Page column reads
 "Whole section" or "Whole course".
 
+**Each row also carries the problem in parts** (#1235, rulings 306 and 313.4):
+`name` (a few words, with the line), `place`, `whatWentWrong`, `likelyCause`
+(absent when there is none) and `whatToDo`. `section_problems.parts_of` fills
+them from `sectionProblems.problemParts`, or from the models' and circuits'
+own words (`problemParts.elsewhere`), for all three writers, so an app shows
+them as they are and fills nothing. A plot's words depend on facts that only
+its reading knows, so its problem carries them (`plot_words.facts_of`). The
+website check's rows are written by the apps, and their parts are filled there
+(`websiteCheck.rows`).
+
 **A row's id** is its kind and the values of its `identity` fields — never a
 line number, which moves when the teacher types above it. A figure, a
 GeoGebra sketch, a Swift program and a block of runnable code are identified

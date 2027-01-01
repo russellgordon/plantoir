@@ -94,6 +94,6 @@ A circuit works in the question, above the choices, and in the explanation. It i
 ## If it does not work
 
 - **{{menu:drawACircuit}} is greyed.** The section's preview is not showing. Preview the section, and wait for its website to appear.
-- **The page shows the block's lines, and no button.** The circuit cannot be shown. The section's {{control:problemsTab}} tab has a row of the kind {{control:problemsTabKindCircuit}}. It names the page and says what is wrong and what to do. Most often the file is not where the page looks for it, or its name is misspelt. See [The Problems tab](page:problems).
+- **The page shows the block's lines, and no button.** The circuit cannot be shown. The section's {{control:problemsTab}} tab has a row of the kind {{control:problemsTabKindCircuit}}. Click the row. The explanation below the table names the page and says what is wrong and what to do. Most often the file is not where the page looks for it, or its name is misspelt. See [The Problems tab](page:problems).
 - **The circuit shows without its picture.** The picture's file was not found, or it is not a kind a website can show. The {{control:problemsTab}} tab says which.
 - **You left the drawing page before saving.** Choose {{menu:drawACircuit}}, then choose Recover Auto-Save in the simulator's File menu. It keeps your last change only.

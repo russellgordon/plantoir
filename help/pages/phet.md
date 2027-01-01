@@ -105,7 +105,7 @@ Some pages have the frame that phet.colorado.edu offers for other websites. The 
 
 ## If it does not work
 
-- **The page shows the block's lines as you typed them.** The block could not be shown. The section's {{control:problemsTab}} tab has a row of the kind {{control:problemsTabKindScienceSimulation}}. The row names the page, the block and the line, and says what is wrong. Most often the name is misspelt, and the row gives the closest names PhET has. See [The Problems tab](page:problems).
+- **The page shows the block's lines as you typed them.** The block could not be shown. The section's {{control:problemsTab}} tab has a row of the kind {{control:problemsTabKindScienceSimulation}}. Click the row. The explanation below the table names the page, the block and the line, and says what is wrong. Most often the name is misspelt, and the explanation gives the closest name PhET has, if there is one. See [The Problems tab](page:problems).
 - **The preview stopped and Plantoir says the section was not built.** A simulation has not been downloaded yet. Connect to the internet and preview again.
 - **Plantoir says the simulations did not arrive as expected.** Your school's network may have sent its sign-in page in place of the download. Open any website in your browser. If a sign-in page appears, sign in. Then preview again.
 - **Plantoir says the simulations could not be made ready.** Preview again. If it happens again, choose {{menu:helpReportAProblem}}. See [Send a problem report](page:report).

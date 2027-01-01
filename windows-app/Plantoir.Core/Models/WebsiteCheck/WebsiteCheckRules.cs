@@ -264,13 +264,17 @@ public static class WebsiteCheckRules
                 if (OutcomeOf(item.State) != WebsiteCheckOutcome.Broken) continue;
                 if (WebsiteCheckWording.RowFor(item, page.Place, courseShown, section) is not { } words) continue;
                 string id = Identity(words.Kind, page.Place, item);
-                rows.Add(new JsonObject
+                var row = new JsonObject
                 {
                     ["id"] = id, ["kind"] = words.Kind, ["page"] = page.Place, ["reason"] = item.Reason ?? "", ["item"] = words.Item,
-                    ["sentence"] = words.Sentence, ["detail"] = words.Detail, ["fixable"] = false,
+                    ["sentence"] = words.Sentence, ["detail"] = words.Detail, ["name"] = words.Name, ["place"] = words.Place,
+                    ["whatWentWrong"] = words.WhatWentWrong, ["whatToDo"] = words.WhatToDo, ["fixable"] = false,
                     ["prompt"] = PromptLine(words.HandedOn), ["from"] = "check",
                     ["firstSeen"] = firstSeen.GetValueOrDefault(id, checkedAt), ["lastSeen"] = checkedAt, ["carried"] = false,
-                });
+                };
+                // Left out when there is none, as the shared Python leaves it out.
+                if (words.LikelyCause is { } cause) row["likelyCause"] = cause;
+                rows.Add(row);
             }
         }
         return rows;
@@ -296,11 +300,18 @@ public static class WebsiteCheckRules
     /// <summary><c>sectionProblems.prompt</c>: one bounded line for an outside assistant, its characters counted as the mac counts them.</summary>
     public static string PromptLine(string text)
     {
-        string line = string.Join(' ', text.Replace("%", " percent sign ").Replace('"', '\'')
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var characters = new StringInfo(line);
-        return characters.LengthInTextElements <= 400 ? line : characters.SubstringByTextElements(0, 399).Trim() + "…";
+        string line = OneLine(text);
+        return FitsAPrompt(line) ? line : new StringInfo(line).SubstringByTextElements(0, 399).Trim() + "…";
     }
+
+    /// <summary>Whether the prompt made of <paramref name="text"/> is whole, with nothing cut from its end.</summary>
+    public static bool PromptIsWhole(string text) => FitsAPrompt(OneLine(text));
+
+    private static bool FitsAPrompt(string line) => new StringInfo(line).LengthInTextElements <= 400;
+
+    private static string OneLine(string text) =>
+        string.Join(' ', text.Replace("%", " percent sign ").Replace('"', '\'')
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>What stands between a build's own alert key and the check's part of a joined one.</summary>
     private const string JoinMark = "+check-";

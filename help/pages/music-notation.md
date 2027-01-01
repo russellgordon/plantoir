@@ -133,9 +133,9 @@ A tune works in the question, above the choices, and in the explanation. It is r
 
 ## If it does not work
 
-Look for a row of the kind {{control:problemsTabKindMusic}} on the section's {{control:problemsTab}} tab. It names the page, the tune and the line. See [The Problems tab](page:problems).
+Look for a row of the kind {{control:problemsTabKindMusic}} on the section's {{control:problemsTab}} tab, and click it. The explanation below the table names the page, the tune and the line. See [The Problems tab](page:problems).
 
-- **The tune plays on a piano or a wood block, not the sound you named.** The name is misspelt. The row gives the closest names, when there are any. A rhythm under a melody is different. It plays on a wood block until you name a sound for its own voice.
+- **The tune plays on a piano or a wood block, not the sound you named.** The name is misspelt. The explanation gives the closest name, if there is one. A rhythm under a melody is different. It plays on a wood block until you name a sound for its own voice.
 - **Part of the tune is missing.** A line in the block has two percent signs together, as tunes copied from other websites often do. The website reads two percent signs as the start or end of a hidden note. Take that line out, and name the sound with `% sound:`.
 - **The notes are too small to read.** A long stretch has no bar line, so the website could not break it. Add bar lines, typed as `|`.
 - **The page shows the block's lines as you typed them.** The tune could not be drawn.

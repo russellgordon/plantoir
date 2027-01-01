@@ -32,7 +32,7 @@ When students do not see a page you wrote, one of six things is the cause. Check
 2. **Can the page's settings be read?** When the settings at the top of a page cannot be read, the page is hidden in every section. The section's {{control:problemsTab}} tab names the page, in a row of the kind {{control:problemsTabKindPageSettings}}. Correct the settings in Obsidian.
 
 {{picture:missing-page-1}}
-alt: A section's Problems tab, with a row that names a page whose settings cannot be read.
+alt: A section's Problems tab, with a row that names a page whose settings cannot be read, and the problem explained below the table.
 
 3. **Are you looking at an old preview?** A preview shows the pages as they were when it was made. While a preview is running, choose {{menu:rebuildPreview}} ({{key:rebuildPreview}}). Otherwise press {{control:previewButton}}. See [Preview a section](page:preview).
 4. **Has the section been deployed since?** Publishing a page changes what the preview shows. Students see the page only after the section is next deployed. See [Deploy a section](page:deploy).
