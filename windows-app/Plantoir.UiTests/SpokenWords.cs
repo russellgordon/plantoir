@@ -7,25 +7,36 @@ public enum SpokenTick { On, Off, Mixed }
 /// Reads what Narrator said (#1217). Narrator gives one string for a control:
 /// its name, its place and its states, with commas between, as in
 /// <c>Page settings, Lesson 1, Unit 1/Lesson 1, 1 of 2, selected, on, </c>.
+/// A box is said another way, with its state in the same part as its name:
+/// <c>Unit 2 check box unchecked, </c>.
 /// Nothing here needs a desktop: <see cref="SpokenWordsRuleTests"/>.
 /// </summary>
 public static class SpokenWords
 {
     /// <summary>
-    /// The words for each state. Heard on 2026-12-27 (Windows 11 26H2): "on" and
-    /// "off" for a row with a box (accepted by the owner, ruling 270), and
-    /// "expanded". The others are what a check box and a part-ticked row may
-    /// be given, and have not been heard yet: take out what the first run shows
-    /// Narrator never says.
+    /// The words for each state, as Narrator says them (Windows 11 26H2). Heard
+    /// on 2026-12-27 and 2026-12-31: "on" and "off" for a row with a box
+    /// (accepted by the owner, ruling 270), "indeterminate" for a part-ticked
+    /// unit's row, and "unchecked" for a box the keyboard is on. "checked" is
+    /// its pair and has not been heard yet.
     /// </summary>
     private static readonly (string Word, SpokenTick Tick)[] TickWords =
     {
         ("on", SpokenTick.On), ("checked", SpokenTick.On),
-        ("off", SpokenTick.Off), ("unchecked", SpokenTick.Off), ("not checked", SpokenTick.Off),
-        ("mixed", SpokenTick.Mixed), ("indeterminate", SpokenTick.Mixed), ("partially checked", SpokenTick.Mixed),
+        ("off", SpokenTick.Off), ("unchecked", SpokenTick.Off),
+        ("indeterminate", SpokenTick.Mixed),
     };
 
+    /// <summary>What Narrator says between a box's name and its state.</summary>
+    private const string Box = " check box";
+
     private static readonly (string Word, bool Open)[] OpenWords = { ("expanded", true), ("collapsed", false) };
+
+    /// <summary>
+    /// What the box called <paramref name="name"/> is called aloud: "Unit 2 check
+    /// box". Its row is "Unit 2" alone, so neither is taken for the other.
+    /// </summary>
+    public static string BoxCalled(string name) => name + Box;
 
     /// <summary>The words of a recorded line, which begins with the time and a tab.</summary>
     public static string WordsOf(string recordedLine)
@@ -103,11 +114,26 @@ public static class SpokenWords
         return false;
     }
 
+    /// <summary>What stands between the commas; a box's state, said in one part with its name, is a part of its own.</summary>
     private static List<string> PartsOf(string words)
     {
         var parts = new List<string>();
-        foreach (string part in words.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) parts.Add(part);
+        foreach (string part in words.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            string? state = StateOfTheBoxIn(part);
+            if (state is null) { parts.Add(part); continue; }
+            parts.Add(part[..^(state.Length + 1)]);
+            parts.Add(state);
+        }
         return parts;
+    }
+
+    /// <summary>The state at the end of a part that is a box's ("Unit 2 check box unchecked"), or null.</summary>
+    private static string? StateOfTheBoxIn(string part)
+    {
+        foreach (var (word, _) in TickWords)
+            if (part.EndsWith(Box + " " + word, StringComparison.Ordinal)) return word;
+        return null;
     }
 
     /// <summary>Where the name's parts end among these, or -1 when they are not there, whole and in order.</summary>

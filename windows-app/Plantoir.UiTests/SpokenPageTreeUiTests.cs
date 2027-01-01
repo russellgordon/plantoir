@@ -13,8 +13,8 @@ namespace Plantoir.UiTests;
 /// <remarks>
 /// The classes' titles are not their file names, so that no page's spoken name
 /// begins with its unit's. Every class is behind today, so Unit 2, the last, is
-/// open and Unit 1 is closed. The count ("2 of 3 ticked") is not asked for: it
-/// is in the step's text.
+/// open and Unit 1 is closed. The count ("2 of 3 ticked") is not asked for:
+/// Narrator was not heard to say it (2026-12-31); it is in the step's state.
 /// </remarks>
 [Collection("drives the real app")]
 public class SpokenPageTreeUiTests
@@ -95,7 +95,10 @@ public class SpokenPageTreeUiTests
         MenuBar.CloseDialog(app);
     }
 
-    /// <summary>The keyboard on the boxes themselves.</summary>
+    /// <summary>
+    /// The keyboard on the boxes themselves. Narrator then says the box and not its
+    /// row ("Unit 2 check box unchecked"), so the words asked for are the box's own.
+    /// </summary>
     [NarratorFact]
     public void AUnitsOwnBoxIsSaidAsItIs()
     {
@@ -105,11 +108,11 @@ public class SpokenPageTreeUiTests
         AutomationElement? Two() => UnitBox(app, 2);
         AutomationElement? Slopes() => PageBox(app, "Slopes");
 
-        narrator.Step("the keyboard is put on Unit 2's box", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Two, "Unit 2's box"), Two, "Unit 2", SpokenTick.Off);
-        narrator.Step("Space ticks it", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), Two, "Unit 2", SpokenTick.On);
-        narrator.Step("the keyboard is put on the box of a class", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Slopes, "the box of Slopes"), Slopes, "Slopes", SpokenTick.On);
-        narrator.Step("Space unticks it", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), Slopes, "Slopes", SpokenTick.Off);
-        narrator.Step("the keyboard is put on the unit's box, part-ticked", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Two, "Unit 2's box"), Two, "Unit 2", SpokenTick.Mixed);
+        narrator.Step("the keyboard is put on Unit 2's box", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Two, "Unit 2's box"), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.Off);
+        narrator.Step("Space ticks it", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.On);
+        narrator.Step("the keyboard is put on the box of a class", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Slopes, "the box of Slopes"), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.On);
+        narrator.Step("Space unticks it", SpokenChange.Ticked, () => Narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.Off);
+        narrator.Step("the keyboard is put on the unit's box, part-ticked", SpokenChange.Reached, () => GiveTheKeyboardTo(app, Two, "Unit 2's box"), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.Mixed);
         MenuBar.CloseDialog(app);
     }
 }
