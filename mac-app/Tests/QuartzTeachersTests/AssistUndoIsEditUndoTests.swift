@@ -38,15 +38,22 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
     /// A menu over one Add Section step of TST1O that the MENU made
     /// (`madeBy: "menu"`), its seams recorded in `seen`; `reachable` false
     /// makes the step's folder unreachable, so the items are greyed
-    /// (ruling 10). Answers the model and the folder's path as the window
-    /// names it.
+    /// (ruling 10). The step is on that folder's list only: any other folder
+    /// has no list, so reading the wrong folder finds nothing to undo.
+    /// Answers the model and the folder's path as the window names it.
     func aMenu(named name: String, seen: EditUndoSeen, reachable: Bool = true) async throws -> (model: EditUndoCommandsModel, folderPath: String) {
         let places: UndoMemoryPlaces = UndoMemoryPlaces()
         let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: name, places: places)
         let root: URL = made.root
         let folderPath: String = UndoMenuFront.canonicalFolderPath(of: root) ?? root.path
+        let journal: UndoJournal = made.journal
         let state: UndoMenuState = UndoMenuState(
-            journal: made.journal,
+            listOfFolder: { (askedFolderPath: String?) -> UndoJournal? in
+                if askedFolderPath == folderPath {
+                    return journal
+                }
+                return nil
+            },
             frontWindow: { UndoMenuFront(workingFolderPath: seen.frontPath ?? folderPath, courseCode: "TST1O") },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { (_: UndoWorkingFolder) -> URL? in
