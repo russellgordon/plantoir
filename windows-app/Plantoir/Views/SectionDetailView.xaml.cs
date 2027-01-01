@@ -3135,6 +3135,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             await PreviewStopper.StopSectionProcessesAsync(workspacePathAgain, _course.Code, _sectionNumber);
         }
+        ForgetWhatThePaneLoaded();
         _previewUrl = null;
         _lastLoadedUrl = null;
         _isWaitingForServer = false;

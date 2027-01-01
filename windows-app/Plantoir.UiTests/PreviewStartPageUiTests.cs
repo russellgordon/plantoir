@@ -300,8 +300,8 @@ public class PreviewStartPageUiTests
         void PreviewUntilLoaded(string which)
         {
             app.Find("previewButton", "the Preview button").AsButton().Invoke();
-            Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(marker) is not null && Loaded(app).StartsWith("loaded"), LongEnoughToBuild),
-                        $"the {which} preview never served its front page" + app.AnsweredSoFar);
+            Assert.True(app.WaitAnsweringDialogs(() => EndToEnd.ServedFrontPage(marker) is not null && Loaded(app).StartsWith("loaded 200 ", StringComparison.Ordinal), LongEnoughToBuild),
+                        $"the {which} preview never served its front page; the pane says \"{Loaded(app)}\"" + app.AnsweredSoFar);
         }
         PreviewUntilLoaded("first");
         EndThePanesBrowser(app);
