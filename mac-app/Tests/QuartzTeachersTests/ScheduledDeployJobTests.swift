@@ -418,6 +418,11 @@ final class ScheduledDeployJobTests: XCTestCase {
         job.lookAfterDeploys(
             start: { deploy in
                 started.append(deploy.label)
+                if started.count > 10 {
+                    // Started again and again: end, so that this fails
+                    // rather than never finishing.
+                    return nil
+                }
                 mostAtOnce = max(mostAtOnce, started.count)
                 return { return clock.value < ends }
             },
