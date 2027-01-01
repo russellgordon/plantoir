@@ -178,7 +178,10 @@ public class ProblemsTabUiTests
         var row = app.Find(RowId, "the Media folder's row");
         Assert.Contains(SectionProblemsWording.LabelOfKind("mediaFolderMissing"), row.Name);
         Assert.Contains(Word("wholeCourse"), row.Name);
-        Assert.False(string.IsNullOrWhiteSpace(row.HelpText), "the row's help text says the whole problem");
+        // Chosen as the tab opens, and explained below the list (#1235).
+        var explained = app.Find("problemExplanation", "the explanation");
+        Assert.Contains($"The Media folder for {Code} is not there.", DrivenApp.TextsUnder(explained));
+        Assert.Contains(Word("wholeCourse"), DrivenApp.TextsUnder(explained));
         Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains(RowId), DrivenApp.LongEnough).Result,
                     $"after Show the keyboard is on the problem's row; it was on {string.Join(" < ", FocusedAndAbove(app))}");
 
@@ -189,7 +192,7 @@ public class ProblemsTabUiTests
         var repair = app.Find("problemRepair-mediaFolderMissing", "the row's repair button");
         Assert.StartsWith(repairTitle + ":", repair.Name);
         Assert.Contains(Word("wholeCourse"), repair.Name);
-        foreach (string column in new[] { "Kind", "Page", "FirstFound", "LastFound" })
+        foreach (string column in new[] { "Kind", "Page", "FirstFound" })
             Assert.False(string.IsNullOrWhiteSpace(app.Find("problemsSort-" + column, column + "'s header").Name));
         Assert.Equal("sorted ascending", Status(app.Find("problemsSort-Kind", "Kind's header")));
         app.Find("problemsSort-Page", "Page's header").AsButton().Invoke();
@@ -446,6 +449,11 @@ public class ProblemsTabUiTests
                 ["item"] = $"“{place}”",
                 ["sentence"] = $"The settings at the top of “{place}” in {course} Section {section} could not be read.",
                 ["detail"] = "Check the lines between the two --- lines.",
+                ["name"] = $"Can’t be read, near line {index + 2}",
+                ["place"] = $"{place}, near line {index + 2}",
+                ["whatWentWrong"] = "The settings of this page can’t be read, so it is hidden from students.",
+                ["likelyCause"] = $"Cause {index + 1}.",
+                ["whatToDo"] = "Correct the lines at the top of the page in Obsidian, then preview again.",
                 ["fixable"] = false,
                 ["prompt"] = "p",
                 ["from"] = "build",
@@ -556,6 +564,73 @@ public class ProblemsTabUiTests
     }
 
     /// <summary>
+    /// #1235, rulings 306 and 313.4, as page forty-two draws it on a PC: the
+    /// first row is chosen and explained below the list as the tab opens; the
+    /// Down arrow moves the choice and the explanation follows; Tab goes on to
+    /// the explanation, which Narrator is told whole; and Edit ▸ Copy and
+    /// Ctrl+C copy the place and every paragraph.
+    /// </summary>
+    [UiFact]
+    public void TheChosenProblemIsExplainedBelowTheListAndCopied()
+    {
+        using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
+        {
+            Seed(workspace, Code, 1, SeededRecord(Code, 1, "EXPLAINED", 3, DateTime.UtcNow));
+            var kept = ProblemsAcknowledgements.Read(workspace);
+            kept.RememberAnswered("EXPLAINED", Code, 1);
+            kept.Write(workspace);
+        });
+        app.SelectSection(Code, 1);
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
+        static string PlaceOf(int lesson) => $"Unit 1/Lesson {lesson} — 50% & <more> | \"quoted\"";
+        List<string> Explained() => DrivenApp.TextsUnder(app.Find("problemExplanation", "the explanation"));
+        bool Explains(int lesson) => Retry.WhileFalse(() => Explained().Contains($"Cause {lesson}."), DrivenApp.LongEnough).Result;
+
+        Assert.True(Explains(1), $"the first row is not explained: {string.Join(" / ", Explained())}");
+        var lines = Explained();
+        Assert.Equal(new[]
+        {
+            "The settings of this page can’t be read, so it is hidden from students.", $"{PlaceOf(1)}, near line 2", "Cause 1.",
+            "Correct the lines at the top of the page in Obsidian, then preview again.",
+        }, lines.Take(4));
+        Assert.Equal(5, lines.Count);
+        Assert.StartsWith("Last found ", lines[4]);
+        var list = app.Find("problemsTable", "the table").BoundingRectangle;
+        var below = app.Find("problemExplanation", "the explanation").BoundingRectangle;
+        Assert.True(below.Top >= list.Bottom - 1, "the explanation is below the list");
+        Assert.True(app.Find("fixWithClaudeButton", "Fix with Claude…").BoundingRectangle.Top >= below.Bottom - 1, "the buttons are below the explanation");
+        Assert.Contains("Can’t be read, near line 2", DrivenApp.TextsUnder(app.Find("problemsTable", "the table")));
+        WindowPicture.IfAsked(app.Window, "1235-problem-explained");
+
+        app.Find("problemRow-pageSettingsUnreadable|" + PlaceOf(1), "the first row").Focus();
+        app.MoveTheKeyboard(VirtualKeyShort.DOWN);
+        Assert.True(Explains(2), $"the explanation did not follow the Down arrow: {string.Join(" / ", Explained())}");
+
+        bool reached = false;
+        for (int press = 0; press < 6 && !reached; press++)
+        {
+            app.MoveTheKeyboard(VirtualKeyShort.TAB);
+            reached = FocusedAndAbove(app).Contains("problemExplanation");
+        }
+        Assert.True(reached, $"Tab never reached the explanation; it was on {string.Join(" < ", FocusedAndAbove(app))}");
+        Assert.Contains("Cause 2.", app.Find("problemExplanation", "the explanation").Name);
+
+        // Ctrl+C, with the keyboard on the explanation; then the menu, for another row, so neither copy can pass for the other.
+        static string Copied(int lesson) =>
+            $"{PlaceOf(lesson)}, near line {lesson + 1}\n\nThe settings of this page can’t be read, so it is hidden from students.\n\nCause {lesson}.\n\n"
+            + "Correct the lines at the top of the page in Obsidian, then preview again.";
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_C);
+        Assert.True(Retry.WhileFalse(() => PicturesMissingDialogUiTests.ClipboardText() == Copied(2), DrivenApp.LongEnough).Result,
+                    $"Ctrl+C copied \"{PicturesMissingDialogUiTests.ClipboardText()}\"");
+        app.Find("problemRow-pageSettingsUnreadable|" + PlaceOf(2), "the second row").Focus();
+        app.MoveTheKeyboard(VirtualKeyShort.DOWN);
+        Assert.True(Explains(3), $"the third row is not explained: {string.Join(" / ", Explained())}");
+        MenuBar.Open(app, "Edit", "editCopy")["editCopy"].AsMenuItem().Invoke();
+        Assert.True(Retry.WhileFalse(() => PicturesMissingDialogUiTests.ClipboardText() == Copied(3), DrivenApp.LongEnough).Result,
+                    $"Edit ▸ Copy copied \"{PicturesMissingDialogUiTests.ClipboardText()}\"");
+    }
+
+    /// <summary>
     /// The section's own front page (<c>theFrontPage</c>, ruling 274.5): "Front
     /// page" in the Page column and as Narrator reads the row, where "index"
     /// is not a name a teacher knows. The row under it keeps its page.
@@ -563,14 +638,15 @@ public class ProblemsTabUiTests
     [UiFact]
     public void TheFrontPageIsCalledFrontPage()
     {
-        const string place = "section1/index", item = "Front page (near line 3)";
+        const string place = "section1/index", name = "Can’t be read, near line 3";
         using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
         {
             var record = JsonNode.Parse(SeededRecord(Code, 1, "ALERT-FRONT", 1, DateTime.UtcNow))!;
             var row = record["rows"]![0]!;
             row["id"] = "pageSettingsUnreadable|" + place;
             row["page"] = place;
-            row["item"] = item;
+            row["name"] = name;
+            row["place"] = "Front page, near line 3";
             Seed(workspace, Code, 1, record.ToJsonString());
             // Its line was answered, so no line comes over the tabs.
             var kept = ProblemsAcknowledgements.Read(workspace);
@@ -581,10 +657,10 @@ public class ProblemsTabUiTests
         app.ClickOnceShown("sectionTabProblems", "the Problems tab");
         var shown = app.Find("problemRow-pageSettingsUnreadable|" + place, "the front page's row");
         string kind = SectionProblemsWording.LabelOfKind("pageSettingsUnreadable");
-        Assert.Equal($"{kind}, {item}, {place}", shown.Name);
+        Assert.Equal($"{kind}, Front page, {name}, {place}", shown.Name);
         var texts = DrivenApp.TextsUnder(shown);
         Assert.Contains("Front page", texts);
-        Assert.Contains(item, texts);
+        Assert.Contains(name, texts);
         Assert.DoesNotContain(place, texts);
         Assert.Equal($"{SectionProblemsWording.ColumnIncluded}: {kind}, Front page", app.Find("problemTick-pageSettingsUnreadable|" + place, "its box").Name);
         WindowPicture.IfAsked(app.Window, "274-front-page-in-problems");

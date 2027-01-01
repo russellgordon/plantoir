@@ -172,11 +172,18 @@ public class SectionProblemsContractTests
     [Fact]
     public void WordsAreTheContracts()
     {
-        var words = Section()["words"]!.AsObject();
+        // Last found is no column any more (ruling 306.3), on either platform.
+        var words = Section()["words"]!.AsObject().Where(word => word.Key != "columnLastFound").ToList();
         var members = typeof(SectionProblemsWording).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .ToDictionary(f => f.Name, f => (string)f.GetValue(null)!);
-        Assert.Equal(17, words.Count);
+        // Said under the list and never as a word of the table (#1235): problemParts' own.
+        var parts = Section()["problemParts"]!;
+        Assert.Equal(parts["lastFound"]!.ToString(), members[nameof(SectionProblemsWording.LastFound)]);
+        Assert.Equal(parts["line"]!["line"]!.ToString(), members[nameof(SectionProblemsWording.NameWithItsLine)]);
+        members.Remove(nameof(SectionProblemsWording.LastFound));
+        members.Remove(nameof(SectionProblemsWording.NameWithItsLine));
+        Assert.Equal(16, words.Count);
         foreach (var (key, value) in words)
         {
             string name = char.ToUpperInvariant(key[0]) + key[1..];
@@ -321,176 +328,147 @@ public class SectionProblemsContractTests
         Assert.Equal("mediaFolderMissing", SectionProblemsRecord.KindOfId("mediaFolderMissing"));
     }
 
-    /// <summary>
-    /// Every mistake a plot can have (<c>plotFences.errors.reasons</c>, each
-    /// with the sentence the contract says of its own sample) goes from the
-    /// record the build writes to the table's columns: the Kind word, the page,
-    /// and the item with its line, whole and as written (#1093, ruling 236.5).
-    /// </summary>
-    [Fact]
-    public void EveryPlotMistakeIsTheRowTheContractSays()
+    /// <summary>The record of one row whose parts are <paramref name="words"/>, read as the app reads it.</summary>
+    private static SectionProblemRow RowSaying(string kind, string page, JsonObject words)
     {
-        const string kind = "figuresCouldNotBeDrawn", page = "Unit 3/Box Plots";
-        var rules = ContractLoader.LoadJson("shared-rules.json");
-        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
-        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
-        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
-            { ["page"] = page, ["course"] = "MPM2D", ["section"] = "1" });
-
-        // The rows, as the build writes them into the record.
-        var rows = new JsonArray();
-        var items = new List<string>();
-        foreach (var reason in rules["plotFences"]!["errors"]!["reasons"]!.AsArray())
+        var row = new JsonObject
         {
-            foreach (var wording in reason!["words"]!.AsArray())
-            {
-                if (wording!["says"] is not { } says)
-                {
-                    Assert.True(wording["awaits"] is not null, $"{reason["reason"]} has no sentence, and nothing says why");
-                    continue;
-                }
-                string item = SectionProblemsWording.Fill(check["figureLine"]!.ToString(), new Dictionary<string, string>
-                {
-                    ["page"] = page, ["kind"] = check["kinds"]!["statplot"]!.ToString(), ["block"] = "1", ["line"] = "14",
-                    ["reason"] = says.ToString(),
-                });
-                items.Add(item);
-                rows.Add(new JsonObject
-                {
-                    ["id"] = $"{kind}|{page}|statplot|k{items.Count}", ["kind"] = kind, ["page"] = page,
-                    ["reason"] = reason["reason"]!.ToString(), ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
-                    ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
-                });
-            }
-        }
-        Assert.True(items.Count >= 30, $"only {items.Count} sentences");
-        var read = SectionProblemsRecord.Parse(new JsonObject
+            ["id"] = kind + "|" + page, ["kind"] = kind, ["page"] = page, ["reason"] = "r", ["item"] = "the item", ["sentence"] = "the sentence",
+            ["detail"] = "the detail", ["fixable"] = false, ["prompt"] = "the prompt", ["from"] = "build",
+        };
+        foreach (var (part, text) in words) if (text is not null) row[part] = text.ToString();
+        return SectionProblemsRecord.Parse(new JsonObject
         {
             ["version"] = 1, ["course"] = "MPM2D", ["section"] = 1, ["buildId"] = "B",
-            ["builtAt"] = "2026-11-01T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
-        }.ToJsonString())!;
-
-        // What the table shows of each.
-        Assert.Equal(items, read.Rows.Select(row =>
-            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
-        Assert.All(read.Rows, row =>
-        {
-            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
-            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
-            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
-        });
+            ["builtAt"] = "2026-12-30T21:10:00Z", ["occasion"] = "preview", ["rows"] = new JsonArray(row),
+        }.ToJsonString())!.Rows.Single();
     }
 
     /// <summary>
-    /// Every mistake a 3D model can have (<c>modelFences.words.reasons</c>)
-    /// goes from the record the build writes to the table's columns: the Kind
-    /// word, the page, and the item whole and as written (#691). The item is
-    /// composed here as <c>modelFences.words.composed</c> says the build does.
+    /// Every problem the contract has words for (<c>problemParts.kinds</c>, a
+    /// plot's <c>plotRows</c>, and a 3D model's and a circuit's own) goes from
+    /// the record to the tab as written: its short name in the Problem column,
+    /// and below the list what went wrong, the place, and its paragraphs, the
+    /// likely cause left out when there is none (#1235, rulings 306 and 313.4).
     /// </summary>
     [Fact]
-    public void EveryModelMistakeIsTheRowTheContractSays()
+    public void EveryProblemIsNamedInTheListAndExplainedBelowIt()
     {
-        const string kind = "modelsNotReady", page = "Unit 4/Printing";
         var rules = ContractLoader.LoadJson("shared-rules.json");
-        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
-        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
-        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
-            { ["page"] = page, ["course"] = "TEJ3M", ["section"] = "1" });
-
-        // The rows, as the build writes them into the record.
-        var rows = new JsonArray();
-        var items = new List<string>();
-        foreach (var (reason, words) in rules["modelFences"]!["words"]!["reasons"]!.AsObject())
+        var parts = rules["sectionProblems"]!["problemParts"]!;
+        var all = new List<(string Kind, JsonObject Words)>();
+        foreach (var (kind, entry) in parts["kinds"]!.AsObject())
+            foreach (string table in new[] { "rows", "plotRows" })
+                foreach (var (_, words) in entry![table]?.AsObject() ?? new JsonObject())
+                    foreach (var one in words is JsonArray several ? several.AsEnumerable() : new[] { words })
+                        all.Add((kind, one!.AsObject()));
+        foreach (string kind in new[] { "modelsNotReady", "circuitsNotReady" })
         {
-            var said = new List<string>();
-            foreach (string part in new[] { "wentWrong", "likelyCause", "whatToDo" })
-                if (words![part] is { } sentences) said.Add(sentences.ToString());
-            string filled = SectionProblemsWording.Fill(string.Join(" ", said), new Dictionary<string, string>
-                { ["file"] = "phone-stand.stl", ["name"] = "height", ["value"] = "tall" });
-            string item = SectionProblemsWording.Fill(check["modelLine"]!.ToString(), new Dictionary<string, string>
-                { ["page"] = page, ["block"] = "1", ["line"] = "8", ["reason"] = filled });
-            items.Add(item);
-            rows.Add(new JsonObject
+            var elsewhere = parts["elsewhere"]![kind]!;
+            JsonNode held = rules;
+            foreach (string key in elsewhere["rows"]!.ToString().Split('.')) held = held[key]!;
+            foreach (var (_, words) in held.AsObject())
             {
-                ["id"] = $"{kind}|{page}|k{items.Count}", ["kind"] = kind, ["page"] = page,
-                ["reason"] = reason, ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
-                ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
-            });
+                var made = new JsonObject();
+                foreach (var (part, key) in elsewhere["parts"]!.AsObject()) made[part] = words![key!.ToString()]?.ToString();
+                all.Add((kind, made));
+            }
         }
-        Assert.True(items.Count >= 14, $"only {items.Count} reasons");
-        var read = SectionProblemsRecord.Parse(new JsonObject
-        {
-            ["version"] = 1, ["course"] = "TEJ3M", ["section"] = 1, ["buildId"] = "B",
-            ["builtAt"] = "2026-12-28T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
-        }.ToJsonString())!;
+        Assert.True(all.Count >= 150, $"only {all.Count} problems");
 
-        // What the table shows of each.
-        Assert.Equal(items, read.Rows.Select(row =>
-            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
-        Assert.All(read.Rows, row =>
+        foreach (var (kind, words) in all)
         {
-            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
-            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
-            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
-        });
+            string name = words["name"]!.ToString(), wentWrong = words["whatWentWrong"]!.ToString(), whatToDo = words["whatToDo"]!.ToString();
+            string? cause = words["likelyCause"]?.ToString();
+            var row = RowSaying(kind, "Unit 1/Graphs", new JsonObject
+                { ["name"] = name, ["place"] = "Unit 1/Graphs, line 7", ["whatWentWrong"] = wentWrong, ["likelyCause"] = cause, ["whatToDo"] = whatToDo });
+            Assert.Equal(name, SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.RowState.Current));
+            var explained = SectionProblemsWording.ExplanationOf(row, 1);
+            Assert.Equal((wentWrong, "Unit 1/Graphs, line 7"), (explained.WhatWentWrong, explained.Place));
+            Assert.Equal(cause is null ? new[] { whatToDo } : new[] { cause, whatToDo }, explained.Paragraphs);
+        }
     }
 
-    /// <summary>
-    /// Every mistake a circuit can have (<c>circuitFences.words.problems</c>)
-    /// goes from the record the build writes to the table's columns: the Kind
-    /// word, the page, and the item whole and as written (#487). The item is
-    /// composed here as the contract says the build does: title, cause and
-    /// fix in one cell.
-    /// </summary>
+    /// <summary><c>problemParts.cases</c>, the first seven ruling 313.4's own: the row, the bold sentence and the paragraphs.</summary>
     [Fact]
-    public void EveryCircuitMistakeIsTheRowTheContractSays()
+    public void TheRuledProblemsAreShownWordForWord()
     {
-        const string kind = "circuitsNotReady", page = "Unit 2/Capacitors";
-        var rules = ContractLoader.LoadJson("shared-rules.json");
-        string label = Section()["kinds"]!.AsArray().Single(k => k!["kind"]!.ToString() == kind)!["label"]!.ToString();
-        var check = rules["siteHealth"]!["checks"]!.AsArray().Single(c => c!["name"]!.ToString() == kind)!;
-        string sentence = SectionProblemsWording.Fill(check["sentence"]!.ToString(), new Dictionary<string, string>
-            { ["page"] = page, ["course"] = "SNC2D", ["section"] = "1" });
-
-        // The rows, as the build writes them into the record.
-        var words = rules["circuitFences"]!["words"]!["problems"]!;
-        var rows = new JsonArray();
-        var items = new List<string>();
-        foreach (var (reason, parts) in words["reasons"]!.AsObject())
+        var cases = Section()["problemParts"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 15, $"only {cases.Count} cases");
+        foreach (var testCase in cases)
         {
-            var said = new List<string>();
-            foreach (string part in new[] { "title", "cause", "fix" })
-                if (parts![part] is { } sentences) said.Add(sentences.ToString());
-            string filled = SectionProblemsWording.Fill(string.Join(words["oneCell"]!.ToString(), said), new Dictionary<string, string>
+            var paragraphs = testCase!["paragraphs"]!.AsArray().Select(one => one!.ToString()).ToList();
+            var row = RowSaying(testCase["kind"]!.ToString(), "Unit 1/Graphs", new JsonObject
             {
-                ["file"] = "RC charging.txt", ["name"] = "editable", ["value"] = "maybe", ["megabytes"] = "3", ["limit"] = "1",
+                ["name"] = testCase["row"]!.ToString(), ["place"] = "Unit 1/Graphs", ["whatWentWrong"] = testCase["whatWentWrong"]!.ToString(),
+                ["likelyCause"] = paragraphs.Count > 1 ? paragraphs[0] : null, ["whatToDo"] = paragraphs[^1],
             });
-            string item = SectionProblemsWording.Fill(check["circuitLine"]!.ToString(), new Dictionary<string, string>
-                { ["page"] = page, ["block"] = "1", ["line"] = "12", ["reason"] = filled });
-            items.Add(item);
-            rows.Add(new JsonObject
-            {
-                ["id"] = $"{kind}|{page}|k{items.Count}", ["kind"] = kind, ["page"] = page,
-                ["reason"] = reason, ["item"] = item, ["sentence"] = sentence, ["detail"] = "d",
-                ["fixable"] = false, ["prompt"] = "p", ["from"] = "build",
-            });
+            Assert.Equal(testCase["row"]!.ToString(), SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.RowState.Current));
+            var explained = SectionProblemsWording.ExplanationOf(row, 1);
+            Assert.Equal(testCase["whatWentWrong"]!.ToString(), explained.WhatWentWrong);
+            Assert.Equal(paragraphs, explained.Paragraphs);
         }
-        Assert.Equal(10, items.Count);
-        var read = SectionProblemsRecord.Parse(new JsonObject
-        {
-            ["version"] = 1, ["course"] = "SNC2D", ["section"] = 1, ["buildId"] = "B",
-            ["builtAt"] = "2026-12-28T13:00:00Z", ["occasion"] = "preview", ["rows"] = rows,
-        }.ToJsonString())!;
+    }
 
-        // What the table shows of each.
-        Assert.Equal(items, read.Rows.Select(row =>
-            SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.State(row, read, Array.Empty<SectionProblemsRecord>()))));
-        Assert.All(read.Rows, row =>
+    /// <summary>A row an earlier Plantoir wrote has no parts: its item names it, and its sentence and detail explain it (<c>problemParts.note</c>).</summary>
+    [Fact]
+    public void ARowWithNoPartsIsNamedByItsItemAndExplainedByItsSentence()
+    {
+        var page = RowSaying("pageSettingsUnreadable", "section1/index", new JsonObject());
+        Assert.Equal("the item", SectionProblemsWording.ProblemColumn(page, SectionProblemsRules.RowState.Current));
+        var explained = SectionProblemsWording.ExplanationOf(page, 1);
+        Assert.Equal(("the sentence", "Front page"), (explained.WhatWentWrong, explained.Place));
+        Assert.Equal(new[] { "the detail" }, explained.Paragraphs);
+        var course = new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing", Sentence = "The Media folder is missing." };
+        Assert.Equal("The Media folder is missing.", SectionProblemsWording.ProblemColumn(course, SectionProblemsRules.RowState.Current));
+    }
+
+    /// <summary>A row fixed on the page says so in the list, and is explained like the others (page forty-two).</summary>
+    [Fact]
+    public void ARowFixedOnThePageIsStillExplained()
+    {
+        var row = RowSaying("quizzesNotReady", "Unit 1/Quiz", new JsonObject
+            { ["name"] = "No right answer marked, line 14", ["place"] = "Unit 1/Quiz, question 2, line 14", ["whatWentWrong"] = "w", ["whatToDo"] = "d" });
+        Assert.Equal(SectionProblemsWording.FixedInTheSource, SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.RowState.FixedInTheSource));
+        Assert.Equal("w", SectionProblemsWording.ExplanationOf(row, 1).WhatWentWrong);
+    }
+
+    /// <summary><c>problemParts.copied.cases</c> (ruling 306.4): what Edit ▸ Copy copies of a row.</summary>
+    [Fact]
+    public void CopyCopiesThePlaceAndEveryParagraph()
+    {
+        var cases = Section()["problemParts"]!["copied"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 2, $"only {cases.Count} cases");
+        foreach (var testCase in cases)
         {
-            Assert.Equal(label, SectionProblemsWording.LabelOfKind(row.Kind));
-            Assert.Equal(page, SectionProblemsWording.PageColumn(row, read.Section));
-            Assert.StartsWith(sentence, SectionProblemsWording.Help(row), StringComparison.Ordinal);
-        });
+            var words = new JsonObject { ["name"] = "never copied" };
+            foreach (string part in new[] { "place", "whatWentWrong", "likelyCause", "whatToDo" }) words[part] = testCase![part]?.ToString();
+            Assert.Equal(testCase!["text"]!.ToString(), SectionProblemsWording.Copied(RowSaying("circuitsNotReady", "Unit 2/Capacitors", words), 1));
+        }
+    }
+
+    /// <summary>What Narrator reads of the explanation: every line of it, in the order shown, each ending as a sentence does.</summary>
+    [Fact]
+    public void TheExplanationIsReadAloudInTheOrderShown()
+    {
+        var explained = new SectionProblemsWording.Explanation("“RC charging.txt” could not be found.", "Unit 2/Capacitors, circuit 1, line 12",
+                                                               new[] { "It may have been renamed or moved.", "Put it in Media." });
+        Assert.Equal("“RC charging.txt” could not be found. Unit 2/Capacitors, circuit 1, line 12. It may have been renamed or moved. Put it in Media. "
+                     + "Last found 28 Dec 2026, 3:14 PM.",
+                     SectionProblemsWording.SpokenExplanation(explained, "28 Dec 2026, 3:14 PM"));
+    }
+
+    /// <summary>Two rows of one kind on one page with one short name: their boxes and buttons are still told apart, by the place.</summary>
+    [Fact]
+    public void RowsWithTheSameShortNameAreToldApart()
+    {
+        SectionProblemRow Sketch(int number) => RowSaying("sketchNotOpenOnTheWebsite", "Unit 1/Circles", new JsonObject
+            { ["name"] = "Did not open on the website", ["place"] = $"Unit 1/Circles, sketch {number}", ["whatWentWrong"] = "w", ["whatToDo"] = "d" });
+        string Named(int number, bool another) =>
+            SectionProblemsWording.NameOfTheRow(Sketch(number), SectionProblemsRules.RowState.Current, 1, another);
+        Assert.Equal("GeoGebra sketch, Unit 1/Circles, sketch 1, Did not open on the website", Named(1, another: true));
+        Assert.NotEqual(Named(1, another: true), Named(2, another: true));
+        Assert.Equal("GeoGebra sketch, Unit 1/Circles", Named(1, another: false));
     }
 
     /// <summary>
@@ -503,7 +481,7 @@ public class SectionProblemsContractTests
     public void AnAwkwardPageNameIsShownAsWritten()
     {
         string awkward = "Unit 1/50% & more | <yes> ^ \"quoted\"; x\ny";
-        var row = new SectionProblemRow { Id = "pageSettingsUnreadable|" + awkward, Kind = "pageSettingsUnreadable", Page = awkward, Item = "“" + awkward + "”" };
+        var row = new SectionProblemRow { Id = "pageSettingsUnreadable|" + awkward, Kind = "pageSettingsUnreadable", Page = awkward, Name = "“" + awkward + "”" };
         Assert.Equal(awkward, SectionProblemsWording.PageColumn(row, 1));
         Assert.Equal("“" + awkward + "”", SectionProblemsWording.ProblemColumn(row, SectionProblemsRules.RowState.Current));
         Assert.Contains("50% & more Section 1", SectionProblemsWording.IntroFor("50% & more", 1));
@@ -514,13 +492,13 @@ public class SectionProblemsContractTests
     /// is wrong, and the page's path LAST and once.
     /// </summary>
     [Theory]
-    [InlineData("Unit 1/Graphs", "“Unit 1/Graphs”", "Graphs, Unit 1/Graphs")]
-    [InlineData("Unit 1/Graphs", "“Unit 1/Graphs” (line 14)", "Graphs, “Graphs” (line 14), Unit 1/Graphs")]
-    [InlineData("Graphs", "“Graphs” (line 14)", "Graphs, “Graphs” (line 14)")]
-    [InlineData("Graphs", "“Graphs”", "Graphs")]
-    public void ARowsSpokenNameHasItsPathLast(string page, string item, string expected)
+    [InlineData("Unit 1/Graphs", "Can’t be read", "Graphs, Can’t be read, Unit 1/Graphs")]
+    [InlineData("Unit 1/Graphs", "Can’t be read, near line 4", "Graphs, Can’t be read, near line 4, Unit 1/Graphs")]
+    [InlineData("Graphs", "Can’t be read, near line 4", "Graphs, Can’t be read, near line 4")]
+    [InlineData("Unit 1/Day 3", "Leads to Unit 1/Day 30", "Day 3, Leads to Unit 1/Day 30, Unit 1/Day 3")]
+    public void ARowsSpokenNameHasItsPathLast(string page, string name, string expected)
     {
-        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = page, Item = item };
+        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = page, Name = name };
         string kind = SectionProblemsWording.LabelOfKind(row.Kind);
         Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current, 1));
     }
@@ -546,18 +524,13 @@ public class SectionProblemsContractTests
         }
     }
 
-    /// <summary>
-    /// The front page by ear (ruling 274.5, in #777's order): "Front page" and
-    /// never "index", once, and its place last. The first two items are the
-    /// ones <c>rowCases</c> says the build writes.
-    /// </summary>
+    /// <summary>The front page by ear (ruling 274.5, in #777's order): "Front page" and never "index", once, and its place last.</summary>
     [Theory]
-    [InlineData("Front page (near line 3)", "Front page (near line 3), section1/index")]
-    [InlineData("Front page → “Unit 3/Day 4”", "Front page → “Unit 3/Day 4”, section1/index")]
-    [InlineData("Front page", "Front page, section1/index")]
-    public void TheFrontPagesSpokenNameSaysItOnce(string item, string expected)
+    [InlineData("Can’t be read, near line 3", "Front page, Can’t be read, near line 3, section1/index")]
+    [InlineData("Leads to Unit 3/Day 4", "Front page, Leads to Unit 3/Day 4, section1/index")]
+    public void TheFrontPagesSpokenNameSaysItOnce(string name, string expected)
     {
-        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "section1/index", Item = item };
+        var row = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "section1/index", Name = name };
         string kind = SectionProblemsWording.LabelOfKind(row.Kind);
         Assert.Equal($"{kind}, {expected}", SectionProblemsWording.SpokenName(row, SectionProblemsRules.RowState.Current, 1));
         Assert.Equal($"{kind}, Front page, {SectionProblemsWording.FixedInTheSource}, section1/index",
@@ -571,17 +544,18 @@ public class SectionProblemsContractTests
         string view = System.IO.File.ReadAllText(System.IO.Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionProblemsView.cs"));
         Assert.Contains("string page = SectionProblemsWording.PageColumn(problem, record.Section);", view);
         Assert.Contains("SectionProblemsWording.SpokenName(problem, state, _sectionNumber)", view);
+        Assert.Contains("SectionProblemsWording.NameOfTheRow(problem, state, record.Section, duplicates.Contains((problem.Kind, page)))", view);
     }
 
     /// <summary>#777: a row fixed in the source says so before its path, and a row with no page says what it is about.</summary>
     [Fact]
     public void ASpokenNameSaysFixedInTheSource_AndWholeCourse()
     {
-        var page = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "Unit 1/Graphs", Item = "“Unit 1/Graphs”" };
+        var page = new SectionProblemRow { Id = "x", Kind = "pageSettingsUnreadable", Page = "Unit 1/Graphs", Name = "Can’t be read" };
         Assert.Equal($"{SectionProblemsWording.LabelOfKind(page.Kind)}, Graphs, {SectionProblemsWording.FixedInTheSource}, Unit 1/Graphs",
                      SectionProblemsWording.SpokenName(page, SectionProblemsRules.RowState.FixedInTheSource, 1));
-        var course = new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing", Sentence = "The Media folder is missing." };
-        Assert.Equal($"{SectionProblemsWording.LabelOfKind(course.Kind)}, {SectionProblemsWording.WholeCourse}, The Media folder is missing.",
+        var course = new SectionProblemRow { Id = "mediaFolderMissing", Kind = "mediaFolderMissing", Name = "Media folder missing" };
+        Assert.Equal($"{SectionProblemsWording.LabelOfKind(course.Kind)}, {SectionProblemsWording.WholeCourse}, Media folder missing",
                      SectionProblemsWording.SpokenName(course, SectionProblemsRules.RowState.Current, 1));
     }
 

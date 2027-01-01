@@ -97,6 +97,28 @@ public sealed class SectionProblemsSourceTests
             File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs")));
     }
 
+    /// <summary>
+    /// #1235: a row's words are not repeated as a tooltip or as help text, they
+    /// are below the list, where a tab stop reads them; a row is chosen as soon
+    /// as the rows are made; and Last found is no column.
+    /// </summary>
+    [Fact]
+    public void TheChosenRowIsExplainedBelowTheList()
+    {
+        string table = Source("Views", "SectionProblemsView.cs");
+        string row = Body(table, "    private Row MakeRow(");
+        Assert.DoesNotContain("SetHelpText", row);
+        Assert.DoesNotContain("SetToolTip(item", row);
+        Assert.Contains("_list.SelectionChanged += (_, _) => ShowTheExplanation();", table);
+        Assert.Contains("_list.SelectedItem = _rows.FirstOrDefault(row => row.Problem.Id == chosenId)?.Item ?? _list.Items.FirstOrDefault();",
+                        Body(table, "    internal void Show("));
+        string explained = Body(table, "    private void ShowTheExplanation(");
+        Assert.Contains("SectionProblemsWording.ExplanationOf(chosen.Problem, _sectionNumber)", explained);
+        Assert.Contains("_explanation.IsTabStop = chosen is not null;", explained);
+        Assert.Contains("AutomationProperties.SetName(_explanation, SectionProblemsWording.SpokenExplanation(explanation, lastFound));", explained);
+        Assert.DoesNotContain("LastFound }", table);
+    }
+
     private static int Times(string text, string what) => text.Split(what).Length - 1;
 
     /// <summary>The per-build dialog, its queue and the route that fed them are gone.</summary>
