@@ -207,7 +207,8 @@ final class TipPlacesTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    let suiteName: String = "TipPlacesTests-" + UUID().uuidString
+    /// Made in `setUp`, so the store belongs to the test that is running.
+    var suiteName: String = ""
     let folder: URL = FileManager.default.temporaryDirectory
         .appendingPathComponent("tip-places-\(UUID().uuidString)", isDirectory: true)
     var screens: [ScreenUnderTest] = []
@@ -221,6 +222,7 @@ final class TipPlacesTests: XCTestCase {
 
     override func setUp() async throws {
         useThrowawayTrail(prefix: "tip-places-trail")
+        suiteName = TestDefaults.makeStoreName()
         UndoJournalLocation.folderOverride = folder
     }
 
@@ -232,7 +234,7 @@ final class TipPlacesTests: XCTestCase {
         for made in fixtures + [folder] {
             try? FileManager.default.removeItem(at: made)
         }
-        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
     }
 
     /// A model for which `tip` alone is left to see, or for which nothing is
@@ -241,7 +243,7 @@ final class TipPlacesTests: XCTestCase {
         leaving tip: PlantoirTip?, newTeacher: Bool = false,
         isUsedInPages: @escaping @Sendable (PageUses.Reading) async -> Bool = PageUses.isUsedReadOffTheMainThread
     ) throws -> TipsModel {
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         defaults.set(newTeacher ? "2.0.0" : "1.9.0", forKey: TipsModel.firstReleaseKey)
         defaults.removeObject(forKey: TipsModel.lastShownKey)
         var seen: [String] = []
@@ -909,7 +911,7 @@ final class TipPlacesTests: XCTestCase {
         let course: Course = made.course
         course.configuration.values["course_code"] = "FSF1D"
         _ = try model(leaving: .showDatesInFrench)
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         var seen: [String] = defaults.stringArray(forKey: TipsModel.seenKey) ?? []
         seen.removeAll { (id: String) in id == PlantoirTip.tipsCanBeTurnedOff.rawValue }
         defaults.set(seen, forKey: TipsModel.seenKey)
@@ -978,7 +980,7 @@ final class TipPlacesTests: XCTestCase {
     func buttonOverAWorkingFolder(
         _ model: TipsModel, itsCourseIsKeptForReference: Bool = false
     ) throws -> (screen: ScreenUnderTest, workspace: WorkspaceModel, root: URL) {
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         defaults.set(Date(timeIntervalSinceNow: -3600), forKey: TipsModel.countingBeganKey)
         let made = try AssistFixture.makeRunner()
         if itsCourseIsKeptForReference {
@@ -1081,7 +1083,7 @@ final class TipPlacesTests: XCTestCase {
     /// Counting begins at the first launch with tips, once: no later launch
     /// moves it. Without it no page is ever read.
     func testCountingBeginsAtTheFirstLaunchWithTips() throws {
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         defaults.removeObject(forKey: TipsModel.countingBeganKey)
         let before: Date = Date()
         TipsModel.recordTheFirstRelease(running: "2.0.0", defaults: defaults)

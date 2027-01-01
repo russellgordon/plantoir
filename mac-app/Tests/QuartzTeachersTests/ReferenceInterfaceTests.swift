@@ -495,8 +495,9 @@ final class ReferenceInterfaceTests: XCTestCase {
     // MARK: - The calm note
 
     func testTheNoteIsShownOncePerCourse() throws {
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = UserDefaults.standard }
+        defer { LockedPagesNote.defaults = notesBefore }
         XCTAssertFalse(LockedPagesNote.hasBeenShown(courseCode: "ICS3U-2025"))
         LockedPagesNote.remember(courseCode: "ICS3U-2025")
         XCTAssertTrue(LockedPagesNote.hasBeenShown(courseCode: "ICS3U-2025"))

@@ -88,7 +88,7 @@ class BackupSpaceTestCase: XCTestCase {
     /// Settings of the test's own, 1 GB; `told` is whether the one alert was
     /// answered already.
     func makeSettings(told: Bool = true) -> AppSettings {
-        let settings: AppSettings = AppSettings(store: .suite(name: "BackupSpace-\(UUID().uuidString)"))
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.hasBeenToldAboutBackupSpace = told
         return settings
     }

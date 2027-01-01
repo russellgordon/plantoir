@@ -710,7 +710,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
                 let folderNow: URL = root
                 let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
                 await UndoRecovery.recoverAndRederive(
-                    later, resolveRoot: { _ in folderNow }, places: UndoAppPreferences()
+                    later, resolveRoot: { _ in folderNow }, places: UndoAppPreferences(store: TestDefaults.makeStore())
                 )
                 let isBackUnder: String = work == "undo" ? "ICS4U" : "ICS3U"
                 let other: String = work == "undo" ? "ICS3U" : "ICS4U"

@@ -21,12 +21,12 @@ final class PreviewStartPageTests: XCTestCase {
     // MARK: - Functions
 
     override func setUpWithError() throws {
-        suiteName = "plantoir-504-tests-\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        defaults = TestDefaults.open(.suite(name: suiteName))
     }
 
     override func tearDownWithError() throws {
-        defaults.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
     }
 
     private static func contract() throws -> [String: Any] {

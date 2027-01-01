@@ -1931,7 +1931,7 @@ final class UndoActionStepsTests: XCTestCase {
                 ScheduledDeploy.launchAgentsDirectoryOverride = previousAgents
                 ScheduledDeploy.scheduledScriptsDirectoryOverride = previousScripts
             }
-            var places: UndoExternalPlaces = UndoAppPreferences()
+            var places: UndoExternalPlaces = UndoAppPreferences(store: TestDefaults.makeStore())
             if !externalOps.isEmpty {
                 let schedulesFolder: URL = parent.appendingPathComponent("\(name)-schedules", isDirectory: true)
                 let agentsFolder: URL = schedulesFolder.appendingPathComponent("LaunchAgents", isDirectory: true)

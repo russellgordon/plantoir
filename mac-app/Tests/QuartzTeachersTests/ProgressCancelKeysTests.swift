@@ -193,7 +193,7 @@ final class ProgressCancelKeysTests: XCTestCase {
 
     override func setUp() async throws {
         useThrowawayTrail(prefix: "progress-cancel-keys-trail")
-        settingsSuiteName = "ProgressCancelKeysTests-" + UUID().uuidString
+        settingsSuiteName = TestDefaults.makeStoreName()
         settings = AppSettings(store: .suite(name: settingsSuiteName))
     }
 
@@ -206,7 +206,7 @@ final class ProgressCancelKeysTests: XCTestCase {
             window.contentViewController = nil
         }
         openWindows = []
-        UserDefaults.standard.removePersistentDomain(forName: settingsSuiteName)
+        TestDefaults.removeStore(named: settingsSuiteName)
         // The unit host is an accessory app with no Dock tile or menu bar
         // (#633); bringing it forward made it a regular one.
         if NSApp.activationPolicy() != .accessory {

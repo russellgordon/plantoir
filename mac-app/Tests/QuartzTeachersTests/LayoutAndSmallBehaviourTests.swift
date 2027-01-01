@@ -351,17 +351,15 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
     /// with the pane (#1028). The tab bar's own edge is the same for every
     /// pane, so sizes are compared with the Preview pane's.
     func testTheSettingsViewIsTheSizeOfTheChosenPane() throws {
-        let defaults: UserDefaults = PlantoirDefaults.shared
-        let paneBefore: String? = defaults.string(forKey: SettingsPane.storageKey)
-        defer {
-            defaults.set(paneBefore, forKey: SettingsPane.storageKey)
-        }
-        SettingsPane.select(.preview)
-        let preview: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
-        SettingsPane.select(.assistant)
-        let assistant: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
-        SettingsPane.select(.preview)
-        let previewAgain: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
+        // A store of the test's own, never the settings of the Plantoir
+        // installed on this computer (#1270).
+        let defaults: UserDefaults = TestDefaults.make()
+        SettingsPane.select(.preview, in: defaults)
+        let preview: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize(choosingFrom: defaults)
+        SettingsPane.select(.assistant, in: defaults)
+        let assistant: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize(choosingFrom: defaults)
+        SettingsPane.select(.preview, in: defaults)
+        let previewAgain: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize(choosingFrom: defaults)
         print("LayoutAndSmallBehaviourTests: the Settings view is \(preview) on Preview and \(assistant) on Assistant")
         XCTAssertEqual(assistant.width - preview.width, 110, accuracy: 0.5, "the Settings view is not as wide as the chosen pane")
         XCTAssertGreaterThan(assistant.height, preview.height + 100, "the Settings view is not as tall as the chosen pane")
@@ -369,8 +367,8 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
     }
 
     /// The size the whole Settings view asks for, on the pane now chosen.
-    static func settingsViewSize() -> NSSize {
-        let hostingView: NSHostingView = NSHostingView(rootView: PlantoirSettingsView())
+    static func settingsViewSize(choosingFrom defaults: UserDefaults) -> NSSize {
+        let hostingView: NSHostingView = NSHostingView(rootView: PlantoirSettingsView(store: defaults))
         hostingView.layoutSubtreeIfNeeded()
         return hostingView.fittingSize
     }

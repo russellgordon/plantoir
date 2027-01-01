@@ -132,10 +132,10 @@ final class TwoWindowSettingsTests: XCTestCase {
     @MainActor
     func testTheOtherWindowFollowsASaveButNeverOverUnsavedChanges() throws {
         let fileURL: URL = try writeSeedFile()
-        let suiteName: String = "TwoWindowSettingsTests-" + UUID().uuidString
-        let defaults: UserDefaults = UserDefaults(suiteName: suiteName)!
+        let suiteName: String = TestDefaults.makeStoreName()
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         defer {
-            defaults.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
         let courseURL: URL = fileURL.deletingLastPathComponent()
 

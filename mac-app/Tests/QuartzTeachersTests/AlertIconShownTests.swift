@@ -45,7 +45,7 @@ final class AlertIconShownTests: XCTestCase {
 
     override func setUp() async throws {
         useThrowawayTrail(prefix: "alert-icon-trail")
-        settingsSuiteName = "AlertIconShownTests-" + UUID().uuidString
+        settingsSuiteName = TestDefaults.makeStoreName()
     }
 
     override func tearDown() async throws {
@@ -61,7 +61,7 @@ final class AlertIconShownTests: XCTestCase {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
-        UserDefaults.standard.removePersistentDomain(forName: settingsSuiteName)
+        TestDefaults.removeStore(named: settingsSuiteName)
     }
 
     /// Runs the run loop until `window` has a sheet, and hands it back.
