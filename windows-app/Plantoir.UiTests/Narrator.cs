@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core.AutomationElements;
@@ -56,14 +58,26 @@ public enum SpokenChange
 /// first line of each of these requests and answers says whose it is. Narrator
 /// also ends by itself when the test's process is gone.</para>
 ///
-/// <para><b>What a step asks.</b> The app's real state first, then that Narrator
-/// said what the step owes (<see cref="SpokenChange"/>). Whatever else it said of
-/// the control by then must be true as well: the last state said is the real one.
-/// It waits for the words, never for a time, so it stops listening when they are
-/// right: a wrong state said just after that is at the start of the next step's
+/// <para><b>What a step asks.</b> The app's real state first, and that Windows was
+/// told of it (<see cref="WhatWasNotTold"/>): both are Plantoir's to do. Then that
+/// Narrator said what the step owes (<see cref="SpokenChange"/>). Whatever else it
+/// said of the control by then must be true as well: the last state said is the
+/// real one. It waits for the words, never for a time, so it stops listening when
+/// they are right: a wrong state said just after that is at the start of the next step's
 /// text, for the reader of the texts to find. Strings said with no key press (an
 /// announcement) come in any order, so nothing is asked of them; they are in
 /// the step's text all the same.</para>
+///
+/// <para><b>When Narrator says nothing.</b> Windows is told, and now and then
+/// Narrator keeps the words back: its voice stops after "Space" and stays silent
+/// until something else happens, a minute later if need be. Measured by its own
+/// sound on 2027-01-01: 9 of 88 presses of Space on a row, as often when
+/// Narrator had finished speaking before the key as when it had not, so no
+/// rhythm of the keys avoids it. The step then does what a teacher can do: it
+/// asks Narrator to say where the keyboard is (<see cref="Ask"/>). The words must
+/// be right all the same, the step's text says <c>ASKED</c>, and a wrong word is
+/// never asked again. So that silence cannot hide a fault, a test ends with
+/// <see cref="SaidByItself"/>.</para>
 ///
 /// <para><b>Which words count.</b> Only those that came after the keyboard was
 /// moved: <see cref="Press"/> and <see cref="PutTheKeyboardOn"/> take the place
@@ -108,6 +122,18 @@ public sealed class Narrator : IDisposable
 
     /// <summary>When that was, by the clock the recorder writes beside each string.</summary>
     private string _movedAt = "";
+
+    /// <summary>Whether this step moved the keyboard or pressed a key itself: then Windows must be told of what came of it.</summary>
+    private bool _isByKeyboard;
+
+    /// <summary>What Windows was told, in order: of which control, and what. Written by UI Automation's threads, read by the test's.</summary>
+    private readonly ConcurrentQueue<(string Id, string What)> _told = new();
+
+    /// <summary>How much of that had come when this step moved the keyboard.</summary>
+    private int _toldFrom;
+
+    /// <summary>The steps so far, and whether Narrator had to be asked.</summary>
+    private readonly List<(SpokenChange Change, bool IsAsked)> _steps = new();
 
     private Narrator(string textFile, string request)
     {
@@ -193,51 +219,118 @@ public sealed class Narrator : IDisposable
     {
         long start = Length();
         FromHere(start);
+        _isByKeyboard = false;
         act();
         string wrong = "";
+        bool isAsked = false;
+        long askedFrom = 0;
+        var silentFor = new System.Diagnostics.Stopwatch();
         bool isRight = Retry.WhileFalse(() =>
         {
-            try { wrong = WhatIsWrong(control(), SaidSince(_from), change, name, tick, open); }
+            try
+            {
+                wrong = WhatIsWrongInTheApp(control(), name, tick, open);
+                if (wrong.Length == 0) wrong = WhatWasNotTold(control(), change, name, tick, open);
+                if (wrong.Length > 0) return false;
+                (wrong, bool isSilence) = SpokenWords.WhatIsMissing(change, name, tick, open, SaidSince(_from));
+                if (wrong.Length == 0) return true;
+                // From here on only Narrator owes anything. Silence is asked about; a wrong word is not.
+                if (!silentFor.IsRunning) silentFor.Restart();
+                if (isSilence && silentFor.Elapsed >= AskAgainAfter)
+                {
+                    if (!isAsked) askedFrom = Length();
+                    isAsked = true;
+                    Ask();
+                    silentFor.Restart();
+                }
+            }
             catch (Exception error) { wrong = "the last look failed: " + error.Message; }
-            return wrong.Length == 0;
+            return false;
         }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
 
         List<string> said = SaidSince(_from);
         string state = StateOf(control);
-        WriteDown(what, state, SaidSince(start, _from), said);
+        List<string> unasked = isAsked ? SaidSince(_from, askedFrom) : said;
+        WriteDown(what, state, SaidSince(start, _from), unasked, isAsked ? SaidSince(askedFrom) : null);
+        _steps.Add((change, isAsked));
         if (isRight) return;
         string heard = said.Count == 0 ? "(nothing)" : string.Join(" / ", said);
+        string asked = isAsked ? " Narrator was asked where the keyboard is." : "";
         string ended = OwnerOf(ReadyFile) == _request ? "" : " Narrator was no longer running.";
-        throw new Xunit.Sdk.XunitException($"{what}: {wrong}. Heard: {heard}. The app: {state}.{ended}");
+        throw new Xunit.Sdk.XunitException($"{what}: {wrong}. Heard: {heard}.{asked} The app: {state}.{ended}");
     }
 
-    private static string WhatIsWrong(AutomationElement? element, List<string> said, SpokenChange change, string name, SpokenTick? tick, bool? open)
+    /// <summary>
+    /// The end of a test: of each kind of step it had, Narrator said at least one
+    /// with no asking. A change that Narrator never says by itself is a fault a
+    /// teacher would meet, and asking would hide it.
+    /// </summary>
+    public void SaidByItself()
+    {
+        string wrong = SpokenWords.NeverSaidByItself(_steps);
+        if (wrong.Length > 0) throw new Xunit.Sdk.XunitException(wrong);
+    }
+
+    private static string WhatIsWrongInTheApp(AutomationElement? element, string name, SpokenTick? tick, bool? open)
     {
         if (element is null) return $"\"{name}\" is not on screen";
         if (!element.Properties.HasKeyboardFocus.ValueOrDefault) return $"the keyboard is not on \"{name}\"";
         if (tick is not null && TickOf(element) is var real && real != tick) return $"the app has \"{name}\" {real}, not {tick}";
         if (open is { } wanted && OpenOf(element) != wanted) return $"the app does not have \"{name}\" {SpokenWords.Expected(wanted)}";
-
-        if (change == SpokenChange.Reached && !SpokenWords.Names(name, said))
-        {
-            string? other = SpokenWords.LastControl(said);
-            string instead = other is null ? "nor any other control" : $"but \"{other}\"";
-            return $"Narrator did not say \"{name}\", {instead}";
-        }
-        if (tick is not { } ticked) return "";
-        SpokenTick? tickSaid = SpokenWords.LastTick(name, said);
-        bool owesTheTick = change != SpokenChange.Opened;
-        if (tickSaid != ticked && (owesTheTick || tickSaid is not null))
-            return $"Narrator should say {SpokenWords.Expected(ticked)} of \"{name}\", and said {tickSaid?.ToString() ?? "neither that nor another state"}";
-        if (open is not { } isOpen) return "";
-        bool? openSaid = SpokenWords.LastOpen(name, said);
-        bool owesOpen = change != SpokenChange.Ticked;
-        if (openSaid != isOpen && (owesOpen || openSaid is not null))
-            return $"Narrator should say {SpokenWords.Expected(isOpen)} of \"{name}\"";
         return "";
     }
 
-    private static SpokenTick TickOf(AutomationElement element) => element.Patterns.Toggle.Pattern.ToggleState.Value switch
+    /// <summary>
+    /// What Plantoir did not tell Windows since the keyboard was moved, or
+    /// nothing: that the keyboard came to the control, that its tick changed,
+    /// that it opened or closed. A screen reader can say a change only when it is
+    /// told. Not asked of a step that moved the keyboard by a menu or a button:
+    /// what takes the keyboard as a view opens is told before it has a name.
+    /// </summary>
+    private string WhatWasNotTold(AutomationElement? element, SpokenChange change, string name, SpokenTick? tick, bool? open)
+    {
+        if (!_isByKeyboard) return "";
+        string id = element?.Properties.AutomationId.ValueOrDefault ?? "";
+        string what = change switch
+        {
+            SpokenChange.Reached => TheKeyboard,
+            SpokenChange.Ticked => ToldOfATick(tick),
+            _ => ToldOfOpening(open),
+        };
+        int index = 0;
+        foreach (var told in _told)
+            if (index++ >= _toldFrom && told == (id, what)) return "";
+        return $"Windows was not told of \"{name}\": {what}";
+    }
+
+    private const string TheKeyboard = "the keyboard is on it";
+    private static string ToldOfATick(SpokenTick? tick) => $"its tick is {tick}";
+    private static string ToldOfOpening(bool? open) => open == true ? "it is open" : "it is closed";
+
+    /// <summary>Listens to what every program is told, as a screen reader does, for as long as the app's own UI Automation lives.</summary>
+    private void Watch(DrivenApp app)
+    {
+        var automation = app.Window.Automation;
+        automation.RegisterFocusChangedEvent(element => Hear(element, TheKeyboard));
+        var toggle = automation.PropertyLibrary.Toggle.ToggleState;
+        var opening = automation.PropertyLibrary.ExpandCollapse.ExpandCollapseState;
+        app.Desktop.RegisterPropertyChangedEvent(TreeScope.Subtree, (element, property, value) =>
+        {
+            int number = Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            if (property.Equals(toggle)) Hear(element, ToldOfATick(TickFor((ToggleState)number)));
+            else if (property.Equals(opening)) Hear(element, ToldOfOpening((ExpandCollapseState)number == ExpandCollapseState.Expanded));
+        }, toggle, opening);
+    }
+
+    private void Hear(AutomationElement element, string what)
+    {
+        try { _told.Enqueue((element.Properties.AutomationId.ValueOrDefault ?? "", what)); }
+        catch (Exception) { }   // gone before it could be asked its name
+    }
+
+    private static SpokenTick TickOf(AutomationElement element) => TickFor(element.Patterns.Toggle.Pattern.ToggleState.Value);
+
+    private static SpokenTick TickFor(ToggleState state) => state switch
     {
         ToggleState.On => SpokenTick.On,
         ToggleState.Off => SpokenTick.Off,
@@ -264,12 +357,14 @@ public sealed class Narrator : IDisposable
         catch (Exception error) { return "could not be read: " + error.Message; }
     }
 
-    private void WriteDown(string what, string state, List<string> earlier, List<string> said)
+    private void WriteDown(string what, string state, List<string> earlier, List<string> said, List<string>? afterAsking)
     {
         var text = new StringBuilder($"STEP   {what}\n  MOVED  {_movedAt}\n  STATE  {state}\n");
         foreach (string words in earlier) text.Append($"  EARLIER {words}\n");
         if (said.Count == 0) text.Append("  SAID   (nothing)\n");
         foreach (string words in said) text.Append($"  SAID   {words}\n");
+        if (afterAsking is not null) text.Append("  ASKED  Narrator was silent, and was asked where the keyboard is\n");
+        foreach (string words in afterAsking ?? []) text.Append($"  SAID   {words}\n");
         File.AppendAllText(_textFile, text.ToString(), new UTF8Encoding(false));
         File.AppendAllText(_keptFile, text.ToString(), new UTF8Encoding(false));
     }
@@ -278,7 +373,8 @@ public sealed class Narrator : IDisposable
     private void FromHere(long place)
     {
         _from = place;
-        _movedAt = DateTime.Now.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
+        _toldFrom = _told.Count;
+        _movedAt = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
     }
 
     private static long Length() => File.Exists(SpokenFile) ? new FileInfo(SpokenFile).Length : 0;
@@ -311,9 +407,11 @@ public sealed class Narrator : IDisposable
     /// Puts Plantoir in front before a test's first click. The listener has
     /// already put Narrator's own windows out of the way (Windows lets no
     /// ordinary program do that); if one is in front all the same, this says so.
+    /// From here on it is heard what Windows is told.
     /// </summary>
-    public static void GivesTheFrontTo(DrivenApp app)
+    public void GivesTheFrontTo(DrivenApp app)
     {
+        Watch(app);
         try { app.BringToFront(); }
         catch (InvalidOperationException error)
         {
@@ -328,6 +426,7 @@ public sealed class Narrator : IDisposable
         AutomationElement? found = null;
         DrivenApp.Until(() => (found = control()) is not null, $"{describedAs} never appeared");
         FromHere(Length());
+        _isByKeyboard = true;
         DrivenApp.FocusOn(found!, describedAs);
     }
 
@@ -347,7 +446,33 @@ public sealed class Narrator : IDisposable
         byte code = (byte)key, scan = (byte)MapVirtualKey((uint)key, 0);
         uint flags = isAnArrow ? extended : 0;
         FromHere(Length());
+        _isByKeyboard = true;
         keybd_event(code, scan, flags, UIntPtr.Zero);
         keybd_event(code, scan, flags | up, UIntPtr.Zero);
+    }
+
+    /// <summary>How long Narrator may be silent of what Windows was told before it is asked. Not a wait for anything to settle: words that come later still count.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Asks Narrator to say the control the keyboard is on, by its own commands:
+    /// Narrator key + [ ("Move Narrator cursor to system cursor") and Narrator
+    /// key + Tab ("Read item"). Microsoft, "Appendix B: Narrator keyboard commands
+    /// and touch gestures", read 2027-01-01. Narrator takes both keys; Plantoir
+    /// gets neither.
+    /// </summary>
+    private static void Ask()
+    {
+        const byte insert = 0x2D, leftBracket = 0xDB, tab = 0x09;
+        const uint extended = 1, up = 2;
+        byte insertScan = (byte)MapVirtualKey(insert, 0);
+        foreach (byte key in new[] { leftBracket, tab })
+        {
+            byte scan = (byte)MapVirtualKey(key, 0);
+            keybd_event(insert, insertScan, extended, UIntPtr.Zero);
+            keybd_event(key, scan, 0, UIntPtr.Zero);
+            keybd_event(key, scan, up, UIntPtr.Zero);
+            keybd_event(insert, insertScan, extended | up, UIntPtr.Zero);
+        }
     }
 }

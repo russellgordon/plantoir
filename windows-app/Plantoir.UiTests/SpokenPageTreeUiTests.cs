@@ -60,7 +60,7 @@ public class SpokenPageTreeUiTests
     /// </summary>
     private static void GoIntoTheList(Narrator narrator, DrivenApp app, string menuItem)
     {
-        Narrator.GivesTheFrontTo(app);
+        narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
         narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.Reached, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
                       () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
@@ -93,6 +93,7 @@ public class SpokenPageTreeUiTests
         narrator.Step("Left arrow closes Unit 1, part-ticked", SpokenChange.Opened, () => narrator.Press(app, VirtualKeyShort.LEFT), One, "Unit 1", SpokenTick.Mixed, open: false);
         narrator.Step("Space ticks all of a part-ticked unit", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), One, "Unit 1", SpokenTick.On, open: false);
         narrator.Step("Space clears the unit", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), One, "Unit 1", SpokenTick.Off, open: false);
+        narrator.SaidByItself();
         MenuBar.CloseDialog(app);
     }
 
@@ -113,7 +114,10 @@ public class SpokenPageTreeUiTests
         narrator.Step("Space ticks it", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.On);
         narrator.Step("the keyboard is put on the box of a class", SpokenChange.Reached, () => narrator.PutTheKeyboardOn(app, Slopes, "the box of Slopes"), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.On);
         narrator.Step("Space unticks it", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.Off);
+        narrator.Step("Space ticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.On);
+        narrator.Step("Space unticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), Slopes, SpokenWords.BoxCalled("Slopes"), SpokenTick.Off);
         narrator.Step("the keyboard is put on the unit's box, part-ticked", SpokenChange.Reached, () => narrator.PutTheKeyboardOn(app, Two, "Unit 2's box"), Two, SpokenWords.BoxCalled("Unit 2"), SpokenTick.Mixed);
+        narrator.SaidByItself();
         MenuBar.CloseDialog(app);
     }
 }

@@ -58,7 +58,7 @@ public class SpokenProblemRowUiTests
     {
         using var narrator = Narrator.Started(nameof(ARowsTickIsSaidWhenItIsReachedAndWhenItChanges));
         using var app = new DrivenApp(courses => EndToEnd.WriteCourse(courses, Code, "Maths", new[] { "Concepts" }), beforeLaunch: TwoProblems);
-        Narrator.GivesTheFrontTo(app);
+        narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
         AutomationElement? First() => Row(app, 1);
         AutomationElement? Second() => Row(app, 2);
@@ -69,5 +69,9 @@ public class SpokenProblemRowUiTests
         narrator.Step("Down arrow, to the second row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Second, SpokenName(2), SpokenTick.On);
         narrator.Step("Up arrow, back to the unticked row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.UP), First, SpokenName(1), SpokenTick.Off);
         narrator.Step("Space ticks the row again", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.On);
+        // Twice more, so that Narrator keeping back a word now and then is not taken for a row that never says its tick.
+        narrator.Step("Space unticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.Off);
+        narrator.Step("Space ticks it once more", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.On);
+        narrator.SaidByItself();
     }
 }
