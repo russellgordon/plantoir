@@ -800,8 +800,8 @@ public class ReDateTests : IDisposable
     }
 
     /// <summary>
-    /// #899 W7b1: Bring Pages into Date is ONE step under Windows' own key
-    /// syncPageDates (the mac has no such action), each moved page an op, no
+    /// #899 W7b1: Bring Pages into Date is ONE step under the key
+    /// syncPageDates, as on the mac (#1244), each moved page an op, no
     /// recompute (it never rewrote the front page); a page that cannot be
     /// written stops every page, said as "Nothing was changed".
     /// </summary>
