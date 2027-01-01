@@ -879,6 +879,19 @@ class CodeOnAPrintedPage(unittest.TestCase):
         for line in ('print("~\\codeblank{hi}{3cm}~")', "x = '~\\codeblank{hi}{3cm}~'  # hi", 'print(~\\codeblank{"Hello"}{3cm}~)'):
             self.stops(saved + "\\begin{codebox}{python}\n" + line + "\n\\end{codebox}", "Package code-blank Error: A blank in the code at line \\d+ was not made")
 
+    def test_code_saved_under_a_number_is_the_code_that_prints(self):
+        """Cards are keyed 1, 2, 3, and the block numbers its own pieces: neither may print the other's code."""
+        body = ("\n\\begin{document}\n\\begin{savecode}{2}{python}\nsaved_two = 2\n\\end{savecode}\n"
+                "\\cd[python]{first_piece = 1} \\cd[python]{second_piece = 2}\n\n\\showcode{2}\n\\end{document}\n")
+        folder, code, log = self.typeset("Handout.tex", body)
+        self.assertEqual(code, 0, log[:1500])
+        printed = pdf_text(folder / "Unit 2 & 3.pdf")
+        for words in ("saved_two = 2", "first_piece = 1", "second_piece = 2"):
+            self.assertEqual(printed.count(words), 1, "the wrong code prints: " + words)
+
+    def test_code_shown_by_a_name_nothing_was_saved_under_stops_the_page(self):
+        self.stops("\\showcode{loop}", 'Package code-name Error: No savecode above this line is named "loop"')
+
     def test_an_answer_typed_in_the_block_stops_the_page(self):
         self.stops("\\begin{codebox}{python}\nif ~\\codeblank{x > 1}{3cm}~:\n\\end{codebox}", 'Package code-name Error: No saveanswer above this line is named "x > 1"')
 
