@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 import tempfile
 import unittest
@@ -367,6 +368,8 @@ class ACancelReachesTheLaunchersShellToo(unittest.TestCase):
         environment = {"PATH": f"{folder}:/usr/bin:/bin", "TARGET": target, "CF_ACCOUNT": "an-account"}
         child, terminal = pty.fork()
         if child == 0:
+            # However these tests were started: "&" in a script has it ignored.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
             os.execve(shutil.which("dash"), ["dash", "-c", "tok=a-token\n" + command], environment)
         said = b""
         try:

@@ -126,6 +126,40 @@ class OnNetlifyAndCloudflare(replaced.ADeployThroughMain):
                 self.assertEqual(len(complete), 1)
                 self.assertIn(replaced.MARKER, complete[0])
 
+    def test_the_pages_are_recorded_before_the_words(self):
+        """A run ended outright as the words come has its record too."""
+        for target in ("netlify", "cloudflare"):
+            with self.subTest(target):
+                self.events.clear()
+                done_by_then = []
+                output = io.StringIO()
+
+                def write(text):
+                    if COMPLETE in text:
+                        done_by_then.extend(self.events)
+                    return len(text)
+
+                output.write = write
+                self.run_main(target, self.patches(target) + [
+                    mock.patch.object(deploy, "delete_old_cloudflare_versions", lambda *arguments: None),
+                    redirect_stdout(output)])
+                self.assertEqual(done_by_then, ["uploaded", "recorded"])
+
+    def test_a_cancel_as_the_pages_are_recorded_leaves_the_deploy_done(self):
+        for target in ("netlify", "cloudflare"):
+            with self.subTest(target):
+                signal.signal(signal.SIGINT, signal.default_int_handler)
+                try:
+                    output, status = self.run_main(target, self.patches(target) + [
+                        mock.patch.object(deploy, "delete_old_cloudflare_versions", lambda *arguments: None),
+                        mock.patch.object(deploy, "record_published_pages",
+                                          lambda *arguments, **keywords: signal.raise_signal(signal.SIGINT))])
+                except KeyboardInterrupt:
+                    self.fail("the Cancel ended a deploy that had gone out")
+                self.assertEqual(status, 0, output)
+                self.assertIn(COMPLETE, output)
+                replaced.the_one_line(self, output)
+
     def test_a_cancel_as_the_program_ends_is_not_heard(self):
         for target in ("netlify", "cloudflare"):
             with self.subTest(target):
@@ -187,7 +221,10 @@ class TheLaunchersCleanUp(unittest.TestCase):
             ["/bin/bash", "-c", "set -euo pipefail\n"
              "forget_the_token_file() { kill -INT $$; echo cleaned; }\n"
              "trap 'forget_the_token_file || true' EXIT\ntrap 'exit 130' INT\n"
-             "true" + after_the_python], capture_output=True, text=True, timeout=30)
+             "true" + after_the_python], capture_output=True, text=True, timeout=30,
+            # A shell cannot trap a signal that was ignored when it started,
+            # as it is when a script started these tests with "&".
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
         self.assertEqual(ended.returncode, 0, ended.stderr)
         self.assertIn("cleaned", ended.stdout)
 

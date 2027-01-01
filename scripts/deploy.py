@@ -1105,11 +1105,17 @@ class CancelAfterTheWebsiteIsOut:
         # shuts down, and leaves "ignore" as it is.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-def say_the_deploy_is_complete(done: str, replaced: dict) -> CancelAfterTheWebsiteIsOut:
+def say_the_deploy_is_complete(done: str, replaced: dict, record=None) -> CancelAfterTheWebsiteIsOut:
     """The one place a deploy says it is complete. From here a Cancel can no
     longer end the program, and the line Undo needs goes out in the same write
-    as the words, so neither is ever seen without the other (#1136)."""
+    as the words, so neither is ever seen without the other (#1136).
+
+    `record` notes the pages the website now shows. It runs first, so a run
+    ended outright never counts as deployed without it. (GitHub Pages' are
+    noted before its wait.)"""
     cancel = CancelAfterTheWebsiteIsOut()
+    if record:
+        record()
     sys.stdout.write(f"\n{done}\n{line_of_what_the_deploy_replaced(replaced)}\n")
     sys.stdout.flush()
     return cancel
@@ -2476,8 +2482,9 @@ def main():
             teacher_last_name=teacher_last_name,
         )
         # Only reached when the upload succeeded: every failure above exits.
-        cancel = say_the_deploy_is_complete(DEPLOY_COMPLETE, replaced)
-        record_published_pages(course_dir, section_dir, args.section, "cloudflare")
+        cancel = say_the_deploy_is_complete(
+            DEPLOY_COMPLETE, replaced,
+            lambda: record_published_pages(course_dir, section_dir, args.section, "cloudflare"))
         # Last of all, once everything the deploy has to say is said (#1136).
         sys.stdout.flush()
         cancel.may_cut_short(lambda: delete_old_cloudflare_versions(
@@ -2664,10 +2671,10 @@ def main():
 
     cancel = say_the_deploy_is_complete(DEPLOY_COMPLETE, {
         "destination": "netlify", "site": site_id, "before": before,
-        "beforeCreated": before_created, "after": deploy_id})
-    # After the upload succeeded, never before (#379): the record says what
-    # has been on a site students could reach.
-    record_published_pages(course_dir, section_dir, args.section, "netlify")
+        "beforeCreated": before_created, "after": deploy_id},
+        # After the upload succeeded, never before (#379): the record says what
+        # has been on a site students could reach.
+        lambda: record_published_pages(course_dir, section_dir, args.section, "netlify"))
     # A Cloudflare refusal kept in the section's Problems record (#717) goes
     # once the section no longer deploys there: nothing else would ever
     # reach the check that clears it.

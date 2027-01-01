@@ -846,7 +846,9 @@ public sealed class UndoDeployStepRecordTests : IDisposable
 
     /// <summary>
     /// (25) A Cancel the instant "Deploy complete" is read: deploy.py writes
-    /// those words and its replaced line together, so the deploy counts.
+    /// those words and its replaced line together, so the deploy counts. The
+    /// stand-in is no deploy.py: what Control-C does to that on Windows is not
+    /// shown here.
     /// </summary>
     [Fact]
     public async Task ACancelTheInstantTheDeployIsCompleteKeepsTheUndoStep()
