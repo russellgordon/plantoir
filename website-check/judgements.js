@@ -17,6 +17,7 @@
   const seconds = () => (performance.now() - started) / 1000
   const pressedAt = new Map()
   const saidAt = new Map()
+  const pressedAgain = new Set()
   // What the website answered for each file asked about: the answer's number,
   // 0 until there is one.
   const files = new Map()
@@ -77,15 +78,22 @@
   }
 
   // The same for a model or a tune, whose page says it of a connection that
-  // dropped as well: it is the website's fault only once the website has
-  // answered for every file the thing needs.
-  const refused = (key, words, addresses) => {
+  // dropped as well. So it is not believed while a file the thing needs has no
+  // answer; and when every one is there, which a connection that dropped and
+  // came back looks like too, the button is pressed once more.
+  const refused = (key, button, words, addresses) => {
     const said = saidSo(key, words)
     if (said?.state !== "broken") return said
     // Every one is asked before any answer is used.
     const answers = addresses.map((address) => answerFor(address))
     if (answers.some(isGone)) return { state: "broken", reason: "a file is not on the website" }
-    return answers.every(isThere) ? said : { state: "wait", reason: "the website has not answered for its files" }
+    if (!answers.every(isThere)) return { state: "wait", reason: "the website has not answered for its files" }
+    if (pressedAgain.has(key)) return said
+    pressedAgain.add(key)
+    pressedAt.delete(key)
+    saidAt.delete(key)
+    pressOnce(key, button)
+    return { state: "wait", reason: "pressed once more" }
   }
 
   // The heaviest things a page can hold are opened one at a time.
@@ -249,7 +257,7 @@
       // THIS computer draws no 3D says nothing about the website.
       return { state: "notSaid", reason: "this computer cannot draw a 3D model" }
     }
-    const said = refused(figure, words, needs.map((path) => new URL(path, root()).href))
+    const said = refused(figure, button, words, needs.map((path) => new URL(path, root()).href))
     if (said !== null) return said
     // The page shows the buttons that turn the model once it has been drawn.
     const controls = figure.querySelector(":scope > .pl-model-controls")
@@ -306,7 +314,7 @@
     const state = figure.dataset.musicState
     if (state === "playing" || state === "stopped") return { state: "ok", reason: "played" }
     const needs = state === "failed" ? [root() + MUSIC_ENGINE, ...soundsAskedFor] : []
-    return refused(figure, state === "failed" ? state : "", needs) ?? awaited("not playing", [MUSIC_ENGINE])
+    return refused(figure, button, state === "failed" ? state : "", needs) ?? awaited("not playing", [MUSIC_ENGINE])
   }
   // A tune the teacher gave no Play button is a drawing: left out, and counted.
   const hasPlay = (figure) => figure.dataset.music !== undefined

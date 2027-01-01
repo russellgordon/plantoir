@@ -318,7 +318,8 @@ final class WebsiteCheckPageTests: XCTestCase {
         formatter.formatOptions = [.withYear, .withMonth, .withDay, .withTime, .withTimeZone]
         let request: WebsiteCheckRun.Request = try await makeRequest(
             pages: ["Rocks": WebsiteCheckPageTests.pictureGone], why: .command,
-            deploy: formatter.string(from: Date()) + "-github_pages"
+            deploy: formatter.string(from: Date()) + "-"
+                + UndoWebsite.recordWord(forDestinationType: "github_pages")
         )
         var tools: WebsiteCheckRun.Tools = try tools(seconds: 1)
         tools.servedPage = ServedPageStandIn([WebsiteCheckPageTests.page("<p>The version before</p>")])

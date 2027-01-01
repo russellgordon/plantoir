@@ -199,9 +199,11 @@ final class WebsiteCheckRulesTests: XCTestCase {
     /// deploy did to its links and the host to what is round the article.
     func testTheVersionJustDeployedIsKnownByItsArticle() throws {
         for testCase in try cases(try part("newVersion")) {
+            let address: String = (testCase["website"] as? String) ?? "https://ics3u-s1.netlify.app/"
             XCTAssertEqual(
                 WebsiteCheckRules.isTheSameVersion(
-                    built: try XCTUnwrap(testCase["built"] as? String), served: try XCTUnwrap(testCase["served"] as? String)
+                    built: try XCTUnwrap(testCase["built"] as? String), served: try XCTUnwrap(testCase["served"] as? String),
+                    folder: WebsiteCheckRules.folder(of: try XCTUnwrap(URL(string: address)))
                 ),
                 testCase["same"] as? Bool, "\(testCase["name"] ?? "")"
             )
@@ -221,6 +223,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
                 WebsiteCheckRules.asksForTheNewVersion(
                     why: try XCTUnwrap(reasons[try XCTUnwrap(testCase["why"] as? String)]),
                     deploy: try XCTUnwrap(testCase["deploy"] as? String),
+                    servedAt: testCase["servedAt"] as? String,
                     now: try XCTUnwrap(formatter.date(from: try XCTUnwrap(testCase["now"] as? String)), name)
                 ),
                 testCase["asks"] as? Bool, name

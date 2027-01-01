@@ -18,6 +18,9 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
         let address: URL
         /// The page as it was built; nil when nothing has to be compared.
         var built: String? = nil
+        /// The folder of its host the website is served from, `/name`, or
+        /// empty: GitHub Pages serves each website from one.
+        var folder: String = ""
     }
 
     /// The website a section was last deployed to.
@@ -39,7 +42,9 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
         let names: [String] = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
         for fileName in names.reversed() where fileName.hasSuffix(".json") && !fileName.hasPrefix(".") {
             let name: String = String(fileName.dropLast(".json".count))
-            for destination in WebsiteCheckRules.destinations where name.hasSuffix("-" + destination) {
+            // The record has a word of its own for each destination.
+            for destination in WebsiteCheckRules.destinations
+            where name.hasSuffix("-" + UndoWebsite.recordWord(forDestinationType: destination)) {
                 return (name: name, destination: destination, url: folder.appendingPathComponent(fileName))
             }
         }
@@ -65,17 +70,21 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
 
     /// The pages to open: the ones the last deploy showed students whose
     /// built page holds something that runs, in the order of their places.
-    /// Reads every built page, so never on the main actor. When the host may
-    /// still show the version before (`mayShowTheOldVersion`) the built page goes
-    /// with it, to be compared.
+    /// Reads every built page, so never on the main actor. While the host may
+    /// still show the version before (`websiteCheck.newVersion.asks`) the built
+    /// page goes with it, to be compared.
     @concurrent
     static func pages(
-        courseFolder: URL, sectionNumber: Int, website: Website, mayShowTheOldVersion: Bool = false
+        courseFolder: URL, sectionNumber: Int, website: Website, why: WebsiteCheckReason, now: Date = Date()
     ) async -> [Page] {
         let fragment: URL = UndoDeployRecord.fragmentFolder(courseDirectory: courseFolder, section: sectionNumber)
             .appendingPathComponent(website.deploy + ".json")
         let output: URL = WebsiteCheckRecord.sectionOutput(courseFolder: courseFolder, sectionNumber: sectionNumber)
-        let places: [String] = (object(at: fragment)?["places"] as? [String]) ?? []
+        let record: [String: Any] = object(at: fragment) ?? [:]
+        let places: [String] = (record["places"] as? [String]) ?? []
+        let isCompared: Bool = WebsiteCheckRules.asksForTheNewVersion(
+            why: why, deploy: website.deploy, servedAt: record["servedAt"] as? String, now: now
+        )
         let list: [String: Any] = object(at: output.appendingPathComponent(PreviewedPageSource.listFileName)) ?? [:]
         let sources: [String: Any] = (list["pages"] as? [String: Any]) ?? [:]
         var slugs: [String: String] = [:]
@@ -99,7 +108,8 @@ nonisolated struct WebsiteCheckPlan: Equatable, Sendable {
             if WebsiteCheckRules.isOpened(html: html) {
                 pages.append(Page(
                     place: place, address: WebsiteCheckRules.pageAddress(slug: slug, website: website.address),
-                    built: mayShowTheOldVersion ? html : nil
+                    built: isCompared ? html : nil,
+                    folder: WebsiteCheckRules.folder(of: website.address)
                 ))
             }
         }

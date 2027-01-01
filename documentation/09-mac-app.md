@@ -1489,9 +1489,14 @@ nothing kept from the first, and only what is broken both times is a row.
 After a deploy a page is judged only once its `<article>`, asked for as plain
 text, is the built page's (`websiteCheck.newVersion`; links' addresses left out,
 because Plantoir lower-cases them for Netlify). GitHub may show a page's old
-version for ten minutes (ruling 318.5), so for that long after a deploy to
-GitHub Pages every check compares, the menu's and an owed one too; the deploy's
-time is in its fragment's name. Rejected: waiting the ten minutes out, since a
+version for ten minutes (ruling 318.5), so every check within that time
+compares, the menu's and an owed one too. The ten minutes are counted from
+`servedAt` in the deploy's published-pages record, the moment `deploy.py` saw
+the website give visitors the new version: the record itself is written, and
+named, as soon as GitHub has the files. Its name ends in a word of its own for
+each service (`file-formats.json` → `publishedPagesRecord.recordNames`), not in
+the settings' type, which no deploy writes for Cloudflare Pages or GitHub
+Pages. Rejected: waiting the ten minutes out, since a
 check would stand still for a page that could simply not be checked. No marker inside the website
 says which build it is: the build's id stays outside `public/`.
 
@@ -1499,7 +1504,7 @@ says which build it is: the build's id stays outside `public/`.
 one model at a time, and read the page's own state: its turning buttons are
 shown once it has been drawn. The page says "could not be opened" of a dropped
 connection as well, so it is believed only once the website has answered for
-every file the viewer needs. Before a tune's Play, the page's `AudioContext` is
+every file the viewer needs, and the button, pressed once more, has failed again. Before a tune's Play, the page's `AudioContext` is
 replaced by an `OfflineAudioContext`: abcjs fetches and reads every sound and
 runs its timing, and there is no speaker for it to reach, whatever
 the web view does about sound, and a Mac with none plays it too. The two rows carry

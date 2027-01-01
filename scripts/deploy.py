@@ -1718,9 +1718,10 @@ def publish_to_github(public_dir: Path, course_dir: Path, course_code: str, sect
         say_github("uploading")
         github_pages.put_in_place(github, repository, version, sources, showing, on_github)
         # Now, not after the wait: GitHub has it, so students may see it.
-        record_published_pages(course_dir, public_dir.parent, section, "github")
+        recorded = record_published_pages(course_dir, public_dir.parent, section, "github_pages")
         say_github("waiting")
         github_pages.wait_until_served(github, repository, record["address"], version)
+        note_when_served(recorded)
     except github_pages.GitHubProblem as problem:
         stop_for_github(problem)
     say_github("live", address=record["address"])
@@ -2106,9 +2107,14 @@ def record_published_pages(course_dir: Path, section_dir: Path, section, destina
         return None
     if not current or data.get("buildId") != current:
         return None
+    try:
+        # By the type course_config.json has: both apps look for these names.
+        name = contracts.section("file-formats", "publishedPagesRecord", "recordNames", destination)
+    except contracts.ContractMissing as error:
+        printer(f"⚠️  Could not note which pages this website now shows: {error}")
+        return None
     folder = course_dir / ".publish_state" / f"section{section}.published-pages"
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    target = folder / f"{stamp}-{destination}.json"
+    target = folder / f"{moment_now()}-{name}.json"
     temporary = folder / f".{target.name}.{os.getpid()}.tmp"
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -2118,6 +2124,28 @@ def record_published_pages(course_dir: Path, section_dir: Path, section, destina
         printer(f"⚠️  Could not note which pages this website now shows: {error}")
         return None
     return target
+
+
+def moment_now() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def note_when_served(fragment: Path | None) -> None:
+    """Adds `servedAt` to a fragment of this deploy's: the website itself has
+    just been seen to give visitors the new version. GitHub may show the old
+    one for ten minutes more, which the website check counts from here
+    (shared-rules.json -> websiteCheck.newVersion). One that cannot be written
+    makes the check compare each page for longer, never the deploy fail."""
+    if fragment is None:
+        return
+    temporary = fragment.with_name(f".{fragment.name}.{os.getpid()}.tmp")
+    try:
+        data = json.loads(fragment.read_text(encoding="utf-8"))
+        data["servedAt"] = moment_now()
+        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        os.replace(temporary, fragment)
+    except (OSError, ValueError):
+        return
 
 
 def _build_id_of(section_dir: Path) -> str:
@@ -2484,7 +2512,7 @@ def main():
         # Only reached when the upload succeeded: every failure above exits.
         cancel = say_the_deploy_is_complete(
             DEPLOY_COMPLETE, replaced,
-            lambda: record_published_pages(course_dir, section_dir, args.section, "cloudflare"))
+            lambda: record_published_pages(course_dir, section_dir, args.section, "cloudflare_pages"))
         # Last of all, once everything the deploy has to say is said (#1136).
         sys.stdout.flush()
         cancel.may_cut_short(lambda: delete_old_cloudflare_versions(

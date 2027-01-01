@@ -79,7 +79,10 @@ public class WebsiteCheckContractTests
     public void TheVersionJustDeployedIsKnownByItsArticle()
     {
         foreach (var one in Cases(Section["newVersion"]!))
-            Assert.True(one["same"]!.GetValue<bool>() == WebsiteCheckRules.IsTheSameVersion(Text(one, "built")!, Text(one, "served")!), Text(one, "name"));
+        {
+            string folder = WebsiteCheckRules.FolderOf(new Uri(Text(one, "website") ?? "https://ics3u-s1.netlify.app/"));
+            Assert.True(one["same"]!.GetValue<bool>() == WebsiteCheckRules.IsTheSameVersion(Text(one, "built")!, Text(one, "served")!, folder), Text(one, "name"));
+        }
     }
 
     /// <summary>GitHub may show a page's old version for ten minutes (ruling 318.5), so a check within that time compares each page, whatever began it.</summary>
@@ -91,7 +94,7 @@ public class WebsiteCheckContractTests
             var now = DateTimeOffset.ParseExact(Text(one, "now")!, "yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture,
                                                 System.Globalization.DateTimeStyles.AssumeUniversal);
             var why = Enum.Parse<WebsiteCheckReason>(Text(one, "why")!, ignoreCase: true);
-            Assert.True(one["asks"]!.GetValue<bool>() == WebsiteCheckRules.AsksForTheNewVersion(why, Text(one, "deploy")!, now), Text(one, "name"));
+            Assert.True(one["asks"]!.GetValue<bool>() == WebsiteCheckRules.AsksForTheNewVersion(why, Text(one, "deploy")!, Text(one, "servedAt"), now), Text(one, "name"));
         }
     }
 

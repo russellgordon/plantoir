@@ -104,34 +104,41 @@ public static class WebsiteCheckRules
     /// <summary>
     /// <c>websiteCheck.newVersion.asks</c>: whether each page is compared with
     /// the built one before it is judged. GitHub may show a page's old version
-    /// for ten minutes after a deploy, whatever began the check.
+    /// for ten minutes after the new one is up, whatever began the check; a
+    /// deploy that never saw it up is compared too.
     /// </summary>
-    /// <param name="deploy">The newest fragment's name, <c>&lt;time&gt;-&lt;destination&gt;</c>: the time that deploy finished.</param>
-    public static bool AsksForTheNewVersion(WebsiteCheckReason why, string deploy, DateTimeOffset now)
+    /// <param name="servedAt">The deploy's record's <c>servedAt</c>, empty for none.</param>
+    public static bool AsksForTheNewVersion(WebsiteCheckReason why, string deploy, string? servedAt, DateTimeOffset now)
     {
         if (why == WebsiteCheckReason.Deploy) return true;
-        const string time = "yyyyMMdd'T'HHmmss'Z'";
-        int length = "20261228T140000Z".Length;
-        return deploy.EndsWith("-github_pages", StringComparison.Ordinal) && deploy.Length > length
-            && DateTimeOffset.TryParseExact(deploy[..length], time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var deployedAt)
-            && (now - deployedAt).TotalSeconds < SecondsGitHubMayShowTheOldVersion;
+        if (!deploy.EndsWith("-" + Plantoir.Core.Undo.UndoWebsite.GitHub, StringComparison.Ordinal)) return false;
+        return !DateTimeOffset.TryParseExact(servedAt, "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var moment)
+            || (now - moment).TotalSeconds < SecondsGitHubMayShowTheOldVersion;
     }
+
+    /// <summary>The folder of its host a website is served from, <c>/name</c>, or empty when it has the whole address.</summary>
+    public static string FolderOf(Uri website) => website.AbsolutePath.TrimEnd('/');
 
     private static readonly Regex Links = new(" href=(\"[^\"]*\"|'[^']*')", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// <c>websiteCheck.newVersion</c>: whether the page the website serves is
     /// the one that was built, by its article without the links' addresses.
+    /// What a deploy to GitHub Pages put in front of a picture's own address,
+    /// the website's <paramref name="folder"/>, is taken off first.
     /// </summary>
-    public static bool IsTheSameVersion(string built, string served) =>
-        ArticleOf(built) is { } builtArticle && ArticleOf(served) is { } servedArticle && builtArticle == servedArticle;
+    public static bool IsTheSameVersion(string built, string served, string folder) =>
+        ArticleOf(built, folder) is { } builtArticle && ArticleOf(served, folder) is { } servedArticle && builtArticle == servedArticle;
 
-    private static string? ArticleOf(string html)
+    private static string? ArticleOf(string html, string folder)
     {
         const string closing = "</article>";
         int start = html.IndexOf("<article", StringComparison.Ordinal);
         int end = html.LastIndexOf(closing, StringComparison.Ordinal);
-        return start < 0 || end <= start ? null : Links.Replace(html[start..(end + closing.Length)], "");
+        if (start < 0 || end <= start) return null;
+        string article = Links.Replace(html[start..(end + closing.Length)], "");
+        return folder.Length == 0 ? article
+            : Regex.Replace(article, "(\\s(?:src|poster|data)=[\"']?)" + Regex.Escape(folder) + "/", "$1/", RegexOptions.CultureInvariant);
     }
 
     // ---- What an answer means ----------------------------------------------------------

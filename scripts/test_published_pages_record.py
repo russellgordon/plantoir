@@ -83,7 +83,7 @@ class DeployRecordsTests(unittest.TestCase):
 
     def test_no_list_records_nothing(self):
         self.section_dir.mkdir(parents=True)
-        deploy.record_published_pages(self.course, self.section_dir, 1, "cloudflare",
+        deploy.record_published_pages(self.course, self.section_dir, 1, "cloudflare_pages",
                                       printer=lambda line: None)
         self.assertEqual(fragments(self.course), [])
 
@@ -97,7 +97,7 @@ class DeployRecordsTests(unittest.TestCase):
                            "Netlify's pages are recorded before they are uploaded")
         self.assertGreater(netlify_record, source.index("say_the_deploy_is_complete(DEPLOY_COMPLETE, {"),
                            "Netlify's pages are not recorded as its deploy completes")
-        cloudflare_record = source.index('record_published_pages(course_dir, section_dir, args.section, "cloudflare")')
+        cloudflare_record = source.index('record_published_pages(course_dir, section_dir, args.section, "cloudflare_pages")')
         self.assertGreater(cloudflare_record, source.index("publish_to_cloudflare("),
                            "Cloudflare's pages are recorded before they are uploaded")
 

@@ -73,22 +73,56 @@ final class WebsiteChecksTests: XCTestCase {
         XCTAssertEqual(website?.deploy, "20261228T130000Z-netlify")
     }
 
-    /// A section only on GitHub Pages has a website to check (ruling 318.5), so
-    /// Check Website is not greyed for it.
-    func testASectionOnlyOnGitHubPagesHasAWebsiteToCheck() throws {
-        let (folder, course) = try makeCourse()
-        try FileManager.default.removeItem(at: course.directoryURL.appendingPathComponent(".netlify_sites"))
-        try write(
-            ["name": "mpm2d-s1", "owner": "quill", "id": 1, "address": "quill.github.io/mpm2d-s1"],
-            to: ".github_sites/section1.json", in: course
+    /// A section deployed to one service only has a website to check, whichever
+    /// it is (ruling 318.5), so Check Website is not greyed for it. Each record
+    /// has the name a deploy writes (`publishedPagesRecord.recordNames`, which
+    /// `scripts/test_published_page_names.py` holds to the writer itself).
+    func testASectionOnOneServiceHasAWebsiteToCheck() throws {
+        let names: [String: String] = try recordNames()
+        let records: [String: [String: Any]] = [
+            "netlify": ["ssl_url": "https://mpm2d-s1.website.invalid"],
+            "cloudflare_pages": ["name": "mpm2d-s1", "subdomain": "mpm2d-s1.website.invalid"],
+            "github_pages": ["name": "mpm2d-s1", "owner": "quill", "id": 1, "address": "website.invalid/mpm2d-s1"],
+        ]
+        for destination in WebsiteCheckRules.destinations {
+            let (folder, course) = try makeCourse()
+            try FileManager.default.removeItem(at: course.directoryURL.appendingPathComponent(".netlify_sites"))
+            try write(
+                try XCTUnwrap(records[destination], destination),
+                to: DeployCommand.markerFolderName(destinationType: destination) + "/section1.json", in: course
+            )
+            let name: String = "20261228T140000Z-" + (try XCTUnwrap(names[destination], destination))
+            try deploy(name, in: course)
+            WebsiteChecks.shared.lookForTheWebsite(folder: folder, course: course, sectionNumber: 1)
+            let website: WebsiteCheckPlan.Website? = WebsiteChecks.shared.run(
+                folder: folder, courseCode: "MPM2D", sectionNumber: 1
+            ).website
+            XCTAssertEqual(website?.deploy, name)
+            XCTAssertEqual(
+                website?.address.absoluteString,
+                destination == "github_pages" ? "https://website.invalid/mpm2d-s1/" : "https://mpm2d-s1.website.invalid/"
+            )
+        }
+    }
+
+    /// The word each destination has in a record's name, one for both apps and
+    /// `deploy.py`.
+    func testTheRecordsNamesAreTheContracts() throws {
+        for (destination, name) in try recordNames() {
+            XCTAssertEqual(UndoWebsite.recordWord(forDestinationType: destination), name)
+        }
+    }
+
+    func recordNames() throws -> [String: String] {
+        let url: URL = FixWithAssistantTests.repositoryRoot().appendingPathComponent("contracts/file-formats.json")
+        let file: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
         )
-        try deploy("20261228T140000Z-github_pages", in: course)
-        WebsiteChecks.shared.lookForTheWebsite(folder: folder, course: course, sectionNumber: 1)
-        let website: WebsiteCheckPlan.Website? = WebsiteChecks.shared.run(
-            folder: folder, courseCode: "MPM2D", sectionNumber: 1
-        ).website
-        XCTAssertEqual(website?.address.absoluteString, "https://quill.github.io/mpm2d-s1/")
-        XCTAssertEqual(website?.deploy, "20261228T140000Z-github_pages")
+        let record: [String: Any] = try XCTUnwrap(file["publishedPagesRecord"] as? [String: Any])
+        var names: [String: String] = try XCTUnwrap(record["recordNames"] as? [String: String])
+        names["note"] = nil
+        XCTAssertEqual(names.count, 4)
+        return names
     }
 
     func testADeployThatReachedAWebsiteIsChecked() async throws {

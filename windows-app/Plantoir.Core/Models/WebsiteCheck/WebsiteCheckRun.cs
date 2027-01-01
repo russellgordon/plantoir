@@ -153,7 +153,7 @@ public sealed class WebsiteCheckRun
         // version before costs the wait once and not once a page.
         var sinceTheStart = Stopwatch.StartNew();
         var pages = await Task.Run(() => WebsiteCheckPlan.Pages(request.CourseFolder, request.Section, request.SectionOutput, request.Website,
-                                                                WebsiteCheckRules.AsksForTheNewVersion(request.Why, request.Website.Deploy, DateTimeOffset.UtcNow), stop), stop);
+                                                                request.Why, DateTimeOffset.UtcNow, stop), stop);
         if (pages.Count > 0 && !await tools.Reaching.AnswersAsync(request.Website.Address, stop))
         {
             stop.ThrowIfCancellationRequested();
@@ -213,7 +213,7 @@ public sealed class WebsiteCheckRun
         if (page.Built is not { } built) return true;
         while (true)
         {
-            if (await tools.Reaching.HtmlAsync(page.Address, stop) is { } served && WebsiteCheckRules.IsTheSameVersion(built, served)) return true;
+            if (await tools.Reaching.HtmlAsync(page.Address, stop) is { } served && WebsiteCheckRules.IsTheSameVersion(built, served, page.Folder)) return true;
             stop.ThrowIfCancellationRequested();
             if (sinceTheStart.Elapsed >= tools.ForTheNewVersion) return false;
             await Task.Delay(tools.BetweenAsks, stop);   // timed: how often the host is asked for the new version

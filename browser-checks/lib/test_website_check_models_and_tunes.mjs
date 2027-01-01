@@ -114,6 +114,15 @@ expect("a model refused while a busy website answers for a file is not broken", 
 items = await open([model(says(COULD_NOT))], (path) => (path === "models/die.stl" ? null : 200)).settle()
 expect("a model refused by a connection that dropped is not broken", states(items) === "model 1 wait", items)
 
+let presses = 0
+items = await open([model((figure, parts) => {
+  presses += 1
+  if (presses === 1) return says(COULD_NOT)(figure, parts)
+  parts[":scope > .pl-model-message"].hidden = true
+  opens(figure, parts)
+})]).settle()
+expect("a model whose connection dropped for a moment is pressed once more, and opens", states(items) === "model 1 ok" && presses === 2, [items, presses])
+
 items = await open([model(says(CANNOT_DRAW))], () => 404).settle()
 expect("a computer that cannot draw a model says nothing of the website", states(items) === "model 1 notSaid", items)
 
@@ -158,6 +167,14 @@ said = await tuneAnswered(() => 200, SOUND)
 expect("a tune that fails with its engine and sounds there is broken", said === "tune 1 broken", said)
 said = await tuneAnswered((path) => (path.endsWith("C4.mp3") ? null : 200), SOUND)
 expect("a tune whose sound had no answer is not broken", said === "tune 1 wait", said)
+
+presses = 0
+page = open([tune((figure) => {
+  presses += 1
+  presses === 1 ? fails(SOUND)(figure) : plays(figure)
+})])
+said = states(await page.settle())
+expect("a tune whose connection dropped for a moment is pressed once more, and plays", said === "tune 1 ok" && presses === 2, [said, presses])
 
 page = open([tune(plays), element(), tune(plays)])
 items = await page.settle()

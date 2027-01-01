@@ -124,43 +124,63 @@ nonisolated enum WebsiteCheckRules {
 
     /// `websiteCheck.newVersion.asks`: whether each page is compared with the
     /// built one before it is judged. GitHub may show a page's old version for
-    /// ten minutes after a deploy, whatever began the check.
-    static func asksForTheNewVersion(why: WebsiteCheckReason, deploy: String, now: Date) -> Bool {
+    /// ten minutes after the new one is up (`servedAt` of the deploy's record),
+    /// whatever began the check; a deploy that never saw it up is compared too.
+    static func asksForTheNewVersion(why: WebsiteCheckReason, deploy: String, servedAt: String?, now: Date) -> Bool {
         if why == .deploy {
             return true
         }
-        guard deploy.hasSuffix("-github_pages"), let deployedAt = time(ofDeploy: deploy) else {
+        if !deploy.hasSuffix("-" + UndoWebsite.recordWord(forDestinationType: "github_pages")) {
             return false
         }
-        return now.timeIntervalSince(deployedAt) < Double(secondsGitHubMayShowTheOldVersion)
+        guard let servedAt, let servedMoment = moment(from: servedAt) else {
+            return true
+        }
+        return now.timeIntervalSince(servedMoment) < Double(secondsGitHubMayShowTheOldVersion)
     }
 
-    /// When a deploy finished, from its fragment's name, `<time>-<destination>`.
-    private static func time(ofDeploy deploy: String) -> Date? {
+    /// A moment as `deploy.py` writes it, `yyyyMMddTHHmmssZ`.
+    private static func moment(from text: String) -> Date? {
         let formatter: DateFormatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
-        return formatter.date(from: String(deploy.prefix("20261228T140000Z".count)))
+        return formatter.date(from: text)
+    }
+
+    /// The folder of its host a website is served from, `/name`, or empty when
+    /// it has the whole address.
+    static func folder(of website: URL) -> String {
+        return website.path == "/" ? "" : website.path
     }
 
     /// `websiteCheck.newVersion`: whether the page the website serves is the
-    /// one that was built, by its article without the links' addresses.
-    static func isTheSameVersion(built: String, served: String) -> Bool {
-        guard let builtArticle = article(of: built), let servedArticle = article(of: served) else {
+    /// one that was built, by its article without the links' addresses. What a
+    /// deploy to GitHub Pages put in front of a picture's own address, the
+    /// website's `folder`, is taken off first.
+    static func isTheSameVersion(built: String, served: String, folder: String) -> Bool {
+        guard let builtArticle = article(of: built, folder: folder),
+              let servedArticle = article(of: served, folder: folder) else {
             return false
         }
         return builtArticle == servedArticle
     }
 
-    private static func article(of html: String) -> String? {
+    private static func article(of html: String, folder: String) -> String? {
         guard let start = html.range(of: "<article"),
               let end = html.range(of: "</article>", options: .backwards),
               start.lowerBound < end.lowerBound else {
             return nil
         }
-        return html[start.lowerBound..<end.upperBound].replacingOccurrences(
+        let withoutLinks: String = html[start.lowerBound..<end.upperBound].replacingOccurrences(
             of: " href=(\"[^\"]*\"|'[^']*')", with: "", options: .regularExpression
+        )
+        if folder.isEmpty {
+            return withoutLinks
+        }
+        return withoutLinks.replacingOccurrences(
+            of: "(\\s(?:src|poster|data)=[\"']?)" + NSRegularExpression.escapedPattern(for: folder) + "/",
+            with: "$1/", options: .regularExpression
         )
     }
 

@@ -114,7 +114,7 @@ public sealed class WebsiteCheckRunTests
     public async Task TheOldVersionGitHubShowsIsNeverJudged()
     {
         using var course = ACourse(("Rocks", WebsiteCheckCourse.Diagram));
-        string deploy = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture) + "-github_pages";
+        string deploy = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture) + "-" + Plantoir.Core.Undo.UndoWebsite.GitHub;
         course.Deployed(deploy, 1, "Rocks");
         var website = new WebsiteCheckStandIn { Says = (place, _) => WebsiteCheckContractTests.Page(place, PictureGone) };
         website.Serves.Enqueue(WebsiteCheckCourse.Html("<p>The version before</p>"));

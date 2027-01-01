@@ -1366,9 +1366,17 @@
       "course": "the course folder's name",
       "section": "N",
       "buildId": "the build whose site was uploaded",
-      "places": "every page that build showed students, by its place in the course folder without .md"
+      "places": "every page that build showed students, by its place in the course folder without .md",
+      "servedAt": "GitHub Pages only: yyyyMMddTHHmmssZ, the moment the deploy saw the website itself give visitors the new version. Added once that wait has ended, since the fragment is written as soon as GitHub has the files (githubPages.waiting: 30 to 58 seconds, 12 minutes at most). Absent when the wait did not end so."
     },
-    "writtenBy": "deploy.py after EACH destination's upload succeeded (Netlify, Cloudflare Pages, GitHub Pages; <destination> is netlify, cloudflare, github or folder), and deploy.sh / deploy.ps1 after a folder publish's copy succeeded - the folder branch never enters deploy.py, so it copies the list itself (plan-review finding 10). Each writes the build's visible-pages list (visiblePagesList) as a new fragment, and only when the list's buildId matches the build id beside it: a list from an earlier build than the site in the folder is never recorded (finding 11).",
+    "recordNames": {
+      "note": "THE one place that says what <destination> is in a fragment's name, by the destination type of course_config.json. deploy.py reads it, and both apps' suites and the launchers' own test are held to it (scripts/test_published_page_names.py makes each name with the real writer). Until 2026-12-31 the website check looked for the TYPE, which no deploy writes for Cloudflare Pages or GitHub Pages, so neither was ever checked (#1233).",
+      "netlify": "netlify",
+      "cloudflare_pages": "cloudflare",
+      "github_pages": "github",
+      "local_folder": "folder"
+    },
+    "writtenBy": "deploy.py after EACH destination's upload succeeded (Netlify, Cloudflare Pages, GitHub Pages; <destination> is recordNames'), and deploy.sh / deploy.ps1 after a folder publish's copy succeeded - the folder branch never enters deploy.py, so it copies the list itself (plan-review finding 10). Each writes the build's visible-pages list (visiblePagesList) as a new fragment, and only when the list's buildId matches the build id beside it: a list from an earlier build than the site in the folder is never recorded (finding 11).",
     "why": "'A page published before keeps its date' (class-planning.json -> datingPagesAClassBrings.publishedBeforeIsRecorded) needs to know what has been on a site students could reach. One fragment per destination, not one file rewritten: a Netlify success with a failed Cloudflare secondary DID put the pages in front of students, so recording it is the truth, and fragments cannot lose each other in a read-modify-write race between two publishes.",
     "releasedWhenASectionRollsOver": {
       "name": "section<N>.published-pages.previous-yyyy-MM-dd_HHmmss, a folder beside the record's own",
