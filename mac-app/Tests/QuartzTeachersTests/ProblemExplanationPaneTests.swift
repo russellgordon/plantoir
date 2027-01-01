@@ -256,6 +256,36 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// Shift+Tab goes back out of the chosen row too, past the list (the
+    /// review of #1235's window mends, LOW 1).
+    func testShiftTabLeavesTheChosenRow() throws {
+        let table: NSTableView = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1] {
+            if row != table.selectedRow {
+                table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                host?.pump()
+            }
+            var isInTheRow: Bool = false
+            for _ in 1...12 where !isInTheRow {
+                host?.press(keyCode: 48, characters: "\t")
+                let first: NSView = try XCTUnwrap(window.firstResponder as? NSView)
+                isInTheRow = first !== table && first.isDescendant(of: table)
+            }
+            XCTAssertTrue(isInTheRow, "the box in row \(row) is reached")
+            var hasLeftTheList: Bool = false
+            for _ in 1...12 where !hasLeftTheList {
+                host?.press(keyCode: 48, characters: "\u{19}", modifiers: .shift)
+                let first: NSResponder = try XCTUnwrap(window.firstResponder)
+                if let view = first as? NSView {
+                    hasLeftTheList = !view.isDescendant(of: table)
+                }
+            }
+            XCTAssertTrue(hasLeftTheList, "Shift+Tab goes back past row \(row)")
+        }
+    }
+
     /// Both panes are really shown, the list above, each with room.
     func testTheListStandsAboveTheExplanation() throws {
         let table: NSTableView = try showTheTab()
