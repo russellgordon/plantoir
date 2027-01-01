@@ -100,6 +100,20 @@ final class TickToldTests: XCTestCase {
         }
     }
 
+    /// Space held down ticks once: the key's repeats change nothing.
+    func testSpaceHeldDownTicksOnce() throws {
+        try showProblems()
+        let table: NSTableView = try XCTUnwrap(host?.tables().first)
+        host?.select(row: 0, in: table)
+        let box: ToldWatcher = try watch(theBoxInTheRow: 0)
+        XCTAssertTrue(box.isTold { host?.pressSpace() })
+        XCTAssertEqual(box.value, "0")
+        for _ in 1...3 {
+            host?.press(keyCode: 49, characters: " ", isARepeat: true)
+        }
+        XCTAssertEqual(box.value, "0", "a repeat of the key changed the tick")
+    }
+
     /// With the keyboard on the row's box, Space is the box's own: it ticks
     /// or unticks once, and the list does not take it back again.
     func testSpaceOnTheBoxItselfTicksOnce() throws {

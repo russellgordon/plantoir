@@ -38,7 +38,7 @@ struct KeepsTheKeyLoopWhole<Rows: Equatable>: NSViewRepresentable {
 }
 
 /// What has the keyboard in a list's window, for the list's own Space key: a
-/// button in a row takes Space itself, and the list must leave it to it.
+/// box or a button in a row takes Space itself, and the list leaves it to it.
 @MainActor
 final class ListKeyboard {
 
@@ -48,8 +48,27 @@ final class ListKeyboard {
 
     // MARK: - Computed properties
 
-    var isOnAButton: Bool {
-        return window?.firstResponder is NSButton
+    /// The list itself, and not a control in one of its rows.
+    var isOnTheList: Bool {
+        return window?.firstResponder is NSTableView
+    }
+}
+
+extension View {
+
+    /// Space on a list ticks its chosen row, once for each press. `tick` says
+    /// whether there was a row to tick.
+    func spaceTicksTheChosenRow(_ keyboard: ListKeyboard, tick: @escaping () -> Bool) -> some View {
+        return onKeyPress(.space, phases: [.down, .repeat]) { (press: KeyPress) in
+            if !keyboard.isOnTheList {
+                return .ignored
+            }
+            // Held down: the row was ticked by the press.
+            if press.phase == .repeat {
+                return .handled
+            }
+            return tick() ? .handled : .ignored
+        }
     }
 }
 
@@ -75,8 +94,9 @@ final class KeyLoopPlace: NSView {
         }
     }
 
-    /// Once the table has drawn its new rows, which it does in this turn of
-    /// the run loop.
+    /// Once the table has drawn its new rows. SwiftUI gives no word of that;
+    /// by the next turn of the run loop it had (measured on macOS 26, in
+    /// `testTheRowsChangeWhileTheBoxHasTheKeyboard`).
     func rowsChanged() {
         RunLoop.main.perform(inModes: [.default]) { [weak self] in
             MainActor.assumeIsolated {

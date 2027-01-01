@@ -82,6 +82,7 @@ struct ProblemsTableView: View {
 
         // MARK: - Stored properties
 
+        let kindLeast: CGFloat
         let kind: CGFloat
         let page: CGFloat
         let problem: CGFloat
@@ -135,7 +136,8 @@ struct ProblemsTableView: View {
 
     /// The Include column, and the least the problem's own column is drawn at.
     static let includedColumnWidth: CGFloat = 54
-    static let problemColumnLeast: CGFloat = 110
+    static let problemColumnLeast: CGFloat = 90
+    static let pageColumnLeast: CGFloat = 70
 
     /// What the table keeps clear between and beside its five columns.
     static let clearOfTheColumns: CGFloat = 5 * 17 + 15
@@ -308,12 +310,12 @@ struct ProblemsTableView: View {
                 Text(tableRow.kindLabel)
                     .lineLimit(nil)
             }
-            .width(min: widths.kind, ideal: widths.kind, max: 150)
+            .width(min: widths.kindLeast, ideal: widths.kind, max: 150)
             TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page) { tableRow in
                 Text(tableRow.page)
                     .lineLimit(nil)
             }
-            .width(min: widths.page, ideal: widths.page)
+            .width(min: ProblemsTableView.pageColumnLeast, ideal: widths.page)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
@@ -326,12 +328,12 @@ struct ProblemsTableView: View {
         }
         // Space ticks the chosen row, as in Publish Pages… (ruling 365.4),
         // but on a row's repair button it presses the button.
-        .onKeyPress(.space) {
-            guard let chosenID, !keyboard.isOnAButton else {
-                return .ignored
+        .spaceTicksTheChosenRow(keyboard) {
+            guard let chosenID else {
+                return false
             }
             tickBinding(for: chosenID).wrappedValue.toggle()
-            return .handled
+            return true
         }
         .accessibilityIdentifier("problemsTable")
     }
@@ -366,21 +368,29 @@ struct ProblemsTableView: View {
 
     // MARK: - Functions
 
-    /// Kind as wide as its longest words, then Page, from the room the other
-    /// columns leave at their least; neither under 70. The problem has the rest.
+    /// The room the boxes and the dates leave, shared out. Kind is never
+    /// narrower than its longest single word. The problem's own column comes
+    /// first, to 160 points, then Kind to the width of its words; then Page
+    /// has two fifths of the rest at most, so that a long page goes on to
+    /// another line and the problem keeps room for its repair button.
     static func columnWidths(in width: CGFloat, rows: [ProblemsTableRow]) -> ColumnWidths {
         var kinds: [String] = []
+        var kindWords: [String] = []
         var pages: [String] = []
         for row in rows {
             kinds.append(row.kindLabel)
             pages.append(row.page)
+            for word in row.kindLabel.split(separator: " ") {
+                kindWords.append(String(word))
+            }
         }
-        let least: CGFloat = 70
-        let room: CGFloat = width - includedColumnWidth - problemColumnLeast - dateColumnWidth - clearOfTheColumns
-        let kind: CGFloat = max(least, min(widthHolding(kinds), 150, room - least))
-        let page: CGFloat = max(least, min(widthHolding(pages), room - kind))
-        let problem: CGFloat = max(problemColumnLeast, problemColumnLeast + room - kind - page)
-        return ColumnWidths(kind: kind, page: page, problem: problem)
+        let room: CGFloat = width - includedColumnWidth - dateColumnWidth - clearOfTheColumns
+        let kindLeast: CGFloat = widthHolding(kindWords)
+        let kind: CGFloat = max(kindLeast, min(widthHolding(kinds), room - pageColumnLeast - 160))
+        let rest: CGFloat = room - kind
+        let page: CGFloat = max(pageColumnLeast, min(widthHolding(pages), rest - 160, rest * 0.4))
+        let problem: CGFloat = max(problemColumnLeast, rest - page)
+        return ColumnWidths(kindLeast: kindLeast, kind: kind, page: page, problem: problem)
     }
 
     /// A column this wide cuts none of `words`, each on one line.
@@ -432,28 +442,45 @@ struct ProblemsTableView: View {
         .accessibilityHint(Text(FixWithAssistant.buttonHint(assistantIsInstalled: installed, hasRows: hasRows)))
     }
 
+    /// The problem's words, whole, and its repair button: beside the words
+    /// where both fit on one line, else under them.
     @ViewBuilder
     func problemCell(_ tableRow: ProblemsTableRow) -> some View {
-        HStack(spacing: 8) {
-            if tableRow.state == .fixedInTheSource {
-                Text(tableRow.problem)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("problemFixedInTheSource-\(tableRow.id)")
-            } else {
-                Text(tableRow.problem)
-                    .lineLimit(3)
-            }
-            if tableRow.state == .current, tableRow.row.fixable, !course.isKeptForReference,
-               let title = SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)]) {
-                Button(title) {
-                    workspace.whenTheFolderIsThere {
-                        repair(finding(for: tableRow.row))
-                    }
+        if tableRow.state == .fixedInTheSource {
+            Text(tableRow.problem)
+                .lineLimit(nil)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("problemFixedInTheSource-\(tableRow.id)")
+        } else if tableRow.state == .current, tableRow.row.fixable, !course.isKeptForReference,
+                  let title = SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)]) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(tableRow.problem)
+                    repairButton(title, for: tableRow)
                 }
-                .controlSize(.small)
-                .disabled(workspace.folderIsAway)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tableRow.problem)
+                        .lineLimit(nil)
+                    repairButton(title, for: tableRow)
+                }
             }
+        } else {
+            Text(tableRow.problem)
+                .lineLimit(nil)
         }
+    }
+
+    func repairButton(_ title: String, for tableRow: ProblemsTableRow) -> some View {
+        return Button {
+            workspace.whenTheFolderIsThere {
+                repair(finding(for: tableRow.row))
+            }
+        } label: {
+            Text(title)
+                .lineLimit(nil)
+        }
+        .controlSize(.small)
+        .disabled(workspace.folderIsAway)
     }
 
     /// The folder problem a row is, for the repair: the same name, words and

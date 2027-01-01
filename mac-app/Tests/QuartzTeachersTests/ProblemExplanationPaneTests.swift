@@ -200,38 +200,88 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
-    /// No kind and no page is cut with dots, from the smallest window with the
-    /// widest sidebar up. Kind is whole on one line in the smallest window as
-    /// it opens; words with no room beside them go on to another line, and the
+    /// Nothing is cut in any column, from the smallest window with the widest
+    /// sidebar up: every kind, page, problem and date, and the repair button's
+    /// title. Words with no room beside them go on to another line, and the
     /// row is high enough for them.
-    func testEveryKindAndPageIsWhole() throws {
+    func testNothingIsCutInAnyColumn() throws {
         let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
         let usual: CGFloat = WindowChrome.minimumWindowWidth - sidebar
-        let font: NSFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         for width in [WindowChrome.narrowestDetailColumn, usual, 972] {
-            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), longNames: true)
-            let kinds: NSTableColumn = table.tableColumns[1]
-            let pages: NSTableColumn = table.tableColumns[2]
-            print("COLUMNS at \(width): table \(table.frame.width), kind \(kinds.width), page \(pages.width), problem \(table.tableColumns[3].width)")
-            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
-            let longestKind: CGFloat = ("Diagram, graph or plot" as NSString).size(withAttributes: [.font: font]).width
-            if width >= usual {
-                XCTAssertGreaterThanOrEqual(kinds.width, longestKind, "at \(width)")
+            let table: NSTableView = try showTheTab(
+                size: NSSize(width: width, height: 560), withARepair: true, longNames: true
+            )
+            var widths: [CGFloat] = []
+            for column in table.tableColumns {
+                widths.append(column.width)
             }
-            for row in try XCTUnwrap(shownRecord).record.rows {
+            print("COLUMNS at \(width): table \(table.frame.width), \(widths)")
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            // As the list opens: sorted by kind.
+            var rows: [SectionProblemRow] = try XCTUnwrap(shownRecord).record.rows
+            rows.sort { (first: SectionProblemRow, second: SectionProblemRow) in
+                return SectionProblemsWording.label(ofKind: first.kind) < SectionProblemsWording.label(ofKind: second.kind)
+            }
+            XCTAssertEqual(table.numberOfRows, rows.count)
+            for (place, row) in rows.enumerated() {
+                let height: CGFloat = table.rect(ofRow: place).height
                 let kind: String = SectionProblemsWording.label(ofKind: row.kind)
-                // The list opens sorted by kind.
-                let place: Int = kind.hasPrefix("Diagram") ? 0 : 1
-                for (said, column) in [(kind, kinds), (row.page, pages)] {
-                    let needed: NSRect = (said as NSString).boundingRect(
-                        with: NSSize(width: column.width, height: 1000), options: [.usesLineFragmentOrigin],
-                        attributes: [.font: font]
-                    )
-                    XCTAssertGreaterThanOrEqual(table.rect(ofRow: place).height, needed.height, "\(said) at \(width)")
+                for word in kind.split(separator: " ") {
+                    XCTAssertLessThanOrEqual(size(of: String(word)).width, widths[1] - 8, "\(word) is broken at \(width)")
+                }
+                let button: NSButton? = self.button(in: try XCTUnwrap(table.rowView(atRow: place, makeIfNecessary: true)))
+                XCTAssertEqual(button != nil, row.fixable)
+                let problem: String = row.name
+                var heights: [CGFloat] = [
+                    size(of: kind, in: widths[1] - 8).height,
+                    size(of: SectionProblemsWording.pageColumn(for: row, section: 1), in: widths[2] - 8).height,
+                    size(of: ProblemsTableView.dateText(try XCTUnwrap(row.firstSeen)), in: widths[4] - 8).height,
+                ]
+                var problemHeight: CGFloat = size(of: problem, in: widths[3] - 8).height
+                if let button {
+                    let frame: NSRect = button.convert(button.bounds, to: table)
+                    let cell: NSRect = table.frameOfCell(atColumn: 3, row: place)
+                    XCTAssertTrue(cell.insetBy(dx: -1, dy: -1).contains(frame), "the button \(frame) is outside \(cell) at \(width)")
+                    let title: NSSize = size(of: "Put the Media folder back", in: frame.width - 12, points: NSFont.smallSystemFontSize)
+                    XCTAssertGreaterThanOrEqual(frame.height, title.height, "the button's title is cut at \(width): \(frame)")
+                    print("BUTTON at \(width): \(frame) in \(cell), title \(title)")
+                    let isUnderTheWords: Bool = frame.minX - cell.minX < 20
+                    if isUnderTheWords {
+                        problemHeight += frame.height
+                    } else {
+                        problemHeight = size(of: problem, in: frame.minX - cell.minX - 8).height
+                    }
+                }
+                heights.append(problemHeight)
+                for needed in heights {
+                    XCTAssertGreaterThanOrEqual(height, needed, "\(row.page), \(problem) at \(width): \(heights)")
                 }
             }
             host?.close()
         }
+    }
+
+    /// How much room `words` take in a column `width` wide.
+    func size(of words: String, in width: CGFloat = 10_000, points: CGFloat = NSFont.systemFontSize) -> NSSize {
+        return (words as NSString).boundingRect(
+            with: NSSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin],
+            attributes: [.font: NSFont.systemFont(ofSize: points)]
+        ).size
+    }
+
+    /// The repair button in a row; the row's box is not one.
+    func button(in view: NSView) -> NSButton? {
+        for child in view.subviews {
+            if let button = child as? NSButton {
+                if button.frame.width > 40 {
+                    return button
+                }
+            }
+            if let button = self.button(in: child) {
+                return button
+            }
+        }
+        return nil
     }
 
     /// All the way round and back: Shift+Tab stops where Tab did, in the
@@ -526,6 +576,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
             shownRows[0]["page"] = "Concepts/Charging by induction"
             shownRows[1]["kind"] = "linksIntoHiddenPages"
             shownRows[1]["page"] = "Portfolios/Semester 1/What I learned about moving charges"
+            shownRows[1]["name"] = "Leads to Portfolios/Semester 1/What I learned about moving charges and magnetic fields"
         }
         let written: [String: Any] = written(rows: shownRows)
         let record: SectionProblemsRecord = try XCTUnwrap(

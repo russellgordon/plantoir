@@ -21,7 +21,8 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
         case table
         case above
         case below
-        /// The list's own heading, or nothing in particular.
+        /// The list's own scrolling area, which AppKit makes a stop.
+        case scrollArea
         case nowhere
     }
 
@@ -177,7 +178,124 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
         }
     }
 
+    // MARK: - Space on a row's second control
+
+    /// Space on the Expandable box ticks that box, and Hide stays as it was.
+    func testSpaceOnTheExpandableBoxIsItsOwn() throws {
+        let lists: ListBox = ListBox(["Tasks"], second: [])
+        let list: some View = SidebarVisibilityTableView(
+            allItems: ["Concepts", "Tasks", "Tests"], hidden: lists.binding, expandable: lists.secondBinding
+        )
+        let shown: TableHost = TableHost(BetweenTwoButtons(list: list))
+        host = shown
+        try goToTheSecondControl(ofRow: 0, in: shown)
+        shown.pressSpace()
+        XCTAssertEqual(lists.names, ["Tasks"], "Space on Expandable changed Hide")
+        XCTAssertEqual(lists.secondNames, ["Concepts"], "Space on Expandable did not tick it")
+    }
+
+    /// Space on a unit's triangle opens or closes the unit, and ticks nothing.
+    func testSpaceOnAUnitsTriangleIsItsOwn() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        roots.append(made.root)
+        let model: SectionVerbSheetModel = TickToldTests.pagesModel(course: made.course, publishing: true)
+        model.openGroups = [.group("unit 1")]
+        let sheet: SectionVerbSheet = SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
+        let shown: TableHost = TableHost(sheet, size: PageTablesSheetTests.fittingSize(of: sheet))
+        host = shown
+        let tickedBefore: Set<String> = model.ticked
+        let table: NSTableView = try XCTUnwrap(shown.tables().first)
+        shown.select(row: 0, in: table)
+        // The triangle stands before the box or after it: whichever is a button.
+        var triangle: NSButton? = nil
+        for _ in 1...2 where triangle == nil {
+            shown.press(keyCode: 48, characters: "\t")
+            if let button = shown.window.firstResponder as? NSButton, !button.allowsMixedState {
+                triangle = button
+            }
+        }
+        XCTAssertNotNil(triangle, "the unit's row has no second stop")
+        shown.pressSpace()
+        XCTAssertEqual(model.ticked, tickedBefore, "Space on the triangle ticked the unit")
+        XCTAssertEqual(model.openGroups, [], "Space on the triangle did not close the unit")
+    }
+
+    /// Space on "Why … can't be unticked" presses that button. What it does is
+    /// taken out first: it would open a popover on the display.
+    func testSpaceOnTheWhyButtonIsItsOwn() throws {
+        let members: ListBox = ListBox(["Tasks", "Tests"])
+        let list: some View = MembershipToggleListView(
+            title: "Marks", removalTrail: RemovalTrail.inCourseSettings(courseCode: "SNC4M", list: .marks),
+            allItems: ["Concepts", "Tasks", "Tests"], members: members.binding,
+            protection: { (folder: String) in
+                return folder == "Tasks" ? .blocked(reason: "It is needed.") : .ordinary
+            }
+        )
+        let shown: TableHost = TableHost(BetweenTwoButtons(list: list))
+        host = shown
+        let table: NSTableView = try XCTUnwrap(shown.tables().first)
+        shown.select(row: 1, in: table)
+        shown.press(keyCode: 48, characters: "\t")
+        let why: NSButton = try XCTUnwrap(shown.window.firstResponder as? NSButton)
+        let presses: PressCounter = PressCounter()
+        why.target = presses
+        why.action = #selector(PressCounter.pressed(_:))
+        shown.pressSpace()
+        XCTAssertEqual(presses.count, 1, "Space did not press the button")
+        XCTAssertEqual(members.names, ["Tasks", "Tests"])
+    }
+
+    // MARK: - The helper
+
+    /// What puts the links right is never a stop itself, and a screen reader
+    /// is given nothing of it.
+    func testTheHelperIsNoStopAndIsNotRead() throws {
+        let lists: ListBox = ListBox(["Tasks"], second: [])
+        let list: some View = SidebarVisibilityTableView(
+            allItems: ["Concepts", "Tasks", "Tests"], hidden: lists.binding, expandable: lists.secondBinding
+        )
+        let shown: TableHost = TableHost(BetweenTwoButtons(list: list))
+        host = shown
+        let helper: KeyLoopPlace = try XCTUnwrap(self.helper(in: try XCTUnwrap(shown.window.contentView)))
+        XCTAssertFalse(helper.acceptsFirstResponder)
+        XCTAssertFalse(helper.canBecomeKeyView)
+        XCTAssertFalse(helper.isAccessibilityElement())
+        shown.select(row: 0, in: try XCTUnwrap(shown.tables().first))
+        for shift in [false, true] {
+            for _ in 1...10 {
+                if shift {
+                    shown.press(keyCode: 48, characters: "\u{19}", modifiers: .shift)
+                } else {
+                    shown.press(keyCode: 48, characters: "\t")
+                }
+                XCTAssertFalse(shown.window.firstResponder === helper)
+            }
+        }
+    }
+
     // MARK: - Helpers
+
+    func helper(in view: NSView) -> KeyLoopPlace? {
+        if let helper = view as? KeyLoopPlace {
+            return helper
+        }
+        for child in view.subviews {
+            if let helper = self.helper(in: child) {
+                return helper
+            }
+        }
+        return nil
+    }
+
+    func goToTheSecondControl(ofRow row: Int, in shown: TableHost) throws {
+        let table: NSTableView = try XCTUnwrap(shown.tables().first)
+        shown.select(row: row, in: table)
+        shown.press(keyCode: 48, characters: "\t")
+        let first: NSResponder? = shown.window.firstResponder
+        shown.press(keyCode: 48, characters: "\t")
+        XCTAssertEqual(place(in: shown, table: table), .row)
+        XCTAssertFalse(shown.window.firstResponder === first, "the row has one stop")
+    }
 
     /// For each row in turn, chosen as a click chooses it: Tab goes into the
     /// row, and on to what stands below the list; Shift+Tab from there comes
@@ -232,6 +350,10 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
         if focused.isDescendant(of: table) {
             return .row
         }
+        if focused === table.enclosingScrollView || focused === table.enclosingScrollView?.contentView {
+            return .scrollArea
+        }
+        print("KEYBOARD at a \(type(of: focused))")
         let list: NSView = table.enclosingScrollView ?? table
         let listFrame: NSRect = list.convert(list.bounds, to: nil)
         let middle: CGFloat = focused.convert(focused.bounds, to: nil).midY
@@ -250,5 +372,20 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
             words.append(place.rawValue)
         }
         return words.joined(separator: ", ")
+    }
+}
+
+/// Counts presses of a button whose own action must not run.
+@MainActor
+final class PressCounter: NSObject {
+
+    // MARK: - Stored properties
+
+    var count: Int = 0
+
+    // MARK: - Functions
+
+    @objc func pressed(_ sender: Any?) {
+        count += 1
     }
 }

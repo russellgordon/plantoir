@@ -45,6 +45,7 @@ struct SidebarVisibilityTableView: View {
     @Binding var expandable: [String]
 
     @State var selectedRowID: String? = nil
+    @State var keyboard: ListKeyboard = ListKeyboard()
 
     /// See `MembershipToggleListView.isEnabled`: a disabled table still takes
     /// keys, so the handlers ask.
@@ -85,26 +86,25 @@ struct SidebarVisibilityTableView: View {
             .tableStyle(.bordered(alternatesRowBackgrounds: true))
             .frame(height: ListTableMetrics.height(forRowCount: rows.count, showsHeader: true))
             .contextMenu(forSelectionType: String.self) { rowIDs in
-                // The keyboard's way to the Expandable column: a table is ONE
-                // focusable control, so Space can serve only one column, and
-                // with Full Keyboard Access this menu is how the other is
-                // reached.
+                // A way to the Expandable column from the row: Space on the
+                // row serves only Hide, and the Tab key goes to each box only
+                // with Keyboard navigation on.
                 if let item = ListTableMetrics.contextMenuTarget(forRowIDs: rowIDs, in: rows, isEnabled: isEnabled) {
                     Toggle(SidebarVisibilityTableView.hideMenuTitle, isOn: hideBinding(for: item))
                     Toggle(SidebarVisibilityTableView.expandableMenuTitle, isOn: expandableBinding(for: item))
                 }
             }
-            .onKeyPress(.space) {
+            .spaceTicksTheChosenRow(keyboard) {
                 guard isEnabled else {
-                    return .ignored
+                    return false
                 }
                 guard let item = ListTableMetrics.name(ofRowWithID: selectedRowID, in: rows) else {
-                    return .ignored
+                    return false
                 }
                 toggleHidden(item)
-                return .handled
+                return true
             }
-            .background(KeepsTheKeyLoopWhole(rows: rows))
+            .background(KeepsTheKeyLoopWhole(rows: rows, keyboard: keyboard))
             .accessibilityLabel(Text("Sidebar Visibility"))
             .accessibilityIdentifier("sidebarVisibilityTable")
         }

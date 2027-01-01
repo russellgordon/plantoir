@@ -1207,9 +1207,10 @@ a control in its rows needs the same line and a walk. **Space** ticks the chosen
 row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
 on the row's box or its repair button Space is that control's own.
 **Sizes:** the columns fit the smallest window with the widest sidebar, and the
-problem's own column has any more room. Kind, then Page, opens as wide
-as its words where the room allows (`columnWidths`), and words that do not fit
-go on to another line, so neither is cut with dots. First found is as wide as the
+problem's own column has most of any more room (`columnWidths`). Nothing is cut
+with dots: words that do not fit go on to another line, Kind is never narrower
+than its longest word, and the repair button goes under the problem's words
+where there is no room beside them. First found is as wide as the
 longest date of a year, because a date cut short says nothing. The two panes
 take 130 and 180 points at least, but never more than the tab has
 (`leastHeights`): fixed minimums pushed the tab bar out of sight in a short
