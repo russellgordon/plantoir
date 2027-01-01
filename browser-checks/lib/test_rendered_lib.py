@@ -215,8 +215,37 @@ class ThisDeploysFiles(unittest.TestCase):
 
     def test_every_file_the_site_was_asked_for_is_judged_on_a_deployed_site(self):
         checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
-        self.assertIn('if (request.method() === "GET") askedOfTheSite.add(request.url())', checks)
+        self.assertIn('if (request.method() === "GET" && !askedOfTheSite.has(withoutFragment(request.url()))) askedOfTheSite.set(withoutFragment(request.url()), false)', checks)
+        self.assertIn("if (response.ok() && askedOfTheSite.has(withoutFragment(response.url()))) askedOfTheSite.set(withoutFragment(response.url()), true)", checks)
         self.assertIn("  if (options.base) {\n    const outcome = toOutcome(\"this deploy's files\", saidOfThisDeploy(await judgeThisDeploy(askedOfTheSite, new URL(base).origin)))\n    say(", checks)
+
+    def test_the_checks_own_context_writes_down_what_was_asked_and_given(self):
+        # The real openContext, cut from the check, in a stand-in context: no
+        # browser, but every name it uses must be there.
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        begin = checks.index("const askedOfTheSite = new Map()")
+        cut = checks[begin:checks.index("\nfunction watchPage(", begin)]
+        script = """
+const ROWS = { thirdPartyHostsToday: { hosts: [] }, rows: [] }, PAGE_WATCH = "", MEDIA = /[.]mp3$/
+""" + cut + """
+const heard = {}
+let router
+const context = { exposeBinding: async () => {}, addInitScript: async () => {}, on: (name, hear) => { heard[name] = hear }, route: async (_, take) => { router = take } }
+await openContext({ newContext: async () => context }, "webkit", "https://a.example", "Python")
+const ask = async (url, ok) => {
+  const request = { url: () => url, method: () => "GET", isNavigationRequest: () => false, resourceType: () => "script" }
+  await router({ request: () => request, continue: async () => {}, abort: async () => {} })
+  if (ok !== null) heard.response({ ok: () => ok, url: () => url })
+}
+await ask("https://a.example/given.js#x", true)
+await ask("https://a.example/given.js", false)
+await ask("https://a.example/refused.js", false)
+await ask("https://a.example/worker.js", null)
+console.log(JSON.stringify(Object.fromEntries(askedOfTheSite)))
+"""
+        ran = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(json.loads(ran.stdout), {"https://a.example/given.js": True, "https://a.example/refused.js": False, "https://a.example/worker.js": False})
 
 
 class ModelRowsLookAgain(unittest.TestCase):

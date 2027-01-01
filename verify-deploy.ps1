@@ -337,8 +337,10 @@ function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
 }
 
 # The twin of verify-deploy.sh's past_saved_copies: the same address with a
-# question never asked before, which no host can answer from a saved copy
-# (#597). Cloudflare may answer a site's main address from a copy it saved up
+# question never asked before (#597). Cloudflare saves a copy by its whole
+# address, question included, so there this deploy itself must answer; Netlify
+# may leave the question out of account, but drops its saved copies at every
+# deploy. Cloudflare may answer a site's main address from a copy it saved up
 # to a week before: on 2026-12-31 a deploy sent without a file passed there.
 function Get-AddressPastSavedCopies([string]$Url) {
     $join = if ($Url.Contains('?')) { '&' } else { '?' }

@@ -281,7 +281,10 @@ const PAGE_WATCH = `(() => {
 // Every file the site itself was asked for in this run, whole addresses, by
 // every frame and worker: on a deployed site each is asked for again past any
 // saved copy, so a file this deploy lacks cannot pass (lib/this_deploy.mjs).
-const askedOfTheSite = new Set()
+// An address maps to whether a browser was given it (answered 2xx), so one that
+// has vanished from the saved copies since is still known to be missing.
+const askedOfTheSite = new Map()
+const withoutFragment = (address) => address.split("#")[0]
 
 // A fresh context for one page in one engine, with everything the common rows
 // judge recorded from its first request on. `pageName` decides which frames
@@ -331,6 +334,11 @@ async function openContext(browser, engine, origin, pageName) {
     }
     return false
   }
+  // WebKit hands a worker's answers to no listener, so what a worker was given
+  // stays "asked for" alone there.
+  context.on("response", (response) => {
+    if (response.ok() && askedOfTheSite.has(withoutFragment(response.url()))) askedOfTheSite.set(withoutFragment(response.url()), true)
+  })
   await context.route("**/*", async (route) => {
     const request = route.request()
     let url
@@ -378,7 +386,7 @@ async function openContext(browser, engine, origin, pageName) {
       // What the site itself was asked for, in order (the phet row: nothing
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
-      if (request.method() === "GET") askedOfTheSite.add(request.url())
+      if (request.method() === "GET" && !askedOfTheSite.has(withoutFragment(request.url()))) askedOfTheSite.set(withoutFragment(request.url()), false)
       return route.continue()
     }
     const fromEmbed = embedOf(request, url)
@@ -1232,7 +1240,7 @@ ROW_CHECKS.circuit = async ({ page, context, record }) => {
   if (licenceLinks.length !== 3) return { fail: `the link to the simulator's licence and source is under ${licenceLinks.length} of 3 circuits` }
   for (const address of new Set(licenceLinks)) {
     if (new URL(address).origin !== new URL(page.url()).origin) return { fail: `the link to the simulator's licence and source leaves the site: ${address}` }
-    askedOfTheSite.add(address)
+    askedOfTheSite.set(address, true)
     const answer = await context.request.get(address, { failOnStatusCode: false, timeout: 30000 })
     if (answer.status() !== 200) return { fail: `the link to the simulator's licence and source answered ${answer.status()}: ${address}` }
     if (!(await answer.text()).includes(CIRCUIT_LICENCE_TITLE)) return { fail: `the link to the simulator's licence and source answered 200 with another page: ${address}` }
@@ -2082,7 +2090,6 @@ ROW_CHECKS.embeds = async ({ page, record }) => {
   // short-form player of the same video that never asked for its own).
   // The last response in a chain wins, so a redirect's 3xx is replaced by
   // the document it led to.
-  const withoutFragment = (address) => address.split("#")[0]
   const answered = new Map()
   page.on("response", (response) => {
     let request = response.request()
@@ -2124,7 +2131,7 @@ ROW_CHECKS.embeds = async ({ page, record }) => {
 ROW_CHECKS.pdf = async ({ page, context }) => {
   const href = await page.evaluate(() => { const link = Array.from(document.querySelectorAll("article a")).find((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") ?? "")); return link ? link.href : null })
   if (!href) return { fail: "the handout has no link to a PDF" }
-  askedOfTheSite.add(href)
+  askedOfTheSite.set(href, true)
   const answer = await context.request.get(href, { failOnStatusCode: false, timeout: 30000 })
   const type = answer.headers()["content-type"] ?? ""
   if (answer.status() !== 200) return { fail: `the PDF link answered ${answer.status()}` }

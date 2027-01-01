@@ -347,8 +347,10 @@ last_header_block() {
   awk 'BEGIN{RS=""} {last=$0} END{print last}'
 }
 
-# The same address with a question never asked before, which no host can answer
-# from a saved copy (#597). Cloudflare may answer a site's main address from a
+# The same address with a question never asked before (#597). Cloudflare saves a
+# copy by its whole address, question included, so there this deploy itself must
+# answer; Netlify may leave the question out of account, but drops its saved
+# copies at every deploy. Cloudflare may answer a site's main address from a
 # copy it saved up to a week before: on 2026-12-31 a deploy sent without a file
 # passed every check there. So whatever answers 200 is asked for once more this
 # way, and a file this deploy lacks fails. The plain address is still judged
@@ -1770,6 +1772,14 @@ READ
   # The checker's own judgement of the hosts a site still asks, with no
   # browser: an expected failure is never a pass, and one that stopped is a
   # failure that says to shorten the list.
+  local lib_test
+  for lib_test in test_this_deploy.mjs test_kept_drawing.mjs test_must_red.mjs; do
+    if node "$SCRIPT_REPO/browser-checks/lib/$lib_test" >"$ST_DIR/$lib_test.txt" 2>&1; then
+      ok "browser-checks/lib/$lib_test: $(grep -c '^OK: ' "$ST_DIR/$lib_test.txt") cases"
+    else
+      no "browser-checks/lib/$lib_test: $(grep -v '^OK: ' "$ST_DIR/$lib_test.txt" | head -3)"
+    fi
+  done
   if node "$SCRIPT_REPO/browser-checks/lib/test_expected_failures.mjs" >"$ST_DIR/expected.txt" 2>&1; then
     ok "the own-host row's expected failures: $(grep -c '^OK: ' "$ST_DIR/expected.txt") cases, a listed host expected and never allowed on a deployed site, one no page asks reported (browser-checks/lib/test_expected_failures.mjs)"
   else

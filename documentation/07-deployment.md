@@ -3678,10 +3678,16 @@ section "Rendered in Chrome and in Safari's engine, on every host":
   0 FAIL, `cf-cache-status: HIT`), while the same address with a question added
   answered 404. So every check still opens the main address, which is what a
   student opens, and whatever answers 200 there is asked for once more with a
-  question never asked before (`?plantoir-check=<new every time>`), which no
-  saved copy can answer. In the browsers' check that is one row, `this deploy's
+  question never asked before (`?plantoir-check=<new every time>`). Cloudflare
+  saves a copy by its whole address, question included, so the deploy itself
+  must answer. Netlify may leave the question out of account, but drops its
+  saved copies at every deploy, so there the plain address already shows the
+  new one. In the browsers' check that is one row, `this deploy's
   files`, over every file the pages were given in both engines
-  (`browser-checks/lib/this_deploy.mjs`); in the legs it is `fetch_headers`,
+  (`browser-checks/lib/this_deploy.mjs`): a file a browser was given and the
+  deploy lacks fails even when the saved copy has gone since, and a host that
+  twice gives no answer, a 429 or a 5xx fails as "could not be judged", never
+  as missing; in the legs it is `fetch_headers`,
   `Get-CheckedResponse` and the page-links program. It looks for files that are
   MISSING, not for an older text of a file that is there. Rejected: judging at
   the deployment's own `<hash>.<project>.pages.dev` (on a first publish it
