@@ -57,15 +57,19 @@ nonisolated struct AssistToolDefinition: Sendable, Equatable {
     ///   why nothing noticed; the contract generator knew (it asked the
     ///   surface rather than trusting the name) and silently left the pair out
     ///   of `tools.planTwins`.
+    /// - `roll_over_section` → `plan_re_date_classes` (#1244): its description
+    ///   sends an assistant there for the dates, with the same timetable, and
+    ///   the plan is `re_date_classes`' too.
     ///
     /// Explicit rather than derived for the reason the second entry proves:
     /// a derivation cannot be wrong about a name it never sees, and this map
     /// can be READ. `AssistPlanModeTests` walks every write on the full
-    /// surface against it, so a third irregular twin added without an entry
+    /// surface against it, so another irregular twin added without an entry
     /// here fails there by name.
     static let irregularPlanTwins: [String: String] = [
         "schedule_deploy": "plan_scheduled_deploy",
         "add_curriculum_mentions": "plan_curriculum_mentions",
+        "roll_over_section": "plan_re_date_classes",
     ]
 
     // MARK: - Computed properties
@@ -83,7 +87,7 @@ nonisolated struct AssistToolDefinition: Sendable, Equatable {
     /// - `cancel_scheduled_deploy` calls off an alarm, and re-setting it is
     ///   the whole remedy.
     ///
-    /// Two irregular pairs, listed in `irregularPlanTwins` so callers never
+    /// The irregular pairs are listed in `irregularPlanTwins` so callers never
     /// encode them.
     var planTwinName: String? {
         if readOnly {

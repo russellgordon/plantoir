@@ -247,9 +247,11 @@ final class AssistPlanModeTests: XCTestCase {
     /// The other direction: every `plan_` tool that exists is the twin of
     /// exactly one write. A twin nobody's name reaches is a plan the gate can
     /// never show — which is what `plan_curriculum_mentions` was until #327.
+    /// `roll_over_section` is left out: it is shown with `re_date_classes`'
+    /// plan (#1244), so that one is two writes'.
     func testEveryPlanToolIsSomeWritesTwin() {
         var twinOf: [String: [String]] = [:]
-        for tool in AssistToolRunner.mcpTools where !tool.readOnly {
+        for tool in AssistToolRunner.mcpTools where !tool.readOnly && tool.name != "roll_over_section" {
             if let twin = tool.planTwinName {
                 twinOf[twin, default: []].append(tool.name)
             }
@@ -266,11 +268,12 @@ final class AssistPlanModeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(planTools, 10)
     }
 
-    /// The two irregular pairs, pinned so nobody "tidies" them.
+    /// The irregular pairs, pinned so nobody "tidies" them.
     func testTheIrregularTwinsArePinned() {
         XCTAssertEqual(AssistToolDefinition.irregularPlanTwins, [
             "schedule_deploy": "plan_scheduled_deploy",
             "add_curriculum_mentions": "plan_curriculum_mentions",
+            "roll_over_section": "plan_re_date_classes",
         ])
         var checked: Int = 0
         for tool in AssistToolRunner.mcpTools {
@@ -332,6 +335,8 @@ final class AssistPlanModeTests: XCTestCase {
             "plan_write_how_i_teach": ["text": "I teach by asking first."],
             // #96: the rich section has later classes to put into draft.
             "plan_prepare_for_start_of_year": [:],
+            // #1244: every class.
+            "plan_sync_page_dates": [:],
         ]
 
         var ranCount: Int = 0
