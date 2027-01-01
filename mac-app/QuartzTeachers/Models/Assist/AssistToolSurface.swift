@@ -1170,7 +1170,8 @@ extension AssistToolRunner {
 
     private static let materialsFolderHelp: AssistSchemaProperty = AssistSchemaProperty(
         kind: .string,
-        description: "The whole path of the folder on the teacher's computer that the file is in."
+        description: "The folder the file is in, outside every course: the course's folder for materials, by its name "
+                   + "when it is in the working folder, or by its whole path."
     )
 
     private static let typesetPDFTool: AssistToolDefinition = AssistToolDefinition(
@@ -1179,7 +1180,8 @@ extension AssistToolRunner {
                    + "For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. "
                    + "Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for "
                    + "the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto "
-                   + "Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says "
+                   + "Sans JP and Noto Sans KR. The folder must be outside every course. A file the .tex file reads "
+                   + "must be in the same folder or a folder inside it. Says "
                    + "how many pages it made, and what Tectonic warned about or stopped at. The first time can take "
                    + "several minutes.",
         parameters: [

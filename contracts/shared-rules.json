@@ -21034,7 +21034,7 @@
         },
         {
           "tool": "typeset_pdf",
-          "why": "It writes a PDF in the teacher's folder for materials, which is no course's, and names no course (#1254)."
+          "why": "It names no course, and writes a PDF in the folder for materials, which is no course's. A folder and file that come to a place inside a course, this one or any other, are refused by the tool itself (assist-cases.json -> outsideAssistantTools.materials.says.insideACourse, #1254)."
         }
       ],
       "aToolThatNamesNoCourse": "Two write tools declare no course argument at all. typeset_pdf touches no course, so it is among the exemptions above. The other is undo_last_change, which takes back whatever this conversation last did. It is gated by the course the PENDING CHANGE belongs to, read from the conversation's own history, rather than by an argument no client sends. A test asserts these are the ONLY non-readOnly tools without a course parameter, so a third one has to be given the same treatment deliberately instead of slipping past a gate that reads an argument and gives up when it is empty.",

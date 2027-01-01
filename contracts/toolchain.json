@@ -301,17 +301,20 @@
     {
       "pin": "tectonic",
       "value": "0.17.0",
+      "dockerfileContains": "Tectonic 0.17.0",
       "sha256": {
         "aarch64": "b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8",
         "x86_64": "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7"
       },
       "bundleDigest": "6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c",
       "filesSha256": "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a",
+      "filesCopyUrls": [],
       "why": "#1254, rulings 362, 364 and 365: turns an assistant's .tex file into a PDF in the website builder, so nothing is installed on a teacher's Mac. The static (musl) build, the only one Tectonic makes for Linux on Apple silicon. Fetched by scripts/typesetting_files.py. `bundleDigest` is the bundle of typesetting files this version uses; `filesSha256` is one hash over every file of it that is carried (support/typesetting/warm/files.txt), because Tectonic checks none of them itself. Typesetting uses these and no network (--only-cached). REJECTED: the whole bundle (gigabytes); fetching what a page needs the first time (a download on a teacher's computer when the page is made)."
     },
     {
       "pin": "lineBreakRules",
       "value": "71.1",
+      "dockerfileContains": "ICU 71.1",
       "url": "https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-data-bin-l.zip",
       "sha256": "a55588cb4064202b2d840e66c6147d48940795e30d9da11c1a5fc068b8b9a993",
       "why": "#1254: that Tectonic leaves ICU's data out, and a page that lets a line of Chinese or Japanese break stops with 'failed to create linebreak iterator' (measured 2027-01-01 on the owner's own Chinese sets). Only the brkitr folder is kept, 3.3 MB of 30. The version is the one that Tectonic is built with (icudt71 in the program); a new Tectonic may need another."
@@ -320,6 +323,7 @@
       "pin": "pygments",
       "value": "2.21.1",
       "dockerfileContains": "Pygments==2.21.1",
+      "sha256": "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6",
       "why": "#1254, ruling 361: colours code, run by LaTeX's minted package from the page being typeset."
     },
     {
@@ -331,7 +335,8 @@
     },
     {
       "pin": "translationFonts",
-      "value": "Noto Sans, and Noto Sans CJK 2.004 by region",
+      "value": "2.004",
+      "dockerfileContains": "Noto Sans CJK 2.004",
       "files": {
         "NotoSans-Regular.ttf": {
           "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
@@ -373,6 +378,7 @@
           "sha256": "5a6ceb287ed2fc6cfc6213144ebea68cbd94b20fc9eb873d8486493bf02d9bda",
           "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/KR/NotoSansKR-Bold.otf"
         },
+        "OFL-NotoSans.txt": {"url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/0a1451a5c3f2aa196656118fa9ef1195a2186d7a/fonts/LICENSE", "sha256": "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8"},
         "OFL.txt": {
           "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
           "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE"

@@ -1763,10 +1763,10 @@ build_image_if_missing() {
   fi
   # The size is said only when there is no earlier website builder on this
   # Mac: a rebuild after an update reuses most of what the first one fetched
-  # (GitHub #312, measured at about 390 MB and 1.5 to 2.5 minutes here; #1254
-  # adds about 196 MB, what makes a PDF, and about two minutes).
+  # (measured for #1254 on 2027-01-01: 755 MB in all, and about four minutes
+  # on a busy M4 Pro; documentation/02).
   if [[ -z "$(docker images -q --filter 'reference=teaching-quartz:*' 2>/dev/null || true)" ]]; then
-    echo "🧱 Building your website builder — the first time downloads about 590 MB and takes a few minutes…"
+    echo "🧱 Building your website builder — the first time downloads about 750 MB and takes a few minutes…"
   else
     echo "🧱 Building your website builder — the first time takes a few minutes…"
   fi
@@ -1806,7 +1806,8 @@ give_back_the_ready_turn
 # ends, a running preview is never restarted, and no workspace is remade. It
 # has no network, and the folder read-only: a .tex file may run programs
 # (that is how minted colours code), and there these can reach nothing of
-# the teacher's. The PDF comes out on standard output and is put in place
+# the teacher's. Its memory and its programs are limited, so a page that
+# runs away takes nothing from a running preview. The PDF comes out on standard output and is put in place
 # HERE, whole, so a failure leaves the PDF that was there before.
 #
 # Every sentence is contracts/assist-cases.json -> outsideAssistantTools
@@ -1818,9 +1819,9 @@ say_about_materials() {
 
 the_file_is_not_there() {
   if [[ "$MATERIALS_WHAT" == "pdf" ]]; then
-    say_about_materials "There is no .tex file “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}."
+    say_about_materials "There is no .tex file “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}. Check the file’s name and the folder."
   else
-    say_about_materials "There is no PDF “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}."
+    say_about_materials "There is no PDF “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}. Check the file’s name and the folder."
   fi
 }
 
@@ -1833,6 +1834,7 @@ make_the_materials() {
   work="$(mktemp -d "${TMPDIR:-/tmp}/plantoir-materials.XXXXXX")"
   docker run --rm --network none \
     --mount "$(bind_mount_argument "$MATERIALS_FOLDER" /materials),readonly" \
+    --memory 2g --memory-swap 2g --pids-limit 256 \
     "$IMAGE" python3 -B /opt/scripts/typeset.py --shown-folder "$MATERIALS_FOLDER" -- \
     "$MATERIALS_WHAT" /materials "$MATERIALS_FILE" ${MATERIALS_PAGE:+"$MATERIALS_PAGE"} \
     >"$work/made" 2>"$work/said" </dev/null || outcome=$?
@@ -1844,7 +1846,7 @@ make_the_materials() {
   if [[ "$outcome" -eq 4 ]]; then
     case "$MATERIALS_FILE" in
       /*|../*|*/../*) the_file_is_not_there ;;
-      *.[tT][eE][xX]|*.[pP][dD][fF]) say_about_materials "Plantoir’s website builder cannot reach the folder ${MATERIALS_FOLDER}. The folder for materials has to be inside your home folder, and not on an external drive or in a shared location." ;;
+      *.[tT][eE][xX]|*.[pP][dD][fF]) say_about_materials "Plantoir’s website builder cannot reach the folder ${MATERIALS_FOLDER}. Use a folder inside the teacher’s home folder, such as one in Documents, and not one on an external drive or in a shared location." ;;
       *) the_file_is_not_there ;;
     esac
     rm -rf "$work"
@@ -1852,6 +1854,15 @@ make_the_materials() {
   fi
   if [[ "$outcome" -ne 0 ]]; then
     cat "$work/said"
+    # It ended without a word. 125 is Docker's own trouble, and nothing was
+    # started: the app has the sentence for a builder that is not there.
+    if [[ "$outcome" -ne 125 ]] && ! grep -q '^PLANTOIR_MATERIALS: ' "$work/said"; then
+      if [[ "$outcome" -eq 137 ]]; then
+        say_about_materials "“${MATERIALS_FILE}” could not be finished. It needed more memory than Plantoir gives one file, so it was stopped. Make the file simpler, or divide it into smaller files."
+      else
+        say_about_materials "“${MATERIALS_FILE}” could not be finished, and no reason was given. Try once more. If it happens again, make the file simpler."
+      fi
+    fi
     rm -rf "$work"
     return 1
   fi
@@ -1872,8 +1883,11 @@ make_the_materials() {
     pictures="${pictures%/}/plantoir-pages"
     made="$(basename "${MATERIALS_FILE%.*}")"
     place="$pictures/$made - page $MATERIALS_PAGE.png"
-    mkdir -p "$pictures"
-    mv -f "$work/made" "$place"
+    if ! { mkdir -p "$pictures" && mv -f "$work/made" "$place"; } 2>/dev/null; then
+      say_about_materials "The picture was made, but it could not be saved on this computer. Check that the disk is not full, then try again."
+      rm -rf "$work"
+      return 1
+    fi
     cat "$work/said"
     say_about_materials "The picture is at ${place}"
   fi

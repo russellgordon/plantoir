@@ -446,12 +446,16 @@ RUN cd /opt/vendor/music-engine \
 #     by SHA-256 (scripts/typesetting_files.py);
 #   - Tectonic's typesetting files, in a layer of their own: the pages in
 #     support/typesetting/warm say which, and their bytes are checked too.
+#     Tectonic's server is asked first, then Plantoir's own copy once there is
+#     one (FILES_COPY_ADDRESSES in typesetting_files.py).
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' poppler-utils)" ge 25.03.0-5+deb13u4 \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
- && pip install --no-cache-dir Pygments==2.21.1
+ && echo "Pygments==2.21.1 --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6" > /tmp/pygments.txt \
+ && pip install --no-cache-dir --require-hashes -r /tmp/pygments.txt && rm /tmp/pygments.txt
 COPY scripts/typesetting_files.py scripts/https_trust.py /tmp/typesetting/
-RUN python3 /tmp/typesetting/typesetting_files.py programs /opt/vendor/typesetting
+RUN test "$(python3 /tmp/typesetting/typesetting_files.py versions)" = "Tectonic 0.17.0, ICU 71.1, Noto Sans CJK 2.004" \
+ && python3 /tmp/typesetting/typesetting_files.py programs /opt/vendor/typesetting
 COPY support/typesetting/warm /tmp/typesetting/warm
 RUN python3 /tmp/typesetting/typesetting_files.py files /opt/vendor/typesetting /tmp/typesetting/warm \
  && rm -rf /tmp/typesetting

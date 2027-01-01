@@ -54,13 +54,13 @@ Four things that cost a day each if you do not know them:
   13 of the 23 tools that exist (`AssistToolRunner.localTools`; #610's
   `open_in_obsidian` is hidden from it because the routing measurement
   regressed, and the window reaches it through fixed phrasings instead); an MCP client
-  is shown 44 (`.mcpTools`, the 23 plus twenty-one, among them six that ask for
+  is shown 46 (`.mcpTools`, the 23 plus twenty-three, among them six that ask for
   judgement about meaning — the three curriculum tools and #209's three for the
   How I Teach page — and #1243's `read_guide`, which hands over a guide's text — and #1254's `typeset_pdf` and
   `picture_of_pdf_page`). The local 13's full digest is pinned
   (`scripts/test_tool_surface_digest.py`, made by `research/ai-assist/toolhash.py`). More choices is the classic way a router degrades, and
   that is true of the MCP list as well as the local one. **Windows'
-  `plantoir-mcp.exe` serves the same 44** (#1244): `assist-cases.json` →
+  `plantoir-mcp.exe` serves the same list** (#1244): `assist-cases.json` →
   `outsideAssistantTools.names` is the one list, and a test on each platform
   compares it with the tools really served. See
   `documentation/10-local-ai-assistant.md` → "The two MCP surfaces are not the

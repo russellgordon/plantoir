@@ -81,6 +81,81 @@ final class AssistMaterialsTests: XCTestCase {
         XCTAssertEqual(said, "Made it.")
     }
 
+    // MARK: - Which folder
+
+    /// #1257 records the folder for materials as a name when it is in the
+    /// working folder.
+    func testAFolderGivenAsANameIsTheOneInTheWorkingFolder() async throws {
+        let work: RecordingMaterialsWork = RecordingMaterialsWork()
+        let made = try makeRunner(work)
+        _ = try await ask(made.runner, "typeset_pdf", ["folder": "ICS3U Materials", "file": "Set 1.tex"])
+        _ = try await ask(
+            made.runner, "picture_of_pdf_page", ["folder": "ICS3U Materials/Unit 1", "file": "Set 1.pdf", "page": 1]
+        )
+        XCTAssertEqual(work.asked.count, 2)
+        let inside: String = made.folder.standardizedFileURL.path + "/ICS3U Materials"
+        XCTAssertEqual(work.asked.first, ["--typeset-pdf", inside, "Set 1.tex"])
+        XCTAssertEqual(work.asked.last, ["--picture-of-page", inside + "/Unit 1", "Set 1.pdf", "1"])
+    }
+
+    /// It names no course, so no gate on a course holds it back; the place it
+    /// would write in is what it is refused for.
+    func testAPDFIsNeverMadeInsideACourse() async throws {
+        let work: RecordingMaterialsWork = RecordingMaterialsWork()
+        let made = try makeRunner(work)
+        let courses: String = made.folder.path + "/courses"
+        let words: String = try AssistMaterialsTests.sentence("insideACourse")
+        let places: [(folder: String, file: String)] = [
+            (courses + "/ICS3U/Media", "Set 1.tex"),
+            (courses, "Set 1.tex"),
+            (made.folder.path, "courses/ICS3U/Set 1.tex"),
+            ("courses/ICS3U", "Set 1.tex"),
+            ("Courses/ics3u", "Set 1.tex"),
+            (".", "courses/ICS3U/Set 1.tex"),
+            ("ICS3U Materials", "../courses/ICS3U/Set 1.tex"),
+            (made.folder.path + "/ICS3U Materials/../courses/ICS3U", "Set 1.tex"),
+        ]
+        for place in places {
+            let said: String = try await ask(
+                made.runner, "typeset_pdf", ["folder": place.folder, "file": place.file]
+            )
+            XCTAssertEqual(said, words.replacingOccurrences(of: "{folder}", with: place.folder), place.file)
+        }
+        XCTAssertEqual(work.asked, [], "the launcher was asked")
+
+        // A picture changes nothing in the folder, so a handout that is in a
+        // course can still be looked at.
+        _ = try await ask(
+            made.runner, "picture_of_pdf_page", ["folder": courses + "/ICS3U/Media", "file": "Set 1.pdf", "page": 1]
+        )
+        XCTAssertEqual(work.asked.count, 1)
+    }
+
+    /// Another working folder's course is a course too.
+    func testAPDFIsNeverMadeInsideACourseOfAnotherWorkingFolder() async throws {
+        let work: RecordingMaterialsWork = RecordingMaterialsWork()
+        let made = try makeRunner(work)
+        let other = try AssistFixture.makeRunner(surface: .mcp)
+        let folder: String = other.course.directoryURL.path + "/Media"
+        let said: String = try await ask(made.runner, "typeset_pdf", ["folder": folder, "file": "Set 1.tex"])
+        XCTAssertEqual(
+            said, try AssistMaterialsTests.sentence("insideACourse").replacingOccurrences(of: "{folder}", with: folder)
+        )
+        XCTAssertEqual(work.asked, [])
+    }
+
+    /// A .tex file may run programs, and they can read all of the folder.
+    func testTheWholeHomeFolderIsNotHandedOver() async throws {
+        let work: RecordingMaterialsWork = RecordingMaterialsWork()
+        let made = try makeRunner(work)
+        let words: String = try AssistMaterialsTests.sentence("folderHoldsTooMuch")
+        for folder in ["~", "/", "/Users"] {
+            let said: String = try await ask(made.runner, "typeset_pdf", ["folder": folder, "file": "Set 1.tex"])
+            XCTAssertEqual(said, words.replacingOccurrences(of: "{folder}", with: folder))
+        }
+        XCTAssertEqual(work.asked, [])
+    }
+
     // MARK: - What the assistant is told
 
     /// Only the launcher's lines for the assistant, in order, and none of the
@@ -126,6 +201,11 @@ final class AssistMaterialsTests: XCTestCase {
             function: AssistToolCall.Function(name: tool, arguments: String(decoding: encoded, as: UTF8.self))
         )
         return await runner.run(call: call).detail
+    }
+
+    private static func sentence(_ name: String) throws -> String {
+        let says: [String: String] = try XCTUnwrap(try AssistMaterialsTests.rule()["says"] as? [String: String])
+        return try XCTUnwrap(says[name])
     }
 
     private static func rule() throws -> [String: Any] {

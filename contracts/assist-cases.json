@@ -4127,10 +4127,10 @@
       }
     },
     "materials" : {
-      "note" : "typeset_pdf and picture_of_pdf_page (#1254, rulings 361 to 366): a .tex file in the course's folder for materials made into a PDF beside it, and one page of a PDF made into a picture the assistant can look at, with what Plantoir carries (Tectonic and its typesetting files, Pygments, Poppler, Noto Sans) and nothing installed on the teacher's computer. On a Mac they run in the website builder, started as a preview starts it: setup.sh's MATERIALS BLOCK makes a container of its own for the one file, with no network and the folder read-only, so a running preview is never restarted. On a PC the like place is Plantoir's own runtime folder; scripts/typeset.py is the same program. No page of a website changes and nothing is backed up or undone. `folder` is the whole path; `file` is the name in it, or a path inside it.",
+      "note" : "typeset_pdf and picture_of_pdf_page (#1254, rulings 361 to 366): a .tex file in the course's folder for materials made into a PDF beside it, and one page of a PDF made into a picture the assistant can look at, with what Plantoir carries (Tectonic and its typesetting files, Pygments, Poppler, Noto Sans) and nothing installed on the teacher's computer. On a Mac they run in the website builder, started as a preview starts it: setup.sh's MATERIALS BLOCK makes a container of its own for the one file, with no network and the folder read-only, so a running preview is never restarted. On a PC the like place is Plantoir's own runtime folder; scripts/typeset.py is the same program. No page of a website changes and nothing is backed up or undone. `folder` is a name inside the working folder (as #1257 records it) or a whole path; `file` is the name in it, or a path inside it. typeset_pdf writes, so the app refuses a folder and file that come to a place inside a course, a course kept for reference included, and a folder that holds the whole home folder.",
       "ranBy" : "scripts/typeset.py",
       "saidAfter" : "PLANTOIR_MATERIALS: ",
-      "saysNote" : "Read by the assistant. scripts/typeset.py says its own from here; setup.sh says noSuchTexFile, noSuchPdf, folderNotReachable, couldNotSave and pictureAt, held to these by scripts/test_typeset.py; the app says builderNotReady when the launcher ended and said nothing.",
+      "saysNote" : "Read by the assistant. scripts/typeset.py says its own from here; setup.sh says noSuchTexFile, noSuchPdf, folderNotReachable, couldNotSave, couldNotSavePicture, couldNotFinish, neededTooMuchMemory and pictureAt, held to these by scripts/test_typeset.py; the app says insideACourse and folderHoldsTooMuch before the launcher is asked, and builderNotReady when the launcher ended and said nothing.",
       "says" : {
         "made" : "Made “{pdf}” in {folder}. It has {pages} pages.",
         "madeOnePage" : "Made “{pdf}” in {folder}. It has 1 page.",
@@ -4138,15 +4138,21 @@
         "warningLine" : "- {warning}",
         "texError" : "“{file}” was not made into a PDF. Tectonic stopped at: {line}",
         "tookTooLong" : "“{file}” was not made into a PDF. It was still not finished after {minutes} minutes, so it was stopped. Look for something in the file that repeats without end.",
-        "noSuchTexFile" : "There is no .tex file “{file}” in {folder}.",
-        "noSuchPdf" : "There is no PDF “{file}” in {folder}.",
-        "notReadAsAPdf" : "“{file}” could not be read as a PDF. Make it again from its .tex file.",
+        "noSuchTexFile" : "There is no .tex file “{file}” in {folder}. Check the file’s name and the folder.",
+        "noSuchPdf" : "There is no PDF “{file}” in {folder}. Check the file’s name and the folder.",
+        "notReadAsAPdf" : "“{file}” could not be read as a PDF. If it was made from a .tex file, make it again.",
         "noSuchPage" : "“{file}” has {pages} pages, so there is no page {page}. Ask for a page from 1 to {pages}.",
         "noSuchPageOfOne" : "“{file}” has 1 page, so there is no page {page}. Ask for page 1.",
         "pageOf" : "This is page {page} of {pages} of “{file}”.",
         "pictureAt" : "The picture is at {picture}",
-        "folderNotReachable" : "Plantoir’s website builder cannot reach the folder {folder}. The folder for materials has to be inside your home folder, and not on an external drive or in a shared location.",
+        "folderNotReachable" : "Plantoir’s website builder cannot reach the folder {folder}. Use a folder inside the teacher’s home folder, such as one in Documents, and not one on an external drive or in a shared location.",
         "couldNotSave" : "The PDF was made, but it could not be saved in {folder}. Check that the folder can be changed, then try again.",
+        "couldNotSavePicture" : "The picture was made, but it could not be saved on this computer. Check that the disk is not full, then try again.",
+        "couldNotFinish" : "“{file}” could not be finished, and no reason was given. Try once more. If it happens again, make the file simpler.",
+        "neededTooMuchMemory" : "“{file}” could not be finished. It needed more memory than Plantoir gives one file, so it was stopped. Make the file simpler, or divide it into smaller files.",
+        "noPictureOfPage" : "No picture could be made of page {page} of “{file}”. Try once more. If it happens again and the PDF was made from a .tex file, make the PDF again.",
+        "insideACourse" : "“{folder}” is inside a course. Handouts and vocabulary sets are kept outside the courses. Use the course’s folder for materials.",
+        "folderHoldsTooMuch" : "“{folder}” holds the teacher’s whole home folder, and a .tex file can read everything in the folder it is given. Use the course’s folder for materials.",
         "builderNotReady" : "Nothing was made, because Plantoir’s website builder could not be started on this computer. Ask the teacher to preview a section in Plantoir, which says what is wrong, then try again."
       }
     },
@@ -6235,7 +6241,7 @@
       "roll_over_section" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with website \"new\", and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
       "schedule_deploy" : "TEACHERS SAY: \"deploy tomorrow's class at 6:30 AM\", \"put it live before school\", \"send it out at 7am\", \"schedule the deploy for Monday morning\". Ask this computer to deploy a section at a set time.",
       "sync_page_dates" : "Set the date of the pages a class links to, to match that class. The course is backed up first, automatically. Only call this after plan_sync_page_dates and after the teacher has agreed. This changes dates only — nothing is published, and no page's visibility changes.",
-      "typeset_pdf" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
+      "typeset_pdf" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. The folder must be outside every course. A file the .tex file reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
       "undo_last_change" : "TEACHERS SAY: \"undo that\", \"put it back\", \"that was wrong, revert it\", \"never mind, undo\". Take back the most recent change this conversation made — the fix for publishing the wrong class in a hurry.",
       "unpublish_pages" : "TEACHERS SAY: \"take Unit 4, Day 5 back down\", \"students shouldn't see it yet\", \"hide that page\", \"I posted it by mistake\", \"make it a draft again\", \"pull that lesson\", \"un-publish it\". Unpublish pages, so students no longer see them, along with any page ONLY they link to; a page another class still links to stays put, and the result says which stayed and why.",
       "write_how_i_teach" : "Save the teacher's How I Teach page for a course, once they have read the whole text and agreed. Call plan_write_how_i_teach FIRST. The course is backed up first, and the page is never put on the website."
@@ -8145,7 +8151,7 @@
       },
       {
         "function" : {
-          "description" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
+          "description" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. The folder must be outside every course. A file the .tex file reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
           "name" : "typeset_pdf",
           "parameters" : {
             "properties" : {
@@ -8154,7 +8160,7 @@
                 "type" : "string"
               },
               "folder" : {
-                "description" : "The whole path of the folder on the teacher's computer that the file is in.",
+                "description" : "The folder the file is in, outside every course: the course's folder for materials, by its name when it is in the working folder, or by its whole path.",
                 "type" : "string"
               }
             },
@@ -8178,7 +8184,7 @@
                 "type" : "string"
               },
               "folder" : {
-                "description" : "The whole path of the folder on the teacher's computer that the file is in.",
+                "description" : "The folder the file is in, outside every course: the course's folder for materials, by its name when it is in the working folder, or by its whole path.",
                 "type" : "string"
               },
               "page" : {

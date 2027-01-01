@@ -50,19 +50,27 @@ class ProgramTests(unittest.TestCase):
         self.pages = "Pages:           3\n"
         self.tectonic_says = ""
         self.tectonic_ends = 0
+        self.stuck = ""
+        self.picture_fails = False
 
     def stand_in(self, command, **settings):
         self.commands.append((command, settings))
         program = Path(command[0]).name
         if program == "tectonic":
             if self.tectonic_ends is None:
+                self.assertIn("timeout", settings, "it would be waited for without end")
                 raise subprocess.TimeoutExpired(command, settings["timeout"])
             if self.tectonic_ends == 0:
                 out = Path(command[command.index("--outdir") + 1])
                 (out / "texput.pdf").write_bytes(b"THE PDF")
             return SimpleNamespace(returncode=self.tectonic_ends, stdout=self.tectonic_says.encode("utf-8"))
+        self.assertIn("timeout", settings, f"{program} would be waited for without end")
+        if program == self.stuck:
+            raise subprocess.TimeoutExpired(command, settings["timeout"])
         if program == "pdfinfo":
             return SimpleNamespace(returncode=0 if self.pages else 1, stdout=self.pages)
+        if self.picture_fails:
+            raise subprocess.CalledProcessError(1, command)
         Path(command[-1] + ".png").write_bytes(b"THE PICTURE")
         return SimpleNamespace(returncode=0, stdout="")
 
@@ -129,6 +137,23 @@ class ProgramTests(unittest.TestCase):
         self.tectonic_ends = None
         code, _, said = self.run_it("pdf", str(self.folder), "Unit 1/Warm Up.tex")
         self.assertEqual((code, said), (1, [SAYS["tookTooLong"].format(file="Unit 1/Warm Up.tex", minutes=5)]))
+
+    def test_one_stopped_for_its_memory_and_one_that_says_nothing(self):
+        for ends, key in ((-9, "neededTooMuchMemory"), (1, "couldNotFinish")):
+            self.tectonic_ends = ends
+            code, out, said = self.run_it("pdf", str(self.folder), "Unit 1/Warm Up.tex")
+            self.assertEqual((code, out, said), (1, b"", [SAYS[key].format(file="Unit 1/Warm Up.tex")]))
+
+    def test_a_picture_that_cannot_be_made_is_said(self):
+        words = [SAYS["noPictureOfPage"].format(file="Set.pdf", page=2)]
+        self.picture_fails = True
+        self.assertEqual(self.run_it("picture", str(self.folder), "Set.pdf", "2"), (1, b"", words))
+        self.picture_fails = False
+        self.stuck = "pdftoppm"
+        self.assertEqual(self.run_it("picture", str(self.folder), "Set.pdf", "2"), (1, b"", words))
+        self.stuck = "pdfinfo"
+        self.assertEqual(self.run_it("picture", str(self.folder), "Set.pdf", "2"),
+                         (1, b"", [SAYS["notReadAsAPdf"].format(file="Set.pdf")]))
 
     def test_only_a_file_of_the_right_kind_inside_the_folder(self):
         for name in ("Missing.tex", "../outside.tex", str(self.folder.parent / "outside.tex"), "Set.pdf", ""):
@@ -224,6 +249,28 @@ class LauncherTests(unittest.TestCase):
         quoted = str(self.folder).replace('"', '""')
         self.assertEqual(asked[5], f'type=bind,"source={quoted}","target=/materials",readonly')
         self.assertEqual(asked[asked.index("--") + 1:], ["pdf", "/materials", "Set 1.tex"])
+
+    def test_one_file_takes_nothing_from_a_running_preview(self):
+        self.typeset('  printf "THE NEW PDF"')
+        asked = (self.home / "asked").read_text(encoding="utf-8").splitlines()
+        for limit in ("--memory", "--memory-swap", "--pids-limit"):
+            self.assertIn(limit, asked)
+            self.assertLess(asked.index(limit), asked.index("teaching-quartz:src-test"))
+
+    def test_an_end_with_no_reason_is_said_as_that(self):
+        """And never as a builder that is not there, which it is."""
+        for ends, key in ((1, "couldNotFinish"), (137, "neededTooMuchMemory")):
+            code, said, left = self.typeset(f"  return {ends}")
+            self.assertEqual((code, said, left), (1, [SAYS[key].format(file="Set 1.tex")], []))
+        self.assertEqual((self.folder / "Set 1.pdf").read_bytes(), b"THE OLD PDF")
+
+    def test_a_picture_that_could_not_be_saved_is_not_announced(self):
+        (self.temporary / "plantoir-pages").write_text("in the way", encoding="utf-8")
+        code, said, _ = self.launch(
+            "--picture-of-page", str(self.folder), "Set 1.pdf", "2",
+            docker='  printf "ONE"; echo "PLANTOIR_MATERIALS: page" >&2',
+        )
+        self.assertEqual((code, said), (1, [SAYS["couldNotSavePicture"]]))
 
     def test_a_failure_leaves_the_pdf_that_was_there(self):
         code, said, left = self.typeset('  printf "HALF"; echo "PLANTOIR_MATERIALS: Tectonic stopped" >&2; return 1')

@@ -569,7 +569,8 @@ final class AssistToolRunner {
     /// * `cancel_scheduled_deploy` — **gate by direction.** This is the act
     ///   that STOPS a deploy, and refusing it would strand an alarm set before
     ///   the course was marked, with no way to turn it off from the app.
-    /// * `typeset_pdf` — it writes outside every course, and names none. Judged
+    /// * `typeset_pdf` — it writes outside every course and refuses a place
+    ///   inside one (`AssistMaterials.reasonNotToWrite`), and names none. Judged
     ///   like `undo_last_change`, by the last change made, it would be refused
     ///   for a course it never touches (#1254).
     static let toolsAllowedOnAReferenceCourse: Set<String> = [
@@ -8585,25 +8586,34 @@ final class AssistToolRunner {
 
     /// `typeset_pdf`: a `.tex` file in the folder for materials, made into a PDF.
     private func typesetPDF(_ arguments: [String: Any]) async -> AssistToolOutcome {
-        return await madeInTheBuilder(AssistMaterials.pdfArguments(
-            folder: text("folder", in: arguments), file: text("file", in: arguments)
-        ))
+        let folder: String = text("folder", in: arguments)
+        let file: String = text("file", in: arguments)
+        if let workspaceURL = workspace.workspaceURL,
+           let reason = AssistMaterials.reasonNotToWrite(folder: folder, file: file, in: workspaceURL) {
+            return AssistToolOutcome.couldNotRead(reason)
+        }
+        return await madeInTheBuilder { workspaceURL in
+            return AssistMaterials.pdfArguments(folder: folder, file: file, in: workspaceURL)
+        }
     }
 
     /// `picture_of_pdf_page`: one page of a PDF, as a picture to look at.
     private func pictureOfPDFPage(_ arguments: [String: Any]) async -> AssistToolOutcome {
-        return await madeInTheBuilder(AssistMaterials.pictureArguments(
-            folder: text("folder", in: arguments), file: text("file", in: arguments),
-            page: String(number("page", in: arguments) ?? 0)
-        ))
+        let folder: String = text("folder", in: arguments)
+        let file: String = text("file", in: arguments)
+        let page: String = String(number("page", in: arguments) ?? 0)
+        return await madeInTheBuilder { workspaceURL in
+            return AssistMaterials.pictureArguments(folder: folder, file: file, page: page, in: workspaceURL)
+        }
     }
 
-    /// Nothing in the working folder changes, so this is never a write with a
-    /// back-up or a step to undo.
-    private func madeInTheBuilder(_ launcherArguments: [String]) async -> AssistToolOutcome {
+    /// Nothing in a course changes, so this is never a write with a back-up
+    /// or a step to undo.
+    private func madeInTheBuilder(_ argumentsFor: (URL) -> [String]) async -> AssistToolOutcome {
         guard let workspaceURL = workspace.workspaceURL else {
             return AssistToolOutcome.couldNotRead(AssistToolRefusal.noWorkingFolder.message)
         }
+        let launcherArguments: [String] = argumentsFor(workspaceURL)
         let answer: AssistMaterials.Answer = await materialsWork.run(arguments: launcherArguments, in: workspaceURL)
         if answer.succeeded {
             return AssistToolOutcome.read(answer.message, detail: answer.message)

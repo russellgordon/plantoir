@@ -35,6 +35,8 @@ CARRIED = Path("/opt/vendor/typesetting")
 SECONDS_AT_MOST = 300
 WARNINGS_AT_MOST = 20
 PICTURE_DOTS_PER_INCH = 110
+# Poppler is quick; a PDF it cannot finish with in this time is a broken one.
+POPPLER_SECONDS = 60
 
 # What TeX calls a page that came on standard input.
 JOB = "texput"
@@ -92,7 +94,12 @@ def warnings_in(said: str, name: str) -> list:
 
 def number_of_pages(pdf: Path) -> int:
     """How many pages a PDF has; 0 when it cannot be read as one."""
-    run = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, errors="replace")
+    try:
+        run = subprocess.run(
+            ["pdfinfo", str(pdf)], capture_output=True, text=True, errors="replace", timeout=POPPLER_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return 0
     count = re.search(r"^Pages:\s+(\d+)$", run.stdout, re.M)
     return int(count.group(1)) if run.returncode == 0 and count else 0
 
@@ -122,7 +129,13 @@ def make_pdf(folder: Path, name: str, shown_folder: str, work: Path) -> int:
     printed = run.stdout.decode("utf-8", "replace").replace(JOB + ".tex:", page.name + ":")
     pdf = work / (JOB + ".pdf")
     if run.returncode != 0 or not pdf.is_file():
-        say(says["texError"].format(file=name, line=what_went_wrong(printed)))
+        line = what_went_wrong(printed)
+        if run.returncode == -9:  # ended by the system, for its memory
+            say(says["neededTooMuchMemory"].format(file=name))
+        elif line:
+            say(says["texError"].format(file=name, line=line))
+        else:
+            say(says["couldNotFinish"].format(file=name))
         return 1
     pages = number_of_pages(pdf)
     key = "madeOnePage" if pages == 1 else "made"
@@ -151,11 +164,15 @@ def make_picture(folder: Path, name: str, asked_page: str, shown_folder: str, wo
         key = "noSuchPageOfOne" if pages == 1 else "noSuchPage"
         say(says[key].format(file=name, pages=pages, page=asked_page))
         return 1
-    subprocess.run(
-        ["pdftoppm", "-png", "-r", str(PICTURE_DOTS_PER_INCH), "-f", asked_page, "-l", asked_page,
-         "-singlefile", str(pdf), str(work / "page")],
-        check=True, stdout=sys.stderr,
-    )
+    try:
+        subprocess.run(
+            ["pdftoppm", "-png", "-r", str(PICTURE_DOTS_PER_INCH), "-f", asked_page, "-l", asked_page,
+             "-singlefile", str(pdf), str(work / "page")],
+            check=True, stdout=sys.stderr, timeout=POPPLER_SECONDS,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        say(says["noPictureOfPage"].format(file=name, page=int(asked_page)))
+        return 1
     say(says["pageOf"].format(file=name, page=int(asked_page), pages=pages))
     with (work / "page.png").open("rb") as made:
         shutil.copyfileobj(made, sys.stdout.buffer)

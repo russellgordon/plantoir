@@ -333,6 +333,19 @@ final class ReferenceRefusalTests: XCTestCase {
         XCTAssertFalse(refusedNames.isEmpty)
     }
 
+    /// `typeset_pdf` is past the gate because it names no course. Given a
+    /// place inside a reference course, it refuses by itself.
+    func testAPDFIsNeverMadeInsideAReferenceCourse() async throws {
+        try prepare()
+        let folder: String = reference.directoryURL.appendingPathComponent("Media").path
+        let outcome: AssistToolOutcome = await runner.run(
+            call: call("typeset_pdf", ["folder": folder, "file": "Set 1.tex"])
+        )
+        XCTAssertEqual(
+            outcome.detail, AssistMaterials.insideACourse.replacingOccurrences(of: "{folder}", with: folder)
+        )
+    }
+
     /// GATE BY DIRECTION: the act that STOPS a deploy is never refused.
     ///
     /// A course marked by hand while an alarm was already set must still be

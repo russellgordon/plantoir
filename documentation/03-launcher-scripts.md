@@ -906,7 +906,7 @@ website builder was built; only a scheduled run reads it, from its own log.
 when copying; the download lines as before; after the unchanged first-start
 line, "This takes about a minute." or "About 350 MB is downloaded once; this
 can take several minutes." (the Intel disk is 358 MB); and "🧱 Building your
-website builder — the first time downloads about 590 MB and takes a few
+website builder — the first time downloads about 750 MB and takes a few
 minutes…" only when no website builder has been built on this Mac before — a
 rebuild after an update keeps the older line, because most of those bytes are
 already cached (plan review M6). The words are pinned in
@@ -1072,7 +1072,10 @@ the launcher puts it in place whole, so a failure leaves the PDF that was there.
 REJECTED: adding the folder to the workspace's mounts (the workspace would be
 made again, ending a running preview and its warm copy of the builder). What a
 builder can reach is the home folder only, as for a working folder, and the
-launcher says so. Each line for the assistant begins `PLANTOIR_MATERIALS:`.
+launcher says so. The container has 2 GB of memory and 256 programs at most, so
+a page that runs away takes nothing from a running preview, and a time limit
+ends it even when Plantoir has quit. An end with no reason is said as that.
+Each line for the assistant begins `PLANTOIR_MATERIALS:`.
 
 **`setup.sh --prepare-builder`** is the mode the app runs in the background:
 the tool bootstrap, the builder's start and `build_image_if_missing`, then

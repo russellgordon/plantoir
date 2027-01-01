@@ -5422,7 +5422,7 @@ example, so the entry Windows already implements stays byte-for-byte.
 ### A tool the model was not offered is refused, not run (#327)
 
 The window shows the local model thirteen tools; the runner can run all
-forty-four, because the same runner answers Claude Code over `--mcp-stdio`,
+forty-six, because the same runner answers Claude Code over `--mcp-stdio`,
 and `AssistToolRunner.definition(named:)` looks through all of them so the
 approval gate can read `needsApproval` off anything. Until #327 nothing in the
 agent asked whether the model had been OFFERED the tool it named, so a local
@@ -5453,7 +5453,7 @@ Three changes, each closing one layer:
   making room, backing up) keep working. A name that exists NOWHERE is left as
   it was ("There is no tool by that name.", back to the model), because that
   is documented behaviour the issue did not set out to change.
-- **The plan-mode structure tests walk all forty-four tools**, and a new one,
+- **The plan-mode structure tests walk all forty-six tools**, and a new one,
   `testEveryPlanToolIsSomeWritesTwin`, checks the other direction: every
   `plan_` tool is exactly one write's twin, so a plan the gate can never show
   is red by name. Pinned by
@@ -8491,7 +8491,11 @@ for materials; these make it a PDF and let the assistant look at its pages,
 with what Plantoir carries, so nothing is installed on the teacher's computer.
 MCP only. On a Mac `AssistMaterialsLauncher` runs the working folder's
 `setup.sh`; the sentences are `outsideAssistantTools.materials` in
-`contracts/assist-cases.json`.
+`contracts/assist-cases.json`. The folder may be a name inside the working
+folder. `typeset_pdf` names no course, so the gates on a course let it by, and
+it keeps itself out of one: a folder and file that come to a place inside a
+course, of this working folder or another, are refused before the launcher is
+asked (a file in a course can reach the class website).
 
 **`read_guide` hands over a guide's text (ruling 347).** Those sentences send an
 assistant to a guide, and Codex on Windows could not open the guide's file. The

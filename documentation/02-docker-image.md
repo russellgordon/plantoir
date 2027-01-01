@@ -27,11 +27,18 @@ about **390 MB** received (the virtual machine's own network counter,
 rehearsal in a fresh 6-CPU / 12 GB one. Since #312 the Mac app carries the helper
 programs and the virtual machine's starting disk, so this build is the only
 large download left on a first run, and the largest stage by far; the
-launchers say "about 590 MB" (the 390 and the 196 that #1254 adds, measured
-on 2027-01-01 by a container's own network counter) only when no website builder has been built on
-the Mac before (`documentation/03-launcher-scripts.md` → "Where the helper
+launchers say how much is downloaded only when no website builder has been
+built on the Mac before (`documentation/03-launcher-scripts.md` → "Where the helper
 programs come from"). Trimming it — the base image, `apt`'s Node.js and fonts,
 wrangler, Quartz's `npm install` — is a follow-up of its own.
+
+**Measured again on 2027-01-01 (#1254): 755 MB.** One `docker build
+--no-cache`, the virtual machine's own network counter before and after:
+709,030,315 bytes, and the base image's 45,820,176 (its layers, compressed),
+which that build already had; 250 s on a busy M4 Pro. The 390 MB above is from
+before GeoGebra, Pyodide, the circuit simulator, Vega, Mermaid and the music
+and TikZ engines were carried. The launchers say "about 750 MB". Measure it
+again this way, never by adding to an old number.
 
 ## Anatomy of the Dockerfile
 
@@ -498,6 +505,17 @@ Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.47 GB, about
   server refuses Python's downloads; one by one it took five minutes. Tectonic
   checks none of them, so one SHA-256 over all of them is pinned
   (`contracts/toolchain.json` → `tectonic.filesSha256`).
+- **The second and third addresses.** When Tectonic's server does not give the pinned
+  files (no answer, a refusal, other bytes), `files` asks each of
+  `FILES_COPY_ADDRESSES` for Plantoir's own copy, one archive, and the same
+  hash judges it. The list is EMPTY until a copy exists, and then the first failure ends
+  the build. `typesetting_files.py pack <folder> <archive>` makes the archive,
+  the same bytes every time; its name goes in `website/site.json` → `mirror`
+  and its addresses in the constant and in `contracts/toolchain.json` →
+  `tectonic.filesCopyUrls`, as GeoGebra's are (RELEASING.md step 6).
+- **The licences are beside the programs**: Tectonic's in `tectonic-licences`
+  (MIT, with GPL 2 or later and LGPL parts, and where the source is), the
+  fonts' in `fonts`, ICU's in `line-breaks`.
 - **At use there is no network**: `scripts/typeset.py` passes `--only-cached`
   and the container has none. `verify.sh` typesets a sample in every font and
   every `.tex` the guides carry, that way.

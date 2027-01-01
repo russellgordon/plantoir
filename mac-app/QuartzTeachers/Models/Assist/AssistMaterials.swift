@@ -4,8 +4,8 @@ import Foundation
 /// in the course's folder for materials made into a PDF, and a page of a PDF
 /// made into a picture, in the website builder, with nothing installed on the
 /// Mac. The sentences are `assist-cases.json` →
-/// `outsideAssistantTools.materials.says`; all but one come from `setup.sh`
-/// and the program it runs.
+/// `outsideAssistantTools.materials.says`; all but three come from
+/// `setup.sh` and the program it runs.
 nonisolated enum AssistMaterials {
 
     // MARK: - Types
@@ -30,14 +30,42 @@ nonisolated enum AssistMaterials {
         "Nothing was made, because Plantoir’s website builder could not be started on this computer. "
         + "Ask the teacher to preview a section in Plantoir, which says what is wrong, then try again."
 
+    static let insideACourse: String =
+        "“{folder}” is inside a course. Handouts and vocabulary sets are kept outside the courses. "
+        + "Use the course’s folder for materials."
+
+    static let folderHoldsTooMuch: String =
+        "“{folder}” holds the teacher’s whole home folder, and a .tex file can read everything in the folder "
+        + "it is given. Use the course’s folder for materials."
+
     // MARK: - Functions
 
-    static func pdfArguments(folder: String, file: String) -> [String] {
-        return ["--typeset-pdf", wholePath(folder), file]
+    static func pdfArguments(folder: String, file: String, in workspaceURL: URL) -> [String] {
+        return ["--typeset-pdf", wholePath(folder, in: workspaceURL), file]
     }
 
-    static func pictureArguments(folder: String, file: String, page: String) -> [String] {
-        return ["--picture-of-page", wholePath(folder), file, page]
+    static func pictureArguments(folder: String, file: String, page: String, in workspaceURL: URL) -> [String] {
+        return ["--picture-of-page", wholePath(folder, in: workspaceURL), file, page]
+    }
+
+    /// Why a PDF may not be made here, or nil. `typeset_pdf` names no course,
+    /// so no gate on a course holds it back; this is what keeps it out of
+    /// one. A file inside a course can reach the class website, and a course
+    /// kept for reference stays as it is.
+    static func reasonNotToWrite(folder: String, file: String, in workspaceURL: URL) -> String? {
+        let place: URL = URL(fileURLWithPath: wholePath(folder, in: workspaceURL), isDirectory: true)
+        let pdf: URL = place.appendingPathComponent(file).standardizedFileURL
+        let courses: URL = workspaceURL.appendingPathComponent("courses", isDirectory: true).standardizedFileURL
+        if holds(courses, pdf) || isInsideACourse(pdf) {
+            return insideACourse.replacingOccurrences(of: "{folder}", with: folder)
+        }
+        // A .tex file may run programs (minted does), and they can read all
+        // of the folder it is given.
+        let home: URL = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        if holds(place.standardizedFileURL, home) {
+            return folderHoldsTooMuch.replacingOccurrences(of: "{folder}", with: folder)
+        }
+        return nil
     }
 
     /// What the assistant is told, out of everything the launcher printed.
@@ -52,9 +80,42 @@ nonisolated enum AssistMaterials {
         return Answer(succeeded: succeeded, message: said.joined(separator: "\n"))
     }
 
-    /// An assistant may write the home folder as `~`.
-    private static func wholePath(_ folder: String) -> String {
-        return (folder as NSString).expandingTildeInPath
+    /// The folder may be a name, which is a folder inside the working folder
+    /// (#1257 records it so), and an assistant may write the home folder as `~`.
+    private static func wholePath(_ folder: String, in workspaceURL: URL) -> String {
+        if folder.hasPrefix("/") || folder.hasPrefix("~") {
+            return (folder as NSString).expandingTildeInPath
+        }
+        return workspaceURL.appendingPathComponent(folder, isDirectory: true).standardizedFileURL.path
+    }
+
+    /// Whether `outer` is `inner` or has it somewhere inside. Capital letters
+    /// do not tell two folders apart on a Mac's disk.
+    private static func holds(_ outer: URL, _ inner: URL) -> Bool {
+        let outerParts: [String] = outer.pathComponents
+        let innerParts: [String] = inner.pathComponents
+        if outerParts.count > innerParts.count {
+            return false
+        }
+        for (index, part) in outerParts.enumerated() {
+            if part.compare(innerParts[index], options: .caseInsensitive) != .orderedSame {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// A course of any working folder, known by its settings file.
+    private static func isInsideACourse(_ file: URL) -> Bool {
+        var folder: URL = file.deletingLastPathComponent()
+        while folder.pathComponents.count > 1 {
+            let settings: URL = folder.appendingPathComponent("course_config.json")
+            if FileManager.default.fileExists(atPath: settings.path) {
+                return true
+            }
+            folder = folder.deletingLastPathComponent()
+        }
+        return false
     }
 }
 

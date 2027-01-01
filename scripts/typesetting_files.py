@@ -8,11 +8,14 @@ fetched while the builder is MADE so that nothing is fetched while it is used.
     python3 typesetting_files.py programs <folder>        Tectonic, rules, fonts
     python3 typesetting_files.py files <folder> <pages>   the typesetting files
     python3 typesetting_files.py list <folder> <pages>    writes <pages>/files.txt
+    python3 typesetting_files.py pack <folder> <archive>  makes Plantoir's own copy
+    python3 typesetting_files.py versions                 what is pinned, in words
 
 Each download is pinned and checked. The typesetting files are parts of one
 very large file of Tectonic's own, its bundle. `files` fetches the ones named in
 <pages>/files.txt, many at a time, typesets each page there, and then checks
-that what it has is, byte for byte, the set pinned in FILES_SHA256.
+that what it has is, byte for byte, the set pinned in FILES_SHA256. When Tectonic's
+server does not give that set, the copies at FILES_COPY_ADDRESSES are asked.
 
 `list` is for whoever works on Plantoir: after changing a page or FAMILIES it
 lets Tectonic fetch what it needs one file at a time (five minutes), writes the
@@ -22,6 +25,7 @@ The pins are `contracts/toolchain.json` -> pins (tectonic, lineBreakRules,
 translationFonts); scripts/test_typesetting_files.py holds the two equal.
 Standard library only, and https_trust.py beside it.
 """
+import gzip
 import hashlib
 import os
 import platform
@@ -49,9 +53,32 @@ TECTONIC_SHA256 = {
     "aarch64": "b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8",
     "x86_64": "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7",
 }
-# Tectonic's own name for the bundle of typesetting files this version uses.
+# The bundle of typesetting files this version uses: its address, as Tectonic
+# writes it for a file's name, and Tectonic's own name for what is in it.
+BUNDLE_NAME = "https,58,,47,,47,relay.fullyjustified.net,47,default_bundle_v33.tar"
 BUNDLE_DIGEST = "6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c"
 FILES_SHA256 = "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a"
+
+# Where Plantoir's own copy of the typesetting files is, asked in this order
+# when Tectonic's server does not give them (as GeoGebra's zip has a second and
+# a third address). EMPTY UNTIL A COPY EXISTS: what to put there, and how it is made, is documentation/02 ->
+# "/opt/vendor/typesetting". It needs no checksum of its own: FILES_SHA256
+# judges the files whichever address they came from.
+FILES_COPY_ADDRESSES = ()
+
+# Tectonic's own licence, and the licence of the parts of it that are not MIT.
+TECTONIC_LICENCE = (
+    f"https://raw.githubusercontent.com/tectonic-typesetting/tectonic/tectonic%40{TECTONIC_VERSION}/LICENSE",
+    "814a258f76e420b25cb3c07172eb2b3956f34cefbf0a650413b78e65c425f306",
+)
+SYSTEM_LICENCES = Path("/usr/share/common-licenses")
+ABOUT_TECTONIC = f"""Tectonic {TECTONIC_VERSION}, unmodified, from its project's release.
+Its own code is under the MIT License (LICENSE). The part that writes the PDF
+is dvipdfmx's, under the GNU General Public License, version 2 or any later
+version (GPL-2), and a few files are under the GNU Lesser General Public
+License (LGPL-2.1). Source of this very version:
+https://github.com/tectonic-typesetting/tectonic/tree/tectonic%40{TECTONIC_VERSION}
+"""
 
 # Tectonic for Linux leaves out the rules that say where a line of Chinese or
 # Japanese may break, and stops on a page that asks for them
@@ -62,10 +89,13 @@ ICU_ADDRESS = "https://github.com/unicode-org/icu/releases/download/release-71-1
 ICU_SHA256 = "a55588cb4064202b2d840e66c6147d48940795e30d9da11c1a5fc068b8b9a993"
 ICU_PACKAGE = "icudt71l"
 
+CJK_VERSION = "2.004"
 CJK_COMMIT = "f8d157532fbfaeda587e826d4cd5b21a49186f7c"
 LATIN_COMMIT = "0a1451a5c3f2aa196656118fa9ef1195a2186d7a"
 CJK_ADDRESS = f"https://raw.githubusercontent.com/notofonts/noto-cjk/{CJK_COMMIT}/Sans/"
 LATIN_ADDRESS = f"https://raw.githubusercontent.com/notofonts/notofonts.github.io/{LATIN_COMMIT}/fonts/"
+# A server that answers nothing is given up on, so the second address is asked.
+SECONDS_FOR_ONE_FILE = 90
 # name -> (address, SHA-256)
 FONTS = {
     "NotoSans-Regular.ttf": (LATIN_ADDRESS + "NotoSans/hinted/ttf/NotoSans-Regular.ttf", "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823"),
@@ -78,6 +108,7 @@ FONTS = {
     "NotoSansJP-Bold.otf": (CJK_ADDRESS + "SubsetOTF/JP/NotoSansJP-Bold.otf", "1b0edfb500b73a4fa8a4fcaae1bbbd403994e08e73e3e0da37e70d3853f42c5f"),
     "NotoSansKR-Regular.otf": (CJK_ADDRESS + "SubsetOTF/KR/NotoSansKR-Regular.otf", "69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68"),
     "NotoSansKR-Bold.otf": (CJK_ADDRESS + "SubsetOTF/KR/NotoSansKR-Bold.otf", "5a6ceb287ed2fc6cfc6213144ebea68cbd94b20fc9eb873d8486493bf02d9bda"),
+    "OFL-NotoSans.txt": (LATIN_ADDRESS + "LICENSE", "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8"),
     "OFL.txt": (CJK_ADDRESS + "LICENSE", "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"),
 }
 
@@ -167,6 +198,13 @@ def get_programs(folder: Path) -> None:
     (folder / "tectonic").write_bytes(program)
     (folder / "tectonic").chmod(0o755)
 
+    licences = folder / "tectonic-licences"
+    licences.mkdir(exist_ok=True)
+    (licences / "README.txt").write_text(ABOUT_TECTONIC, encoding="utf-8")
+    (licences / "LICENSE").write_bytes(fetched(*TECTONIC_LICENCE))
+    for name in ("GPL-2", "LGPL-2.1"):
+        shutil.copyfile(SYSTEM_LICENCES / name, licences / name)
+
     with zipfile.ZipFile(BytesIO(fetched(ICU_ADDRESS, ICU_SHA256))) as packed:
         rules = files_in_icu_package(packed.read(ICU_PACKAGE + ".dat"), "brkitr")
         licence = packed.read("LICENSE")
@@ -184,6 +222,10 @@ def get_programs(folder: Path) -> None:
 
 
 # ---- The typesetting files ------------------------------------------------
+
+class NotGiven(Exception):
+    """One address did not give the pinned typesetting files."""
+
 
 def surroundings(folder: Path) -> dict:
     """The environment Tectonic runs in: everything it reads is in `folder`."""
@@ -213,14 +255,20 @@ def fetch_named(folder: Path, names: list) -> None:
     def fetch(name: str) -> None:
         command = [str(folder / "tectonic"), "-X", "bundle", "cat", name]
         said = b""
-        for attempt in range(5):
+        for attempt in range(4):
             if attempt:
                 time.sleep(5)
-            run = subprocess.run(command, env=surroundings(folder), cwd=folder, capture_output=True)
+            try:
+                run = subprocess.run(
+                    command, env=surroundings(folder), cwd=folder, capture_output=True, timeout=SECONDS_FOR_ONE_FILE,
+                )
+            except subprocess.TimeoutExpired:
+                said = b"no answer"
+                continue
             if run.returncode == 0:
                 return
             said = run.stderr[-500:]
-        raise SystemExit(f"{name} could not be fetched: {said.decode('utf-8', 'replace')}")
+        raise NotGiven(f"{name} could not be fetched: {said.decode('utf-8', 'replace')}")
 
     fetch(names[0])  # alone: the first also fetches the bundle's index
     with ThreadPoolExecutor(max_workers=16) as workers:
@@ -246,11 +294,15 @@ def hash_of_files(data: Path) -> str:
     return whole.hexdigest()
 
 
-def typeset(folder: Path, page: Path, out: Path) -> None:
-    """One page typeset with the network, tried five times: a dropped
-    connection leaves what already came, and the next try carries on."""
-    command = [
-        str(folder / "tectonic"), "-Z", "shell-escape", "-Z", f"shell-escape-cwd={out}",
+def typeset(folder: Path, page: Path, out: Path, only_cached: bool = False) -> None:
+    """One page typeset, with the network unless `only_cached`, tried five
+    times: a dropped connection leaves what already came, and the next try
+    carries on."""
+    command = [str(folder / "tectonic")]
+    if only_cached:
+        command.append("--only-cached")
+    command += [
+        "-Z", "shell-escape", "-Z", f"shell-escape-cwd={out}",
         "--outdir", str(out), str(page),
     ]
     said = ""
@@ -261,14 +313,14 @@ def typeset(folder: Path, page: Path, out: Path) -> None:
         if run.returncode == 0:
             return
         said = run.stdout[-1500:] + run.stderr[-1500:]
-    raise SystemExit(f"{page.name} could not be typeset while the website builder was made:\n{said}")
+    raise NotGiven(f"{page.name} could not be typeset while the website builder was made:\n{said}")
 
 
-def typeset_every(folder: Path, pages: Path, and_families: bool) -> None:
+def typeset_every(folder: Path, pages: Path, and_families: bool, only_cached: bool = False) -> None:
     out = Path(tempfile.mkdtemp())
     try:
         for page in sorted(pages.glob("*.tex")):
-            typeset(folder, page, out)
+            typeset(folder, page, out, only_cached)
         if and_families:
             index = data_folder(folder).with_name(BUNDLE_DIGEST + ".index").read_text(encoding="utf-8")
             families = out / "families.tex"
@@ -282,13 +334,79 @@ def data_folder(folder: Path) -> Path:
     return folder / "files" / "bundles" / "data" / BUNDLE_DIGEST
 
 
-def get_files(folder: Path, pages: Path) -> None:
+def from_tectonics_server(folder: Path, pages: Path) -> None:
     names = (pages / "files.txt").read_text(encoding="utf-8").split()
     fetch_named(folder, names)
     typeset_every(folder, pages, and_families=False)
-    found = hash_of_files(data_folder(folder))
-    if found != FILES_SHA256:
-        raise SystemExit(f"The typesetting files are not the pinned ones: FILES_SHA256 would be {found}.")
+
+
+def packed_files(folder: Path) -> bytes:
+    """Plantoir's own copy: the carried files and nothing else, in one archive
+    that is the same bytes every time it is made."""
+    plain = BytesIO()
+    with tarfile.open(fileobj=plain, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for path in sorted(data_folder(folder).iterdir(), key=lambda entry: entry.name):
+            member = tarfile.TarInfo(path.name)
+            member.size = path.stat().st_size
+            with path.open("rb") as content:
+                archive.addfile(member, content)
+    return gzip.compress(plain.getvalue(), compresslevel=9, mtime=0)
+
+
+def unpack_files(folder: Path, archive: bytes) -> None:
+    """Puts the copy where Tectonic looks, as if Tectonic had fetched it: the
+    files, a list of them, and which bundle they belong to."""
+    data = data_folder(folder)
+    data.mkdir(parents=True)
+    index = []
+    try:
+        with tarfile.open(fileobj=BytesIO(archive), mode="r:gz") as packed:
+            for member in packed:
+                if not member.isfile() or "/" in member.name or member.name in ("", ".", ".."):
+                    raise NotGiven(f"it holds something that is no typesetting file: {member.name}")
+                content = packed.extractfile(member).read()
+                (data / member.name).write_bytes(content)
+                index.append(f"{member.name} 0 {len(content)}\n")
+    except (tarfile.TarError, EOFError, OSError) as error:
+        raise NotGiven(str(error))
+    data.with_name(BUNDLE_DIGEST + ".index").write_text("".join(index), encoding="utf-8")
+    hashes = folder / "files" / "bundles" / "hashes"
+    hashes.mkdir(parents=True)
+    (hashes / BUNDLE_NAME).write_text(BUNDLE_DIGEST + "\n", encoding="utf-8")
+
+
+def from_a_copy(folder: Path, pages: Path, address: str) -> None:
+    try:
+        with https_trust.open_address(address, timeout=60) as answer:
+            archive = answer.read()
+    except Exception as error:  # an answer cut short is no OSError
+        raise NotGiven(f"{type(error).__name__}: {error}")
+    unpack_files(folder, archive)
+    typeset_every(folder, pages, and_families=False, only_cached=True)
+
+
+TECTONICS_SERVER = "Tectonic's own server"
+
+
+def get_files(folder: Path, pages: Path) -> None:
+    """The pinned files, from Tectonic's own server, else from Plantoir's copy.
+    The same hash judges both, so an address that gives anything else is
+    passed over like one that did not answer."""
+    for address in ("", *FILES_COPY_ADDRESSES):
+        shutil.rmtree(folder / "files", ignore_errors=True)
+        try:
+            if address:
+                from_a_copy(folder, pages, address)
+            else:
+                from_tectonics_server(folder, pages)
+            found = hash_of_files(data_folder(folder))
+            if found == FILES_SHA256:
+                return
+            trouble = f"FILES_SHA256 would be {found}"
+        except NotGiven as error:
+            trouble = str(error)
+        print(f"{address or TECTONICS_SERVER} did not give the pinned typesetting files: {trouble}", flush=True)
+    raise SystemExit("No address gave the pinned typesetting files.")
 
 
 def list_files(folder: Path, pages: Path) -> None:
@@ -299,7 +417,13 @@ def list_files(folder: Path, pages: Path) -> None:
 
 
 def main(arguments: list) -> None:
-    if len(arguments) == 2 and arguments[0] == "programs":
+    if arguments == ["versions"]:
+        print(f"Tectonic {TECTONIC_VERSION}, ICU {ICU_VERSION}, Noto Sans CJK {CJK_VERSION}")
+    elif len(arguments) == 3 and arguments[0] == "pack":
+        archive = packed_files(Path(arguments[1]))
+        Path(arguments[2]).write_bytes(archive)
+        print(f"{len(archive)} bytes, SHA-256 {hashlib.sha256(archive).hexdigest()}")
+    elif len(arguments) == 2 and arguments[0] == "programs":
         get_programs(Path(arguments[1]))
     elif len(arguments) == 3 and arguments[0] == "files":
         get_files(Path(arguments[1]), Path(arguments[2]))
