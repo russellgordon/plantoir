@@ -519,17 +519,30 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertIn("test_allowed_by_ruling.mjs", script)
             self.assertNotIn("SKIPPED|ALLOWED", script)
 
-    def test_the_pc_runs_the_checkers_own_tests_that_the_mac_runs(self):
-        # test_site_path.mjs was in no list here, so a PC never ran it (#669).
-        listed = re.search(r"^  for lib_test in (.*); do$", self.mac, re.M)[1].split()
-        self.assertIn("test_site_path.mjs", listed)
+    # The tests in browser-checks/lib that a release script leaves out, and why.
+    NOT_A_RELEASE_SCRIPTS = {
+        "test_own_processes.mjs": "POSIX signals, and a real Chrome: verify.sh runs it",
+        "test_verdict.mjs": "its stand-in browsers are shell scripts: verify.sh runs it",
+        "test_real_press.mjs": "needs Chrome for Testing: verify.sh runs it",
+        "test_quiz_on_paper.mjs": "judges the handout check, not the rendered one: verify.sh runs it",
+        "test_refused_sketch.mjs": "judges the GeoGebra check, not the rendered one: verify.sh runs it",
+    }
+    # Its server stands in for a host only in -RenderedHere (and in verify.sh).
+    ONLY_RENDERED_HERE = "test_site_server.mjs"
+
+    def test_every_test_of_the_checker_is_run_by_both_release_scripts(self):
+        # test_site_path.mjs was in no list at all, so a PC never ran it (#669).
+        there = {file.name for file in (REPOSITORY / "browser-checks" / "lib").glob("test_*.mjs")}
+        self.assertLessEqual(set(self.NOT_A_RELEASE_SCRIPTS) | {self.ONLY_RENDERED_HERE}, there)
+        wanted = there - set(self.NOT_A_RELEASE_SCRIPTS)
+        on_the_mac = set(re.search(r"^  for lib_test in (.*); do$", self.mac, re.M)[1].split())
+        on_the_mac |= set(re.findall(r'^ *(?:el)?if node "\$SCRIPT_REPO/browser-checks/lib/(test_\w+\.mjs)"', self.mac, re.M))
         loops = re.findall(r"^ *foreach \(\$test in ('test_[^)]*)\) \{$", self.windows, re.M)
-        self.assertEqual(len(loops), 2, "the self-test's list, and -RenderedHere's")
-        for loop in loops:
-            on_the_pc = re.findall(r"'([^']+)'", loop)
-            for test in listed:
-                self.assertIn(test, on_the_pc)
-                self.assertTrue((REPOSITORY / "browser-checks" / "lib" / test).is_file(), test)
+        self.assertEqual(len(loops), 2, "-RenderedHere's list, and the self-test's")
+        rendered_here, self_test = (set(re.findall(r"'([^']+)'", loop)) for loop in loops)
+        self.assertEqual(rendered_here, wanted, "verify-deploy.ps1 -RenderedHere")
+        self.assertEqual(self_test, wanted - {self.ONLY_RENDERED_HERE}, "verify-deploy.ps1 -SelfTest")
+        self.assertEqual(on_the_mac, wanted - {self.ONLY_RENDERED_HERE}, "verify-deploy.sh --self-test")
 
     def test_every_leg_judges_its_sharing_card(self):
         self.assertEqual(self.live.count("        Check-SharingCard "), 7)
