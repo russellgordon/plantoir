@@ -836,13 +836,9 @@ enum AssistContract {
                 course: course, section: section
             ),
             "reDatingBecomesTheDatesOnFile": AssistWording.reDatingBecomesTheDatesOnFile(),
-            "reDatingBecomesTheDatesOnFileForAMeeting": AssistWording.reDatingBecomesTheDatesOnFile(noun: .meeting),
             "reDatingReplacesTheDatesOnFile": AssistWording.reDatingReplacesTheDatesOnFile(),
-            "reDatingReplacesTheDatesOnFileForAMeeting": AssistWording.reDatingReplacesTheDatesOnFile(noun: .meeting),
             "reDatingUndoLeavesTheDatesOnFile": AssistWording.reDatingUndoLeavesTheDatesOnFile(),
-            "reDatingUndoLeavesTheDatesOnFileForAMeeting": AssistWording.reDatingUndoLeavesTheDatesOnFile(noun: .meeting),
             "reDatingUndoTwiceLeavesTheDatesOnFile": AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile(),
-            "reDatingUndoTwiceLeavesTheDatesOnFileForAMeeting": AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile(noun: .meeting),
             "pagesRunFrom": AssistWording.pagesRunFrom(
                 count: 12, first: "2026-09-08 (Tuesday)", last: "2026-12-15 (Tuesday)"
             ),
@@ -1425,6 +1421,14 @@ enum AssistContract {
         "planClassesWouldBePublished": "about a whole unit: a club numbers its pages without units",
         "planClassesWouldBeHidden": "about a whole unit: a club numbers its pages without units",
         "noClassPagesInTheUnit": "about a whole unit: a club numbers its pages without units",
+        "reDatingBecomesTheDatesOnFile": "only an outside assistant brings a timetable, and "
+            + "it is always given the class form",
+        "reDatingReplacesTheDatesOnFile": "only an outside assistant brings a timetable, and "
+            + "it is always given the class form",
+        "reDatingUndoLeavesTheDatesOnFile": "only an outside assistant brings a timetable, and "
+            + "it is always given the class form",
+        "reDatingUndoTwiceLeavesTheDatesOnFile": "only an outside assistant brings a timetable, and "
+            + "it is always given the class form",
         "workedOutPublishingAClassOnADay": "a plan's summary, which no teacher is shown",
         "workedOutTheNextClassPage": "a plan's summary, which no teacher is shown",
     ]

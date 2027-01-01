@@ -642,15 +642,15 @@ struct SectionReDatePlan {
             // A plan that moves nothing writes no dates down.
             if !changesNothing {
                 if hasNoDatesOnFile {
-                    lines.append(AssistWording.reDatingBecomesTheDatesOnFile(noun: noun))
+                    lines.append(AssistWording.reDatingBecomesTheDatesOnFile())
                 } else {
-                    lines.append(AssistWording.reDatingReplacesTheDatesOnFile(noun: noun))
+                    lines.append(AssistWording.reDatingReplacesTheDatesOnFile())
                 }
                 lines.append("")
                 if startsANewWebsite {
-                    lines.append(AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile(noun: noun))
+                    lines.append(AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile())
                 } else {
-                    lines.append(AssistWording.reDatingUndoLeavesTheDatesOnFile(noun: noun))
+                    lines.append(AssistWording.reDatingUndoLeavesTheDatesOnFile())
                 }
             }
         } else {

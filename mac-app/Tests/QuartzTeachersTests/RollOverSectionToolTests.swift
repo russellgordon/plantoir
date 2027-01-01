@@ -181,33 +181,6 @@ final class RollOverSectionToolTests: XCTestCase {
         XCTAssertFalse(said.contains("Undo that"), said)
     }
 
-    /// A club's card says meeting, and names the item in its own menu.
-    func testAClubsPlanWithATimetableSaysMeetings() throws {
-        let wording: [String: String] = try RollOverSectionToolTests.wording()
-        let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-10-13"))
-        var plan: SectionReDatePlan = SectionReDatePlan(
-            courseCode: "ICS3U", sectionNumber: 1, classCount: 1, firstDay: day, lastDay: day,
-            spareDates: 0, overflowing: 0,
-            moves: [ReDatedPage(
-                title: "Week 1", fileURL: URL(fileURLWithPath: "/tmp/Week 1.md"), isSectionLocal: true,
-                from: nil, to: day, reason: .aClass, unpublishes: false
-            )]
-        )
-        plan.bringsATimetable = true
-        let replaces: String = try XCTUnwrap(wording["reDatingReplacesTheDatesOnFileForAMeeting"])
-        let once: String = try XCTUnwrap(wording["reDatingUndoLeavesTheDatesOnFileForAMeeting"])
-        let twice: String = try XCTUnwrap(wording["reDatingUndoTwiceLeavesTheDatesOnFileForAMeeting"])
-        let card: String = plan.describe(noun: .meeting)
-        XCTAssertTrue(card.contains("\n" + replaces + "\n\n" + once + "\n\n"), card)
-        let ontoANewWebsite: String = plan.describe(noun: .meeting, startsANewWebsite: true)
-        XCTAssertTrue(ontoANewWebsite.contains("\n" + replaces + "\n\n" + twice + "\n\n"), ontoANewWebsite)
-
-        plan.hasNoDatesOnFile = true
-        let becomes: String = try XCTUnwrap(wording["reDatingBecomesTheDatesOnFileForAMeeting"])
-        let withNoneOnFile: String = plan.describe(noun: .meeting)
-        XCTAssertTrue(withNoneOnFile.contains("\n" + becomes + "\n\n" + once + "\n\n"), withNoneOnFile)
-    }
-
     // MARK: - What a rollover is
 
     /// The dates written down are the ones the next re-date goes by, so it

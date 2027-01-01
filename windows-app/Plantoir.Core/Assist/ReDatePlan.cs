@@ -71,18 +71,19 @@ public sealed class ReDatePlan
         if (BringsATimetable)
         {
             lines.Add(AssistWording.ReDatingOntoTheNewTimetable(CourseCode, SectionNumber.ToString()));
-            // A plan that moves nothing writes no dates down.
+            // A plan that moves nothing writes no dates down. The class form for a club too:
+            // only an outside assistant brings a timetable, and it is always given that form.
             if (!ChangesNothing)
             {
                 if (HasNoDatesOnFile)
-                    lines.Add(meeting ? AssistWording.ReDatingBecomesTheDatesOnFileForAMeeting : AssistWording.ReDatingBecomesTheDatesOnFile);
+                    lines.Add(AssistWording.ReDatingBecomesTheDatesOnFile);
                 else
-                    lines.Add(meeting ? AssistWording.ReDatingReplacesTheDatesOnFileForAMeeting : AssistWording.ReDatingReplacesTheDatesOnFile);
+                    lines.Add(AssistWording.ReDatingReplacesTheDatesOnFile);
                 lines.Add("");
                 if (startsANewWebsite)
-                    lines.Add(meeting ? AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFileForAMeeting : AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFile);
+                    lines.Add(AssistWording.ReDatingUndoTwiceLeavesTheDatesOnFile);
                 else
-                    lines.Add(meeting ? AssistWording.ReDatingUndoLeavesTheDatesOnFileForAMeeting : AssistWording.ReDatingUndoLeavesTheDatesOnFile);
+                    lines.Add(AssistWording.ReDatingUndoLeavesTheDatesOnFile);
             }
         }
         else

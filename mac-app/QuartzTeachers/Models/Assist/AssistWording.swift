@@ -1207,26 +1207,28 @@ nonisolated enum AssistWording {
     }
 
     /// What becomes of the dates on file when a timetable came with the call.
-    static func reDatingReplacesTheDatesOnFile(noun: ClassNoun = .class) -> String {
-        return "They would replace the \(noun.singular) dates on file."
+    /// Said in the class form only, like the three below: only an outside
+    /// assistant brings a timetable, and it is always given that form.
+    static func reDatingReplacesTheDatesOnFile() -> String {
+        return "They would replace the class dates on file."
     }
 
     /// The same for a section with no dates on file yet (ruling 352.1).
-    static func reDatingBecomesTheDatesOnFile(noun: ClassNoun = .class) -> String {
-        return "They would become the \(noun.singular) dates on file."
+    static func reDatingBecomesTheDatesOnFile() -> String {
+        return "They would become the class dates on file."
     }
 
     /// What "undo that" does not bring back after that re-date.
-    static func reDatingUndoLeavesTheDatesOnFile(noun: ClassNoun = .class) -> String {
-        return "“Undo that” would put the pages back, but not the \(noun.singular) dates. "
-             + "You can change those with \(classDatesPath(noun: noun))"
+    static func reDatingUndoLeavesTheDatesOnFile() -> String {
+        return "“Undo that” would put the pages back, but not the class dates. "
+             + "You can change those with \(classDatesPath(noun: .class))"
     }
 
     /// The same when the section also rolls over to a new website: the
     /// website is the first thing "undo that" takes back.
-    static func reDatingUndoTwiceLeavesTheDatesOnFile(noun: ClassNoun = .class) -> String {
+    static func reDatingUndoTwiceLeavesTheDatesOnFile() -> String {
         return "“Undo that”, said twice, would put the website and the pages back, but not the "
-             + "\(noun.singular) dates. You can change those with \(classDatesPath(noun: noun))"
+             + "class dates. You can change those with \(classDatesPath(noun: .class))"
     }
 
     /// How far a re-dated section's pages run.
