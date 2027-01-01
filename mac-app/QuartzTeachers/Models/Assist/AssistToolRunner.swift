@@ -8544,7 +8544,7 @@ final class AssistToolRunner {
     /// `read_guide`: one guide, or one part of a long one, out of the app's own copy.
     private func readGuide(_ arguments: [String: Any]) -> AssistToolOutcome {
         let answer: AssistGuides.Answer = AssistGuides.answer(
-            forGuide: text("guide", in: arguments), part: number("part", in: arguments) ?? 1,
+            forGuide: text("guide", in: arguments), part: AssistGuides.partAsked(arguments["part"]),
             in: ToolchainReadiness.bundledGuidanceURL
         )
         switch answer {

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Plantoir.Core.Models;
 
 namespace Plantoir.Core.Assist;
@@ -42,6 +44,20 @@ public static class AssistGuides
             return part < 1 || part > parts.Count ? NoSuchPart(name, parts.Count) : Said(part, parts, name);
         }
         return names.Count == 0 ? CouldNotRead(name) : NoSuchGuide(name, names);
+    }
+
+    /// <summary>
+    /// The part a call asks for: the first when it is left out or null, and 0,
+    /// which is no part, for anything that is not a whole number.
+    /// </summary>
+    public static int PartAsked(JsonElement? value)
+    {
+        if (value is not { } asked || asked.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return 1;
+        if (asked.ValueKind == JsonValueKind.Number)
+            return asked.TryGetDouble(out double number) && number == Math.Floor(number) && Math.Abs(number) <= int.MaxValue
+                ? (int)number : 0;
+        return asked.ValueKind == JsonValueKind.String
+               && int.TryParse(asked.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part) ? part : 0;
     }
 
     /// <summary>

@@ -2567,7 +2567,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "\n- plantoir-unit-planning")]
     public CallToolResult ReadGuide(
         [Description("The guide's exact name, for example plantoir-page-authoring.")] string guide,
-        [Description("Which part of a long guide, counting from 1. Leave empty for the first.")] int part = 1)
+        [Description("Which part of a long guide, counting from 1. Leave it out for the first.")] int part = 1)
         => Answering(AssistGuides.Answer(guide, part, GuidanceFolder));
 
     // ---- The How I Teach page (#340, mac #209), MCP only -----------------

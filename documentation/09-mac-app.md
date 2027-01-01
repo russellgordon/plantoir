@@ -18913,23 +18913,24 @@ and the deploy button — are the app's, not the tool's: over MCP the client is
 told which tools write (`readOnlyHint`) and does its own asking. The app itself answers the flag —
 `Plantoir.app/Contents/MacOS/Plantoir --mcp-stdio <working-folder>` — rather
 than shipping a second binary, so no packaging step can leave it out. Claude
-Code is offered a LONGER list than the local model — 38 tools against 13
+Code is offered a LONGER list than the local model — 44 tools against 13
 (`assist-cases.json` → `toolSchemas.mcp` and `.local`), with the local model
-seeing exactly the thirteen its routing was measured against. The twenty-five
+seeing exactly the thirteen its routing was measured against. The thirty-one
 it does not see are off its list for several reasons (`AssistToolSurface.localTools`
 says each). Ten of them are among the twenty-three tools both surfaces share:
 the seven `plan_` twins, which plan mode calls in code from the write the model
 already chose; `open_in_obsidian` (#610), whose measured routing regressed, so
 the window matches its phrasings in code; `remember_timetable`, because dates a model supplies may be
 invented and the schedule sheet records them instead; and `re_date_classes`,
-whose phrasings are matched in code. The other fifteen are served
-only over MCP: reading the curriculum and pointing a page at the expectations
+whose phrasings are matched in code. The other twenty-one are served
+only over MCP, among them: reading the curriculum and pointing a page at the expectations
 that fit, and reading or drafting the teacher's How I Teach page (#209), are
 judgements about meaning; listing the folder's courses, explaining what
 publishing means and getting a section ready for the start of the year (#96)
 are things a window scoped to one section never has to ask; and filling out a
 unit, making room in one and taking a copy are things it can already reach
-through a fixed phrasing, matched in code, that never consults a model.
+through a fixed phrasing, matched in code, that never consults a model. Five
+more came with #1244, and `read_guide` with #1243.
 
 How all of that fits together — what the model is, how it is configured, and
 the path a typed sentence takes to become a Swift function call — is

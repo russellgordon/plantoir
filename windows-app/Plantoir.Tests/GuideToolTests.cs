@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -170,6 +171,31 @@ public sealed class GuideToolTests : IDisposable
         Assert.Equal(several, Said(Tools().ReadGuide(guide, count + 1)));
         Assert.Equal(Rule["noSuchPart"]!["one"]!.ToString().Replace("{guide}", "plantoir-printing"),
                      Said(Tools().ReadGuide("plantoir-printing", 2)));
+    }
+
+    /// <summary>
+    /// What is sent for <c>part</c> is read the same way on both computers, in
+    /// front of the tool, where the SDK would answer with its own error.
+    /// </summary>
+    [Fact]
+    public void APartThatIsNoWholeNumberIsNoPart()
+    {
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher());
+        var cases = Rule["partAsked"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var each in cases)
+        {
+            var sent = new Dictionary<string, JsonElement>
+            {
+                ["guide"] = JsonSerializer.SerializeToElement("plantoir-handouts"),
+                ["part"] = JsonSerializer.SerializeToElement(each!["asked"]),
+            };
+            var front = MissingArguments.InFrontOfTheTool("read_guide", sent, workspace);
+            Assert.Null(front.Refusal);
+            Assert.Equal(each["reads"]!.GetValue<int>(), front.Arguments!["part"].GetInt32());
+        }
+        var leftOut = new Dictionary<string, JsonElement> { ["guide"] = JsonSerializer.SerializeToElement("plantoir-handouts") };
+        Assert.Same(leftOut, MissingArguments.InFrontOfTheTool("read_guide", leftOut, workspace).Arguments);
     }
 
     /// <summary>No shipped guide has a section too long for one part, which nothing here would cut.</summary>

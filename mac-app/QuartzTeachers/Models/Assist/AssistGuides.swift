@@ -58,6 +58,21 @@ nonisolated enum AssistGuides {
         return .notHandedOver(noSuchGuide(name, guides: names))
     }
 
+    /// The part a call asks for: the first when it is left out or null, and 0,
+    /// which is no part, for anything that is not a whole number.
+    static func partAsked(_ value: Any?) -> Int {
+        guard let value, !(value is NSNull) else {
+            return 1
+        }
+        if let number = value as? NSNumber {
+            return Int(exactly: number.doubleValue) ?? 0
+        }
+        if let words = value as? String {
+            return Int(words.trimmingCharacters(in: .whitespaces)) ?? 0
+        }
+        return 0
+    }
+
     /// The guide's text in order, cut only where a section starts, each part
     /// taking as many whole sections as fit. Joined, they are the text again.
     static func parts(of guideText: String, atMost limit: Int) -> [String] {

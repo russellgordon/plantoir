@@ -96,6 +96,22 @@ final class GuideToolTests: XCTestCase {
         XCTAssertEqual(said, one)
     }
 
+    /// What is sent for `part` is read the same way on both computers, and a
+    /// word is answered with the parts there are.
+    func testAPartThatIsNoWholeNumberIsNoPart() async throws {
+        let rule: [String: Any] = try XCTUnwrap(try GuideToolTests.rule()["partAsked"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for each in cases {
+            XCTAssertEqual(AssistGuides.partAsked(each["asked"]), each["reads"] as? Int, "\(each)")
+        }
+        XCTAssertEqual(AssistGuides.partAsked(nil), 1)
+        let made = try AssistFixture.makeRunner(surface: .mcp)
+        let word: String = try await answer(made.runner, "plantoir-handouts", part: "two")
+        let none: String = try await answer(made.runner, "plantoir-handouts", part: 0)
+        XCTAssertEqual(word, none)
+    }
+
     /// No shipped guide has a section too long for one part, which nothing
     /// here would cut.
     func testNoPartOfAShippedGuideIsTooLong() throws {
@@ -156,7 +172,7 @@ final class GuideToolTests: XCTestCase {
 
     // MARK: - Functions
 
-    private func answer(_ runner: AssistToolRunner, _ guide: String, part: Int? = nil) async throws -> String {
+    private func answer(_ runner: AssistToolRunner, _ guide: String, part: Any? = nil) async throws -> String {
         var arguments: [String: Any] = ["guide": guide]
         if let part {
             arguments["part"] = part

@@ -4103,6 +4103,17 @@
         "several" : "The guide {guide} has {parts} parts. Ask for a part from 1 to {parts}.",
         "one" : "The guide {guide} is all in one part. Ask for part 1."
       },
+      "partAsked" : {
+        "note" : "How the value sent for `part` is read: left out or null is the first; anything that is not a whole number is no part at all (0), and is answered with noSuchPart.",
+        "cases" : [
+          { "asked" : null, "reads" : 1 },
+          { "asked" : 2, "reads" : 2 },
+          { "asked" : "2", "reads" : 2 },
+          { "asked" : 2.5, "reads" : 0 },
+          { "asked" : "", "reads" : 0 },
+          { "asked" : "two", "reads" : 0 }
+        ]
+      },
       "cutExample" : {
         "note" : "A made-up guide and the parts it is cut into: a `## ` line inside a code block is no place to cut, and a section of exactly `partCharacters` fits.",
         "partCharacters" : 50,
@@ -7904,7 +7915,7 @@
                 "type" : "string"
               },
               "part" : {
-                "description" : "Which part of a long guide, counting from 1. Leave empty for the first.",
+                "description" : "Which part of a long guide, counting from 1. Leave it out for the first.",
                 "type" : "integer"
               }
             },

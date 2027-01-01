@@ -1139,7 +1139,7 @@ extension AssistToolRunner {
             ),
             "part": AssistSchemaProperty(
                 kind: .integer,
-                description: "Which part of a long guide, counting from 1. Leave empty for the first."
+                description: "Which part of a long guide, counting from 1. Leave it out for the first."
             ),
         ],
         required: ["guide"],
