@@ -121,8 +121,8 @@ nonisolated enum WebsiteCheckWording {
             kind: "modelNotOpenOnTheWebsite",
             item: "Did not open on the website",
             sentence: "A 3D model did not open on the website.",
-            detail: "{page}, 3D model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
-            prompt: "{page}, 3D model {number}: A 3D model did not open on the website."
+            detail: "{page}, model {number}\n\nPart of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\nOpen the page on the website. If the model does not open there either, deploy the section again.",
+            prompt: "{page}, model {number}: A 3D model did not open on the website."
         ),
         "tune": RowTemplate(
             kind: "tuneNotPlayedOnTheWebsite",

@@ -293,10 +293,10 @@ public class WebsiteCheckContractTests
         var model = WebsiteCheckWording.RowFor(new WebsiteCheckItem("model", 2, "broken"), "section1/index", "AMU2O", 1)!;
         Assert.Equal("Did not open on the website", model.Item);
         Assert.Equal("A 3D model did not open on the website.", model.Sentence);
-        Assert.Equal(SaveThatStopped.FrontPage + ", 3D model 2\n\n"
+        Assert.Equal(SaveThatStopped.FrontPage + ", model 2\n\n"
                      + "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\n"
                      + "Open the page on the website. If the model does not open there either, deploy the section again.", model.Detail);
-        Assert.Equal("section1/index, 3D model 2: A 3D model did not open on the website.", model.HandedOn);
+        Assert.Equal("section1/index, model 2: A 3D model did not open on the website.", model.HandedOn);
         Assert.Equal("3D model", SectionProblemsWording.KindLabels[model.Kind]);
     }
 

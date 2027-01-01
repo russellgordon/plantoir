@@ -454,11 +454,11 @@ final class WebsiteCheckRulesTests: XCTestCase {
         XCTAssertEqual(model.sentence, "A 3D model did not open on the website.")
         XCTAssertEqual(
             model.detail,
-            SaveThatStopped.Wording.frontPage + ", 3D model 2\n\n"
+            SaveThatStopped.Wording.frontPage + ", model 2\n\n"
                 + "Part of the page may not have arrived. Until it is fixed, students may not be able to open the model.\n\n"
                 + "Open the page on the website. If the model does not open there either, deploy the section again."
         )
-        XCTAssertEqual(model.handedOn, "section1/index, 3D model 2: A 3D model did not open on the website.")
+        XCTAssertEqual(model.handedOn, "section1/index, model 2: A 3D model did not open on the website.")
         XCTAssertEqual(SectionProblemsWording.kindLabels[model.kind], "3D model")
     }
 
