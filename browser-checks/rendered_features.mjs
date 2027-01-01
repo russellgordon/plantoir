@@ -639,8 +639,10 @@ ROW_CHECKS["diagram paper"] = async ({ page }) => {
         const left = column.getBoundingClientRect().left
         // The column each box of the drawing starts and ends in.
         const columns = new Set()
-        for (const box of pre.querySelectorAll("code.mermaid svg g.node")) {
+        for (const box of pre.querySelectorAll("code svg g.node")) {
           const place = box.getBoundingClientRect()
+          // On a dark page two drawings, one of them on paper (#1261).
+          if (place.width === 0) continue
           columns.add(Math.floor((place.left - left) / wide)).add(Math.floor((place.right - left) / wide))
         }
         if (pre.getClientRects().length !== 1 || columns.size !== 1) cut += 1

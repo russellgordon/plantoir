@@ -78,7 +78,6 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
     actorTextColor: words,
     attributeBackgroundColorOdd: page,
     attributeBackgroundColorEven: page,
-    relationLabelBackground: tint(0),
     relationLabelColor: words,
     requirementTextColor: words,
     // Gantt
@@ -128,7 +127,6 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
     theme["git" + index] = tint(index)
     theme["gitInv" + index] = line
     theme["gitBranchLabel" + index] = words
-    theme["fillType" + index] = tint(index)
   }
   return theme
 }
