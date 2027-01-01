@@ -37404,6 +37404,7 @@
         "fill": "none",
         "lineNumbers": true
       },
+      "diagrams": "#1252: the words in a Mermaid diagram's boxes print in the face and size they have on screen, not the handout's: each box was made for its words by measuring them, and in the handout's smaller, narrower type they stood left of its middle. In black, or, under \u2318P from a dark page, in the page's own colour before the whole diagram is turned to light.",
       "why": "Russell's print of MVVM Review (2026-10-09) carried every answer in a tinted box under a coloured icon. REJECTED: stripping every box, the worked examples included - the LaTeX handouts this matches keep their peach example boxes, and a worked example set apart is what a student looks back at (the director's ruling 499-2)."
     },
     "completeness": {

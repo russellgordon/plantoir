@@ -2191,6 +2191,37 @@ ROW_CHECKS.pdf = async ({ page, context }) => {
   return { ok: `the PDF link answered 200 ${type}` }
 }
 
+// How the words of a document's diagrams stand in their boxes: those more than
+// OFF_MIDDLE px nearer one side than the other (#1252), and the least contrast
+// of a word with its box. A box Mermaid made for its words has them in its
+// middle, whatever face they are in. Source, for a page to run.
+const OFF_MIDDLE = 2
+const DIAGRAM_WORDS = `((doc) => {
+  const view = doc.defaultView
+  const lightness = (colour) => {
+    const parts = colour.match(/[\\d.]+/g).slice(0, 3).map((part) => Number(part) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+  }
+  const offMiddle = []
+  let words = 0
+  let contrast = Infinity
+  for (const node of doc.querySelectorAll("code.mermaid svg g.node")) {
+    const shape = node.querySelector("rect, polygon")
+    const label = node.querySelector("foreignObject p")
+    if (!shape || !label || shape.getBoundingClientRect().width === 0) continue
+    words += 1
+    const range = doc.createRange()
+    range.selectNodeContents(label)
+    const box = shape.getBoundingClientRect()
+    const set = range.getBoundingClientRect()
+    const off = Math.abs(set.left - box.left - (box.right - set.right))
+    if (off > ${OFF_MIDDLE}) offMiddle.push(label.textContent + " by " + Math.round(off) + " px")
+    const [one, other] = [lightness(view.getComputedStyle(label).color), lightness(view.getComputedStyle(shape).fill)]
+    contrast = Math.min(contrast, (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05))
+  }
+  return { words, offMiddle, contrast: Math.round(contrast * 10) / 10 }
+})`
+
 // Stubs the print frame's print() (nothing reaches a printer) and records
 // what the print layout made, at the moment it would have printed.
 const PRINT_PROBE = `(() => {
@@ -2209,6 +2240,7 @@ const PRINT_PROBE = `(() => {
                 pages: frame.querySelectorAll(".pagedjs_page").length,
                 diagrams: frame.querySelectorAll(".pagedjs_page code.mermaid svg, .pagedjs_page pre svg").length,
                 faces,
+                offMiddle: ${DIAGRAM_WORDS}(frame).offMiddle,
               }
               node.contentWindow.dispatchEvent(new Event("afterprint"))
             }
@@ -2222,6 +2254,33 @@ const PRINT_PROBE = `(() => {
     }
   }).observe(document, { childList: true, subtree: true })
 })()`
+
+// The browser's own Print on a printable page (#1252), from a light page and
+// from a dark one, whose diagram is turned to light as it prints.
+ROW_CHECKS["handout diagram"] = async ({ page }) => {
+  const problems = []
+  for (const theme of ["light", "dark"]) {
+    if ((await page.evaluate(() => document.documentElement.getAttribute("saved-theme"))) !== theme) await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+    const drawn = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted && document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000, theme)
+    if (!drawn) return { fail: `no diagram drawn on a ${theme} page` }
+    let seen
+    try {
+      await page.emulateMedia({ media: "print" })
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+    } finally {
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await page.emulateMedia({ media: null })
+    }
+    if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
+    if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
+    if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
+  }
+  await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+  await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
+}
 
 ROW_CHECKS.print = async ({ page }) => {
   // On screen, before anything is printed, every answer is folded away
@@ -2264,6 +2323,7 @@ ROW_CHECKS.print = async ({ page }) => {
   if (printed.error) return { fail: `the print layout could not be read: ${printed.error}` }
   if (printed.pages < 1) return { fail: "the print layout laid out no page: Print fell back to the browser's own layout" }
   if (printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
+  if (printed.offMiddle.length > 0) return { fail: `in the handout a diagram's words are not in the middle of their boxes: ${printed.offMiddle.join(", ")}` }
   const latin = printed.faces.filter((face) => /LM Roman|Latin Modern/i.test(face))
   if (!latin.some((face) => face.endsWith(":loaded"))) return { fail: `the print layout's Latin Modern face is not loaded (${latin.join(", ") || "none declared"})` }
   return { ok: `the print layout laid out ${printed.pages} page(s) with the diagram drawn, ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded` }

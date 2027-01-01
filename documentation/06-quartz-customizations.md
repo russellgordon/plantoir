@@ -936,6 +936,14 @@ that prints at full size in Safari. Also found, unchanged by #454: ⌘P of an
 ordinary page in DARK mode in Safari printed eight blank pages (white text,
 backgrounds dropped) — before and after.
 
+The words in a diagram's boxes are `<p>`s, so until #1252 the handout's
+paragraph type reached them: 14.6 px Latin Modern in a box measured for 16 px
+of the code font, left of its middle, in Chrome and WebKit, with the image's
+fonts or any others. They now keep the type they were measured in, and under ⌘P
+from a dark page their own colour too: their black was turned to white on light
+boxes. The rendered check's rows `handout diagram` (⌘P) and `print` (the
+handout) measure them.
+
 **The Curriculum connection is never printed (#498, v1.6.0, Russell
 2026-10-09)** — not in the handout in any mode, not under ⌘P on a printable
 page. It says which expectations a page addresses, for the teacher and the
