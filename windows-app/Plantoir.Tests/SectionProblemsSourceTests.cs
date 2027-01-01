@@ -119,6 +119,20 @@ public sealed class SectionProblemsSourceTests
         Assert.DoesNotContain("LastFound }", table);
     }
 
+    /// <summary>Ruling 306.2 and page forty-two: what went wrong is the one bold line; the place and when it was last found are grey.</summary>
+    [Fact]
+    public void TheExplanationsBoldAndGreyAreAsDrawn()
+    {
+        string table = Source("Views", "SectionProblemsView.cs");
+        string explained = Body(table, "    private void ShowTheExplanation(");
+        Assert.Contains("var wentWrong = Paragraph(explanation.WhatWentWrong);\n        wentWrong.FontWeight = FontWeights.SemiBold;", explained);
+        Assert.Equal(1, Times(explained, "FontWeight = "));
+        Assert.Contains("heading.Children.Add(InGrey(explanation.Place));", explained);
+        Assert.Contains("words.Children.Add(InGrey(SectionProblemsWording.LastFoundOn(lastFound)));", explained);
+        Assert.Equal(2, Times(explained, "InGrey("));
+        Assert.Contains("if (Quiet() is { } quiet) words.Foreground = quiet;", Body(table, "    private static TextBlock InGrey("));
+    }
+
     private static int Times(string text, string what) => text.Split(what).Length - 1;
 
     /// <summary>The per-build dialog, its queue and the route that fed them are gone.</summary>

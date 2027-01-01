@@ -628,6 +628,11 @@ public class ProblemsTabUiTests
         MenuBar.Open(app, "Edit", "editCopy")["editCopy"].AsMenuItem().Invoke();
         Assert.True(Retry.WhileFalse(() => PicturesMissingDialogUiTests.ClipboardText() == Copied(3), DrivenApp.LongEnough).Result,
                     $"Edit ▸ Copy copied \"{PicturesMissingDialogUiTests.ClipboardText()}\"");
+
+        // Sorting takes the rows out and puts them back: the chosen one stays chosen, though another is now first.
+        app.Find("problemsSort-Page", "Page's header").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => Status(app.Find("problemsSort-Page", "Page's header")) == "sorted ascending", DrivenApp.LongEnough).Result);
+        Assert.True(Explains(3), $"sorting changed the chosen row: {string.Join(" / ", Explained())}");
     }
 
     /// <summary>
