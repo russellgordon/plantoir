@@ -601,6 +601,67 @@ ROW_CHECKS.mermaid = async ({ page }) => {
   return { ok: `${first.all} diagram(s) drawn, and drawn again in ${await page.evaluate(() => document.documentElement.getAttribute("saved-theme"))}` }
 }
 
+// #1251: the browser's own Print on an ordinary page. No engine here can be
+// asked where its paper ends (only Chromium writes a PDF, and it never cut a
+// diagram), so the page is laid in columns under its print styles, and the
+// diagram is moved down past the end of the first: break-inside holds a piece
+// whole between columns as it does between sheets.
+ROW_CHECKS["diagram paper"] = async ({ page }) => {
+  const rule = CONTRACT.printablePages.everyOtherPage
+  if (!(await waitInPage(page, () => document.querySelectorAll("article pre > code.mermaid > svg g.node").length > 0, 30000))) return { fail: "no diagram drawn on the page, so the row would prove nothing" }
+  // Enlarged, so that the window it is enlarged in is there to be left off.
+  await page.locator("article pre:has(> code.mermaid)").first().hover()
+  await page.locator("article pre > .expand-button").first().click({ timeout: 10000 })
+  if (!(await waitInPage(page, () => document.querySelector("#mermaid-container.active") !== null, 5000))) return { fail: "the diagram was not enlarged, so the row would prove nothing" }
+  let seen
+  try {
+    await page.emulateMedia({ media: "print" })
+    seen = await page.evaluate(({ controls, step }) => {
+      const shown = []
+      const missing = []
+      for (const selector of controls) {
+        const all = Array.from(document.querySelectorAll(selector))
+        if (all.length === 0) missing.push(selector)
+        if (all.some((one) => getComputedStyle(one).display !== "none")) shown.push(selector)
+      }
+      const pre = document.querySelector("article pre:has(> code.mermaid)")
+      const column = document.createElement("div")
+      const space = document.createElement("div")
+      const high = Math.ceil(pre.getBoundingClientRect().height)
+      const wide = Math.ceil(pre.getBoundingClientRect().width)
+      pre.before(column)
+      column.append(space, pre)
+      column.style.cssText = `columns: ${wide}px; column-gap: 0; column-fill: auto; width: ${wide}px; height: ${high + 60}px`
+      let cut = 0
+      let moved = false
+      for (let down = 0; down <= high + 40; down += step) {
+        space.style.height = `${down}px`
+        const left = column.getBoundingClientRect().left
+        // The column each box of the drawing starts and ends in.
+        const columns = new Set()
+        for (const box of pre.querySelectorAll("code.mermaid svg g.node")) {
+          const place = box.getBoundingClientRect()
+          columns.add(Math.floor((place.left - left) / wide)).add(Math.floor((place.right - left) / wide))
+        }
+        if (pre.getClientRects().length !== 1 || columns.size !== 1) cut += 1
+        else if (columns.has(1)) moved = true
+      }
+      column.replaceWith(pre)
+      return { shown, missing, cut, moved }
+    }, { controls: rule.controls, step: 10 })
+  } finally {
+    await page.emulateMedia({ media: null })
+  }
+  await page.keyboard.press("Escape")
+  const problems = []
+  if (seen.missing.length > 0) problems.push(`the page has none of ${seen.missing.join(", ")}, so the row would prove nothing`)
+  if (seen.shown.length > 0) problems.push(`a button for the screen is on paper: ${seen.shown.join(", ")}`)
+  if (seen.cut > 0) problems.push(`the diagram is cut by the end of a sheet in ${seen.cut} places`)
+  else if (!seen.moved) problems.push("the diagram never came to the end of a sheet, so the row would prove nothing")
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "the diagram goes whole to the next sheet wherever the end of one falls, and its buttons are not on paper" }
+}
+
 ROW_CHECKS.katex = async ({ page }) => {
   // The fixture's own count (rendered_rows.json -> expect), so one formula
   // left as its source among several is seen (implementation review M2).
@@ -2140,6 +2201,42 @@ ROW_CHECKS.pdf = async ({ page, context }) => {
   return { ok: `the PDF link answered 200 ${type}` }
 }
 
+// How the words of a document's diagrams stand in their boxes: those more than
+// OFF_MIDDLE px nearer one side than the other, or the top than the foot (#1252), and the least contrast
+// of a word with its box. A box Mermaid made for its words has them in its
+// middle, whatever face they are in. Source, for a page to run.
+const OFF_MIDDLE = 2
+const DIAGRAM_WORDS = `((doc) => {
+  const view = doc.defaultView
+  const lightness = (colour) => {
+    const parts = colour.match(/[\\d.]+/g).slice(0, 3).map((part) => Number(part) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+  }
+  const offMiddle = []
+  let words = 0
+  let contrast = Infinity
+  for (const node of doc.querySelectorAll("code.mermaid svg g.node")) {
+    const shape = node.querySelector("rect, polygon")
+    const label = node.querySelector("foreignObject p")
+    if (!shape || !label || shape.getBoundingClientRect().width === 0) continue
+    words += 1
+    const range = doc.createRange()
+    range.selectNodeContents(label)
+    const box = shape.getBoundingClientRect()
+    const set = range.getBoundingClientRect()
+    const off = Math.abs(set.left - box.left - (box.right - set.right))
+    if (off > ${OFF_MIDDLE}) offMiddle.push(label.textContent + " by " + Math.round(off) + " px")
+    // And from top to bottom: several lines set closer than they were measured
+    // stand high. One line's share of that is under OFF_MIDDLE, five lines' is not.
+    const lines = label.getBoundingClientRect()
+    const high = Math.abs(lines.top - box.top - (box.bottom - lines.bottom))
+    if (high > ${OFF_MIDDLE}) offMiddle.push(label.textContent + " by " + Math.round(high) + " px from top to bottom")
+    const [one, other] = [lightness(view.getComputedStyle(label).color), lightness(view.getComputedStyle(shape).fill)]
+    contrast = Math.min(contrast, (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05))
+  }
+  return { words, offMiddle, contrast: Math.round(contrast * 10) / 10 }
+})`
+
 // Stubs the print frame's print() (nothing reaches a printer) and records
 // what the print layout made, at the moment it would have printed.
 const PRINT_PROBE = `(() => {
@@ -2158,6 +2255,7 @@ const PRINT_PROBE = `(() => {
                 pages: frame.querySelectorAll(".pagedjs_page").length,
                 diagrams: frame.querySelectorAll(".pagedjs_page code.mermaid svg, .pagedjs_page pre svg").length,
                 faces,
+                offMiddle: ${DIAGRAM_WORDS}(frame).offMiddle,
               }
               node.contentWindow.dispatchEvent(new Event("afterprint"))
             }
@@ -2171,6 +2269,33 @@ const PRINT_PROBE = `(() => {
     }
   }).observe(document, { childList: true, subtree: true })
 })()`
+
+// The browser's own Print on a printable page (#1252), from a light page and
+// from a dark one, whose diagram is turned to light as it prints.
+ROW_CHECKS["handout diagram"] = async ({ page }) => {
+  const problems = []
+  for (const theme of ["light", "dark"]) {
+    if ((await page.evaluate(() => document.documentElement.getAttribute("saved-theme"))) !== theme) await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+    const drawn = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted && document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000, theme)
+    if (!drawn) return { fail: `no diagram drawn on a ${theme} page` }
+    let seen
+    try {
+      await page.emulateMedia({ media: "print" })
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+    } finally {
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await page.emulateMedia({ media: null })
+    }
+    if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
+    if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
+    if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
+  }
+  await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
+  await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
+}
 
 ROW_CHECKS.print = async ({ page }) => {
   // On screen, before anything is printed, every answer is folded away
@@ -2213,6 +2338,7 @@ ROW_CHECKS.print = async ({ page }) => {
   if (printed.error) return { fail: `the print layout could not be read: ${printed.error}` }
   if (printed.pages < 1) return { fail: "the print layout laid out no page: Print fell back to the browser's own layout" }
   if (printed.diagrams < 1) return { fail: `the print layout laid out ${printed.pages} page(s) without the diagram drawn on them` }
+  if (printed.offMiddle.length > 0) return { fail: `in the handout a diagram's words are not in the middle of their boxes: ${printed.offMiddle.join(", ")}` }
   const latin = printed.faces.filter((face) => /LM Roman|Latin Modern/i.test(face))
   if (!latin.some((face) => face.endsWith(":loaded"))) return { fail: `the print layout's Latin Modern face is not loaded (${latin.join(", ") || "none declared"})` }
   return { ok: `the print layout laid out ${printed.pages} page(s) with the diagram drawn, ${latin.filter((face) => face.endsWith(":loaded")).length} Latin Modern face(s) loaded` }

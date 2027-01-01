@@ -9,6 +9,8 @@ graph LR
   B --> C[Finish]
 ```
 
+## A formula
+
 A formula in a line, $a^2 + b^2 = c^2$, and one on its own:
 
 $$\frac{19 + 23}{2} = 21$$

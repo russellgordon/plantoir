@@ -494,6 +494,15 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
     overflow: visible !important;
   }
 
+  // The words in a diagram's boxes are paragraphs too, and a box was made for
+  // them as the page on screen sets them: in the handout's smaller, narrower
+  // type they stood left of its middle (#1252). They keep the type they were
+  // measured in, and base.scss's line height, which `font` would take away.
+  code.mermaid :is(p, li) {
+    font: inherit;
+    line-height: 1.6rem;
+  }
+
   // Maths in black, as the LaTeX handouts set it; the site draws it in its
   // grey-green (review N1).
   .katex {
@@ -609,6 +618,13 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
       display: none !important;
     }
 
+    // The line the site draws under every page, above its footer. With the
+    // footer and a folded answer off the paper it stood alone, where the answer
+    // was (#1253). A line the teacher typed is in the article, and prints.
+    .center > hr {
+      display: none !important;
+    }
+
     .page > #quartz-body {
       display: block !important;
     }
@@ -653,6 +669,12 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
   html.plantoir-printable.plantoir-printing-from-dark pre:has(> code.mermaid) svg {
     filter: invert(1) hue-rotate(180deg);
   }
+
+  // ...and its words with it: in the black of a handout's paragraphs they came
+  // out white on light boxes.
+  html.plantoir-printable.plantoir-printing-from-dark code.mermaid :is(p, li) {
+    color: inherit;
+  }
 }
 
 // ---- ⌘P on every other page (#501) -------------------------------------------
@@ -676,6 +698,22 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
     .page {
       max-width: 8.5in !important;
       margin: 0 !important;
+    }
+
+    // A diagram goes whole to the next sheet where it fits on one: Safari cut
+    // it through a box (#1251).
+    pre:has(> code.mermaid),
+    pre:has(> code.mermaid) svg {
+      break-inside: avoid;
+    }
+
+    // What does something only on a screen, and shows while the pointer is over
+    // it: a diagram's and a code block's buttons, a heading's link to itself.
+    .expand-button,
+    .clipboard-button,
+    a[role="anchor"],
+    #mermaid-container {
+      display: none !important;
     }
   }
 }
