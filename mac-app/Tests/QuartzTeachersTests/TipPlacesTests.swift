@@ -818,32 +818,44 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
-    /// The tip is under the pop-up, and below everything in its own row, the
-    /// caption included, in the narrowest page a window allows as in a
-    /// usual one.
+    /// What the tip points at is as wide as the pop-up, stands where the
+    /// pop-up is, and reaches down past the caption, in the narrowest page a
+    /// window allows as in a usual one.
+    ///
+    /// Read from the popover's own rectangle, not from where the tip is
+    /// drawn: a test's windows are kept off the displays
+    /// (`UnitTestHostWindows`), and macOS moves a popover it cannot fit on one.
     func testTheFrenchTipPointsAtThePopUpAndCoversNothingOfItsRow() throws {
         for width in [WindowChrome.narrowestDetailColumn, 760] {
+            var popover: NSPopover?
+            let watcher: NotificationWatcher = NotificationWatcher(NSPopover.didShowNotification) { notification in
+                popover = notification.object as? NSPopover
+            }
+            defer {
+                watcher.stop()
+            }
             let made = try AssistFixture.makeRunner()
             fixtures.append(made.root)
             made.course.configuration.values["course_code"] = "FSF1D"
             let model: TipsModel = try model(leaving: .showDatesInFrench)
             let page: some View = CourseSettingsView(course: made.course).frame(width: width)
             let screen: ScreenUnderTest = show(page, workspace: emptyWorkspace(), model: model)
-            // On the display, top left: a popover of a window that is off it
-            // is moved by macOS, and then says nothing of where it points.
-            let display: NSRect = try XCTUnwrap(NSScreen.screens.first).visibleFrame
-            screen.window.setFrame(
-                NSRect(x: display.minX, y: display.maxY - 600, width: 760, height: 600), display: true
-            )
             assertDrawnAndRead(.showDatesInFrench, on: screen)
+            screen.wait("the popover has opened") {
+                return popover != nil
+            }
+            let pointsAt: CGRect = try XCTUnwrap(popover).positioningRect
             let shown: AccessibilityTree = tree(screen)
             let popUp: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localePicker")).frame
             let caption: CGRect = try XCTUnwrap(shown.element(identifiedAs: "localeCaption")).frame
-            let tip: CGRect = try XCTUnwrap(shown.elements(identifiedAs: "tip-showDatesInFrench").first).frame
-            let measured: String = "page \(width), pop-up \(popUp), caption \(caption), tip \(tip)"
-            XCTAssertEqual(tip.midX, popUp.midX, accuracy: 2, "not under the pop-up: " + measured)
-            XCTAssertGreaterThanOrEqual(tip.minY, popUp.maxY, "over the pop-up: " + measured)
-            XCTAssertGreaterThanOrEqual(tip.minY, caption.maxY, "over the caption: " + measured)
+            // SwiftUI gives the rectangle in a view of its own, as wide as
+            // the row or as the window.
+            let inTheRow: CGFloat = abs(pointsAt.midX - (popUp.midX - caption.minX))
+            let inTheWindow: CGFloat = abs(pointsAt.midX - (popUp.midX - screen.window.frame.minX))
+            let measured: String = "page \(width), points at \(pointsAt), pop-up \(popUp), caption \(caption), window \(screen.window.frame)"
+            XCTAssertEqual(pointsAt.width, popUp.width, accuracy: 4, "not as wide as the pop-up: " + measured)
+            XCTAssertLessThanOrEqual(min(inTheRow, inTheWindow), 4, "not at the pop-up: " + measured)
+            XCTAssertGreaterThanOrEqual(pointsAt.height, caption.maxY - popUp.minY - 1, "stops above the caption's foot: " + measured)
             screen.close()
         }
     }
