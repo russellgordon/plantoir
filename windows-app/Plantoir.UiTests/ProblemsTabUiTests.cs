@@ -394,7 +394,7 @@ public class ProblemsTabUiTests
     /// <summary>
     /// The row the keyboard is on is a toggle: it reads on, a Space turns it
     /// off, another turns it on, its box always agrees, and UI Automation is
-    /// told once per press. What Narrator then says is heard by a person.
+    /// told once per press. What Narrator then says is <c>SpokenProblemRowUiTests</c>'.
     /// </summary>
     [UiFact]
     public void SpaceOnARowTellsItsNewStateOnce()
