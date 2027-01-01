@@ -172,8 +172,9 @@ y = -x + 4
   against every background it will sit on: the plain page, and the inside of
   each callout the page uses (answer, tip, example), in the light theme and
   the dark theme. A pale tint needs a clear step away from the callout's
-  background, not only from white: on Plantoir's default theme a blue of
-  `#CFE0FB` reads inside an answer callout, and `#E8F0FC` nearly disappears.
+  background, not only from white. As a starting point for a pale blue on
+  Plantoir's default theme, `#CFE0FB` reads inside an answer callout;
+  `#E8F0FC` does not.
   Use one colour value for a term and for its part of the drawing, defined
   once in the fence, so a later change keeps them matched:
   `\colorbox{#BED7F5}{\(\color{black}x^2\)}` in the page's maths goes with
@@ -231,12 +232,13 @@ relation has a context.**
     small the picture is**, a tiny parabola in a table cell included.
   - A sketch that labels a vertex with its coordinates shows both axes, with
     the y-axis on the correct side of the vertex. A sketch with only an
-    x-axis is for a picture that shows no coordinates.
+    x-axis is acceptable only where no coordinates are shown.
   - A graph that models a context and starts at the origin is the one case
     with no settled rule: ask the teacher how its axes should end.
 - **functionplot** always draws every curve across the whole window, and
   further as a student drags it; it cannot end a curve at a point or draw
-  an arrowhead. That suits an abstract relation explored on screen
+  an arrowhead. It draws its own axes too, so the rule for axes is for a
+  `tikz` fence. That suits an abstract relation explored on screen
   (patterns A and B's interactive graph). A graph that models a context,
   and a graph whose arrowheads should show on paper, is a `tikz` fence.
 

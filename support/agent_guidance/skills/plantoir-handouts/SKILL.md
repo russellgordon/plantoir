@@ -910,7 +910,7 @@ rough sketch:
   the picture is**, a tiny parabola in a table cell included.
 - A sketch that labels a vertex with its coordinates shows both axes, with
   the y-axis on the correct side of the vertex. A sketch with only an x-axis
-  is for a picture that shows no coordinates.
+  is acceptable only where no coordinates are shown.
 - A graph that models a context and starts at the origin is the one case
   with no settled rule: ask the teacher how its axes should end. The
   starters' `contextgraph` draws an arrowhead at the far end of each.
@@ -922,9 +922,9 @@ same grid the question copy gives (section 3).
 **How a graph looks** (the starters' `gridgraph` and `contextgraph`
 styles carry it): tick labels on a layer above the curves, on a white
 patch, so no curve runs through a digit; axes that run 0.25 cm past the
-grid at both ends, so an arrowhead at the edge is clear of the axis arrow; a grid unit
-of at least 0.35 cm, the same on both axes where a graph compares
-steepness; a tick label left out where an arrowhead ends on it
+grid at both ends, so an arrowhead at the edge is clear of the axis arrow;
+a grid unit of at least 0.35 cm, the same on both axes where a graph
+compares steepness; a tick label left out where an arrowhead ends on it
 (`yticklabels={$-6$,$-4$,$-2$,,$2$,$4$,}`); several relations on one grid
 in `lineA` to `lineD` with an `answerlegend`, whose keys show no
 arrowheads; a vertical line drawn with `\draw`, since it is not a
@@ -1390,9 +1390,9 @@ the only thing that says so.
   check it against every background it will sit on: the plain page, and the
   inside of each callout the page uses (answer, tip, example), in the light
   theme and the dark theme. A pale tint needs a clear step away from the
-  callout's background, not only from white: on Plantoir's default theme a
-  blue of `#CFE0FB` reads inside an answer callout, and `#E8F0FC` nearly
-  disappears. Then look at the built page with its folded callouts open.
+  callout's background, not only from white. As a starting point for a pale
+  blue on Plantoir's default theme, `#CFE0FB` reads inside an answer
+  callout; `#E8F0FC` does not. Then look at the built page with its folded callouts open.
 
 ## 17. A package for working alone
 

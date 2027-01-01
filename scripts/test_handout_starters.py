@@ -172,7 +172,7 @@ class TheContractNamesWhatShips(unittest.TestCase):
 
     def test_the_handouts_and_printing_skills_say_what_they_must(self):
         must_say = guidance()["mustSay"]
-        for name in ("plantoir-handouts", "plantoir-math-graphs", "plantoir-printing"):
+        for name in ("plantoir-handouts", "plantoir-math-graphs", "plantoir-page-authoring", "plantoir-printing"):
             skill = fold((SKILLS / name / "SKILL.md").read_text(encoding="utf-8"))
             for phrase in must_say[name]:
                 self.assertIn(fold(phrase), skill, name + " must say: " + phrase)
@@ -254,6 +254,17 @@ class TheContractNamesWhatShips(unittest.TestCase):
                                  file + " " + name)
         for used in re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", page):
             self.assertIn(used, values.values(), "plantoir-page-authoring")
+
+    def test_the_graphs_skills_tint_is_the_handouts_skills(self):
+        """The example in plantoir-math-graphs tints a term and its part of a drawing with the one blue."""
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        graphs = (SKILLS / "plantoir-math-graphs" / "SKILL.md").read_text(encoding="utf-8")
+        blue = re.search(r"`squaredtint`,\s+`(#[0-9A-F]{6})`", skill).group(1)
+        self.assertEqual(re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", graphs), [blue], "the term in the page's maths")
+        drawn = []
+        for red, green, other in re.findall(r"\\definecolor\{squaredtint\}\{RGB\}\{(\d+),(\d+),(\d+)\}", graphs):
+            drawn.append("#%02X%02X%02X" % (int(red), int(green), int(other)))
+        self.assertEqual(drawn, [blue], "its part of the drawing")
 
 
     def test_every_axis_shown_has_an_arrowhead_at_both_ends(self):
