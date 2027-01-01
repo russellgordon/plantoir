@@ -66,6 +66,47 @@ final class ProblemExplanationPaneTests: XCTestCase {
         XCTAssertTrue(copyIsAnswered(from: table))
     }
 
+    /// The Tab key goes from the list on to the explanation, and Edit ▸ Copy
+    /// is answered there too.
+    func testTheTabKeyGoesOnToTheExplanation() throws {
+        let table: NSTableView = try showTheTab()
+        host?.select(row: 0, in: table)
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        // With "Keyboard navigation" off in System Settings, Tab stops at
+        // text boxes and lists only, in every app.
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        let split: NSSplitView = try XCTUnwrap(splitView(holding: table))
+        let pane: NSRect = split.convert(split.arrangedSubviews[1].frame, to: nil)
+        for _ in 1...8 {
+            host?.press(keyCode: 48, characters: "\t")
+            guard let first = window.firstResponder as? NSView else {
+                continue
+            }
+            if first.convert(first.bounds, to: nil) == pane {
+                XCTAssertTrue(copyIsAnswered(from: first))
+                return
+            }
+        }
+        XCTFail("the Tab key never reached the explanation")
+    }
+
+    /// Every column is in sight in a window of ordinary width.
+    func testTheListFitsAcrossTheTab() throws {
+        let table: NSTableView = try showTheTab()
+        var widths: [CGFloat] = []
+        for column in table.tableColumns {
+            widths.append(column.width)
+        }
+        XCTAssertLessThanOrEqual(table.frame.width, 900, "\(widths)")
+        host?.close()
+        let wide: NSTableView = try showTheTab(width: 1300)
+        widths = []
+        for column in wide.tableColumns {
+            widths.append(column.width)
+        }
+        print("WIDE \(wide.frame.width) \(widths)")
+    }
+
     /// Both panes are really shown, the list above, each with room.
     func testTheListStandsAboveTheExplanation() throws {
         let table: NSTableView = try showTheTab()
@@ -90,7 +131,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     // MARK: - Helpers
 
-    func showTheTab() throws -> NSTableView {
+    func showTheTab(width: CGFloat = 900) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
         let rows: [[String: Any]] = [
@@ -112,7 +153,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
             course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
             repair: { (_: SiteHealthFinding) in }
         ).environment(WorkspaceModel(defaults: TestDefaults.make()))
-        let shown: TableHost = TableHost(view, size: NSSize(width: 900, height: 560))
+        let shown: TableHost = TableHost(view, size: NSSize(width: width, height: 560))
         shown.window.title = "ProblemExplanationPaneTests-\(UUID().uuidString)"
         shown.pump()
         host = shown

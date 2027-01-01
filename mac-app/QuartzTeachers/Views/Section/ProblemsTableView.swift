@@ -224,15 +224,15 @@ struct ProblemsTableView: View {
             TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
                 .width(min: 110, ideal: 150)
             TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
-                .width(min: 110, ideal: 180)
+                .width(min: 110, ideal: 160)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
-            .width(min: 220, ideal: 420)
+            .width(min: 180, ideal: 260)
             TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
                 Text(dateText(tableRow.firstFound))
             }
-            .width(min: 90, ideal: 130)
+            .width(min: 90, ideal: 165)
         }
         .accessibilityIdentifier("problemsTable")
     }
