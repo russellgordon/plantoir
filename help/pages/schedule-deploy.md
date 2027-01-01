@@ -64,7 +64,7 @@ On a Mac, the plan says three things:
 
 - The Mac must be switched on and awake, with its lid open if closing the lid puts it to sleep.
 - A Mac running on its battery goes to sleep sooner.
-- Plantoir does not wake the Mac. If it is asleep or switched off at the time, the deploy runs when the Mac is next awake. That could be after the class it was for.
+- Plantoir does not wake the Mac. If it is asleep or switched off at the time, the deploy runs the next time the Mac is awake and you are logged in. That could be after the class it was for.
 {{/mac}}
 
 {{windows}}
@@ -157,7 +157,7 @@ The notification does not say this.
 ## How late a deploy may still run
 
 {{mac}}
-A {{machine}} that was asleep or switched off runs the deploy when it is next awake. You choose how long after the set time that is still worth doing.
+A {{machine}} that was asleep or switched off runs the deploy the next time it is awake and you are logged in. You choose how long after the set time that is still worth doing.
 {{/mac}}
 
 {{windows}}
