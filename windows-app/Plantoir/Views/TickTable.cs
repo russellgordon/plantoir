@@ -35,12 +35,12 @@ namespace Plantoir.Views;
 /// arrives has nothing to click on; the test did not read where the focus sat
 /// after the click, so that is the reasoning, not a measurement.</para>
 ///
-/// <para>Each page's row tells Narrator whether it is ticked
-/// (<c>AutomationProperties.ItemStatus</c>), updated on every change, so a
-/// teacher moving through the ROWS hears the state the box shows. A change
-/// made while the focus stays on the row is told by the row's own toggle
-/// (<see cref="TickRow"/>, #777): Narrator reads an <c>ItemStatus</c> on
-/// arrival and said nothing when it changed.</para>
+/// <para>A teacher moving through the ROWS hears the state the box shows, "on"
+/// or "off", from the row's own toggle (<see cref="TickRow"/>, #777), and so a
+/// change made while the focus stays on the row. Each page's row also carries
+/// "ticked" or "not ticked" as its <c>AutomationProperties.ItemStatus</c>,
+/// updated on every change. Narrator read that on arrival on 2026-11-12 and in
+/// none of #1217's listens (to 2027-01-01): nothing that must be heard goes there.</para>
 ///
 /// <para><b>Groups</b> (#900): Publish Pages… and Hide Pages… give rows that are
 /// a unit or a folder, with the rows under them one step in. Such a row has a
@@ -351,7 +351,7 @@ internal sealed class TickTable
     // first column is a box with no title, one cell carries a button, and its
     // headers sort — so these are the rules alone, not the builder.
 
-    /// <summary>The row tells Narrator whether its box is ticked (<c>ItemStatus</c>).</summary>
+    /// <summary>The row's <c>ItemStatus</c> says whether its box is ticked. What Narrator says is the row's toggle (<see cref="TickRow"/>).</summary>
     internal static void Status(ListViewItem item, CheckBox box) =>
         AutomationProperties.SetItemStatus(item, box.IsChecked == true ? TickedStatus : NotTickedStatus);
 
