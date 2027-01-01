@@ -63,7 +63,7 @@ public class SpokenPageTreeUiTests
         narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
         narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.Reached, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
-                      () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
+                      () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null, isAnOpening: true);
         DrivenApp.Until(() => UnitRow(app, 2) is not null, "the tree of pages never appeared");
         narrator.Step("Tab, into the list, to Unit 1, closed", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), () => UnitRow(app, 1), "Unit 1", SpokenTick.Off, open: false);
         narrator.Step("Down arrow, to Unit 2, open", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), () => UnitRow(app, 2), "Unit 2", SpokenTick.Off, open: true);

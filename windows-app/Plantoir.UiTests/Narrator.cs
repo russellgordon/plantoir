@@ -123,14 +123,7 @@ public sealed class Narrator : IDisposable
     /// <summary>When that was, by the clock the recorder writes beside each string.</summary>
     private string _movedAt = "";
 
-    /// <summary>Whether this step moved the keyboard or pressed a key itself: then Windows must be told of what came of it.</summary>
-    private bool _isByKeyboard;
-
-    /// <summary>What Windows was told, in order: of which control, and what. Written by UI Automation's threads, read by the test's.</summary>
-    private readonly ConcurrentQueue<(string Id, string What)> _told = new();
-
-    /// <summary>How much of that had come when this step moved the keyboard.</summary>
-    private int _toldFrom;
+    private DrivenApp? _app;
 
     /// <summary>The steps so far, and whether Narrator had to be asked.</summary>
     private readonly List<(SpokenChange Change, bool IsAsked)> _steps = new();
@@ -215,11 +208,18 @@ public sealed class Narrator : IDisposable
     /// <param name="name">What it must be called aloud.</param>
     /// <param name="tick">Whether it is ticked; null for a control with no box.</param>
     /// <param name="open">Whether it is open; null for a control that does not open.</param>
-    public void Step(string what, SpokenChange change, Action act, Func<AutomationElement?> control, string name, SpokenTick? tick, bool? open = null)
+    /// <param name="isAnOpening">
+    /// Whether the keyboard comes to the control because a view opens, by a menu or a button. Then it is not asked
+    /// whether Windows was told: what takes the keyboard as a view opens is told before it has a name.
+    /// </param>
+    public void Step(string what, SpokenChange change, Action act, Func<AutomationElement?> control, string name, SpokenTick? tick, bool? open = null,
+                     bool isAnOpening = false)
     {
+        // Written by UI Automation's own threads, read by this one.
+        var told = new ConcurrentQueue<(AutomationElement Element, string What)>();
+        using IDisposable? listening = isAnOpening ? null : Listen(change, control, told);
         long start = Length();
         FromHere(start);
-        _isByKeyboard = false;
         act();
         string wrong = "";
         bool isAsked = false;
@@ -230,7 +230,7 @@ public sealed class Narrator : IDisposable
             try
             {
                 wrong = WhatIsWrongInTheApp(control(), name, tick, open);
-                if (wrong.Length == 0) wrong = WhatWasNotTold(control(), change, name, tick, open);
+                if (wrong.Length == 0) wrong = isAnOpening ? "" : WhatWasNotTold(control(), change, name, tick, open, told);
                 if (wrong.Length > 0) return false;
                 (wrong, bool isSilence) = SpokenWords.WhatIsMissing(change, name, tick, open, SaidSince(_from));
                 if (wrong.Length == 0) return true;
@@ -281,51 +281,52 @@ public sealed class Narrator : IDisposable
     }
 
     /// <summary>
-    /// What Plantoir did not tell Windows since the keyboard was moved, or
-    /// nothing: that the keyboard came to the control, that its tick changed,
-    /// that it opened or closed. A screen reader can say a change only when it is
-    /// told. Not asked of a step that moved the keyboard by a menu or a button:
-    /// what takes the keyboard as a view opens is told before it has a name.
+    /// What Plantoir did not tell Windows in this step, or nothing: that the
+    /// keyboard came to the control, that its tick changed, that it opened or
+    /// closed. A screen reader can say a change only when it is told.
     /// </summary>
-    private string WhatWasNotTold(AutomationElement? element, SpokenChange change, string name, SpokenTick? tick, bool? open)
+    private static string WhatWasNotTold(AutomationElement? element, SpokenChange change, string name, SpokenTick? tick, bool? open,
+                                         ConcurrentQueue<(AutomationElement Element, string What)> told)
     {
-        if (!_isByKeyboard) return "";
-        string id = element?.Properties.AutomationId.ValueOrDefault ?? "";
         string what = change switch
         {
             SpokenChange.Reached => TheKeyboard,
             SpokenChange.Ticked => ToldOfATick(tick),
             _ => ToldOfOpening(open),
         };
-        int index = 0;
-        foreach (var told in _told)
-            if (index++ >= _toldFrom && told == (id, what)) return "";
+        foreach (var (toldOf, toldWhat) in told)
+            if (toldWhat == what && IsTheSame(toldOf, element)) return "";
         return $"Windows was not told of \"{name}\": {what}";
+    }
+
+    private static bool IsTheSame(AutomationElement one, AutomationElement? other)
+    {
+        try { return other is not null && one.Properties.AutomationId.Value == other.Properties.AutomationId.Value; }
+        catch (Exception) { return false; }   // gone before it could be asked its name
     }
 
     private const string TheKeyboard = "the keyboard is on it";
     private static string ToldOfATick(SpokenTick? tick) => $"its tick is {tick}";
     private static string ToldOfOpening(bool? open) => open == true ? "it is open" : "it is closed";
 
-    /// <summary>Listens to what every program is told, as a screen reader does, for as long as the app's own UI Automation lives.</summary>
-    private void Watch(DrivenApp app)
+    /// <summary>
+    /// Listens, for one step, to what Windows is told of it. No more than that
+    /// is listened to, and nothing is asked of Plantoir while it is telling:
+    /// every listener is one more that Plantoir waits for, as it waits for Narrator.
+    /// </summary>
+    private IDisposable Listen(SpokenChange change, Func<AutomationElement?> control, ConcurrentQueue<(AutomationElement Element, string What)> told)
     {
-        var automation = app.Window.Automation;
-        automation.RegisterFocusChangedEvent(element => Hear(element, TheKeyboard));
-        var toggle = automation.PropertyLibrary.Toggle.ToggleState;
-        var opening = automation.PropertyLibrary.ExpandCollapse.ExpandCollapseState;
-        app.Desktop.RegisterPropertyChangedEvent(TreeScope.Subtree, (element, property, value) =>
+        var automation = (_app ?? throw new InvalidOperationException("GivesTheFrontTo comes before the first step")).Window.Automation;
+        if (change == SpokenChange.Reached) return automation.RegisterFocusChangedEvent(element => told.Enqueue((element, TheKeyboard)));
+        AutomationElement element = control() ?? throw new InvalidOperationException("the control is not on screen before its step");
+        bool isATick = change == SpokenChange.Ticked;
+        var property = isATick ? automation.PropertyLibrary.Toggle.ToggleState : automation.PropertyLibrary.ExpandCollapse.ExpandCollapseState;
+        return element.RegisterPropertyChangedEvent(TreeScope.Element, (sender, _, value) =>
         {
             int number = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-            if (property.Equals(toggle)) Hear(element, ToldOfATick(TickFor((ToggleState)number)));
-            else if (property.Equals(opening)) Hear(element, ToldOfOpening((ExpandCollapseState)number == ExpandCollapseState.Expanded));
-        }, toggle, opening);
-    }
-
-    private void Hear(AutomationElement element, string what)
-    {
-        try { _told.Enqueue((element.Properties.AutomationId.ValueOrDefault ?? "", what)); }
-        catch (Exception) { }   // gone before it could be asked its name
+            told.Enqueue((sender, isATick ? ToldOfATick(TickFor((ToggleState)number))
+                                          : ToldOfOpening((ExpandCollapseState)number == ExpandCollapseState.Expanded)));
+        }, property);
     }
 
     private static SpokenTick TickOf(AutomationElement element) => TickFor(element.Patterns.Toggle.Pattern.ToggleState.Value);
@@ -373,7 +374,6 @@ public sealed class Narrator : IDisposable
     private void FromHere(long place)
     {
         _from = place;
-        _toldFrom = _told.Count;
         _movedAt = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
     }
 
@@ -407,11 +407,10 @@ public sealed class Narrator : IDisposable
     /// Puts Plantoir in front before a test's first click. The listener has
     /// already put Narrator's own windows out of the way (Windows lets no
     /// ordinary program do that); if one is in front all the same, this says so.
-    /// From here on it is heard what Windows is told.
     /// </summary>
     public void GivesTheFrontTo(DrivenApp app)
     {
-        Watch(app);
+        _app = app;
         try { app.BringToFront(); }
         catch (InvalidOperationException error)
         {
@@ -426,7 +425,6 @@ public sealed class Narrator : IDisposable
         AutomationElement? found = null;
         DrivenApp.Until(() => (found = control()) is not null, $"{describedAs} never appeared");
         FromHere(Length());
-        _isByKeyboard = true;
         DrivenApp.FocusOn(found!, describedAs);
     }
 
@@ -446,7 +444,6 @@ public sealed class Narrator : IDisposable
         byte code = (byte)key, scan = (byte)MapVirtualKey((uint)key, 0);
         uint flags = isAnArrow ? extended : 0;
         FromHere(Length());
-        _isByKeyboard = true;
         keybd_event(code, scan, flags, UIntPtr.Zero);
         keybd_event(code, scan, flags | up, UIntPtr.Zero);
     }

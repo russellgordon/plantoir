@@ -64,7 +64,7 @@ public class SpokenProblemRowUiTests
         AutomationElement? Second() => Row(app, 2);
 
         narrator.Step("Show opens the Problems tab on its first row", SpokenChange.Reached, () => app.Find("newProblemsShow", "Show").AsButton().Invoke(),
-                      First, SpokenName(1), SpokenTick.On);
+                      First, SpokenName(1), SpokenTick.On, isAnOpening: true);
         narrator.Step("Space unticks the row", SpokenChange.Ticked, () => narrator.Press(app, VirtualKeyShort.SPACE), First, SpokenName(1), SpokenTick.Off);
         narrator.Step("Down arrow, to the second row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), Second, SpokenName(2), SpokenTick.On);
         narrator.Step("Up arrow, back to the unticked row", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.UP), First, SpokenName(1), SpokenTick.Off);
