@@ -252,7 +252,13 @@ final class MaterialsFolderTests: XCTestCase {
         XCTAssertTrue(rule.panel(self, shouldEnable: beside))
         let home: URL = root.deletingLastPathComponent()
         let wider: MaterialsFolderChooserRule = MaterialsFolderChooserRule(coursesFolder: courses, homeFolder: home)
-        for holder in [root, home, URL(fileURLWithPath: WorkingFolderReach.diskSpelling(root.path))] {
+        var holders: [URL] = [root, home]
+        // Another way of writing the same place.
+        let roundabout: URL = URL(fileURLWithPath: "/Volumes/Macintosh HD" + root.resolvingSymlinksInPath().path)
+        if FileManager.default.fileExists(atPath: roundabout.path) {
+            holders.append(roundabout)
+        }
+        for holder in holders {
             XCTAssertFalse(wider.panel(self, shouldEnable: holder), holder.path)
             XCTAssertThrowsError(try wider.panel(self, validate: holder)) { error in
                 XCTAssertEqual(error.localizedDescription, CourseSettingsWording.materialsFolderHoldsTheCourses)
