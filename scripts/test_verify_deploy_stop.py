@@ -519,6 +519,18 @@ class WindowsRenderedTests(unittest.TestCase):
             self.assertIn("test_allowed_by_ruling.mjs", script)
             self.assertNotIn("SKIPPED|ALLOWED", script)
 
+    def test_the_pc_runs_the_checkers_own_tests_that_the_mac_runs(self):
+        # test_site_path.mjs was in no list here, so a PC never ran it (#669).
+        listed = re.search(r"^  for lib_test in (.*); do$", self.mac, re.M)[1].split()
+        self.assertIn("test_site_path.mjs", listed)
+        loops = re.findall(r"^ *foreach \(\$test in ('test_[^)]*)\) \{$", self.windows, re.M)
+        self.assertEqual(len(loops), 2, "the self-test's list, and -RenderedHere's")
+        for loop in loops:
+            on_the_pc = re.findall(r"'([^']+)'", loop)
+            for test in listed:
+                self.assertIn(test, on_the_pc)
+                self.assertTrue((REPOSITORY / "browser-checks" / "lib" / test).is_file(), test)
+
     def test_every_leg_judges_its_sharing_card(self):
         self.assertEqual(self.live.count("        Check-SharingCard "), 7)
         self.assertEqual(self.live.count("        Check-PageLinks "), 7)

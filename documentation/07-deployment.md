@@ -4185,7 +4185,10 @@ row that fails then passes is passed and named as answered on retry; an
 expected failure that stopped is a failure printed under its host; a fixture
 page 404 twice is asked again and counted, and one that never answers is a
 failure that names it; plus the node test of `expected_failures.mjs` (pins
-included). Since the review: a Node older than 22, or none, fails each host
+included). The checker's other judgements have node tests that both scripts
+run too, `test_site_path.mjs` among them (a website in a folder of its host,
+#669); `scripts/test_verify_deploy_stop.py` holds the PC's two lists to the
+Mac's. Since the review: a Node older than 22, or none, fails each host
 before the checker runs; a checker that could not run (exit 2) fails after
 its re-run; a host whose block never said why is NOT REACHED as "its leg
 never ran"; a re-run that fails again is the host's failure with both runs

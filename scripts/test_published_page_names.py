@@ -29,6 +29,8 @@ import models_engine  # noqa: E402
 
 RECORD = json.loads((REPOSITORY / "contracts" / "file-formats.json").read_text(encoding="utf-8"))["publishedPagesRecord"]
 CHECK = json.loads((REPOSITORY / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))["websiteCheck"]
+# What a teacher reads for each.
+SERVICES = json.loads((REPOSITORY / "contracts" / "app-rules.json").read_text(encoding="utf-8"))["savedDestinations"]["sentences"]["where"]
 NAMES = {kind: name for kind, name in RECORD["recordNames"].items() if kind != "note"}
 
 
@@ -72,6 +74,19 @@ class PublishedPageNames(unittest.TestCase):
             held += [name for name in (case["newestDeploy"], case["lastChecked"]) if name]
         self.assertEqual({name.split("-", 1)[1] for name in held}, websites)
         self.assertTrue({case["destination"] for case in CHECK["website"]["cases"]} <= set(NAMES))
+
+    def test_the_contract_names_every_service_whose_websites_are_checked(self):
+        """The sentence about the menu's command named two services after the
+        check had learned the third (#1233). Every sentence that names them
+        names them all, by the names a teacher reads."""
+        rules = json.loads((REPOSITORY / "contracts" / "shared-rules.json").read_text(encoding="utf-8"))
+        services = [SERVICES[kind] for kind in NAMES if kind != "local_folder"]
+        self.assertEqual(len(services), 3)
+        for where, sentence in (("situationKeys.hasWebsiteToCheck", rules["subjectMenus"]["situationKeys"]["hasWebsiteToCheck"]),
+                                ("websiteCheck.when.byItself", CHECK["when"]["byItself"]),
+                                ("websiteCheck.when.byCommand", CHECK["when"]["byCommand"])):
+            for service in services:
+                self.assertIn(service, sentence, where)
 
     def test_the_moment_it_was_up_is_added_and_nothing_else_is_changed(self):
         fragment = self.written("github_pages")
