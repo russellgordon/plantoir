@@ -57,15 +57,21 @@ public class SpokenPageTreeUiTests
     /// <summary>
     /// Opens the sheet and goes into its list by Tab, as a teacher does. The
     /// sheet puts the keyboard in Find a Page; Tab waits until Narrator has said so.
+    /// The sheet is opened twice, so that one which always opens in silence is red
+    /// (<see cref="Narrator.SaidByItself"/>).
     /// </summary>
     private static void GoIntoTheList(Narrator narrator, DrivenApp app, string menuItem)
     {
         narrator.GivesTheFrontTo(app);
         app.SelectSection(Code, 1);
-        narrator.Step("the sheet opens, with the keyboard in Find a Page", SpokenChange.Reached, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
-                      () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null, isAnOpening: true);
-        DrivenApp.Until(() => UnitRow(app, 2) is not null, "the tree of pages never appeared");
-        narrator.Step("Tab, into the list, to Unit 1, closed", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), () => UnitRow(app, 1), "Unit 1", SpokenTick.Off, open: false);
+        foreach (string time in new[] { "the sheet opens", "the sheet opens again" })
+        {
+            narrator.Step(time + ", with the keyboard in Find a Page", SpokenChange.ViewOpened, () => EndToEnd.PressMenuBarItem(app, "Section", menuItem),
+                          () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbFind")), "Find a page", tick: null);
+            DrivenApp.Until(() => UnitRow(app, 2) is not null, "the tree of pages never appeared");
+            narrator.Step("Tab, into the list, to Unit 1, closed", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.TAB), () => UnitRow(app, 1), "Unit 1", SpokenTick.Off, open: false);
+            if (time == "the sheet opens") MenuBar.CloseDialog(app);
+        }
         narrator.Step("Down arrow, to Unit 2, open", SpokenChange.Reached, () => narrator.Press(app, VirtualKeyShort.DOWN), () => UnitRow(app, 2), "Unit 2", SpokenTick.Off, open: true);
     }
 

@@ -43,6 +43,12 @@ public enum SpokenChange
     Ticked,
     /// <summary>It is opened or closed under the keyboard: which.</summary>
     Opened,
+    /// <summary>
+    /// A view opens, by a menu or a button, and the keyboard comes to it: what <see cref="Reached"/> owes. A kind of
+    /// its own, because it is not asked whether Windows was told: what takes the keyboard as a view opens is told
+    /// before it has a name. In its place a test opens the view more than once (<see cref="Narrator.SaidByItself"/>).
+    /// </summary>
+    ViewOpened,
 }
 
 /// <summary>
@@ -75,9 +81,11 @@ public enum SpokenChange
 /// Narrator had finished speaking before the key as when it had not, so no
 /// rhythm of the keys avoids it. The step then does what a teacher can do: it
 /// asks Narrator to say where the keyboard is (<see cref="Ask"/>). The words must
-/// be right all the same, the step's text says <c>ASKED</c>, and a wrong word is
-/// never asked again. So that silence cannot hide a fault, a test ends with
-/// <see cref="SaidByItself"/>.</para>
+/// be right all the same, the step's text says <c>ASKED</c>, and a wrong state or
+/// another control's name, said before the asking, is never asked about
+/// (<see cref="SpokenWords.IsSilent"/>). So that silence cannot hide a fault, a
+/// test ends with <see cref="SaidByItself"/>. A green run does NOT mean that every
+/// tick was heard: whoever runs these counts the <c>ASKED</c> lines.</para>
 ///
 /// <para><b>Which words count.</b> Only those that came after the keyboard was
 /// moved: <see cref="Press"/> and <see cref="PutTheKeyboardOn"/> take the place
@@ -93,8 +101,11 @@ public enum SpokenChange
 /// <para>Each step is also written to <c>C:\sr\spoken\(test).txt</c>: the key, the
 /// app's state and every string, for a reader to look for what no rule asks.
 /// The same is kept for each start in <c>C:\sr\raw</c>, which no later run writes
-/// over, beside the recorder's own list of what was said and what the app told
-/// Windows, each with its time.</para>
+/// over, beside the recorder's own list of what was said, with its times (and of
+/// what Windows was told, only when whoever runs it has made the file
+/// <c>C:\sr\narrator-watch</c>). In the step's text, <c>TOLD</c> is how long after
+/// the key Windows was told, and <c>DONE</c> when the step ended: there is no limit
+/// on either but the step's own, so a late one is for the reader to see.</para>
 /// </remarks>
 public sealed class Narrator : IDisposable
 {
@@ -121,7 +132,7 @@ public sealed class Narrator : IDisposable
     private long _from;
 
     /// <summary>When that was, by the clock the recorder writes beside each string.</summary>
-    private string _movedAt = "";
+    private DateTime _movedAt;
 
     private DrivenApp? _app;
 
@@ -208,35 +219,42 @@ public sealed class Narrator : IDisposable
     /// <param name="name">What it must be called aloud.</param>
     /// <param name="tick">Whether it is ticked; null for a control with no box.</param>
     /// <param name="open">Whether it is open; null for a control that does not open.</param>
-    /// <param name="isAnOpening">
-    /// Whether the keyboard comes to the control because a view opens, by a menu or a button. Then it is not asked
-    /// whether Windows was told: what takes the keyboard as a view opens is told before it has a name.
-    /// </param>
-    public void Step(string what, SpokenChange change, Action act, Func<AutomationElement?> control, string name, SpokenTick? tick, bool? open = null,
-                     bool isAnOpening = false)
+    public void Step(string what, SpokenChange change, Action act, Func<AutomationElement?> control, string name, SpokenTick? tick, bool? open = null)
     {
+        bool isAViewOpening = change == SpokenChange.ViewOpened;
         // Written by UI Automation's own threads, read by this one.
-        var told = new ConcurrentQueue<(AutomationElement Element, string What)>();
-        using IDisposable? listening = isAnOpening ? null : Listen(change, control, told);
+        var told = new ConcurrentQueue<Telling>();
+        using IDisposable? listening = isAViewOpening ? null : Listen(change, control, told);
         long start = Length();
         FromHere(start);
         act();
         string wrong = "";
         bool isAsked = false;
         long askedFrom = 0;
+        long? thereFrom = null;
+        DateTime? toldAt = null;
         var silentFor = new System.Diagnostics.Stopwatch();
         bool isRight = Retry.WhileFalse(() =>
         {
             try
             {
                 wrong = WhatIsWrongInTheApp(control(), name, tick, open);
-                if (wrong.Length == 0) wrong = isAnOpening ? "" : WhatWasNotTold(control(), change, name, tick, open, told);
                 if (wrong.Length > 0) return false;
-                (wrong, bool isSilence) = SpokenWords.WhatIsMissing(change, name, tick, open, SaidSince(_from));
+                // What a view's opening passes on its way, the menu say, is said truly: only what comes once the keyboard is there can be a wrong name.
+                thereFrom ??= isAViewOpening ? Length() : _from;
+                if (!isAViewOpening)
+                {
+                    toldAt ??= WhenWindowsWasTold(control(), change, tick, open, told);
+                    if (toldAt is null) wrong = $"Windows was not told of \"{name}\": {WhatToTell(change, tick, open)}";
+                    if (wrong.Length > 0) return false;
+                }
+                List<string> saidSoFar = SaidSince(_from);
+                wrong = SpokenWords.WhatIsMissing(change, name, tick, open, saidSoFar);
                 if (wrong.Length == 0) return true;
                 // From here on only Narrator owes anything. Silence is asked about; a wrong word is not.
                 if (!silentFor.IsRunning) silentFor.Restart();
-                if (isSilence && silentFor.Elapsed >= AskAgainAfter)
+                bool isSilent = SpokenWords.IsSilent(name, saidSoFar, SaidSince(thereFrom.Value, isAsked ? askedFrom : null));
+                if (isSilent && silentFor.Elapsed >= AskAgainAfter && OwnerOf(ReadyFile) == _request)
                 {
                     if (!isAsked) askedFrom = Length();
                     isAsked = true;
@@ -248,10 +266,12 @@ public sealed class Narrator : IDisposable
             return false;
         }, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(100)).Result;
 
+        DateTime endedAt = DateTime.Now;
         List<string> said = SaidSince(_from);
         string state = StateOf(control);
         List<string> unasked = isAsked ? SaidSince(_from, askedFrom) : said;
-        WriteDown(what, state, SaidSince(start, _from), unasked, isAsked ? SaidSince(askedFrom) : null);
+        string times = $"  TOLD   {(isAViewOpening ? "not asked of a view's opening" : Since(toldAt))}\n  DONE   {Since(endedAt)}\n";
+        WriteDown(what, times + $"  STATE  {state}\n", SaidSince(start, _from), unasked, isAsked ? SaidSince(askedFrom) : null);
         _steps.Add((change, isAsked));
         if (isRight) return;
         string heard = said.Count == 0 ? "(nothing)" : string.Join(" / ", said);
@@ -263,7 +283,9 @@ public sealed class Narrator : IDisposable
     /// <summary>
     /// The end of a test: of each kind of step it had, Narrator said at least one
     /// with no asking. A change that Narrator never says by itself is a fault a
-    /// teacher would meet, and asking would hide it.
+    /// teacher would meet, and asking would hide it. So a view is opened more than
+    /// once in a test, with another step between: the step after an asked one does
+    /// not count as said by itself, for Narrator's second answer may fall into it.
     /// </summary>
     public void SaidByItself()
     {
@@ -280,24 +302,28 @@ public sealed class Narrator : IDisposable
         return "";
     }
 
+    /// <summary>One thing Windows was told: when, of which control, and what.</summary>
+    private sealed record Telling(DateTime At, AutomationElement Element, string What);
+
     /// <summary>
-    /// What Plantoir did not tell Windows in this step, or nothing: that the
-    /// keyboard came to the control, that its tick changed, that it opened or
-    /// closed. A screen reader can say a change only when it is told.
+    /// When Plantoir told Windows what this step owes, or null when it has not:
+    /// that the keyboard came to the control, that its tick changed, that it
+    /// opened or closed. A screen reader can say a change only when it is told.
     /// </summary>
-    private static string WhatWasNotTold(AutomationElement? element, SpokenChange change, string name, SpokenTick? tick, bool? open,
-                                         ConcurrentQueue<(AutomationElement Element, string What)> told)
+    private static DateTime? WhenWindowsWasTold(AutomationElement? element, SpokenChange change, SpokenTick? tick, bool? open, ConcurrentQueue<Telling> told)
     {
-        string what = change switch
-        {
-            SpokenChange.Reached => TheKeyboard,
-            SpokenChange.Ticked => ToldOfATick(tick),
-            _ => ToldOfOpening(open),
-        };
-        foreach (var (toldOf, toldWhat) in told)
-            if (toldWhat == what && IsTheSame(toldOf, element)) return "";
-        return $"Windows was not told of \"{name}\": {what}";
+        string what = WhatToTell(change, tick, open);
+        foreach (Telling telling in told)
+            if (telling.What == what && IsTheSame(telling.Element, element)) return telling.At;
+        return null;
     }
+
+    private static string WhatToTell(SpokenChange change, SpokenTick? tick, bool? open) => change switch
+    {
+        SpokenChange.Ticked => ToldOfATick(tick),
+        SpokenChange.Opened => ToldOfOpening(open),
+        _ => TheKeyboard,
+    };
 
     private static bool IsTheSame(AutomationElement one, AutomationElement? other)
     {
@@ -314,18 +340,19 @@ public sealed class Narrator : IDisposable
     /// is listened to, and nothing is asked of Plantoir while it is telling:
     /// every listener is one more that Plantoir waits for, as it waits for Narrator.
     /// </summary>
-    private IDisposable Listen(SpokenChange change, Func<AutomationElement?> control, ConcurrentQueue<(AutomationElement Element, string What)> told)
+    private IDisposable Listen(SpokenChange change, Func<AutomationElement?> control, ConcurrentQueue<Telling> told)
     {
         var automation = (_app ?? throw new InvalidOperationException("GivesTheFrontTo comes before the first step")).Window.Automation;
-        if (change == SpokenChange.Reached) return automation.RegisterFocusChangedEvent(element => told.Enqueue((element, TheKeyboard)));
+        if (change == SpokenChange.Reached) return automation.RegisterFocusChangedEvent(element => told.Enqueue(new Telling(DateTime.Now, element, TheKeyboard)));
         AutomationElement element = control() ?? throw new InvalidOperationException("the control is not on screen before its step");
         bool isATick = change == SpokenChange.Ticked;
         var property = isATick ? automation.PropertyLibrary.Toggle.ToggleState : automation.PropertyLibrary.ExpandCollapse.ExpandCollapseState;
         return element.RegisterPropertyChangedEvent(TreeScope.Element, (sender, _, value) =>
         {
+            DateTime at = DateTime.Now;
             int number = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-            told.Enqueue((sender, isATick ? ToldOfATick(TickFor((ToggleState)number))
-                                          : ToldOfOpening((ExpandCollapseState)number == ExpandCollapseState.Expanded)));
+            told.Enqueue(new Telling(at, sender, isATick ? ToldOfATick(TickFor((ToggleState)number))
+                                                         : ToldOfOpening((ExpandCollapseState)number == ExpandCollapseState.Expanded)));
         }, property);
     }
 
@@ -358,9 +385,9 @@ public sealed class Narrator : IDisposable
         catch (Exception error) { return "could not be read: " + error.Message; }
     }
 
-    private void WriteDown(string what, string state, List<string> earlier, List<string> said, List<string>? afterAsking)
+    private void WriteDown(string what, string timesAndState, List<string> earlier, List<string> said, List<string>? afterAsking)
     {
-        var text = new StringBuilder($"STEP   {what}\n  MOVED  {_movedAt}\n  STATE  {state}\n");
+        var text = new StringBuilder($"STEP   {what}\n  MOVED  {_movedAt.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}\n{timesAndState}");
         foreach (string words in earlier) text.Append($"  EARLIER {words}\n");
         if (said.Count == 0) text.Append("  SAID   (nothing)\n");
         foreach (string words in said) text.Append($"  SAID   {words}\n");
@@ -374,8 +401,12 @@ public sealed class Narrator : IDisposable
     private void FromHere(long place)
     {
         _from = place;
-        _movedAt = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        _movedAt = DateTime.Now;
     }
+
+    /// <summary>How long after the keyboard was moved that was.</summary>
+    private string Since(DateTime? time) =>
+        time is { } at ? (at - _movedAt).TotalSeconds.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + " s" : "never";
 
     private static long Length() => File.Exists(SpokenFile) ? new FileInfo(SpokenFile).Length : 0;
 

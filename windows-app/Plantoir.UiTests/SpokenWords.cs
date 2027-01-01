@@ -122,48 +122,53 @@ public static class SpokenWords
         return last;
     }
 
-    /// <summary>
-    /// What Narrator still owes of a step, or nothing when it has said all of it,
-    /// truly. <c>IsSilence</c>: it has said nothing of it yet, so it may be asked.
-    /// A state that is not the real one is no silence: asking would cover it up.
-    /// </summary>
-    public static (string Wrong, bool IsSilence) WhatIsMissing(SpokenChange change, string name, SpokenTick? tick, bool? open, IReadOnlyCollection<string> said)
+    /// <summary>What Narrator still owes of a step, or nothing when it has said all of it, truly.</summary>
+    public static string WhatIsMissing(SpokenChange change, string name, SpokenTick? tick, bool? open, IReadOnlyCollection<string> said)
     {
         SpokenTick? tickSaid = LastTick(name, said);
         bool? openSaid = LastOpen(name, said);
+        bool owesTheName = change is SpokenChange.Reached or SpokenChange.ViewOpened;
         bool owesTheTick = change != SpokenChange.Opened, owesOpen = change != SpokenChange.Ticked;
-        bool isNamed = Names(name, said);
-        if (tick is { } ticked && tickSaid is not null && tickSaid != ticked)
-            return ($"Narrator should say {Expected(ticked)} of \"{name}\", and said {tickSaid}", false);
-        if (open is { } isOpen && openSaid is not null && openSaid != isOpen)
-            return ($"Narrator should say {Expected(isOpen)} of \"{name}\"", false);
-
-        if (change == SpokenChange.Reached && !isNamed)
+        if (owesTheName && !Names(name, said))
         {
             string instead = LastControl(said) is { } other ? $"but \"{other}\"" : "nor any other control";
-            return ($"Narrator did not say \"{name}\", {instead}", true);
+            return $"Narrator did not say \"{name}\", {instead}";
         }
-        // Named, with its state left out, is no silence either.
-        if (tick is { } owedTick && owesTheTick && tickSaid is null)
-            return ($"Narrator should say {Expected(owedTick)} of \"{name}\", and said neither that nor another state", !isNamed);
-        if (open is { } owedOpen && owesOpen && openSaid is null)
-            return ($"Narrator should say {Expected(owedOpen)} of \"{name}\"", !isNamed);
-        return ("", false);
+        if (tick is { } ticked && tickSaid != ticked && (owesTheTick || tickSaid is not null))
+            return $"Narrator should say {Expected(ticked)} of \"{name}\", and said {tickSaid?.ToString() ?? "neither that nor another state"}";
+        if (open is { } isOpen && openSaid != isOpen && (owesOpen || openSaid is not null))
+            return $"Narrator should say {Expected(isOpen)} of \"{name}\"";
+        return "";
     }
 
-    /// <summary>The kinds of step that Narrator said only when it was asked, every time; nothing when there are none.</summary>
+    /// <summary>
+    /// Whether Narrator may be asked: it has said nothing of the control, and, in
+    /// <paramref name="beforeTheAsking"/>, named no other in its place. Right or
+    /// wrong, a word is no silence: asking would cover up a wrong one. What it
+    /// answers may name another control for a moment (the desktop's, 2027-01-01):
+    /// that is where it was, not what it says of this step.
+    /// </summary>
+    public static bool IsSilent(string name, IReadOnlyCollection<string> said, IReadOnlyCollection<string> beforeTheAsking) =>
+        StatesSaidOf(name, said).Count == 0 && LastControl(beforeTheAsking) is null;
+
+    /// <summary>
+    /// The kinds of step that Narrator said only when it was asked; nothing when
+    /// there are none. The step after an asked one proves nothing either way: the
+    /// second answer to the asking may have been heard in it.
+    /// </summary>
     public static string NeverSaidByItself(IReadOnlyCollection<(SpokenChange Change, bool IsAsked)> steps)
     {
         foreach (SpokenChange kind in Enum.GetValues<SpokenChange>())
         {
-            int all = 0, asked = 0;
+            int asked = 0, byItself = 0;
+            bool isAfterAnAskedOne = false;
             foreach (var (change, isAsked) in steps)
             {
-                if (change != kind) continue;
-                all++;
-                if (isAsked) asked++;
+                if (change == kind && isAsked) asked++;
+                if (change == kind && !isAsked && !isAfterAnAskedOne) byItself++;
+                isAfterAnAskedOne = isAsked;
             }
-            if (all > 0 && asked == all) return $"Narrator said none of the {all} steps of the kind {kind} until it was asked";
+            if (asked > 0 && byItself == 0) return $"Narrator said no step of the kind {kind} by itself: it was asked {asked} times";
         }
         return "";
     }
