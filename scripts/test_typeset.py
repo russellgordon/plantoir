@@ -59,8 +59,8 @@ class ProgramTests(unittest.TestCase):
                 raise subprocess.TimeoutExpired(command, settings["timeout"])
             if self.tectonic_ends == 0:
                 out = Path(command[command.index("--outdir") + 1])
-                (out / (Path(command[-1]).stem + ".pdf")).write_bytes(b"THE PDF")
-            return SimpleNamespace(returncode=self.tectonic_ends, stdout=self.tectonic_says)
+                (out / "texput.pdf").write_bytes(b"THE PDF")
+            return SimpleNamespace(returncode=self.tectonic_ends, stdout=self.tectonic_says.encode("utf-8"))
         if program == "pdfinfo":
             return SimpleNamespace(returncode=0 if self.pages else 1, stdout=self.pages)
         Path(command[-1] + ".png").write_bytes(b"THE PICTURE")
@@ -91,12 +91,15 @@ class ProgramTests(unittest.TestCase):
         self.assertIn("--only-cached", command)
         self.assertEqual(Path(settings["cwd"]), self.folder / "Unit 1")
         self.assertIn("shell-escape", command)
+        # On standard input: minted stops on a job name with a space in it.
+        self.assertEqual((command[-1], settings["input"]), ("-", b"x"))
         self.assertNotIn(str(self.folder), command[command.index("--outdir") + 1])
 
     def test_warnings_about_the_page_are_passed_on(self):
         self.pages = "Pages: 1\n"
         self.tectonic_says = (
-            "warning: Warm Up.tex:12: Overfull \\hbox (9.0pt too wide)\nwarning: Warm Up.tex:12: Overfull \\hbox (9.0pt too wide)\n"
+            "warning: texput.tex:12: Overfull \\hbox (9.0pt too wide)\nwarning: texput.tex:12: Overfull \\hbox (9.0pt too wide)\n"
+            "warning: texput.tex:14: Underfull \\hbox (badness 1394)\n"
             "warning: simplekv.tex:2: Invalid UTF-8\nwarning: could not represent character \"x\" (0x78) in font \"F\"\n"
         )
         _, _, said = self.run_it("pdf", str(self.folder), "Unit 1/Warm Up.tex")
@@ -110,7 +113,7 @@ class ProgramTests(unittest.TestCase):
     def test_an_error_in_the_file_is_said_in_tectonics_own_line(self):
         self.tectonic_ends = 1
         cases = (
-            ("error: Warm Up.tex:3: Undefined control sequence\nerror: halted on potentially-recoverable error as specified\n",
+            ("error: texput.tex:3: Undefined control sequence\nerror: halted on potentially-recoverable error as specified\n",
              "Warm Up.tex:3: Undefined control sequence"),
             ("error: something bad happened inside XeTeX, but no output was logged\n"
              "error: the XeTeX engine had an unrecoverable error\ncaused by: failed to create linebreak iterator, status=2\n",

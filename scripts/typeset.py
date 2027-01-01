@@ -36,6 +36,9 @@ SECONDS_AT_MOST = 300
 WARNINGS_AT_MOST = 20
 PICTURE_DOTS_PER_INCH = 110
 
+# What TeX calls a page that came on standard input.
+JOB = "texput"
+
 # What Tectonic says when it stops for a reason it gives on another line.
 SAYS_NOTHING = ("something bad happened inside", "had an unrecoverable error", "halted on potentially-recoverable error")
 
@@ -74,15 +77,15 @@ def what_went_wrong(said: str) -> str:
 
 
 def warnings_in(said: str, name: str) -> list:
-    """Tectonic's warnings about the teacher's own files: a line of text too
-    wide for its column, or a character the font does not have."""
+    """Tectonic's warnings an assistant can act on: something too wide or too
+    tall for its place in this file, or a character the font does not have."""
     found = []
     for line in said.splitlines():
         if not line.startswith("warning: "):
             continue
         warning = line[len("warning: "):].strip()
-        about_this_page = warning.startswith(Path(name).name + ":")
-        if (about_this_page or "could not represent character" in warning) and warning not in found:
+        too_big = warning.startswith(name + ":") and ": Overfull " in warning
+        if (too_big or warning.startswith("could not represent character")) and warning not in found:
             found.append(warning)
     return found
 
@@ -104,24 +107,27 @@ def make_pdf(folder: Path, name: str, shown_folder: str, work: Path) -> int:
         str(CARRIED / "tectonic"), "--only-cached",
         # minted has Pygments colour the code, by running it from the page.
         "-Z", "shell-escape", "-Z", f"shell-escape-cwd={work}",
-        "--outdir", str(work), page.name,
+        "--outdir", str(work), "-",
     ]
+    # Handed over on standard input, so TeX's name for the job is JOB and never
+    # the file's: minted stops on a name with a space, TeX on one with a % or #.
     try:
         run = subprocess.run(
             command, cwd=page.parent, env=typesetting_files.surroundings(CARRIED),
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=SECONDS_AT_MOST,
+            input=page.read_bytes(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=SECONDS_AT_MOST,
         )
     except subprocess.TimeoutExpired:
         say(says["tookTooLong"].format(file=name, minutes=SECONDS_AT_MOST // 60))
         return 1
-    pdf = work / (page.stem + ".pdf")
+    printed = run.stdout.decode("utf-8", "replace").replace(JOB + ".tex:", page.name + ":")
+    pdf = work / (JOB + ".pdf")
     if run.returncode != 0 or not pdf.is_file():
-        say(says["texError"].format(file=name, line=what_went_wrong(run.stdout)))
+        say(says["texError"].format(file=name, line=what_went_wrong(printed)))
         return 1
     pages = number_of_pages(pdf)
     key = "madeOnePage" if pages == 1 else "made"
     say(says[key].format(pdf=str(Path(name).with_suffix(".pdf")), folder=shown_folder, pages=pages))
-    warnings = warnings_in(run.stdout, name)
+    warnings = warnings_in(printed, page.name)
     if warnings:
         say(says["warningsLead"])
         for warning in warnings[:WARNINGS_AT_MOST]:

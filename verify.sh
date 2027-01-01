@@ -2932,7 +2932,7 @@ TYPESET_TROUBLE=""
 TYPESET_PLACE="$(mktemp -d)"
 docker run --rm --network none \
   --mount "$(bind_mount_argument "$(pwd)/scripts/testdata/typesetting" /materials),readonly" \
-  "$DEV_TEST_IMAGE" sh -c 'python3 -B /opt/scripts/typeset.py pdf /materials "Vocabulary Set.tex" > /tmp/set.pdf && pdffonts /tmp/set.pdf && pdftotext /tmp/set.pdf - && cd /tmp && python3 -B /opt/scripts/typeset.py picture /tmp set.pdf 1 | head -c 8' >"$TYPESET_PLACE/sample.log" 2>&1 || TYPESET_TROUBLE="the sample did not typeset"
+  "$DEV_TEST_IMAGE" sh -c 'python3 -B /opt/scripts/typeset.py pdf /materials "Vocabulary Set.tex" > /tmp/set.pdf && pdffonts /tmp/set.pdf && pdftotext /tmp/set.pdf - && cd /tmp && python3 -B /opt/scripts/typeset.py picture /tmp set.pdf 1 > /tmp/set.png && head -c 4 /tmp/set.png | tail -c 3' >"$TYPESET_PLACE/sample.log" 2>&1 || TYPESET_TROUBLE="the sample did not typeset"
 for wanted in NotoSansSC NotoSansTC NotoSansJP NotoSansKR NotoSans-Regular 'let name: String' 'It has 1 page' 'This is page 1 of 1' 'PNG'; do
   grep -qa "$wanted" "$TYPESET_PLACE/sample.log" || TYPESET_TROUBLE="$TYPESET_TROUBLE; no $wanted"
 done
