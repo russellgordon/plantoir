@@ -109,6 +109,16 @@ class GutterStyleTests(unittest.TestCase):
         paper = read_text(PRINT_STYLES)
         self.assertIn("print-color-adjust: exact;", block_after(paper, "      & > [data-line]"))
 
+    def test_what_prints_as_drawn_says_so_to_older_browsers_too(self):
+        # School Chromebooks can hold a Chrome that knows only the -webkit- name
+        # (#577: a dark page's diagram words printed pale grey).
+        for path in (CODE_LINES, PRINT_STYLES):
+            earlier = ""
+            for line in read_text(path).splitlines():
+                if line.strip() == "print-color-adjust: exact;":
+                    self.assertEqual(earlier.strip(), "-webkit-print-color-adjust: exact;", f"{path.name}: the -webkit- name is missing")
+                earlier = line
+
     def test_the_stylesheet_reaches_the_site(self):
         carrier = read_text(CARRIER)
         self.assertIn('import style from "./styles/codeRunner.scss"', carrier)

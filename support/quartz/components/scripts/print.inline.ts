@@ -24,7 +24,9 @@ import {
   cssPlainString,
   cssString,
   fitFormula,
+  FONT_FACES,
   fontFaceRules,
+  fontFile,
   footerLeft,
   isCurriculumHeading,
   isGenericTitle,
@@ -1228,6 +1230,57 @@ function stylesheetsLoaded(doc: Document): Promise<void> {
   return Promise.all(waits).then(() => undefined)
 }
 
+// ⌘P's faces, put on the page once it has loaded (#577). A browser window prints
+// what it has the moment it is asked, so a face first asked for by the print
+// styles is too late: its words printed blank. A face is added only once its
+// file is here, so until then a word has the next family in its list, and the
+// page's own `fonts.ready`, which a diagram waits for before it is drawn, never
+// waits for paper. Added by script, they last from page to page, and through the
+// change to the print styles. What cannot be had prints in the next family.
+// Never asked for before the diagram engine is here: on a slow line they shared
+// it, and the screen's diagram came 3 s later. The first page's `load` waits for
+// the engine. A page reached by a link inside the site has no `load`, so there the
+// engine's own tag is asked: the diagrams' script, which comes before this one in
+// every page, has put it there by now if the page needs it.
+let paperFacesAskedFor = false
+function addPaperFaces(root: string) {
+  if (paperFacesAskedFor) {
+    return
+  }
+  paperFacesAskedFor = true
+  // The whole address now: by `load` the visitor may be on another page.
+  const base = new URL(root, location.href).href
+  const ask = () => {
+    for (const face of FONT_FACES) {
+      void addPaperFace(face, fontFile(base, face.file))
+    }
+  }
+  const engine = document.querySelector('script[src*="mermaid.min.js"]')
+  if (document.readyState !== "complete") {
+    window.addEventListener("load", ask, { once: true })
+  } else if (engine && (window as any).mermaid === undefined) {
+    engine.addEventListener("load", ask, { once: true })
+    engine.addEventListener("error", ask, { once: true })
+  } else {
+    ask()
+  }
+}
+
+async function addPaperFace(face: (typeof FONT_FACES)[number], address: string) {
+  try {
+    // After what the screen needs.
+    const answer = await fetch(address, { priority: "low" } as RequestInit)
+    if (!answer.ok) {
+      return
+    }
+    const loaded = new FontFace(face.family, await answer.arrayBuffer(), { weight: face.weight, style: face.style })
+    await loaded.load()
+    document.fonts.add(loaded)
+  } catch {
+    // Not to be had: the next family is printed.
+  }
+}
+
 // The handout's faces, loaded before anything is measured (a line set in a
 // fallback face and printed in Latin Modern would not fit where it was put).
 // A face that cannot be had in 4 s is printed in the fallback.
@@ -1857,6 +1910,12 @@ document.addEventListener("nav", () => {
     }
   }
   html.classList.add(PRINTABLE)
+  // Not on a page that hands out a PDF of its own: the site may carry no faces
+  // then (page_features.install_gated_assets), so that page declares them instead
+  // (PlantoirMetaLine.pageRules).
+  if (box) {
+    addPaperFaces(box.dataset.root ?? "./")
+  }
 
   if (box) {
     const menu = box.querySelector("details.plantoir-print-menu-box") as HTMLDetailsElement | null

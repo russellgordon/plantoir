@@ -1175,8 +1175,9 @@ tick rules are `TickTable`'s, called rather than copied (`TickTable.TickWithSpac
 Pages… and Start of Year tables use the same three): Space on its way down, a
 held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. Each
 row is a `TickRow` (#777), a `ListViewItem` whose automation peer is also a
-toggle on the row's own box: Narrator reads an `ItemStatus` on arrival but said
-only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
+toggle on the row's own box, and Narrator says "on" or "off" from that. It said
+only "Space" when the `ItemStatus` alone changed (2026-11-12, when it did read one
+on arrival; in none of #1217's listens, to 2027-01-01, did it), and Microsoft's ListItem page requires the Toggle
 pattern of a list item that can be checked apart from being selected. The row
 raises the toggle state's property-changed event, once per change, and no
 notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
@@ -13042,8 +13043,12 @@ every press, a screen reader's too, comes to `OnToggle` before `Click`, so the
 cycle would already have changed the box. A row tells a screen reader the state
 its box had and the state it has now, mixed among them (`TickRow`). Right opens
 a closed group, else goes to its first row; Left closes an open one, else goes
-to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
-its count as `ItemStatus`. The line that says ticks are hidden by the search
+to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns, and
+its count is part of its name, "Unit 1, 2 of 3 ticked" (ruling 350.6,
+`TickTable.ShowGroup`): one value is drawn and put in the name. It was the row's
+`ItemStatus` until 2027-01-01, which Narrator did not say on arriving there
+(#1217). WinUI itself tells UI Automation of a changed name, so the app raises no
+event of its own. The line that says ticks are hidden by the search
 takes one row's room from the table, so the dialog keeps its height. Ids:
 `sectionVerbGroup-<key>`, `sectionVerbGroupRow-<key>`,
 `sectionVerbGroupChevron-<key>`, the key being the tree's ("unit 1").
@@ -13079,8 +13084,10 @@ takes one row's room from the table, so the dialog keeps its height. Ids:
   main button" and hides the dialog, and the answer is read as the main
   button — Deploy Ticked since #726 (Hide Ticked and Deploy before it).
   Escape needs nothing: it reaches the dialog.
-- **Narrator** hears each row's state: `AutomationProperties.ItemStatus`
-  "ticked" / "not ticked", set on every change (the plan review's amendment 1).
+- **Narrator** says each page's state as "on" or "off", from the row's toggle
+  (`TickRow`, #777). `AutomationProperties.ItemStatus` "ticked" / "not ticked" is
+  set on every change too (the plan review's amendment 1), but do not count on it
+  being heard: it was on arrival on 2026-11-12, and in none of #1217's listens.
   A box is named by its title — "title — folder" for two pages of one title —
   and its row "title, folder, date". **The later-classes box was named
   "title — day"** while the day was in its words; it is the title now, and the

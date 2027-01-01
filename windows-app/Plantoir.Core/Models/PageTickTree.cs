@@ -338,6 +338,9 @@ public static class PageTickTree
         return count;
     }
 
+    /// <summary>What a group's row is called aloud: its name, then the count drawn in it, "Unit 1, 2 of 3 ticked" (ruling 350.6).</summary>
+    public static string SaidOfAGroup(string title, string count) => $"{title}, {count}";
+
     /// <summary>
     /// The ticks after a press on a group's box, which changes the SHOWN pages
     /// under it only: it ticks every one unless every one is already ticked, and
