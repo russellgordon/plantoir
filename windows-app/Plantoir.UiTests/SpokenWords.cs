@@ -17,10 +17,10 @@ public static class SpokenWords
 {
     /// <summary>
     /// The words for each state, as Narrator says them (Windows 11 26H2). Heard
-    /// on 2026-12-27 and 2026-12-31: "on" and "off" for a row with a box
+    /// from 2026-12-27 to 2027-01-01: "on" and "off" for a row with a box
     /// (accepted by the owner, ruling 270), "indeterminate" for a part-ticked
-    /// unit's row, and "unchecked" for a box the keyboard is on. "checked" is
-    /// its pair and has not been heard yet.
+    /// unit's row, and "checked", "unchecked" and "indeterminate" for a box the
+    /// keyboard is on.
     /// </summary>
     private static readonly (string Word, SpokenTick Tick)[] TickWords =
     {

@@ -8,8 +8,8 @@ namespace Plantoir.UiTests;
 
 /// <summary>
 /// What Narrator says of a row of the Problems tab when it is reached, ticked
-/// and unticked (#777, by #1217's way): its kind, its page, its place, and "on"
-/// or "off", which the owner accepts for ticked and not ticked (ruling 270).
+/// and unticked (#777, by #1217's way): its kind, its page, and "on" or "off",
+/// which the owner accepts for ticked and not ticked (ruling 270).
 /// What UI Automation is told is <c>ProblemsTabUiTests</c>'.
 /// </summary>
 [Collection("drives the real app")]

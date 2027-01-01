@@ -73,6 +73,16 @@ public class SpokenWordsRuleTests
         Assert.Null(SpokenWords.LastTick(box, Said("Unit 2 check box, ")));
     }
 
+    /// <summary>Space on a box: Narrator said the new state alone. Reached again, the box is named with it.</summary>
+    [Fact]
+    public void ABoxesStateIsReadAlsoWhenItIsSaidAlone()
+    {
+        string box = SpokenWords.BoxCalled("Slopes");
+        Assert.Equal(SpokenTick.On, SpokenWords.LastTick(box, Said("Slopes check box checked, ")));
+        Assert.Equal(SpokenTick.Off, SpokenWords.LastTick(box, Said("Slopes check box checked, ", "Space", "unchecked  ")));
+        Assert.Equal(SpokenTick.On, SpokenWords.LastTick(SpokenWords.BoxCalled("Unit 2"), Said(OnABox, "Space", "checked  ")));
+    }
+
     [Fact]
     public void ABoxAndItsRowAreNotTakenForEachOther()
     {
