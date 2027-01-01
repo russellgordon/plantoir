@@ -431,7 +431,14 @@ final class TipsModel {
         // SwiftUI makes the window's split view in the first layout. Asked
         // before it, a sidebar that opens hidden does not look hidden, and a
         // tip would come there, go at once, and be seen for good.
+        let anAskWasComing: Bool = isAboutToAsk
         window.layoutIfNeeded()
+        // That layout made a tip's place or the sidebar. SwiftUI hides a
+        // sidebar that opens hidden only after it has made it (measured), so
+        // this is too soon to say: the ask the change brought decides.
+        if isAboutToAsk && !anAskWasComing {
+            return
+        }
         var placeOfTip: [PlantoirTip: UUID] = [:]
         for (number, place) in places {
             guard place.isReady, let itsWindow = place.workspace?.window, itsWindow === window else {

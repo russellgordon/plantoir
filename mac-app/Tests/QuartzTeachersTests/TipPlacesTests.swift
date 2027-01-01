@@ -703,6 +703,26 @@ final class TipPlacesTests: XCTestCase {
         }
     }
 
+    /// The same window of SwiftUI's own, which makes its sidebar in the layout
+    /// the ask brings and hides it after that: the tip does not come and go
+    /// unread, and is there when the sidebar is shown.
+    func testATipIsNotUsedUpWhileASidebarThatOpensHiddenIsMade() throws {
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        let shown: Shown = Shown()
+        let page: some View = SplitPage(shown: shown).environment(workspace).environment(model)
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: page)
+        screens.append(screen)
+        workspace.window = screen.window
+        model.askNow()
+        settle()
+        XCTAssertTrue(SidebarVisibility.isHidden(in: screen.window), "the sidebar is made, and hidden")
+        XCTAssertNil(model.showing, "the sidebar is hidden")
+        XCTAssertFalse(model.seen.contains(PlantoirTip.findAnswersInHelp.rawValue), "it came and went unread")
+        shown.columns = .all
+        assertDrawnAndRead(.findAnswersInHelp, on: screen)
+    }
+
     /// A window opening with its sidebar hidden, asked before its first
     /// layout has made the sidebar at all: no tip comes, and none is used up.
     func testNoTipBeforeAHiddenSidebarIsLaidOut() throws {
