@@ -16,7 +16,8 @@ namespace Plantoir.Views;
 /// <para><b>Why the Toggle pattern.</b> The focus sits on the ROW when Space
 /// ticks it (<see cref="TickTable.TickWithSpace"/>), so the box's own event
 /// comes from an element Narrator is not on, and the row's <c>ItemStatus</c>
-/// was heard on arrival and not on a change (Russell, 2026-11-12). Microsoft
+/// was heard on arrival and not on a change (Russell, 2026-11-12), and in
+/// #1217's listens (to 2027-01-01) not on arrival either. Microsoft
 /// Learn, "ListItem Control Type": "If the list item is checkable and the
 /// action does not perform a selection state change, the Toggle control
 /// pattern must be implemented", and with it the toggle state's
