@@ -81,6 +81,12 @@ public sealed class OutsideAssistantToolsTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, page["text"]!.ToString());
         }
+        if (each["onFileBefore"] is { } onFileBefore)
+        {
+            string file = PathOf(".internal/timetable/section1.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, $$"""{"section": 1, "dates": {{onFileBefore.ToJsonString()}}, "source": "typed"}""");
+        }
     }
 
     private string PathOf(string relative) =>
@@ -284,7 +290,7 @@ public sealed class OutsideAssistantToolsTests : IDisposable
                 ?? each["plan"]!.ToString() + "\n\n" + AssistWording.AskBeforeGoingAhead;
             Assert.True(expected == said, $"{each["name"]}: {said}");
             Assert.Equal(before, Contents(each));
-            Assert.Null(DatesOnFile());
+            Assert.Equal(each["onFileBefore"]?.AsArray().Select(day => day!.ToString()).ToList(), DatesOnFile());
         }
     }
 

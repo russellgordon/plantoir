@@ -51,7 +51,7 @@ final class RollOverSectionToolTests: XCTestCase {
                 XCTAssertEqual(said, plan + "\n\n" + AssistWording.askBeforeGoingAhead, name)
             }
             XCTAssertEqual(try contents(of: each, in: made.course), before, name)
-            XCTAssertNil(try datesOnFile(in: made.course), name)
+            XCTAssertEqual(try datesOnFile(in: made.course), each["onFileBefore"] as? [String], name)
         }
     }
 
@@ -201,6 +201,11 @@ final class RollOverSectionToolTests: XCTestCase {
         XCTAssertTrue(card.contains("\n" + replaces + "\n\n" + once + "\n\n"), card)
         let ontoANewWebsite: String = plan.describe(noun: .meeting, startsANewWebsite: true)
         XCTAssertTrue(ontoANewWebsite.contains("\n" + replaces + "\n\n" + twice + "\n\n"), ontoANewWebsite)
+
+        plan.hasNoDatesOnFile = true
+        let becomes: String = try XCTUnwrap(wording["reDatingBecomesTheDatesOnFileForAMeeting"])
+        let withNoneOnFile: String = plan.describe(noun: .meeting)
+        XCTAssertTrue(withNoneOnFile.contains("\n" + becomes + "\n\n" + once + "\n\n"), withNoneOnFile)
     }
 
     // MARK: - What a rollover is
@@ -349,6 +354,11 @@ final class RollOverSectionToolTests: XCTestCase {
         ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
         for page in try XCTUnwrap(each["pages"] as? [[String: String]]) {
             try write(try XCTUnwrap(page["text"]), to: try XCTUnwrap(page["path"]), in: made.course)
+        }
+        if let onFileBefore = each["onFileBefore"] as? [String] {
+            let dates: String = "\"" + onFileBefore.joined(separator: "\", \"") + "\""
+            try write("{\"section\": 1, \"dates\": [\(dates)], \"source\": \"typed\"}",
+                      to: ".internal/timetable/section1.json", in: made.course)
         }
         return made
     }

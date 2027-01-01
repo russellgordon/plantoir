@@ -835,6 +835,8 @@ enum AssistContract {
             "reDatingOntoTheNewTimetable": AssistWording.reDatingOntoTheNewTimetable(
                 course: course, section: section
             ),
+            "reDatingBecomesTheDatesOnFile": AssistWording.reDatingBecomesTheDatesOnFile(),
+            "reDatingBecomesTheDatesOnFileForAMeeting": AssistWording.reDatingBecomesTheDatesOnFile(noun: .meeting),
             "reDatingReplacesTheDatesOnFile": AssistWording.reDatingReplacesTheDatesOnFile(),
             "reDatingReplacesTheDatesOnFileForAMeeting": AssistWording.reDatingReplacesTheDatesOnFile(noun: .meeting),
             "reDatingUndoLeavesTheDatesOnFile": AssistWording.reDatingUndoLeavesTheDatesOnFile(),

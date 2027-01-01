@@ -3178,6 +3178,7 @@ public sealed partial class AssistWorkspace
             SectionNumber = section,
             Block = timetable.Block,
             BringsATimetable = !timetable.IsTheDatesOnFile,
+            HasNoDatesOnFile = !timetable.IsTheDatesOnFile && TimetableMemory.Read(_folder, course.Code, section) is null,
             Dates = dates,
             AllMeetings = timetable.Meetings.Select(meeting => meeting.Date).ToList(),
             Materials = materials,

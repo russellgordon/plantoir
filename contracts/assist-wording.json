@@ -582,6 +582,8 @@
     "reDatePagesWouldMove" : "3 pages would move:",
     "reDatePagesWouldMoveNamingOne" : "1 page would move:",
     "reDatePlanChangesNothing" : "Every page is already on the day it should be.",
+    "reDatingBecomesTheDatesOnFile" : "They would become the class dates on file.",
+    "reDatingBecomesTheDatesOnFileForAMeeting" : "They would become the meeting dates on file.",
     "reDatingOntoTheDatesOnFile" : "{course} Section {section}: re-dating onto the class dates on file.",
     "reDatingOntoTheDatesOnFileForAMeeting" : "{course} Section {section}: re-dating onto the meeting dates on file.",
     "reDatingOntoTheNewTimetable" : "{course} Section {section}: re-dating onto the dates in the new timetable.",

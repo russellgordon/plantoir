@@ -340,6 +340,11 @@ enum SectionReDatePlanner {
         )
         if brought.timetable != nil {
             plan.bringsATimetable = true
+            // A file that cannot be read has no dates a plan could go by.
+            let onFile: SectionTimetable? = try? SectionTimetableStore.read(
+                forSection: sectionNumber, in: course, today: brought.today
+            )
+            plan.hasNoDatesOnFile = onFile == nil
             plan.datesToWriteDown = SectionTimetableStore.datesBroughtWithACall(
                 SectionReDatePlanner.classDays(of: timetable), source: "block \(timetable.block)",
                 forSection: sectionNumber, in: course, today: brought.today
@@ -601,6 +606,10 @@ struct SectionReDatePlan {
     /// of the dates on file.
     var bringsATimetable: Bool = false
 
+    /// Whether the section had no class dates on file when a timetable came
+    /// with the call, so there are none to replace (ruling 352.1).
+    var hasNoDatesOnFile: Bool = false
+
     /// The dates that came with the call, to be written down with the pages;
     /// nil when the plan goes by the dates on file.
     var datesToWriteDown: RememberTimetablePlan? = nil
@@ -632,7 +641,11 @@ struct SectionReDatePlan {
             ))
             // A plan that moves nothing writes no dates down.
             if !changesNothing {
-                lines.append(AssistWording.reDatingReplacesTheDatesOnFile(noun: noun))
+                if hasNoDatesOnFile {
+                    lines.append(AssistWording.reDatingBecomesTheDatesOnFile(noun: noun))
+                } else {
+                    lines.append(AssistWording.reDatingReplacesTheDatesOnFile(noun: noun))
+                }
                 lines.append("")
                 if startsANewWebsite {
                     lines.append(AssistWording.reDatingUndoTwiceLeavesTheDatesOnFile(noun: noun))
