@@ -5,10 +5,10 @@ plantoir.app's mirror of the files the website builder downloads (#578).
 The image build fetches GeoGebra's bundle from download.geogebra.org, which
 is FLAKY (4 of 8 connections timed out, 2026-10-23) and keeps no old
 versions. So the same zip is served from https://plantoir.app/mirror/, the
-second address in contracts/toolchain.json -> pins -> geogebra -> urls, and
+last address in contracts/toolchain.json -> pins -> geogebra -> urls, and
 the Dockerfile falls back to it - checking the same SHA-256 whichever
 answered. A third copy is not this module's: the same zip on a GitHub release
-of this repository, the third address in `urls`, made by hand when the pin
+of this repository, the second address in `urls`, made by hand when the pin
 moves (#1231, RELEASING.md step 6).
 
 The sounds a tune plays (#679) have the same two copies. They are listed by
@@ -65,7 +65,7 @@ def _sounds() -> list:
     plantoir.app address contracts/toolchain.json -> fluidR3Sounds names."""
     contract = Path(__file__).resolve().parent.parent / "contracts" / "toolchain.json"
     sounds = json.loads(contract.read_text(encoding="utf-8"))["fluidR3Sounds"]
-    own, copy_here = sounds["bases"][0], sounds["bases"][1]
+    own, copy_here = sounds["bases"][0], sounds["bases"][2]
     folder = copy_here.split(f"/{MIRROR_FOLDER}/", 1)[1]
     listed = []
     for wanted in sounds["files"].values():

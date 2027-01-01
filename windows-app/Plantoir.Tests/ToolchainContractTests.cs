@@ -272,9 +272,11 @@ public class ToolchainContractTests
         foreach (string url in urls)
             Assert.True(recipe.Contains($"\"{url}\"", StringComparison.Ordinal),
                 $"fetch-runtime.ps1 does not write out {url} in full.");
+        // plantoir.app is asked last (#1273): its bandwidth is limited.
+        Assert.StartsWith("https://plantoir.app/", urls[2]);
         // Tried in the contract's order: each address's own variable, then the
         // loop that takes those variables one after another.
-        string[] names = ["$GeogebraUrl", "$GeogebraMirrorUrl", "$GeogebraGitHubUrl"];
+        string[] names = ["$GeogebraUrl", "$GeogebraGitHubUrl", "$GeogebraMirrorUrl"];
         for (int place = 0; place < names.Length; place++)
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(recipe,
                     @"(?m)^" + System.Text.RegularExpressions.Regex.Escape(names[place]) + @"\s*=\s*"""

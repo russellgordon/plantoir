@@ -169,8 +169,8 @@ The image is layered as follows (in order):
 6. **GeoGebra Math Apps 5.4.933.1 → `/opt/vendor/geogebra` (#578)** — its own
    layer straight after the security layer it downloads through (curl, on
    libbrotli1 and libssl3t64 as that layer left them): the zip
-   from download.geogebra.org, retried, then from plantoir.app's mirror of the
-   same file, then from the same file on a GitHub release (#1231), one
+   from download.geogebra.org, retried, then from the same file on a GitHub
+   release (#1231), then from plantoir.app's mirror of it (#1273), one
    `sha256sum -c` whichever answered, then
    `scripts/geogebra_engine.py adapt`. Only that script is copied in (to
    `/tmp`, never baked), so editing any other script never downloads the
@@ -510,7 +510,7 @@ Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.47 GB, about
   `FILES_COPY_ADDRESSES` for Plantoir's own copy, one archive, and the same
   hash judges it. Today
   that is the GitHub release `mirror-typesetting-05b99d187f81`; plantoir.app's
-  address is added, before it, once the website serves the file. `typesetting_files.py pack <folder> <archive>` makes the archive,
+  address is added AFTER it (#1273) once the website serves the file. `typesetting_files.py pack <folder> <archive>` makes the archive,
   the same bytes every time; its name goes in `website/site.json` → `mirror`
   and its addresses in the constant and in `contracts/toolchain.json` →
   `tectonic.filesCopyUrls`, as GeoGebra's are (RELEASING.md step 6). The
@@ -648,14 +648,16 @@ SHA-256 `40909594…15ec0c`, Last-Modified 2026-10-19. **The host is flaky:**
 older version URLs 404, so a pinned version can vanish upstream. The layer
 therefore runs `curl --retry 6 --retry-all-errors --retry-delay 5
 --connect-timeout 30 --speed-limit 1024 --speed-time 60` against it and, if
-that fails, the same command against **`https://plantoir.app/mirror/geogebra/
-geogebra-math-apps-bundle-5-4-933-1.zip`**, and then (#1231, ruling 290)
-against the same zip attached to the release **`mirror-geogebra-5.4.933.1`** of
-this repository on GitHub. ONE `sha256sum -c` judges whatever arrives, so only
+that fails, the same command against the same zip attached to the release
+**`mirror-geogebra-5.4.933.1`** of this repository on GitHub (#1231, ruling
+290), and then against **`https://plantoir.app/mirror/geogebra/
+geogebra-math-apps-bundle-5-4-933-1.zip`**. plantoir.app is LAST for every
+hosted copy (#1273, ruling 382): its web host limits its bandwidth, and GitHub
+does not meter a release's files. ONE `sha256sum -c` judges whatever arrives, so only
 the pinned bytes get past it, and an address that gives any other file (a
 school's sign-in page, say) is passed over like one that did not answer. The
 three addresses are `contracts/toolchain.json` → `pins` → `geogebra` → `urls`,
-and the Dockerfile's `ARG GEOGEBRA_URL`/`GEOGEBRA_MIRROR`/`GEOGEBRA_GITHUB`
+and the Dockerfile's `ARG GEOGEBRA_URL`/`GEOGEBRA_GITHUB`/`GEOGEBRA_MIRROR`
 must be those three exactly (`scripts/test_geogebra_engine.py`, which also runs
 the layer's own command against stand-in addresses); Windows'
 `fetch-runtime.ps1` tries the same three in the same order. The GitHub release
@@ -668,7 +670,7 @@ cache outside the repository, and `build.py --deploy` refuses while it is
 missing or not its SHA-256 — a mirror that 404s is invisible until the day
 GeoGebra's host is down and a teacher's first build fails. Until the first
 deploy that carries it has been read back by `--verify-deploy` (RELEASING.md
-step 6), the fallback 404s and the primary is all there is. Netlify documents
+step 6), that last address 404s. Netlify documents
 no per-file limit (only 54,000 files per directory); the largest file on
 plantoir.app before this was 1,102,789 bytes, so the first deploy is the
 proof.
@@ -756,8 +758,8 @@ fallback (4 of 8 timed out).
 The circuit simulator, 409 files and 4.9 MB, built in its own layer from
 CircuitJS1's source at one commit by `scripts/circuit_engine.py`, with the
 esbuild Quartz already carries, so the image gains no new tool. The source
-comes from GitHub, then plantoir.app's mirror, then a release of this
-repository. GitHub makes its file when asked and has never promised the same
+comes from GitHub, then a release of this repository, then plantoir.app's
+mirror. GitHub makes its file when asked and has never promised the same
 bytes for ever, which is what the other two are for. Those two hold Plantoir's
 own copy of the source, the author's less his icon font (ruling 315.1: four of
 its icons are Flaticon's), so the pin has two fingerprints, `sha256` for the

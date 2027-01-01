@@ -350,10 +350,10 @@ class SourcesTests(unittest.TestCase):
     def test_the_first_address_that_answers_is_the_only_one_used(self):
         self.assertEqual(self.run_the_layer({0: self.RIGHT, 1: self.RIGHT, 2: self.RIGHT}), (0, [0], self.RIGHT))
 
-    def test_plantoir_app_is_asked_when_geogebra_does_not_answer(self):
+    def test_github_is_asked_when_geogebra_does_not_answer(self):
         self.assertEqual(self.run_the_layer({1: self.RIGHT, 2: self.RIGHT}), (0, [0, 1], self.RIGHT))
 
-    def test_github_is_asked_when_neither_of_the_others_answers(self):
+    def test_plantoir_app_is_asked_when_neither_of_the_others_answers(self):
         self.assertEqual(self.run_the_layer({2: self.RIGHT}), (0, [0, 1, 2], self.RIGHT))
 
     def test_an_address_that_gives_another_file_is_passed_over(self):
@@ -391,8 +391,9 @@ class PinTests(unittest.TestCase):
         urls = self.pin["urls"]
         self.assertEqual(len(urls), 3)
         self.assertTrue(urls[0].startswith("https://download.geogebra.org/"))
-        self.assertTrue(urls[1].startswith("https://plantoir.app/mirror/"))
-        self.assertEqual(urls[2], "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-"
+        # plantoir.app last, for its bandwidth (#1273, ruling 382).
+        self.assertTrue(urls[2].startswith("https://plantoir.app/mirror/"))
+        self.assertEqual(urls[1], "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-"
                          + self.pin["value"] + "/" + geogebra_engine.ZIP_NAME)
         for url in urls:
             self.assertTrue(url.endswith("/" + geogebra_engine.ZIP_NAME), url)
@@ -401,7 +402,7 @@ class PinTests(unittest.TestCase):
         # Every version's tag is `v<number>`, and plantoir.app's download cards
         # follow releases/latest (#1231): the address names its own release, by
         # a tag of another shape, and never asks for the latest.
-        address = self.pin["urls"][2]
+        address = self.pin["urls"][1]
         tag = address.split("/releases/download/")[1].split("/")[0]
         self.assertFalse(tag.startswith("v"), tag)
         self.assertNotIn("/latest/", address)
@@ -411,14 +412,23 @@ class PinTests(unittest.TestCase):
 
     def test_the_dockerfile_names_the_three_addresses_in_order_and_one_hash(self):
         self.assertIn(self.pin["dockerfileContains"], self.dockerfile)
-        for name, url in zip(("GEOGEBRA_URL", "GEOGEBRA_MIRROR", "GEOGEBRA_GITHUB"), self.pin["urls"]):
+        for name, url in zip(("GEOGEBRA_URL", "GEOGEBRA_GITHUB", "GEOGEBRA_MIRROR"), self.pin["urls"]):
             self.assertIn(f"ARG {name}={url}\n", self.dockerfile)
         self.assertEqual(self.dockerfile.count(self.pin["sha256"] + "  /tmp/ggb.zip\" | sha256sum -c -"), 1)
         layer = the_layer(self.dockerfile)
-        self.assertIn('for address in "$GEOGEBRA_URL" "$GEOGEBRA_MIRROR" "$GEOGEBRA_GITHUB"; do', layer)
+        self.assertIn('for address in "$GEOGEBRA_URL" "$GEOGEBRA_GITHUB" "$GEOGEBRA_MIRROR"; do', layer)
         self.assertLess(layer.index("sha256sum -c -"),
                         layer.index("geogebra_engine.py adapt /tmp/ggb.zip /opt/vendor/geogebra"))
         self.assertEqual(len(re.findall(r"--retry \d+ --retry-all-errors", layer)), 1)
+
+    @unittest.skipUnless((REPO / "windows-app" / "Vendor" / "fetch-runtime.ps1").is_file(), "no Windows app here")
+    def test_windows_asks_the_three_addresses_in_the_same_order(self):
+        """Read, not run: ToolchainContractTests reads it on Windows too."""
+        text = (REPO / "windows-app" / "Vendor" / "fetch-runtime.ps1").read_text(encoding="utf-8-sig")
+        names = ("$GeogebraUrl", "$GeogebraGitHubUrl", "$GeogebraMirrorUrl")
+        for name, url in zip(names, self.pin["urls"]):
+            self.assertRegex(text, "(?m)^" + re.escape(name) + r'\s*=\s*"' + re.escape(url) + '"')
+        self.assertIn("foreach ($ggbAddress in @(" + ", ".join(names) + "))", text)
 
     def test_the_layer_comes_after_the_certificate_store_and_before_the_scripts(self):
         layer = self.dockerfile.index("ARG GEOGEBRA_VERSION=")

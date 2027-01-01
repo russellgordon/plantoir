@@ -73,7 +73,7 @@ class SoundsTests(unittest.TestCase):
         sounds = the_sounds()
         entries = mirror.entries(site)
         self.assertEqual(len(entries), sounds["fileCount"])
-        own, copy_here = sounds["bases"][0], sounds["bases"][1]
+        own, copy_here = sounds["bases"][0], sounds["bases"][2]
         by_source = {}
         for entry in entries:
             by_source[entry["source"]] = entry
@@ -110,9 +110,9 @@ class ListTests(unittest.TestCase):
         site = real_site()
         pin = [pin for pin in real_pins() if pin["pin"] == "geogebra"][0]
         prefix = site["base_url"] + "/mirror/"
-        self.assertTrue(pin["urls"][1].startswith(prefix))
+        self.assertTrue(pin["urls"][2].startswith(prefix))
         listed = {entry["file"]: entry for entry in mirror.entries(site)}
-        entry = listed[pin["urls"][1][len(prefix):]]
+        entry = listed[pin["urls"][2][len(prefix):]]
         self.assertEqual(entry["sha256"], pin["sha256"])
         self.assertEqual(entry["source"], pin["urls"][0])
 
@@ -121,9 +121,9 @@ class ListTests(unittest.TestCase):
         site = real_site()
         pin = [pin for pin in real_pins() if pin["pin"] == "circuitjs"][0]
         listed = {entry["file"]: entry for entry in mirror.entries(site)}
-        entry = listed[pin["urls"][1][len(site["base_url"] + "/mirror/"):]]
+        entry = listed[pin["urls"][2][len(site["base_url"] + "/mirror/"):]]
         self.assertEqual((entry["sha256"], entry["bytes"]), (pin["copy"]["sha256"], pin["copy"]["bytes"]))
-        self.assertEqual(entry["source"], pin["urls"][2])
+        self.assertEqual(entry["source"], pin["urls"][1])
         self.assertIn(pin["copy"]["leavesOut"], (REPO / entry["beside"]).read_text(encoding="utf-8"))
         entry["sha256"] = pin["sha256"]
         self.assertEqual(len(mirror.entry_problems(site, real_pins())), 1)
@@ -132,7 +132,7 @@ class ListTests(unittest.TestCase):
         pins = copy.deepcopy(real_pins())
         for pin in pins:
             if pin["pin"] == "geogebra":
-                pin["urls"][1] = pin["urls"][1].replace("5-4-933-1", "5-4-940-0")
+                pin["urls"][2] = pin["urls"][2].replace("5-4-933-1", "5-4-940-0")
         problems = mirror.entry_problems(real_site(), pins)
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("5-4-940-0", problems[0])

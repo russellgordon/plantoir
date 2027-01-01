@@ -948,7 +948,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    `site/mirror/` holds the files the website builder falls back to when
    their own host does not answer — today GeoGebra's bundle,
    `mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip`, 33,461,640
-   bytes, the second address in `contracts/toolchain.json` → `pins` →
+   bytes, the last address in `contracts/toolchain.json` → `pins` →
    `geogebra` → `urls`. It is git-ignored and never committed: `build.py`
    fills it from `$PLANTOIR_MIRROR_CACHE` (else
    `~/Library/Caches/Plantoir-dev/mirror`), downloading each file from its
@@ -960,8 +960,10 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    mirror line: it fetches each file back and must say "SHA-256 matching".**
    That is the only proof Netlify serves a file this size (the next largest
    on the site is about 1.1 MB); until it has said so, the image build's
-   second address may 404, leaving only download.geogebra.org and the GitHub
-   copy below. When a pin moves, ADD the new file to
+   last address may 404, leaving only download.geogebra.org and the GitHub
+   copy below. **plantoir.app is asked LAST for every hosted copy** (#1273,
+   ruling 382): the maker's own server, then the GitHub release, then
+   plantoir.app, whose bandwidth is limited. When a pin moves, ADD the new file to
    `site.json` → `mirror` (`website/test_mirror.py` fails until you do) and
    keep the old one while any supported release still names it: a released
    app's Dockerfile names its own mirror address.
@@ -987,9 +989,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    The website's copy is downloaded from that release the first time, so make
    the release first.
 
-   **The third source is a file on GitHub (#1231), and a moved pin needs its
+   **The second source is a file on GitHub (#1231), and a moved pin needs its
    own.** The same zip is attached to a release of this repository whose tag is
-   `mirror-geogebra-<version>`, the third address in `urls`. It is NOT a version
+   `mirror-geogebra-<version>`, the second address in `urls`. It is NOT a version
    of Plantoir, and three things keep it from being taken for one: it is a
    **pre-release** (`--prerelease --latest=false`), because the home page's
    download cards follow `releases/latest/download/<installer>` and would 404
@@ -1005,7 +1007,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
      --prerelease --latest=false --target "$(git rev-list -n 1 v1.0.0)" \
      --title "GeoGebra <version> (a file for the website builder, not a version of Plantoir)" \
      --notes-file <where it came from, its SHA-256, GeoGebra's licence>
-   curl -fsSL <the third address in urls> | shasum -a 256   # must be the pin's sha256
+   curl -fsSL <the second address in urls> | shasum -a 256   # must be the pin's sha256
    curl -sI https://github.com/russellgordon/plantoir/releases/latest | grep -i ^location   # still the last version
    ```
 
@@ -1015,7 +1017,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    the same file, so the next website deploy uploads it. Once `--verify-deploy`
    says "SHA-256 matching" for it, put
    `https://plantoir.app/mirror/typesetting/tectonic-files-05b99d187f81.tar.gz`
-   FIRST in both `FILES_COPY_ADDRESSES` (`scripts/typesetting_files.py`) and
+   LAST, after the GitHub address, in both `FILES_COPY_ADDRESSES` (`scripts/typesetting_files.py`) and
    `contracts/toolchain.json` → `tectonic.filesCopyUrls`; not before, because
    until then the address answers 404. When `files.txt` changes, make a new
    archive (`typesetting_files.py pack`) and a new release, and keep the old one
@@ -1025,7 +1027,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    and the GitHub one is made (2026-12-30: pre-release
    `mirror-fluid-r3-gm-cbd6b6f6d1af`, 129 files); plantoir.app's is NOT yet.** A build asks `contracts/toolchain.json`
    → `fluidR3Sounds` → `bases` in order: the sound set's own page on GitHub,
-   plantoir.app, then a release of this repository. Until the copies are there
+   a release of this repository, then plantoir.app. Until the copies are there
    those two answer 404 and are passed over; a teacher loses nothing the first
    address gives. Before the first release with music (129 files, 319,286,148
    bytes; their licence, CC BY 3.0 US, allows the copies with credit):

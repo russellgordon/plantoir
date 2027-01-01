@@ -424,7 +424,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(circuit_engine.ICON_FONT, pin["copy"]["leavesOut"])
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn(pin["dockerfileContains"], dockerfile)
-        for name, url in zip(("CIRCUITJS_URL", "CIRCUITJS_MIRROR", "CIRCUITJS_GITHUB"), pin["urls"]):
+        for name, url in zip(("CIRCUITJS_URL", "CIRCUITJS_GITHUB", "CIRCUITJS_MIRROR"), pin["urls"]):
             self.assertIn(f"ARG {name}={url}\n", dockerfile)
             self.assertIn(pin["value"], url)
         self.assertEqual(dockerfile.count(pin["sha256"]), 1)
@@ -433,7 +433,9 @@ class PinTests(unittest.TestCase):
         for url in pin["urls"][1:]:
             self.assertTrue(url.endswith(f"/circuitjs1-{pin['value']}-no-icon-font.tar.gz"), url)
         # Its tag can never be taken for a version of Plantoir (#1231).
-        self.assertIn("/releases/download/mirror-circuitjs-", pin["urls"][2])
+        self.assertIn("/releases/download/mirror-circuitjs-", pin["urls"][1])
+        # plantoir.app last, for its bandwidth (#1273, ruling 382).
+        self.assertTrue(pin["urls"][2].startswith("https://plantoir.app/mirror/"))
         # An installed Windows app carries this file's folder without these two.
         runtime = REPO / "windows-app" / "Vendor" / "fetch-runtime.ps1"
         if runtime.is_file():
@@ -442,9 +444,13 @@ class PinTests(unittest.TestCase):
             self.assertIn(pin["sha256"], text)
             self.assertIn(f'$CircuitjsCopySha256 = "{pin["copy"]["sha256"]}"', text)
             self.assertIn(f'$CircuitjsCopyLength = {pin["copy"]["bytes"]}\n', text.replace("\r\n", "\n"))
-            for name, digest, length in (("Url", "Sha256", "Length"), ("MirrorUrl", "CopySha256", "CopyLength"),
-                                         ("GitHubUrl", "CopySha256", "CopyLength")):
-                self.assertIn(f"@($Circuitjs{name}, $Circuitjs{digest}, $Circuitjs{length})", text)
+            places = []
+            for name, digest, length in (("Url", "Sha256", "Length"), ("GitHubUrl", "CopySha256", "CopyLength"),
+                                         ("MirrorUrl", "CopySha256", "CopyLength")):
+                row = f"@($Circuitjs{name}, $Circuitjs{digest}, $Circuitjs{length})"
+                self.assertIn(row, text)
+                places.append(text.index(row))
+            self.assertEqual(places, sorted(places), "asked in the contract's order")
             for url in pin["urls"]:
                 self.assertIn(f'"{url}"', text)
 

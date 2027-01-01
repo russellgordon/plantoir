@@ -61,9 +61,8 @@ FILES_SHA256 = "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a
 
 # Where Plantoir's own copy of the typesetting files is, asked in this order
 # when Tectonic's server does not give them (as GeoGebra's zip has a second and
-# a third address).
-# plantoir.app's copy joins them, first, once the website serves it
-# (RELEASING.md step 6). How a copy is made: documentation/02 ->
+# a third address). plantoir.app's copy joins them, LAST (#1273), once the
+# website serves it (RELEASING.md step 6). How a copy is made: documentation/02 ->
 # "/opt/vendor/typesetting". It needs no checksum of its own: FILES_SHA256
 # judges the files whichever address they came from.
 FILES_COPY_ADDRESSES = (

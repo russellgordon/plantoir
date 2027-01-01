@@ -141,6 +141,13 @@ class SecondAddressTests(unittest.TestCase):
         for licence in ("The LaTeX Project Public License", "GNU GENERAL PUBLIC LICENSE", "GUST Font License", "SIL OPEN FONT LICENSE", "Bitstream Vera Fonts Copyright"):
             self.assertIn(licence, note)
 
+    def test_github_is_asked_first_and_plantoir_app_last(self):
+        """#1273, ruling 382: plantoir.app's bandwidth is limited."""
+        self.assertTrue(carried.FILES_COPY_ADDRESSES[0].startswith(
+            "https://github.com/russellgordon/plantoir/releases/download/mirror-typesetting-"))
+        for address in carried.FILES_COPY_ADDRESSES[:-1]:
+            self.assertFalse(address.startswith("https://plantoir.app/"), address)
+
     def test_with_the_first_refused_the_second_is_used(self):
         for server in (self.refused, self.other_files):
             self.asked = []

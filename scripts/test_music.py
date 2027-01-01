@@ -372,9 +372,9 @@ class PinTests(unittest.TestCase):
             total += entry["bytes"]
         self.assertEqual(total, pin["bytes"])
         self.assertEqual(pin["files"]["lead_8_bass_lead"]["file"], "lead_8_bass__lead-mp3.js")
-        # Ruling 305.9: the sound set's own page, plantoir.app, then a
-        # release of Plantoir's own repository.
-        own, mirror, release = pin["bases"]
+        # Ruling 305.9: the sound set's own page, a release of Plantoir's
+        # own repository, then plantoir.app, last for its bandwidth (#1273).
+        own, release, mirror = pin["bases"]
         self.assertTrue(own.startswith("https://raw.githubusercontent.com/"))
         self.assertIn(pin["value"], own)
         self.assertTrue(mirror.startswith("https://plantoir.app/mirror/"))

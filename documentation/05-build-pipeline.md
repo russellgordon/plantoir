@@ -4681,8 +4681,8 @@ download one stops, by #674's pattern. The contract is
 5. **Kept sounds.** Each sound is one file, `<name>-mp3.js` (every note as
    base64), fetched through `kept_downloads.Fetcher` from the first of three
    places that has it (`musicFences.download.sources`, ruling 305.9: the sound
-   set's own page at the pinned commit, plantoir.app, a release of this
-   repository; how the two copies are made is in RELEASING.md step 6),
+   set's own page at the pinned commit, a release of this repository, then
+   plantoir.app (#1273); how the two copies are made is in RELEASING.md step 6),
    refused unless its SHA-256 is the pin's, kept as it arrived in
    `.downloaded/sounds/<name>/<commit>/`, checked against the pin at every
    use, and decoded into `static/abcjs/sounds/<name>-mp3/<note>.mp3` as the

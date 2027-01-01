@@ -14490,8 +14490,8 @@ layer, step for step. `scripts\geogebra_engine.py version` must print
 `$GeogebraVersion` first. Then the zip comes from GeoGebra's own address
 with the Dockerfile's curl flags (`--retry 6 --retry-all-errors --retry-delay
 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60`). If that fails, it
-comes from plantoir.app's mirror of the same file, then from the same file
-on a GitHub release (#1231). One SHA-256 and the
+comes from the same file on a GitHub release (#1231), then from
+plantoir.app's mirror of it (last since #1273). One SHA-256 and the
 33,461,640-byte length are checked whichever host answered. Then
 `python -I scripts\geogebra_engine.py adapt <zip> runtime\vendor\geogebra`
 runs: the ONE recipe, never a PowerShell copy, so both platforms carry the

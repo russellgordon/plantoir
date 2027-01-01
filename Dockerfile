@@ -270,22 +270,22 @@ RUN apt-get update \
 # published site's content security policy - each must match exactly once or
 # the build fails here, never on a teacher's page. download.geogebra.org is
 # FLAKY (4 of 8 connections timed out, 2026-10-23) and keeps no old versions,
-# so the download is retried, then fetched from plantoir.app's mirror of the
-# SAME zip, then from the SAME zip attached to a release of this repository on
-# GitHub (#1231), and checked against the same SHA-256 whichever answered: an
-# address that gives any other file is passed over like one that did not
-# answer. Late, its own layer, after the certificate store it downloads
+# so the download is retried, then fetched from the SAME zip attached to a
+# release of this repository on GitHub (#1231), then from plantoir.app's mirror
+# of it (last, #1273: its bandwidth is limited), and checked against the same
+# SHA-256 whichever answered: an address that gives any other file is passed
+# over like one that did not answer. Late, its own layer, after the certificate store it downloads
 # through; the recipe is copied to /tmp only (never baked), so editing any
 # other script never downloads it again.
 # Non-commercial licence with attribution; contracts/toolchain.json -> pins ->
 # geogebra and THIRD_PARTY_LICENSES.md carry the why.
 ARG GEOGEBRA_VERSION=5.4.933.1
 ARG GEOGEBRA_URL=https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip
-ARG GEOGEBRA_MIRROR=https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip
 ARG GEOGEBRA_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip
+ARG GEOGEBRA_MIRROR=https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip
 COPY scripts/geogebra_engine.py /tmp/geogebra_engine.py
 RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
- && for address in "$GEOGEBRA_URL" "$GEOGEBRA_MIRROR" "$GEOGEBRA_GITHUB"; do \
+ && for address in "$GEOGEBRA_URL" "$GEOGEBRA_GITHUB" "$GEOGEBRA_MIRROR"; do \
       if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/ggb.zip "$address" \
          && echo "409095947e065bce5bde20b8a6d56a60e2b3cb3cce6947e817a802513515ec0c  /tmp/ggb.zip" | sha256sum -c -; then break; fi; \
       echo "$address did not give GeoGebra's pinned file"; \
@@ -304,8 +304,8 @@ RUN test "$(python3 /tmp/geogebra_engine.py version)" = "$GEOGEBRA_VERSION" \
 # here, builds with the esbuild Quartz already carries, and puts the licence,
 # what was changed and the whole changed source beside the program (GNU GPL 2
 # or later). GitHub makes the source's file when it is asked for one, and has
-# never promised the same bytes for ever, so plantoir.app's mirror and a file
-# attached to a release of this repository are the second and third addresses.
+# never promised the same bytes for ever, so a file attached to a release of
+# this repository and plantoir.app's mirror are the second and third addresses.
 # Those two hold Plantoir's own copy of the source, without the author's icon
 # font (ruling 315.1), so each address has its own SHA-256; the simulator made
 # from either file is the same.
@@ -313,12 +313,12 @@ ARG CIRCUITJS_COMMIT=602b43ac2c3b17ca7afcd6a2649ead84bec6054f
 ARG CIRCUITJS_SHA256=95e78ab10cf8fa1401983dd11cab4bd3038c239627c9eff2573360a369062400
 ARG CIRCUITJS_COPY_SHA256=88e53de4bb4e257c456e10959600e1de4641ab9d6051ac3872630306a92e3ab0
 ARG CIRCUITJS_URL=https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f
-ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
 ARG CIRCUITJS_GITHUB=https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
+ARG CIRCUITJS_MIRROR=https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz
 COPY scripts/circuit_engine.py /tmp/circuit_engine.py
 COPY support/circuits /tmp/circuits
 RUN test "$(python3 /tmp/circuit_engine.py version)" = "$CIRCUITJS_COMMIT" \
- && for source in "$CIRCUITJS_SHA256 $CIRCUITJS_URL" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_MIRROR" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_GITHUB"; do \
+ && for source in "$CIRCUITJS_SHA256 $CIRCUITJS_URL" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_GITHUB" "$CIRCUITJS_COPY_SHA256 $CIRCUITJS_MIRROR"; do \
       address="${source#* }"; \
       if curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/circuitjs.tar.gz "$address" \
          && echo "${source%% *}  /tmp/circuitjs.tar.gz" | sha256sum -c -; then break; fi; \

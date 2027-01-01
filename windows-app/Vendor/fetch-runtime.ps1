@@ -163,23 +163,23 @@ $AbcjsSpec       = "abcjs@6.7.2"
 $LinkedomSpec    = "linkedom@0.18.15"
 $ThreeUrl        = "https://registry.npmjs.org/three/-/three-0.188.0.tgz"
 $PyodideUrl      = "https://github.com/pyodide/pyodide/releases/download/314.0.7/pyodide-core-314.0.7.tar.bz2"
-# GeoGebra's own host first, then plantoir.app's mirror of the SAME zip, then
-# the SAME zip attached to a release of Plantoir's repository on GitHub (#1231)
+# GeoGebra's own host first, then the SAME zip attached to a release of
+# Plantoir's repository on GitHub (#1231), then plantoir.app's mirror of it
 # (pins -> geogebra -> urls, in that order). The address spells the version
 # with hyphens, 5-4-933-1.
 $GeogebraUrl       = "https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-933-1.zip"
-$GeogebraMirrorUrl = "https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip"
 $GeogebraGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-geogebra-5.4.933.1/geogebra-math-apps-bundle-5-4-933-1.zip"
-# The circuit simulator's source (#487): GitHub, then plantoir.app's mirror,
-# then a release of Plantoir's repository (pins -> circuitjs -> urls, in that order).
+$GeogebraMirrorUrl = "https://plantoir.app/mirror/geogebra/geogebra-math-apps-bundle-5-4-933-1.zip"
+# The circuit simulator's source (#487): GitHub, then a release of Plantoir's
+# repository, then plantoir.app's mirror (pins -> circuitjs -> urls, in that order).
 # The last two hold Plantoir's own copy, without the author's icon font (ruling 315.1).
 $CircuitjsUrl       = "https://codeload.github.com/pfalstad/circuitjs1/tar.gz/602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
-$CircuitjsMirrorUrl = "https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
 $CircuitjsGitHubUrl = "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
+$CircuitjsMirrorUrl = "https://plantoir.app/mirror/circuitjs/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz"
 foreach ($pair in @(
         @($CircuitjsUrl, "/$CircuitjsVersion"),
-        @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
         @($CircuitjsGitHubUrl, "mirror-circuitjs-$CircuitjsVersion/circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
+        @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
         @($PagedjsUrl, "pagedjs-$PagedjsVersion.tgz"),
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
@@ -1192,8 +1192,8 @@ if missing:
     # here. Its `version` must name the pin first, as the Dockerfile tests.
     # download.geogebra.org timed out on 4 of 8 connections (2026-10-23,
     # Ontario) and keeps no old versions: the Dockerfile's curl flags, then
-    # plantoir.app's mirror of the same zip, then the same zip on a GitHub
-    # release (#1231), one SHA-256 whichever answered (Fetch refuses, and
+    # the same zip on a GitHub release (#1231), then plantoir.app's mirror of
+    # it (last, #1273), one SHA-256 whichever answered (Fetch refuses, and
     # removes, any other file, so the next address is tried).
     $ggbRecipe = Join-Path $RepoRoot "scripts\geogebra_engine.py"
     $ggbSays = (& "$pyDir\python.exe" -I $ggbRecipe version | Out-String).Trim()
@@ -1205,7 +1205,7 @@ if missing:
     $ggbZip = Join-Path $Temp "geogebra-math-apps-bundle.zip"
     $ggbClock = [Diagnostics.Stopwatch]::StartNew()
     $ggbFetched = $false
-    foreach ($ggbAddress in @($GeogebraUrl, $GeogebraMirrorUrl, $GeogebraGitHubUrl)) {
+    foreach ($ggbAddress in @($GeogebraUrl, $GeogebraGitHubUrl, $GeogebraMirrorUrl)) {
         try {
             Fetch $ggbAddress $ggbZip $GeogebraZipSha256 $ggbCurl
             $ggbFetched = $true
@@ -1236,8 +1236,8 @@ if missing:
     $circuitFetched = $false
     foreach ($circuitSource in @(
             @($CircuitjsUrl, $CircuitjsSha256, $CircuitjsLength),
-            @($CircuitjsMirrorUrl, $CircuitjsCopySha256, $CircuitjsCopyLength),
-            @($CircuitjsGitHubUrl, $CircuitjsCopySha256, $CircuitjsCopyLength))) {
+            @($CircuitjsGitHubUrl, $CircuitjsCopySha256, $CircuitjsCopyLength),
+            @($CircuitjsMirrorUrl, $CircuitjsCopySha256, $CircuitjsCopyLength))) {
         $circuitAddress, $circuitSha256, $circuitLength = $circuitSource
         try {
             Fetch $circuitAddress $circuitTar $circuitSha256 $ggbCurl
