@@ -95,7 +95,7 @@ class DeployRecordsTests(unittest.TestCase):
         netlify_record = source.index('record_published_pages(course_dir, section_dir, args.section, "netlify")')
         self.assertGreater(netlify_record, source.index("_upload_required_files("),
                            "Netlify's pages are recorded before they are uploaded")
-        self.assertGreater(netlify_record, source.index('print("\\n✅ Deploy complete.")'),
+        self.assertGreater(netlify_record, source.index("say_the_deploy_is_complete(DEPLOY_COMPLETE, {"),
                            "Netlify's pages are recorded before the deploy completed")
         cloudflare_record = source.index('record_published_pages(course_dir, section_dir, args.section, "cloudflare")')
         self.assertGreater(cloudflare_record, source.index("publish_to_cloudflare("),
