@@ -2670,8 +2670,8 @@ nonisolated enum UndoOutcome: Equatable, Sendable {
     /// (Russell's ruling of 2026-11-19 on Q3). Empty for every other step.
     ///
     /// `startsAtTheNextLogin`: the deploys set for later this put back
-    /// whose plist is in LaunchAgents and which launchd would not load now,
-    /// by target: each starts the next time the teacher logs in, and will
+    /// whose file is written and which macOS would not take now (#1062: the
+    /// one job gets the date at its next change), by target: each starts the next time the teacher logs in, and will
     /// not run at its moment unless they log out and in before it
     /// (`AssistWording.undoScheduleStartsAtTheNextLogin`; the re-review of U3b's
     /// fixes, LOW 2). Empty for every other step.

@@ -120,11 +120,10 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         return writeSaying(target, value) != .notWritten
     }
 
-    /// Sets or removes the job. A job launchd refuses now whose plist cannot
-    /// be taken away again stays in LaunchAgents and loads at the next
-    /// login: neither set back (it will not run at its moment unless the
-    /// teacher logs out and in first) nor left apart (it will run), so it
-    /// has its own answer, `startsAtTheNextLogin` (the re-review of U3b's
+    /// Sets or removes the deploy. One macOS refuses now whose file cannot be
+    /// taken away again still waits (#1062: macOS does not read that file, the
+    /// one job does, and it gets the date at its next change): neither set
+    /// back nor left apart, so it has its own answer, `startsAtTheNextLogin` (the re-review of U3b's
     /// fixes, LOW 2), and its own trail line, written only once the whole
     /// swap has gone in (`noteItStartsAtTheNextLogin(_:)`, round four, LOW 4).
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
@@ -198,11 +197,10 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         }
         let refusal: String? = runner.bootstrap(plistURL: plistURL)
         if refusal != nil {
-            // launchd refused it now. If its plist cannot be taken away
-            // again, it stays in LaunchAgents and loads at the next login:
-            // never said to be left apart (it will run), never said to be
-            // back (it will not run at its moment unless the teacher logs
-            // out and in first). Its script stays with it.
+            // macOS refused it now. If its file cannot be taken away again,
+            // it still waits, and the one job gets its date at the next
+            // change (#1062): never said to be left apart, never said to be
+            // back. Its script stays with it.
             // Its trail line waits for the whole swap (`noteItStartsAtTheNextLogin`).
             if (try? FileManager.default.removeItem(at: plistURL)) == nil
                 && FileManager.default.fileExists(atPath: plistURL.path) {

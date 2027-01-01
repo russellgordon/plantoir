@@ -5806,7 +5806,12 @@ It reads the notes and starts a run for each deploy that is due: the same
   already working, so a deploy whose time comes meanwhile is started from here.
 - **A change made while it works only rewrites the file**: taking the job out of
   launchd would end it. As it ends it leaves `--settle-scheduled-deploys`, which
-  gives macOS the dates as they then stand.
+  waits for the job's lock (held until its process ends) and gives macOS the
+  dates as they then stand.
+- **When macOS will not take the job back**, it is asked again at once. Refused
+  twice, each deploy left out gets a "scheduled deploy could not be set" line on
+  the trail, and Plantoir asks again when it next opens a folder
+  (`one-job.refused`); one whose time came meanwhile is then run late.
 - **What is due**: its time has come by the clock on the wall (so a Mac in
   another time zone runs it at that time there, as launchd does), it has not
   been started (`<label>.started`), and macOS had the job when its time came:

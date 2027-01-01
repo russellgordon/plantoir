@@ -222,6 +222,44 @@ nonisolated struct ScheduledDeployJob: Sendable {
         }
     }
 
+    // MARK: - When macOS would not take the job
+
+    /// Left when macOS has been asked twice and has not taken the job back, so
+    /// that it is asked again the next time Plantoir opens a folder. Not
+    /// worked out from the job being out of launchd: the teacher's own switch
+    /// in System Settings does that too, and is not to be overruled.
+    static var refusedMarkURL: URL {
+        return ScheduledDeploy.scheduledScriptsDirectoryURL().appendingPathComponent("one-job.refused")
+    }
+
+    static var wasRefused: Bool {
+        return FileManager.default.fileExists(atPath: refusedMarkURL.path)
+    }
+
+    /// Leaves the mark, and a line on the trail for each deploy the job holds.
+    static func noteTheRefusal(_ refusal: String, holding dates: [[String: Int]], among waiting: [Waiting]) {
+        try? Data(refusal.utf8).write(to: refusedMarkURL, options: .atomic)
+        for deploy in waiting where dates.contains(deploy.date) {
+            guard let moment = ISO8601DateFormatter().date(from: deploy.stamp),
+                  let place = ScheduledDeploy.codeAndSection(fromLabel: deploy.label) else {
+                continue
+            }
+            ActivityTrail.note(
+                .scheduledDeployCouldNotBeSet,
+                "macOS would not take back the scheduled deploy for \(ScheduledDeploy.dayAndTimeText(moment)) "
+                    + "after a change; it is asked again when Plantoir next opens a folder (\(refusal))",
+                course: place.courseCode, section: place.sectionNumber
+            )
+        }
+    }
+
+    /// Asks macOS again, if it would not take the job the last time.
+    func askAgainIfRefused() {
+        if ScheduledDeployJob.wasRefused {
+            bringUpToDate()
+        }
+    }
+
     // MARK: - Which are due
 
     /// The deploys to start now: their time has come, they have not been
@@ -280,14 +318,18 @@ nonisolated struct ScheduledDeployJob: Sendable {
     // MARK: - The file
 
     /// What the file on disk holds, or nil when there is none.
-    static func standing() -> (data: Data, loadedSince: String?)? {
+    static func standing() -> (data: Data, dates: [[String: Int]], loadedSince: String?)? {
         guard let data = try? Data(contentsOf: fileURL) else {
             return nil
         }
         let decoded: Any? = try? PropertyListSerialization.propertyList(from: data, format: nil)
         let plist: [String: Any] = decoded as? [String: Any] ?? [:]
         let environment: [String: String] = plist["EnvironmentVariables"] as? [String: String] ?? [:]
-        return (data: data, loadedSince: environment[loadedSinceKey])
+        return (
+            data: data,
+            dates: plist["StartCalendarInterval"] as? [[String: Int]] ?? [],
+            loadedSince: environment[loadedSinceKey]
+        )
     }
 
     /// The job, as a property list.
@@ -320,20 +362,22 @@ nonisolated struct ScheduledDeployJob: Sendable {
     ///
     /// `label` is a deploy that no longer waits though its note may still be
     /// there: a cancel takes the job's date away before the note.
+    /// `lookedUntil` is given as the job ends: what came due by then, it has
+    /// seen to, and only a deploy whose time came after is started again.
     @discardableResult
-    func bringUpToDate(leavingOut label: String? = nil) -> String? {
+    func bringUpToDate(leavingOut label: String? = nil, lookedUntil: Date? = nil) -> String? {
         do {
             let lock: UndoLock = try ScheduledDeployJob.takeChangeLock()
             defer {
                 lock.release()
             }
-            return bringUpToDateHoldingTheLock(leavingOut: label)
+            return bringUpToDateHoldingTheLock(leavingOut: label, lookedUntil: lookedUntil)
         } catch {
             return error.localizedDescription
         }
     }
 
-    private func bringUpToDateHoldingTheLock(leavingOut label: String?) -> String? {
+    private func bringUpToDateHoldingTheLock(leavingOut label: String?, lookedUntil: Date?) -> String? {
         var waiting: [Waiting] = []
         for deploy in ScheduledDeployJob.waiting() where deploy.label != label {
             waiting.append(deploy)
@@ -350,7 +394,9 @@ nonisolated struct ScheduledDeployJob: Sendable {
         if ScheduledDeployJob.isWorking() {
             return writeFile(dates: dates, loadedSince: standing?.loadedSince ?? stampNow())
         }
-        let wasLoaded: Bool = standing != nil && isLoaded()
+        // One macOS refused is still the teacher's: a deploy whose time came
+        // since is run late, as after a sleep, and not taken for missed.
+        let wasLoaded: Bool = standing != nil && (isLoaded() || ScheduledDeployJob.wasRefused)
         var loadedSince: String = stampNow()
         if wasLoaded, let before = standing?.loadedSince {
             loadedSince = before
@@ -362,15 +408,34 @@ nonisolated struct ScheduledDeployJob: Sendable {
             return problem
         }
         if let refusal = giveToMacOS() {
-            if let standing {
-                try? standing.data.write(to: ScheduledDeployJob.fileURL, options: .atomic)
-                _ = giveToMacOS()
+            guard let standing else {
+                // It never was the job that stays, and macOS would load it at
+                // the next login for a deploy that was never set.
+                try? FileManager.default.removeItem(at: ScheduledDeployJob.fileURL)
+                return refusal
             }
-            return refusal
+            try? standing.data.write(to: ScheduledDeployJob.fileURL, options: .atomic)
+            if let again = giveToMacOS() {
+                ScheduledDeployJob.noteTheRefusal(again, holding: standing.dates, among: waiting)
+                return refusal
+            }
+            if standing.dates != dates {
+                try? FileManager.default.removeItem(at: ScheduledDeployJob.refusedMarkURL)
+                return refusal
+            }
+            // The same dates, taken the second time: nothing was refused.
         }
+        try? FileManager.default.removeItem(at: ScheduledDeployJob.refusedMarkURL)
         // A deploy whose time came while the job was being changed, or just
         // before (a Mac waking up), has lost the start macOS had for it.
-        if wasLoaded && !due(among: waiting).isEmpty {
+        var lostItsStart: Bool = false
+        for deploy in due(among: waiting) {
+            if let lookedUntil, let comesDue = deploy.comesDue(calendar: Calendar.current), comesDue <= lookedUntil {
+                continue
+            }
+            lostItsStart = true
+        }
+        if wasLoaded && lostItsStart {
             _ = launchctl(["kickstart", "\(domainTarget)/\(ScheduledDeployJob.label)"])
         }
         return nil
@@ -446,17 +511,23 @@ nonisolated struct ScheduledDeployJob: Sendable {
     ///
     /// `start` returns whether the run it started is still working, or nil
     /// when it could not be started.
+    ///
+    /// Returns the lock that says the job is working, for the caller to hold
+    /// until its process ends, and when it last looked for what was due. Nil
+    /// when another is working already.
+    @discardableResult
     func lookAfterDeploys(
         start: (Waiting) -> (() -> Bool)?,
         pause: (TimeInterval) -> Void = { seconds in Thread.sleep(forTimeInterval: seconds) }
-    ) {
+    ) -> (working: UndoLock, lookedUntil: Date)? {
         guard let working = takeWorkingLock() else {
-            return
-        }
-        defer {
-            working.release()
+            return nil
         }
         var runs: [() -> Bool] = []
+        // Beside the marks on disk, so that one which cannot be written (a
+        // full disk) does not start the same deploy at every look.
+        var startedHere: [Waiting] = []
+        var lookedUntil: Date = now()
         while true {
             var stillWorking: [() -> Bool] = []
             for run in runs where run() {
@@ -467,9 +538,14 @@ nonisolated struct ScheduledDeployJob: Sendable {
             var untilTheNext: TimeInterval?
             if let lock = try? ScheduledDeployJob.takeChangeLock() {
                 let waiting: [Waiting] = ScheduledDeployJob.waiting()
-                let dueNow: [Waiting] = due(among: waiting)
+                lookedUntil = now()
+                var dueNow: [Waiting] = []
+                for deploy in due(among: waiting) where !startedHere.contains(deploy) {
+                    dueNow.append(deploy)
+                }
                 for deploy in dueNow {
                     ScheduledDeployJob.markStarted(deploy)
+                    startedHere.append(deploy)
                     if let run = start(deploy) {
                         runs.append(run)
                     }
@@ -488,7 +564,7 @@ nonisolated struct ScheduledDeployJob: Sendable {
 
             let oneIsSoon: Bool = (untilTheNext ?? .infinity) <= ScheduledDeployJob.soon
             if runs.isEmpty && !oneIsSoon {
-                return
+                return (working: working, lookedUntil: lookedUntil)
             }
             pause(min(ScheduledDeployJob.lookAgainEvery, max(0.05, untilTheNext ?? .infinity)))
         }
@@ -522,29 +598,60 @@ nonisolated struct ScheduledDeployJob: Sendable {
     /// What macOS starts when a date comes. Never returns, and never becomes
     /// an app.
     static func lookAfterThenLeave() -> Never {
-        ScheduledDeployJob().lookAfterDeploys(start: startRun)
-        let helper: Process = Process()
-        helper.executableURL = URL(fileURLWithPath: program)
-        helper.arguments = [settleFlag]
-        try? helper.run()
+        guard let ended = ScheduledDeployJob().lookAfterDeploys(start: startRun) else {
+            exit(0)
+        }
+        // The lock is never let go of here: the kernel does that as this
+        // process ends, which is what the helper waits for. (The helper does
+        // not have it: its file is closed in every process started from here.)
+        withExtendedLifetime(ended.working) {
+            let helper: Process = Process()
+            helper.executableURL = URL(fileURLWithPath: program)
+            helper.arguments = [settleFlag, ISO8601DateFormatter().string(from: ended.lookedUntil)]
+            do {
+                try helper.run()
+            } catch {
+                noteTheRefusal(
+                    error.localizedDescription, holding: standing()?.dates ?? [], among: waiting()
+                )
+            }
+            exit(0)
+        }
+        // Never reached: the process ends above, while the lock is held.
         exit(0)
     }
 
     /// Waits for the job to have ended, gives macOS the dates as they stand,
     /// and leaves.
     static func settleThenLeave() -> Never {
-        while true {
-            if let lock = try? takeChangeLock() {
-                let working: Bool = isWorking()
-                lock.release()
-                if !working {
-                    break
-                }
-            }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        ScheduledDeployJob().bringUpToDate()
+        waitUntilTheJobHasEnded()
+        ScheduledDeployJob().bringUpToDate(lookedUntil: lookedUntil(from: CommandLine.arguments))
         exit(0)
+    }
+
+    /// Returns when nothing holds the lock a working job holds until its
+    /// process ends. The kernel wakes this as the lock comes free.
+    static func waitUntilTheJobHasEnded() {
+        while true {
+            do {
+                let lock: UndoLock = try UndoLock.take(at: workingLockURL, waitingAtMost: 3600)
+                lock.release()
+                return
+            } catch UndoJournalError.lockBusy {
+                // A long deploy. Wait on.
+                continue
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// The moment the helper was given, or nil.
+    static func lookedUntil(from arguments: [String]) -> Date? {
+        guard let index = arguments.firstIndex(of: settleFlag), index + 1 < arguments.count else {
+            return nil
+        }
+        return ISO8601DateFormatter().date(from: arguments[index + 1])
     }
 
     /// Starts one deploy's run as launchd started it when each had a job of

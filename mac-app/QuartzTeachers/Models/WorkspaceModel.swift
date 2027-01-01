@@ -1589,6 +1589,10 @@ class WorkspaceModel {
     private func sweepScheduledDeploysThatAreTooLate(inWorkingFolder url: URL) {
         Task { @MainActor in
             ScheduledDeployCleanup.sweepDeploysThatAreTooLate(inWorkingFolder: url)
+            // After the sweep, so that none too late to run is given back.
+            if LaunchControl.mayReachLaunchdNow {
+                ScheduledDeployJob().askAgainIfRefused()
+            }
         }
     }
 

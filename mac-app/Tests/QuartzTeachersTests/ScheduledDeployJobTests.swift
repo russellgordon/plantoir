@@ -23,6 +23,8 @@ final class ScheduledDeployJobTests: XCTestCase {
             var calls: [[String]] = []
             var loaded: [String: Data] = [:]
             var refusal: String?
+            /// How many times it refuses yet; nil for every time.
+            var refusalsLeft: Int?
         }
 
         // MARK: - Stored properties
@@ -41,9 +43,10 @@ final class ScheduledDeployJobTests: XCTestCase {
 
         // MARK: - Functions
 
-        func refuse(with words: String?) {
+        func refuse(with words: String?, times: Int? = nil) {
             state.change { held in
                 held.refusal = words
+                held.refusalsLeft = times
             }
         }
 
@@ -68,7 +71,10 @@ final class ScheduledDeployJobTests: XCTestCase {
                 let name: String = URL(fileURLWithPath: arguments.last ?? "").lastPathComponent
                 switch arguments.first {
                 case "bootstrap":
-                    if let refusal = held.refusal {
+                    if let refusal = held.refusal, held.refusalsLeft != 0 {
+                        if let left = held.refusalsLeft {
+                            held.refusalsLeft = left - 1
+                        }
                         answer = (5, refusal)
                         return
                     }
@@ -325,6 +331,67 @@ final class ScheduledDeployJobTests: XCTestCase {
         XCTAssertEqual(try dates(in: jobFile()), ["1-6 6:30"])
     }
 
+    func testARefusedFirstScheduleLeavesNoJobBehind() throws {
+        launchctl.refuse(with: "Input/output error")
+        XCTAssertEqual(try set("ICS3U", 1, "2027-01-06 06:30"), "Input/output error")
+        XCTAssertEqual(filesMacOSReads(), [])
+    }
+
+    func testAfterOneRefusalTheEarlierJobIsLoadedAgain() throws {
+        try set("ICS3U", 1, "2027-01-06 06:30")
+        launchctl.refuse(with: "Input/output error", times: 1)
+        XCTAssertEqual(try set("MPM2D", 1, "2027-01-05 06:30"), "Input/output error")
+        XCTAssertEqual(try datesMacOSHas(), ["1-6 6:30"])
+        XCTAssertFalse(ScheduledDeployJob.wasRefused)
+    }
+
+    /// As the job ends, macOS is given dates the file already holds: taken the
+    /// second time, nothing was refused.
+    func testARefusalAsTheJobEndsIsAskedAgainAtOnce() throws {
+        try set("ICS3U", 1, "2027-01-06 06:30")
+        launchctl.refuse(with: "Input/output error", times: 1)
+        XCTAssertNil(job.bringUpToDate(lookedUntil: clock.value))
+        XCTAssertEqual(try datesMacOSHas(), ["1-6 6:30"])
+        XCTAssertFalse(ScheduledDeployJob.wasRefused)
+    }
+
+    /// Refused twice: a line on the trail for the deploy left out, and macOS
+    /// is asked again when a folder next opens. One whose time came meanwhile
+    /// is then run late, as after a sleep.
+    func testARefusalThatStandsIsWrittenDownAndAskedAgainLater() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try set("MPM2D", 1, "2027-01-06 06:30")
+        launchctl.refuse(with: "Input/output error")
+        XCTAssertNotNil(job.bringUpToDate(lookedUntil: clock.value))
+        XCTAssertEqual(launchctl.loadedNames, [])
+        XCTAssertTrue(ScheduledDeployJob.wasRefused)
+        let trail: String = try trailText()
+        XCTAssertTrue(trail.contains("would not take back the scheduled deploy for"), trail)
+        XCTAssertTrue(trail.contains("ICS3U"), trail)
+        XCTAssertTrue(trail.contains("MPM2D"), trail)
+
+        clock.value = moment("2027-01-05 08:00")
+        launchctl.refuse(with: nil)
+        job.askAgainIfRefused()
+        XCTAssertEqual(try datesMacOSHas(), ["1-6 6:30"])
+        XCTAssertEqual(launchctl.timesKicked(), 1)
+        XCTAssertFalse(ScheduledDeployJob.wasRefused)
+
+        launchctl.forgetTheCalls()
+        job.askAgainIfRefused()
+        XCTAssertEqual(launchctl.calls, [], "asked only after a refusal")
+    }
+
+    /// Everything on this test's own trail.
+    func trailText() throws -> String {
+        let folder: URL = root.appendingPathComponent("trail", isDirectory: true)
+        var text: String = ""
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            text += (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? ""
+        }
+        return text
+    }
+
     // MARK: - What is due
 
     func dueNames() -> [String] {
@@ -435,6 +502,7 @@ final class ScheduledDeployJobTests: XCTestCase {
 
         XCTAssertEqual(started, [label("ICS3U", 1), label("MPM2D", 1), label("ICS4U", 1)])
         XCTAssertEqual(mostAtOnce, 3, "none waited for another")
+        XCTAssertEqual(dueNames(), [], "nor is any started again by another look")
         XCTAssertGreaterThanOrEqual(clock.value, ends, "it stays until they have ended")
         XCTAssertEqual(try dates(in: jobFile()), ["1-6 6:30"])
         XCTAssertEqual(launchctl.calls, [], "the job never takes itself out of launchd")
@@ -463,6 +531,128 @@ final class ScheduledDeployJobTests: XCTestCase {
         XCTAssertEqual(try datesMacOSHas(), ["1-5 6:30"], "not yet")
         XCTAssertNil(job.bringUpToDate())
         XCTAssertEqual(try datesMacOSHas(), ["1-7 6:30"])
+    }
+
+    /// A mark that cannot be written (a full disk) must not start the same
+    /// deploy at every look, nor again as the job ends.
+    func testADeployIsStartedOnceEvenWhenItsMarkCannotBeWritten() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try FileManager.default.createDirectory(
+            at: ScheduledDeployJob.startedMarkURL(label: label("ICS3U", 1)), withIntermediateDirectories: true
+        )
+        clock.value = moment("2027-01-05 06:30")
+        let clock: LockedValue<Date> = self.clock
+        let ends: Date = moment("2027-01-05 06:50")
+        var timesStarted: Int = 0
+        let ended = job.lookAfterDeploys(
+            start: { _ in
+                timesStarted += 1
+                if timesStarted > 10 {
+                    return nil
+                }
+                return { return clock.value < ends }
+            },
+            pause: { _ in
+                clock.change { now in
+                    now = now.addingTimeInterval(60)
+                }
+            }
+        )
+        XCTAssertEqual(timesStarted, 1)
+        let lookedUntil: Date = try XCTUnwrap(ended?.lookedUntil)
+        ended?.working.release()
+        launchctl.forgetTheCalls()
+        XCTAssertNil(job.bringUpToDate(lookedUntil: lookedUntil))
+        XCTAssertEqual(launchctl.timesKicked(), 0)
+    }
+
+    /// A deploy whose time comes as the job ends is not lost with it.
+    func testADeployThatComesDueAsTheJobEndsIsStarted() throws {
+        try set("ICS3U", 1, "2027-01-05 06:31")
+        clock.value = moment("2027-01-05 06:31")
+        XCTAssertNil(job.bringUpToDate(lookedUntil: moment("2027-01-05 06:30")))
+        XCTAssertEqual(launchctl.timesKicked(), 1)
+        XCTAssertEqual(
+            ScheduledDeployJob.lookedUntil(from: ["Plantoir", ScheduledDeployJob.settleFlag, "2027-01-05T11:30:00Z"]),
+            ISO8601DateFormatter().date(from: "2027-01-05T11:30:00Z")
+        )
+    }
+
+    /// The job's lock is held past its last look, until its process ends, and
+    /// the helper waits for just that.
+    func testTheHelperWaitsUntilTheJobLetsGo() async throws {
+        let ended = try XCTUnwrap(job.lookAfterDeploys(start: { _ in return nil }))
+        XCTAssertTrue(ScheduledDeployJob.isWorking(), "held after the last look")
+        let waits: XCTestExpectation = expectation(description: "the helper is waiting")
+        waits.assertForOverFulfill = false
+        UndoLock.aWaitBegins = { waits.fulfill() }
+        defer {
+            UndoLock.aWaitBegins = nil
+        }
+        let hasReturned: LockedValue<Bool> = LockedValue(false)
+        let helper: Task<Void, Never> = Task.detached {
+            ScheduledDeployJob.waitUntilTheJobHasEnded()
+            hasReturned.value = true
+        }
+        await fulfillment(of: [waits], timeout: 20)
+        XCTAssertFalse(hasReturned.value)
+        ended.working.release()
+        await helper.value
+        XCTAssertFalse(ScheduledDeployJob.isWorking())
+    }
+
+    /// One a few seconds away is waited for rather than left to a job that is
+    /// just then being given to macOS again.
+    func testADeployThatIsSoonIsWaitedFor() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try set("MPM2D", 1, "2027-01-05 06:40")
+        clock.value = moment("2027-01-05 06:30").addingTimeInterval(-4)
+        let clock: LockedValue<Date> = self.clock
+        var started: [String] = []
+        job.lookAfterDeploys(
+            start: { deploy in
+                started.append(deploy.label)
+                return nil
+            },
+            pause: { seconds in
+                clock.change { now in
+                    now = now.addingTimeInterval(seconds)
+                }
+            }
+        )
+        XCTAssertEqual(started, [label("ICS3U", 1)])
+        XCTAssertLessThan(clock.value, moment("2027-01-05 06:31"), "and the later one is not")
+    }
+
+    func testTheMarkOfADeployThatIsGoneIsTakenAway() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        let note: URL = try write("MPM2D", 1, "2027-01-05 06:30")
+        for deploy in ScheduledDeployJob.waiting() {
+            ScheduledDeployJob.markStarted(deploy)
+        }
+        try FileManager.default.removeItem(at: note)
+        XCTAssertNil(job.bringUpToDate())
+        let marks: FileManager = FileManager.default
+        XCTAssertFalse(marks.fileExists(atPath: ScheduledDeployJob.startedMarkURL(label: label("MPM2D", 1)).path))
+        XCTAssertTrue(marks.fileExists(atPath: ScheduledDeployJob.startedMarkURL(label: label("ICS3U", 1)).path))
+    }
+
+    /// The clock follows both kinds of scheduled deploy: this version's, and
+    /// one a released version set.
+    func testBothFoldersAreWatched() async throws {
+        let watcher: ScheduledDeployJobsWatcher = ScheduledDeployJobsWatcher()
+        watcher.start()
+        for folder in [waitingFolder, agentsFolder] {
+            let before: Int = watcher.generation
+            try write("ICS3U", 1, "2027-01-05 06:30", in: folder)
+            let moved: XCTNSPredicateExpectation = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in
+                    return MainActor.assumeIsolated { return watcher.generation > before }
+                },
+                object: nil
+            )
+            await fulfillment(of: [moved], timeout: 10)
+        }
     }
 
     /// A run is started as launchd started it: the note's own arguments,
