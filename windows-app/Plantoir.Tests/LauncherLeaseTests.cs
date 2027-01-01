@@ -507,6 +507,12 @@ public sealed class LauncherLeaseTests : IDisposable
                 FolderContainers.FolderIdentifier(Folder), Course, "section1", "public");
             Directory.CreateDirectory(site);
             File.WriteAllText(Path.Combine(site, "index.html"), "<html></html>");
+            // The folder's form of the site, which a build leaves beside it (#849).
+            string section = Path.GetDirectoryName(site)!;
+            Directory.CreateDirectory(Path.Combine(section, "folder-site"));
+            File.WriteAllText(Path.Combine(section, "folder-site", "index.html"), "<html></html>");
+            File.WriteAllText(Path.Combine(section, ".build-id"), "a-build\n");
+            File.WriteAllText(Path.Combine(section, ".folder-site-build-id"), "a-build\n");
             return localData;
         }
 

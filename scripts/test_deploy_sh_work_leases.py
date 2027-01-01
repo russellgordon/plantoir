@@ -35,6 +35,7 @@ cases against ProcessLiveness. Pure stdlib, no Docker, no network:
     python3 scripts/test_deploy_sh_work_leases.py
 """
 
+import folder_form_stand_in  # the folder form a build leaves (#849)
 import hashlib
 import launcher_test_trail  # noqa: F401  every launcher run here keeps its trail in a temp folder (#738)
 import json
@@ -154,6 +155,7 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
         time.sleep(0.02)
         (section / "public" / "index.html").write_text("<html>the last build</html>", encoding="utf-8")
         (section / ".built-with-toolchain").write_text(THIS_TOOLCHAIN + "\n", encoding="utf-8")
+        folder_form_stand_in.made_ready_for_a_folder(section)
         time.sleep(0.02)
         # An edit, so the deploy builds first and the stand-in sees its leases.
         with open(self.course / "notes" / "day-1.md", "a", encoding="utf-8") as handle:

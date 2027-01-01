@@ -1180,8 +1180,9 @@ function Invoke-RenderedHere {
     }
     $built = Run-Launcher -Script 'deploy.bat' -LauncherArgs @($Course, "$Section", '--to-folder', $folderTarget) -LogFile (Join-Path $work 'rendered-here-deploy.log') -TimeoutSeconds 1800
     $site = Join-Path $folderTarget "section$Section"
-    # A build that failed is a failure, never a skip: the rows never ran.
-    if ($built.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $site 'Rendered-Check\Diagrams.html'))) {
+    # A build that failed is a failure, never a skip: the rows never ran. In a
+    # folder deploy each page is its folder's index page (#849).
+    if ($built.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $site 'Rendered-Check\Diagrams\index.html'))) {
         No "the rendered check's site did not build (exit $($built.ExitCode))"
         return
     }

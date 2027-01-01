@@ -38,6 +38,7 @@ import page_visibility
 import page_features
 import figures
 import geogebra
+import folder_site
 import github_pages
 import models
 import kept_downloads
@@ -9419,6 +9420,7 @@ def _clear_stale_host_site(host_output_dir: Path, course_code: str, section_numb
     notes, and every successful build rewrites this tree wholesale
     (`rsync --delete`).
     """
+    folder_site.remove(host_output_dir)
     stale_public = host_output_dir / "public"
     if not stale_public.exists():
         return
@@ -9514,6 +9516,20 @@ def _check_the_site_files(output_dir: Path, host_output_dir: Path, course_code: 
     return True
 
 
+def _make_the_folder_form(output_dir: Path, host_output_dir: Path) -> None:
+    """The form of the site a folder deploy copies (#849, folder_site.py):
+    made here, beside `public/`, because the Mac's folder deploy runs on the
+    host and has no Python to make it with. `public/` is never touched, so
+    every other destination sends what the build made. One that could not be
+    made is not there, and a folder deploy then builds again or stops; the
+    other destinations do not need it."""
+    try:
+        folder_site.make_for_section(output_dir / "public", host_output_dir, _this_build_id or "")
+    except Exception as error:
+        folder_site.remove(host_output_dir)
+        _say_now(f"plantoir: error: the website could not be made ready for a folder ({error}).")
+
+
 def _check_mirror_and_mark(output_dir: Path, host_output_dir: Path, course_code: str,
                            section_number) -> bool:
     """A build for deploying, finished: the second reading of which course
@@ -9527,6 +9543,7 @@ def _check_mirror_and_mark(output_dir: Path, host_output_dir: Path, course_code:
         checked = _check_the_site_files(output_dir, host_output_dir, course_code, section_number, "deploy")
     if not _sync_public_to_host(output_dir, host_output_dir):
         return False
+    _make_the_folder_form(output_dir, host_output_dir)
     if checked:
         _mark_build_finished(host_output_dir)
     return True

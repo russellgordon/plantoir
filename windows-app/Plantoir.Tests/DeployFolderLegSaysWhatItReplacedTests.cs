@@ -331,7 +331,7 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
         string launcher = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "deploy.ps1"));
         Assert.Contains("'^--keep-replaced-in$'", launcher, StringComparison.Ordinal);
         Assert.Contains("$KEEP_REPLACED_IN = Resolve-PublishFolder $KEEP_REPLACED_IN $ScriptDir", launcher, StringComparison.Ordinal);
-        Assert.Contains("$folderCopy = Copy-SiteToFolder $PUBLIC_DIR_HOST $targetDir $KEEP_REPLACED_IN", launcher, StringComparison.Ordinal);
+        Assert.Contains("$folderCopy = Copy-SiteToFolder $folderSite $targetDir $KEEP_REPLACED_IN", launcher, StringComparison.Ordinal);
         int record = launcher.IndexOf("Record-PublishedPages $SECTION_DIR_HOST $COURSE_CODE $SECTION_NUM \"folder\"", StringComparison.Ordinal);
         int line = launcher.IndexOf("Write-Host $folderCopy.Line", StringComparison.Ordinal);
         Assert.True(record > 0 && line > record, "the line is printed after Record-PublishedPages");

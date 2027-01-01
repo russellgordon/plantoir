@@ -594,6 +594,10 @@ COPY scripts/isolation_headers.py /opt/scripts/isolation_headers.py
 # link's path in memory as it uploads - deploy.py imports it by bare name, so
 # it is baked beside it (test_baked_modules.py).
 COPY scripts/netlify_paths.py /opt/scripts/netlify_paths.py
+# The site as a folder deploy copies it (#849): every build for deploying
+# makes it beside public/ - build_site.py imports it by bare name, so it is
+# baked beside it (test_baked_modules.py).
+COPY scripts/folder_site.py /opt/scripts/folder_site.py
 # GitHub Pages (#669): deploy.py sends a site there, and build_site.py reads
 # the address of the section's repository.
 COPY scripts/github_pages.py /opt/scripts/github_pages.py

@@ -47,6 +47,7 @@ from unittest import mock
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
+import folder_form_stand_in  # noqa: E402  the folder form a build leaves (#849)
 
 os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY_ROOT / "contracts"))
 
@@ -163,7 +164,7 @@ printf '%s\\n' "$*" >> "$PWD/preview-was-asked"
 built="$PWD/courses/ICS4U/.merged_output/section1"
 printf '%s' '{new_page}' > "$built/public/index.html"
 printf '%s\\n' '{image}' > "$built/.built-with-toolchain"
-""".format(new_page=NEW_PAGE, image=IMAGE)
+""".format(new_page=NEW_PAGE, image=IMAGE) + folder_form_stand_in.IN_A_STAND_IN_BUILD
 
 
 @unittest.skipUnless(HAS_BASH and HAS_RSYNC, "needs bash and rsync")
@@ -171,7 +172,7 @@ printf '%s\\n' '{image}' > "$built/.built-with-toolchain"
 class TheRealLauncherPublishingToAFolder(unittest.TestCase):
     """deploy.sh itself: a stale stamp builds first, a current one does not."""
 
-    def _publish(self, stamp):
+    def _publish(self, stamp, folder_form=True):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         folder = Path(tmp) / "work"
@@ -197,6 +198,8 @@ class TheRealLauncherPublishingToAFolder(unittest.TestCase):
         os.symlink(builds, course / ".merged_output")
         time.sleep(0.02)
         (built / "index.html").write_text(OLD_PAGE, encoding="utf-8")
+        if folder_form:
+            folder_form_stand_in.made_ready_for_a_folder(built.parent)
         if stamp is not None:
             (built.parent / MARKER).write_text(stamp, encoding="utf-8")
         environment = dict(os.environ)
@@ -226,6 +229,14 @@ class TheRealLauncherPublishingToAFolder(unittest.TestCase):
         self.assertIn("--non-interactive", asked)
         self.assertIn("--image " + IMAGE, asked)
         self.assertEqual(page, NEW_PAGE, "the folder got the site the earlier version built")
+
+    def test_a_site_with_no_folder_form_is_built_again_first(self):
+        """#849: what a folder deploy copies is made by the build."""
+        code, output, asked, page = self._publish(IMAGE + "\n", folder_form=False)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(asked.count("--build-only"), 1, output)
+        self.assertIn("Plantoir has been updated since this site was built", output)
+        self.assertEqual(page, NEW_PAGE)
 
     def test_a_site_with_no_stamp_is_built_again_first(self):
         code, output, asked, page = self._publish(None)
