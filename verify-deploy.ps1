@@ -336,6 +336,15 @@ function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
     $script:RetryLog += [pscustomobject]@{ Url = $Url; Tries = $Tries; Waited = $Waited; Good = $Good }
 }
 
+# The twin of verify-deploy.sh's past_saved_copies: the same address with a
+# question never asked before, which no host can answer from a saved copy
+# (#597). Cloudflare may answer a site's main address from a copy it saved up
+# to a week before: on 2026-12-31 a deploy sent without a file passed there.
+function Get-AddressPastSavedCopies([string]$Url) {
+    $join = if ($Url.Contains('?')) { '&' } else { '?' }
+    return "$Url${join}plantoir-check=$([guid]::NewGuid())"
+}
+
 # The twin of verify-deploy.sh's fetch_headers. Wants that do not follow a
 # redirect: '200' wants HTTP 200; 'coep' wants that and COEP require-corp.
 # Wants that follow redirects (#877, the mac's #869): 'page' wants the final
@@ -357,6 +366,13 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
         if ($good -and $Want -in 'coep', 'isolated') { $good = ([string]$r.Headers['cross-origin-embedder-policy']) -match '^require-corp' }
         if ($good -and $Want -eq 'isolated') { $good = ([string]$r.Headers['cross-origin-opener-policy']) -match '^same-origin' }
         if ($good -and $Want -eq 'runner') { $good = (Test-Path -LiteralPath $SaveTo) -and [IO.File]::ReadAllText($SaveTo).Contains('class="plantoir-runner"') }
+        # Whatever answers is asked for once more past any saved copy: a file
+        # this deploy lacks fails, and its own answer is what is judged (#597).
+        $savedOnly = $false
+        if ($good -and -not $Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) {
+            $fresh = Get-Response (Get-AddressPastSavedCopies $Url) -Follow:$follow
+            if ($fresh.Code -ne 200) { $good = $false; $savedOnly = $true; $r = $fresh }
+        }
         $waited = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
         if ($good) { break }
         if ($Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) { break }  # the preview is no new site
@@ -364,6 +380,11 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
         if ($script:NsCallClock -and $script:NsCallClock.Elapsed.TotalSeconds -ge $script:NsCallWait) { break }
         $tries++
         if (-not $script:NsFirstPublish -and $tries -eq 1) { Wait-NsPlainFirst } else { Wait-NsPoll }
+    }
+    if ($savedOnly) {
+        $line = "       $Url answers from a copy saved earlier; this deploy itself answers HTTP $($r.Code) for it (#597)"
+        $script:NsSaid += $line
+        if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
     }
     if ($tries -gt 0) { Add-Retry $Url $tries $waited $good }
     return $r
@@ -1041,7 +1062,7 @@ function Invoke-SecondDeploys {
 # row proven red on a copy broken one way at a time.
 function Invoke-RenderedHere {
     Hdr "The rendered check on this PC, no publishing host (#893)"
-    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs') {
+    foreach ($test in 'test_site_server.mjs', 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs') {
         $log = Join-Path $work "$test.log"
         $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 300
         if ($code -eq 0) { Ok "browser-checks/lib/${test}: $(@(Get-LogLines $log '^OK: ').Count) cases" } else { No "browser-checks/lib/$test exited $code"; Write-LogLines $log '^FAIL' }
@@ -1759,7 +1780,8 @@ server.serve_forever()
     # The second stub (#743), for a brand-new site's files: a COPY of
     # verify-deploy.sh's files.py (its run_self_test), kept byte for byte like
     # the first. One path, the swift worker, served as 404:K (a 404 for the
-    # first K requests), 404:inf, or nocoep:K (200 without COEP at first).
+    # first K requests), 404:inf, nocoep:K (200 without COEP at first), or
+    # saved:0 (the plain address answers from a copy of an earlier deploy).
     $filesStub = @'
 import http.server, os, pathlib, sys
 portfile, mode = sys.argv[1:3]
@@ -1771,7 +1793,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         n = seen["n"]; seen["n"] = n + 1
         early = limit == "inf" or n < int(limit)
-        if kind == "404" and early:
+        # saved: the plain address answers from a copy of an earlier deploy.
+        if (kind == "404" and early) or (kind == "saved" and "?" in self.path):
             body = b"Not Found - Request ID: stub\n"
             self.send_response(404)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -1920,6 +1943,17 @@ server.serve_forever()
             Ok "a brand-new site that never serves the file: still the check's failure, judged on the last answer, at the cap ($elapsed s, $n retries)"
         } else { No "a brand-new site that never serves the file: HTTP $($case.Result.Code), $elapsed s, said: $said" }
         Stop-Stub
+
+        # Its own log, so the count below stays the three cases' above.
+        $kept = $script:RetryLog
+        Start-FileStub 'saved:0'
+        $script:NsSaid = @()
+        $case = Measure-Case { Get-CheckedResponse '200' $script:FileStubUrl }
+        if ($case.Result.Code -eq 404 -and ($script:NsSaid -join ' ') -like '*answers from a copy saved earlier*') {
+            Ok "a file missing from this deploy, still answered from a saved copy at its plain address: the check's failure (#597)"
+        } else { No "a file missing from this deploy, answered from a saved copy: HTTP $($case.Result.Code), said: $($script:NsSaid -join ' | ')" }
+        Stop-Stub
+        $script:RetryLog = $kept
 
         # The count, against the log the three cases above wrote: summed from
         # the log, never a fixed number.
@@ -2419,7 +2453,7 @@ sys.exit(int((plan / f"{step}.rc").read_text()))
         else { No "an earlier deployment: $($case.Words)" }
         Stop-Stub
         # The checker's own judgements, offline, with the real Node.
-        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs') {
+        foreach ($test in 'test_expected_failures.mjs', 'test_frame_refusals.mjs', 'test_refused_by_design.mjs', 'test_index_wait.mjs', 'test_allowed_by_ruling.mjs', 'test_this_deploy.mjs', 'test_kept_drawing.mjs', 'test_must_red.mjs') {
             $log = Join-Path $st "$test.log"
             $code = Invoke-ToFile $script:RenderedNode @((Join-Path $PSScriptRoot "browser-checks\lib\$test")) $log 120
             $cases = @(Get-LogLines $log '^OK: ').Count

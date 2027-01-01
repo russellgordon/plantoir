@@ -25,6 +25,14 @@ sys.path.insert(0, str(HERE))
 import plant_rendered  # noqa: E402
 import sabotage  # noqa: E402
 
+
+
+def run_node_test(case, name):
+    """One of the Node tests beside this file, which print OK: or FAIL: a case."""
+    ran = subprocess.run(["node", str(HERE / name)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    case.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+
+
 ROWS = json.loads((HERE.parent / "rendered_rows.json").read_text(encoding="utf-8"))
 
 
@@ -198,6 +206,19 @@ class Sabotages(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class ThisDeploysFiles(unittest.TestCase):
+    """#597: on 2026-12-31 a deploy without its diagram engine passed on
+    Cloudflare, whose main address answered from a copy saved before it."""
+
+    def test_a_file_missing_from_the_deploy_fails_whatever_a_saved_copy_answers(self):
+        run_node_test(self, "test_this_deploy.mjs")
+
+    def test_every_file_the_site_was_asked_for_is_judged_on_a_deployed_site(self):
+        checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
+        self.assertIn('if (request.method() === "GET") askedOfTheSite.add(request.url())', checks)
+        self.assertIn("  if (options.base) {\n    const outcome = toOutcome(\"this deploy's files\", saidOfThisDeploy(await judgeThisDeploy(askedOfTheSite, new URL(base).origin)))\n    say(", checks)
+
+
 class ModelRowsLookAgain(unittest.TestCase):
     """No row judges a 3D model by one look (#1237): on a PC the picture of the
     canvas is empty until the machine has drawn it, and the rows that looked
@@ -233,7 +254,18 @@ class ABrokenResetIsSeen(unittest.TestCase):
         for one in ROWS["sabotages"]:
             self.assertLessEqual(set(one.get("mustRed", [])), set(one["alsoRed"]), one["name"])
         checks = (HERE.parent / "rendered_features.mjs").read_text(encoding="utf-8")
-        self.assertIn("of sabotage.mustRed ?? []", checks)
+        self.assertIn("problems.push(...mustRedProblems(sabotage, outcomes))", checks)
+        # Each says the words the rows that press Reset first fail with.
+        begin = checks.index("    async start() {")
+        start = checks[begin:checks.index("\n    },\n", begin)]
+        for name in self.BREAKS:
+            self.assertIn(by_name[name].get("mustRedReason", by_name[name]["reason"]), start, name)
+
+    def test_a_row_red_for_another_reason_proves_nothing(self):
+        run_node_test(self, "test_must_red.mjs")
+
+    def test_a_canvas_emptied_after_it_was_drawn_has_no_kept_picture(self):
+        run_node_test(self, "test_kept_drawing.mjs")
 
     def test_each_break_finds_its_line_in_the_viewer(self):
         viewer = HERE.parent.parent / "support" / "gated" / "three" / sabotage.VIEWER

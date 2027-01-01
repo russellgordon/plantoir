@@ -65,9 +65,12 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
 import { modelIn, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
+import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -275,6 +278,11 @@ const PAGE_WATCH = `(() => {
   }
 })()`
 
+// Every file the site itself was asked for in this run, whole addresses, by
+// every frame and worker: on a deployed site each is asked for again past any
+// saved copy, so a file this deploy lacks cannot pass (lib/this_deploy.mjs).
+const askedOfTheSite = new Set()
+
 // A fresh context for one page in one engine, with everything the common rows
 // judge recorded from its first request on. `pageName` decides which frames
 // are a teacher's embeds: only the Embeds page's, and only on the hosts the
@@ -370,6 +378,7 @@ async function openContext(browser, engine, origin, pageName) {
       // What the site itself was asked for, in order (the phet row: nothing
       // of a simulation before a press).
       record.sitePaths.push(url.pathname)
+      if (request.method() === "GET") askedOfTheSite.add(request.url())
       return route.continue()
     }
     const fromEmbed = embedOf(request, url)
@@ -1223,6 +1232,7 @@ ROW_CHECKS.circuit = async ({ page, context, record }) => {
   if (licenceLinks.length !== 3) return { fail: `the link to the simulator's licence and source is under ${licenceLinks.length} of 3 circuits` }
   for (const address of new Set(licenceLinks)) {
     if (new URL(address).origin !== new URL(page.url()).origin) return { fail: `the link to the simulator's licence and source leaves the site: ${address}` }
+    askedOfTheSite.add(address)
     const answer = await context.request.get(address, { failOnStatusCode: false, timeout: 30000 })
     if (answer.status() !== 200) return { fail: `the link to the simulator's licence and source answered ${answer.status()}: ${address}` }
     if (!(await answer.text()).includes(CIRCUIT_LICENCE_TITLE)) return { fail: `the link to the simulator's licence and source answered 200 with another page: ${address}` }
@@ -1420,31 +1430,6 @@ async function lookOnceStill(canvas, look = lookAt) {
 // back. From the screenshot, before any press, so a Reset that is wrong the
 // same way every time cannot be its own measure.
 const openedStanding = new WeakMap()
-
-// Keeps, on the canvas itself, a picture of what the VIEWER last drew there
-// (#1237). A browser empties the drawing once it is shown, so it is read in
-// the task that drew it: every drawing begins by clearing the canvas, and what
-// is queued at that clear runs when the viewer's own work is over and before
-// anything is shown. Nothing here asks the viewer to draw: a Reset that draws
-// nothing leaves no picture, where the picture for paper would draw it anew.
-function keepWhatIsDrawn(canvas) {
-  if (canvas.plantoirKept) return
-  const gl = canvas.getContext("webgl2")
-  const kept = { png: null, times: 0 }
-  canvas.plantoirKept = kept
-  const clear = gl.clear.bind(gl)
-  let queued = false
-  gl.clear = (mask) => {
-    clear(mask)
-    if (queued) return
-    queued = true
-    queueMicrotask(() => {
-      queued = false
-      kept.times += 1
-      kept.png = canvas.toDataURL("image/png")
-    })
-  }
-}
 
 // How far apart, in px, the model may stand in the canvas's own pixels and in
 // the screenshot and still be the same: the canvas may stand between two
@@ -2139,6 +2124,7 @@ ROW_CHECKS.embeds = async ({ page, record }) => {
 ROW_CHECKS.pdf = async ({ page, context }) => {
   const href = await page.evaluate(() => { const link = Array.from(document.querySelectorAll("article a")).find((a) => /\.pdf(\?|#|$)/i.test(a.getAttribute("href") ?? "")); return link ? link.href : null })
   if (!href) return { fail: "the handout has no link to a PDF" }
+  askedOfTheSite.add(href)
   const answer = await context.request.get(href, { failOnStatusCode: false, timeout: 30000 })
   const type = answer.headers()["content-type"] ?? ""
   if (answer.status() !== 200) return { fail: `the PDF link answered ${answer.status()}` }
@@ -2885,6 +2871,13 @@ async function plainRun(engines) {
   for (const one of collected) {
     if (one.indexWaitsGaveUp > 0) say("NOTE", "index wait", one.engine, `${one.page}, the ${one.row} row: the page's own request for the search index had not answered after ${Math.round(INDEX_WAIT_CEILING_MS / 1000)} s, ${one.indexWaitsGaveUp} time(s), so the row went on without it`)
   }
+  // The browsers saw the main address as a student does, saved copies and
+  // all. Whether this deploy itself holds what they were given is asked here,
+  // once for both engines (#597: a broken deploy passed on Cloudflare).
+  if (options.base) {
+    const outcome = toOutcome("this deploy's files", saidOfThisDeploy(await judgeThisDeploy(askedOfTheSite, new URL(base).origin)))
+    say(outcome.state, outcome.row, null, outcome.detail)
+  }
   // A listed host that no page asked in an engine's whole run has stopped
   // failing: said as a failure, so the list is shortened rather than left
   // to excuse a host the site no longer asks (#597's second half). Judged
@@ -3040,10 +3033,7 @@ async function redRun(engines) {
           if (!target) problems.push(`${sabotage.aims} did not run`)
           else if (target.state !== "FAIL") problems.push(`${sabotage.aims} ${target.state === "OK" ? "PASSED" : "was " + target.state} on its sabotage (${target.detail})`)
           else if (!target.detail.includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
-          for (const name of sabotage.mustRed ?? []) {
-            const one = outcomes.find((outcome) => outcome.row === name)
-            if (one?.state !== "FAIL") problems.push(`${name} ${one ? "was " + one.state : "did not run"}, and this sabotage must turn it red (${one?.detail ?? "no answer"})`)
-          }
+          problems.push(...mustRedProblems(sabotage, outcomes))
           const others = []
           for (const one of outcomes) {
             if (one.row === sabotage.aims) continue

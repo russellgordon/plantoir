@@ -6313,18 +6313,28 @@ Those five judge the canvas's OWN pixels, in every engine: `keepWhatIsDrawn`
 reads them in the task in which the viewer drew them, before the browser
 empties the drawing. It never asks for a drawing: the picture for paper is
 drawn anew when asked for, so it would hide a Reset that draws nothing. Each
-button press first lets go of the picture before it, and Reset must leave the
-model as the screenshot showed it when it opened, to within 4 px. The
+button press first lets go of the picture before it, and so does anything
+that sets the canvas's width or height, which empties it
+(`browser-checks/lib/kept_drawing.mjs`): a canvas emptied after it was drawn is
+never judged from the kept picture. Reset must leave the model the same size
+and in the same place as the screenshot showed it when it opened, to within
+4 px. Only its outline is compared, so a Reset that brought it back turned is
+the `model` row's to see, which compares whole pictures. The
 screenshot is still taken at every look and must show the model where the
 canvas holds it, to within 4 px, which sees a canvas that is covered, hidden
 or not shown. One exception: in Playwright's WebKit on Windows the screenshot
 may be EMPTY (never different). There the canvas must be visible and the
 topmost thing at its middle instead, and the row's line counts those looks;
-a canvas the browser never puts on the screen, or a cover that leaves its
-middle free, is not seen there. Three sabotages break Reset (the canvas left
+not seen there: a canvas the browser never puts on the screen; a cover that
+leaves its middle free; a cover that lets presses through (`pointer-events:
+none`), even over all of it; a canvas all but see-through, since only an
+opacity of exactly 0 counts as hidden; one blanked by a `filter` or partly cut
+away by a `clip-path`; wrong colours. Three sabotages break Reset (the canvas left
 empty, the model off the middle, the model too small); they and `model reset`
 name in `mustRed` the rows that MUST go red with the one they aim at, in each
-engine.
+engine, and for the sabotage's own reason (`browser-checks/lib/must_red.mjs`):
+a row that ran out of time proves nothing. `model reset` aims at a row with
+other words, so it gives theirs in `mustRedReason`.
 
 Fingers are proven in Chromium only: Playwright gives Safari's engine no
 finger but a tap. The two cubes the check
