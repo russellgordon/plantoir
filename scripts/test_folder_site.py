@@ -278,6 +278,14 @@ class TheContract(unittest.TestCase):
             self.assertIn(made["idFile"], text, launcher)
 
 
+    def test_deploy_sh_copies_the_folder_form_and_nothing_else(self):
+        text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        copies = [line.strip() for line in text.splitlines() if "rsync -a" in line and "TARGET_DIR" in line]
+        self.assertEqual(len(copies), 2)
+        for line in copies:
+            self.assertIn('"${FOLDER_SITE_HOST}/" "${TARGET_DIR}/"', line)
+
+
 class AWholeSite(unittest.TestCase):
 
     def setUp(self):
@@ -412,6 +420,7 @@ class TheBuildMakesIt(unittest.TestCase):
         source = (REPOSITORY_ROOT / "scripts" / "build_site.py").read_text(encoding="utf-8")
         finish = source[source.index("def _check_mirror_and_mark("):]
         finish = finish[:finish.index("\ndef ")]
+        self.assertIn("_make_the_folder_form(output_dir, host_output_dir)", finish)
         mirrored = finish.index("_sync_public_to_host(output_dir, host_output_dir)")
         made = finish.index("_make_the_folder_form(output_dir, host_output_dir)")
         self.assertLess(mirrored, made)
