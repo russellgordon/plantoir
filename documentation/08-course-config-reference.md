@@ -500,6 +500,30 @@ and every case are in `contracts/shared-rules.json` → `quizCallouts`; the
 reasons are in [05](05-build-pipeline.md#self-check-quizzes-what-the-build-does-563-v180)
 and [06 → J](06-quartz-customizations.md#j-self-check-quizzes-563-v180).
 
+## A page saved with a byte-order mark (#1247)
+
+Many Windows programs put three bytes, EF BB BF, in front of a UTF-8 file, and
+an outside assistant did it to a teacher's page. Python's `utf-8` keeps them as
+a character, so the opening `---` was not the start of the page and the build
+found no settings: it showed them as words on the page, and **published a page
+marked `draft: true`**. Nothing said so.
+
+The mark is no part of a page's text (`contracts/file-formats.json` →
+`pageText`). The build reads a page as `page_visibility.PAGE_ENCODING`
+(`utf-8-sig`) wherever the file may be the teacher's own: in
+`process_frontmatter`, which writes the build's copy back without the mark, so
+every later reader of the copy is right; in the passes that write to the
+teacher's page (the dates, the front page's title, the excluded folder's note);
+and where a source page is read beside its copy. Foundation's and .NET's
+ordinary readers drop the mark by themselves. Code that decodes bytes does not
+(`String(decoding:as:)`, `Encoding.GetString`): on the Mac, changing the word
+for a unit gave such a class page a second settings block.
+
+Plantoir writes a page without the mark, and never rewrites one only to take it
+off. Changing the form of the curriculum connections, and replacing a How I
+Teach page's words, promise the rest of the page back byte for byte, and keep a
+mark that was there. Undo puts a page back as it was.
+
 <a name="whether-students-see-a-page"></a>
 
 ## Whether students see a page

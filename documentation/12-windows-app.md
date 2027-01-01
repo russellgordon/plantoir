@@ -14160,9 +14160,8 @@ Obsidian).
 **Windows' own decisions, each a review finding.**
 
 - **The fence reader is a port of `fenced_blocks`**, not `MarkdownCode`
-  (`FigureFenceScan.cs`): lines split on `\n` only, a lone `\r` is text, a
-  byte-order mark is a character (decoded with `Encoding.UTF8.GetString`, as
-  Python's utf-8 reader keeps it). It agrees with the Python on 2,000 generated
+  (`FigureFenceScan.cs`): lines split on `\n` only, a lone `\r` is text, and the
+  page is decoded without its byte-order mark, as the build reads it (#1247). It agrees with the Python on 2,000 generated
   pages (fixed seed; CR LF, lone CR, BOM, invalid UTF-8, nested containers) and
   on every `figureFences.fences` case. A lone `\r` inside a line is text here
   exactly as it is in the mac's `FigureFenceScan.swift` and the Python (all

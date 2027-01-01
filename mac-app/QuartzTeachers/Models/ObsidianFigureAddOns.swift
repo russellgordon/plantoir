@@ -346,7 +346,10 @@ nonisolated enum ObsidianFigureAddOns {
             if stillToFind.isEmpty {
                 continue
             }
-            let text: String = String(decoding: data, as: UTF8.self)
+            // The first reading leaves a byte-order mark out of the text, as
+            // the build's does (#1247); the second is for a page that is not
+            // UTF-8.
+            let text: String = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
             for kind in FigureFenceScan.kinds(in: text, among: stillToFind) {
                 found.insert(kind)
             }

@@ -471,6 +471,19 @@ public class SpecialFolderRenamerTests : IDisposable
 
     private string Trail() => File.Exists(TrailPath) ? File.ReadAllText(TrailPath) : "";
 
+    /// <summary>A page with a byte-order mark is relinked and written without it, as on the mac (#1247, <c>file-formats.json</c> → <c>pageText</c>).</summary>
+    [Fact]
+    public void ARelinkedPageLosesItsByteOrderMark()
+    {
+        TheRecordCourse();
+        string index = Path.Combine(RecordCourse, "section1", "index.md");
+        File.WriteAllText(index, "Start with [[Tasks/Quiz 1]].\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        RenameAsTheSheetDoes();
+
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes("Start with [[Assessments/Quiz 1]].\n"), File.ReadAllBytes(index));
+    }
+
     [Fact]
     public void AnotherFoldersUnfinishedRecordSurvivesAWholeRenameOfThisOneByteForByte()
     {

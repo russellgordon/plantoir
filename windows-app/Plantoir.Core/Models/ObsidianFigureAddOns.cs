@@ -132,7 +132,7 @@ public static class ObsidianFigureAddOns
     /// the cloud has not downloaded (<paramref name="isEvicted"/>, so the scan
     /// never forces a download). A byte test first; it stops once every kind
     /// is found. A page is decoded as Python's utf-8 reader with
-    /// <c>errors="replace"</c> decodes it, its byte-order mark kept.
+    /// <c>errors="replace"</c> decodes it, without its byte-order mark (#1247).
     /// </summary>
     public static ISet<string> KindsUsed(string coursePath, IReadOnlySet<string> kinds, Func<string, bool>? isEvicted = null)
     {
@@ -160,7 +160,7 @@ public static class ObsidianFigureAddOns
                 var stillToFind = kinds.Where(kind => !found.Contains(kind)
                     && data.AsSpan().IndexOf(Encoding.ASCII.GetBytes(kind)) >= 0).ToHashSet(StringComparer.Ordinal);
                 if (stillToFind.Count == 0) continue;
-                foreach (string kind in FigureFenceScan.Kinds(Encoding.UTF8.GetString(data), stillToFind)) found.Add(kind);
+                foreach (string kind in FigureFenceScan.Kinds(Encoding.UTF8.GetString(PageToRewrite.WithoutAByteOrderMark(data)), stillToFind)) found.Add(kind);
             }
         }
         return found;

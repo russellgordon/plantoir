@@ -32,6 +32,15 @@ internal static class PageToRewrite
         catch (DecoderFallbackException) { return null; }
     }
 
+    /// <summary>
+    /// The page's bytes without the byte-order mark they may begin with, which
+    /// is not part of its text (#1247, <c>file-formats.json</c> → <c>pageText</c>).
+    /// For a reader that decodes the bytes itself: <c>GetString</c> keeps the
+    /// mark, where <c>File.ReadAllText</c> drops it.
+    /// </summary>
+    internal static ReadOnlySpan<byte> WithoutAByteOrderMark(ReadOnlySpan<byte> page) =>
+        page.StartsWith("\uFEFF"u8) ? page[3..] : page;
+
     /// <summary>The text of the page at <paramref name="path"/>, or null when it holds letters that cannot be read; a page the system will not give throws, as <c>File.ReadAllText</c> does.</summary>
     internal static string? TextAt(string path) => TextOf(File.ReadAllBytes(path));
 }

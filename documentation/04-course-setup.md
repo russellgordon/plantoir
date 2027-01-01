@@ -610,12 +610,12 @@ quotes that one shape itself, on every build, just after it copies the front
 page and before it reads it (`copy_the_section_front_page` →
 `_quote_the_front_page_title`), so it is ALWAYS-section by construction and
 needs no `--full-rebuild`. The rule, the console sentences, the trail line
-and 23 cases are `contracts/shared-rules.json` → `buildRepairs`;
+and 22 cases are `contracts/shared-rules.json` → `buildRepairs`;
 `scripts/test_front_page_title_repair.py` runs them through the build's own
 functions (in the image by `verify.sh`, on Windows by `PythonToolchainTests`).
 
-- **What counts.** `_front_page_title_quoted` rewrites only when all nine of
-  `buildRepairs.frontPageTitleQuoted.rule` hold: no byte-order mark; the
+- **What counts.** `_front_page_title_quoted` rewrites only when all eight of
+  `buildRepairs.frontPageTitleQuoted.rule` hold: the
   build's reader REFUSES the settings, read as it reads them (a Windows line
   ending or a lone carriage return taken as a newline — testing the raw text
   would disagree with the build about a page saved on Windows); `---` fences;
@@ -625,7 +625,7 @@ functions (in the image by `verify.sh`, on Windows by `PythonToolchainTests`).
   value as a JSON string (setup's own `frontmatter_title` quoting) with its
   own line ending; and the rewritten settings READ, with the title exactly
   the value. Anything else — a page wrong in some other way as well, two
-  titles, a comment, a byte-order mark — is left as it was and hidden as
+  titles, a comment — is left as it was and hidden as
   before, named by `pageSettingsUnreadable`.
 - **Where it writes.** Always in the build's copy, so the site has its front
   page. In the teacher's own `sectionN/index.md` too, through the date pass's

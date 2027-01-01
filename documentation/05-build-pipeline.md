@@ -958,8 +958,7 @@ is not a key is refused rather than given a key that adopts that line; a
 page with no frontmatter gets a block. Not touched at all: a block opened and
 never closed (which since #188 includes one whose only closing-looking line is
 INDENTED — the apps' visibility writer prepends a block on that shape instead,
-and 08 says why the two differ), a tab-indented block, a file starting with a
-byte-order mark.
+and 08 says why the two differ), a tab-indented block.
 A `# note` at the end of the key's line stays (a `#` inside quotes, or in the
 middle of a word, is part of the value). Every write is read back the way the
 build reads it before it is saved, and refused unless this section's date is now

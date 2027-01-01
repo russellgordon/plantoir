@@ -44,6 +44,7 @@ from pathlib import Path
 
 import contracts
 import markdown_code
+import page_visibility
 import site_health
 import toolchain_paths
 
@@ -676,7 +677,7 @@ def pages_students_see(content_root, is_hidden, place_of, source_of, skip=None, 
         source = source_of(page)
         if source is not None:
             try:
-                source_text = Path(source).read_text(encoding="utf-8")
+                source_text = Path(source).read_text(encoding=page_visibility.PAGE_ENCODING)
             except (OSError, UnicodeDecodeError):
                 source_text = None
         pages.append({"place": place_of(page), "text": text, "source": source_text,

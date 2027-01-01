@@ -183,6 +183,26 @@ final class UnitWordRenamerTests: XCTestCase {
         XCTAssertEqual(numbered, 2)
     }
 
+    /// A class page saved with a byte-order mark is retitled like any other:
+    /// one settings block, and no mark (#1247, `file-formats.json` → `pageText`).
+    func testAClassPageWithAByteOrderMarkIsRetitledInItsOwnSettings() async throws {
+        let (course, root) = try makeCourse()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let pageURL: URL = course.directoryURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+        let asItWas: Data = try Data(contentsOf: pageURL)
+        try (Data([0xEF, 0xBB, 0xBF]) + asItWas).write(to: pageURL)
+
+        let plan: UnitWordRenamePlan = UnitWordRenamer.plan(from: "Unit", to: "Module", in: course)
+        _ = try await UnitWordRenamer.rename(plan, in: course, coursesDirectoryURL: root)
+
+        let renamedURL: URL = course.directoryURL.appendingPathComponent("section1/All Classes/Module 1, Day 1.md")
+        let before: String = try XCTUnwrap(String(data: asItWas, encoding: .utf8))
+        let expected: String = before.replacingOccurrences(
+            of: "title: Unit 1, Day 1", with: "title: Module 1, Day 1"
+        )
+        XCTAssertEqual(try Data(contentsOf: renamedURL), Data(expected.utf8))
+    }
+
     /// The operation is its own inverse — which is the undo.
     func testRenamingBackPutsEverythingAsItWas() async throws {
         let (course, root) = try makeCourse()

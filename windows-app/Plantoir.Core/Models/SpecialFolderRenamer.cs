@@ -706,7 +706,7 @@ public static class SpecialFolderRenamer
             string text;
             byte[] read;
             StopIfThePlanIsHalted(cancellation); // before the page is read
-            try { read = File.ReadAllBytes(page); text = strict.GetString(read); }
+            try { read = File.ReadAllBytes(page); text = strict.GetString(PageToRewrite.WithoutAByteOrderMark(read)); }
             catch (Exception) { continue; }
             PlanReadAPage?.Invoke(page);
             StopIfThePlanIsHalted(cancellation); // after the page is read

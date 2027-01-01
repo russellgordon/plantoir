@@ -68,6 +68,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import page_features  # noqa: E402
+import page_visibility  # noqa: E402
 import toolchain_paths  # noqa: E402
 
 FENCE = "swift"
@@ -271,7 +272,7 @@ def plan(course_dir, cache_root, swift_dir=None, now=None, full_rebuild=False, w
     texts = []
     for page in course_pages(course_dir):
         try:
-            texts.append(page.read_text(encoding="utf-8"))
+            texts.append(page.read_text(encoding=page_visibility.PAGE_ENCODING))
         except (OSError, UnicodeDecodeError):
             continue
     waiting = []
