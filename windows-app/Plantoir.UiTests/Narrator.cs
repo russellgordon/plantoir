@@ -52,7 +52,9 @@ public enum SpokenChange
 /// rights read it, which a test is not, so a listener started beforehand does:
 /// <c>narrator-start</c> asks it to start Narrator, <c>narrator-ready</c> is
 /// there while Narrator runs, each string is added to
-/// <c>spoken-narrator.txt</c>, and <c>narrator-stop</c> asks for the end.</para>
+/// <c>spoken-narrator.txt</c>, and <c>narrator-stop</c> asks for the end. The
+/// first line of each of these requests and answers says whose it is. Narrator
+/// also ends by itself when the test's process is gone.</para>
 ///
 /// <para><b>What a step asks.</b> The app's real state first, then that Narrator
 /// said what the step owes (<see cref="SpokenChange"/>). Whatever else it said of
@@ -86,16 +88,23 @@ public sealed class Narrator : IDisposable
                          SpokenFile = Folder + @"\spoken-narrator.txt";
 
     /// <summary>Narrator's start, and the opening of its Speech recap, which is asked for more than once.</summary>
-    private static readonly TimeSpan StartsWithin = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan StartsWithin = TimeSpan.FromMinutes(4);
 
     internal static bool IsListenedFor => File.Exists(ListeningFile);
 
     private readonly string _textFile;
 
+    /// <summary>The test, a mark of its own, and this process: the files say whose they are, so one test never takes another's Narrator for its own.</summary>
+    private readonly string _request;
+
     /// <summary>Where the record stood when this step moved the keyboard: what was said before is not the step's.</summary>
     private long _from;
 
-    private Narrator(string textFile) => _textFile = textFile;
+    private Narrator(string textFile, string request)
+    {
+        _textFile = textFile;
+        _request = request;
+    }
 
     /// <summary>Starts Narrator afresh, with nothing said yet. Dispose ends it.</summary>
     public static Narrator Started(string test)
@@ -104,14 +113,46 @@ public sealed class Narrator : IDisposable
         Directory.CreateDirectory(texts);
         string textFile = Path.Combine(texts, test + ".txt");
         File.Delete(textFile);
-        File.Delete(FailedFile);
-        var narrator = new Narrator(textFile);
-        File.WriteAllText(StartFile, test);
-        bool isAnswered = Retry.WhileFalse(() => File.Exists(ReadyFile) || File.Exists(FailedFile), StartsWithin, TimeSpan.FromMilliseconds(200)).Result;
-        if (isAnswered && File.Exists(ReadyFile)) return narrator;
-        string why = File.Exists(FailedFile) ? File.ReadAllText(FailedFile).Trim() : "the listener never answered";
+        string request = $"{test} {Guid.NewGuid():N} {Environment.ProcessId}";
+        var narrator = new Narrator(textFile, request);
+        File.WriteAllText(StartFile, request);
+        bool isTaken = Retry.WhileFalse(() =>
+        {
+            EndAnother(request);
+            return !File.Exists(StartFile);
+        }, StartsWithin, TimeSpan.FromMilliseconds(200)).Result;
+        bool isAnswered = isTaken && Retry.WhileFalse(() => OwnerOf(ReadyFile) == request || OwnerOf(FailedFile) == request,
+                                                      StartsWithin, TimeSpan.FromMilliseconds(200)).Result;
+        if (isAnswered && OwnerOf(ReadyFile) == request) return narrator;
+        string why = isAnswered ? string.Join(" ", LinesOf(FailedFile).Skip(1))
+                   : isTaken ? "the listener took the request and never answered it" : "the listener never took the request";
         narrator.Dispose();
         throw new Xunit.Sdk.XunitException("Narrator was not started: " + why);
+    }
+
+    /// <summary>A Narrator that is running for another request, one a killed run left, say, is told to end: the listener serves one at a time.</summary>
+    private static void EndAnother(string request)
+    {
+        if (OwnerOf(ReadyFile) is not { } owner || owner == request || OwnerOf(StopFile) == owner) return;
+        try { File.WriteAllText(StopFile, owner); }
+        catch (IOException) { }   // the recorder is reading it: asked again at the next look
+    }
+
+    /// <summary>Whose a file is: its first line. Null when it is not there.</summary>
+    private static string? OwnerOf(string file) => LinesOf(file) is { Count: > 0 } lines ? lines[0].Trim() : null;
+
+    /// <summary>A file's lines; none when it is not there. Read so that the listener can still write it or take it away.</summary>
+    private static List<string> LinesOf(string file)
+    {
+        var lines = new List<string>();
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            while (reader.ReadLine() is { } line) lines.Add(line);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { lines.Clear(); }   // not there, or going
+        return lines;
     }
 
     public void Dispose()
@@ -119,10 +160,9 @@ public sealed class Narrator : IDisposable
         // Asked and taken, Narrator may still be starting: it is told to end all the same.
         bool isTaken = !File.Exists(StartFile);
         File.Delete(StartFile);
-        if (isTaken) File.WriteAllText(StopFile, "");
-        if (!File.Exists(ReadyFile)) return;
+        if (isTaken) File.WriteAllText(StopFile, _request);
         // Said, not thrown: an exception here would replace the test's own.
-        if (!Retry.WhileFalse(() => !File.Exists(ReadyFile), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result)
+        if (!Retry.WhileFalse(() => OwnerOf(ReadyFile) != _request, DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result)
             Console.WriteLine("Narrator was asked to end and did not.");
     }
 
@@ -155,7 +195,7 @@ public sealed class Narrator : IDisposable
         WriteDown(what, state, SaidSince(start, _from), said);
         if (isRight) return;
         string heard = said.Count == 0 ? "(nothing)" : string.Join(" / ", said);
-        string ended = File.Exists(ReadyFile) ? "" : " Narrator was no longer running.";
+        string ended = OwnerOf(ReadyFile) == _request ? "" : " Narrator was no longer running.";
         throw new Xunit.Sdk.XunitException($"{what}: {wrong}. Heard: {heard}. The app: {state}.{ended}");
     }
 
