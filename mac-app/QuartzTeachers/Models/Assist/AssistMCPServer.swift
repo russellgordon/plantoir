@@ -337,17 +337,7 @@ enum AssistMCPServer {
         case "tools/list":
             var tools: [[String: Any]] = []
             for definition in runner.mcpDefinitions {
-                tools.append([
-                    "name": definition.name,
-                    "description": definition.description,
-                    "inputSchema": definition.parametersJSON,
-                    // The approval gate reads this rather than a list of its
-                    // own, on both clients.
-                    "annotations": [
-                        "readOnlyHint": definition.readOnly,
-                        "destructiveHint": false,
-                    ],
-                ])
+                tools.append(listed(definition))
             }
             return success(id: identifier, result: ["tools": tools])
 
@@ -384,6 +374,25 @@ enum AssistMCPServer {
         default:
             return failure(id: identifier, code: -32601, message: "Unknown method \(method).")
         }
+    }
+
+    /// One tool, as `tools/list` sends it.
+    static func listed(_ definition: AssistToolDefinition) -> [String: Any] {
+        var tool: [String: Any] = [
+            "name": definition.name,
+            "description": definition.description,
+            "inputSchema": definition.parametersJSON,
+            // The approval gate reads this rather than a list of its
+            // own, on both clients.
+            "annotations": [
+                "readOnlyHint": definition.readOnly,
+                "destructiveHint": false,
+            ],
+        ]
+        if let largest = definition.largestAnswerInCharacters {
+            tool["_meta"] = [AssistGuides.largestAnswerKey: largest]
+        }
+        return tool
     }
 
     /// What a session is told about this working folder before it does

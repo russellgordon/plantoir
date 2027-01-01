@@ -1,8 +1,8 @@
 import Foundation
 
 /// The twenty-three tools that exist, and the thirteen of them the local model
-/// is shown — plus the twenty only an MCP client is offered (`mcpOnlyTools`),
-/// forty-three in all on that surface. (This said twenty-two, twelve and
+/// is shown — plus the twenty-one only an MCP client is offered (`mcpOnlyTools`),
+/// forty-four in all on that surface. (This said twenty-two, twelve and
 /// thirty-four until #610; the last two were already stale.)
 ///
 /// It was fifteen when routing accuracy was measured, and the seven that came
@@ -217,6 +217,7 @@ extension AssistToolRunner {
         planSyncPageDatesTool,
         syncPageDatesTool,
         rollOverSectionTool,
+        readGuideTool,
     ]
 
     /// Everything the MCP client may call: every tool that exists, plus the
@@ -1109,6 +1110,37 @@ extension AssistToolRunner {
         required: ["course", "section"],
         readOnly: false,
         needsApproval: false
+    )
+
+    // MARK: - Plantoir's guides (#1243), MCP only
+
+    /// The names are the folders under `support/agent_guidance/skills`, which
+    /// `GuideToolTests` holds this list equal to.
+    private static let readGuideTool: AssistToolDefinition = AssistToolDefinition(
+        name: "read_guide",
+        description: "Read one of Plantoir's guides, whole, by its exact name. The guides say how to write what a "
+                   + "class website can show and what a teacher prints. Whenever you are told to read or follow a "
+                   + "plantoir guide or skill, read it with this tool: you do not need to open its file. Changes "
+                   + "nothing. The guides:"
+                   + "\n- plantoir-app-recordings"
+                   + "\n- plantoir-handouts"
+                   + "\n- plantoir-math-graphs"
+                   + "\n- plantoir-page-authoring"
+                   + "\n- plantoir-printing"
+                   + "\n- plantoir-quizzes"
+                   + "\n- plantoir-runnable-code"
+                   + "\n- plantoir-test-authoring"
+                   + "\n- plantoir-unit-planning",
+        parameters: [
+            "guide": AssistSchemaProperty(
+                kind: .string,
+                description: "The guide's exact name, for example plantoir-page-authoring."
+            ),
+        ],
+        required: ["guide"],
+        readOnly: true,
+        needsApproval: false,
+        largestAnswerInCharacters: 200_000
     )
 
     // MARK: - The How I Teach page (#209), MCP only

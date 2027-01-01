@@ -150,6 +150,26 @@ public static class AgentGuidance
         return joined + "\n" + Block(body) + "\n";
     }
 
+    /// <summary>
+    /// The skills the app ships, one folder each, in the order of their names:
+    /// what a working folder is given, and what <c>read_guide</c> serves
+    /// (#1243). Empty when there are none to read.
+    /// </summary>
+    public static IReadOnlyList<string> SkillFolders(string guidanceSource)
+    {
+        string skillsSource = Path.Combine(guidanceSource, "skills");
+        var found = new List<string>();
+        try
+        {
+            if (!Directory.Exists(skillsSource)) return found;
+            foreach (string folder in Directory.EnumerateDirectories(skillsSource))
+                if (!Path.GetFileName(folder).StartsWith('.')) found.Add(folder);
+        }
+        catch { return []; }
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
     // ---- The pass --------------------------------------------------------------
 
     /// <summary>
@@ -162,14 +182,9 @@ public static class AgentGuidance
                                 Func<string, string?> declined, Action<string> forgetDeclined)
     {
         var outcome = new Outcome();
-        string skillsSource = Path.Combine(guidanceSource, "skills");
-        IEnumerable<string> skills;
-        try { skills = Directory.Exists(skillsSource) ? Directory.EnumerateDirectories(skillsSource).OrderBy(p => p, StringComparer.Ordinal).ToList() : []; }
-        catch { skills = []; }
-        foreach (string skill in skills)
+        foreach (string skill in SkillFolders(guidanceSource))
         {
             string name = Path.GetFileName(skill);
-            if (name.StartsWith('.')) continue;
             foreach (string home in SkillHomes)
             {
                 // The skill's folder is the app's whole: a true mirror INSIDE

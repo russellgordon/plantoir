@@ -44,6 +44,11 @@ nonisolated struct AssistToolDefinition: Sendable, Equatable {
     /// cannot undo for them.
     let needsApproval: Bool
 
+    /// How long an answer may be before Claude Code keeps it in a file instead
+    /// of showing it to the assistant; nil leaves Claude Code's own limit
+    /// (`outsideAssistantTools.guides.largestAnswer`).
+    var largestAnswerInCharacters: Int? = nil
+
     /// The writes whose twin is NOT `plan_` + their own name.
     ///
     /// - `schedule_deploy` → `plan_scheduled_deploy`: the plan describes a
