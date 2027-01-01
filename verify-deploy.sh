@@ -91,7 +91,7 @@
 # Everything moved aside is put back on every exit - Ctrl-C or a TERM ends
 # the run there (130/143) rather than letting it publish on - and a run killed
 # outright is put right by the next run's preflight, against the surname that
-# run wrote into its sentinel. The two sites it made are DELETED
+# run wrote into its sentinel. The sites it made are DELETED
 # at the end of the run, through the hosts' own APIs, and the Result block
 # names them either way, so nothing is left on the accounts unannounced.
 
