@@ -224,6 +224,15 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
         }
     }
 
+    /// <summary>A page that begins with a byte-order mark and then a figure uses that figure (#1247, <c>file-formats.json</c> → <c>pageText</c>).</summary>
+    [Fact]
+    public void AFigureAfterAByteOrderMarkIsFound()
+    {
+        string course = NewCourse("marked");
+        File.WriteAllText(Path.Combine(course, "a.md"), "```functionplot\ny = x\n```\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        Assert.Single(ObsidianFigureAddOns.KindsUsed(course, AllKinds));
+    }
+
     [Fact]
     public void AnEvictedPageIsNeverRead()
     {

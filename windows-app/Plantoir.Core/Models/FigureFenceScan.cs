@@ -25,8 +25,7 @@ namespace Plantoir.Core.Models;
 /// <para>Lines are split on <c>\n</c> ONLY, one trailing <c>\r</c> taken off, as
 /// <c>str.find("\n")</c> splits them — a lone <c>\r</c> is text. Everything the
 /// rule looks at is ASCII, so it works on UTF-16 units; the caller decodes the
-/// page so that a byte-order mark stays a character, as Python's
-/// <c>utf-8</c> reader keeps it (<see cref="ObsidianFigureAddOns.KindsUsed"/>).</para>
+/// page without its byte-order mark, as the build reads it (#1247; <see cref="ObsidianFigureAddOns.KindsUsed"/>).</para>
 /// </remarks>
 public static class FigureFenceScan
 {

@@ -4263,7 +4263,7 @@ def _front_page_embed_source(section_index: Path, content_root: Path,
     4), so `showsHidden` is that class's own flag, never the front page's.
     """
     try:
-        text = section_index.read_text(encoding="utf-8")
+        text = section_index.read_text(encoding=page_visibility.PAGE_ENCODING)
     except Exception:
         return None
     lines = []
@@ -5109,7 +5109,7 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
         # The last look and the rename are one step for the whole course
         # (#835 F3): another section's build dating the same page waits here.
         with _HoldingTheCourseDatingLock(source):
-            with open(page_itself, "r", encoding="utf-8", newline="") as handle:
+            with open(page_itself, "r", encoding=page_visibility.PAGE_ENCODING, newline="") as handle:
                 still_there = handle.read()
             if still_there != original:
                 temporary.unlink()
@@ -5162,7 +5162,7 @@ def _write_date_into_the_teachers_page(source: Path, is_section_page: bool,
     """
     try:
         if page_changes is None:
-            with open(source, "r", encoding="utf-8", newline="") as handle:
+            with open(source, "r", encoding=page_visibility.PAGE_ENCODING, newline="") as handle:
                 text = handle.read()
         else:
             leaves = _text_this_build_leaves(page_changes, _vault_course_folder[0], source)
@@ -5170,8 +5170,6 @@ def _write_date_into_the_teachers_page(source: Path, is_section_page: bool,
                 return None
             first_read, text = leaves
     except Exception:
-        return None
-    if text.startswith("\ufeff"):
         return None
     try:
         before = frontmatter.loads(text)
@@ -5270,32 +5268,29 @@ def _front_page_title_quoted(raw: str) -> str | None:
     The front page with its title in double quotes — or None, when this is not
     the one shape Plantoir itself wrote wrong (#584).
 
-    `raw` is the file as read with `newline=""`, so its line endings are kept.
+    `raw` is the file as read with `newline=""`, so its line endings are kept,
+    and without a byte-order mark (`page_visibility.PAGE_ENCODING`, #1247).
     Every condition must hold, in this order
     (`buildRepairs.frontPageTitleQuoted.rule`):
 
-    1. it does not start with a byte-order mark (the date pass refuses those
-       too);
-    2. the build's reader REFUSES its settings, read as the build reads them;
-    3. line 1 is exactly `---`, and a later line exactly `---` closes the
+    1. the build's reader REFUSES its settings, read as the build reads them;
+    2. line 1 is exactly `---`, and a later line exactly `---` closes the
        settings;
-    4. exactly one line between them starts `title:` at the left edge;
-    5. that line is `title:`, one or more spaces, and a value that is not
+    3. exactly one line between them starts `title:` at the left edge;
+    4. that line is `title:`, one or more spaces, and a value that is not
        empty and does not start with a quote;
-    6. the value holds ": " and neither " #" nor a tab and "#" (a comment);
-    7. the next line in the settings does not start with a space or a tab (else
+    5. the value holds ": " and neither " #" nor a tab and "#" (a comment);
+    6. the next line in the settings does not start with a space or a tab (else
        the value would go on below);
-    8. the rewrite changes only that line, to `title: ` and the value as
+    7. the rewrite changes only that line, to `title: ` and the value as
        `setup_course.frontmatter_title` quotes it, keeping its line ending;
-    9. the rewritten settings READ, and their title is exactly the value.
+    8. the rewritten settings READ, and their title is exactly the value.
 
     Anything else is left to the finding that already names it
     (`pageSettingsUnreadable`): a page that is wrong in some other way, or
     whose meaning would have to be guessed, is never rewritten.
     """
     if frontmatter is None:
-        return None
-    if raw.startswith("﻿"):
         return None
     if _settings_can_be_read(_as_the_build_reads_it(raw)):
         return None
@@ -5368,7 +5363,7 @@ def _quote_the_front_page_title(section_index: Path, copy: Path, frozen_course: 
     that changed since the copy was made is "not written", as below.
     """
     try:
-        with open(copy, "r", encoding="utf-8", newline="") as handle:
+        with open(copy, "r", encoding=page_visibility.PAGE_ENCODING, newline="") as handle:
             raw = handle.read()
     except Exception:
         return None
@@ -5879,7 +5874,7 @@ def _read_index_page(file_path: Path):
     the note: adding or taking out the note changes only the note's own
     bytes (#899 U4d-fixW). Raises as `read_text` did."""
     data = file_path.read_bytes()
-    text = data.decode("utf-8")
+    text = data.decode(page_visibility.PAGE_ENCODING)
     return data, text
 
 
@@ -6063,7 +6058,7 @@ def _text_this_build_leaves(report: dict, course_dir: Path, page: Path):
     if place in pending:
         return pending[place]["read"], pending[place]["text"]
     data = Path(page).read_bytes()
-    return data, data.decode("utf-8")
+    return data, data.decode(page_visibility.PAGE_ENCODING)
 
 
 def _record_page_change(report: dict, course_dir: Path, page: Path, data: bytes, text: str) -> bool:
@@ -6081,7 +6076,7 @@ def _record_page_change(report: dict, course_dir: Path, page: Path, data: bytes,
         if place in pending:
             before = pending[place]["text"]
         else:
-            before = data.decode("utf-8")
+            before = data.decode(page_visibility.PAGE_ENCODING)
         _what_this_build_wrote.before_writing(page)
         _what_this_build_wrote.after_writing(page, before, text)
     if place in pending:
@@ -6292,7 +6287,7 @@ def _body_after_the_settings(file_path: Path) -> str:
     """
     for newline in ("", None):
         try:
-            with open(file_path, "r", encoding="utf-8", newline=newline) as handle:
+            with open(file_path, "r", encoding=page_visibility.PAGE_ENCODING, newline=newline) as handle:
                 text = handle.read()
             _, body = frontmatter.YAMLHandler().split(text)
             return body
@@ -6329,7 +6324,7 @@ def _hide_a_page_whose_settings_cannot_be_read(file_path: Path, error: Exception
     console that goes into problem reports, and said "frontmatter".
     """
     try:
-        with open(file_path, "r", encoding="utf-8") as handle:
+        with open(file_path, "r", encoding=page_visibility.PAGE_ENCODING) as handle:
             seen_text = handle.read()
     except Exception:
         seen_text = None
@@ -6505,7 +6500,10 @@ def process_frontmatter(file_path: Path, section_number: int):
     if file_path.suffix.lower() != ".md":
         return
     try:
-        post = frontmatter.load(file_path)
+        # Without a byte-order mark, which would hide the settings (#1247). The
+        # copy is written back without one, so every later reader of the copy,
+        # Quartz included, meets a page that never had it.
+        post = frontmatter.load(file_path, encoding=page_visibility.PAGE_ENCODING)
     except Exception as e:
         # The ONE door: every non-string key and every construct error raises
         # inside `frontmatter.load` (measured), so nothing below can meet a

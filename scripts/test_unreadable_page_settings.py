@@ -191,6 +191,120 @@ class TheContractCases(unittest.TestCase):
                 self.assertEqual(len(_unreadable()), 1)
 
 
+class AByteOrderMark(unittest.TestCase):
+    """A page saved with a byte-order mark means what it means without one
+    (#1247, `file-formats.json` -> `pageText`)."""
+
+    MARK = b"\xef\xbb\xbf"
+
+    # MARK: - Functions
+
+    def setUp(self):
+        _use_the_repository_contracts()
+        self.folder = Path(tempfile.mkdtemp(prefix="byte-order-mark-"))
+
+    def tearDown(self):
+        build_site.forget_vault_sources()
+        _forget()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def cases(self) -> list:
+        cases = contracts.section("file-formats", "pageText", "cases")
+        self.assertGreaterEqual(len(cases), 6, "the contract lost cases")
+        return cases
+
+    def built(self, name: str, page: str):
+        """The build of `page` saved with the mark in front."""
+        build = Build(self.folder / name, "Concepts/Arrays.md")
+        build.source.parent.mkdir(parents=True)
+        build.source.write_bytes(self.MARK + page.encode("utf-8"))
+        build.copy.parent.mkdir(parents=True)
+        shutil.copy2(build.source, build.copy)
+        build_site.remember_vault_source(build.copy, build.source, is_section_page=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site.process_frontmatter(build.copy, 1)
+        return build
+
+    def page_of_the_teacher(self, name: str, page: str) -> Path:
+        path = self.folder / "TEST" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(self.MARK + page.encode("utf-8"))
+        return path
+
+    def test_a_hidden_page_stays_hidden(self):
+        for case in self.cases():
+            with self.subTest(case["name"]):
+                build = self.built(case["name"], case["page"])
+                self.assertEqual(build_site._is_draft(_read_exactly(build.copy)), not case["visible"])
+
+    def test_its_settings_and_its_words_are_read(self):
+        import frontmatter
+        for case in self.cases():
+            with self.subTest(case["name"]):
+                build = self.built(case["name"], case["page"])
+                self.assertNotIn(self.MARK, build.copy.read_bytes(), "the site would be given the mark")
+                post = frontmatter.load(build.copy)
+                self.assertEqual(post.get("title"), case["title"])
+                self.assertEqual(post.content, case["text"])
+                self.assertEqual(build.source.read_bytes(), self.MARK + case["page"].encode("utf-8"),
+                                 "the teacher's own file was changed")
+
+    def test_settings_that_cannot_be_read_hide_it_and_keep_its_words(self):
+        page = "---\ntitle: [oops\n---\nWords.\n"
+        build = self.built("broken", page)
+        after = _read_exactly(build.copy)
+        self.assertTrue(build_site._is_draft(after))
+        self.assertEqual(len(_unreadable()), 1)
+        self.assertEqual(_body_below_the_settings(after), _body_below_the_settings(page))
+
+    def test_its_date_is_written_and_the_mark_goes(self):
+        page = self.page_of_the_teacher("Dated.md", "---\ntitle: Loops\ncreated: 2026-09-08\n---\nWords.\n")
+        outcome = build_site._write_date_into_the_teachers_page(page, True, 1, "2026-09-24T07:00:00.000+0000")
+        self.assertEqual(outcome, "written")
+        self.assertEqual(page.read_bytes(),
+                         b"---\ntitle: Loops\ncreated: 2026-09-24T07:00:00.000+0000\n---\nWords.\n")
+
+    def test_the_front_pages_title_is_quoted(self):
+        page = self.page_of_the_teacher("section1/index.md", "---\ntitle: Physics: Mechanics\n---\nWords.\n")
+        copy = self.folder / "index.md"
+        shutil.copy2(page, copy)
+        outcome = build_site._quote_the_front_page_title(page, copy, False)
+        self.assertEqual(outcome, "written")
+        wanted = b'---\ntitle: "Physics: Mechanics"\n---\nWords.\n'
+        self.assertEqual(copy.read_bytes(), wanted)
+        self.assertEqual(page.read_bytes(), wanted)
+
+    def test_the_excluded_folders_note_goes_below_its_settings(self):
+        text = "---\ntitle: Tasks\n---\nWords.\n"
+        page = self.page_of_the_teacher("Tasks/index.md", text)
+        start, end, body = build_site._get_excluded_note_config()
+        report = {}
+        build_site._report_sentinel_note(page, self.folder / "TEST", start, end, body, report)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site._apply_sentinel_note(page, start, end, body)
+        written = page.read_bytes()
+        self.assertTrue(written.startswith(b"---\ntitle: Tasks\n---\n" + start.encode("utf-8")), written)
+        # What a preview reports for the app to write comes to the same bytes.
+        splice = build_site._pages_the_build_changes(report)[0]
+        read = self.MARK + text.encode("utf-8")
+        self.assertEqual(read[:splice["from"]] + splice["insert"].encode("utf-8")
+                         + read[splice["from"] + splice["remove"]:], written)
+
+    def test_the_class_a_front_page_shows_is_found(self):
+        course = self.folder / "TEST"
+        front = self.page_of_the_teacher("section1/index.md", "---\ntitle: Home\n---\n\n![[Unit 1, Day 1]]\n")
+        lesson = self.page_of_the_teacher("section1/All Classes/Unit 1, Day 1.md", "---\ntitle: Unit 1, Day 1\n---\nWords.\n")
+        content = self.folder / "content"
+        copy = content / "All Classes" / "Unit 1, Day 1.md"
+        copy.parent.mkdir(parents=True)
+        shutil.copy2(lesson, copy)
+        build_site.forget_vault_sources(course)
+        build_site.remember_vault_source(copy, lesson, is_section_page=True)
+        shown = build_site._front_page_embed_source(front, content, course)
+        self.assertIsNotNone(shown, "the front page's settings were taken for words on it")
+        self.assertEqual(shown[0], "section1/All Classes/Unit 1, Day 1.md")
+
+
 class WhenHidingItselfIsHard(unittest.TestCase):
 
     UNREADABLE = "---\npublishForSection1: true\nyes: value\n---\nBody\n"
