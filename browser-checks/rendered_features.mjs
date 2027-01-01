@@ -2370,7 +2370,7 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
       release()
       if (!(await waitInPage(page, drawn, 30000))) return { fail: "no diagram drawn in the middle of a print, so the row would prove nothing" }
-      if ((await page.evaluate(box)) === dark) return { fail: "the diagram drawn in the middle of a print is dark, so the row would prove nothing" }
+      if ((await page.evaluate(box)) === dark) problems.push("a diagram first drawn in the middle of a print is drawn dark")
       await theComputerSays(page, "dark", "print")
       if ((await page.evaluate(() => getComputedStyle(document.querySelector("article code.mermaid > svg")).filter)) !== "none") problems.push("a diagram first drawn in the middle of a print, light, is turned dark")
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
