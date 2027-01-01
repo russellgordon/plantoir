@@ -9,7 +9,8 @@ queueing silently; the lock is let go on every exit, Ctrl-C, a kill and a
 hang-up included, and only by the run that took it. Since #906 the same
 traps pass a signal on to the check the run is in the middle of, through
 run_check, and to nothing else. Since #932 every browser check in verify.sh
-must be run that way, and no check may start a browser of its own.
+must be run that way, and no check may start a browser of its own. Since #934
+a run ended part way also removes the containers it started, and no other.
 
 **How this runs the real thing.** The functions are cut out of the
 repository's `verify.sh` between its VERIFY LOCK markers — not retyped — and
@@ -59,6 +60,13 @@ def a_run(lock: Path, then: str) -> list:
 
 def environment(lock: Path) -> dict:
     return {"PATH": "/usr/bin:/bin", "PLANTOIR_VERIFY_LOCK": str(lock), "HOME": str(lock.parent)}
+
+
+def signals_at_their_defaults() -> None:
+    """Run in the child before bash starts. Bash cannot trap a signal that was
+    ignored when it started, and a plain `&` or nohup leaves INT or HUP so."""
+    for ending in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+        signal.signal(ending, signal.SIG_DFL)
 
 
 def wait_for(path: Path, seconds: float = 10.0) -> None:
@@ -114,6 +122,7 @@ class OneRunAtATime(unittest.TestCase):
 
     def hold(self) -> subprocess.Popen:
         holder = subprocess.Popen(a_run(self.lock, 'sleep 30 & echo $! >> "$HOME/sleepers"; wait $!'), env=environment(self.lock),
+                                  preexec_fn=signals_at_their_defaults,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.holders.append(holder)
         wait_for(self.lock / "holder")
@@ -241,6 +250,7 @@ class OneRunAtATime(unittest.TestCase):
                 said = home / ("said-" + ending.name)
                 with open(said, "wb") as output:
                     holder = subprocess.Popen(a_run(self.lock, then), env=environment(self.lock),
+                                              preexec_fn=signals_at_their_defaults,
                                               stdout=output, stderr=subprocess.DEVNULL)
                 self.holders.append(holder)
                 wait_for(home / "check")
@@ -279,6 +289,152 @@ class OneRunAtATime(unittest.TestCase):
             env=environment(self.lock), capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(self.lock.exists(), "a run removed another run's lock on its way out")
+
+
+STAND_IN_DOCKER = """#!/bin/sh
+# One file per container in $HOME/containers; every call is written down.
+echo "$*" >> "$HOME/docker-calls"
+case "$1" in
+  run) touch "$HOME/containers/$4" ;;  # run -dit --name NAME IMAGE
+  rm)
+    if [ -e "$HOME/hang-up-at-the-first-remove" ]; then
+      /bin/rm "$HOME/hang-up-at-the-first-remove"
+      kill -HUP "$PPID"
+    fi
+    /bin/rm -f "$HOME/containers/$3" ;;
+esac
+"""
+
+
+@unittest.skipUnless(HAS_BASH, "no bash here that can run a program")
+class ARunEndedPartWayRemovesItsContainers(unittest.TestCase):
+    """#934: measured, a TERM or a HUP to verify.sh during the rendered check
+    left that check's container and the folder's own one running. `docker` here
+    is a stand-in: no real container is started or removed."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.home = Path(self.scratch.name)
+        self.lock = self.home / "verify.lock"
+        self.containers = self.home / "containers"
+        self.containers.mkdir()
+        # Another project's, and this folder's from before, which the run has not got to.
+        (self.containers / "another-project").touch()
+        (self.containers / "teaching-quartz-not-claimed").touch()
+        tools = self.home / "bin"
+        tools.mkdir()
+        docker = tools / "docker"
+        docker.write_text(STAND_IN_DOCKER, encoding="utf-8")
+        docker.chmod(0o755)
+        self.environment = environment(self.lock)
+        self.environment["PATH"] = f"{tools}:/usr/bin:/bin"
+
+    def tearDown(self):
+        self.scratch.cleanup()
+
+    def running(self) -> list:
+        return sorted(path.name for path in self.containers.iterdir())
+
+    def removes(self) -> list:
+        calls = (self.home / "docker-calls").read_text(encoding="utf-8").splitlines()
+        return [call for call in calls if call.startswith("rm ")]
+
+    def end_part_way(self, ending: signal.Signals) -> int:
+        """A run with two containers of its own, signalled during a check."""
+        then = ("claim_container ours-main\n"
+                "docker run -dit --name ours-main image\n"
+                "claim_container ours-rendered\n"
+                "docker run -dit --name ours-rendered image\n"
+                ': > "$HOME/docker-calls"\n'
+                "run_check /bin/sh -c 'echo ready > \"$HOME/ready\"; exec sleep 30'\n")
+        run = subprocess.Popen(a_run(self.lock, then), env=self.environment,
+                               preexec_fn=signals_at_their_defaults,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_for(self.home / "ready")
+            run.send_signal(ending)
+            return run.wait(timeout=10)
+        finally:
+            if run.poll() is None:
+                run.kill()
+                run.wait()
+            (self.home / "ready").unlink(missing_ok=True)
+
+    def test_a_signal_removes_the_runs_own_containers_and_no_other(self):
+        for ending, status in ((signal.SIGTERM, 143), (signal.SIGHUP, 129), (signal.SIGINT, 130)):
+            with self.subTest(signal=ending.name):
+                self.assertEqual(self.end_part_way(ending), status)
+                self.assertEqual(self.running(), ["another-project", "teaching-quartz-not-claimed"])
+                self.assertEqual(self.removes(), ["rm -f ours-main", "rm -f ours-rendered"])
+                self.assertFalse(self.lock.exists(), "the lock was left behind")
+
+    def end_by_itself(self, last_lines: str) -> subprocess.CompletedProcess:
+        """A run with two containers of its own, then `last_lines`."""
+        then = ("claim_container ours-main\n"
+                "docker run -dit --name ours-main image\n"
+                "claim_container ours-rendered\n"
+                "docker run -dit --name ours-rendered image\n" + last_lines)
+        return subprocess.run(a_run(self.lock, then), env=self.environment, capture_output=True,
+                              timeout=30, preexec_fn=signals_at_their_defaults)
+
+    def test_a_signal_does_not_stop_the_removing_half_way(self):
+        """The HUP of a closing terminal, behind a TERM or behind a run that
+        is ending by itself, as the first of two containers is removed."""
+        hang_up = self.home / "hang-up-at-the-first-remove"
+        for ending, status in (("kill -TERM $$", 143), ("exit 1", 1)):
+            with self.subTest(ending=ending):
+                # Made after the claims, whose own removes must not meet it.
+                result = self.end_by_itself(f"touch '{hang_up}'\n{ending}\n")
+                self.assertFalse(hang_up.exists(), "the second signal was never sent")
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(self.running(), ["another-project", "teaching-quartz-not-claimed"])
+
+    def test_a_second_signal_before_the_removing_starts_does_not_skip_it(self):
+        """Bash runs an EXIT trap once: a HUP answered between the TERM's exit
+        and the first remove used to end the run with nothing removed."""
+        result = self.end_by_itself(
+            "trap 'kill -HUP $$; remove_own_containers; release_verify_lock' EXIT\n"
+            "kill -TERM $$\n")
+        self.assertEqual(self.running(), ["another-project", "teaching-quartz-not-claimed"])
+        self.assertEqual(result.returncode, 143, result.stderr)
+        self.assertFalse(self.lock.exists(), "the lock was left behind")
+
+    def test_a_run_that_got_to_its_end_keeps_the_one_it_says_it_keeps(self):
+        then = ("claim_container ours-main\n"
+                "docker run -dit --name ours-main image\n"
+                "claim_container ours-rendered\n"
+                "docker run -dit --name ours-rendered image\n"
+                "drop_container ours-rendered\n"
+                "keep_container ours-main\n")
+        result = subprocess.run(a_run(self.lock, then), env=self.environment, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.running(), ["another-project", "ours-main", "teaching-quartz-not-claimed"])
+
+
+class EveryContainerIsClaimed(unittest.TestCase):
+    """#934: the record holds only what verify.sh claims, and only an EXIT
+    trap that reads it removes anything."""
+
+    def setUp(self):
+        self.script = (REPOSITORY_ROOT / "verify.sh").read_text(encoding="utf-8")
+
+    def test_every_container_it_names_is_claimed_before_it_is_started(self):
+        names = re.findall(r"^\s*(\w*CONTAINER(?:_NAME)?|\w*_MAKER)=", self.script, re.MULTILINE)
+        started = re.findall(r'docker (?:run|create) [^\n]*--name "\$(\w+)"', self.script)
+        self.assertGreaterEqual(len(set(names)), 6, "verify.sh's container names were not found")
+        for name in sorted(set(names + started)):
+            with self.subTest(name=name):
+                claimed = self.script.find(f'claim_container "${name}"\n')
+                self.assertGreater(claimed, 0, f'claim_container "${name}" before starting it')
+                first = re.search(rf'docker (?:run|create) [^\n]*--name "\${name}"', self.script)
+                if first:
+                    self.assertLess(claimed, first.start())
+
+    def test_every_exit_trap_removes_them(self):
+        traps = re.findall(r"^\s*trap .* EXIT$", self.script, re.MULTILINE)
+        self.assertEqual(len(traps), 3, traps)
+        for line in traps:
+            self.assertIn("remove_own_containers", line)
 
 
 class TheLockIsTakenBeforeAnythingShared(unittest.TestCase):
