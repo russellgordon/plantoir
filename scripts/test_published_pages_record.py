@@ -25,6 +25,7 @@ Run with:
 import inspect
 import launcher_test_trail  # noqa: E402,F401  every launcher run here keeps its trail in a temp folder (#738)
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -32,10 +33,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import build_site
-import deploy
-
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The image's own contracts when run there; this checkout's on a Mac.
+os.environ.setdefault("PLANTOIR_CONTRACTS_DIR", str(REPOSITORY / "contracts"))
+
+import build_site  # noqa: E402
+import deploy  # noqa: E402
 
 
 def write_listing(section_dir: Path, build_id: str, places: list, current_id: str) -> None:
