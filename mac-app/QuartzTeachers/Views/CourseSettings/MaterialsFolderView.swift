@@ -47,10 +47,14 @@ struct MaterialsFolderView: View {
         self.session = session
         self.folderIsAway = folderIsAway
         _location = State(initialValue: MaterialsFolder.defaultLocation(courseDirectory: course.directoryURL))
-        let coursesFolder: URL = course.directoryURL.deletingLastPathComponent()
+        let courseDirectory: URL = course.directoryURL
         let usual: DeployFolderChoice = DeployFolderChoice(ask: { (window: NSWindow?) in
+            let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(
+                coursesFolder: courseDirectory.deletingLastPathComponent()
+            )
+            let now: MaterialsFolder.Location = MaterialsFolder.location(courseDirectory: courseDirectory)
             return await DeployFolderChoice.askWithTheSystemsChooser(
-                on: window, message: nil, rule: MaterialsFolderChooserRule(coursesFolder: coursesFolder)
+                on: window, message: nil, rule: rule, startingFolder: rule.startingFolder(besideTheFolderAt: now.path)
             )
         })
         _folderChoice = State(initialValue: folderChoice ?? usual)
@@ -78,7 +82,12 @@ struct MaterialsFolderView: View {
         .onChange(of: ObjectIdentifier(course), initial: true) {
             readAgain()
         }
+        // A course with an edit not saved stays the same `Course` after one.
         .onChange(of: workspace?.undoResultsShown) {
+            readAgain()
+        }
+        // Put It Back has been answered.
+        .onChange(of: session.putBackOffer) {
             readAgain()
         }
         .modifier(LooksAgainAtDeployFolders {
@@ -107,19 +116,56 @@ struct MaterialsFolderView: View {
         }
         isWriting = true
         Task { @MainActor in
-            do {
-                try await MaterialsFolder.choose(picked.path, for: course, on: CalendarDay.today())
-                ActivityTrail.note(.settingsSaved, course.code + " — chose the folder for materials")
-            } catch {
-                session.couldNotBeSaved = true
-                ActivityTrail.note(
-                    .settingsCouldNotBeSaved,
-                    "could not save the folder for materials of " + course.code + " — " + error.localizedDescription
-                )
-            }
+            await MaterialsFolderView.write(
+                {
+                    try await MaterialsFolder.choose(picked.path, for: course, on: CalendarDay.today())
+                },
+                for: course, session: session
+            )
             isWriting = false
             readAgain()
         }
+    }
+
+    /// Makes the change, and says what kept it from being made as the page
+    /// does for its other settings (`savingSettings.whenAChangeIsWritten`): a
+    /// failure is tried once more, and a change refused for another one, or
+    /// stopped part way, has its own words.
+    static func write(
+        _ change: () async throws -> Void, for course: Course, session: CourseSettingsSession, isSecondTry: Bool = false
+    ) async {
+        do {
+            try await change()
+            if !session.canTryAgain {
+                session.saveProblem = nil
+            }
+            ActivityTrail.note(.settingsSaved, course.code + " — chose the folder for materials")
+        } catch JournaledStepError.couldNotFinish(let seq, _) {
+            session.putBackOffer = SettingPutBackOffer(seq: seq, setting: "course settings", valueBefore: nil)
+            noteNotSaved(course, "stopped part way, offered to put back")
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                // With Try Again on screen the row is about a setting that
+                // waits. This change does not wait: it is chosen again.
+                if !session.canTryAgain {
+                    session.saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
+                        course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                    ))
+                }
+                noteNotSaved(course, error.localizedDescription)
+            } else if isSecondTry {
+                session.couldNotBeSaved = true
+                noteNotSaved(course, "tried twice — " + error.localizedDescription)
+            } else {
+                await write(change, for: course, session: session, isSecondTry: true)
+            }
+        }
+    }
+
+    private static func noteNotSaved(_ course: Course, _ why: String) {
+        ActivityTrail.note(
+            .settingsCouldNotBeSaved, "could not save the folder for materials of " + course.code + " — " + why
+        )
     }
 }
 
@@ -129,7 +175,9 @@ struct MaterialsFolderView: View {
 /// cannot be opened.
 ///
 /// The system greys the Choose button too while the chooser stands in a grey
-/// folder, so nothing here has to be refused in words.
+/// folder: measured for a typed path, a folder dropped on the chooser and a
+/// link (`documentation/09-mac-app.md`). Apple does not promise it, so a
+/// folder inside the courses is refused in words as well.
 @MainActor
 final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
@@ -160,7 +208,24 @@ final class MaterialsFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
         return usualRule.panel(sender, shouldEnable: url)
     }
 
+    /// The folder that holds the one in use, or the working folder when that
+    /// is gone or grey. Left alone the system opens where its last chooser
+    /// stood, and there every folder may be grey, with Choose too.
+    func startingFolder(besideTheFolderAt path: String) -> URL {
+        let holder: URL = URL(fileURLWithPath: path).deletingLastPathComponent()
+        if panel(self, shouldEnable: holder) {
+            return holder
+        }
+        return coursesFolder.deletingLastPathComponent()
+    }
+
     func panel(_ sender: Any, validate url: URL) throws {
+        if isInside(coursesFolder, url) {
+            throw CocoaError(
+                .fileWriteNoPermission,
+                userInfo: [NSLocalizedDescriptionKey: CourseSettingsWording.materialsFolderInsideACourse]
+            )
+        }
         try usualRule.panel(sender, validate: url)
     }
 

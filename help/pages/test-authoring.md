@@ -73,5 +73,5 @@ The assistant does this work, not Plantoir. Look in the materials folder and in 
 ## If it does not work
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
-- **The assistant asks where the materials go.** The folder it used has been renamed or moved.
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}.
 - **You cannot find the test.** Ask the assistant where the test's folder is. It is in the course's materials folder, not in the course.

@@ -84,9 +84,10 @@ final class DeployFolderChoice {
     }
 
     /// The system's folder chooser, as a sheet on `window`. `rule` says what
-    /// it greys and what Choose refuses.
+    /// it greys and what Choose refuses. With no `startingFolder` it opens
+    /// where the system last stood.
     static func askWithTheSystemsChooser(
-        on window: NSWindow?, message: String?, rule: any NSOpenSavePanelDelegate
+        on window: NSWindow?, message: String?, rule: any NSOpenSavePanelDelegate, startingFolder: URL? = nil
     ) async -> String? {
         let panel: NSOpenPanel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -95,6 +96,9 @@ final class DeployFolderChoice {
         panel.prompt = "Choose"
         if let message {
             panel.message = message
+        }
+        if let startingFolder {
+            panel.directoryURL = startingFolder
         }
         panel.delegate = rule
         let response: NSApplication.ModalResponse

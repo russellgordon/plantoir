@@ -68,7 +68,7 @@ For a unit test with a marking guide, see [Write a unit test](page:test-authorin
 
 1. In the sidebar, select the course. Its settings open.
 2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there only when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}. It shows where the folder is, even before the first handout is made.
-3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like.
+3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like. Then press Choose.
 
 New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
 
@@ -118,7 +118,7 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant makes a web page or a document of another kind.** Say that you want a PDF for printing, in the house style of its handouts guide.
-- **The assistant asks where the materials go.** The folder it used has been renamed or moved. A question mark shows on it in the course's settings as well, with this line:
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}. A question mark shows on it in the course's settings as well, with this line:
 
   {{say:shared-rules#courseSettingsWording.materialsFolderGone}}
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.

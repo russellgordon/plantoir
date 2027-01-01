@@ -6162,9 +6162,12 @@ rejected:
   working folder is written from there, so both move together; that is also
   how a default not made yet (nothing recorded, not missing) differs from
   one that was made and is gone. The Mac's chooser greys `courses` and what
-  is outside the home folder, and refuses nothing in words: measured
-  2027-01-01, the system greys Choose itself while an open panel stands in a
-  folder `panel(_:shouldEnable:)` disables. Outside the home folder is grey
+  is outside the home folder. Measured 2027-01-01: the system greys Choose
+  itself while an open panel stands in a folder `panel(_:shouldEnable:)`
+  disables, reached by a typed path (Cmd+Shift+G), a folder dropped on the
+  panel or a link alike. Apple does not promise that, so `validate` still
+  refuses a folder inside `courses`. The panel starts beside the folder in
+  use, since one that opens where the last chooser stood can open all grey. Outside the home folder is grey
   because the builder that typesets (#1254) is handed the materials folder
   itself, which it reaches only inside the home folder. REJECTED: a
   `course_config.json` key - it would need a `file-formats.json` key both

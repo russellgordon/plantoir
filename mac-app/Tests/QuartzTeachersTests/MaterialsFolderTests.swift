@@ -271,6 +271,106 @@ final class MaterialsFolderTests: XCTestCase {
         }
     }
 
+    /// The greying is the system's. If it is ever got round, a folder inside
+    /// the courses is still refused, in the contract's words.
+    func testAFolderInsideTheCoursesIsRefusedAsWell() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(
+            coursesFolder: course.directoryURL.deletingLastPathComponent(), homeFolder: root
+        )
+        XCTAssertThrowsError(try rule.panel(self, validate: course.directoryURL)) { error in
+            XCTAssertEqual(error.localizedDescription, CourseSettingsWording.materialsFolderInsideACourse)
+        }
+        XCTAssertNoThrow(try rule.panel(self, validate: root))
+    }
+
+    /// Beside the folder in use; the working folder when that place is gone,
+    /// inside the courses or outside the home folder.
+    func testTheChooserStartsBesideTheFolderInUse() throws {
+        let home: URL = try makeFolder("teacher")
+        let workingFolder: URL = try makeFolder("teacher/Teaching")
+        let documents: URL = try makeFolder("teacher/Documents")
+        let media: URL = try makeFolder("teacher/Teaching/courses/ICS3U/Media")
+        let server: URL = try makeFolder("server")
+        let rule: MaterialsFolderChooserRule = MaterialsFolderChooserRule(
+            coursesFolder: workingFolder.appendingPathComponent("courses"), homeFolder: home
+        )
+        let expected: [(folder: String, start: URL)] = [
+            (workingFolder.path + "/ICS3U Materials", workingFolder),
+            (documents.path + "/ICS3U Handouts", documents),
+            (documents.path + "/gone/ICS3U Handouts", workingFolder),
+            (media.path + "/Handouts", workingFolder),
+            (server.path + "/Handouts", workingFolder),
+        ]
+        for (folder, start) in expected {
+            XCTAssertEqual(rule.startingFolder(besideTheFolderAt: folder).path, start.path, folder)
+        }
+    }
+
+    // MARK: - A change that is not made
+
+    /// Tried once more; the alert only when that fails too.
+    func testAFailureIsTriedOnceMore() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        for (failures, isSaid) in [(1, false), (2, true)] {
+            let session: CourseSettingsSession = CourseSettingsSession()
+            var tries: Int = 0
+            await MaterialsFolderView.write(
+                {
+                    tries += 1
+                    if tries <= failures {
+                        throw JournaledStepError.couldNotRecordTheStep
+                    }
+                },
+                for: course, session: session
+            )
+            XCTAssertEqual(tries, 2)
+            XCTAssertEqual(session.couldNotBeSaved, isSaid, "\(failures) failures")
+        }
+    }
+
+    /// Another change holds the list: its own sentence, once, and never the
+    /// alert about free space. The sentence goes with the next change made.
+    func testARefusalForAnotherChangeHasItsOwnWords() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        var tries: Int = 0
+        await MaterialsFolderView.write(
+            {
+                tries += 1
+                throw JournaledStepError.anotherChangeIsUnderWay
+            },
+            for: course, session: session
+        )
+        XCTAssertEqual(tries, 1)
+        XCTAssertFalse(session.couldNotBeSaved)
+        XCTAssertEqual(
+            session.saveProblem,
+            RefusedForAnotherChange.said(
+                RefusedForAnotherChange.saveCourseSettings(course: "ICS3U", listIsBusy: false)
+            )
+        )
+        XCTAssertFalse(session.canTryAgain, "nothing of this row waits to be written")
+        await MaterialsFolderView.write({}, for: course, session: session)
+        XCTAssertNil(session.saveProblem)
+    }
+
+    /// Stopped part way: offered to be put back.
+    func testAChangeStoppedPartWayIsOfferedBack() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        await MaterialsFolderView.write(
+            {
+                throw JournaledStepError.couldNotFinish(seq: 4, fileName: "handouts.json")
+            },
+            for: course, session: session
+        )
+        XCTAssertEqual(
+            session.putBackOffer, SettingPutBackOffer(seq: 4, setting: "course settings", valueBefore: nil)
+        )
+        XCTAssertFalse(session.couldNotBeSaved)
+    }
+
     // MARK: - On screen
 
     /// Choose… asks nothing more: the folder picked is remembered, and no
@@ -365,6 +465,48 @@ final class MaterialsFolderTests: XCTestCase {
         try await wait("the course read again shows", until: {
             return trailNames(in: host) == ["Folder location: " + second.path]
         })
+    }
+
+    /// A course with an edit not saved stays the same object after an Undo:
+    /// the row is told by the window's model.
+    func testTheRowFollowsAnUndoThatKeepsTheCourse() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let workspace: WorkspaceModel = WorkspaceModel()
+        let view: some View = PageView(
+            page: Page(course), session: CourseSettingsSession(), choice: DeployFolderChoice()
+        ).environment(workspace)
+        let host: TableHost = TableHost(view, size: NSSize(width: 900, height: 400))
+        defer { host.close() }
+        host.window.title = "materials-\(UUID().uuidString)"
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        try await wait("the default shows", until: { return !trailNames(in: host).isEmpty })
+        try writeAsAnAssistant(root.path + "/before", for: course)
+        workspace.undoResultsShown += 1
+        try await wait("the Undo's result shows", until: {
+            return trailNames(in: host) == ["Folder location: " + root.path + "/before"]
+        })
+    }
+
+    /// Nothing can be chosen while the working folder's drive is away, or
+    /// while something else changes the whole course.
+    func testChooseIsGreyWhileNothingCanBeWritten() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        for isAway in [false, true] {
+            let view: some View = Form {
+                MaterialsFolderView(course: course, session: CourseSettingsSession(), folderIsAway: isAway)
+            }.formStyle(.grouped)
+            let host: TableHost = TableHost(view, size: NSSize(width: 900, height: 400))
+            defer { host.close() }
+            host.window.title = "materials-\(UUID().uuidString)"
+            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+            var button: AccessibilityTree.Element? = nil
+            try await wait("the button is drawn", until: {
+                button = AccessibilityTree(ofWindowTitled: host.window.title)
+                    .element(identifiedAs: "materialsFolderChooseButton")
+                return button != nil
+            })
+            XCTAssertEqual(button?.enabled, isAway ? "0" : "1", "away: \(isAway)")
+        }
     }
 
     /// The row is in the form exactly when the Planning tab is there.

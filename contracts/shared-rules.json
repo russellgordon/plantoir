@@ -28217,7 +28217,7 @@
     "materialsFolderCaption": "Where an assistant puts the materials you ask it to make for this course, such as handouts and vocabulary sets.",
     "materialsFolderGone": "Select a new folder for this course’s materials.",
     "materialsFolderInsideACourse": "Choose a folder outside your courses. A file kept inside a course can reach the class website.",
-    "materialsFolderWhen": "#1257: the row at the end of Printing. app-rules.json → configurationRules.materialsFolderRow says when each is shown. materialsFolderInsideACourse is for Windows only, whose chooser cannot grey a folder: it is said when a folder inside courses is picked, and the chooser stays open. A Mac greys the folder, and its Choose button too, so it says nothing.",
+    "materialsFolderWhen": "#1257: the row at the end of Printing. app-rules.json → configurationRules.materialsFolderRow says when each is shown. materialsFolderInsideACourse is said by the folder chooser, which stays open: on Windows whenever a folder inside courses is picked, because its chooser cannot grey one. A Mac greys the folder, and its Choose button too, and says it only if that greying is ever got round.",
     "sectionSettingsHeader": "Section Settings",
     "settingsForLabel": "Settings for",
     "myProgressHeader": "My progress",
