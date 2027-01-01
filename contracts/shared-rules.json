@@ -52415,11 +52415,11 @@
     "note": "GitHub #1233 (rulings 294 and 296, page thirty-eight). Plantoir opens the pages of a DEPLOYED class website that hold something that runs, out of the teacher's sight, and says which of them do not work. Built on a measurement (296.8): 1,535 checks of healthy pages, none called broken. That is the bar: a check that is wrong once teaches a teacher to ignore it, so whatever is not certain is `unknown`, never `broken`.",
     "appliesOn": ["mac", "windows"],
     "when": {
-      "byItself": "After a deploy that put the website on Netlify or Cloudflare Pages, as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
-      "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify or Cloudflare Pages (no fragment for either), while its deploy is running, or while a check of it is running.",
+      "byItself": "After a deploy that put the website on Netlify, Cloudflare Pages or GitHub Pages (318.5), as soon as the section has been given back (296.1). The deploy is finished first and never waits. A section whose newest published-pages fragment (file-formats.json -> publishedPagesRecord) is newer than the one its last check names is checked when Plantoir next opens the working folder or comes to the front: a scheduled deploy that ran with Plantoir closed. One section at a time, and each deploy once for as long as Plantoir is open: a check that was cancelled or could not reach the website does not begin again by itself. A section with no .website-check.json is not checked for that reason (`owed.cases`): the first time Plantoir looks at it, one is written with that deploy, no checkedAt and no rows, so its next deploy counts.",
+      "byCommand": "Section > Check Website, last in the group of deploy commands (subjectMenus.layout). No ellipsis: it asks for nothing more. Greyed, never refused, while the section has no website on Netlify, Cloudflare Pages or GitHub Pages (no fragment for any of them), while its deploy is running, or while a check of it is running.",
       "stops": "Cancel stops only the check. A new deploy of the section stops it, and so does quitting. A check that was stopped writes nothing: the Problems tab keeps what the last whole check found.",
       "owed": {
-        "howToRunACase": "`newestDeploy` is the name of the section's newest fragment for netlify or cloudflare_pages, without .json (null: none); `lastChecked` the `deploy` of its .website-check.json (null: no such file).",
+        "howToRunACase": "`newestDeploy` is the name of the section's newest fragment for netlify, cloudflare_pages or github_pages, without .json (null: none); `lastChecked` the `deploy` of its .website-check.json (null: no such file).",
         "cases": [
           {"name": "checked since the last deploy", "newestDeploy": "20261228T140000Z-netlify", "lastChecked": "20261228T140000Z-netlify", "owed": false},
           {
@@ -52440,7 +52440,7 @@
       }
     },
     "website": {
-      "rule": "The destination of the newest fragment. Its address: the teacher's own domain for that destination (customDomainReading); else, for Netlify, `ssl_url` or `url` of .netlify_sites/section<N>.json; for Cloudflare Pages, `subdomain` of .cloudflare_sites/section<N>.json. Always https. No address is no website to check.",
+      "rule": "The destination of the newest fragment. Its address: the teacher's own domain for that destination (customDomainReading); else, for Netlify, `ssl_url` or `url` of .netlify_sites/section<N>.json; for Cloudflare Pages, `subdomain` of .cloudflare_sites/section<N>.json; for GitHub Pages, `address` of .github_sites/section<N>.json, which has the repository after a slash and takes no domain of the teacher's own. Always https. No address is no website to check.",
       "cases": [
         {
           "name": "Netlify",
@@ -52463,6 +52463,7 @@
           "record": {"name": "ics3u-s1", "subdomain": "ics3u-s1.pages.dev"},
           "address": "https://ics3u-s1.pages.dev/"
         },
+        {"name": "GitHub Pages: the website is a folder of its host", "destination": "github_pages", "ownDomain": "", "record": {"name": "ics3u-s1-2026-quillfeather", "owner": "quill", "id": 1, "address": "quill.github.io/ics3u-s1-2026-quillfeather"}, "address": "https://quill.github.io/ics3u-s1-2026-quillfeather/"},
         {
           "name": "the teacher's own domain",
           "destination": "cloudflare_pages",
@@ -52497,13 +52498,24 @@
       "drawingClockMilliseconds": 16,
       "secondsBeforeAskingForFiles": 5,
       "secondsBetweenAsksForTheNewVersion": 3,
+      "secondsGitHubMayShowTheOldVersion": 600,
       "secondsAPageGivesUpAfter": 50,
       "secondsAPageGivesUpAfterWhy": "The site's own page says a sketch or a simulation could not be opened after 60 s, which on a slow line is not the website's fault. Said within 50 s of the press it is a refusal; later it is only time running out.",
       "triesBeforeAProblem": 2,
       "triesWhy": "A page with something broken is opened a second time, after the others and with nothing kept from the first, and only what is broken BOTH times is a problem: a new upload can be slow to arrive (page thirty-eight: Plantoir tries it again before it says anything)."
     },
     "newVersion": {
-      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's.",
+      "rule": "After a deploy the host may go on serving the version before it for a while. So for a check that a deploy began, a page is judged only once the website serves the version just deployed, on the second try as well: the page is asked for as plain text, with nothing kept, and its <article>, without the href values, must be the built page's. The built page is what the deploy sent; Plantoir lower-cases its links for Netlify (netlifyPageAddresses), which is why they are left out. Asked again every limits.secondsBetweenAsksForTheNewVersion, for limits.secondsForAPage from the start of the check and not for each page; after that a page is asked for once. One still not the new version is a page that could not be checked, never one with a problem. A check from the menu, or of an earlier scheduled deploy, does not ask: the built page may be a later preview's. But GitHub may show the old version of a page for up to limits.secondsGitHubMayShowTheOldVersion (318.5), so every check that begins within that time of a deploy to GitHub Pages asks, whatever began it (`asks.cases`): a page whose build has changed since then could not be checked either, and is never called broken.",
+      "asks": {
+        "howToRunACase": "`why` is what began the check, `deploy` the name of the section's newest fragment, `now` the time the check begins; the time in the name is when that deploy had finished, in UTC.",
+        "cases": [
+          {"name": "a deploy began it, whatever the service", "why": "deploy", "deploy": "20261228T140000Z-netlify", "now": "20261228T150000Z", "asks": true},
+          {"name": "the menu, three minutes after a deploy to GitHub Pages", "why": "command", "deploy": "20261228T140000Z-github_pages", "now": "20261228T140300Z", "asks": true},
+          {"name": "a scheduled deploy to GitHub Pages that has just finished", "why": "owed", "deploy": "20261228T140000Z-github_pages", "now": "20261228T140959Z", "asks": true},
+          {"name": "the menu, ten minutes after a deploy to GitHub Pages", "why": "command", "deploy": "20261228T140000Z-github_pages", "now": "20261228T141000Z", "asks": false},
+          {"name": "the menu, three minutes after a deploy to Cloudflare Pages", "why": "command", "deploy": "20261228T140000Z-cloudflare_pages", "now": "20261228T140300Z", "asks": false}
+        ]
+      },
       "cases": [
         {
           "name": "the new version",
