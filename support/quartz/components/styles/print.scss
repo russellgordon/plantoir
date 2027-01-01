@@ -497,9 +497,10 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
   // The words in a diagram's boxes are paragraphs too, and a box was made for
   // them as the page on screen sets them: in the handout's smaller, narrower
   // type they stood left of its middle (#1252). They keep the type they were
-  // measured in.
+  // measured in, and base.scss's line height, which `font` would take away.
   code.mermaid :is(p, li) {
     font: inherit;
+    line-height: 1.6rem;
   }
 
   // Maths in black, as the LaTeX handouts set it; the site draws it in its

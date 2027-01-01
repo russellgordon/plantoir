@@ -5268,6 +5268,10 @@ browsers, on the deployed sites (#597)").
 
 **The rows** are `rendered_rows.json` → `rows`, each with the words it passes
 on: mermaid (drawn, and drawn again after the site's own dark-mode button),
+diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
+whole and leaves its buttons off), handout diagram (#1252: on a printable page a
+diagram's words stand in the middle of their boxes and can be read, from a light
+page and a dark one),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a
 line typed live where the host isolates the page), swift, quiz (the contract's words),
 quiz drawings (#511: every kind of drawing in a question, a choice and an

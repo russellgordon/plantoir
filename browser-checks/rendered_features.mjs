@@ -608,6 +608,10 @@ ROW_CHECKS.mermaid = async ({ page }) => {
 ROW_CHECKS["diagram paper"] = async ({ page }) => {
   const rule = CONTRACT.printablePages.everyOtherPage
   if (!(await waitInPage(page, () => document.querySelectorAll("article pre > code.mermaid > svg g.node").length > 0, 30000))) return { fail: "no diagram drawn on the page, so the row would prove nothing" }
+  // Enlarged, so that the window it is enlarged in is there to be left off.
+  await page.locator("article pre:has(> code.mermaid)").first().hover()
+  await page.locator("article pre > .expand-button").first().click({ timeout: 10000 })
+  if (!(await waitInPage(page, () => document.querySelector("#mermaid-container.active") !== null, 5000))) return { fail: "the diagram was not enlarged, so the row would prove nothing" }
   let seen
   try {
     await page.emulateMedia({ media: "print" })
@@ -634,7 +638,7 @@ ROW_CHECKS["diagram paper"] = async ({ page }) => {
         const left = column.getBoundingClientRect().left
         // The column each box of the drawing starts and ends in.
         const columns = new Set()
-        for (const box of pre.querySelectorAll("svg g.node")) {
+        for (const box of pre.querySelectorAll("code.mermaid svg g.node")) {
           const place = box.getBoundingClientRect()
           columns.add(Math.floor((place.left - left) / wide)).add(Math.floor((place.right - left) / wide))
         }
@@ -647,6 +651,7 @@ ROW_CHECKS["diagram paper"] = async ({ page }) => {
   } finally {
     await page.emulateMedia({ media: null })
   }
+  await page.keyboard.press("Escape")
   const problems = []
   if (seen.missing.length > 0) problems.push(`the page has none of ${seen.missing.join(", ")}, so the row would prove nothing`)
   if (seen.shown.length > 0) problems.push(`a button for the screen is on paper: ${seen.shown.join(", ")}`)
@@ -2192,7 +2197,7 @@ ROW_CHECKS.pdf = async ({ page, context }) => {
 }
 
 // How the words of a document's diagrams stand in their boxes: those more than
-// OFF_MIDDLE px nearer one side than the other (#1252), and the least contrast
+// OFF_MIDDLE px nearer one side than the other, or the top than the foot (#1252), and the least contrast
 // of a word with its box. A box Mermaid made for its words has them in its
 // middle, whatever face they are in. Source, for a page to run.
 const OFF_MIDDLE = 2
@@ -2216,6 +2221,11 @@ const DIAGRAM_WORDS = `((doc) => {
     const set = range.getBoundingClientRect()
     const off = Math.abs(set.left - box.left - (box.right - set.right))
     if (off > ${OFF_MIDDLE}) offMiddle.push(label.textContent + " by " + Math.round(off) + " px")
+    // And from top to bottom: several lines set closer than they were measured
+    // stand high. One line's share of that is under OFF_MIDDLE, five lines' is not.
+    const lines = label.getBoundingClientRect()
+    const high = Math.abs(lines.top - box.top - (box.bottom - lines.bottom))
+    if (high > ${OFF_MIDDLE}) offMiddle.push(label.textContent + " by " + Math.round(high) + " px from top to bottom")
     const [one, other] = [lightness(view.getComputedStyle(label).color), lightness(view.getComputedStyle(shape).fill)]
     contrast = Math.min(contrast, (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05))
   }
