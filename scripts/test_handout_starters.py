@@ -273,8 +273,11 @@ class TheContractNamesWhatShips(unittest.TestCase):
         for name in ("squaredtint", "firsttint", "constanttint"):
             reserved.append(re.search(r"`" + name + r"`,\s+`(#[0-9A-F]{6})`", handouts).group(1))
         for path in sorted(SKILLS.glob("*/SKILL.md")):
+            guide = path.read_text(encoding="utf-8")
+            # The two paler blues of the 2026-12-28 comment, written the way a diagram writes them.
+            self.assertNotRegex(guide, r"\b(?:207,\s*224,\s*251|232,\s*240,\s*252)\b", path.parent.name)
             # A colour in backticks, or one that fills a term; a front matter value is neither.
-            for colour in re.findall(r"(?:`|\\colorbox\{)(#[0-9A-Fa-f]{6})\b", path.read_text(encoding="utf-8")):
+            for colour in re.findall(r"(?:`|\\colorbox\{)(#[0-9A-Fa-f]{6})\b", guide):
                 self.assertIn(colour.upper(), reserved, path.parent.name + " names a colour that is not one of the three")
 
     def test_every_axis_shown_has_an_arrowhead_at_both_ends(self):

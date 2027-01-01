@@ -1388,7 +1388,8 @@ the only thing that says so.
   squared term and its part of a drawing on a page of the class website too:
   on the plain page, inside an answer box, and in light and dark appearance.
   Never give a page a lighter blue of its own. The orange and the green are
-  the same on a page as well.
+  the same on a page as well. On a page the letters on a tint stay dark in
+  both appearances: `\color{black}` in maths, `text=black!80` in a diagram.
 - **A tint must still show inside an answer box.** Any other tint, chosen for
   paper, is not automatically right for a page. Before you settle one for a
   page, check it against every background it will sit on: the plain page, and
