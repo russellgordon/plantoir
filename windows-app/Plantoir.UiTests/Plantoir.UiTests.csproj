@@ -48,6 +48,13 @@
     <ProjectReference Include="..\Plantoir.Core\Plantoir.Core.csproj" />
   </ItemGroup>
 
+  <!-- The app recordings tool (#1138): how it is built, shared with Plantoir.Tests, and the small
+       app it is tried on, which the test builds with the C# compiler in Windows. -->
+  <ItemGroup>
+    <Compile Include="..\Plantoir.Tests\OneWindowTool.cs" Link="OneWindowTool.cs" />
+    <Compile Remove="Subjects\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\contracts\*.json" CopyToOutputDirectory="PreserveNewest" Link="contracts\%(Filename)%(Extension)" />
   </ItemGroup>

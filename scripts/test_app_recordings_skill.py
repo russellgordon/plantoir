@@ -16,7 +16,10 @@ running, for a course page.
 - frames writes the last frame whole, for the look at the corners;
 - no tool opts out of Swift's data-race check or waits on a semaphore;
 - on a Mac with swiftc, each tool compiles in Swift 6 mode with no warning.
-  Nothing is run: a tool that draws, clicks or records would take the screen.
+  Nothing is run: a tool that draws, clicks or records would take the screen;
+- the Windows tools (#1138, tools-windows/) can ask Windows for a window and
+  for nothing else, press only in that window, and know nothing of sound.
+  Plantoir.Tests' OneWindowToolTests compiles them, on Windows.
 
 Stdlib only. The compile case skips, saying so, away from a Mac.
 """
@@ -127,6 +130,61 @@ class TheAppRecordingsSkill(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, tool + ":\n" + output)
                 self.assertNotIn("warning:", output, tool)
                 self.assertTrue(program.exists(), tool)
+
+
+WINDOWS_TOOLS = SKILLS / "plantoir-app-recordings" / "tools-windows"
+
+
+class TheWindowsTools(unittest.TestCase):
+    """No tool can take a picture of anything but one window named by its
+    handle, and no click lands on anything but that window."""
+
+    def setUp(self):
+        self.window = (WINDOWS_TOOLS / "window.cs").read_text(encoding="utf-8")
+        self.pointer = (WINDOWS_TOOLS / "pointer.cs").read_text(encoding="utf-8")
+
+    def test_there_are_two_and_no_other(self):
+        names = []
+        for path in WINDOWS_TOOLS.iterdir():
+            names.append(path.name)
+        self.assertEqual(["pointer.cs", "window.cs"], sorted(names))
+
+    def test_neither_can_take_the_screen_or_ask_for_a_picker(self):
+        for name, source in (("window.cs", self.window), ("pointer.cs", self.pointer)):
+            for banned in ("CreateForMonitor", "TryCreateFromDisplayId", "CopyFromScreen", "BitBlt", "PrintWindow",
+                           "GetDesktopWindow", "GetDC(", "GetWindowDC", "GraphicsCapturePicker", "RequestAccessAsync",
+                           "Windows.Forms", "mouse_event", "SetCursorPos",
+                           # Popups of ANOTHER app that lie over the window would come into the picture with it.
+                           "IncludeSecondaryWindows"):
+                self.assertNotIn(banned, source, name)
+
+    def test_neither_knows_of_sound(self):
+        for name, source in (("window.cs", self.window), ("pointer.cs", self.pointer)):
+            for banned in ("MediaCapture", "AudioGraph", "AudioStreamDescriptor", "SystemSounds", "Beep", "waveIn",
+                           "waveOut", "SoundPlayer", "MediaPlayer", "MessageBox"):
+                self.assertNotIn(banned, source, name)
+        self.assertIn("profile.Audio = null;", self.window)
+
+    def test_the_one_way_to_a_picture_asks_the_rule_first(self):
+        self.assertEqual(1, self.window.count("items.CreateForWindow(window, ref kind)"))
+        self.assertEqual(2, self.window.count("CreateForWindow"))  # its declaration and that one use
+        body = self.window.split("private static GraphicsCaptureItem ItemFor(IntPtr window)")[1]
+        self.assertRegex(body, r"^\s*\{\s*OneWindow\.MustBe\(window\);")
+
+    def test_a_press_is_made_in_one_place_after_asking_twice(self):
+        self.assertEqual(1, self.pointer.count("SendInput(1,"))
+        body = self.pointer.split("public static int Click(")[1].split("Console.WriteLine(\"clicked\")")[0]
+        self.assertEqual(1, self.pointer.count("Send(target, Down)"))
+        self.assertEqual(2, body.count("MustBeAt(window, target);"))
+        self.assertLess(body.rindex("MustBeAt(window, target);"), body.index("Send(target, Down)"))
+        self.assertLess(body.index("GlideTo(target);"), body.rindex("MustBeAt(window, target);"))
+
+    def test_the_compiler_in_windows_can_read_them(self):
+        # It knows C# 5: these three are the slips a newer compiler would let by.
+        for name, source in (("window.cs", self.window), ("pointer.cs", self.pointer)):
+            code = re.sub(r"//[^\n]*", "", source)
+            self.assertNotRegex(code, r'\$"|\?\.[A-Za-z]', name)
+            self.assertNotRegex(code, r"=> |\bnameof\(|\bout var\b", name)
 
 
 if __name__ == "__main__":
