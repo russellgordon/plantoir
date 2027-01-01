@@ -39,6 +39,46 @@ final class PreferencesSeamTripwireTests: XCTestCase {
         "Models/WorkspaceModel.swift | UserDefaults(suiteName:": 1,
     ]
 
+    /// What a test file may not name (#1270). The unit suite's host is the
+    /// app under its own identifier, so for a test the standard store IS the
+    /// settings of the Plantoir installed on the computer running the suite.
+    /// `PlantoirDefaults.shared` is that same store by another name.
+    static let testStoreLookups: [String] = storeLookups + [
+        "PlantoirDefaults.shared",
+        "suite(name: \"",
+    ]
+
+    /// Where a test may, by file and needle. None of them writes to the
+    /// app's own store.
+    static let testAllowances: [String: Int] = [
+        // The one place a test store is made, opened and removed.
+        "QuartzTeachersTests/TestDefaults.swift | UserDefaults(suiteName:": 2,
+        // Which object the app's store is: compared, never read or written.
+        "QuartzTeachersTests/SuiteStaysOutOfRealFoldersTests.swift | UserDefaults.standard": 1,
+        "QuartzTeachersTests/SuiteStaysOutOfRealFoldersTests.swift | PlantoirDefaults.shared": 1,
+        "QuartzTeachersTests/PreferenceStoreTests.swift | PlantoirDefaults.shared": 1,
+        // Compared twice and once, and read once each to show that a write
+        // made to another store never reached this one.
+        "QuartzTeachersTests/PreferenceStoreTests.swift | UserDefaults.standard": 2,
+        "QuartzTeachersTests/StateDirectoryTests.swift | UserDefaults.standard": 3,
+        "QuartzTeachersTests/UndoOpKindsTests.swift | UserDefaults.standard": 1,
+        // The app's own refusals to touch its store under the suite: handed
+        // the store to refuse it, and read before and after.
+        "QuartzTeachersTests/RecentWorkingFoldersTests.swift | PlantoirDefaults.shared": 1,
+        "QuartzTeachersTests/ReopeningTheLastWorkingFolderTests.swift | UserDefaults.standard": 4,
+        "QuartzTeachersTests/WindowFolderMemoryTests.swift | UserDefaults.standard": 2,
+        "QuartzTeachersTests/WorkspaceInitializationTests.swift | UserDefaults.standard": 2,
+        // Stores named by a path under `/private/tmp`, which are the subject
+        // of these tests, each removed by the test itself.
+        "QuartzTeachersTests/PreferenceStoreTests.swift | UserDefaults(suiteName:": 2,
+        "QuartzTeachersTests/AppKitBookkeepingGuardTests.swift | UserDefaults(suiteName:": 1,
+        "QuartzTeachersTests/RealWriteRecorderTests.swift | UserDefaults(suiteName:": 4,
+        "QuartzTeachersTests/RealWriteRecorderTests.swift | CFPreferences": 2,
+        // Whether the Mac is in dark mode, read by the UI tests' own runner,
+        // whose standard store is not Plantoir's.
+        "QuartzTeachersUITests/MarketingScreenshotTests.swift | UserDefaults.standard": 1,
+    ]
+
     // MARK: - The product opens stores only through the seam
 
     func testOnlyTheSeamPicksAPreferencesStore() throws {
@@ -72,6 +112,42 @@ final class PreferencesSeamTripwireTests: XCTestCase {
             "Only PlantoirDefaults may pick a preferences store. Use PlantoirDefaults.shared — the standard store in the app, a file in the state folder under --state-dir."
         )
         RealHomeTripwireTests.assertCounts(found, match: PreferencesSeamTripwireTests.allowances, side: "allowances")
+    }
+
+    // MARK: - The tests use stores of their own
+
+    /// Two tests once wrote to the standard store, and one of them removed a
+    /// setting there: the developer's own open groups in the assistant folded
+    /// shut after every run of the suite (#1270).
+    func testNoTestUsesTheSettingsOfTheInstalledPlantoir() throws {
+        let testsFolder: URL = RealHomeTripwireTests.testsFolderURL()
+        let testFiles: [URL] = ActivityTrailWiringTests.swiftFiles(under: testsFolder)
+        XCTAssertGreaterThan(testFiles.count, 50, "The scan found no test source at \(testsFolder.path), so it checked nothing.")
+        var found: [String: Int] = [:]
+        var unexpected: [String] = []
+        for fileURL in testFiles {
+            let relativePath: String = RealHomeTripwireTests.path(of: fileURL, under: testsFolder)
+            // This file spells every lookup as the text it looks for, so it
+            // is the one test file the scan cannot read.
+            if relativePath == "QuartzTeachersTests/PreferencesSeamTripwireTests.swift" {
+                continue
+            }
+            let hits: [RealHomeTripwireTests.Hit] = try RealHomeTripwireTests.hits(
+                of: PreferencesSeamTripwireTests.testStoreLookups, in: fileURL
+            )
+            for hit in hits {
+                let key: String = relativePath + " | " + hit.lookup
+                found[key, default: 0] += 1
+                if PreferencesSeamTripwireTests.testAllowances[key] == nil {
+                    unexpected.append("\(relativePath):\(hit.lineNumber) names a preferences store with `\(hit.lookup)`")
+                }
+            }
+        }
+        XCTAssertEqual(
+            unexpected, [],
+            "A test may not use the settings of the Plantoir installed on this computer, nor name a store of its own by hand. Use TestDefaults: make(), makeStore() or makeStoreName()."
+        )
+        RealHomeTripwireTests.assertCounts(found, match: PreferencesSeamTripwireTests.testAllowances, side: "testAllowances")
     }
 
     // MARK: - The AppStorage reader reads what Swift would compile

@@ -1123,8 +1123,9 @@ final class CoverageTabTests: XCTestCase {
         XCTAssertFalse(trail().contains("not a page of the preview"), "the click's own line, not the preview's")
 
         // A reference course asks for its note first, carrying the page.
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = PlantoirDefaults.shared }
+        defer { LockedPagesNote.defaults = notesBefore }
         let referenceLog: OpenLog = OpenLog()
         let reference: WorkspaceModel = self.workspace(log: referenceLog)
         made.course.configuration.keptForReference = true

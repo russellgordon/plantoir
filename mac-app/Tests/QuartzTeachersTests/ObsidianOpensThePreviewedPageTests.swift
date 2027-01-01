@@ -265,8 +265,9 @@ final class ObsidianOpensThePreviewedPageTests: XCTestCase {
     /// The locked-pages note of a reference course carries the page, and it
     /// is the page that opens once the note is answered.
     func testTheLockedPagesNoteCarriesThePage() throws {
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = PlantoirDefaults.shared }
+        defer { LockedPagesNote.defaults = notesBefore }
         let made: Driven = try drive(address: "Unit-1/Lesson-3")
         made.course.configuration.keptForReference = true
         let opened: Bool = made.workspace.openInObsidian(course: made.course, sectionNumber: 1, atThePreviewedPage: true) { _ in }
@@ -402,8 +403,9 @@ final class ObsidianOpensThePreviewedPageTests: XCTestCase {
     /// A course kept for reference asks for the locked-pages note first, as
     /// the button does.
     func testTheAssistantsPressOnAReferenceCourseAsksForTheNoteFirst() async throws {
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = PlantoirDefaults.shared }
+        defer { LockedPagesNote.defaults = notesBefore }
         let made: Driven = try drive(address: "Unit-1/Lesson-3")
         made.course.configuration.keptForReference = true
         let press: OpenInObsidianPress = await made.workspace.openInObsidianAndWait(
