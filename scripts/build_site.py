@@ -12806,6 +12806,15 @@ def build_section_site(
 
     quartz_src = toolchain_paths.QUARTZ_DIR
 
+    # A build for deploying stops this section's preview HERE, before the
+    # first write into the workspace they share. The preview's server watches
+    # these files and rebuilds on every change, so left serving it built over
+    # and over from half-written ones, and could end by itself part way (half
+    # of base.scss, on a PC, 2027-01-01). After the checks above, so a build
+    # that refuses to start leaves the preview alone.
+    if build_only:
+        stop_preview_serving(output_dir)
+
     # Fresh/full rebuild path
     if full_rebuild or not output_dir.exists():
         if output_dir.exists():
@@ -13562,6 +13571,9 @@ def build_section_site(
         # it is there), so it identifies exactly one preview and cannot collide
         # with another. The trailing separator matters: without it `section1`
         # would also match `section10`.
+        #
+        # The preview that was serving when this build began was stopped
+        # before the first write, above. This is for one started since.
         stop_preview_serving(output_dir)
 
         # Static build ONLY (single build)
