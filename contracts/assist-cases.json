@@ -4107,7 +4107,7 @@
         "note" : "A made-up guide and the parts it is cut into: a `## ` line inside a code block is no place to cut, and a section of exactly `partCharacters` fits.",
         "partCharacters" : 50,
         "parts" : [
-          "---\nname: x\n---\n\nIntro.\n\n",
+          "---\nname: x\n---\n\n",
           "## One\n\nWords.\n\n```markdown\n## Not a heading\n```\n\n",
           "## Two\n\nMore words.\n"
         ]
