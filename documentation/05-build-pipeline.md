@@ -4832,7 +4832,8 @@ every case, and `scripts/check_geogebra_rules_against_the_site.py modelFences
    reader for them, and two of those readers start a `blob:` worker a
    published site's policy refuses.
 3. **The manifest**, `quartz/plantoir-models/manifest.json`: for each model
-   its file's address on the site, its size in words, its description, colour,
+   its file's address on the site, its size in words, its description (the
+   file's name without its ending when there is no title either; ruling 349.8), colour,
    height, view, picture and download line. `plantoirModels.ts` puts the
    figure in (06, section X). The site publishes each model once, by its own
    emitter (`siteFiles.declareRule`); one no page shows is not carried.
@@ -4892,7 +4893,9 @@ contract is `contracts/shared-rules.json` → `circuitFences`.
    picture that cannot be used is a problem too, and the circuit still shows.
    What an assistant is told (`circuitsNotReady`) says first what students see,
    then each fault as a paragraph of its own
-   (`siteHealth.detailUnderItsSentence`; ruling 340).
+   (`siteHealth.detailUnderItsSentence`; ruling 340). When every fault is about
+   a picture (`circuitStillShows`), the first part is left out: students have
+   those circuits, so it would be untrue (ruling 349.4).
 5. **Nothing here stops a build** and nothing is downloaded.
 
 **The simulator** is made by `scripts/circuit_engine.py` from CircuitJS1's

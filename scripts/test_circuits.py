@@ -188,6 +188,39 @@ class WordTests(unittest.TestCase):
         site_health.announce([made], printer=said.append)
         self.assertEqual(said[2:5], ["   " + paragraph for paragraph in paragraphs])
 
+    def test_when_every_fault_is_about_a_picture_nothing_is_said_of_the_blocks_lines(self):
+        """Ruling 349.4 (page forty-nine, 4a): students have those circuits.
+        One circuit that cannot be shown brings the sentence back, even when
+        it is past the last one named."""
+        table = {entry["name"]: entry for entry in contracts.section("shared-rules", "siteHealth", "checks")}
+        untrue = "Until a circuit can be shown, students see its block’s lines as you wrote them."
+
+        def detail(reasons, **named):
+            problems = []
+            for at, reason in enumerate(reasons, start=1):
+                problems.append({"page": "Unit 2/Capacitors", "block": at, "line": at, "reason": reason,
+                                 "file": "RC charging.png"})
+            return site_health.circuit_finding({"circuit_problems": problems}, "SNC2D", 1, table, **named).detail
+
+        for reasons in (["pictureNotFound"], ["notAPicture"], ["pictureNotFound", "notAPicture"],
+                        ["pictureNotFound"] * 11):
+            with self.subTest(reasons):
+                self.assertNotIn(untrue, detail(reasons))
+                self.assertTrue(detail(reasons).startswith("“Unit 2/Capacitors”, circuit 1, line 1: "))
+        for reasons in (["fileNotFound"], ["pictureNotFound", "fileNotFound"],
+                        ["pictureNotFound"] * 11 + ["fileNotFound"]):
+            with self.subTest(reasons):
+                self.assertTrue(detail(reasons).startswith(untrue + "\n\n"))
+        self.assertTrue(detail(["pictureNotFound", "fileNotFound"], most=1).startswith(untrue + "\n\n"))
+
+    def test_the_faults_that_leave_the_circuit_are_the_ones_that_say_so(self):
+        still_shows = set()
+        for reason, about in rules("words", "problems", "reasons").items():
+            if "The circuit shows without it." in about.get("cause", ""):
+                still_shows.add(reason)
+        table = {entry["name"]: entry for entry in contracts.section("shared-rules", "siteHealth", "checks")}
+        self.assertEqual(set(table["circuitsNotReady"]["circuitStillShows"]), still_shows)
+
     def test_the_three_phrases_he_kept(self):
         """Ruling 340, 3a: no change."""
         site = rules("words", "site")

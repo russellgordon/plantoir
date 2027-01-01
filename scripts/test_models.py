@@ -267,11 +267,26 @@ class PassTests(InAFolder):
             "download": True, "model": "Media/cube.stl", "picture": "Media/cube.png", "size": "about 0.5 MB"})
         self.assertEqual(len(said), 1)
 
-    def test_without_a_word_from_the_teacher_the_name_of_the_file_stands(self):
-        self.prepare("![[cube.stl]]\n")
-        entry = list(self.manifest()["pages"]["Unit 1/Lesson.md"].values())[0]
-        self.assertEqual((entry["title"], entry["alt"], entry["download"], entry["picture"]),
-                         (None, "cube.stl", False, None))
+    def test_without_a_word_from_the_teacher_the_name_of_the_file_stands_without_its_ending(self):
+        """Ruling 349.8 (page forty-nine, 8a). The website and paper both
+        print `alt`; the address keeps the whole name."""
+        self.put("Media/Not_Connected.stl", model_samples.binary_stl())
+        self.put("Media/robot.glb", model_samples.glb())
+        for typed, shown, model in (("Not_Connected.stl", "Not_Connected", "Media/Not_Connected.stl"),
+                                    ("robot.glb|300", "robot", "Media/robot.glb")):
+            with self.subTest(typed):
+                self.prepare(f"![[{typed}]]\n")
+                entry = list(self.manifest()["pages"]["Unit 1/Lesson.md"].values())[0]
+                self.assertEqual((entry["title"], entry["alt"], entry["model"], entry["download"], entry["picture"]),
+                                 (None, shown, model, False, None))
+
+    def test_the_teachers_words_take_the_place_of_the_files_name(self):
+        for page, title, alt in (("![[cube.stl|Two parts that do not touch]]\n", None, "Two parts that do not touch"),
+                                 ("```3d\nfile: cube.stl\ntitle: A cube\n```\n", "A cube", None)):
+            with self.subTest(page):
+                self.prepare(page)
+                entry = list(self.manifest()["pages"]["Unit 1/Lesson.md"].values())[0]
+                self.assertEqual((entry["title"], entry["alt"]), (title, alt))
 
     def test_the_size_counts_the_model_and_the_viewer(self):
         first = int(rules("viewer", "firstLoadBytes", "gzipped"))
@@ -363,6 +378,21 @@ class SupportsTests(InAFolder):
                       "a picture of the slicer"):
             with self.subTest(point):
                 self.assertIn(point, said)
+
+
+class HelpTests(unittest.TestCase):
+    """What Help's page on 3D models says of the button (ruling 349.7)."""
+
+    def test_help_says_what_the_size_counts_on_every_copy(self):
+        page = (REPOSITORY / "help" / "pages" / "models-3d.md").read_text(encoding="utf-8")
+        seen = page.split("\n## What students see\n")[1].split("\n## ")[0]
+        self.assertIn("\n- **A button named Open the model**, with the size of what it brings. The size counts what "
+                      "opens the model as well as the model's file, so even a small model says about 0.5 MB. The "
+                      "model opens in place on the page when a student presses it, and never before.\n", seen)
+        self.assertNotIn("{{", seen.split("**A button named Open the model**")[0].split("marked.")[1],
+                         "the line stands on one platform's copy only")
+        first = int(rules("viewer", "firstLoadBytes", "gzipped"))
+        self.assertEqual(f"{first / 1_000_000:.1f}", "0.5", "Help names a size the button no longer says")
 
 
 class BuildTests(unittest.TestCase):
