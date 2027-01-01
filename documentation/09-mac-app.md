@@ -6279,12 +6279,12 @@ owner's own. The layout is his; every question, program and card is new.
   a file, ONE command (`\colourcode`) runs `pygmentize` on it, and the result
   is read back. The `xcode` colours are written out once for the page by
   `pygmentize -S`. No pipe and no Unix-only command, so it
-  should run on a PC too (not yet run there). `\cd` reads its argument as typed, and so cannot
-  sit inside another macro's argument: `savecode` and `\showcode` are for
+  should run on a PC too (not yet run there). A block of code is read line by line, and so cannot
+  sit inside another macro's argument (`\cd` can): `savecode` and `\showcode` are for
   that.
 - **An answer never stands in the code of a question.** The first version
-  wrote `\codeblank{answer}{3cm}` inside the block. Pygments finds strings and
-  comments before it looks between the `~` signs, so an answer that held a
+  wrote `\codeblank{answer}{3cm}` inside the block. Pygments finds strings
+  before it looks between the `~` signs, so an answer that held a
   quotation mark made no blank, and the students' copy printed the macro,
   answer included (review M2). Now `saveanswer` keeps the answer by name, in
   memory and as typed, and `\codeblank{name}{3cm}` names it. The blanks written

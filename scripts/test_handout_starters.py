@@ -709,7 +709,9 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
         """Each answer-carrying macro of each page, given a word of its own: the key prints it, the question copy never."""
         carriers = {"qa": "\\qa{}{ANSWER}", "onlya": "\\onlya{ANSWER}", "fillin": "\\fillin{ANSWER}",
                     "answerroom": "\\answerroom{2cm}{ANSWER}", "partbox": "\\partbox{2cm}{a}{Ask.}{ANSWER}",
-                    "hand": "\\hand{ANSWER}", "markernote": "\\answerroom{2cm}{\\markernote{ANSWER}}"}
+                    "hand": "\\hand{ANSWER}", "markernote": "\\markernote{ANSWER}",
+                    "work": "\\work{ANSWER}", "bal": "\\bal{ANSWER}", "stepnote": "\\stepnote{ANSWER}", "markflag": "\\markflag{ANSWER}",
+                    "answercode": "\\begin{saveanswer}{zq}\nANSWER\n\\end{saveanswer}\n\\answercode{zq}"}
         seen = set()
         for path in sorted(self.folder.glob("*.tex")):
             source = path.read_text(encoding="utf-8")
@@ -730,7 +732,7 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
                 for name, use in uses:
                     self.assertEqual("ZQ" + name.upper() in words, answers, path.name + ": an answer in \\" + name
                                      + (" is missing from the key" if answers else " is on the STUDENT copy"))
-        self.assertEqual(seen, set(carriers))
+        self.assertEqual(seen, set(carriers) - (set() if HAVE_PYGMENTS else {"answercode"}))
 
     def test_nothing_on_the_student_copy_tells_the_right_option_or_a_blanks_answer(self):
         """The student copy is drawn the same whichever option is right and whatever a blank's answer is."""
@@ -892,6 +894,17 @@ class CodeOnAPrintedPage(unittest.TestCase):
     def test_code_shown_by_a_name_nothing_was_saved_under_stops_the_page(self):
         self.stops("What does this print?\\par\\showcode{loop}", 'Package code-name Error: No savecode above this line is named "loop"')
 
+    def test_a_blank_in_a_comment_is_made(self):
+        for language, line in (("python", "x = 1  # returns ~\\codeblank{hi}{3cm}~ here"), ("swift", "let x = 1  // returns ~\\codeblank{hi}{3cm}~ here")):
+            body = ("\n\\begin{document}\n\\begin{saveanswer}{hi}\nHello\n\\end{saveanswer}\n"
+                    "\\begin{codebox}{" + language + "}\n" + line + "\n\\end{codebox}\n\\end{document}\n")
+            for answers in (False, True):
+                folder, code, log = self.typeset("Handout.tex", body, answers)
+                self.assertEqual(code, 0, log[:1500])
+                printed = pdf_text(folder / "Unit 2 & 3.pdf")
+                self.assertEqual("Hello" in printed, answers, language)
+                self.assertNotIn("codeblank", printed, language)
+
     def test_an_answer_typed_in_the_block_stops_the_page(self):
         self.stops("\\begin{codebox}{python}\nif ~\\codeblank{x > 1}{3cm}~:\n\\end{codebox}", 'Package code-name Error: No saveanswer above this line is named "x > 1"')
 
@@ -908,6 +921,8 @@ class CodeOnAPrintedPage(unittest.TestCase):
                  "\\begin{savecode}{loop}{python}\nwhile cards > 0:\n    cards -= 1\n\\end{savecode}\n")
         before, after = source.split("% =====================================================================\n% The cards.", 1)
         source = before + code_block() + saved + "% The cards." + after
+        saved = "\\begin{saveanswer}{drop}\ncards = cards - 1\n\\end{saveanswer}\n"
+        source = source.replace("% The cards.", saved + "% The cards.", 1).replace("  {Two of the five cards are black", "  {\\answercode{drop} Two of the five cards are black", 1)
         source = source.replace("  Look at your five cards.", "  \\showcode{loop} Look at \\cd[python]{cards}.", 1)
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (folder / "Cards.tex").write_text(source, encoding="utf-8")
@@ -915,7 +930,10 @@ class CodeOnAPrintedPage(unittest.TestCase):
         for name in ("Cards", "Cards - Answers"):
             code, log = compile_tex(folder, name + ".tex")
             self.assertEqual(code, 0, log[:1500])
-            self.assertIn("cards -= 1", pdf_text(folder / (name + ".pdf")))
+            printed = pdf_text(folder / (name + ".pdf"))
+            self.assertIn("cards -= 1", printed)
+            self.assertEqual("cards = cards - 1" in printed.split("\f")[0], False, "the face of a card gives no answer")
+            self.assertEqual(printed.count("cards = cards - 1"), 1, "the answer is on the card's back, and in the teacher set")
             self.assertIn("1 0.985 0.86", self.colours(folder / (name + ".pdf")))
 
 

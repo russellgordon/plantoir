@@ -96,6 +96,7 @@
 \newcommand{\cardback}[2]{%
   \begin{tcolorbox}[cardbase=#1, halign=center, valign=center, height=\cardheight,
     overlay={\cardlabel{\cardpart{label}{#2} --- answer}}]
+  \def\cardbackhere{}% an answer may print here, on the students' cards too
   \fitted{The answer of card #2}{\large\answerstyle\cardpart{answer}{#2}}
   \end{tcolorbox}}
 \newcommand{\cardwidth}{0.485\linewidth}

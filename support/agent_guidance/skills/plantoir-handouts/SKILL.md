@@ -1541,8 +1541,9 @@ the preamble of a copy of `starters/Handout.tex`, `starters/Quiz.tex` or
   answer and its width: `while ~\codeblank{again}{3cm}~:`. Save the answer above
   the block, as `\begin{saveanswer}{again}`. Never type the answer itself in the
   block. The key writes the answer on the blank, and the students' copy has the
-  blank alone. A blank cannot go inside quotation marks: make the blank
-  the whole string, and put the quotation marks in the saved answer. The
+  blank alone. A blank can go in a comment, but not inside quotation
+  marks: make the blank the whole string, and put the quotation marks in the saved
+  answer. The
   page stops if a blank was not made, or if its answer is wider than it.
 - **Code inside another macro** (`\qa`, `\answerroom`, a task card) is saved
   first and shown by its name: `\begin{savecode}{loop}{python}` above it, and
