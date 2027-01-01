@@ -71,6 +71,7 @@ import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
 import { answersFrom, pathAsked } from "./lib/site_path.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
+import { LinesJudge, readTheLines, watchTheLines } from "./lib/sketch_lines.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
 
@@ -2019,28 +2020,32 @@ ROW_CHECKS["geogebra reset"] = async ({ page, engine }) => {
 ROW_CHECKS["geogebra keys"] = async ({ page }) => {
   const index = 1
   const figure = page.locator("figure.pl-geogebra").nth(index)
+  await page.evaluate(watchTheLines, index)
   await figure.locator(".pl-geogebra-open").click({ timeout: 15000 })
   const loaded = await waitInPage(page, (index) => { const f = document.querySelectorAll("figure.pl-geogebra")[index]; return !!f && f.classList.contains("pl-geogebra-loaded") && !!f.querySelector(".pl-geogebra-applet canvas") }, 90000, index)
   if (!loaded) return { fail: "the 150-line sketch did not open, so no points" }
+  if (!(await page.evaluate(readTheLines, index)).watching) return { fail: "the 150-line sketch opened but could not be watched, so a reset could not be told from its own loading" }
   const ran = (index) => document.querySelectorAll("figure.pl-geogebra")[index].dataset.geogebraCommands === "ran"
-  const lines = await page.evaluate((index) => JSON.parse(document.querySelectorAll("figure.pl-geogebra")[index].dataset.geogebra).commands.length, index)
+  const judge = new LinesJudge()
+  const focusCanvas = (index) => {
+    // The sketch's canvas focused before EVERY Shift+Tab, so each press
+    // starts from the same place in GeoGebra's keyboard cycle (focusing it
+    // only when the focus had left the sketch reached its reset icon in
+    // some WebKit runs and not others, measured 2026-11-13).
+    const box = document.querySelectorAll("figure.pl-geogebra")[index].querySelector(".pl-geogebra-applet")
+    let canvas = null
+    for (const each of Array.from(box.querySelectorAll("canvas"))) {
+      if (canvas === null || each.width * each.height > canvas.width * canvas.height) canvas = each
+    }
+    canvas?.focus()
+  }
   let presses = 0
-  let highest = 0
-  let falls = 0
-  let lowest = null
   while (presses < 400 && !(await page.evaluate(ran, index))) {
-    await page.evaluate((index) => {
-      // The sketch's canvas focused before EVERY Shift+Tab, so each press
-      // starts from the same place in GeoGebra's keyboard cycle (focusing it
-      // only when the focus had left the sketch reached its reset icon in
-      // some WebKit runs and not others, measured 2026-11-13).
-      const box = document.querySelectorAll("figure.pl-geogebra")[index].querySelector(".pl-geogebra-applet")
-      let canvas = null
-      for (const each of Array.from(box.querySelectorAll("canvas"))) {
-        if (canvas === null || each.width * each.height > canvas.width * canvas.height) canvas = each
-      }
-      canvas?.focus()
-    }, index)
+    // First a Space on the canvas itself: the one press sure to be aimed at
+    // the sketch, since Shift+Tab may take the focus out of it (#1200).
+    await page.evaluate(focusCanvas, index)
+    await page.keyboard.press("Space")
+    await page.evaluate(focusCanvas, index)
     await page.keyboard.press("Shift+Tab")
     await page.keyboard.press("Space")
     presses += 1
@@ -2048,20 +2053,20 @@ ROW_CHECKS["geogebra keys"] = async ({ page }) => {
     // empties the construction, which the loader's marker then repairs, so
     // the count at the end cannot see it and this can (implementation review
     // M3, measured: the count fell 85 and 86 times with the hold dropped,
-    // never by more than one without).
-    const now = await page.evaluate(objectCount, index)
-    if (now > highest) highest = now
-    // Only while the lines are still running: once every line has made its
-    // point the loader loads what they built as the sketch's start (measured:
-    // WebKit's count dips to 0 and back to 150 then, unbroken), which is no reset.
-    if (now >= 0 && highest < lines && now < highest - 1) {
-      falls += 1
-      if (lowest === null || now < lowest) lowest = now
-    }
+    // never by more than one without). The loader's own finishing load also
+    // empties it, and is told apart by the loader's call (lib/sketch_lines.mjs).
+    judge.take(await page.evaluate(readTheLines, index))
   }
   if (presses === 0) return { fail: "its lines had run before a key could be pressed, so the keys prove nothing about its points" }
-  if (falls > 0) return { fail: `a reset got in while its lines ran: with Shift+Tab and Space pressed ${presses} times, the sketch's points fell ${falls} times, to ${lowest} from ${highest}` }
-  if (!(await waitInPage(page, ran, 60000, index))) return { fail: "the 150-line sketch's lines did not finish running, so not all its points" }
+  const finished = await waitInPage(page, ran, 60000, index)
+  judge.take(await page.evaluate(readTheLines, index))
+  const reset = judge.reset()
+  const wrong = []
+  if (judge.letThrough() !== null) wrong.push(judge.letThrough())
+  if (reset !== null) wrong.push(`a reset got in while its lines ran: with Shift+Tab and Space pressed ${presses} times, ${reset}`)
+  if (wrong.length > 0) return { fail: wrong.join("; and ") }
+  if (judge.aimed === 0) return { fail: "no Space was pressed on the sketch's canvas while its lines ran, so the keys prove nothing about it" }
+  if (!finished) return { fail: "the 150-line sketch's lines did not finish running, so not all its points" }
   const wanted = await page.evaluate((index) => JSON.parse(document.querySelectorAll("figure.pl-geogebra")[index].dataset.geogebra).commands.length, index)
   const built = await page.evaluate(objectCount, index)
   if (built !== wanted) return { fail: `with Shift+Tab and Space pressed ${presses} times while its lines ran, the sketch held ${built} of its ${wanted} points` }
@@ -2073,7 +2078,7 @@ ROW_CHECKS["geogebra keys"] = async ({ page }) => {
     if (afterReset !== wanted) await pause(200)
   }
   if (afterReset !== wanted) return { fail: `after a press on its reset icon the sketch held ${afterReset} of its ${wanted} points` }
-  return { ok: `${presses} presses of Shift+Tab and Space while its lines ran left all ${wanted} points, and its reset brought back all ${wanted}` }
+  return { ok: `${presses} presses of Shift+Tab and Space while its lines ran left all ${wanted} points, none of the ${judge.aimed} Spaces pressed on its canvas reached it, and its reset brought back all ${wanted}` }
 }
 
 ROW_CHECKS.embeds = async ({ page, record }) => {

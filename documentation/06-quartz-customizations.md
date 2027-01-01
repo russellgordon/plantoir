@@ -5463,18 +5463,16 @@ Two things made that reliable, both measured 2026-11-13:
   in 2 of 30 runs, fixes review F1); the keys row is judged on that sabotage
   only; and the pages whose rows type (Python, Swift) take WebKit one at a
   time. Everything else runs three at a time.
-- **The keys sabotage is gated in Chromium only.** Measured 2026-11-13, one
-  engine at a time with nothing else running: Chromium red 50 of 50 (10 of
-  them beside twelve busy processes), its unbroken row green 50 of 50; WebKit
-  red 46 of 50 (38 of 40, and 8 of 10 under load), its unbroken row green 50
-  of 50. In WebKit's failing runs the Shift+Tab presses never reach
-  GeoGebra's reset icon and the lines run untouched, which nothing the page
-  shows can tell from the hold working: the canvas keeps the focus, and no
-  pixel around the icon changes when GeoGebra's own focus moves (measured).
-  A sabotage that passes 1 time in 12 would fail the gate at random, so in
-  WebKit it runs by name (`--expect-red "geogebra keys" --engines webkit`)
-  and the gate runs it in Chromium; the row itself runs in both engines. Everything else runs three
-  at a time.
+- **The keys row judges the loader's hold itself (#1200).** While a sketch's
+  lines run the loader holds back Space and Enter, and the row fails when one
+  Space it presses reaches the sketch's canvas
+  (`browser-checks/lib/sketch_lines.mjs`). Until 2027-01-01 it looked only for
+  the reset a press causes, which is luck: with the hold gone, presses slowed
+  to about 14 for the 150 lines missed the reset icon and the row passed, as
+  did 4 of 50 in WebKit at full speed, so its sabotage was gated in Chromium
+  only. It is now gated in both engines. The loader's own finishing load also
+  empties the sketch for a moment and is no reset: the row tells them apart by
+  the loader's calls on the applet. Everything else runs three at a time.
 
 **Measured on this Mac (M4 Pro, 2026-11-13), the EXC2O fixture site, both
 engines at once, three runs of the step after the second fixes review:**

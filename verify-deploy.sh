@@ -1931,7 +1931,7 @@ READ
   # browser: an expected failure is never a pass, and one that stopped is a
   # failure that says to shorten the list.
   local lib_test
-  for lib_test in test_this_deploy.mjs test_kept_drawing.mjs test_must_red.mjs; do
+  for lib_test in test_this_deploy.mjs test_kept_drawing.mjs test_must_red.mjs test_sketch_lines.mjs; do
     if node "$SCRIPT_REPO/browser-checks/lib/$lib_test" >"$ST_DIR/$lib_test.txt" 2>&1; then
       ok "browser-checks/lib/$lib_test: $(grep -c '^OK: ' "$ST_DIR/$lib_test.txt") cases"
     else
