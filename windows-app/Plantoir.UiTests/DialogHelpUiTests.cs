@@ -18,7 +18,7 @@ public class DialogHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement dialog, string id) =>
-        Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => DrivenApp.Once(id, () => dialog.FindFirstDescendant(cf => cf.ByAutomationId(id))), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the dialog has no {id}");
 
     /// <summary>

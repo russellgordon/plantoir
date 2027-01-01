@@ -3069,6 +3069,15 @@ public sealed partial class SectionDetailView : UserControl
         _deployRun.Runner.Cancel();
     }
 
+    /// <summary>
+    /// For a test run ONLY, as where it is set: the page a stopped preview
+    /// loaded is no answer to whether the next preview's page has.
+    /// </summary>
+    private void ForgetWhatThePaneLoaded()
+    {
+        if (AppDataRoot.IsRedirected) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(BrowserButton, "");
+    }
+
     private void StopPreview()
     {
         // Whenever a preview was actually running (or still building),
@@ -3084,6 +3093,7 @@ public sealed partial class SectionDetailView : UserControl
         if (hadPreview && _folderThisSectionWorksIn is { } workspacePath)
             PreviewStopper.StopSectionProcesses(workspacePath, _course.Code, _sectionNumber);
         if (_previewRunner.IsRunning) _previewRunner.StopByUser();
+        ForgetWhatThePaneLoaded();
         _previewUrl = null;
         _lastLoadedUrl = null;
         _isWaitingForServer = false;

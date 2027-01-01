@@ -25,14 +25,12 @@ public class SettingsUiTests
     /// <summary>Choose a section of the Settings window, by its navigation item, and wait until it says so.</summary>
     internal static void ChooseSection(AutomationElement settings, string itemId)
     {
-        var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId(itemId)),
+        var item = Retry.WhileNull(() => DrivenApp.Once(itemId, () => settings.FindFirstDescendant(cf => cf.ByAutomationId(itemId))),
                                    DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
                    ?? throw new Xunit.Sdk.XunitException($"the Settings window has no {itemId}");
         if (item.Patterns.SelectionItem.IsSupported) item.Patterns.SelectionItem.Pattern.Select();
         else item.Patterns.Invoke.Pattern.Invoke();
-        Assert.True(Retry.WhileFalse(() => item.Patterns.SelectionItem.Pattern.IsSelected.Value,
-                                     DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result,
-                    $"{itemId} never became the chosen section");
+        DrivenApp.Until(() => item.Patterns.SelectionItem.Pattern.IsSelected.Value, $"{itemId} never became the chosen section");
     }
 
     private static AutomationElement Field(AutomationElement settings) =>
@@ -154,7 +152,7 @@ public class PlantoirHelpUiTests
     // MARK: - Functions
 
     private static AutomationElement Part(AutomationElement help, string id) =>
-        Retry.WhileNull(() => help.FindFirstDescendant(cf => cf.ByAutomationId(id)), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
+        Retry.WhileNull(() => DrivenApp.Once(id, () => help.FindFirstDescendant(cf => cf.ByAutomationId(id))), DrivenApp.LongEnough, TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"the Help window has no {id}");
 
     internal static void IsAt(AutomationElement help, string ending)

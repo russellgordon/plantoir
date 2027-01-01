@@ -308,12 +308,17 @@ public class PreviewStartPageUiTests
         app.Find("previewButton", "the Stop Preview button").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => ButtonName(app) == "Preview" && EndToEnd.ServedFrontPage(marker) is null, TimeSpan.FromSeconds(60)).Result,
                     "the preview did not stop");
+        // What the first browser loaded is forgotten with its preview, so "loaded" is the
+        // new browser's own page. A link followed before that page has loaded may take its
+        // place in the history, and Back would rightly stay grey.
+        DrivenApp.Until(() => app.Find("openInBrowserButton", "Open in Browser").Properties.ItemStatus.ValueOrDefault is null or "",
+                        "the stopped preview's page still counts as loaded");
         PreviewUntilLoaded("second");
         // Pressed through accessibility: the new browser's links gave places outside
         // the window for a pointer's click (VM A, 2026-12-26).
         TheLink(app, "Lesson Marker").Patterns.Invoke.Pattern.Invoke();
         Assert.True(Retry.WhileFalse(() => app.Find("previewBackButton", "Back").IsEnabled, TimeSpan.FromSeconds(5)).Result,
-                    "Back stayed grey after a link in the new browser");
+                    $"Back stayed grey after a link in the new browser; the pane says \"{Loaded(app)}\" and the page last followed is \"/{Remembered(app)}\"");
         Assert.True(Retry.WhileFalse(() => Remembered(app) == Page, DrivenApp.LongEnough).Result,
                     $"the click in the new browser was not remembered; the store holds {Remembered(app) ?? "nothing"}");
     }

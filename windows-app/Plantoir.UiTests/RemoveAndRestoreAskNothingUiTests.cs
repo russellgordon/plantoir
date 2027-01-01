@@ -185,11 +185,18 @@ public class RemoveAndRestoreAskNothingUiTests
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
             var second = Retry.WhileNull(() => SecondWindow(app), DrivenApp.LongEnough).Result;
             Assert.True(second is not null, "File > New Window opened no second window on the folder");
+            // The deploy was set behind Plantoir's back, and a removal goes by the list it
+            // read from Task Scheduler up to two seconds before. The new window has it read
+            // again; the clock on the row is the app saying that it knows of the deploy.
+            DrivenApp.Until(() => app.IsThere("setForLaterMark-ICS3U-section2"),
+                            "Section 2's row never showed the deploy set for later");
 
             app.SelectSection("ICS3U", 2);
             Press(app, VirtualKeyShort.DELETE);
             Assert.True(Gone(app, Section), "Delete left Section 2 there");
-            Assert.True(Shows(app.Window, true), "the removal turned off a deploy and showed no band");
+            if (!Shows(app.Window, true))
+                Assert.Fail("the removal showed no band, and Task Scheduler " + (Schtasks("/Query", "/TN", task) == 0 ? "STILL HOLDS the deploy" : "no longer holds the deploy")
+                            + "." + MenuBar.TrailNewestFirst(app));
             Assert.NotEqual(0, Schtasks("/Query", "/TN", task));
 
             ChooseOnceItIsLit(app, "editUndo");

@@ -11,7 +11,9 @@ namespace Plantoir.UiTests;
 /// own question (#1002 f), and its buttons are pressed here: Enter on the
 /// Cancel it opens on and Escape keep the download, Remove deletes it. The
 /// download is an empty file of the size Plantoir expects, in this run's own
-/// state folder. Every wait is on a condition.
+/// state folder. Every wait is on a condition, and a look the tree refuses
+/// (E_UNEXPECTED, while the window draws the question or takes it away) says
+/// neither "there" nor "gone": it is looked at again.
 /// </summary>
 [Collection("drives the real app")]
 public class AssistantRemoveQuestionUiTests
@@ -25,13 +27,16 @@ public class AssistantRemoveQuestionUiTests
 
     private static AutomationElement Ask(AutomationElement settings)
     {
-        var remove = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId("assistantRemoveSmall")), Patience).Result;
-        Assert.True(remove is not null, "the small assistant's row has no Remove…");
+        AutomationElement? remove = null, question = null;
+        DrivenApp.Until(() => (remove = settings.FindFirstDescendant(cf => cf.ByAutomationId("assistantRemoveSmall"))) is not null,
+                        "the small assistant's row has no Remove…");
         remove!.AsButton().Invoke();
-        var question = Retry.WhileNull(() => QuestionIn(settings), Patience).Result;
-        Assert.True(question is not null, "Remove… asked nothing");
+        DrivenApp.Until(() => (question = QuestionIn(settings)) is not null, "Remove… asked nothing");
         return question!;
     }
+
+    private static void WaitUntilItHasGone(AutomationElement settings, string key) =>
+        DrivenApp.Until(() => QuestionIn(settings) is null, $"{key} left the question up");
 
     [UiFact]
     public void RemoveDeletesTheDownloadAskedAbout_EnterAndEscapeKeepIt()
@@ -48,8 +53,13 @@ public class AssistantRemoveQuestionUiTests
         SettingsUiTests.ChooseSection(settings, "settingsAssistant");
 
         var question = Ask(settings);
-        Assert.Equal(AssistModelRemovalWording.Message, question.FindFirstDescendant(cf => cf.ByAutomationId("assistantRemoveQuestionMessage"))?.Name);
-        var facts = WholeCourseRestoreUiTests.FactsOf(question, "assistantRemoveQuestion");
+        string? message = null;
+        DrivenApp.Until(() => (message = question.FindFirstDescendant(cf => cf.ByAutomationId("assistantRemoveQuestionMessage"))?.Name) is not null,
+                        "the remove question has no message");
+        Assert.Equal(AssistModelRemovalWording.Message, message);
+        var facts = new List<string>();
+        DrivenApp.Until(() => (facts = WholeCourseRestoreUiTests.FactsOf(question, "assistantRemoveQuestion")).Count >= 2,
+                        "the remove question does not show its two facts");
         Assert.Equal(2, facts.Count);
         Assert.Matches("^Size, [0-9.]+ GB$", facts[0]);
         Assert.Equal("To use it again, Download it again here", facts[1]);
@@ -57,18 +67,21 @@ public class AssistantRemoveQuestionUiTests
         QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question, "the remove question");
         WindowPicture.IfAsked(settings, "remove-assistant");
         Keyboard.Type(VirtualKeyShort.RETURN);
-        Assert.True(Retry.WhileFalse(() => QuestionIn(settings) is null, Patience).Result, "Enter left the question up");
+        WaitUntilItHasGone(settings, "Enter");
         Assert.True(File.Exists(download), "Enter on the question deleted the download");
 
         question = Ask(settings);
         QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question, "the remove question");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => QuestionIn(settings) is null, Patience).Result, "Escape left the question up");
+        WaitUntilItHasGone(settings, "Escape");
         Assert.True(File.Exists(download), "Escape on the question deleted the download");
 
         question = Ask(settings);
         DialogHelpUiTests.OpensItsPage(app, question, "local-assistant", settings);
-        question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        AutomationElement? remove = null;
+        DrivenApp.Until(() => (remove = question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))) is not null,
+                        "the remove question has no Remove");
+        remove!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => !File.Exists(download), Patience).Result, "Remove did not delete the download");
     }
 }
