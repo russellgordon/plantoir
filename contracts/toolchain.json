@@ -308,7 +308,9 @@
       },
       "bundleDigest": "6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c",
       "filesSha256": "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a",
-      "filesCopyUrls": [],
+      "filesCopyUrls": [
+        "https://github.com/russellgordon/plantoir/releases/download/mirror-typesetting-05b99d187f81/tectonic-files-05b99d187f81.tar.gz"
+      ],
       "why": "#1254, rulings 362, 364 and 365: turns an assistant's .tex file into a PDF in the website builder, so nothing is installed on a teacher's Mac. The static (musl) build, the only one Tectonic makes for Linux on Apple silicon. Fetched by scripts/typesetting_files.py. `bundleDigest` is the bundle of typesetting files this version uses; `filesSha256` is one hash over every file of it that is carried (support/typesetting/warm/files.txt), because Tectonic checks none of them itself. Typesetting uses these and no network (--only-cached). REJECTED: the whole bundle (gigabytes); fetching what a page needs the first time (a download on a teacher's computer when the page is made)."
     },
     {

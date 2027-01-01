@@ -1009,6 +1009,18 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    curl -sI https://github.com/russellgordon/plantoir/releases/latest | grep -i ^location   # still the last version
    ```
 
+   **The typesetting files have a GitHub copy (#1254, ruling 379)**: release
+   `mirror-typesetting-05b99d187f81`, made the same way, with
+   `support/typesetting/spare-copy.txt` beside it. `site.json` → `mirror` lists
+   the same file, so the next website deploy uploads it. Once `--verify-deploy`
+   says "SHA-256 matching" for it, put
+   `https://plantoir.app/mirror/typesetting/tectonic-files-05b99d187f81.tar.gz`
+   FIRST in both `FILES_COPY_ADDRESSES` (`scripts/typesetting_files.py`) and
+   `contracts/toolchain.json` → `tectonic.filesCopyUrls`; not before, because
+   until then the address answers 404. When `files.txt` changes, make a new
+   archive (`typesetting_files.py pack`) and a new release, and keep the old one
+   for as long as a supported version names it.
+
    **The sounds a tune plays have the same two copies (#679, ruling 305.9),
    and the GitHub one is made (2026-12-30: pre-release
    `mirror-fluid-r3-gm-cbd6b6f6d1af`, 129 files); plantoir.app's is NOT yet.** A build asks `contracts/toolchain.json`

@@ -446,8 +446,8 @@ RUN cd /opt/vendor/music-engine \
 #     by SHA-256 (scripts/typesetting_files.py);
 #   - Tectonic's typesetting files, in a layer of their own: the pages in
 #     support/typesetting/warm say which, and their bytes are checked too.
-#     Tectonic's server is asked first, then Plantoir's own copy once there is
-#     one (FILES_COPY_ADDRESSES in typesetting_files.py).
+#     Tectonic's server is asked first, then Plantoir's own copy
+#     (FILES_COPY_ADDRESSES in typesetting_files.py).
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' poppler-utils)" ge 25.03.0-5+deb13u4 \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \

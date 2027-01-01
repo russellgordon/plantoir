@@ -505,11 +505,12 @@ Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.47 GB, about
   server refuses Python's downloads; one by one it took five minutes. Tectonic
   checks none of them, so one SHA-256 over all of them is pinned
   (`contracts/toolchain.json` → `tectonic.filesSha256`).
-- **The second and third addresses.** When Tectonic's server does not give the pinned
+- **The second address.** When Tectonic's server does not give the pinned
   files (no answer, a refusal, other bytes), `files` asks each of
   `FILES_COPY_ADDRESSES` for Plantoir's own copy, one archive, and the same
-  hash judges it. The list is EMPTY until a copy exists, and then the first failure ends
-  the build. `typesetting_files.py pack <folder> <archive>` makes the archive,
+  hash judges it. Today
+  that is the GitHub release `mirror-typesetting-05b99d187f81`; plantoir.app's
+  address is added, before it, once the website serves the file. `typesetting_files.py pack <folder> <archive>` makes the archive,
   the same bytes every time; its name goes in `website/site.json` → `mirror`
   and its addresses in the constant and in `contracts/toolchain.json` →
   `tectonic.filesCopyUrls`, as GeoGebra's are (RELEASING.md step 6). The

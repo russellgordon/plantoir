@@ -25,6 +25,14 @@
         "source": "https://github.com/russellgordon/plantoir/releases/download/mirror-circuitjs-602b43ac2c3b17ca7afcd6a2649ead84bec6054f/circuitjs1-602b43ac2c3b17ca7afcd6a2649ead84bec6054f-no-icon-font.tar.gz",
         "beside": "support/circuits/spare-copy.txt",
         "namedBy": "contracts/toolchain.json -> pins -> circuitjs (first released in the version that ships #487)"
+      },
+      {
+        "file": "typesetting/tectonic-files-05b99d187f81.tar.gz",
+        "bytes": 30957332,
+        "sha256": "a6bdfc3c89ca32f755a5d34e2eab401c110a22389b0ebf30f7cf57f0c985c770",
+        "source": "https://github.com/russellgordon/plantoir/releases/download/mirror-typesetting-05b99d187f81/tectonic-files-05b99d187f81.tar.gz",
+        "beside": "support/typesetting/spare-copy.txt",
+        "namedBy": "contracts/toolchain.json -> pins -> tectonic -> filesCopyUrls (first released in the version that ships #1254)"
       }
     ]
   },
