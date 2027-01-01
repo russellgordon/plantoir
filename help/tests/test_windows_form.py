@@ -482,6 +482,41 @@ class RealCodexFirstSessionTests(unittest.TestCase):
         self.assertNotIn("set up protection", words)
         self.assertNotIn("Codex says it cannot", words)
 
+    # Fix with Codex… and Plan a Unit with Codex… open the same Codex (ruling
+    # 352.2, page fifty-two's 2a). There the way back is the button.
+    ALREADY_BEING_REVISED = (
+        "Plantoir says the course is already being revised. A session is already open on the course. "
+        "Finish that session, then press the button again."
+    )
+    BUTTON_ENTRY = (
+        "Codex says it cannot read or change your pages. "
+        "This happens in the session where Codex asked you to set up protection for your files. "
+        "End that session, then press the button again. "
+        "See Revise a course with Claude Code, Codex or GitHub Copilot."
+    )
+
+    def check_windows_says_it_on(self, page_id: str) -> None:
+        words = self.words_of_the_page("windows", page_id)
+        self.assertEqual(words.count(self.ALREADY_BEING_REVISED + " " + self.BUTTON_ENTRY), 1, page_id + " does not say it")
+
+    def check_the_mac_says_nothing_of_it_on(self, page_id: str) -> None:
+        words = self.words_of_the_page("mac", page_id)
+        self.assertIn(self.ALREADY_BEING_REVISED, words)
+        self.assertNotIn("set up protection", words)
+        self.assertNotIn("Codex says it cannot", words)
+
+    def test_windows_help_says_it_on_the_fix_with_page(self) -> None:
+        self.check_windows_says_it_on("fix-with")
+
+    def test_windows_help_says_it_on_the_plan_a_unit_page(self) -> None:
+        self.check_windows_says_it_on("plan-a-unit")
+
+    def test_the_macs_help_says_nothing_of_it_on_the_fix_with_page(self) -> None:
+        self.check_the_mac_says_nothing_of_it_on("fix-with")
+
+    def test_the_macs_help_says_nothing_of_it_on_the_plan_a_unit_page(self) -> None:
+        self.check_the_mac_says_nothing_of_it_on("plan-a-unit")
+
 
 class RealSheetWordTests(unittest.TestCase):
     """Ruling 222.17, on the real help/: a PC's Help says dialog everywhere

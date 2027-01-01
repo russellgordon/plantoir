@@ -83,3 +83,6 @@ Plantoir holds the course while the assistant's session is open. [Revise a cours
 {{/windows}}
 
 - **Plantoir says the course is already being revised.** A session is already open on the course. Finish that session, then press the button again.
+{{windows}}
+- **Codex says it cannot read or change your pages.** This happens in the session where Codex asked you to set up protection for your files. End that session, then press the button again. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+{{/windows}}
