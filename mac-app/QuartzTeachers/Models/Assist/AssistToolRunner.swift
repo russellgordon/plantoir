@@ -98,6 +98,9 @@ final class AssistToolRunner {
     /// Building a preview and putting a site on the web.
     private let siteWork: AssistSiteWork
 
+    /// What makes a PDF or a picture of its page (#1254).
+    private let materialsWork: AssistMaterialsWork
+
     /// What this conversation has changed, so `undo_last_change` can take it
     /// back.
     private let history: AssistChangeHistory = AssistChangeHistory()
@@ -391,6 +394,7 @@ final class AssistToolRunner {
 
     init(workspace: WorkspaceModel,
          siteWork: AssistSiteWork? = nil,
+         materialsWork: AssistMaterialsWork = AssistMaterialsLauncher(),
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
          launchControl: LaunchControlRunning = LaunchControl(),
          openMainWindow: (@MainActor () -> Void)? = nil,
@@ -407,6 +411,7 @@ final class AssistToolRunner {
         self.siteWork = siteWork ?? AssistToolchainWork(
             workspace: workspace, aServedPreviewHoldsADeployBack: surface != .mcp
         )
+        self.materialsWork = materialsWork
         self.readToday = today
         self.launchControl = launchControl
         self.openMainWindow = openMainWindow
@@ -765,6 +770,10 @@ final class AssistToolRunner {
             return await addCurriculumMentions(arguments)
         case "read_guide":
             return readGuide(arguments)
+        case "typeset_pdf":
+            return await typesetPDF(arguments)
+        case "picture_of_pdf_page":
+            return await pictureOfPDFPage(arguments)
         case "read_how_i_teach":
             return readHowITeach(arguments)
         case "plan_write_how_i_teach":
@@ -8560,6 +8569,36 @@ final class AssistToolRunner {
         case .notHandedOver(let reason):
             return AssistToolOutcome.couldNotRead(reason)
         }
+    }
+
+    // MARK: - Handouts and vocabulary sets (#1254), MCP only
+
+    /// `typeset_pdf`: a `.tex` file in the folder for materials, made into a PDF.
+    private func typesetPDF(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        return await madeInTheBuilder(AssistMaterials.pdfArguments(
+            folder: text("folder", in: arguments), file: text("file", in: arguments)
+        ))
+    }
+
+    /// `picture_of_pdf_page`: one page of a PDF, as a picture to look at.
+    private func pictureOfPDFPage(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        return await madeInTheBuilder(AssistMaterials.pictureArguments(
+            folder: text("folder", in: arguments), file: text("file", in: arguments),
+            page: String(number("page", in: arguments) ?? 0)
+        ))
+    }
+
+    /// Nothing in the working folder changes, so this is never a write with a
+    /// back-up or a step to undo.
+    private func madeInTheBuilder(_ launcherArguments: [String]) async -> AssistToolOutcome {
+        guard let workspaceURL = workspace.workspaceURL else {
+            return AssistToolOutcome.couldNotRead(AssistToolRefusal.noWorkingFolder.message)
+        }
+        let answer: AssistMaterials.Answer = await materialsWork.run(arguments: launcherArguments, in: workspaceURL)
+        if answer.succeeded {
+            return AssistToolOutcome.read(answer.message, detail: answer.message)
+        }
+        return AssistToolOutcome.couldNotRead(answer.message)
     }
 
     // MARK: - The How I Teach page (#209), MCP only

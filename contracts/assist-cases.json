@@ -4041,6 +4041,7 @@
       "list_recent_changes",
       "make_room_for_classes",
       "open_in_obsidian",
+      "picture_of_pdf_page",
       "plan_add_classes",
       "plan_add_next_class",
       "plan_curriculum_mentions",
@@ -4068,6 +4069,7 @@
       "roll_over_section",
       "schedule_deploy",
       "sync_page_dates",
+      "typeset_pdf",
       "undo_last_change",
       "unpublish_pages",
       "write_how_i_teach"
@@ -4122,6 +4124,30 @@
           "## One\n\nWords.\n\n```markdown\n## Not a heading\n```\n\n",
           "## Two\n\nMore words.\n"
         ]
+      }
+    },
+    "materials" : {
+      "note" : "typeset_pdf and picture_of_pdf_page (#1254, rulings 361 to 366): a .tex file in the course's folder for materials made into a PDF beside it, and one page of a PDF made into a picture the assistant can look at, with what Plantoir carries (Tectonic and its typesetting files, Pygments, Poppler, Noto Sans) and nothing installed on the teacher's computer. On a Mac they run in the website builder, started as a preview starts it: setup.sh's MATERIALS BLOCK makes a container of its own for the one file, with no network and the folder read-only, so a running preview is never restarted. On a PC the like place is Plantoir's own runtime folder; scripts/typeset.py is the same program. No page of a website changes and nothing is backed up or undone. `folder` is the whole path; `file` is the name in it, or a path inside it.",
+      "ranBy" : "scripts/typeset.py",
+      "saidAfter" : "PLANTOIR_MATERIALS: ",
+      "saysNote" : "Read by the assistant. scripts/typeset.py says its own from here; setup.sh says noSuchTexFile, noSuchPdf, folderNotReachable, couldNotSave and pictureAt, held to these by scripts/test_typeset.py; the app says builderNotReady when the launcher ended and said nothing.",
+      "says" : {
+        "made" : "Made “{pdf}” in {folder}. It has {pages} pages.",
+        "madeOnePage" : "Made “{pdf}” in {folder}. It has 1 page.",
+        "warningsLead" : "Tectonic warned about these places:",
+        "warningLine" : "- {warning}",
+        "texError" : "“{file}” was not made into a PDF. Tectonic stopped at: {line}",
+        "tookTooLong" : "“{file}” was not made into a PDF. It was still not finished after {minutes} minutes, so it was stopped. Look for something in the file that repeats without end.",
+        "noSuchTexFile" : "There is no .tex file “{file}” in {folder}.",
+        "noSuchPdf" : "There is no PDF “{file}” in {folder}.",
+        "notReadAsAPdf" : "“{file}” could not be read as a PDF. Make it again from its .tex file.",
+        "noSuchPage" : "“{file}” has {pages} pages, so there is no page {page}. Ask for a page from 1 to {pages}.",
+        "noSuchPageOfOne" : "“{file}” has 1 page, so there is no page {page}. Ask for page 1.",
+        "pageOf" : "This is page {page} of {pages} of “{file}”.",
+        "pictureAt" : "The picture is at {picture}",
+        "folderNotReachable" : "Plantoir’s website builder cannot reach the folder {folder}. The folder for materials has to be inside your home folder, and not on an external drive or in a shared location.",
+        "couldNotSave" : "The PDF was made, but it could not be saved in {folder}. Check that the folder can be changed, then try again.",
+        "builderNotReady" : "Nothing was made, because Plantoir’s website builder could not be started on this computer. Ask the teacher to preview a section in Plantoir, which says what is wrong, then try again."
       }
     },
     "recentChanges" : {
@@ -6181,6 +6207,7 @@
       "list_recent_changes" : "List what this conversation has changed, newest first, so the teacher can see what could be taken back. This history is only kept while this conversation is open. Anything older lives in Plantoir's Backups list, which is made before a conversation's first change.",
       "make_room_for_classes" : "TEACHERS SAY: \"make room for a class at Unit 3, Day 4\". Insert one or more classes part-way through a unit: the later days of that unit are renumbered, every link that pointed at them is rewritten, the classes that follow move onto later class days, and the new pages arrive hidden.\n\nCall plan_make_room_for_classes FIRST and show the teacher what it said. The course is backed up first. Once other classes have moved, \"undo that\" can no longer take this back and the backup is the way out — so tell the teacher to look the section over in Plantoir before deploying anything.",
       "open_in_obsidian" : "TEACHERS SAY: \"open this in Obsidian\", \"edit this in Obsidian\". Open this note in Obsidian, altering nothing.",
+      "picture_of_pdf_page" : "Make a picture of one page of a PDF and say where the picture is, so you can open it and look at the page. Look at every page you made with typeset_pdf before you say it is done. Changes nothing in the folder.",
       "plan_add_classes" : "Work out what adding several class pages to a unit would do, and change nothing. Shows what each page would be called and the day it would land on. Call this first and show the teacher what it said.",
       "plan_add_next_class" : "TEACHERS SAY: \"what would the next class page be?\", \"which day comes next?\", \"show me before you add it\". Work out which page adding the next class would create and which day it would fall on, WITHOUT changing anything.",
       "plan_curriculum_mentions" : "Work out what adding curriculum transclusions to a page would do, changing nothing. Show the teacher what it says — it quotes each expectation's wording so they can tell whether it fits their lesson without looking it up — then wait for them to agree.",
@@ -6208,6 +6235,7 @@
       "roll_over_section" : "Start a section again for a new year, after the teacher has copied the course from a prior one. Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Also cuts the section loose from last year's website so the next deploy makes a new one rather than overwriting it. The course is backed up first, automatically. \n\nAsk the teacher two things before calling this: what the first day of class is, and where their timetable spreadsheet is. Call plan_re_date_classes first, with the same timetable and with website \"new\", and show them the dates. \n\nThis deliberately does NOT hide anything: the teacher should preview the site and check the dates and structure before deciding what students see. Afterwards the section has to be deployed once from Plantoir, where the teacher chooses what the new site is called.",
       "schedule_deploy" : "TEACHERS SAY: \"deploy tomorrow's class at 6:30 AM\", \"put it live before school\", \"send it out at 7am\", \"schedule the deploy for Monday morning\". Ask this computer to deploy a section at a set time.",
       "sync_page_dates" : "Set the date of the pages a class links to, to match that class. The course is backed up first, automatically. Only call this after plan_sync_page_dates and after the teacher has agreed. This changes dates only — nothing is published, and no page's visibility changes.",
+      "typeset_pdf" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
       "undo_last_change" : "TEACHERS SAY: \"undo that\", \"put it back\", \"that was wrong, revert it\", \"never mind, undo\". Take back the most recent change this conversation made — the fix for publishing the wrong class in a hurry.",
       "unpublish_pages" : "TEACHERS SAY: \"take Unit 4, Day 5 back down\", \"students shouldn't see it yet\", \"hide that page\", \"I posted it by mistake\", \"make it a draft again\", \"pull that lesson\", \"un-publish it\". Unpublish pages, so students no longer see them, along with any page ONLY they link to; a page another class still links to stays put, and the result says which stayed and why.",
       "write_how_i_teach" : "Save the teacher's How I Teach page for a course, once they have read the whole text and agreed. Call plan_write_how_i_teach FIRST. The course is backed up first, and the page is never put on the website."
@@ -6294,13 +6322,15 @@
       "plan_sync_page_dates",
       "sync_page_dates",
       "roll_over_section",
-      "read_guide"
+      "read_guide",
+      "typeset_pdf",
+      "picture_of_pdf_page"
     ],
     "needsApproval" : [
       "deploy_section",
       "schedule_deploy"
     ],
-    "note" : "Three lists, deliberately. `all` is what the runner can execute; `local` is what the small model is SHOWN (the plan twins and remember_timetable are taken off, because the model never has to name a plan and dates it supplies are dates it may have invented); `mcpOnly` is the twenty-one offered to Claude Code on top of everything — six asking for judgement about meaning (the three curriculum tools and the three for the How I Teach page), two that get a whole section ready for the start of the year (a change a person should read in full, with a button of its own in the app), the rest either never needed by a model scoped to one section or already reachable by it through a fixed phrasing.",
+    "note" : "Three lists, deliberately. `all` is what the runner can execute; `local` is what the small model is SHOWN (the plan twins and remember_timetable are taken off, because the model never has to name a plan and dates it supplies are dates it may have invented); `mcpOnly` is the twenty-three offered to Claude Code on top of everything — six asking for judgement about meaning (the three curriculum tools and the three for the How I Teach page), two that get a whole section ready for the start of the year (a change a person should read in full, with a button of its own in the app), the rest either never needed by a model scoped to one section or already reachable by it through a fixed phrasing.",
     "planTwins" : {
       "add_classes" : "plan_add_classes",
       "add_curriculum_mentions" : "plan_curriculum_mentions",
@@ -8107,6 +8137,59 @@
             },
             "required" : [
               "guide"
+            ],
+            "type" : "object"
+          }
+        },
+        "type" : "function"
+      },
+      {
+        "function" : {
+          "description" : "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says how many pages it made, and what Tectonic warned about or stopped at. The first time can take several minutes.",
+          "name" : "typeset_pdf",
+          "parameters" : {
+            "properties" : {
+              "file" : {
+                "description" : "The .tex file's name in that folder, or its path inside it.",
+                "type" : "string"
+              },
+              "folder" : {
+                "description" : "The whole path of the folder on the teacher's computer that the file is in.",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "folder",
+              "file"
+            ],
+            "type" : "object"
+          }
+        },
+        "type" : "function"
+      },
+      {
+        "function" : {
+          "description" : "Make a picture of one page of a PDF and say where the picture is, so you can open it and look at the page. Look at every page you made with typeset_pdf before you say it is done. Changes nothing in the folder.",
+          "name" : "picture_of_pdf_page",
+          "parameters" : {
+            "properties" : {
+              "file" : {
+                "description" : "The PDF's name in that folder, or its path inside it.",
+                "type" : "string"
+              },
+              "folder" : {
+                "description" : "The whole path of the folder on the teacher's computer that the file is in.",
+                "type" : "string"
+              },
+              "page" : {
+                "description" : "Which page, counting from 1.",
+                "type" : "integer"
+              }
+            },
+            "required" : [
+              "folder",
+              "file",
+              "page"
             ],
             "type" : "object"
           }

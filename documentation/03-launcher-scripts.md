@@ -906,7 +906,7 @@ website builder was built; only a scheduled run reads it, from its own log.
 when copying; the download lines as before; after the unchanged first-start
 line, "This takes about a minute." or "About 350 MB is downloaded once; this
 can take several minutes." (the Intel disk is 358 MB); and "🧱 Building your
-website builder — the first time downloads about 400 MB and takes a few
+website builder — the first time downloads about 570 MB and takes a few
 minutes…" only when no website builder has been built on this Mac before — a
 rebuild after an update keeps the older line, because most of those bytes are
 already cached (plan review M6). The words are pinned in
@@ -1058,6 +1058,21 @@ for real by `scripts/test_getting_ready_turn.py`:
 **`setup.sh --builder-tag`** prints `BUILDER_TAG=<name>` — the image name the
 recipe's hash gives — and starts nothing; the app asks it at launch to know
 whether the builder it got ready is still this recipe's.
+
+**`setup.sh --typeset-pdf FOLDER FILE`** and **`--picture-of-page FOLDER FILE
+PAGE`** (#1254) are what the app runs for an outside assistant's `typeset_pdf`
+and `picture_of_pdf_page`. Each gets the website builder ready as
+`--prepare-builder` does, so neither makes a courses folder nor looks at this
+folder's workspace, and then does its one thing (the MATERIALS BLOCK). The
+folder is outside the working folder, and a workspace's mounts are fixed when
+it is made, so the file gets a container of its own from the same image, as the
+Swift programs do: with no network, the folder read-only, gone when it ends. A
+running preview is never restarted. The PDF comes out on standard output and
+the launcher puts it in place whole, so a failure leaves the PDF that was there.
+REJECTED: adding the folder to the workspace's mounts (the workspace would be
+made again, ending a running preview and its warm copy of the builder). What a
+builder can reach is the home folder only, as for a working folder, and the
+launcher says so. Each line for the assistant begins `PLANTOIR_MATERIALS:`.
 
 **`setup.sh --prepare-builder`** is the mode the app runs in the background:
 the tool bootstrap, the builder's start and `build_image_if_missing`, then

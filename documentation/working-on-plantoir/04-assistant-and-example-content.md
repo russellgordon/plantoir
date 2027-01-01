@@ -56,7 +56,8 @@ Four things that cost a day each if you do not know them:
   regressed, and the window reaches it through fixed phrasings instead); an MCP client
   is shown 44 (`.mcpTools`, the 23 plus twenty-one, among them six that ask for
   judgement about meaning — the three curriculum tools and #209's three for the
-  How I Teach page — and #1243's `read_guide`, which hands over a guide's text). The local 13's full digest is pinned
+  How I Teach page — and #1243's `read_guide`, which hands over a guide's text — and #1254's `typeset_pdf` and
+  `picture_of_pdf_page`). The local 13's full digest is pinned
   (`scripts/test_tool_surface_digest.py`, made by `research/ai-assist/toolhash.py`). More choices is the classic way a router degrades, and
   that is true of the MCP list as well as the local one. **Windows'
   `plantoir-mcp.exe` serves the same 44** (#1244): `assist-cases.json` →

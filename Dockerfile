@@ -435,6 +435,27 @@ RUN cd /opt/vendor/music-engine \
  && npm ls linkedom@0.18.15 \
  && npm cache clean --force
 
+# What turns a .tex file into a PDF (#1254, rulings 361 to 366): an assistant's
+# handouts and vocabulary sets are typeset HERE, so nothing is installed on a
+# teacher's Mac. Never part of a class website. Everything is fetched while
+# this image is made; scripts/typeset.py then runs with no network at all.
+#   - Poppler, which turns a page of a finished PDF into a picture and counts
+#     its pages (Debian's, at or above the version measured);
+#   - Pygments, which colours code for LaTeX's minted;
+#   - Tectonic, its line-breaking rules and the Noto Sans fonts, each pinned
+#     by SHA-256 (scripts/typesetting_files.py);
+#   - Tectonic's typesetting files, in a layer of their own: the pages in
+#     support/typesetting/warm say which, and their bytes are checked too.
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' poppler-utils)" ge 25.03.0-5+deb13u4 \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir Pygments==2.21.1
+COPY scripts/typesetting_files.py /tmp/typesetting/typesetting_files.py
+RUN python3 /tmp/typesetting/typesetting_files.py programs /opt/vendor/typesetting
+COPY support/typesetting/warm /tmp/typesetting/warm
+RUN python3 /tmp/typesetting/typesetting_files.py files /opt/vendor/typesetting /tmp/typesetting/warm \
+ && rm -rf /tmp/typesetting
+
 # Copy patched Quartz components into place
 COPY patches/Explorer.tsx /opt/quartz/quartz/components/Explorer.tsx
 COPY patches/FolderContent.tsx /opt/quartz/quartz/components/pages/FolderContent.tsx
@@ -606,6 +627,8 @@ COPY scripts/github_pages.py /opt/scripts/github_pages.py
 # names) and deploy.py by bare name, so both are baked beside it.
 COPY scripts/unit_plan_site.py /opt/scripts/unit_plan_site.py
 COPY scripts/share_plan.py /opt/scripts/share_plan.py
+COPY scripts/typeset.py /opt/scripts/typeset.py
+COPY scripts/typesetting_files.py /opt/scripts/typesetting_files.py
 
 # Bake the Explorer's hide filter into the image.
 #

@@ -3126,10 +3126,10 @@ configuration is updated in memory as it is written to disk. Windows'
 deliberately: a server that silently swapped its courses under a conversation
 would be worse than one that has to be restarted.
 
-Claude Code is offered a **longer** list than the local model: 44 tools
+Claude Code is offered a **longer** list than the local model: 46 tools
 against 13 — the twenty-three that exist (twenty-two until #610 added
 `open_in_obsidian`, which the local model is NOT shown; see "#610: Open in
-Obsidian from the assistant"), plus twenty-one served only over MCP
+Obsidian from the assistant"), plus twenty-three served only over MCP
 (#209's three How I Teach tools and #96's start-of-year pair, both 2026-09-26;
 see "Getting a section ready for the start of the year" below).
 (Windows' separate `plantoir-mcp.exe` serves 44 — 40 since #340 brought the How I
@@ -4632,7 +4632,8 @@ bundle 6a's start-of-year pair (42) and `open_in_obsidian` (#610 on the mac,
 mac's 38 plus Windows' five, and the mac now has none Windows lacks.
 
 **Updated 2026-12-31 (#1244, rulings 346 to 348): the two lists are the same,
-43 tools on each (44 since `read_guide`, #1243).** The September sorting, which left five tools off the mac on
+43 tools on each (44 since `read_guide`, #1243; 46 since `typeset_pdf` and
+`picture_of_pdf_page`, #1254).** The September sorting, which left five tools off the mac on
 purpose, is replaced. The mac now serves `list_recent_changes`, `read_timetable`
 (`SchoolTimetable`, a reader of a whole sheet with blocks; the class dates
 sheet's `SectionScheduleSource` still reads one column, and lends its Google
@@ -8482,6 +8483,14 @@ contracts on both platforms:
 
 The rest of the instructions is still each platform's own. Plan a Unit's
 message is unchanged: a plan is built outside the course's pages.
+
+**`typeset_pdf` and `picture_of_pdf_page` make a handout's PDF (#1254, rulings
+361 to 366).** An outside assistant writes a `.tex` file in the course's folder
+for materials; these make it a PDF and let the assistant look at its pages,
+with what Plantoir carries, so nothing is installed on the teacher's computer.
+MCP only. On a Mac `AssistMaterialsLauncher` runs the working folder's
+`setup.sh`; the sentences are `outsideAssistantTools.materials` in
+`contracts/assist-cases.json`.
 
 **`read_guide` hands over a guide's text (ruling 347).** Those sentences send an
 assistant to a guide, and Codex on Windows could not open the guide's file. The

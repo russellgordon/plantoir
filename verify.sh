@@ -1030,6 +1030,13 @@ else
   cat /tmp/verify_mermaid_assets_test.log
 fi
 
+if (cd scripts && python3 "$(ran_by_name test_typesetting_files.py)" && python3 "$(ran_by_name test_typeset.py)") >/tmp/verify_typeset_test.log 2>&1; then
+  pass "a .tex file into a PDF: what the builder carries is pinned and its licences recorded, the PDF lands beside the file, a failure is said (scripts/test_typesetting_files.py, scripts/test_typeset.py, #1254)"
+else
+  fail "a .tex file into a PDF: what the builder carries, or where the PDF lands and what is said (scripts/test_typesetting_files.py, scripts/test_typeset.py, #1254)"
+  cat /tmp/verify_typeset_test.log
+fi
+
 # The engine that draws statistical plots (#1093): Vega and Vega-Lite pinned the
 # same in both recipes, a changed byte refused, nothing outside read. The real
 # two files run inside the image, in section 4. Stdlib only.
@@ -2916,6 +2923,32 @@ if [[ "$PLOT_ENGINE_SAID" == "OK: "* && "$PLOT_ENGINE_LICENCES" == "3" ]]; then
 else
   fail "The image's plot engine did not draw, or a licence or the notices are missing ($PLOT_ENGINE_LICENCES of 3) (#1093): $PLOT_ENGINE_SAID"
 fi
+# A .tex file made into a PDF, and its page into a picture, as an outside
+# assistant asks for it (#1254): in the image, with no network and the folder
+# read-only, exactly as setup.sh's MATERIALS BLOCK runs it. The sample has every
+# carried font, a line broken as Chinese is, and code coloured by Pygments; then
+# every starter and pattern of the plantoir-handouts and test-authoring guides.
+TYPESET_TROUBLE=""
+TYPESET_PLACE="$(mktemp -d)"
+docker run --rm --network none \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/testdata/typesetting" /materials),readonly" \
+  "$DEV_TEST_IMAGE" sh -c 'python3 -B /opt/scripts/typeset.py pdf /materials "Vocabulary Set.tex" > /tmp/set.pdf && pdffonts /tmp/set.pdf && pdftotext /tmp/set.pdf - && cd /tmp && python3 -B /opt/scripts/typeset.py picture /tmp set.pdf 1 | head -c 8' >"$TYPESET_PLACE/sample.log" 2>&1 || TYPESET_TROUBLE="the sample did not typeset"
+for wanted in NotoSansSC NotoSansTC NotoSansJP NotoSansKR NotoSans-Regular 'let name: String' 'It has 1 page' 'This is page 1 of 1' 'PNG'; do
+  grep -qa "$wanted" "$TYPESET_PLACE/sample.log" || TYPESET_TROUBLE="$TYPESET_TROUBLE; no $wanted"
+done
+while IFS= read -r guide_page; do
+  docker run --rm --network none \
+    --mount "$(bind_mount_argument "$(pwd)/support/agent_guidance/skills" /materials),readonly" \
+    "$DEV_TEST_IMAGE" python3 -B /opt/scripts/typeset.py pdf /materials "$guide_page" >/dev/null 2>"$TYPESET_PLACE/guide.log" \
+    || TYPESET_TROUBLE="$TYPESET_TROUBLE; $guide_page: $(cat "$TYPESET_PLACE/guide.log")"
+done < <(cd support/agent_guidance/skills && find . -name '*.tex' | sed 's#^\./##')
+if [[ -z "$TYPESET_TROUBLE" ]]; then
+  pass "a .tex file becomes a PDF in the image with no network: every carried font, coloured code, and every starter the guides carry (#1254)"
+else
+  fail "typesetting in the image (#1254): $TYPESET_TROUBLE"
+  cat "$TYPESET_PLACE/sample.log"
+fi
+rm -rf "$TYPESET_PLACE"
 # Every kind of plot, drawn as a build draws it, in the image's own Node with no
 # network, and its numbers read back out of the SVG. A skip here is a failure.
 if docker run --rm --network none -e PLANTOIR_PLOT_ENGINE_REQUIRED=1 \

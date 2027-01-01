@@ -218,6 +218,8 @@ extension AssistToolRunner {
         syncPageDatesTool,
         rollOverSectionTool,
         readGuideTool,
+        typesetPDFTool,
+        pictureOfPDFPageTool,
     ]
 
     /// Everything the MCP client may call: every tool that exists, plus the
@@ -1160,6 +1162,55 @@ extension AssistToolRunner {
             ),
         ],
         required: ["guide"],
+        readOnly: true,
+        needsApproval: false
+    )
+
+    // MARK: - Handouts and vocabulary sets (#1254), MCP only
+
+    private static let materialsFolderHelp: AssistSchemaProperty = AssistSchemaProperty(
+        kind: .string,
+        description: "The whole path of the folder on the teacher's computer that the file is in."
+    )
+
+    private static let typesetPDFTool: AssistToolDefinition = AssistToolDefinition(
+        name: "typeset_pdf",
+        description: "Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. "
+                   + "For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. "
+                   + "Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for "
+                   + "the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto "
+                   + "Sans JP and Noto Sans KR. A file it reads must be in the same folder or a folder inside it. Says "
+                   + "how many pages it made, and what Tectonic warned about or stopped at. The first time can take "
+                   + "several minutes.",
+        parameters: [
+            "folder": materialsFolderHelp,
+            "file": AssistSchemaProperty(
+                kind: .string,
+                description: "The .tex file's name in that folder, or its path inside it."
+            ),
+        ],
+        required: ["folder", "file"],
+        readOnly: false,
+        needsApproval: false
+    )
+
+    private static let pictureOfPDFPageTool: AssistToolDefinition = AssistToolDefinition(
+        name: "picture_of_pdf_page",
+        description: "Make a picture of one page of a PDF and say where the picture is, so you can open it and look "
+                   + "at the page. Look at every page you made with typeset_pdf before you say it is done. Changes "
+                   + "nothing in the folder.",
+        parameters: [
+            "folder": materialsFolderHelp,
+            "file": AssistSchemaProperty(
+                kind: .string,
+                description: "The PDF's name in that folder, or its path inside it."
+            ),
+            "page": AssistSchemaProperty(
+                kind: .integer,
+                description: "Which page, counting from 1."
+            ),
+        ],
+        required: ["folder", "file", "page"],
         readOnly: true,
         needsApproval: false
     )

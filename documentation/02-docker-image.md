@@ -27,7 +27,8 @@ about **390 MB** received (the virtual machine's own network counter,
 rehearsal in a fresh 6-CPU / 12 GB one. Since #312 the Mac app carries the helper
 programs and the virtual machine's starting disk, so this build is the only
 large download left on a first run, and the largest stage by far; the
-launchers say "about 400 MB" only when no website builder has been built on
+launchers say "about 570 MB" (the 390 and the 178 that #1254 adds, measured
+on 2027-01-01 by a container's own network counter) only when no website builder has been built on
 the Mac before (`documentation/03-launcher-scripts.md` → "Where the helper
 programs come from"). Trimming it — the base image, `apt`'s Node.js and fonts,
 wrangler, Quartz's `npm install` — is a follow-up of its own.
@@ -459,6 +460,45 @@ fails until it, `NOTICES-vega.txt` and `THIRD_PARTY_LICENSES.md` agree.
 the two minified files need nothing else. A canvas package, which Vega would
 use to measure text: it is native code for each platform, so without it text is
 measured by estimate.
+
+### `/opt/vendor/typesetting` (#1254, v2.0.0)
+
+What turns an outside assistant's `.tex` file into a PDF for handouts and
+vocabulary sets, **on the teacher's Mac and never in a class website**
+(rulings 361 to 366: nothing is installed on a teacher's computer).
+`scripts/typesetting_files.py` fetches it while the image is made, in two
+layers: the programs and fonts, then the typesetting files.
+
+| What | On disk | Downloaded |
+|---|---|---|
+| `tectonic` 0.17.0, the static build | 25 MB | 10 MB |
+| `line-breaks`, ICU 71.1's `brkitr` folder | 4 MB | 12 MB (its whole data) |
+| `fonts`, Noto Sans and Noto Sans SC, TC, JP, KR, Regular and Bold | 47 MB | 47 MB |
+| `files`, 3,001 of Tectonic's typesetting files and the LaTeX format | 88 MB | 97 MB |
+| Poppler (`pdftoppm`, `pdfinfo`) and Pygments, outside this folder | 36 MB | 11 MB |
+
+Measured on 2027-01-01 (Apple silicon): the image 2.15 GB → 2.45 GB, about
+178 MB more to download the first time, and about 100 s more to build.
+
+- **The line-breaking rules are not optional.** That Tectonic for Linux leaves
+  ICU's data out, and a page with `\XeTeXlinebreaklocale "zh"` stops with
+  "failed to create linebreak iterator". `ICU_DATA` points at the folder.
+- **Fontconfig sees the carried fonts and no others** (`fonts.conf`), so a
+  page never picks up the image's emoji font or a later Debian one.
+- **Which typesetting files.** `support/typesetting/warm` holds two pages that
+  load what handouts and vocabulary sets use, and `files.txt`, every file they
+  need plus whole families (`FAMILIES`: Computer Modern, Latin Modern, babel's
+  languages, TikZ's libraries). Families, because a page in a size or a
+  language the two pages do not use would otherwise stop with the network off:
+  measured, an illustrated set wanted `cmsy7.pfb`. To carry another package,
+  add it to a page and run `typesetting_files.py list` in the image.
+- **They are fetched by Tectonic itself**, sixteen at a time, because its
+  server refuses Python's downloads; one by one it took five minutes. Tectonic
+  checks none of them, so one SHA-256 over all of them is pinned
+  (`contracts/toolchain.json` → `tectonic.filesSha256`).
+- **At use there is no network**: `scripts/typeset.py` passes `--only-cached`
+  and the container has none. `verify.sh` typesets a sample in every font and
+  every `.tex` the guides carry, that way.
 
 ### `/opt/vendor/function-plot` and `/opt/vendor/tikz-engine` (#485 E1, v1.7.0)
 

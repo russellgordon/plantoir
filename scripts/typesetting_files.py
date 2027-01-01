@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""
+What the website builder carries to turn a `.tex` file into a PDF (#1254):
+Tectonic, the line-breaking rules it needs, the Noto Sans fonts for
+translations, and every typesetting file a handout or a vocabulary set uses,
+fetched while the builder is MADE so that nothing is fetched while it is used.
+
+    python3 typesetting_files.py programs <folder>        Tectonic, rules, fonts
+    python3 typesetting_files.py files <folder> <pages>   the typesetting files
+    python3 typesetting_files.py list <folder> <pages>    writes <pages>/files.txt
+
+Each download is pinned and checked. The typesetting files are parts of one
+very large file of Tectonic's own, its bundle. `files` fetches the ones named in
+<pages>/files.txt, many at a time, typesets each page there, and then checks
+that what it has is, byte for byte, the set pinned in FILES_SHA256.
+
+`list` is for whoever works on Plantoir: after changing a page or FAMILIES it
+lets Tectonic fetch what it needs one file at a time (five minutes), writes the
+new files.txt and says the new FILES_SHA256.
+
+The pins are `contracts/toolchain.json` -> pins (tectonic, lineBreakRules,
+translationFonts); scripts/test_typesetting_files.py holds the two equal.
+Stdlib only.
+"""
+import hashlib
+import os
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
+
+TECTONIC_VERSION = "0.17.0"
+TECTONIC_ADDRESS = (
+    "https://github.com/tectonic-typesetting/tectonic/releases/download/"
+    "tectonic%40{version}/tectonic-{version}-{machine}-unknown-linux-musl.tar.gz"
+)
+TECTONIC_SHA256 = {
+    "aarch64": "b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8",
+    "x86_64": "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7",
+}
+# Tectonic's own name for the bundle of typesetting files this version uses.
+BUNDLE_DIGEST = "6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c"
+FILES_SHA256 = "5b28b25a488f47f433b0a53e79b858808710721f2d777a1381b778394c2834b1"
+
+# Tectonic for Linux leaves out the rules that say where a line of Chinese or
+# Japanese may break, and stops on a page that asks for them
+# ("failed to create linebreak iterator"). They are ICU's, and the version is
+# the one inside that Tectonic.
+ICU_VERSION = "71.1"
+ICU_ADDRESS = "https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-data-bin-l.zip"
+ICU_SHA256 = "a55588cb4064202b2d840e66c6147d48940795e30d9da11c1a5fc068b8b9a993"
+ICU_PACKAGE = "icudt71l"
+
+CJK_COMMIT = "f8d157532fbfaeda587e826d4cd5b21a49186f7c"
+LATIN_COMMIT = "0a1451a5c3f2aa196656118fa9ef1195a2186d7a"
+CJK_ADDRESS = f"https://raw.githubusercontent.com/notofonts/noto-cjk/{CJK_COMMIT}/Sans/"
+LATIN_ADDRESS = f"https://raw.githubusercontent.com/notofonts/notofonts.github.io/{LATIN_COMMIT}/fonts/"
+# name -> (address, SHA-256)
+FONTS = {
+    "NotoSans-Regular.ttf": (LATIN_ADDRESS + "NotoSans/hinted/ttf/NotoSans-Regular.ttf", "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823"),
+    "NotoSans-Bold.ttf": (LATIN_ADDRESS + "NotoSans/hinted/ttf/NotoSans-Bold.ttf", "1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913"),
+    "NotoSansSC-Regular.otf": (CJK_ADDRESS + "SubsetOTF/SC/NotoSansSC-Regular.otf", "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9"),
+    "NotoSansSC-Bold.otf": (CJK_ADDRESS + "SubsetOTF/SC/NotoSansSC-Bold.otf", "c6cb5a93abaa9edc8ee7463b7ebb7f42d618d40e6ed2f7a5371c97b0b64767c0"),
+    "NotoSansTC-Regular.otf": (CJK_ADDRESS + "SubsetOTF/TC/NotoSansTC-Regular.otf", "5bab0cb3c1cf89dde07c4a95a4054b195afbcfe784d69d75c340780712237537"),
+    "NotoSansTC-Bold.otf": (CJK_ADDRESS + "SubsetOTF/TC/NotoSansTC-Bold.otf", "55420b259eb119bf5f2a0aadba10cf9d736c12d64ab93e78546d69ef5f43558b"),
+    "NotoSansJP-Regular.otf": (CJK_ADDRESS + "SubsetOTF/JP/NotoSansJP-Regular.otf", "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073"),
+    "NotoSansJP-Bold.otf": (CJK_ADDRESS + "SubsetOTF/JP/NotoSansJP-Bold.otf", "1b0edfb500b73a4fa8a4fcaae1bbbd403994e08e73e3e0da37e70d3853f42c5f"),
+    "NotoSansKR-Regular.otf": (CJK_ADDRESS + "SubsetOTF/KR/NotoSansKR-Regular.otf", "69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68"),
+    "NotoSansKR-Bold.otf": (CJK_ADDRESS + "SubsetOTF/KR/NotoSansKR-Bold.otf", "5a6ceb287ed2fc6cfc6213144ebea68cbd94b20fc9eb873d8486493bf02d9bda"),
+    "OFL.txt": (CJK_ADDRESS + "LICENSE", "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"),
+}
+
+# Whole families out of Tectonic's bundle, taken by name: a page that sets one
+# word in a size, a language or a shape the warm pages do not must still find
+# its file here.
+FAMILIES = (
+    r"cm[a-z]*\d+\.(pfb|tfm)",                # Computer Modern, the maths
+    r"(ms[ab]m|eu[a-z]+|rsfs)\d+\.(pfb|tfm)",  # the AMS signs, Fraktur, script
+    r"(ec|ts1|rm)-lm.*\.tfm",                 # Latin Modern, the classic way
+    r"lm[a-z0-9]*\.(pfb|tfm)",
+    r"lm.*\.otf",                             # Latin Modern for fontspec
+    r"[a-z0-9-]*\.ldf",                       # babel's languages
+    r"babel.*",
+    r"tikzlibrary.*",
+    r"lst.*",                                 # listings' languages
+    r"tcb.*",
+)
+
+
+# ---- Downloads -----------------------------------------------------------
+
+def fetched(address: str, sha256: str) -> bytes:
+    """The bytes at `address`, tried five times, and only ever the pinned ones."""
+    trouble = ""
+    for attempt in range(5):
+        if attempt:
+            time.sleep(5)
+        try:
+            with urllib.request.urlopen(address, timeout=60) as answer:
+                content = answer.read()
+        except OSError as error:
+            trouble = str(error)
+            continue
+        found = hashlib.sha256(content).hexdigest()
+        if found == sha256:
+            return content
+        trouble = f"its SHA-256 is {found}, not the pinned {sha256}"
+    raise SystemExit(f"{address} did not give the pinned file: {trouble}")
+
+
+def files_in_icu_package(content: bytes, folder: str) -> dict:
+    """The files of one folder of an ICU data package (`icudt71l.dat`), by the
+    name ICU looks for them under. The package is a header, a count, that many
+    pairs of offsets (name, content), then the names and the contents."""
+    start = struct.unpack_from("<H", content, 0)[0]
+    count = struct.unpack_from("<I", content, start)[0]
+    entries = []
+    for index in range(count):
+        entries.append(struct.unpack_from("<II", content, start + 4 + 8 * index))
+    found = {}
+    for index, (name_at, content_at) in enumerate(entries):
+        name_start = start + name_at
+        name = content[name_start:content.index(b"\0", name_start)].decode("ascii")
+        end = start + entries[index + 1][1] if index + 1 < count else len(content)
+        if name.split("/")[1] == folder:
+            found[name] = content[start + content_at:end]
+    return found
+
+
+def font_list(fonts: Path, cache: Path) -> str:
+    """Fontconfig's settings: the carried fonts and no others, so every computer
+    makes the same PDF."""
+    return (
+        '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n'
+        f"  <dir>{fonts}</dir>\n  <cachedir>{cache}</cachedir>\n</fontconfig>\n"
+    )
+
+
+def get_programs(folder: Path) -> None:
+    machine = platform.machine().lower()
+    machine = {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = fetched(TECTONIC_ADDRESS.format(version=TECTONIC_VERSION, machine=machine), TECTONIC_SHA256[machine])
+    with tarfile.open(fileobj=BytesIO(archive)) as packed:
+        program = packed.extractfile("tectonic").read()
+    (folder / "tectonic").write_bytes(program)
+    (folder / "tectonic").chmod(0o755)
+
+    with zipfile.ZipFile(BytesIO(fetched(ICU_ADDRESS, ICU_SHA256))) as packed:
+        rules = files_in_icu_package(packed.read(ICU_PACKAGE + ".dat"), "brkitr")
+        licence = packed.read("LICENSE")
+    for name, content in rules.items():
+        place = folder / "line-breaks" / name
+        place.parent.mkdir(parents=True, exist_ok=True)
+        place.write_bytes(content)
+    (folder / "line-breaks" / "LICENSE").write_bytes(licence)
+
+    fonts = folder / "fonts"
+    fonts.mkdir(exist_ok=True)
+    for name, (address, sha256) in FONTS.items():
+        (fonts / name).write_bytes(fetched(address, sha256))
+    (folder / "fonts.conf").write_text(font_list(fonts, folder / "font-cache"), encoding="utf-8")
+
+
+# ---- The typesetting files ------------------------------------------------
+
+def surroundings(folder: Path) -> dict:
+    """The environment Tectonic runs in: everything it reads is in `folder`."""
+    environment = dict(os.environ)
+    environment["TECTONIC_CACHE_DIR"] = str(folder / "files")
+    environment["ICU_DATA"] = str(folder / "line-breaks")
+    environment["FONTCONFIG_FILE"] = str(folder / "fonts.conf")
+    return environment
+
+
+def names_in_families(index_text: str) -> list:
+    """The bundle's files that belong to FAMILIES, out of its own index (one
+    `name offset length` a line)."""
+    wanted = re.compile("|".join(f"(?:{family})" for family in FAMILIES))
+    names = set()
+    for line in index_text.splitlines():
+        parts = line.split(" ")
+        if len(parts) == 3 and wanted.fullmatch(parts[0]):
+            names.add(parts[0])
+    return sorted(names)
+
+
+def fetch_named(folder: Path, names: list) -> None:
+    """Every file named, fetched by Tectonic itself (`bundle cat`, which keeps
+    what it fetches) sixteen at a time. Tectonic and not this program, because
+    the server that holds the bundle refuses Python's own downloads."""
+    def fetch(name: str) -> None:
+        command = [str(folder / "tectonic"), "-X", "bundle", "cat", name]
+        said = b""
+        for attempt in range(5):
+            if attempt:
+                time.sleep(5)
+            run = subprocess.run(command, env=surroundings(folder), cwd=folder, capture_output=True)
+            if run.returncode == 0:
+                return
+            said = run.stderr[-500:]
+        raise SystemExit(f"{name} could not be fetched: {said.decode('utf-8', 'replace')}")
+
+    fetch(names[0])  # alone: the first also fetches the bundle's index
+    with ThreadPoolExecutor(max_workers=16) as workers:
+        for _ in workers.map(fetch, names):
+            pass
+
+
+def page_that_opens(names: list) -> str:
+    """A page that opens every file named, which makes Tectonic fetch it."""
+    lines = [r"\documentclass{article}", r"\newread\carried", r"\begin{document}x"]
+    for name in names:
+        lines.append(rf"\openin\carried={name}\relax\closein\carried")
+    lines.append(r"\end{document}")
+    return "\n".join(lines) + "\n"
+
+
+def hash_of_files(data: Path) -> str:
+    """One SHA-256 over every typesetting file: its name, then its bytes."""
+    whole = hashlib.sha256()
+    for path in sorted(data.iterdir(), key=lambda entry: entry.name):
+        whole.update(path.name.encode("utf-8") + b"\0")
+        whole.update(hashlib.sha256(path.read_bytes()).digest())
+    return whole.hexdigest()
+
+
+def typeset(folder: Path, page: Path, out: Path) -> None:
+    """One page typeset with the network, tried five times: a dropped
+    connection leaves what already came, and the next try carries on."""
+    command = [
+        str(folder / "tectonic"), "-Z", "shell-escape", "-Z", f"shell-escape-cwd={out}",
+        "--outdir", str(out), str(page),
+    ]
+    said = ""
+    for attempt in range(5):
+        if attempt:
+            time.sleep(5)
+        run = subprocess.run(command, env=surroundings(folder), capture_output=True, text=True, errors="replace")
+        if run.returncode == 0:
+            return
+        said = run.stdout[-1500:] + run.stderr[-1500:]
+    raise SystemExit(f"{page.name} could not be typeset while the website builder was made:\n{said}")
+
+
+def typeset_every(folder: Path, pages: Path, and_families: bool) -> None:
+    out = Path(tempfile.mkdtemp())
+    try:
+        for page in sorted(pages.glob("*.tex")):
+            typeset(folder, page, out)
+        if and_families:
+            index = data_folder(folder).with_name(BUNDLE_DIGEST + ".index").read_text(encoding="utf-8")
+            families = out / "families.tex"
+            families.write_text(page_that_opens(names_in_families(index)), encoding="utf-8")
+            typeset(folder, families, out)
+    finally:
+        shutil.rmtree(out)
+
+
+def data_folder(folder: Path) -> Path:
+    return folder / "files" / "bundles" / "data" / BUNDLE_DIGEST
+
+
+def get_files(folder: Path, pages: Path) -> None:
+    names = (pages / "files.txt").read_text(encoding="utf-8").split()
+    fetch_named(folder, names)
+    typeset_every(folder, pages, and_families=False)
+    found = hash_of_files(data_folder(folder))
+    if found != FILES_SHA256:
+        raise SystemExit(f"The typesetting files are not the pinned ones: FILES_SHA256 would be {found}.")
+
+
+def list_files(folder: Path, pages: Path) -> None:
+    typeset_every(folder, pages, and_families=True)
+    names = sorted(path.name for path in data_folder(folder).iterdir())
+    (pages / "files.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+    print(f"{len(names)} files. FILES_SHA256 is {hash_of_files(data_folder(folder))}")
+
+
+def main(arguments: list) -> None:
+    if len(arguments) == 2 and arguments[0] == "programs":
+        get_programs(Path(arguments[1]))
+    elif len(arguments) == 3 and arguments[0] == "files":
+        get_files(Path(arguments[1]), Path(arguments[2]))
+    elif len(arguments) == 3 and arguments[0] == "list":
+        list_files(Path(arguments[1]), Path(arguments[2]))
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

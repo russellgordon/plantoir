@@ -1,0 +1,45 @@
+% Plantoir's own (#1254): the packages and faces of a handout set the classic
+% way (T1 and lmodern, as plantoir-handouts does). Typeset once while the
+% website builder is made, so every file it needs is in the builder and a
+% teacher's Mac fetches nothing. Add a package here to carry it.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[letterpaper, margin=0.75in]{geometry}
+\usepackage{amsmath, amssymb, amsthm, mathtools, cancel, siunitx, textcomp}
+\usepackage[table]{xcolor}
+\usepackage{array, longtable, colortbl, booktabs, multirow, multicol, tabularx, makecell, hhline, diagbox}
+\usepackage{nicematrix, collcell, calc, tasks, enumitem, needspace, lastpage, fancyhdr, titlesec, parskip, setspace}
+\usepackage{graphicx, pdfpages, pdflscape, rotating, float, wrapfig, caption, subcaption, adjustbox}
+\usepackage{tikz, pgfplots, circuitikz, tikz-cd, chemfig}
+\usepackage[version=4]{mhchem}
+\usepackage[most]{tcolorbox}
+\usepackage{listings, fancyvrb, ulem, soul, mdframed, etoolbox, xparse, verbatim, qrcode, microtype}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows, arrows.meta, angles, quotes, automata, backgrounds, calc, decorations.markings,
+  decorations.pathmorphing, decorations.pathreplacing, decorations.text, fit, intersections, matrix, mindmap, patterns,
+  patterns.meta, positioning, shadows, shapes.geometric, shapes.misc, shapes.symbols, shapes.arrows,
+  shapes.callouts, shapes.multipart, through, trees, 3d, perspective, graphs, babel}
+\usepgfplotslibrary{fillbetween, statistics, groupplots, polar}
+\pgfplotsset{compat=1.18}
+\pagestyle{fancy}
+\newcommand{\everyshape}{{\rmfamily Aa1 \textbf{Aa1} \textit{Aa1} \textbf{\textit{Aa1}} \textsc{Aa1} \textsl{Aa1}}
+  {\sffamily Aa1 \textbf{Aa1} \textit{Aa1} \textbf{\textit{Aa1}}}
+  {\ttfamily Aa1 \textbf{Aa1} \textit{Aa1} \textsl{Aa1}}
+  $x_{i_j}^{2} + \alpha \leq \sqrt{2} \in \mathbb{R} \; \mathcal{A}\mathfrak{g}\mathbf{v}\mathrm{d}\mathsf{s}\mathtt{t} \sum \int$
+  \textbullet\ \textdegree\ \texteuro\ \checkmark $\boldsymbol{\alpha} \bigstar$\par}
+\begin{document}
+\tiny\everyshape \scriptsize\everyshape \footnotesize\everyshape \small\everyshape \normalsize\everyshape
+\large\everyshape \Large\everyshape \LARGE\everyshape \huge\everyshape \Huge\everyshape \normalsize
+\pageref{LastPage} \SI{3}{\metre\per\second} \ce{2H2 + O2 -> 2H2O} \chemfig{A-B} \uline{u} \hl{h} \cancel{x}
+\qrcode{Plantoir}
+\begin{lstlisting}[language=Python]
+print("hello")  # code
+\end{lstlisting}
+\begin{NiceTabular}{cc}[hvlines] a & b \\ c & d \end{NiceTabular}
+\begin{tasks}(2) \task a \task b \end{tasks}
+\begin{tikzpicture}\draw[-Stealth, pattern=north east lines] (0,0) rectangle (1,1);\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[axis lines=middle]\addplot[samples=20]{x^2};\end{axis}\end{tikzpicture}
+\begin{circuitikz}\draw (0,0) to[R] (2,0) to[battery1] (4,0) to[lamp] (6,0);\end{circuitikz}
+\begin{tcolorbox}[breakable, title=T]x\end{tcolorbox}
+\end{document}

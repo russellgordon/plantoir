@@ -111,6 +111,8 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             "roll_over_section",
             // #1243: a guide's text.
             "read_guide",
+            // #1254: a PDF from a .tex file, and a look at its pages.
+            "typeset_pdf", "picture_of_pdf_page",
         ]
         for name in added {
             XCTAssertFalse(localNames.contains(name), "\(name) must not reach the local model.")

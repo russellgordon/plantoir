@@ -13,6 +13,10 @@ OVERRIDE_IMAGE=""                # full image override (mostly for verify.sh)
 DOCKER_CONTEXT_OVERRIDE=""       # optional docker context override
 PREPARE_BUILDER=""               # --prepare-builder: get the builder ready, nothing else
 BUILDER_TAG_ONLY=""              # --builder-tag: print the image's name, start nothing
+MATERIALS_WHAT=""                # --typeset-pdf / --picture-of-page: "pdf" or "picture"
+MATERIALS_FOLDER=""              # the course's folder for materials, whole path
+MATERIALS_FILE=""                # the file in it
+MATERIALS_PAGE=""                # the page to make a picture of
 
 # -------------------- Help text --------------------
 # ---- Determine host OS for help text ---------------------------------
@@ -45,6 +49,12 @@ Options:
   --prepare-builder    Get the website builder ready — install what it needs, start
                        it and build it — then stop: no course, no workspace. What
                        the app runs in the background at first launch.
+  --typeset-pdf FOLDER FILE
+                       Make the .tex file FILE, in FOLDER, into a PDF beside it,
+                       in the website builder, then stop.
+  --picture-of-page FOLDER FILE PAGE
+                       Make a picture of one page of the PDF FILE, in FOLDER, and
+                       say where it is, then stop.
   --no-backup          (Pass-through to setup_course.py) Skip creating a backup ZIP — you will be asked to confirm.
   --help               Show this help and exit.
 
@@ -75,6 +85,14 @@ while [[ $# -gt 0 ]]; do
       DOCKER_CONTEXT_OVERRIDE="$2"; shift 2 ;;
     --prepare-builder) PREPARE_BUILDER=1; shift ;;
     --builder-tag) BUILDER_TAG_ONLY=1; shift ;;
+    # Both get the builder ready as --prepare-builder does, so neither makes
+    # a courses folder or touches this folder's workspace (MATERIALS BLOCK).
+    --typeset-pdf)
+      if [[ $# -lt 3 ]]; then echo "❌ --typeset-pdf requires a folder and a file" >&2; exit 1; fi  # never shown to a teacher: the app always passes both
+      PREPARE_BUILDER=1; MATERIALS_WHAT="pdf"; MATERIALS_FOLDER="$2"; MATERIALS_FILE="$3"; shift 3 ;;
+    --picture-of-page)
+      if [[ $# -lt 4 ]]; then echo "❌ --picture-of-page requires a folder, a file and a page" >&2; exit 1; fi  # never shown to a teacher: the app always passes all three
+      PREPARE_BUILDER=1; MATERIALS_WHAT="picture"; MATERIALS_FOLDER="$2"; MATERIALS_FILE="$3"; MATERIALS_PAGE="$4"; shift 4 ;;
     --) shift; PASSTHRU_ARGS+=("$@"); break ;;
     *) PASSTHRU_ARGS+=("$1"); shift ;;
   esac
@@ -1745,9 +1763,10 @@ build_image_if_missing() {
   fi
   # The size is said only when there is no earlier website builder on this
   # Mac: a rebuild after an update reuses most of what the first one fetched
-  # (GitHub #312, measured at about 390 MB and 1.5 to 2.5 minutes here).
+  # (GitHub #312, measured at about 390 MB and 1.5 to 2.5 minutes here; #1254
+  # adds about 178 MB, what makes a PDF, and about a minute and a half).
   if [[ -z "$(docker images -q --filter 'reference=teaching-quartz:*' 2>/dev/null || true)" ]]; then
-    echo "🧱 Building your website builder — the first time downloads about 400 MB and takes a few minutes…"
+    echo "🧱 Building your website builder — the first time downloads about 570 MB and takes a few minutes…"
   else
     echo "🧱 Building your website builder — the first time takes a few minutes…"
   fi
@@ -1774,6 +1793,98 @@ build_image_if_missing() {
 build_image_if_missing
 # The builder is ready: the next launcher may go (GETTING-READY TURN BLOCK).
 give_back_the_ready_turn
+
+# >>> MATERIALS BLOCK >>> lifted whole by scripts/test_typeset.py.
+# ---- A .tex file into a PDF, a page of a PDF into a picture (#1254) ----
+# What an outside assistant asks for (typeset_pdf, picture_of_pdf_page) when
+# it makes a handout or a vocabulary set. The programs are in the website
+# builder; nothing is installed on the Mac.
+#
+# The folder is outside the working folder, and a workspace's mounts are
+# fixed when it is made. So the one file gets a container of its OWN from
+# the same image, as the Swift programs do in preview.sh: it goes when it
+# ends, a running preview is never restarted, and no workspace is remade. It
+# has no network, and the folder read-only: a .tex file may run programs
+# (that is how minted colours code), and there these can reach nothing of
+# the teacher's. The PDF comes out on standard output and is put in place
+# HERE, whole, so a failure leaves the PDF that was there before.
+#
+# Every sentence is contracts/assist-cases.json -> outsideAssistantTools
+# .materials.says, on a line beginning PLANTOIR_MATERIALS:, which is what
+# the app hands the assistant.
+say_about_materials() {
+  printf 'PLANTOIR_MATERIALS: %s\n' "$1"
+}
+
+the_file_is_not_there() {
+  if [[ "$MATERIALS_WHAT" == "pdf" ]]; then
+    say_about_materials "There is no .tex file “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}."
+  else
+    say_about_materials "There is no PDF “${MATERIALS_FILE}” in ${MATERIALS_FOLDER}."
+  fi
+}
+
+make_the_materials() {
+  local work made outcome=0 place pictures
+  if [[ ! -f "$MATERIALS_FOLDER/$MATERIALS_FILE" ]]; then
+    the_file_is_not_there
+    return 1
+  fi
+  work="$(mktemp -d "${TMPDIR:-/tmp}/plantoir-materials.XXXXXX")"
+  docker run --rm --network none \
+    --mount "$(bind_mount_argument "$MATERIALS_FOLDER" /materials),readonly" \
+    "$IMAGE" python3 -B /opt/scripts/typeset.py --shown-folder "$MATERIALS_FOLDER" -- \
+    "$MATERIALS_WHAT" /materials "$MATERIALS_FILE" ${MATERIALS_PAGE:+"$MATERIALS_PAGE"} \
+    >"$work/made" 2>"$work/said" </dev/null || outcome=$?
+  # Docker could not hand the folder over, or handed over an empty one (the
+  # file is here on the Mac, looked for above).
+  if [[ "$outcome" -eq 125 ]] && grep -qE 'bind source path does not exist|not permitted|mounts denied|permission denied' "$work/said"; then
+    outcome=4
+  fi
+  if [[ "$outcome" -eq 4 ]]; then
+    case "$MATERIALS_FILE" in
+      /*|../*|*/../*) the_file_is_not_there ;;
+      *.[tT][eE][xX]|*.[pP][dD][fF]) say_about_materials "Plantoir’s website builder cannot reach the folder ${MATERIALS_FOLDER}. The folder for materials has to be inside your home folder, and not on an external drive or in a shared location." ;;
+      *) the_file_is_not_there ;;
+    esac
+    rm -rf "$work"
+    return 1
+  fi
+  if [[ "$outcome" -ne 0 ]]; then
+    cat "$work/said"
+    rm -rf "$work"
+    return 1
+  fi
+  if [[ "$MATERIALS_WHAT" == "pdf" ]]; then
+    place="$MATERIALS_FOLDER/${MATERIALS_FILE%.*}.pdf"
+    made="$place.making-$$"
+    if ! { cp "$work/made" "$made" && mv -f "$made" "$place"; } 2>/dev/null; then
+      rm -f "$made"
+      say_about_materials "The PDF was made, but it could not be saved in ${MATERIALS_FOLDER}. Check that the folder can be changed, then try again."
+      rm -rf "$work"
+      return 1
+    fi
+    cat "$work/said"
+  else
+    # Kept where macOS clears away what nobody has opened for three days,
+    # and the same page is written over the picture before it.
+    pictures="${TMPDIR:-/tmp}"
+    pictures="${pictures%/}/plantoir-pages"
+    made="$(basename "${MATERIALS_FILE%.*}")"
+    place="$pictures/$made - page $MATERIALS_PAGE.png"
+    mkdir -p "$pictures"
+    mv -f "$work/made" "$place"
+    cat "$work/said"
+    say_about_materials "The picture is at ${place}"
+  fi
+  rm -rf "$work"
+  return 0
+}
+# <<< MATERIALS BLOCK <<<
+if [[ -n "$MATERIALS_WHAT" ]]; then
+  make_the_materials || exit 1
+  exit 0
+fi
 
 # ---- --prepare-builder: the background warm-up (bundle B) -------------
 # The app runs this at first launch, and at the first launch of each new

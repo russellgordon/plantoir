@@ -5118,9 +5118,10 @@ ensure_image_present() {
   fi
   # The size is said only when there is no earlier website builder on this
   # Mac: a rebuild after an update reuses most of what the first one fetched
-  # (GitHub #312, measured at about 390 MB and 1.5 to 2.5 minutes here).
+  # (GitHub #312, measured at about 390 MB and 1.5 to 2.5 minutes here; #1254
+  # adds about 178 MB, what makes a PDF, and about a minute and a half).
   if [[ -z "$(docker images -q --filter 'reference=teaching-quartz:*' 2>/dev/null || true)" ]]; then
-    echo "🧱 Building your website builder — the first time downloads about 400 MB and takes a few minutes…"
+    echo "🧱 Building your website builder — the first time downloads about 570 MB and takes a few minutes…"
   else
     echo "🧱 Building your website builder — the first time takes a few minutes…"
   fi

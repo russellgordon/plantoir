@@ -1,0 +1,35 @@
+% What verify.sh typesets in the website builder with no network (#1254): the
+% shape of a bilingual vocabulary set, in every carried font, with a box of
+% coloured code.
+\documentclass[11pt]{article}
+\usepackage[letterpaper, landscape, margin=0.75in]{geometry}
+\usepackage{fontspec}
+\usepackage{amssymb}
+\usepackage[table]{xcolor}
+\usepackage{longtable}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usepackage{minted}
+\usepackage[russian,english]{babel}
+\newfontfamily\simplified{Noto Sans SC}
+\newfontfamily\traditional{Noto Sans TC}
+\newfontfamily\japanese{Noto Sans JP}
+\newfontfamily\korean{Noto Sans KR}
+\newfontfamily\otherwords{Noto Sans}
+\begin{document}
+\XeTeXlinebreaklocale "zh"\XeTeXlinebreakskip=0pt plus 1pt
+\begin{longtable}{|p{1.5in}|p{1.5in}|p{4in}|}
+\hline
+\textbf{English} & \textbf{Translation} & \textbf{Meaning and example} \\ \hline
+acute triangle & {\simplified 锐角三角形} & $\angle A < 90^{\circ}$ \\ \hline
+acute triangle & {\traditional 銳角三角形} & \begin{tikzpicture}\draw (0,0) -- (1,0) -- (0.5,0.8) -- cycle;\end{tikzpicture} \\ \hline
+acute triangle & {\japanese 鋭角三角形} & \\ \hline
+acute triangle & {\korean 예각삼각형} & \\ \hline
+acute triangle & {\otherwords\foreignlanguage{russian}{остроугольный треугольник}} & \\ \hline
+\end{longtable}
+\begin{tcolorbox}[colback=yellow!10]
+\begin{minted}{swift}
+let name: String = "Plantoir"  // a constant
+\end{minted}
+\end{tcolorbox}
+\end{document}

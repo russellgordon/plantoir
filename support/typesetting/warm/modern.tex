@@ -1,0 +1,34 @@
+% Plantoir's own (#1254): the packages and faces of a page set with fontspec,
+% as the vocabulary sets are: Latin Modern, the carried Noto Sans faces, and
+% code coloured by Pygments through minted. Typeset while the website builder
+% is made; see classic.tex.
+\documentclass[11pt]{article}
+\usepackage[letterpaper, margin=0.75in]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath, amssymb}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr, array, longtable, colortbl, needspace, pdflscape, tabularx, multirow, multicol, enumitem, graphicx}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz, pgfplots}
+\usepackage{minted}
+\usepackage[russian,french,german,spanish,english]{babel}
+\newfontfamily\plainmono{lmmono10-regular.otf}[HyphenChar=None]
+\newfontfamily\simplified{Noto Sans SC}
+\newfontfamily\traditional{Noto Sans TC}
+\newfontfamily\japanese{Noto Sans JP}
+\newfontfamily\korean{Noto Sans KR}
+\newfontfamily\otherwords{Noto Sans}
+\newcommand{\everyshape}{{\rmfamily Aa1 \textbf{Aa1} \textit{Aa1} \textbf{\textit{Aa1}} \textsc{Aa1}}
+  {\sffamily Aa1 \textbf{Aa1} \textit{Aa1}} {\ttfamily Aa1 \textbf{Aa1} \textit{Aa1}} {\plainmono Aa1}
+  $x_{i_j}^{2} + \alpha \leq \sqrt{2} \in \mathbb{R} \sum \int$\par}
+\begin{document}
+\XeTeXlinebreaklocale "zh" \XeTeXlinebreakskip=0pt plus 1pt
+\tiny\everyshape \scriptsize\everyshape \footnotesize\everyshape \small\everyshape \normalsize\everyshape
+\large\everyshape \Large\everyshape \LARGE\everyshape \huge\everyshape \Huge\everyshape \normalsize
+{\simplified 锐角三角形 \textbf{锐角}} {\traditional 銳角三角形 \textbf{銳角}} {\japanese 鋭角三角形 \textbf{鋭角}}
+{\korean 예각삼각형 \textbf{예각}} {\otherwords остроугольный \textbf{треугольник}}
+\begin{minted}[bgcolor=yellow!10]{swift}
+let name: String = "Plantoir"  // code
+\end{minted}
+\mintinline{python}{print("hello")}
+\end{document}
