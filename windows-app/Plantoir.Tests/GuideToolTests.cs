@@ -10,8 +10,8 @@ using Xunit;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// <c>read_guide</c> (#1243): an outside assistant is handed a guide's whole
-/// text. <c>assist-cases.json</c> → <c>outsideAssistantTools.guides</c>, which
+/// <c>read_guide</c> (#1243): an outside assistant is handed a guide's
+/// text, a long one in parts. <c>assist-cases.json</c> → <c>outsideAssistantTools.guides</c>, which
 /// the mac's <c>GuideToolTests</c> reads too. Every test reads the
 /// repository's own guides, the ones the app is built with.
 /// </summary>
@@ -61,6 +61,26 @@ public sealed class GuideToolTests : IDisposable
 
     private static string Shipped(string guide) => Plain(File.ReadAllText(Path.Combine(Source, guide, "SKILL.md")));
 
+    private static int PartCharacters => Rule["partCharacters"]!.GetValue<int>();
+
+    private static int PartsOf(string guide) => AssistGuides.Parts(Shipped(guide), PartCharacters).Count;
+
+    /// <summary>One of the lines added to a part, in the contract's words.</summary>
+    private static string Line(string key, string guide, int part, int count) =>
+        Rule["part"]![key]!.ToString()
+            .Replace("{guide}", guide).Replace("{parts}", count.ToString())
+            .Replace("{part}", part.ToString()).Replace("{next}", (part + 1).ToString());
+
+    private static string WithoutTheAddedLines(string said, string guide, int part, int count)
+    {
+        if (count == 1) return said;
+        string opening = Line("opening", guide, part, count) + "\n\n";
+        string closing = "\n" + Line(part == count ? "last" : "moreToRead", guide, part, count);
+        Assert.StartsWith(opening, said, StringComparison.Ordinal);
+        Assert.EndsWith(closing, said, StringComparison.Ordinal);
+        return said[opening.Length..^closing.Length];
+    }
+
     private Dictionary<string, string> Contents()
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -89,17 +109,77 @@ public sealed class GuideToolTests : IDisposable
         var named = Rule["namedInTheMessages"]!.AsArray();
         Assert.NotEmpty(named);
         foreach (var guide in named)
-            Assert.StartsWith($"---\nname: {guide}\n", Said(Tools().ReadGuide(guide!.ToString())), StringComparison.Ordinal);
+            Assert.Contains($"---\nname: {guide}\n", Said(Tools().ReadGuide(guide!.ToString())), StringComparison.Ordinal);
     }
 
     // ---- The answer ------------------------------------------------------
 
-    /// <summary>Each guide's SKILL.md, whole, and nothing around it.</summary>
+    /// <summary>
+    /// Each guide's parts, without their added lines, are its SKILL.md exactly;
+    /// a guide in one part has nothing added.
+    /// </summary>
     [Fact]
     public void EveryGuideIsHandedOverWhole()
     {
         foreach (string guide in GuidesInTheRepository())
-            Assert.True(Shipped(guide) == Said(Tools().ReadGuide(guide)), $"{guide} is not handed over as it is shipped");
+        {
+            int count = PartsOf(guide);
+            string joined = "";
+            for (int part = 1; part <= count; part++)
+                joined += WithoutTheAddedLines(Said(Tools().ReadGuide(guide, part)), guide, part, count);
+            Assert.True(string.Equals(Shipped(guide), joined, StringComparison.Ordinal), $"{guide} is not handed over as it is shipped");
+        }
+    }
+
+    /// <summary>
+    /// The guide the opening message asks for comes in parts: asked for with no
+    /// part, the first, with what to ask for next; and the last one says so.
+    /// </summary>
+    [Fact]
+    public void APartSaysWhichItIsAndHowToAskForTheNext()
+    {
+        const string guide = "plantoir-page-authoring";
+        int count = PartsOf(guide);
+        Assert.True(count > 1);
+        string first = Said(Tools().ReadGuide(guide));
+        Assert.StartsWith(Line("opening", guide, 1, count) + "\n\n", first, StringComparison.Ordinal);
+        Assert.EndsWith("\n" + Line("moreToRead", guide, 1, count), first, StringComparison.Ordinal);
+        string last = Said(Tools().ReadGuide(guide, count));
+        Assert.StartsWith(Line("opening", guide, count, count) + "\n\n", last, StringComparison.Ordinal);
+        Assert.EndsWith("\n" + Line("last", guide, count, count), last, StringComparison.Ordinal);
+    }
+
+    /// <summary>The made-up guide: cut at its <c>## </c> lines, never inside a code block.</summary>
+    [Fact]
+    public void AGuideIsCutOnlyWhereASectionStarts()
+    {
+        var example = Rule["cutExample"]!;
+        var parts = new List<string>();
+        foreach (var part in example["parts"]!.AsArray()) parts.Add(part!.ToString());
+        Assert.Equal(parts, AssistGuides.Parts(string.Concat(parts), example["partCharacters"]!.GetValue<int>()));
+    }
+
+    /// <summary>A part there is none of is answered with the parts there are.</summary>
+    [Fact]
+    public void APartThatDoesNotExistIsAnsweredWithTheRightRange()
+    {
+        const string guide = "plantoir-handouts";
+        int count = PartsOf(guide);
+        string several = Rule["noSuchPart"]!["several"]!.ToString().Replace("{guide}", guide).Replace("{parts}", count.ToString());
+        Assert.Equal(several, Said(Tools().ReadGuide(guide, 0)));
+        Assert.Equal(several, Said(Tools().ReadGuide(guide, count + 1)));
+        Assert.Equal(Rule["noSuchPart"]!["one"]!.ToString().Replace("{guide}", "plantoir-printing"),
+                     Said(Tools().ReadGuide("plantoir-printing", 2)));
+    }
+
+    /// <summary>No shipped guide has a section too long for one part, which nothing here would cut.</summary>
+    [Fact]
+    public void NoPartOfAShippedGuideIsTooLong()
+    {
+        Assert.Equal(PartCharacters, AssistGuides.PartCharacters);
+        foreach (string guide in GuidesInTheRepository())
+            foreach (string part in AssistGuides.Parts(Shipped(guide), AssistGuides.PartCharacters))
+                Assert.True(part.Length <= PartCharacters, $"{guide}: {part[..60]}");
     }
 
     /// <summary>A name that is no guide's is answered with the right ones, one a line.</summary>
@@ -117,7 +197,7 @@ public sealed class GuideToolTests : IDisposable
     [Fact]
     public void AGuideThatCannotBeReadSaysWhereItIs() =>
         Assert.Equal(Rule["couldNotRead"]!.ToString().Replace("{guide}", "plantoir-quizzes"),
-                     AssistGuides.Answer("plantoir-quizzes", Path.Combine(_folder, "nowhere")));
+                     AssistGuides.Answer("plantoir-quizzes", 1, Path.Combine(_folder, "nowhere")));
 
     // ---- Where it reads --------------------------------------------------
 
@@ -146,17 +226,5 @@ public sealed class GuideToolTests : IDisposable
         var before = Contents();
         Tools().ReadGuide("plantoir-printing");
         Assert.Equal(before, Contents());
-    }
-
-    /// <summary>Claude Code is told to show the longest guide, and not to keep it in a file.</summary>
-    [Fact]
-    public void TheLongestGuideIsUnderTheLengthTheToolDeclares()
-    {
-        var limit = Rule["largestAnswer"]!;
-        double characters = limit["characters"]!.GetValue<double>();
-        var declared = Assert.Single(Tool.GetCustomAttributes<McpMetaAttribute>());
-        Assert.Equal(limit["key"]!.ToString(), declared.Name);
-        Assert.Equal(characters, JsonNode.Parse(declared.JsonValue)!.GetValue<double>());
-        foreach (string guide in GuidesInTheRepository()) Assert.True(Shipped(guide).Length < characters, guide);
     }
 }

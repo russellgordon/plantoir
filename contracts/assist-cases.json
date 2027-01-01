@@ -4073,7 +4073,7 @@
       "write_how_i_teach"
     ],
     "guides" : {
-      "note" : "read_guide (#1243, ruling 347): one read-only tool that hands over a guide's text, for an assistant that cannot open the guide's file. Its answer is the guide's SKILL.md whole, with LF line endings, out of the app's own copy of `source`, and never the working folder's. The guides are the folders under `source`, the ones printablePages.agentGuidance writes into a working folder: nothing keeps a second list, and a test on each platform holds the names in toolDescriptions.read_guide equal to those folders.",
+      "note" : "read_guide (#1243, ruling 347): one read-only tool that hands over a guide's text, for an assistant that cannot open the guide's file. The parts, joined without their added lines, are the guide's SKILL.md exactly, with LF line endings, out of the app's own copy of `source`, and never the working folder's. The guides are the folders under `source`, the ones printablePages.agentGuidance writes into a working folder: nothing keeps a second list, and a test on each platform holds the names in toolDescriptions.read_guide equal to those folders.",
       "source" : "support/agent_guidance/skills",
       "namedInTheMessages" : [
         "plantoir-page-authoring",
@@ -4091,10 +4091,26 @@
         "note" : "One line for each guide, in the order of their names, each on a line of its own."
       },
       "couldNotRead" : "Plantoir could not read its own copy of the guide “{guide}”. The same guide is in the working folder, at .agents/skills/{guide}/SKILL.md.",
-      "largestAnswer" : {
-        "key" : "anthropic/maxResultSizeChars",
-        "characters" : 200000,
-        "why" : "Sent in the tool's _meta in tools/list. Without it Claude Code saves an answer of more than 50,000 characters to a file and shows the assistant only where it is, and two guides are longer than that (plantoir-page-authoring, plantoir-handouts). Claude Code's own ceiling is 500,000. Every guide must be shorter than `characters`. No other assistant reads it."
+      "partCharacters" : 20000,
+      "partNote" : "`part` is a whole number, 1 when left out. A part's own text, without the added lines, is at most `partCharacters`, counted in UTF-16 units so both platforms cut in the same places. A guide that fits is one part, handed over as it is with nothing around it. A longer one is cut only where a line begins `## ` outside a code block, each part taking as many whole sections as fit. Why parts: Codex is reported to keep about 10,000 tokens of a tool's answer and leave out the middle, and Claude Code keeps an answer of more than 50,000 characters in a file. No shipped guide has a section longer than a part; a test on each platform says so.",
+      "part" : {
+        "opening" : "Part {part} of {parts} of the guide {guide}.",
+        "moreToRead" : "This is not the whole guide. Before you write anything, call read_guide again with guide {guide} and part {next}.",
+        "last" : "That is the whole guide.",
+        "note" : "An answer in parts is the opening, a blank line, the part's text, one more line break, and then moreToRead or, on the last part, last."
+      },
+      "noSuchPart" : {
+        "several" : "The guide {guide} has {parts} parts. Ask for a part from 1 to {parts}.",
+        "one" : "The guide {guide} is all in one part. Ask for part 1."
+      },
+      "cutExample" : {
+        "note" : "A made-up guide and the parts it is cut into: a `## ` line inside a code block is no place to cut, and a section of exactly `partCharacters` fits.",
+        "partCharacters" : 50,
+        "parts" : [
+          "---\nname: x\n---\n\nIntro.\n\n",
+          "## One\n\nWords.\n\n```markdown\n## Not a heading\n```\n\n",
+          "## Two\n\nMore words.\n"
+        ]
       }
     },
     "recentChanges" : {
@@ -5993,7 +6009,7 @@
       "publish_class_on" : "TEACHERS SAY: \"publish tomorrow's class\", \"put up Monday's lesson\", \"put Unit 2, Day 3 up\", \"make Friday's class visible\", \"post next class\", \"put the class live for students\". Publish the class taught on a given day, along with the pages it links to, then rebuild the section's preview.",
       "publish_pages" : "Make pages visible to students, along with every page they link to, then rebuild the section preview. The linked pages come by themselves — there is nothing to ask for and no way to leave them out, because a published page whose links lead nowhere is the one thing this must never make.",
       "re_date_classes" : "TEACHERS SAY: \"re-date my classes\", \"roll this section over to a new year\", \"put my classes on this year's dates\". Re-date every class in a section onto the class dates on file, by POSITION — the first class takes the first date — and move the pages each class uses onto that class's day with it. Pages this section's Key Links points at move to the first day of class. Curriculum pages are left alone, because Plantoir dates those itself on every build. Set `website` when the teacher is rolling a section over to a NEW YEAR and has said which website they want: \"new\" starts a fresh one, so deploying no longer replaces the old site, and \"same\" keeps the old address. Ask them first — never choose for them, and leave it out for an ordinary re-dating.",
-      "read_guide" : "Read one of Plantoir's guides, whole, by its exact name. The guides say how to write what a class website can show and what a teacher prints. Whenever you are told to read or follow a plantoir guide or skill, read it with this tool: you do not need to open its file. Changes nothing. The guides:\n- plantoir-app-recordings\n- plantoir-handouts\n- plantoir-math-graphs\n- plantoir-page-authoring\n- plantoir-printing\n- plantoir-quizzes\n- plantoir-runnable-code\n- plantoir-test-authoring\n- plantoir-unit-planning",
+      "read_guide" : "Read one of Plantoir's guides by its exact name. A long guide comes in parts: read every part before you write. The guides say how to write what a class website can show and what a teacher prints. Whenever you are told to read or follow a plantoir guide or skill, read it with this tool: you do not need to open its file. Changes nothing. The guides:\n- plantoir-app-recordings\n- plantoir-handouts\n- plantoir-math-graphs\n- plantoir-page-authoring\n- plantoir-printing\n- plantoir-quizzes\n- plantoir-runnable-code\n- plantoir-test-authoring\n- plantoir-unit-planning",
       "read_how_i_teach" : "Read the teacher's How I Teach page for a course: their own account of how the course is taught. Read it before drafting or revising any page in the course, and keep to it. If there is none yet, it says how to offer to draft one. Changes nothing.",
       "read_page" : "Read one page's Markdown, including its frontmatter.",
       "read_remembered_timetable" : "TEACHERS SAY: \"when does this class meet?\", \"what dates do you have for us?\", \"do you know our timetable?\", \"how many class days are left?\". Read back the class dates recorded for a section, and where the teacher said they came from, changing nothing.",
@@ -7879,13 +7895,17 @@
       },
       {
         "function" : {
-          "description" : "Read one of Plantoir's guides, whole, by its exact name. The guides say how to write what a class website can show and what a teacher prints. Whenever you are told to read or follow a plantoir guide or skill, read it with this tool: you do not need to open its file. Changes nothing. The guides:\n- plantoir-app-recordings\n- plantoir-handouts\n- plantoir-math-graphs\n- plantoir-page-authoring\n- plantoir-printing\n- plantoir-quizzes\n- plantoir-runnable-code\n- plantoir-test-authoring\n- plantoir-unit-planning",
+          "description" : "Read one of Plantoir's guides by its exact name. A long guide comes in parts: read every part before you write. The guides say how to write what a class website can show and what a teacher prints. Whenever you are told to read or follow a plantoir guide or skill, read it with this tool: you do not need to open its file. Changes nothing. The guides:\n- plantoir-app-recordings\n- plantoir-handouts\n- plantoir-math-graphs\n- plantoir-page-authoring\n- plantoir-printing\n- plantoir-quizzes\n- plantoir-runnable-code\n- plantoir-test-authoring\n- plantoir-unit-planning",
           "name" : "read_guide",
           "parameters" : {
             "properties" : {
               "guide" : {
                 "description" : "The guide's exact name, for example plantoir-page-authoring.",
                 "type" : "string"
+              },
+              "part" : {
+                "description" : "Which part of a long guide, counting from 1. Leave empty for the first.",
+                "type" : "integer"
               }
             },
             "required" : [

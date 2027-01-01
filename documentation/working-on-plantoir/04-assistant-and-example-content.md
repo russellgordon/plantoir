@@ -54,17 +54,16 @@ Four things that cost a day each if you do not know them:
   13 of the 23 tools that exist (`AssistToolRunner.localTools`; #610's
   `open_in_obsidian` is hidden from it because the routing measurement
   regressed, and the window reaches it through fixed phrasings instead); an MCP client
-  is shown 38 (`.mcpTools`, the 23 plus fifteen: six that ask for judgement
-  about meaning — the three curriculum tools and #209's three for the How I
-  Teach page — #96's start-of-year pair, and seven more: `list_courses`, `explain_publishing`, `back_up_course` and the
-  `add_classes` and `make_room_for_classes` pairs). The local 13's full digest is pinned
+  is shown 44 (`.mcpTools`, the 23 plus twenty-one, among them six that ask for
+  judgement about meaning — the three curriculum tools and #209's three for the
+  How I Teach page — and #1243's `read_guide`, which hands over a guide's text). The local 13's full digest is pinned
   (`scripts/test_tool_surface_digest.py`, made by `research/ai-assist/toolhash.py`). More choices is the classic way a router degrades, and
   that is true of the MCP list as well as the local one. **Windows'
-  `plantoir-mcp.exe` serves 43: the mac's 38 plus five of its own** (42 until
-  #690 served `open_in_obsidian` there, refusing it as the mac's server does) — so the two MCP surfaces are still not the same
-  product, five tools wider on the Windows side; which five, and why, is in
+  `plantoir-mcp.exe` serves the same 44** (#1244): `assist-cases.json` →
+  `outsideAssistantTools.names` is the one list, and a test on each platform
+  compares it with the tools really served. See
   `documentation/10-local-ai-assistant.md` → "The two MCP surfaces are not the
-  same product" (issue #66, now closed, is where the count was first measured).
+  same product".
 
 On the mac the MCP server IS the app: `Plantoir --mcp-stdio <working-folder>`
 serves the same tools to Claude Code, so there is no second binary to sign or

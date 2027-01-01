@@ -1,7 +1,8 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// `read_guide` (#1243): an outside assistant is handed a guide's whole text.
+/// `read_guide` (#1243): an outside assistant is handed a guide's text,
+/// a long one in parts.
 /// `contracts/assist-cases.json` → `outsideAssistantTools.guides`, which
 /// Windows' `GuideToolTests` reads too. The tool reads this app's own bundle,
 /// and the tests compare it with the repository's files.
@@ -31,19 +32,80 @@ final class GuideToolTests: XCTestCase {
         let made = try AssistFixture.makeRunner(surface: .mcp)
         for guide in named {
             let said: String = try await answer(made.runner, guide)
-            XCTAssertTrue(said.hasPrefix("---\nname: \(guide)\n"), "\(guide): \(said.prefix(200))")
+            XCTAssertTrue(said.contains("---\nname: \(guide)\n"), "\(guide): \(said.prefix(200))")
         }
     }
 
     // MARK: - The answer
 
-    /// Each guide's SKILL.md, whole, and nothing around it.
+    /// Each guide's parts, without their added lines, are its SKILL.md byte for
+    /// byte; a guide in one part has nothing added.
     func testEveryGuideIsHandedOverWhole() async throws {
         let made = try AssistFixture.makeRunner(surface: .mcp)
         for guide in try GuideToolTests.guidesInTheRepository() {
             let shipped: String = try String(contentsOf: GuideToolTests.file(of: guide), encoding: .utf8)
-            let said: String = try await answer(made.runner, guide)
-            XCTAssertTrue(said == shipped, "\(guide) is not handed over as it is shipped")
+            let count: Int = AssistGuides.parts(of: shipped, atMost: try GuideToolTests.partCharacters()).count
+            var joined: String = ""
+            for part in 1...count {
+                let said: String = try await answer(made.runner, guide, part: part)
+                joined += try GuideToolTests.withoutTheAddedLines(said, guide: guide, part: part, of: count)
+            }
+            XCTAssertTrue(Data(joined.utf8) == Data(shipped.utf8), "\(guide) is not handed over as it is shipped")
+        }
+    }
+
+    /// The guide the opening message asks for comes in parts: asked for with no
+    /// part, the first, with what to ask for next; and the last one says so.
+    func testAPartSaysWhichItIsAndHowToAskForTheNext() async throws {
+        let guide: String = "plantoir-page-authoring"
+        let shipped: String = try String(contentsOf: GuideToolTests.file(of: guide), encoding: .utf8)
+        let count: Int = AssistGuides.parts(of: shipped, atMost: try GuideToolTests.partCharacters()).count
+        XCTAssertGreaterThan(count, 1)
+        let made = try AssistFixture.makeRunner(surface: .mcp)
+        let first: String = try await answer(made.runner, guide)
+        XCTAssertTrue(first.hasPrefix(try GuideToolTests.line("opening", guide: guide, part: 1, of: count) + "\n\n"))
+        XCTAssertTrue(first.hasSuffix("\n" + (try GuideToolTests.line("moreToRead", guide: guide, part: 1, of: count))))
+        let last: String = try await answer(made.runner, guide, part: count)
+        XCTAssertTrue(last.hasPrefix(try GuideToolTests.line("opening", guide: guide, part: count, of: count) + "\n\n"))
+        XCTAssertTrue(last.hasSuffix("\n" + (try GuideToolTests.line("last", guide: guide, part: count, of: count))))
+    }
+
+    /// The made-up guide: cut at its `## ` lines, never inside a code block.
+    func testAGuideIsCutOnlyWhereASectionStarts() throws {
+        let example: [String: Any] = try XCTUnwrap(try GuideToolTests.rule()["cutExample"] as? [String: Any])
+        let parts: [String] = try XCTUnwrap(example["parts"] as? [String])
+        let limit: Int = try XCTUnwrap(example["partCharacters"] as? Int)
+        XCTAssertEqual(AssistGuides.parts(of: parts.joined(), atMost: limit), parts)
+    }
+
+    /// A part there is none of is answered with the parts there are.
+    func testAPartThatDoesNotExistIsAnsweredWithTheRightRange() async throws {
+        let words: [String: String] = try XCTUnwrap(try GuideToolTests.rule()["noSuchPart"] as? [String: String])
+        let long: String = "plantoir-handouts"
+        let shipped: String = try String(contentsOf: GuideToolTests.file(of: long), encoding: .utf8)
+        let count: Int = AssistGuides.parts(of: shipped, atMost: try GuideToolTests.partCharacters()).count
+        let several: String = try XCTUnwrap(words["several"])
+            .replacingOccurrences(of: "{guide}", with: long).replacingOccurrences(of: "{parts}", with: "\(count)")
+        let one: String = try XCTUnwrap(words["one"]).replacingOccurrences(of: "{guide}", with: "plantoir-printing")
+        let made = try AssistFixture.makeRunner(surface: .mcp)
+        for part in [0, count + 1] {
+            let said: String = try await answer(made.runner, long, part: part)
+            XCTAssertEqual(said, several)
+        }
+        let said: String = try await answer(made.runner, "plantoir-printing", part: 2)
+        XCTAssertEqual(said, one)
+    }
+
+    /// No shipped guide has a section too long for one part, which nothing
+    /// here would cut.
+    func testNoPartOfAShippedGuideIsTooLong() throws {
+        let limit: Int = try GuideToolTests.partCharacters()
+        XCTAssertEqual(AssistGuides.partCharacters, limit)
+        for guide in try GuideToolTests.guidesInTheRepository() {
+            let shipped: String = try String(contentsOf: GuideToolTests.file(of: guide), encoding: .utf8)
+            for part in AssistGuides.parts(of: shipped, atMost: AssistGuides.partCharacters) {
+                XCTAssertLessThanOrEqual(part.utf16.count, limit, "\(guide): \(part.prefix(60))")
+            }
         }
     }
 
@@ -92,27 +154,14 @@ final class GuideToolTests: XCTestCase {
         XCTAssertEqual(made.runner.changeCount, 0)
     }
 
-    /// Claude Code is told to show the longest guide, and not to keep it in a
-    /// file; no other tool says anything about its length.
-    func testTheLongestGuideIsUnderTheLengthTheToolDeclares() throws {
-        let limit: [String: Any] = try XCTUnwrap(try GuideToolTests.rule()["largestAnswer"] as? [String: Any])
-        let key: String = try XCTUnwrap(limit["key"] as? String)
-        let characters: Int = try XCTUnwrap(limit["characters"] as? Int)
-        for tool in AssistToolRunner.mcpTools {
-            let listed: [String: Any] = AssistMCPServer.listed(tool)
-            let declared: [String: Int]? = listed["_meta"] as? [String: Int]
-            XCTAssertEqual(declared, tool.name == "read_guide" ? [key: characters] : nil, tool.name)
-        }
-        for guide in try GuideToolTests.guidesInTheRepository() {
-            let shipped: String = try String(contentsOf: GuideToolTests.file(of: guide), encoding: .utf8)
-            XCTAssertLessThan(shipped.utf16.count, characters, guide)
-        }
-    }
-
     // MARK: - Functions
 
-    private func answer(_ runner: AssistToolRunner, _ guide: String) async throws -> String {
-        let encoded: Data = try JSONSerialization.data(withJSONObject: ["guide": guide])
+    private func answer(_ runner: AssistToolRunner, _ guide: String, part: Int? = nil) async throws -> String {
+        var arguments: [String: Any] = ["guide": guide]
+        if let part {
+            arguments["part"] = part
+        }
+        let encoded: Data = try JSONSerialization.data(withJSONObject: arguments)
         let call: AssistToolCall = AssistToolCall(
             id: UUID().uuidString, type: "function",
             function: AssistToolCall.Function(name: "read_guide", arguments: String(decoding: encoded, as: UTF8.self))
@@ -134,6 +183,32 @@ final class GuideToolTests: XCTestCase {
         )
         let tools: [String: Any] = try XCTUnwrap(cases["outsideAssistantTools"] as? [String: Any])
         return try XCTUnwrap(tools["guides"] as? [String: Any])
+    }
+
+    private static func partCharacters() throws -> Int {
+        return try XCTUnwrap(try rule()["partCharacters"] as? Int)
+    }
+
+    /// One of the lines added to a part, in the contract's words.
+    private static func line(_ key: String, guide: String, part: Int, of count: Int) throws -> String {
+        let words: [String: String] = try XCTUnwrap(try rule()["part"] as? [String: String])
+        return try XCTUnwrap(words[key])
+            .replacingOccurrences(of: "{guide}", with: guide)
+            .replacingOccurrences(of: "{parts}", with: "\(count)")
+            .replacingOccurrences(of: "{part}", with: "\(part)")
+            .replacingOccurrences(of: "{next}", with: "\(part + 1)")
+    }
+
+    private static func withoutTheAddedLines(
+        _ said: String, guide: String, part: Int, of count: Int
+    ) throws -> String {
+        if count == 1 {
+            return said
+        }
+        let opening: String = try line("opening", guide: guide, part: part, of: count) + "\n\n"
+        let closing: String = "\n" + (try line(part == count ? "last" : "moreToRead", guide: guide, part: part, of: count))
+        XCTAssertTrue(said.hasPrefix(opening) && said.hasSuffix(closing), "\(guide), part \(part)")
+        return String(said.dropFirst(opening.count).dropLast(closing.count))
     }
 
     private static func source() throws -> URL {

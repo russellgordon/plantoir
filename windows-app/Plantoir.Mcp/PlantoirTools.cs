@@ -2551,8 +2551,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     // The names are the folders under support\agent_guidance\skills, which
     // GuideToolTests holds this list equal to.
     [McpServerTool(Name = "read_guide", Title = "Read one of Plantoir's guides", ReadOnly = true, Destructive = false)]
-    [McpMeta(AssistGuides.LargestAnswerKey, AssistGuides.LargestAnswerInCharacters)]
-    [Description("Read one of Plantoir's guides, whole, by its exact name. The guides say how to write what a " +
+    [Description("Read one of Plantoir's guides by its exact name. A long guide comes in parts: read every " +
+                 "part before you write. The guides say how to write what a " +
                  "class website can show and what a teacher prints. Whenever you are told to read or follow a " +
                  "plantoir guide or skill, read it with this tool: you do not need to open its file. Changes " +
                  "nothing. The guides:" +
@@ -2566,8 +2566,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "\n- plantoir-test-authoring" +
                  "\n- plantoir-unit-planning")]
     public CallToolResult ReadGuide(
-        [Description("The guide's exact name, for example plantoir-page-authoring.")] string guide)
-        => Answering(AssistGuides.Answer(guide, GuidanceFolder));
+        [Description("The guide's exact name, for example plantoir-page-authoring.")] string guide,
+        [Description("Which part of a long guide, counting from 1. Leave empty for the first.")] int part = 1)
+        => Answering(AssistGuides.Answer(guide, part, GuidanceFolder));
 
     // ---- The How I Teach page (#340, mac #209), MCP only -----------------
     //

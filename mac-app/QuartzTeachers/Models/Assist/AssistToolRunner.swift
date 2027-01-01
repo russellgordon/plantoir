@@ -8541,10 +8541,11 @@ final class AssistToolRunner {
 
     // MARK: - Plantoir's guides (#1243), MCP only
 
-    /// `read_guide`: one guide's whole text, out of the app's own copy.
+    /// `read_guide`: one guide, or one part of a long one, out of the app's own copy.
     private func readGuide(_ arguments: [String: Any]) -> AssistToolOutcome {
         let answer: AssistGuides.Answer = AssistGuides.answer(
-            forGuide: text("guide", in: arguments), in: ToolchainReadiness.bundledGuidanceURL
+            forGuide: text("guide", in: arguments), part: number("part", in: arguments) ?? 1,
+            in: ToolchainReadiness.bundledGuidanceURL
         )
         switch answer {
         case .guide(let guideText):

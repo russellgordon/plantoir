@@ -1118,7 +1118,8 @@ extension AssistToolRunner {
     /// `GuideToolTests` holds this list equal to.
     private static let readGuideTool: AssistToolDefinition = AssistToolDefinition(
         name: "read_guide",
-        description: "Read one of Plantoir's guides, whole, by its exact name. The guides say how to write what a "
+        description: "Read one of Plantoir's guides by its exact name. A long guide comes in parts: read every "
+                   + "part before you write. The guides say how to write what a "
                    + "class website can show and what a teacher prints. Whenever you are told to read or follow a "
                    + "plantoir guide or skill, read it with this tool: you do not need to open its file. Changes "
                    + "nothing. The guides:"
@@ -1136,11 +1137,14 @@ extension AssistToolRunner {
                 kind: .string,
                 description: "The guide's exact name, for example plantoir-page-authoring."
             ),
+            "part": AssistSchemaProperty(
+                kind: .integer,
+                description: "Which part of a long guide, counting from 1. Leave empty for the first."
+            ),
         ],
         required: ["guide"],
         readOnly: true,
-        needsApproval: false,
-        largestAnswerInCharacters: 200_000
+        needsApproval: false
     )
 
     // MARK: - The How I Teach page (#209), MCP only

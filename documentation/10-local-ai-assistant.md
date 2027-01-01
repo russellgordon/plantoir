@@ -3132,10 +3132,10 @@ against 13 — the twenty-three that exist (twenty-two until #610 added
 Obsidian from the assistant"), plus twenty-one served only over MCP
 (#209's three How I Teach tools and #96's start-of-year pair, both 2026-09-26;
 see "Getting a section ready for the start of the year" below).
-(Windows' separate `plantoir-mcp.exe` serves 43 — 40 since #340 brought the How I
+(Windows' separate `plantoir-mcp.exe` serves 44 — 40 since #340 brought the How I
 Teach tools there on 2026-09-30, 42 since bundle 6a's start-of-year pair, 43 since
-#690 added `open_in_obsidian` (served and refused there, as here) — the same 43
-since #1244; "The two MCP surfaces are not the same
+#690 added `open_in_obsidian` (served and refused there, as here), 44 since
+#1243's `read_guide` — the same tools as the mac since #1244; "The two MCP surfaces are not the same
 product" below names them. [Issue #66](https://github.com/russellgordon/plantoir/issues/66),
 which recorded the gap when the counts differed, is closed.) Six of the extra ones ask for judgement about meaning — reading the
 curriculum and deciding which expectations a page addresses, and reading or
@@ -8470,8 +8470,8 @@ message is unchanged: a plan is built outside the course's pages.
 
 **`read_guide` hands over a guide's text (ruling 347).** Those sentences send an
 assistant to a guide, and Codex on Windows could not open the guide's file. The
-tool takes `guide`, a guide's exact name, and answers with that guide's SKILL.md,
-whole, out of the app's own copy (`AssistGuides` on both platforms), never the
+tool takes `guide`, a guide's exact name, and answers with that guide's SKILL.md
+out of the app's own copy (`AssistGuides` on both platforms), never the
 working folder's. It is read-only and offered to an outside assistant alone. The
 guides are the folders under `support/agent_guidance/skills`:
 `AgentGuidance.skillFolders` (`SkillFolders` on Windows) lists them for the copy
@@ -8481,12 +8481,16 @@ see the names, and `GuideToolTests` on each platform holds it equal to the
 folders. Another name is answered with the right ones. The words and limits are
 `assist-cases.json` → `outsideAssistantTools.guides`.
 
-How much of a long answer an assistant is shown is the assistant's own rule.
-Claude Code keeps an answer of more than 50,000 characters in a file unless the
-tool's `_meta` in `tools/list` says `anthropic/maxResultSizeChars`, so this tool
-says 200,000. Codex has a limit of its own, reported as about 10,000 tokens with
-the middle left out, and reads no such mark; it has not been measured here, and
-`plantoir-page-authoring` (about 52,000 characters) is over it.
+How much of a long answer an assistant is shown is the assistant's own rule:
+Codex is reported to keep about 10,000 tokens and leave out the middle, and
+Claude Code keeps an answer of more than 50,000 characters in a file. So a guide
+of more than 20,000 characters is handed over in numbered parts, cut only where a
+`## ` line starts outside a code block. `part` asks for one (the first when left
+out), and each answer says which part it is, how many there are, and how to ask
+for the next. The parts joined are the file. Three of the nine guides are long
+enough today: `plantoir-page-authoring`, `plantoir-handouts` and
+`plantoir-math-graphs`. A section longer than a part would go over whole; no
+guide has one, and a test on each platform says so.
 
 ### What the Revise greeting must say, checked (#791)
 
