@@ -82,7 +82,17 @@ A folder inside your courses cannot be picked. Plantoir says this, and you pick 
 {{say:shared-rules#courseSettingsWording.materialsFolderInsideACourse}}
 {{/windows}}
 
-Renaming or removing the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
+Renaming the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
+
+## Materials in archives and backups
+
+When you remove a course, its materials folder stays where it is, and a copy goes into the course's archive. {{menu:courseBackUpNow}} puts a copy into the backup too. Both hold the copy wherever the folder is, inside your working folder or outside it. The backups Plantoir makes by itself hold no materials.
+
+When you restore the course and the materials folder is still there, it is kept as it is, with any newer work in it. When the folder is gone, the copy in the archive or the backup is put back. If it cannot go back where it was, on another computer for example, it goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course uses that folder from then on. Restoring one section leaves the materials alone.
+
+If the folder is on a drive that is not connected, or a file in it does not open, Plantoir changes nothing and says so. Connect the drive, or open the files to find the one at fault, then try again.
+
+The copy holds the answer keys as well. Keep that in mind before you give an archive or a backup to anyone.
 
 ## Why the files are kept outside the course
 

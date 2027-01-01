@@ -674,6 +674,9 @@ enum ScheduledDeployCleanup {
     }
 
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
+        if error is MaterialsNotCopied {
+            return RemovalResult(stoppedSections: [], didRemove: false, problem: error.localizedDescription)
+        }
         if case JournaledStepError.refused(.couldNotWrite(let path, _, _), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
             var sections: [Int] = []

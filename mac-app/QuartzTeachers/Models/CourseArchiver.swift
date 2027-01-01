@@ -372,6 +372,8 @@ enum CourseArchiver {
     @discardableResult
     ///
     /// `moment` is the clock, handed in only by the tests.
+    ///
+    /// The course's materials are in it, wherever their folder is (ruling 376).
     static func archiveCourse(_ course: Course, coursesDirectoryURL: URL, moment: Date = Date()) async throws -> URL {
         let workingFolderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
         CourseActivity.beginCopy(folderPath: workingFolderPath, courseCode: course.code, displayCode: course.displayCode)
@@ -384,7 +386,8 @@ enum CourseArchiver {
                 prefix: course.code, moment: moment, courseCode: course.code, coursesDirectoryURL: coursesDirectoryURL
             ),
             courseCode: course.code,
-            coursesDirectoryPath: coursesDirectoryURL.path
+            coursesDirectoryPath: coursesDirectoryURL.path,
+            withMaterials: true
         )
     }
 
@@ -1054,7 +1057,8 @@ enum CourseArchiver {
             folderPath: courseDirectoryPath,
             archiveName: backupName,
             courseCode: code,
-            coursesDirectoryPath: coursesDirectoryPath
+            coursesDirectoryPath: coursesDirectoryPath,
+            withMaterials: true
         )
     }
 
@@ -1133,6 +1137,9 @@ enum CourseArchiver {
                 course: courseCode, backupFileName: "a backup", detail: error.localizedDescription
             )
         )
+        if error is MaterialsNotCopied {
+            return error.localizedDescription
+        }
         return SharedMediaWording.couldNotSave
     }
 
@@ -1145,6 +1152,9 @@ enum CourseArchiver {
     /// failure of Back Up Now is the plain one; the rule stays correct if
     /// Back Up Now ever keeps pictures once.
     nonisolated static func isAPlainBackUpFailure(_ error: Error) -> Bool {
+        if error is MaterialsNotCopied {
+            return false
+        }
         guard let problem = error as? SharedMediaStore.Problem else {
             return true
         }
@@ -1231,13 +1241,15 @@ enum CourseArchiver {
         folderPath: String,
         archiveName: String,
         courseCode: String,
-        coursesDirectoryPath: String
+        coursesDirectoryPath: String,
+        withMaterials: Bool = false
     ) async throws -> URL {
         return try archive(
             folderURL: URL(fileURLWithPath: folderPath),
             named: archiveName,
             forCourseCode: courseCode,
-            coursesDirectoryURL: URL(fileURLWithPath: coursesDirectoryPath)
+            coursesDirectoryURL: URL(fileURLWithPath: coursesDirectoryPath),
+            withMaterials: withMaterials
         )
     }
 
@@ -1249,9 +1261,12 @@ enum CourseArchiver {
         folderURL: URL,
         named archiveName: String,
         forCourseCode courseCode: String,
-        coursesDirectoryURL: URL
+        coursesDirectoryURL: URL,
+        withMaterials: Bool
     ) throws -> URL {
         CourseArchiver.lastZipRanOnTheMainThread = Thread.isMainThread
+        // Asked first: with the materials out of reach no zip is made.
+        let materialsFolder: URL? = withMaterials ? try MaterialsInAZip.folder(ofCourseAt: folderURL) : nil
         let backupsURL: URL = coursesDirectoryURL
             .appendingPathComponent("_backups")
             .appendingPathComponent(courseCode)
@@ -1281,6 +1296,17 @@ enum CourseArchiver {
             // never stays in the list (#1002).
             try? FileManager.default.removeItem(at: archiveURL)
             throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: collected)
+        }
+        if let materialsFolder {
+            do {
+                try MaterialsInAZip.add(materialsFolder, to: archiveURL)
+            } catch {
+                try? FileManager.default.removeItem(at: archiveURL)
+                if FullDisk.isTheReason(for: error) {
+                    throw error
+                }
+                throw MaterialsNotCopied.couldNotBeRead(folder: materialsFolder.path, course: courseCode)
+            }
         }
         return archiveURL
     }

@@ -6167,7 +6167,17 @@ rejected:
   disables, reached by a typed path (Cmd+Shift+G), a folder dropped on the
   panel or a link alike. Apple does not promise that, so `validate` still
   refuses a folder inside `courses`. The panel starts beside the folder in
-  use, since one that opens where the last chooser stood can open all grey. Outside the home folder is grey
+  use, since one that opens where the last chooser stood can open all grey.
+  What an archive and a backup hold of the folder (#1257, rulings 368, 372,
+  375 to 378) is `course-management.json` → `backups.materials`, and
+  `MaterialsInAZip.swift` here: Back Up Now and a course's archive hold it
+  whole, wherever it is, as `_Materials` beside the course in the zip; the
+  copies Plantoir saves by itself hold none, so the shared store (#785) and
+  its list are as they were. A restore puts it back only when no folder is at
+  its place (`MaterialsComingBack`), as one more `createTree` of the
+  restore's step, held by the same zip; when its place cannot be made, in a
+  new folder in the working folder. REJECTED: the materials' own folder name
+  at the zip's top, because a folder may be named as a course is. Outside the home folder is grey
   because the builder that typesets (#1254) is handed the materials folder
   itself, which it reaches only inside the home folder. REJECTED: a
   `course_config.json` key - it would need a `file-formats.json` key both

@@ -201,6 +201,13 @@ nonisolated enum RestoreWholeCourseWording {
              + "You do not need that folder unless something is missing from \(course). Delete it whenever you like."
     }
 
+    /// After a restore that worked, when the materials could not go back where
+    /// they were (ruling 378; `backups.materials.wording`).
+    static func materialsPutInstead(course: String, folder: String) -> String {
+        return "The folder where \(course) kept its materials could not be made again.\n\n"
+             + "The materials are now in the folder “\(folder)” in your working folder, and \(course) uses that folder from now on."
+    }
+
     /// After a restore that worked, when files of the course as it was may
     /// not be in the archive made first (the third case).
     static func keptWhatTheArchiveMayNotHold(course: String, keptAt: String) -> String {

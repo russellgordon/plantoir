@@ -259,7 +259,7 @@ enum WholeCourseRestore {
         }
         var courseBytes: Int64? = nil
         if let courseURL {
-            courseBytes = sizeOfWhatAnArchiveHolds(courseURL)
+            courseBytes = sizeOfWhatAnArchiveHolds(courseURL) + MaterialsInAZip.bytes(ofCourseAt: courseURL)
         }
         guard let free = freeSpace(at: coursesDirectoryURL) else {
             return nil
@@ -394,6 +394,10 @@ enum WholeCourseRestore {
         // its commit (785b-6a).
         var mediaRestore: SharedMediaRestore? = nil
         var picturesNotPutBack: [String] = []
+        // Without a step the materials go back here; a step puts them back
+        // itself.
+        var unpackedCourse: URL? = nil
+        var materials: MaterialsComingBack? = nil
         defer {
             mediaRestore?.end()
         }
@@ -414,6 +418,7 @@ enum WholeCourseRestore {
                 }
             },
             putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
+                unpackedCourse = payload
                 undoStep?.unpacked = unpacked
                 undoStep?.payload = payload
                 // A whole zip carries no list and passes straight on. A small
@@ -439,7 +444,12 @@ enum WholeCourseRestore {
                 try beforeTheSwap(ownStaging)
                 // The restore's Undo step (#899 u7-5b): written once the
                 // refusals have let it go ahead, before the first move.
-                try undoStep?.begin()
+                if let undoStep {
+                    try undoStep.begin()
+                } else if let unpackedCourse {
+                    materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: unpackedCourse, goingTo: courseURL)
+                    try materials?.put()
+                }
             },
             justBeforeTheSwap: { () in
                 CourseRestorer.unlockForARestore(courseAt: courseURL)
@@ -487,6 +497,7 @@ enum WholeCourseRestore {
                 hooks: hooks
             )
             restored.picturesNotPutBack = picturesNotPutBack
+            restored.materialsPutInstead = (undoStep?.materials ?? materials)?.putInsteadAt
             undoStep?.finish(restored: true, stoppedPartWay: false)
             noteWhatWasKept(restored, courseCode: courseCode)
             return restored
@@ -495,6 +506,9 @@ enum WholeCourseRestore {
             if case .stoppedPartWay = failure {
                 stoppedPartWay = true
             }
+            if !stoppedPartWay {
+                materials?.takeAway()
+            }
             undoStep?.finish(restored: false, stoppedPartWay: stoppedPartWay)
             // Locked again whatever happened: a reference course left as it
             // was is still a reference course.
@@ -502,6 +516,7 @@ enum WholeCourseRestore {
             noteLeftAsItWas(failure, courseCode: courseCode, backupFileName: backupFileName)
             throw problem(for: failure, courseCode: courseCode, courseURL: courseURL, archived: archiveURL != nil)
         } catch {
+            materials?.takeAway()
             undoStep?.finish(restored: false, stoppedPartWay: false)
             CourseRestorer.lockAfterARestore(courseAt: courseURL)
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
@@ -645,6 +660,9 @@ enum WholeCourseRestore {
         }
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             sentences.append(RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: courseCode, keptAt: keptAt))
+        }
+        if let folder = restored.materialsPutInstead {
+            sentences.append(RestoreWholeCourseWording.materialsPutInstead(course: courseCode, folder: folder))
         }
         if sentences.isEmpty {
             return nil

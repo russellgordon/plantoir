@@ -36,8 +36,10 @@ nonisolated enum MaterialsFolder {
     }
 
     /// The folder this course uses now. It may not be on the disk.
-    static func location(courseDirectory: URL) -> Location {
-        let recorded: String = remembered(courseDirectory: courseDirectory)["folder"] as? String ?? ""
+    /// `recordedIn` is a copy of the course whose record is read instead: one
+    /// unpacked from an archive, before it goes to `courseDirectory`.
+    static func location(courseDirectory: URL, recordedIn copy: URL? = nil) -> Location {
+        let recorded: String = remembered(courseDirectory: copy ?? courseDirectory)["folder"] as? String ?? ""
         if recorded.isEmpty {
             return defaultLocation(courseDirectory: courseDirectory)
         }
@@ -79,6 +81,19 @@ nonisolated enum MaterialsFolder {
         )
         step.write(data, to: fileURL(courseDirectory: course.directoryURL))
         try await step.makeOffTheMainActor()
+    }
+
+    /// Writes `folder` as the record of a course that is not yet in its place:
+    /// one unpacked from an archive.
+    static func record(_ folder: String, inTheCourseAt copy: URL) throws {
+        var values: [String: Any] = remembered(courseDirectory: copy)
+        values["folder"] = folder
+        values.removeValue(forKey: "teacherSaid")
+        let url: URL = fileURL(courseDirectory: copy)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(
+            withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        ).write(to: url)
     }
 
     private static func workingFolder(courseDirectory: URL) -> URL {

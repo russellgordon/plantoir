@@ -481,6 +481,67 @@
     },
     "mediaIsAlwaysIncluded": true,
     "mediaIsAlwaysIncludedWhy": "Every backup restores the whole course, Media included. A Back Up the teacher presses carries its Media in its zip (measured at 467 MB and 9.7 s for a real course with 487 MB of Media). Every copy Plantoir saves on its own (the assistant's, the Section menu's, and those saved before an action) keeps each Media file once in the working folder's store (sharedMedia below), and its restore puts them back from there, so nothing is deleted (#785, Russell's ruling 2026-11-13; ANSWERS 2026-12-06). REJECTED, and recorded so it is not proposed again: a lighter backup that leaves Media out. Restoring one would DELETE the course's Media.",
+    "materials": {
+      "rule": "A course's materials (file-formats.json -> handoutsFolder) in the zips made of it. Back Up Now and an archive of a whole course take in the materials folder wherever it is, inside the working folder or outside, one that another course uses too included, and ask nothing. They hold it whole, as they hold Media, and never through the shared store. A copy Plantoir saves by itself holds none, and neither does a section's archive. A folder that holds the courses, or is inside courses, is not taken in: a copy would hold every course and every backup. Removing a course leaves its materials folder where it is.",
+      "notCopied": "Work is never left out without a word. When the folder is on a drive that is not connected, or cannot be read, no zip is made and nothing is changed: Remove Course, Remove Group, Back Up Now, and a restore that archives the course first all stop, and say wording.driveIsNotConnected or wording.couldNotBeRead in the alert each has for a failure. The copy is read back before the zip counts as made. A full disk keeps its own words. A folder that is simply not there (renamed, moved or deleted) leaves nothing to copy, and the action goes ahead.",
+      "inTheZip": "A folder of their own at the top of the zip, beside the course's folder, named nameInTheZip: no course can have that name, because a code has no underscore (courseCode). Every reader of a zip that looks for the one folder in it passes over that name. .DS_Store is left out.",
+      "nameInTheZip": "_Materials",
+      "zipCases": {
+        "howToRead": "{workingFolder} holds courses/ICS3U, whose record is `folder`; the folder is made with one file in it unless onDisk is false. Each of the three zips holds the materials or not.",
+        "cases": [
+          {
+            "folder": "ICS3U Materials",
+            "backUpNow": true,
+            "archive": true,
+            "madeByPlantoir": false
+          },
+          {
+            "folder": "Shared/Handouts",
+            "backUpNow": true,
+            "archive": true,
+            "madeByPlantoir": false
+          },
+          {
+            "folder": "{outside}/Handouts",
+            "backUpNow": true,
+            "archive": true,
+            "madeByPlantoir": false
+          },
+          {
+            "folder": "ICS3U Materials",
+            "onDisk": false,
+            "backUpNow": false,
+            "archive": false,
+            "madeByPlantoir": false
+          },
+          {
+            "folder": "{workingFolder}",
+            "backUpNow": false,
+            "archive": false,
+            "madeByPlantoir": false,
+            "why": "It would hold every course and every backup."
+          },
+          {
+            "folder": "courses/Shared",
+            "backUpNow": false,
+            "archive": false,
+            "madeByPlantoir": false
+          }
+        ]
+      },
+      "restore": "Restoring a whole course or a group, from Archived or from Backups, puts the materials back at the place the restored course records, only when no folder is there. A folder there is kept as it is, newer work included. Courses that share a folder bring it back once. The materials are part of the restore's one Undo step (a createTree held by the same zip, at nameInTheZip inside it): Undo takes them away and Redo puts them back. A place outside the working folder cannot be named by a step, so there Undo leaves them. When the restore does not go ahead, what it put is taken away. Restoring one section never touches them.",
+      "restoreInstead": "When the recorded place cannot be made again (a drive that is not connected, another computer, a file in its place), the restore goes ahead all the same. The materials go to a new folder in the working folder, named as the default is (\"ICS3U Materials\"), or with the next free number (\"ICS3U Materials 2\"), the Finder's way, when anything has that name. Nothing is ever replaced. The course then records the new folder, in the same step. The step holds the course by a zip of its own in the held place, because the archive's copy records the old place. The alert that says what a restore kept says wording.putInstead, under restoreWholeCourse.wording.restoredTitle, and its second button shows the folder.",
+      "wording": {
+        "driveIsNotConnected": "{CODE} keeps its materials in the folder “{FOLDER}”, which is on a drive that is not connected.\n\nNothing has been changed. Connect the drive, then try again.",
+        "couldNotBeRead": {
+          "mac": "{CODE} keeps its materials in the folder “{FOLDER}”, and Plantoir could not copy them.\n\nNothing has been changed. In the Finder, check that every file in the folder opens, then try again.",
+          "windows": "{CODE} keeps its materials in the folder “{FOLDER}”, and Plantoir could not copy them.\n\nNothing has been changed. In File Explorer, check that every file in the folder opens, then try again."
+        },
+        "putInstead": "The folder where {CODE} kept its materials could not be made again.\n\nThe materials are now in the folder “{FOLDER}” in your working folder, and {CODE} uses that folder from now on."
+      },
+      "space": "A backup's size is its zip's, so the materials in a Back Up Now count toward spaceLimit as its Media does. An archive is not counted (spaceLimit.whatIsCounted).",
+      "ruling": "Russell, 2027-01-01, rulings 368, 372, 375, 376, 377 and 378."
+    },
     "neverDeletedWhileAConversationCanRestoreFromIt": true,
     "neverDeletedWhileAConversationCanRestoreFromItWhy": "An open assistant conversation offers 'Restore Section N...' from the backup it made before its first change. Deleting that backup - one click after selecting the assistant's backups, which is exactly what the #242 plan review reasoned from the code - leaves a button that fails after the teacher has agreed to it. So a delete leaves it alone, deletes everything else asked for, and says which assistant window to close (the same 'Close the assistant for <course> Section <n> first' a second assistant window is refused with).",
     "pruneCases": [

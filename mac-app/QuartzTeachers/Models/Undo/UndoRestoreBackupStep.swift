@@ -71,6 +71,13 @@ nonisolated final class UndoRestoreBackupStep {
     /// The shelf's lock, held from the arrival's decision to its write.
     private var shelfLock: ReferenceShelfStore.HeldLock?
 
+    /// The course's materials in the backup, when their folder is gone.
+    private(set) var materials: MaterialsComingBack?
+
+    /// A zip, in the held place, of the course as it lands, when that is not
+    /// as the backup holds it: its materials have a new folder.
+    private var ownZip: URL?
+
     /// The arrival's shelf change, planned and not yet written.
     private var shelfPlanned: (fileURL: URL, before: Data, after: Data)?
 
@@ -132,6 +139,10 @@ nonisolated final class UndoRestoreBackupStep {
         // keeps its own words.
         var askedTheList: Bool = false
         do {
+            materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
+            if let materials, materials.isInstead {
+                ownZip = try CourseRestorer.holdTheCourseAsItLands(payload, workingFolderURL: root)
+            }
             var ops: [UndoOp] = []
             var blobs: [Data] = []
             if isAnArrival {
@@ -143,6 +154,17 @@ nonisolated final class UndoRestoreBackupStep {
             }
             if let archiveMove {
                 ops.append(try archiveMove.plan())
+            }
+            if let materials {
+                guard let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
+                      case .file(let identity) = UndoFileIdentity.read(atPath: backupURL.path) else {
+                    throw JournaledStepError.couldNotRecordTheStep
+                }
+                let zip: String = archiveMove?.heldPath ?? backupRelative
+                if let planned = try materials.op(workingFolder: root, heldBy: zip, identity: identity) {
+                    ops.append(planned.op)
+                    blobs.append(planned.blob)
+                }
             }
             var draft: UndoOpsDraft = UndoOpsDraft(
                 action: UndoAction(key: stepActionKey, arguments: [:]),
@@ -165,7 +187,9 @@ nonisolated final class UndoRestoreBackupStep {
             stepID = "\(try journal.computerID())-\(begun)"
             try writeTheShelf()
             try archiveMove?.make()
+            try materials?.put()
         } catch {
+            materials?.takeAway()
             letGoOfLeftOut()
             if seq != nil {
                 // Begun, and the shelf could not be written: the restore
@@ -197,13 +221,13 @@ nonisolated final class UndoRestoreBackupStep {
     private func planTheArrival(root: URL, payload: URL, unpacked: URL) throws -> (ops: [UndoOp], blobs: [Data]) {
         let path: String = "courses/" + courseCode
         guard case .tree(let listing, _) = UndoTreeReading.read(at: payload, rule: UndoTreeListing.Rule.forPlace(path)),
-              let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
-              case .file(let backupIdentity) = UndoFileIdentity.read(atPath: backupURL.path) else {
+              let zipRelative = UndoPlacePath.relative(of: (ownZip ?? backupURL).path, under: root),
+              case .file(let zipIdentity) = UndoFileIdentity.read(atPath: (ownZip ?? backupURL).path) else {
             throw JournaledStepError.couldNotRecordTheStep
         }
         var op: UndoOp = UndoOp.tree(.createTree, path: path, listing: listing)
         op.blobs = [listing.sha]
-        op.heldBy = UndoHeldBy(zip: backupRelative, identity: backupIdentity, inZip: inZip(payload: payload, unpacked: unpacked))
+        op.heldBy = UndoHeldBy(zip: zipRelative, identity: zipIdentity, inZip: inZip(payload: payload, unpacked: unpacked))
         var ops: [UndoOp] = [op]
         for shelfOp in try planTheShelf(root: root) {
             ops.append(shelfOp)
@@ -282,6 +306,9 @@ nonisolated final class UndoRestoreBackupStep {
 
     /// The backup's place inside its zip: the folder the unpack found.
     private func inZip(payload: URL, unpacked: URL) -> String {
+        if ownZip != nil {
+            return payload.lastPathComponent
+        }
         if payload.standardizedFileURL.path != unpacked.standardizedFileURL.path {
             return payload.lastPathComponent
         }
@@ -294,9 +321,9 @@ nonisolated final class UndoRestoreBackupStep {
               let listingBefore = UndoReplaceContents.listing(ofCourseAt: courseURL),
               let listingAfter = UndoReplaceContents.listing(ofCourseAt: payload),
               let archiveRelative = UndoPlacePath.relative(of: archiveURL.path, under: root),
-              let backupRelative = UndoPlacePath.relative(of: backupURL.path, under: root),
+              let zipRelative = UndoPlacePath.relative(of: (ownZip ?? backupURL).path, under: root),
               case .file(let archiveIdentity) = UndoFileIdentity.read(atPath: archiveURL.path),
-              case .file(let backupIdentity) = UndoFileIdentity.read(atPath: backupURL.path) else {
+              case .file(let zipIdentity) = UndoFileIdentity.read(atPath: (ownZip ?? backupURL).path) else {
             throw JournaledStepError.couldNotRecordTheStep
         }
         let leftOut: CourseArchiver.LeftOutOfTheArchive = UndoReplaceContents.leftOutToHold(inCourseAt: courseURL)
@@ -314,7 +341,7 @@ nonisolated final class UndoRestoreBackupStep {
             zip: archiveRelative, identity: archiveIdentity, inZip: courseURL.lastPathComponent, listingSha: listingBefore.sha
         )
         let after: UndoContentsSide = UndoContentsSide(
-            zip: archiveMove?.heldPath ?? backupRelative, identity: backupIdentity, inZip: inZip, listingSha: listingAfter.sha
+            zip: ownZip == nil ? archiveMove?.heldPath ?? zipRelative : zipRelative, identity: zipIdentity, inZip: inZip, listingSha: listingAfter.sha
         )
         var addOns: [String]? = nil
         if !leftOut.addOns.isEmpty {
@@ -389,12 +416,17 @@ nonisolated final class UndoRestoreBackupStep {
             return
         }
         putTheShelfBack()
+        materials?.takeAway()
         JournaledWrite.finish(seq: seq, with: .failed, phase: .begin, reason: "actionStopped", in: journal)
         letGoOfLeftOut()
     }
 
-    /// Deletes the leftOut zip while no step names it.
+    /// Deletes the zips the step made while no step names them.
     private func letGoOfLeftOut() {
+        if let ownZip {
+            try? FileManager.default.removeItem(at: ownZip)
+        }
+        ownZip = nil
         if let leftOutZip {
             try? FileManager.default.removeItem(at: leftOutZip)
         }

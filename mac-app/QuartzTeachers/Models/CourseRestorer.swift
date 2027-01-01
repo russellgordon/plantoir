@@ -285,10 +285,18 @@ enum CourseRestorer {
     /// `restoreOverTheCourseThere` and `restoreOverTheSectionThere` move it to
     /// Archived first (#1162). A course kept for reference comes back beside
     /// the one that has its name (ruling 213.2). Returns the course's folder.
+    /// `materialsPutInstead` is given the new folder of a course's materials,
+    /// when their own could not be made again.
     @discardableResult
-    static func restore(_ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course]) throws -> String {
+    static func restore(
+        _ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course],
+        materialsPutInstead: (String) -> Void = { (_: String) in }
+    ) throws -> String {
         if !isKeptForReference(item) {
-            try restore(item, landingAs: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+            try restore(
+                item, landingAs: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
+                materialsPutInstead: materialsPutInstead
+            )
             return item.courseCode
         }
         let folderName: String
@@ -304,13 +312,17 @@ enum CourseRestorer {
             ReferenceStaging.remove(at: coursesDirectoryURL.appendingPathComponent(ReferenceStaging.stagingName(for: folderName)))
             ReferenceStaging.giveBack(folderName, inCoursesDirectory: coursesDirectoryURL)
         }
-        try restore(item, landingAs: folderName, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+        try restore(
+            item, landingAs: folderName, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
+            materialsPutInstead: materialsPutInstead
+        )
         return folderName
     }
 
     /// `restore`, a whole course landing in the folder `folderName`.
     private static func restore(
-        _ item: ArchivedItem, landingAs folderName: String, coursesDirectoryURL: URL, courses: [Course]
+        _ item: ArchivedItem, landingAs folderName: String, coursesDirectoryURL: URL, courses: [Course],
+        materialsPutInstead: (String) -> Void
     ) throws {
         let fileManager: FileManager = FileManager.default
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
@@ -425,9 +437,11 @@ enum CourseRestorer {
         // was` (#909 I4), in the words `WholeCourseRestore.noteLeftAsItWas`
         // wrote them before u7-4, the unpacker's own words included.
         var unpackerSaid: String? = nil
-        // A reference course's held copy under its new number, deleted again
-        // when the step is not made.
+        // A held copy of the course as it lands, when that is not as the
+        // archive holds it (a reference course's new number, a new folder for
+        // the materials). Deleted again when the step is not made.
         var renumberedZip: URL? = nil
+        var materials: MaterialsComingBack? = nil
         do {
             let staging: URL = try stagingWhereItIsSwept(
                 coursesDirectoryURL, courseCode: item.courseCode, archiveName: archiveName
@@ -449,12 +463,22 @@ enum CourseRestorer {
             let step: JournaledStep = JournaledStep(
                 courseCode: folderName, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
             )
+            materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
             renumberedZip = try holdItUnderItsNewNumber(payload, coursesDirectoryURL: coursesDirectoryURL)
+            if let materials, materials.isInstead, renumberedZip == nil {
+                renumberedZip = try holdTheCourseAsItLands(payload, workingFolderURL: workingFolderURL)
+            }
             try step.takeInTree(
                 from: payload, at: courseURL, heldBy: renumberedZip ?? item.fileURL, heldAt: renumberedZip ?? heldZipURL,
                 inZip: payload.lastPathComponent
             )
             try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
+            if let materials, materials.isInsideTheWorkingFolder {
+                try step.takeInTree(
+                    from: materials.stagedURL, at: materials.placeURL, heldBy: item.fileURL, heldAt: heldZipURL,
+                    inZip: MaterialsInAZip.nameInTheZip
+                )
+            }
             // A removed course comes back by its school year, like every other
             // arrival on the shelf (#572 plan review H2), in the same step. The
             // shelf's lock, then the list's.
@@ -495,7 +519,11 @@ enum CourseRestorer {
             if shelfWillChange {
                 ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
             }
+            if let instead = materials?.putInsteadAt {
+                materialsPutInstead(instead)
+            }
         } catch {
+            materials?.takeAway(after: error)
             CourseArchiver.letGoOfLeftOut(renumberedZip, after: error)
             noteArchivedCourseLeftAsItWas(
                 error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName
@@ -761,10 +789,13 @@ enum CourseRestorer {
         }
         configuration.referenceCopyNumber = copyNumber
         _ = try configuration.write(to: settingsURL)
+        return try holdTheCourseAsItLands(payload, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent())
+    }
+
+    /// A zip, in the held place, of the whole unpacked course as it is now.
+    nonisolated static func holdTheCourseAsItLands(_ payload: URL, workingFolderURL: URL) throws -> URL? {
         let names: [String] = try FileManager.default.contentsOfDirectory(atPath: payload.path).sorted()
-        return try CourseArchiver.holdLeftOut(
-            names, ofFolderAt: payload, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent()
-        )
+        return try CourseArchiver.holdLeftOut(names, ofFolderAt: payload, workingFolderURL: workingFolderURL)
     }
 
     /// The trail's line for a whole course from Archived that did not go
@@ -2551,7 +2582,11 @@ enum CourseRestorer {
         if !fileManager.fileExists(atPath: payload.path) {
             // Fall back to whatever single folder the archive held, so an
             // archive made by another version still restores.
-            let entries: [URL] = (try? fileManager.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            var entries: [URL] = []
+            for entry in (try? fileManager.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            where entry.lastPathComponent != MaterialsInAZip.nameInTheZip {
+                entries.append(entry)
+            }
             if entries.count == 1 {
                 payload = entries[0]
             } else {

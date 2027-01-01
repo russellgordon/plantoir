@@ -157,6 +157,46 @@ final class RestoreGroupTests: XCTestCase {
         removal.assertIsLocked(RemoveGroupTests.secondFolder)
     }
 
+    /// Each course's materials come back with it in the one step; those whose
+    /// place is taken by something else go to a new folder, and the alert
+    /// says so (#1257, ruling 378).
+    func testTheMaterialsOfEveryCourseComeBack() async throws {
+        let first: URL = removal.root.appendingPathComponent(RemoveGroupTests.firstFolder + " Materials")
+        let second: URL = removal.root.appendingPathComponent(RemoveGroupTests.secondFolder + " Materials")
+        let secondAgain: URL = removal.root.appendingPathComponent(RemoveGroupTests.secondFolder + " Materials 2")
+        for folder in [first, second] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(folder.lastPathComponent.utf8).write(to: folder.appendingPathComponent("quiz.tex"))
+        }
+        let workspace: WorkspaceModel = try await workspaceWithTheGroupInArchived()
+        for folder in [first, second] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "Remove Group leaves them")
+            try FileManager.default.removeItem(at: folder)
+        }
+        try Data("a file".utf8).write(to: second)
+
+        await workspace.restoreArchivedGroup(try archivedGroup(in: workspace))
+
+        XCTAssertNil(workspace.restoreProblem)
+        for _ in 1...2 {
+            XCTAssertEqual(try String(contentsOf: first.appendingPathComponent("quiz.tex"), encoding: .utf8), first.lastPathComponent)
+            XCTAssertEqual(
+                try String(contentsOf: secondAgain.appendingPathComponent("quiz.tex"), encoding: .utf8), second.lastPathComponent
+            )
+            XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "a file")
+            let secondCourse: URL = removal.coursesURL.appendingPathComponent(RemoveGroupTests.secondFolder)
+            XCTAssertEqual(MaterialsFolder.location(courseDirectory: secondCourse).path, secondAgain.path)
+            let undone: UndoOutcome = await removal.move(.backward)
+            XCTAssertEqual(undone, .undone(seq: 2))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: secondAgain.path))
+            let redone: UndoOutcome = await removal.move(.forward)
+            XCTAssertEqual(redone, .redone(seq: 2))
+        }
+        XCTAssertEqual(workspace.backupProblemTitle, RemoveGroupTests.groupName + " is restored.")
+        XCTAssertEqual(workspace.setAsideFoldersShown.first?.lastPathComponent, secondAgain.lastPathComponent)
+    }
+
     /// An Undo takes both courses out, so it waits while either is at work.
     func testUndoWaitsWhileACourseOfTheGroupIsHeld() async throws {
         let workspace: WorkspaceModel = try await workspaceWithTheGroupInArchived()

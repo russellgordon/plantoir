@@ -2934,8 +2934,14 @@ class WorkspaceModel {
             return
         }
         let folderName: String
+        var materialsPutInstead: String? = nil
         do {
-            folderName = try CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+            folderName = try CourseRestorer.restore(
+                item, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
+                materialsPutInstead: { (folder: String) in
+                    materialsPutInstead = folder
+                }
+            )
         } catch let problem as CourseRestorer.Problem {
             if case .folderInTheWay(let courseCode, let folder) = problem {
                 sayAFolderIsInTheWay(problem.wordsForRestoreFromArchived, courseCode: courseCode, folder: folder)
@@ -2962,7 +2968,32 @@ class WorkspaceModel {
                 forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: folderName
             )
         }
+        if let materialsPutInstead {
+            sayWhereMaterialsWent(
+                [(course: item.courseCode, folder: materialsPutInstead)],
+                title: RestoreWholeCourseWording.restoredTitle(course: item.courseCode)
+            )
+        }
         select(item, restoredIn: folderName)
+    }
+
+    /// Says where the materials of courses that came back from Archived are,
+    /// when their own folders could not be made again (ruling 378): in the
+    /// alert that says what any restore kept, with Show in Finder beside OK.
+    func sayWhereMaterialsWent(_ moved: [(course: String, folder: String)], title: String) {
+        guard let workspaceURL, !moved.isEmpty else {
+            return
+        }
+        var sentences: [String] = []
+        var folders: [URL] = []
+        for one in moved {
+            sentences.append(RestoreWholeCourseWording.materialsPutInstead(course: one.course, folder: one.folder))
+            folders.append(workspaceURL.appendingPathComponent(one.folder))
+        }
+        backupProblemTitle = title
+        backupProblem = sentences.joined(separator: "\n\n")
+        // After `backupProblem`, whose change lets go of the folders.
+        setAsideFoldersShown = folders
     }
 
     /// Restore for an archive whose course or section is there: that one is
@@ -3160,6 +3191,9 @@ class WorkspaceModel {
         }
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             folders.append(workspaceURL.appendingPathComponent(keptAt))
+        }
+        if let folder = restored.materialsPutInstead {
+            folders.append(workspaceURL.appendingPathComponent(folder))
         }
         return folders
     }

@@ -335,6 +335,10 @@ nonisolated enum RestoreSwap {
         /// hold were kept, as a path inside the working folder.
         var keptWhatTheArchiveMayNotHoldAt: String? = nil
 
+        /// The new folder in the working folder that the course's materials
+        /// are in, when their own could not be made again.
+        var materialsPutInstead: String? = nil
+
         /// A small backup's pictures that could not be put back, as paths
         /// inside the course (`Media/...`, as `SharedMediaRestore.Filled`
         /// gives them); empty for a whole zip. The restore went ahead with
@@ -1927,9 +1931,12 @@ nonisolated enum RestoreSwap {
         }
         var payload: URL = staging.appendingPathComponent(expectedName)
         if !fileManager.fileExists(atPath: payload.path) {
-            let entries: [URL] = (try? fileManager.contentsOfDirectory(
+            var entries: [URL] = []
+            for entry in (try? fileManager.contentsOfDirectory(
                 at: staging, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
-            )) ?? []
+            )) ?? [] where entry.lastPathComponent != MaterialsInAZip.nameInTheZip {
+                entries.append(entry)
+            }
             if entries.count == 1 {
                 payload = staging.appendingPathComponent(entries[0].lastPathComponent)
             } else {
