@@ -1353,6 +1353,12 @@ public sealed partial class SectionDetailView : UserControl
         if (!has && focusWasInTheTable) PreviewButton.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>Whether Edit ▸ Copy has a problem to copy: the Problems tab shows, with a row chosen (#1235, ruling 306.4).</summary>
+    internal bool HasAProblemToCopy => _problemsView.Visibility == Visibility.Visible && _problemsView.HasAChosenProblem;
+
+    /// <summary>Edit ▸ Copy, for that problem.</summary>
+    internal void CopyTheChosenProblem() => _problemsView.CopyTheChosenProblem();
+
     /// <summary>The teacher chose a tab (a click, or the arrow keys on the bar): focus stays on the bar.</summary>
     private void SectionTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {

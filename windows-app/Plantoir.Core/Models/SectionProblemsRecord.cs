@@ -179,6 +179,22 @@ public sealed record SectionProblemRow
     public string Item { get; init; } = "";
     public string Sentence { get; init; } = "";
     public string Detail { get; init; } = "";
+
+    /// <summary>What is wrong in a few words, with its line (<c>problemParts</c>, #1235). Empty, like the other parts, in a record an earlier Plantoir wrote.</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>The page, and where on it: the grey line of the explanation.</summary>
+    public string Place { get; init; } = "";
+
+    /// <summary>The explanation's bold sentence.</summary>
+    public string WhatWentWrong { get; init; } = "";
+
+    /// <summary>The explanation's first paragraph; empty when there is nothing to say.</summary>
+    public string LikelyCause { get; init; } = "";
+
+    /// <summary>The explanation's last paragraph.</summary>
+    public string WhatToDo { get; init; } = "";
+
     public bool Fixable { get; init; }
 
     /// <summary>One bounded line for an outside assistant (#736 hands it over).</summary>
@@ -207,6 +223,11 @@ public sealed record SectionProblemRow
             Item = SectionProblemsRecord.Text(row["item"]),
             Sentence = SectionProblemsRecord.Text(row["sentence"]),
             Detail = SectionProblemsRecord.Text(row["detail"]),
+            Name = SectionProblemsRecord.Text(row["name"]),
+            Place = SectionProblemsRecord.Text(row["place"]),
+            WhatWentWrong = SectionProblemsRecord.Text(row["whatWentWrong"]),
+            LikelyCause = SectionProblemsRecord.Text(row["likelyCause"]),
+            WhatToDo = SectionProblemsRecord.Text(row["whatToDo"]),
             Fixable = SectionProblemsRecord.Bool(row["fixable"]),
             Prompt = SectionProblemsRecord.Text(row["prompt"]),
             From = from.Length > 0 ? from : "build",
